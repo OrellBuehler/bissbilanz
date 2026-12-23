@@ -56,6 +56,13 @@ import kotlinx.serialization.encoding.*
  * @param todayHeroFigure The big number on Today: calories left ('remaining'), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget'). The server always sends it; treat an absent or unknown value as 'remaining'.
  * @param nutrientReferenceSet The micronutrient reference values: 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values, US where none) or 'custom' (customNutrientReferences, US where none). The server always sends it; treat an absent or unknown value as 'us'.
  * @param customNutrientReferences
+ * @param trainingEnabled Shows the workout module. The server always sends it; a server without it has no /api/training routes, so offer the module only when it is there.
+ * @param effortPrompt Treat an absent or unknown value as 'last'.
+ * @param effortScale Treat an absent or unknown value as 'left'.
+ * @param hiddenMuscles
+ * @param trainingNotes
+ * @param maxHeartRate
+ * @param maxHeartRateSource
  * @param aiTaskProcessorKind The stored processor, including values newer than the legacy aiTaskProcessor enum (e.g. 'claude'). Unknown values should be treated like aiTaskProcessor.
  * @param aiResearchNutrients
  * @param aiWebResearch
@@ -104,6 +111,16 @@ data class Preferences(
     @SerialName(
         value = "customNutrientReferences",
     ) val customNutrientReferences: kotlin.collections.Map<kotlin.String, kotlin.Double>? = null,
+    // Shows the workout module. The server always sends it; a server without it has no /api/training routes, so offer the module only when it is there.
+    @SerialName(value = "trainingEnabled") val trainingEnabled: kotlin.Boolean? = null,
+    // Treat an absent or unknown value as 'last'.
+    @SerialName(value = "effortPrompt") val effortPrompt: kotlin.String? = null,
+    // Treat an absent or unknown value as 'left'.
+    @SerialName(value = "effortScale") val effortScale: kotlin.String? = null,
+    @SerialName(value = "hiddenMuscles") val hiddenMuscles: kotlin.collections.List<kotlin.String>? = null,
+    @SerialName(value = "trainingNotes") val trainingNotes: kotlin.collections.List<kotlin.String>? = null,
+    @SerialName(value = "maxHeartRate") val maxHeartRate: kotlin.Int? = null,
+    @SerialName(value = "maxHeartRateSource") val maxHeartRateSource: kotlin.String? = null,
     // The stored processor, including values newer than the legacy aiTaskProcessor enum (e.g. 'claude'). Unknown values should be treated like aiTaskProcessor.
     @SerialName(value = "aiTaskProcessorKind") val aiTaskProcessorKind: kotlin.String? = null,
     @SerialName(value = "aiResearchNutrients") val aiResearchNutrients: kotlin.Boolean? = null,

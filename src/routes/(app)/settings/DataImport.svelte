@@ -25,7 +25,13 @@
 		entries: m.import_section_entries,
 		weight: m.import_section_weight,
 		sleep: m.import_section_sleep,
-		dayProperties: m.import_section_day_properties
+		dayProperties: m.import_section_day_properties,
+		reminders: m.import_section_reminders,
+		trainingSessions: m.import_section_training_sessions,
+		trainingPlans: m.import_section_training_plans,
+		trainingGoals: m.import_section_training_goals,
+		trainingExercises: m.import_section_training_exercises,
+		trainingMeasurements: m.import_section_training_measurements
 	};
 
 	const sectionLabel = (name: string) => sectionLabels[name]?.() ?? name;

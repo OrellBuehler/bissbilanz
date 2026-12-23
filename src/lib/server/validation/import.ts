@@ -6,6 +6,13 @@ import { servingUnitValues } from '$lib/units';
 import { scheduleTypeValues } from '$lib/supplement-units';
 import { reminderKindValues } from '$lib/server/schema';
 import { scheduleRuleSchema } from './supplements';
+import {
+	trainingExerciseWriteSchema,
+	trainingGoalWriteSchema,
+	trainingMeasurementWriteSchema,
+	trainingPlanWriteSchema,
+	trainingSessionWriteSchema
+} from './training';
 
 const uuid = z.string().uuid();
 const isoDate = z
@@ -148,6 +155,8 @@ export const importReminderSchema = z.object({
 	enabled: z.boolean().nullish()
 });
 
+const trainingRow = <T extends z.ZodType>(row: T) => z.object({ id: uuid.toLowerCase() }).and(row);
+
 /**
  * The subset of a Bissbilanz export archive that can be restored. Unknown keys
  * (profile, identities, preferences, AI tasks, images) are ignored rather than
@@ -165,7 +174,12 @@ export const importArchiveSchema = z.object({
 	weightEntries: z.array(importWeightEntrySchema).optional(),
 	sleepEntries: z.array(importSleepEntrySchema).optional(),
 	dayProperties: z.array(importDayPropertySchema).optional(),
-	reminders: z.array(importReminderSchema).optional()
+	reminders: z.array(importReminderSchema).optional(),
+	trainingSessions: z.array(trainingRow(trainingSessionWriteSchema)).optional(),
+	trainingPlans: z.array(trainingRow(trainingPlanWriteSchema)).optional(),
+	trainingGoals: z.array(trainingRow(trainingGoalWriteSchema)).optional(),
+	trainingExercises: z.array(trainingRow(trainingExerciseWriteSchema)).optional(),
+	trainingMeasurements: z.array(trainingRow(trainingMeasurementWriteSchema)).optional()
 });
 
 export type ImportArchive = z.infer<typeof importArchiveSchema>;

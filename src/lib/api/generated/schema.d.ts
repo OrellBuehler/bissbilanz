@@ -811,6 +811,181 @@ export interface paths {
 		patch: operations['updateFastingSession'];
 		trace?: never;
 	};
+	'/api/training/sessions': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Returns the workouts, newest first, a running one (endedAt null) included. */
+		get: operations['listTrainingSessions'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/training/sessions/{id}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Creates or replaces a workout under the id the client made. The later X-Client-Edited-At wins. */
+		put: operations['putTrainingSession'];
+		post?: never;
+		/** @description Deletes a workout. */
+		delete: operations['deleteTrainingSession'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/training/plans': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Returns the training plans. */
+		get: operations['listTrainingPlans'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/training/plans/{id}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Creates or replaces a training plan under the id the client made. The later X-Client-Edited-At wins. */
+		put: operations['putTrainingPlan'];
+		post?: never;
+		/** @description Deletes a training plan. */
+		delete: operations['deleteTrainingPlan'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/training/goals': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Returns the goal periods, the latest start first. */
+		get: operations['listTrainingGoals'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/training/goals/{id}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Creates or replaces a goal period under the id the client made. The later X-Client-Edited-At wins. */
+		put: operations['putTrainingGoal'];
+		post?: never;
+		/** @description Deletes a goal period. */
+		delete: operations['deleteTrainingGoal'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/training/exercises': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Returns the user's own exercises; the catalogue ships with the apps. */
+		get: operations['listTrainingExercises'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/training/exercises/{id}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Creates or replaces an own exercise under the id the client made. The later X-Client-Edited-At wins. */
+		put: operations['putTrainingExercise'];
+		post?: never;
+		/** @description Deletes an own exercise. */
+		delete: operations['deleteTrainingExercise'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/training/measurements': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Returns the range of motion measurements, newest first. */
+		get: operations['listTrainingMeasurements'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/training/measurements/{id}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Creates or replaces a measurement under the id the client made. The later X-Client-Edited-At wins. */
+		put: operations['putTrainingMeasurement'];
+		post?: never;
+		/** @description Deletes a measurement. */
+		delete: operations['deleteTrainingMeasurement'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/stats/daily': {
 		parameters: {
 			query?: never;
@@ -2362,6 +2537,279 @@ export interface components {
 			endedAt?: string;
 			targetHours?: number;
 		};
+		TrainingSessionWrite: {
+			date: string;
+			/** Format: date-time */
+			startedAt: string;
+			/** @default null */
+			endedAt: string | null;
+			/** @default null */
+			netKcal: number | null;
+			doc: components['schemas']['TrainingSessionDocInput'];
+		};
+		TrainingSessionDocInput: {
+			/** @default 1 */
+			schemaVersion: number;
+			/** @default 0 */
+			rev: number;
+			/** @default null */
+			name: string | null;
+			/** @default null */
+			planId: string | null;
+			/** @default null */
+			planDayId: string | null;
+			/** @default null */
+			bodyWeightKg: number | null;
+			/** @default null */
+			readiness: number | null;
+			/**
+			 * @default logged
+			 * @enum {string}
+			 */
+			origin: 'logged' | 'imported';
+			activity: string;
+			/** @default null */
+			cardio: components['schemas']['TrainingCardioMinutesInput'] | null;
+			/** @default null */
+			recordedBy: ('watch' | 'health') | null;
+			/** @default null */
+			distanceM: number | null;
+			/** @default null */
+			workoutEffort: number | null;
+			/** @default null */
+			heart: components['schemas']['TrainingHeartInput'] | null;
+			/** @default null */
+			notes: string | null;
+			items: components['schemas']['TrainingItemInput'][];
+			/** @default null */
+			energy: components['schemas']['TrainingEnergyInput'] | null;
+			/** @default null */
+			linkedWorkout: components['schemas']['TrainingLinkedWorkoutInput'] | null;
+			/** @default [] */
+			exported: components['schemas']['TrainingExportInput'][];
+		};
+		TrainingCardioMinutesInput: {
+			easyMin: number;
+			moderateMin: number;
+			hardMin: number;
+			/** @enum {string} */
+			source: 'heart' | 'rating' | 'type';
+		};
+		TrainingHeartInput: {
+			avg: number;
+			peak: number;
+			/** @default null */
+			zoneSeconds: number[] | null;
+			/** @default null */
+			curve: number[] | null;
+			/** @default 15 */
+			curveStepSec: number;
+			/** @enum {string} */
+			source: 'strap' | 'apple_watch' | 'watch' | 'unknown';
+		};
+		TrainingItemInput: {
+			/** Format: uuid */
+			id: string;
+			exerciseId: string;
+			name: string;
+			/** @default null */
+			group: string | null;
+			/** @enum {string} */
+			mode: 'reps' | 'seconds' | 'cardio';
+			/** @default false */
+			perSide: boolean;
+			restSec: number;
+			/** @default null */
+			note: string | null;
+			/** @default null */
+			pain: components['schemas']['TrainingPainInput'] | null;
+			sets: components['schemas']['TrainingSetInput'][];
+		};
+		TrainingPainInput: {
+			score: number;
+			/** @default null */
+			note: string | null;
+		};
+		TrainingSetInput: {
+			/** Format: uuid */
+			id: string;
+			/** @enum {string} */
+			kind: 'warmup' | 'work';
+			/** @default null */
+			target: components['schemas']['TrainingSetTargetInput'] | null;
+			/** @default null */
+			actual: components['schemas']['TrainingSetActualInput'] | null;
+			/** @default null */
+			effort: number | null;
+			/** @enum {string} */
+			status: 'open' | 'done' | 'skipped';
+			/** @default null */
+			startedAt: string | null;
+			/** @default null */
+			doneAt: string | null;
+			/** @default null */
+			heart: components['schemas']['TrainingSetHeartInput'] | null;
+		};
+		TrainingSetTargetInput: {
+			kg?: number | null;
+			reps?: number[] | null;
+			seconds?: number | null;
+			meters?: number | null;
+			intensity?: ('easy' | 'moderate' | 'hard') | null;
+		};
+		TrainingSetActualInput: {
+			kg?: number | null;
+			reps?: number | null;
+			seconds?: number | null;
+			secondsRight?: number | null;
+			meters?: number | null;
+		};
+		TrainingSetHeartInput: {
+			/** @default null */
+			before: number | null;
+			/** @default null */
+			peak: number | null;
+			/** @default null */
+			after60: number | null;
+			samples: number;
+		};
+		TrainingEnergyInput: {
+			met: number;
+			/** @enum {string} */
+			source: 'estimate' | 'manual';
+		};
+		TrainingLinkedWorkoutInput: {
+			/** @enum {string} */
+			source: 'apple_health' | 'health_connect';
+			externalId: string;
+			/** Format: date-time */
+			startedAt: string;
+			/** Format: date-time */
+			endedAt: string;
+			kcal: number;
+		};
+		TrainingExportInput: {
+			/** @enum {string} */
+			source: 'apple_health' | 'health_connect';
+			externalId: string;
+		};
+		TrainingPlanWrite: {
+			name: string;
+			/** @default false */
+			archived: boolean;
+			doc: components['schemas']['TrainingPlanDocInput'];
+		};
+		TrainingPlanDocInput: {
+			/** @default 1 */
+			schemaVersion: number;
+			/** @enum {string} */
+			repeat: 'weekdays' | 'rotation';
+			/** @default null */
+			activatedAt: string | null;
+			/** @default null */
+			templateId: string | null;
+			days: components['schemas']['TrainingPlanDayInput'][];
+		};
+		TrainingPlanDayInput: {
+			/** Format: uuid */
+			id: string;
+			name: string;
+			/** @default [] */
+			weekdays: number[];
+			items: components['schemas']['TrainingPlanItemInput'][];
+		};
+		TrainingPlanItemInput: {
+			/** Format: uuid */
+			id: string;
+			exerciseId: string;
+			/** @default null */
+			group: string | null;
+			/** @default false */
+			perSide: boolean;
+			/** @default null */
+			restSec: number | null;
+			sets: components['schemas']['TrainingPlanSetInput'][];
+		};
+		TrainingPlanSetInput: {
+			/** @enum {string} */
+			kind: 'warmup' | 'work';
+			count: number;
+			reps?: number[] | null;
+			seconds?: number | null;
+			meters?: number | null;
+			intensity?: ('easy' | 'moderate' | 'hard') | null;
+			kg?: number | null;
+			effort?: number | null;
+		};
+		TrainingGoalWrite: {
+			startDate: string;
+			/** @default null */
+			endDate: string | null;
+			/** @enum {string} */
+			mainGoal: 'muscle' | 'strength' | 'endurance' | 'health' | 'cut' | 'mobility' | 'maintain';
+			doc: components['schemas']['TrainingGoalDocInput'];
+		};
+		TrainingGoalDocInput: {
+			/** @default 1 */
+			schemaVersion: number;
+			/** @default [] */
+			extras: ('achilles' | 'knee' | 'range')[];
+			/** @default [] */
+			rangeMuscles: string[];
+			sessionsPerWeek: number;
+			/** @default null */
+			cardioMinutes: number | null;
+			/** @enum {string} */
+			experience: 'new' | 'trained';
+			targets: {
+				[key: string]: number;
+			};
+			/** @default [] */
+			overridden: string[];
+		};
+		TrainingExerciseWrite: {
+			name: string;
+			/** @default false */
+			archived: boolean;
+			doc: components['schemas']['TrainingExerciseDocInput'];
+		};
+		TrainingExerciseDocInput: {
+			/** @default 1 */
+			schemaVersion: number;
+			equipment: string;
+			/** @enum {string} */
+			mode: 'reps' | 'seconds' | 'cardio';
+			/** @default false */
+			perSide: boolean;
+			contributions: {
+				[key: string]: number;
+			};
+			/** @default [] */
+			alsoInvolved: string[];
+			/** @default null */
+			weightStepKg: number | null;
+		};
+		TrainingMeasurementWrite: {
+			/** @enum {string} */
+			kind: 'knee_to_wall' | 'straight_leg_raise';
+			date: string;
+			/** @default null */
+			side: ('left' | 'right') | null;
+			value: number;
+			/**
+			 * @default {
+			 *       "schemaVersion": 1,
+			 *       "note": null
+			 *     }
+			 */
+			doc: components['schemas']['TrainingMeasurementDocInput'];
+		};
+		TrainingMeasurementDocInput: {
+			/** @default 1 */
+			schemaVersion: number;
+			/** @default null */
+			note: string | null;
+		};
 		DayPropertiesSet: {
 			date: string;
 			isFastingDay?: boolean;
@@ -2460,6 +2908,24 @@ export interface components {
 			customNutrientReferences?: {
 				[key: string]: number;
 			} | null;
+			/** @description Shows the workout module. Off by default. */
+			trainingEnabled?: boolean;
+			/**
+			 * @description When the app asks how many repetitions were left: after the last set of an exercise ('last', the default), after every set or never.
+			 * @enum {string}
+			 */
+			effortPrompt?: 'last' | 'every' | 'never';
+			/**
+			 * @description Shows effort as repetitions left ('left', the default) or as RPE ('rpe').
+			 * @enum {string}
+			 */
+			effortScale?: 'left' | 'rpe';
+			/** @description Ids of the muscle groups the app leaves out. */
+			hiddenMuscles?: string[];
+			/** @description The optional hints that are on: eating little for the training ('low_food', on by default), the question how recovered the user feels ('readiness') and the range of motion checks ('range_tests'). */
+			trainingNotes?: ('low_food' | 'readiness' | 'range_tests')[];
+			maxHeartRate?: number | null;
+			maxHeartRateSource?: ('entered' | 'estimated') | null;
 			/** @enum {string} */
 			aiTaskProcessor?: 'assistant' | 'device' | 'claude';
 			aiTaskAutoLog?: boolean;
@@ -3541,6 +4007,257 @@ export interface components {
 		FastingSessionResponse: {
 			session: components['schemas']['FastingSession'];
 		};
+		TrainingSessionsResponse: {
+			sessions: components['schemas']['TrainingSession'][];
+			/** @description Pass as before for the next, older page; null on the last one. */
+			nextBefore: string | null;
+		};
+		TrainingSession: {
+			/** Format: uuid */
+			id: string;
+			/** @description The local day the workout belongs to. */
+			date: string;
+			startedAt: string;
+			/** @description null while the workout still runs; leave such a row out of every total. */
+			endedAt: string | null;
+			netKcal: number | null;
+			doc: components['schemas']['TrainingSessionDoc'];
+			createdAt?: string;
+			updatedAt?: string;
+		};
+		TrainingSessionDoc: {
+			schemaVersion: number;
+			rev: number;
+			name: string | null;
+			planId: string | null;
+			planDayId: string | null;
+			bodyWeightKg: number | null;
+			readiness: number | null;
+			origin: string;
+			/** @description 'strength' or a cardio activity such as 'running'; an open list. */
+			activity: string;
+			cardio: components['schemas']['TrainingCardioMinutes'] | null;
+			recordedBy: string | null;
+			distanceM: number | null;
+			workoutEffort: number | null;
+			heart: components['schemas']['TrainingHeart'] | null;
+			notes: string | null;
+			items: components['schemas']['TrainingItem'][];
+			energy: components['schemas']['TrainingEnergy'] | null;
+			linkedWorkout: components['schemas']['TrainingLinkedWorkout'] | null;
+			exported: components['schemas']['TrainingExport'][];
+		};
+		TrainingCardioMinutes: {
+			easyMin: number;
+			moderateMin: number;
+			hardMin: number;
+			source: string;
+		};
+		TrainingHeart: {
+			avg: number;
+			peak: number;
+			zoneSeconds: number[] | null;
+			curve: number[] | null;
+			curveStepSec: number;
+			source: string;
+		};
+		TrainingItem: {
+			/** Format: uuid */
+			id: string;
+			/** @description A slug of the exercise catalogue or the UUID of one of the user's own exercises. The name stays readable when neither is known. */
+			exerciseId: string;
+			name: string;
+			group: string | null;
+			mode: string;
+			perSide: boolean;
+			restSec: number;
+			note: string | null;
+			pain: components['schemas']['TrainingPain'] | null;
+			sets: components['schemas']['TrainingSet'][];
+		};
+		/** @description A note the user made. Show it; no rule may read it. */
+		TrainingPain: {
+			score: number;
+			note: string | null;
+		};
+		TrainingSet: {
+			/** Format: uuid */
+			id: string;
+			kind: string;
+			target: components['schemas']['TrainingSetTarget'] | null;
+			actual: components['schemas']['TrainingSetActual'] | null;
+			/** @description Repetitions left, 0 to 5 in half steps; 5 means 5 or more. */
+			effort: number | null;
+			status: string;
+			startedAt: string | null;
+			doneAt: string | null;
+			heart: components['schemas']['TrainingSetHeart'] | null;
+		};
+		/** @description What was planned; reps is the lowest and the highest number. */
+		TrainingSetTarget: {
+			kg?: number | null;
+			reps?: number[] | null;
+			seconds?: number | null;
+			meters?: number | null;
+			intensity?: string | null;
+		};
+		/** @description What was done. On a bodyweight exercise kg is extra weight, negative for assistance. */
+		TrainingSetActual: {
+			kg?: number | null;
+			reps?: number | null;
+			seconds?: number | null;
+			secondsRight?: number | null;
+			meters?: number | null;
+		};
+		TrainingSetHeart: {
+			before: number | null;
+			peak: number | null;
+			after60: number | null;
+			samples: number;
+		};
+		TrainingEnergy: {
+			met: number;
+			source: string;
+		};
+		TrainingLinkedWorkout: {
+			source: string;
+			externalId: string;
+			startedAt: string;
+			endedAt: string;
+			kcal: number;
+		};
+		TrainingExport: {
+			source: string;
+			externalId: string;
+		};
+		TrainingSessionResponse: {
+			session: components['schemas']['TrainingSession'];
+		};
+		TrainingPlansResponse: {
+			plans: components['schemas']['TrainingPlan'][];
+		};
+		TrainingPlan: {
+			/** Format: uuid */
+			id: string;
+			name: string;
+			archived: boolean;
+			doc: components['schemas']['TrainingPlanDoc'];
+			createdAt?: string;
+			updatedAt?: string;
+		};
+		TrainingPlanDoc: {
+			schemaVersion: number;
+			repeat: string;
+			/** @description The active plan is the one with the latest value. */
+			activatedAt: string | null;
+			templateId: string | null;
+			days: components['schemas']['TrainingPlanDay'][];
+		};
+		TrainingPlanDay: {
+			/** Format: uuid */
+			id: string;
+			name: string;
+			weekdays: number[];
+			items: components['schemas']['TrainingPlanItem'][];
+		};
+		TrainingPlanItem: {
+			/** Format: uuid */
+			id: string;
+			exerciseId: string;
+			group: string | null;
+			perSide: boolean;
+			restSec: number | null;
+			sets: components['schemas']['TrainingPlanSet'][];
+		};
+		TrainingPlanSet: {
+			kind: string;
+			count: number;
+			reps?: number[] | null;
+			seconds?: number | null;
+			meters?: number | null;
+			intensity?: string | null;
+			kg?: number | null;
+			effort?: number | null;
+		};
+		TrainingPlanResponse: {
+			plan: components['schemas']['TrainingPlan'];
+		};
+		TrainingGoalsResponse: {
+			goals: components['schemas']['TrainingGoal'][];
+		};
+		TrainingGoal: {
+			/** Format: uuid */
+			id: string;
+			startDate: string;
+			endDate: string | null;
+			mainGoal: string;
+			doc: components['schemas']['TrainingGoalDoc'];
+			createdAt?: string;
+			updatedAt?: string;
+		};
+		TrainingGoalDoc: {
+			schemaVersion: number;
+			extras: string[];
+			rangeMuscles: string[];
+			sessionsPerWeek: number;
+			cardioMinutes: number | null;
+			experience: string;
+			targets: {
+				[key: string]: number;
+			};
+			overridden: string[];
+		};
+		TrainingGoalResponse: {
+			goal: components['schemas']['TrainingGoal'];
+		};
+		TrainingExercisesResponse: {
+			exercises: components['schemas']['TrainingExercise'][];
+		};
+		TrainingExercise: {
+			/** Format: uuid */
+			id: string;
+			name: string;
+			archived: boolean;
+			doc: components['schemas']['TrainingExerciseDoc'];
+			createdAt?: string;
+			updatedAt?: string;
+		};
+		TrainingExerciseDoc: {
+			schemaVersion: number;
+			equipment: string;
+			mode: string;
+			perSide: boolean;
+			/** @description Muscle id to the share of a set it counts: 1 for a target, 0.5 for a helper. */
+			contributions: {
+				[key: string]: number;
+			};
+			alsoInvolved: string[];
+			weightStepKg: number | null;
+		};
+		TrainingExerciseResponse: {
+			exercise: components['schemas']['TrainingExercise'];
+		};
+		TrainingMeasurementsResponse: {
+			measurements: components['schemas']['TrainingMeasurement'][];
+		};
+		TrainingMeasurement: {
+			/** Format: uuid */
+			id: string;
+			kind: string;
+			date: string;
+			side: string | null;
+			value: number;
+			doc: components['schemas']['TrainingMeasurementDoc'];
+			createdAt?: string;
+			updatedAt?: string;
+		};
+		TrainingMeasurementDoc: {
+			schemaVersion: number;
+			note: string | null;
+		};
+		TrainingMeasurementResponse: {
+			measurement: components['schemas']['TrainingMeasurement'];
+		};
 		DailyStatsResponse: {
 			data: components['schemas']['DailyStat'][];
 			goals: components['schemas']['GoalsSummary'];
@@ -3670,6 +4387,16 @@ export interface components {
 			customNutrientReferences?: {
 				[key: string]: number;
 			} | null;
+			/** @description Shows the workout module. The server always sends it; a server without it has no /api/training routes, so offer the module only when it is there. */
+			trainingEnabled?: boolean;
+			/** @description Treat an absent or unknown value as 'last'. */
+			effortPrompt?: string;
+			/** @description Treat an absent or unknown value as 'left'. */
+			effortScale?: string;
+			hiddenMuscles?: string[];
+			trainingNotes?: string[];
+			maxHeartRate?: number | null;
+			maxHeartRateSource?: string | null;
 			/** @enum {string} */
 			aiTaskProcessor: 'assistant' | 'device';
 			/** @description The stored processor, including values newer than the legacy aiTaskProcessor enum (e.g. 'claude'). Unknown values should be treated like aiTaskProcessor. */
@@ -6732,6 +7459,347 @@ export interface operations {
 				};
 			};
 			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	listTrainingSessions: {
+		parameters: {
+			query?: {
+				from?: string;
+				to?: string;
+				limit?: number;
+				before?: string;
+			};
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TrainingSessionsResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+		};
+	};
+	putTrainingSession: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['TrainingSessionWrite'];
+			};
+		};
+		responses: {
+			/** @description Created or replaced */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TrainingSessionResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	deleteTrainingSession: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			204: components['responses']['DeletedResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	listTrainingPlans: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TrainingPlansResponse'];
+				};
+			};
+			401: components['responses']['UnauthorizedResponse'];
+		};
+	};
+	putTrainingPlan: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['TrainingPlanWrite'];
+			};
+		};
+		responses: {
+			/** @description Created or replaced */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TrainingPlanResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	deleteTrainingPlan: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			204: components['responses']['DeletedResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	listTrainingGoals: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TrainingGoalsResponse'];
+				};
+			};
+			401: components['responses']['UnauthorizedResponse'];
+		};
+	};
+	putTrainingGoal: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['TrainingGoalWrite'];
+			};
+		};
+		responses: {
+			/** @description Created or replaced */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TrainingGoalResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	deleteTrainingGoal: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			204: components['responses']['DeletedResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	listTrainingExercises: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TrainingExercisesResponse'];
+				};
+			};
+			401: components['responses']['UnauthorizedResponse'];
+		};
+	};
+	putTrainingExercise: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['TrainingExerciseWrite'];
+			};
+		};
+		responses: {
+			/** @description Created or replaced */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TrainingExerciseResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	deleteTrainingExercise: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			204: components['responses']['DeletedResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	listTrainingMeasurements: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TrainingMeasurementsResponse'];
+				};
+			};
+			401: components['responses']['UnauthorizedResponse'];
+		};
+	};
+	putTrainingMeasurement: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['TrainingMeasurementWrite'];
+			};
+		};
+		responses: {
+			/** @description Created or replaced */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TrainingMeasurementResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	deleteTrainingMeasurement: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			204: components['responses']['DeletedResponse'];
 			401: components['responses']['UnauthorizedResponse'];
 			404: components['responses']['NotFoundResponse'];
 			409: components['responses']['ConflictResponse'];

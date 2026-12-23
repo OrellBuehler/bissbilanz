@@ -25,6 +25,11 @@ import {
 	sleepEntries,
 	supplementIngredients,
 	supplements,
+	trainingExercises,
+	trainingGoals,
+	trainingMeasurements,
+	trainingPlans,
+	trainingSessions,
 	uploads,
 	userGoals,
 	userPreferences,
@@ -33,6 +38,7 @@ import {
 	widgetInstallations
 } from '$lib/server/schema';
 import type { getTestDB } from './helpers';
+import { exerciseDoc, goalDoc, planDoc, sessionDoc } from '../helpers/training';
 
 export const D1 = '2026-03-10';
 export const D2 = '2026-03-11';
@@ -278,6 +284,42 @@ export const seeders = {
 		w.a.fast = row.id;
 	},
 
+	training: async (w: World) => {
+		const own = () => ({ userId: w.A, id: randomUUID() });
+		const session = {
+			...own(),
+			date: D1,
+			startedAt: new Date('2026-03-10T17:00:00Z'),
+			endedAt: new Date('2026-03-10T18:00:00Z'),
+			doc: sessionDoc({ notes: 'isoA-workout' })
+		};
+		const plan = { ...own(), name: 'isoA-plan', doc: planDoc() };
+		const goal = {
+			...own(),
+			startDate: '2026-03-09',
+			mainGoal: 'muscle' as const,
+			doc: goalDoc()
+		};
+		const exercise = { ...own(), name: 'isoA-exercise', doc: exerciseDoc() };
+		const measurement = {
+			...own(),
+			kind: 'knee_to_wall' as const,
+			date: D1,
+			value: 11,
+			doc: { schemaVersion: 1, note: 'isoA-measurement' }
+		};
+		await w.db.insert(trainingSessions).values(session);
+		await w.db.insert(trainingPlans).values(plan);
+		await w.db.insert(trainingGoals).values(goal);
+		await w.db.insert(trainingExercises).values(exercise);
+		await w.db.insert(trainingMeasurements).values(measurement);
+		w.a.trainingSession = session.id;
+		w.a.trainingPlan = plan.id;
+		w.a.trainingGoal = goal.id;
+		w.a.trainingExercise = exercise.id;
+		w.a.trainingMeasurement = measurement.id;
+	},
+
 	pushSubscriptions: async (w: World) => {
 		w.a.pushEndpoint = 'https://push.example.test/isoA-endpoint';
 		await w.db.insert(pushSubscriptions).values({
@@ -395,6 +437,11 @@ const snapshotQueries = (w: World) => {
 		aiTasks: db.select().from(aiTasks).where(own(aiTasks)),
 		pushSubscriptions: db.select().from(pushSubscriptions).where(own(pushSubscriptions)),
 		widgetInstallations: db.select().from(widgetInstallations).where(own(widgetInstallations)),
+		trainingSessions: db.select().from(trainingSessions).where(own(trainingSessions)),
+		trainingPlans: db.select().from(trainingPlans).where(own(trainingPlans)),
+		trainingGoals: db.select().from(trainingGoals).where(own(trainingGoals)),
+		trainingExercises: db.select().from(trainingExercises).where(own(trainingExercises)),
+		trainingMeasurements: db.select().from(trainingMeasurements).where(own(trainingMeasurements)),
 		uploads: db.select().from(uploads).where(own(uploads)),
 		identities: db.select().from(identities).where(own(identities)),
 		catalogAccess: db.select().from(catalogAccess).where(own(catalogAccess))

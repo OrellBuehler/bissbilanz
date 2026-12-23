@@ -19,6 +19,14 @@ import {
 import { reminderCreateSchema, reminderUpdateSchema } from './validation/reminders';
 import { weightCreateSchema, weightUpdateSchema } from './validation/weight';
 import { fastingSessionUpsertSchema, fastingSessionUpdateSchema } from './validation/fasting';
+import {
+	trainingExerciseWriteSchema,
+	trainingGoalWriteSchema,
+	trainingMeasurementWriteSchema,
+	trainingPlanWriteSchema,
+	trainingSessionWriteSchema,
+	trainingSessionsQuerySchema
+} from './validation/training';
 import { preferencesUpdateSchema } from './validation/preferences';
 import { topFoodsSortSchema } from './validation/stats';
 import { mealTypeCreateSchema, mealTypeUpdateSchema } from './validation/meal-types';
@@ -94,6 +102,18 @@ import {
 	fastingSessionsResponseSchema,
 	fastingSessionResponseSchema
 } from './validation/responses/fasting';
+import {
+	trainingExerciseResponseSchema,
+	trainingExercisesResponseSchema,
+	trainingGoalResponseSchema,
+	trainingGoalsResponseSchema,
+	trainingMeasurementResponseSchema,
+	trainingMeasurementsResponseSchema,
+	trainingPlanResponseSchema,
+	trainingPlansResponseSchema,
+	trainingSessionResponseSchema,
+	trainingSessionsResponseSchema
+} from './validation/responses/training';
 import {
 	dailyStatsResponseSchema,
 	weeklyStatsResponseSchema,
@@ -1686,6 +1706,250 @@ export const apiPaths = {
 			operationId: 'deleteFastingSession',
 			tags: ['Fasting'],
 			description: 'Delete a completed fasting session.',
+			requestParams: { path: uuidPathId },
+			responses: {
+				'204': res204,
+				'401': res401,
+				'404': res404,
+				'409': res409
+			}
+		}
+	},
+
+	// ── Training ──────────────────────────────────────────
+	'/api/training/sessions': {
+		get: {
+			operationId: 'listTrainingSessions',
+			tags: ['Training'],
+			description: 'Returns the workouts, newest first, a running one (endedAt null) included.',
+			requestParams: { query: trainingSessionsQuerySchema },
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: trainingSessionsResponseSchema } }
+				},
+				'400': res400,
+				'401': res401
+			}
+		}
+	},
+	'/api/training/sessions/{id}': {
+		put: {
+			operationId: 'putTrainingSession',
+			tags: ['Training'],
+			description:
+				'Creates or replaces a workout under the id the client made. The later X-Client-Edited-At wins.',
+			requestParams: { path: uuidPathId },
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: trainingSessionWriteSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Created or replaced',
+					content: { 'application/json': { schema: trainingSessionResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'409': res409
+			}
+		},
+		delete: {
+			operationId: 'deleteTrainingSession',
+			tags: ['Training'],
+			description: 'Deletes a workout.',
+			requestParams: { path: uuidPathId },
+			responses: {
+				'204': res204,
+				'401': res401,
+				'404': res404,
+				'409': res409
+			}
+		}
+	},
+	'/api/training/plans': {
+		get: {
+			operationId: 'listTrainingPlans',
+			tags: ['Training'],
+			description: 'Returns the training plans.',
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: trainingPlansResponseSchema } }
+				},
+				'401': res401
+			}
+		}
+	},
+	'/api/training/plans/{id}': {
+		put: {
+			operationId: 'putTrainingPlan',
+			tags: ['Training'],
+			description:
+				'Creates or replaces a training plan under the id the client made. The later X-Client-Edited-At wins.',
+			requestParams: { path: uuidPathId },
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: trainingPlanWriteSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Created or replaced',
+					content: { 'application/json': { schema: trainingPlanResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'409': res409
+			}
+		},
+		delete: {
+			operationId: 'deleteTrainingPlan',
+			tags: ['Training'],
+			description: 'Deletes a training plan.',
+			requestParams: { path: uuidPathId },
+			responses: {
+				'204': res204,
+				'401': res401,
+				'404': res404,
+				'409': res409
+			}
+		}
+	},
+	'/api/training/goals': {
+		get: {
+			operationId: 'listTrainingGoals',
+			tags: ['Training'],
+			description: 'Returns the goal periods, the latest start first.',
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: trainingGoalsResponseSchema } }
+				},
+				'401': res401
+			}
+		}
+	},
+	'/api/training/goals/{id}': {
+		put: {
+			operationId: 'putTrainingGoal',
+			tags: ['Training'],
+			description:
+				'Creates or replaces a goal period under the id the client made. The later X-Client-Edited-At wins.',
+			requestParams: { path: uuidPathId },
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: trainingGoalWriteSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Created or replaced',
+					content: { 'application/json': { schema: trainingGoalResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'409': res409
+			}
+		},
+		delete: {
+			operationId: 'deleteTrainingGoal',
+			tags: ['Training'],
+			description: 'Deletes a goal period.',
+			requestParams: { path: uuidPathId },
+			responses: {
+				'204': res204,
+				'401': res401,
+				'404': res404,
+				'409': res409
+			}
+		}
+	},
+	'/api/training/exercises': {
+		get: {
+			operationId: 'listTrainingExercises',
+			tags: ['Training'],
+			description: "Returns the user's own exercises; the catalogue ships with the apps.",
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: trainingExercisesResponseSchema } }
+				},
+				'401': res401
+			}
+		}
+	},
+	'/api/training/exercises/{id}': {
+		put: {
+			operationId: 'putTrainingExercise',
+			tags: ['Training'],
+			description:
+				'Creates or replaces an own exercise under the id the client made. The later X-Client-Edited-At wins.',
+			requestParams: { path: uuidPathId },
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: trainingExerciseWriteSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Created or replaced',
+					content: { 'application/json': { schema: trainingExerciseResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'409': res409
+			}
+		},
+		delete: {
+			operationId: 'deleteTrainingExercise',
+			tags: ['Training'],
+			description: 'Deletes an own exercise.',
+			requestParams: { path: uuidPathId },
+			responses: {
+				'204': res204,
+				'401': res401,
+				'404': res404,
+				'409': res409
+			}
+		}
+	},
+	'/api/training/measurements': {
+		get: {
+			operationId: 'listTrainingMeasurements',
+			tags: ['Training'],
+			description: 'Returns the range of motion measurements, newest first.',
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: trainingMeasurementsResponseSchema } }
+				},
+				'401': res401
+			}
+		}
+	},
+	'/api/training/measurements/{id}': {
+		put: {
+			operationId: 'putTrainingMeasurement',
+			tags: ['Training'],
+			description:
+				'Creates or replaces a measurement under the id the client made. The later X-Client-Edited-At wins.',
+			requestParams: { path: uuidPathId },
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: trainingMeasurementWriteSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Created or replaced',
+					content: { 'application/json': { schema: trainingMeasurementResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'409': res409
+			}
+		},
+		delete: {
+			operationId: 'deleteTrainingMeasurement',
+			tags: ['Training'],
+			description: 'Deletes a measurement.',
 			requestParams: { path: uuidPathId },
 			responses: {
 				'204': res204,

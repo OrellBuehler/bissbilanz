@@ -13,7 +13,7 @@
 	<div class="mx-auto max-w-5xl px-6 pt-12 pb-16 md:pt-16">
 		<PublicTitle title={m.privacy_page_title()}>
 			<p class="type-label text-ink-secondary">
-				<NumText text={m.privacy_effective_date({ date: 'December 8, 2026' })} />
+				<NumText text={m.privacy_effective_date({ date: 'December 23, 2026' })} />
 			</p>
 		</PublicTitle>
 		<Prose class="mt-10">
@@ -54,6 +54,12 @@
 				<li>
 					<strong>Fasting:</strong> Whether you marked a day as a fasting day, and the start and end times
 					of fasts you track.
+				</li>
+				<li>
+					<strong>Workouts:</strong> If you switch on training, the workouts you log: exercises, sets,
+					weights, repetitions, times, distance, how hard it felt and your notes, including a note about
+					pain if you write one, and the exercises, plans, goals and range of motion checks you create.
+					Your body weight is copied into a workout to estimate its calories.
 				</li>
 				<li>
 					<strong>Meal photos for AI estimation:</strong> If you use the AI meal estimation feature, the

@@ -18,6 +18,18 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
+import { DEFAULT_HIDDEN_MUSCLES } from '../training/preferences';
+import type {
+	BodySide,
+	ExerciseDoc,
+	GoalDoc,
+	MainGoal,
+	MeasurementDoc,
+	MeasurementKind,
+	PlanDoc,
+	SessionDoc
+} from '../training/types';
+
 import { servingUnitValues } from '../units';
 export type { ServingUnit } from '../units';
 export { servingUnitValues } from '../units';
@@ -552,6 +564,20 @@ export const userPreferences = pgTable(
 		// Micronutrient reference values: 'us' | 'ch' | 'custom' ($lib/analytics/nutrient-reference-sets).
 		nutrientReferenceSet: text('nutrient_reference_set').notNull().default('us'),
 		customNutrientReferences: jsonb('custom_nutrient_references').$type<Record<string, number>>(),
+		// The workout module ($lib/training/preferences).
+		trainingEnabled: boolean('training_enabled').notNull().default(false),
+		effortPrompt: text('effort_prompt').notNull().default('last'),
+		effortScale: text('effort_scale').notNull().default('left'),
+		hiddenMuscles: text('hidden_muscles')
+			.array()
+			.notNull()
+			.default(sql`ARRAY[${sqlInList(DEFAULT_HIDDEN_MUSCLES)}]::text[]`),
+		trainingNotes: text('training_notes')
+			.array()
+			.notNull()
+			.default(sql`ARRAY['low_food']::text[]`),
+		maxHeartRate: integer('max_heart_rate'),
+		maxHeartRateSource: text('max_heart_rate_source'),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow()
 	},
 	(table) => [
@@ -562,6 +588,10 @@ export const userPreferences = pgTable(
 		check(
 			'user_preferences_ai_task_processor_valid',
 			sql`${table.aiTaskProcessor} IN (${sqlInList(aiTaskProcessorKindValues)})`
+		),
+		check(
+			'user_preferences_max_heart_rate_range',
+			sql`${table.maxHeartRate} >= 60 AND ${table.maxHeartRate} <= 250`
 		)
 	]
 );
@@ -860,6 +890,101 @@ export const fastingSessions = pgTable(
 			'fasting_sessions_target_valid',
 			sql`${table.targetHours} >= 1 AND ${table.targetHours} <= 168`
 		)
+	]
+);
+
+// Workouts: five tables of one shape. The id comes from the client and is unique per
+// user, so an upload never collides with another account; ids that point at other rows
+// are not foreign keys, because offline phones send rows in any order.
+const trainingColumns = () => ({
+	userId: uuid('user_id')
+		.notNull()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	id: uuid('id').notNull(),
+	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+export const trainingSessions = pgTable(
+	'training_sessions',
+	{
+		...trainingColumns(),
+		date: date('date').notNull(),
+		startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+		// Null while the workout runs; every total ignores such a row.
+		endedAt: timestamp('ended_at', { withTimezone: true }),
+		planId: uuid('plan_id'),
+		netKcal: integer('net_kcal'),
+		doc: jsonb('doc').$type<SessionDoc>().notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.userId, table.id] }),
+		index('idx_training_sessions_user_date').on(table.userId, table.date),
+		index('idx_training_sessions_user_started').on(table.userId, table.startedAt, table.id),
+		check('training_sessions_range_valid', sql`${table.endedAt} >= ${table.startedAt}`),
+		check('training_sessions_net_kcal_valid', sql`${table.netKcal} >= 0`)
+	]
+);
+
+export const trainingPlans = pgTable(
+	'training_plans',
+	{
+		...trainingColumns(),
+		name: text('name').notNull(),
+		archived: boolean('archived').notNull().default(false),
+		doc: jsonb('doc').$type<PlanDoc>().notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.userId, table.id] }),
+		check('training_plans_name_valid', sql`char_length(${table.name}) BETWEEN 1 AND 100`)
+	]
+);
+
+export const trainingGoals = pgTable(
+	'training_goals',
+	{
+		...trainingColumns(),
+		startDate: date('start_date').notNull(),
+		endDate: date('end_date'),
+		mainGoal: text('main_goal').$type<MainGoal>().notNull(),
+		doc: jsonb('doc').$type<GoalDoc>().notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.userId, table.id] }),
+		index('idx_training_goals_user_start').on(table.userId, table.startDate),
+		check('training_goals_starts_monday', sql`EXTRACT(ISODOW FROM ${table.startDate}) = 1`),
+		check('training_goals_range_valid', sql`${table.endDate} >= ${table.startDate}`)
+	]
+);
+
+export const trainingExercises = pgTable(
+	'training_exercises',
+	{
+		...trainingColumns(),
+		name: text('name').notNull(),
+		archived: boolean('archived').notNull().default(false),
+		doc: jsonb('doc').$type<ExerciseDoc>().notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.userId, table.id] }),
+		check('training_exercises_name_valid', sql`char_length(${table.name}) BETWEEN 1 AND 100`)
+	]
+);
+
+export const trainingMeasurements = pgTable(
+	'training_measurements',
+	{
+		...trainingColumns(),
+		kind: text('kind').$type<MeasurementKind>().notNull(),
+		date: date('date').notNull(),
+		side: text('side').$type<BodySide>(),
+		value: real('value').notNull(),
+		doc: jsonb('doc').$type<MeasurementDoc>().notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.userId, table.id] }),
+		index('idx_training_measurements_user_kind_date').on(table.userId, table.kind, table.date),
+		check('training_measurements_value_valid', sql`${table.value} >= 0 AND ${table.value} <= 200`)
 	]
 );
 

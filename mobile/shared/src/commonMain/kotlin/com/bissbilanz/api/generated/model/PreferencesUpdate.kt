@@ -53,6 +53,13 @@ import kotlinx.serialization.encoding.*
  * @param todayHeroFigure The big number on Today: calories left ('remaining', the default), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget').
  * @param nutrientReferenceSet The micronutrient reference values the insights compare intake with: the US Dietary Reference Intakes ('us', the default), the Swiss reference values of the FSVO ('ch'; a nutrient without a Swiss value uses the US one) or the user's own values ('custom', from customNutrientReferences; a nutrient without one uses the US value).
  * @param customNutrientReferences
+ * @param trainingEnabled Shows the workout module. Off by default.
+ * @param effortPrompt When the app asks how many repetitions were left: after the last set of an exercise ('last', the default), after every set or never.
+ * @param effortScale Shows effort as repetitions left ('left', the default) or as RPE ('rpe').
+ * @param hiddenMuscles Ids of the muscle groups the app leaves out.
+ * @param trainingNotes The optional hints that are on: eating little for the training ('low_food', on by default), the question how recovered the user feels ('readiness') and the range of motion checks ('range_tests').
+ * @param maxHeartRate
+ * @param maxHeartRateSource
  * @param aiTaskProcessor
  * @param aiTaskAutoLog
  * @param aiResearchNutrients
@@ -97,6 +104,18 @@ data class PreferencesUpdate(
     @SerialName(
         value = "customNutrientReferences",
     ) val customNutrientReferences: kotlin.collections.Map<kotlin.String, kotlin.Double>? = null,
+    // Shows the workout module. Off by default.
+    @SerialName(value = "trainingEnabled") val trainingEnabled: kotlin.Boolean? = null,
+    // When the app asks how many repetitions were left: after the last set of an exercise ('last', the default), after every set or never.
+    @SerialName(value = "effortPrompt") val effortPrompt: PreferencesUpdate.EffortPrompt? = null,
+    // Shows effort as repetitions left ('left', the default) or as RPE ('rpe').
+    @SerialName(value = "effortScale") val effortScale: PreferencesUpdate.EffortScale? = null,
+    // Ids of the muscle groups the app leaves out.
+    @SerialName(value = "hiddenMuscles") val hiddenMuscles: kotlin.collections.List<kotlin.String>? = null,
+    // The optional hints that are on: eating little for the training ('low_food', on by default), the question how recovered the user feels ('readiness') and the range of motion checks ('range_tests').
+    @SerialName(value = "trainingNotes") val trainingNotes: kotlin.collections.List<PreferencesUpdate.TrainingNotes>? = null,
+    @SerialName(value = "maxHeartRate") val maxHeartRate: kotlin.Int? = null,
+    @SerialName(value = "maxHeartRateSource") val maxHeartRateSource: PreferencesUpdate.MaxHeartRateSource? = null,
     @SerialName(value = "aiTaskProcessor") val aiTaskProcessor: PreferencesUpdate.AiTaskProcessor? = null,
     @SerialName(value = "aiTaskAutoLog") val aiTaskAutoLog: kotlin.Boolean? = null,
     @SerialName(value = "aiResearchNutrients") val aiResearchNutrients: kotlin.Boolean? = null,
@@ -364,6 +383,76 @@ data class PreferencesUpdate(
 
         @SerialName(value = "custom")
         custom("custom"),
+    }
+
+    /**
+     * When the app asks how many repetitions were left: after the last set of an exercise ('last', the default), after every set or never.
+     *
+     * Values: last,every,never
+     */
+    @Serializable
+    enum class EffortPrompt(
+        val value: kotlin.String,
+    ) {
+        @SerialName(value = "last")
+        last("last"),
+
+        @SerialName(value = "every")
+        every("every"),
+
+        @SerialName(value = "never")
+        never("never"),
+    }
+
+    /**
+     * Shows effort as repetitions left ('left', the default) or as RPE ('rpe').
+     *
+     * Values: left,rpe
+     */
+    @Serializable
+    enum class EffortScale(
+        val value: kotlin.String,
+    ) {
+        @SerialName(value = "left")
+        left("left"),
+
+        @SerialName(value = "rpe")
+        rpe("rpe"),
+    }
+
+    /**
+     * The optional hints that are on: eating little for the training ('low_food', on by default), the question how recovered the user feels ('readiness') and the range of motion checks ('range_tests').
+     *
+     * Values: low_food,readiness,range_tests
+     */
+    @Serializable
+    enum class TrainingNotes(
+        val value: kotlin.String,
+    ) {
+        @SerialName(value = "low_food")
+        low_food("low_food"),
+
+        @SerialName(value = "readiness")
+        readiness("readiness"),
+
+        @SerialName(value = "range_tests")
+        range_tests("range_tests"),
+    }
+
+    /**
+     *
+     *
+     * Values: entered,estimated
+     */
+    @Serializable
+    enum class MaxHeartRateSource(
+        val value: kotlin.String,
+    ) {
+        @SerialName(value = "entered")
+        entered("entered"),
+
+        @SerialName(value = "estimated")
+        estimated("estimated"),
     }
 
     /**

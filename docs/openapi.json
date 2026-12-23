@@ -2755,6 +2755,559 @@
 				}
 			}
 		},
+		"/api/training/sessions": {
+			"get": {
+				"operationId": "listTrainingSessions",
+				"tags": ["Training"],
+				"description": "Returns the workouts, newest first, a running one (endedAt null) included.",
+				"parameters": [
+					{
+						"in": "query",
+						"name": "from",
+						"schema": {
+							"type": "string",
+							"pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+						}
+					},
+					{
+						"in": "query",
+						"name": "to",
+						"schema": {
+							"type": "string",
+							"pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+						}
+					},
+					{
+						"in": "query",
+						"name": "limit",
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 200
+						}
+					},
+					{
+						"in": "query",
+						"name": "before",
+						"schema": {
+							"type": "string",
+							"maxLength": 100
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TrainingSessionsResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					}
+				}
+			}
+		},
+		"/api/training/sessions/{id}": {
+			"put": {
+				"operationId": "putTrainingSession",
+				"tags": ["Training"],
+				"description": "Creates or replaces a workout under the id the client made. The later X-Client-Edited-At wins.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TrainingSessionWrite"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Created or replaced",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TrainingSessionResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteTrainingSession",
+				"tags": ["Training"],
+				"description": "Deletes a workout.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"204": {
+						"$ref": "#/components/responses/DeletedResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
+		"/api/training/plans": {
+			"get": {
+				"operationId": "listTrainingPlans",
+				"tags": ["Training"],
+				"description": "Returns the training plans.",
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TrainingPlansResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					}
+				}
+			}
+		},
+		"/api/training/plans/{id}": {
+			"put": {
+				"operationId": "putTrainingPlan",
+				"tags": ["Training"],
+				"description": "Creates or replaces a training plan under the id the client made. The later X-Client-Edited-At wins.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TrainingPlanWrite"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Created or replaced",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TrainingPlanResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteTrainingPlan",
+				"tags": ["Training"],
+				"description": "Deletes a training plan.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"204": {
+						"$ref": "#/components/responses/DeletedResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
+		"/api/training/goals": {
+			"get": {
+				"operationId": "listTrainingGoals",
+				"tags": ["Training"],
+				"description": "Returns the goal periods, the latest start first.",
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TrainingGoalsResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					}
+				}
+			}
+		},
+		"/api/training/goals/{id}": {
+			"put": {
+				"operationId": "putTrainingGoal",
+				"tags": ["Training"],
+				"description": "Creates or replaces a goal period under the id the client made. The later X-Client-Edited-At wins.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TrainingGoalWrite"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Created or replaced",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TrainingGoalResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteTrainingGoal",
+				"tags": ["Training"],
+				"description": "Deletes a goal period.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"204": {
+						"$ref": "#/components/responses/DeletedResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
+		"/api/training/exercises": {
+			"get": {
+				"operationId": "listTrainingExercises",
+				"tags": ["Training"],
+				"description": "Returns the user's own exercises; the catalogue ships with the apps.",
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TrainingExercisesResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					}
+				}
+			}
+		},
+		"/api/training/exercises/{id}": {
+			"put": {
+				"operationId": "putTrainingExercise",
+				"tags": ["Training"],
+				"description": "Creates or replaces an own exercise under the id the client made. The later X-Client-Edited-At wins.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TrainingExerciseWrite"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Created or replaced",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TrainingExerciseResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteTrainingExercise",
+				"tags": ["Training"],
+				"description": "Deletes an own exercise.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"204": {
+						"$ref": "#/components/responses/DeletedResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
+		"/api/training/measurements": {
+			"get": {
+				"operationId": "listTrainingMeasurements",
+				"tags": ["Training"],
+				"description": "Returns the range of motion measurements, newest first.",
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TrainingMeasurementsResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					}
+				}
+			}
+		},
+		"/api/training/measurements/{id}": {
+			"put": {
+				"operationId": "putTrainingMeasurement",
+				"tags": ["Training"],
+				"description": "Creates or replaces a measurement under the id the client made. The later X-Client-Edited-At wins.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TrainingMeasurementWrite"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Created or replaced",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TrainingMeasurementResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteTrainingMeasurement",
+				"tags": ["Training"],
+				"description": "Deletes a measurement.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"204": {
+						"$ref": "#/components/responses/DeletedResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
 		"/api/stats/daily": {
 			"get": {
 				"operationId": "getDailyStats",
@@ -10125,6 +10678,1253 @@
 					}
 				}
 			},
+			"TrainingSessionWrite": {
+				"type": "object",
+				"properties": {
+					"date": {
+						"type": "string",
+						"pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+					},
+					"startedAt": {
+						"type": "string",
+						"format": "date-time",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+					},
+					"endedAt": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "date-time",
+								"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"netKcal": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 50000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"doc": {
+						"$ref": "#/components/schemas/TrainingSessionDocInput"
+					}
+				},
+				"required": ["date", "startedAt", "doc"]
+			},
+			"TrainingSessionDocInput": {
+				"type": "object",
+				"properties": {
+					"schemaVersion": {
+						"default": 1,
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 1000
+					},
+					"rev": {
+						"default": 0,
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					},
+					"name": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 100
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"planId": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"planDayId": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"bodyWeightKg": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "number",
+								"exclusiveMinimum": 0,
+								"maximum": 500
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"readiness": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 10
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"origin": {
+						"default": "logged",
+						"type": "string",
+						"enum": ["logged", "imported"]
+					},
+					"activity": {
+						"type": "string",
+						"maxLength": 64,
+						"pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+					},
+					"cardio": {
+						"default": null,
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingCardioMinutesInput"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"recordedBy": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": ["watch", "health"]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"distanceM": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0,
+								"maximum": 1000000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"workoutEffort": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 1,
+								"maximum": 10
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"heart": {
+						"default": null,
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingHeartInput"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"notes": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 4000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"items": {
+						"maxItems": 100,
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingItemInput"
+						}
+					},
+					"energy": {
+						"default": null,
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingEnergyInput"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"linkedWorkout": {
+						"default": null,
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingLinkedWorkoutInput"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"exported": {
+						"default": [],
+						"maxItems": 10,
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingExportInput"
+						}
+					}
+				},
+				"required": ["activity", "items"]
+			},
+			"TrainingCardioMinutesInput": {
+				"type": "object",
+				"properties": {
+					"easyMin": {
+						"type": "number",
+						"minimum": 0,
+						"maximum": 10000
+					},
+					"moderateMin": {
+						"type": "number",
+						"minimum": 0,
+						"maximum": 10000
+					},
+					"hardMin": {
+						"type": "number",
+						"minimum": 0,
+						"maximum": 10000
+					},
+					"source": {
+						"type": "string",
+						"enum": ["heart", "rating", "type"]
+					}
+				},
+				"required": ["easyMin", "moderateMin", "hardMin", "source"]
+			},
+			"TrainingHeartInput": {
+				"type": "object",
+				"properties": {
+					"avg": {
+						"type": "number",
+						"minimum": 0,
+						"maximum": 300
+					},
+					"peak": {
+						"type": "number",
+						"minimum": 0,
+						"maximum": 300
+					},
+					"zoneSeconds": {
+						"default": null,
+						"anyOf": [
+							{
+								"maxItems": 20,
+								"type": "array",
+								"items": {
+									"type": "number",
+									"minimum": 0
+								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"curve": {
+						"default": null,
+						"anyOf": [
+							{
+								"maxItems": 10000,
+								"type": "array",
+								"items": {
+									"type": "number",
+									"minimum": 0,
+									"maximum": 300
+								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"curveStepSec": {
+						"default": 15,
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 600
+					},
+					"source": {
+						"type": "string",
+						"enum": ["strap", "apple_watch", "watch", "unknown"]
+					}
+				},
+				"required": ["avg", "peak", "source"]
+			},
+			"TrainingItemInput": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"exerciseId": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 100
+					},
+					"group": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 40
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"mode": {
+						"type": "string",
+						"enum": ["reps", "seconds", "cardio"]
+					},
+					"perSide": {
+						"default": false,
+						"type": "boolean"
+					},
+					"restSec": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 3600
+					},
+					"note": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 1000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"pain": {
+						"default": null,
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingPainInput"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"sets": {
+						"maxItems": 200,
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingSetInput"
+						}
+					}
+				},
+				"required": ["id", "exerciseId", "name", "mode", "restSec", "sets"]
+			},
+			"TrainingPainInput": {
+				"type": "object",
+				"properties": {
+					"score": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 10
+					},
+					"note": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 1000
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": ["score"]
+			},
+			"TrainingSetInput": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"kind": {
+						"type": "string",
+						"enum": ["warmup", "work"]
+					},
+					"target": {
+						"default": null,
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingSetTargetInput"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"actual": {
+						"default": null,
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingSetActualInput"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"effort": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0,
+								"maximum": 5,
+								"multipleOf": 0.5
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"status": {
+						"type": "string",
+						"enum": ["open", "done", "skipped"]
+					},
+					"startedAt": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "date-time",
+								"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"doneAt": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "date-time",
+								"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"heart": {
+						"default": null,
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingSetHeartInput"
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": ["id", "kind", "status"]
+			},
+			"TrainingSetTargetInput": {
+				"type": "object",
+				"properties": {
+					"kg": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": -1000,
+								"maximum": 2000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"reps": {
+						"anyOf": [
+							{
+								"minItems": 2,
+								"maxItems": 2,
+								"type": "array",
+								"items": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 10000
+								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"seconds": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 172800
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"meters": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0,
+								"maximum": 1000000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"intensity": {
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": ["easy", "moderate", "hard"]
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
+			"TrainingSetActualInput": {
+				"type": "object",
+				"properties": {
+					"kg": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": -1000,
+								"maximum": 2000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"reps": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 10000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"seconds": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 172800
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"secondsRight": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 172800
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"meters": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0,
+								"maximum": 1000000
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
+			"TrainingSetHeartInput": {
+				"type": "object",
+				"properties": {
+					"before": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0,
+								"maximum": 300
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"peak": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0,
+								"maximum": 300
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"after60": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0,
+								"maximum": 300
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"samples": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 100000
+					}
+				},
+				"required": ["samples"]
+			},
+			"TrainingEnergyInput": {
+				"type": "object",
+				"properties": {
+					"met": {
+						"type": "number",
+						"exclusiveMinimum": 0,
+						"maximum": 30
+					},
+					"source": {
+						"type": "string",
+						"enum": ["estimate", "manual"]
+					}
+				},
+				"required": ["met", "source"]
+			},
+			"TrainingLinkedWorkoutInput": {
+				"type": "object",
+				"properties": {
+					"source": {
+						"type": "string",
+						"enum": ["apple_health", "health_connect"]
+					},
+					"externalId": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200
+					},
+					"startedAt": {
+						"type": "string",
+						"format": "date-time",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+					},
+					"endedAt": {
+						"type": "string",
+						"format": "date-time",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+					},
+					"kcal": {
+						"type": "number",
+						"minimum": 0,
+						"maximum": 50000
+					}
+				},
+				"required": ["source", "externalId", "startedAt", "endedAt", "kcal"]
+			},
+			"TrainingExportInput": {
+				"type": "object",
+				"properties": {
+					"source": {
+						"type": "string",
+						"enum": ["apple_health", "health_connect"]
+					},
+					"externalId": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200
+					}
+				},
+				"required": ["source", "externalId"]
+			},
+			"TrainingPlanWrite": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 100
+					},
+					"archived": {
+						"default": false,
+						"type": "boolean"
+					},
+					"doc": {
+						"$ref": "#/components/schemas/TrainingPlanDocInput"
+					}
+				},
+				"required": ["name", "doc"]
+			},
+			"TrainingPlanDocInput": {
+				"type": "object",
+				"properties": {
+					"schemaVersion": {
+						"default": 1,
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 1000
+					},
+					"repeat": {
+						"type": "string",
+						"enum": ["weekdays", "rotation"]
+					},
+					"activatedAt": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "date-time",
+								"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"templateId": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 64,
+								"pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"days": {
+						"maxItems": 31,
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingPlanDayInput"
+						}
+					}
+				},
+				"required": ["repeat", "days"]
+			},
+			"TrainingPlanDayInput": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 100
+					},
+					"weekdays": {
+						"default": [],
+						"maxItems": 7,
+						"type": "array",
+						"items": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 6
+						}
+					},
+					"items": {
+						"maxItems": 100,
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingPlanItemInput"
+						}
+					}
+				},
+				"required": ["id", "name", "items"]
+			},
+			"TrainingPlanItemInput": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"exerciseId": {
+						"type": "string"
+					},
+					"group": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 40
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"perSide": {
+						"default": false,
+						"type": "boolean"
+					},
+					"restSec": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 3600
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"sets": {
+						"maxItems": 20,
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingPlanSetInput"
+						}
+					}
+				},
+				"required": ["id", "exerciseId", "sets"]
+			},
+			"TrainingPlanSetInput": {
+				"type": "object",
+				"properties": {
+					"kind": {
+						"type": "string",
+						"enum": ["warmup", "work"]
+					},
+					"count": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 50
+					},
+					"reps": {
+						"anyOf": [
+							{
+								"minItems": 2,
+								"maxItems": 2,
+								"type": "array",
+								"items": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 10000
+								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"seconds": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 172800
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"meters": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0,
+								"maximum": 1000000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"intensity": {
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": ["easy", "moderate", "hard"]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"kg": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": -1000,
+								"maximum": 2000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"effort": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0,
+								"maximum": 5,
+								"multipleOf": 0.5
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": ["kind", "count"]
+			},
+			"TrainingGoalWrite": {
+				"type": "object",
+				"properties": {
+					"startDate": {
+						"type": "string",
+						"pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+					},
+					"endDate": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"mainGoal": {
+						"type": "string",
+						"enum": ["muscle", "strength", "endurance", "health", "cut", "mobility", "maintain"]
+					},
+					"doc": {
+						"$ref": "#/components/schemas/TrainingGoalDocInput"
+					}
+				},
+				"required": ["startDate", "mainGoal", "doc"]
+			},
+			"TrainingGoalDocInput": {
+				"type": "object",
+				"properties": {
+					"schemaVersion": {
+						"default": 1,
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 1000
+					},
+					"extras": {
+						"default": [],
+						"maxItems": 3,
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": ["achilles", "knee", "range"]
+						}
+					},
+					"rangeMuscles": {
+						"default": [],
+						"maxItems": 60,
+						"type": "array",
+						"items": {
+							"type": "string",
+							"maxLength": 64,
+							"pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+						}
+					},
+					"sessionsPerWeek": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 14
+					},
+					"cardioMinutes": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 10080
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"experience": {
+						"type": "string",
+						"enum": ["new", "trained"]
+					},
+					"targets": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string",
+							"maxLength": 64,
+							"pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+						},
+						"additionalProperties": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 100
+						}
+					},
+					"overridden": {
+						"default": [],
+						"maxItems": 60,
+						"type": "array",
+						"items": {
+							"type": "string",
+							"maxLength": 64,
+							"pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+						}
+					}
+				},
+				"required": ["sessionsPerWeek", "experience", "targets"]
+			},
+			"TrainingExerciseWrite": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 100
+					},
+					"archived": {
+						"default": false,
+						"type": "boolean"
+					},
+					"doc": {
+						"$ref": "#/components/schemas/TrainingExerciseDocInput"
+					}
+				},
+				"required": ["name", "doc"]
+			},
+			"TrainingExerciseDocInput": {
+				"type": "object",
+				"properties": {
+					"schemaVersion": {
+						"default": 1,
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 1000
+					},
+					"equipment": {
+						"type": "string",
+						"maxLength": 64,
+						"pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+					},
+					"mode": {
+						"type": "string",
+						"enum": ["reps", "seconds", "cardio"]
+					},
+					"perSide": {
+						"default": false,
+						"type": "boolean"
+					},
+					"contributions": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string",
+							"maxLength": 64,
+							"pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+						},
+						"additionalProperties": {
+							"type": "number"
+						}
+					},
+					"alsoInvolved": {
+						"default": [],
+						"maxItems": 60,
+						"type": "array",
+						"items": {
+							"type": "string",
+							"maxLength": 64,
+							"pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+						}
+					},
+					"weightStepKg": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "number",
+								"exclusiveMinimum": 0,
+								"maximum": 100
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": ["equipment", "mode", "contributions"]
+			},
+			"TrainingMeasurementWrite": {
+				"type": "object",
+				"properties": {
+					"kind": {
+						"type": "string",
+						"enum": ["knee_to_wall", "straight_leg_raise"]
+					},
+					"date": {
+						"type": "string",
+						"pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+					},
+					"side": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": ["left", "right"]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"value": {
+						"type": "number",
+						"minimum": 0,
+						"maximum": 200
+					},
+					"doc": {
+						"default": {
+							"schemaVersion": 1,
+							"note": null
+						},
+						"$ref": "#/components/schemas/TrainingMeasurementDocInput"
+					}
+				},
+				"required": ["kind", "date", "value"]
+			},
+			"TrainingMeasurementDocInput": {
+				"type": "object",
+				"properties": {
+					"schemaVersion": {
+						"default": 1,
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 1000
+					},
+					"note": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 1000
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
 			"DayPropertiesSet": {
 				"type": "object",
 				"properties": {
@@ -10398,6 +12198,62 @@
 									"type": "number",
 									"exclusiveMinimum": 0
 								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"trainingEnabled": {
+						"description": "Shows the workout module. Off by default.",
+						"type": "boolean"
+					},
+					"effortPrompt": {
+						"description": "When the app asks how many repetitions were left: after the last set of an exercise ('last', the default), after every set or never.",
+						"type": "string",
+						"enum": ["last", "every", "never"]
+					},
+					"effortScale": {
+						"description": "Shows effort as repetitions left ('left', the default) or as RPE ('rpe').",
+						"type": "string",
+						"enum": ["left", "rpe"]
+					},
+					"hiddenMuscles": {
+						"description": "Ids of the muscle groups the app leaves out.",
+						"maxItems": 60,
+						"type": "array",
+						"items": {
+							"type": "string",
+							"maxLength": 64,
+							"pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+						}
+					},
+					"trainingNotes": {
+						"description": "The optional hints that are on: eating little for the training ('low_food', on by default), the question how recovered the user feels ('readiness') and the range of motion checks ('range_tests').",
+						"maxItems": 3,
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": ["low_food", "readiness", "range_tests"]
+						}
+					},
+					"maxHeartRate": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 60,
+								"maximum": 250
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"maxHeartRateSource": {
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": ["entered", "estimated"]
 							},
 							{
 								"type": "null"
@@ -14655,6 +16511,1147 @@
 				"required": ["session"],
 				"additionalProperties": false
 			},
+			"TrainingSessionsResponse": {
+				"type": "object",
+				"properties": {
+					"sessions": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingSession"
+						}
+					},
+					"nextBefore": {
+						"description": "Pass as before for the next, older page; null on the last one.",
+						"type": ["string", "null"]
+					}
+				},
+				"required": ["sessions", "nextBefore"],
+				"additionalProperties": false
+			},
+			"TrainingSession": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"date": {
+						"type": "string",
+						"description": "The local day the workout belongs to."
+					},
+					"startedAt": {
+						"type": "string"
+					},
+					"endedAt": {
+						"description": "null while the workout still runs; leave such a row out of every total.",
+						"type": ["string", "null"]
+					},
+					"netKcal": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"doc": {
+						"$ref": "#/components/schemas/TrainingSessionDoc"
+					},
+					"createdAt": {
+						"type": "string"
+					},
+					"updatedAt": {
+						"type": "string"
+					}
+				},
+				"required": ["id", "date", "startedAt", "endedAt", "netKcal", "doc"],
+				"additionalProperties": false
+			},
+			"TrainingSessionDoc": {
+				"type": "object",
+				"properties": {
+					"schemaVersion": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"rev": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"name": {
+						"type": ["string", "null"]
+					},
+					"planId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"planDayId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"bodyWeightKg": {
+						"type": ["number", "null"]
+					},
+					"readiness": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"origin": {
+						"type": "string",
+						"x-extensible-enum": ["logged", "imported"]
+					},
+					"activity": {
+						"type": "string",
+						"description": "'strength' or a cardio activity such as 'running'; an open list."
+					},
+					"cardio": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingCardioMinutes"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"recordedBy": {
+						"anyOf": [
+							{
+								"type": "string",
+								"x-extensible-enum": ["watch", "health"]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"distanceM": {
+						"type": ["number", "null"]
+					},
+					"workoutEffort": {
+						"type": ["number", "null"]
+					},
+					"heart": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingHeart"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"notes": {
+						"type": ["string", "null"]
+					},
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingItem"
+						}
+					},
+					"energy": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingEnergy"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"linkedWorkout": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingLinkedWorkout"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"exported": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingExport"
+						}
+					}
+				},
+				"required": [
+					"schemaVersion",
+					"rev",
+					"name",
+					"planId",
+					"planDayId",
+					"bodyWeightKg",
+					"readiness",
+					"origin",
+					"activity",
+					"cardio",
+					"recordedBy",
+					"distanceM",
+					"workoutEffort",
+					"heart",
+					"notes",
+					"items",
+					"energy",
+					"linkedWorkout",
+					"exported"
+				],
+				"additionalProperties": false
+			},
+			"TrainingCardioMinutes": {
+				"type": "object",
+				"properties": {
+					"easyMin": {
+						"type": "number"
+					},
+					"moderateMin": {
+						"type": "number"
+					},
+					"hardMin": {
+						"type": "number"
+					},
+					"source": {
+						"type": "string",
+						"x-extensible-enum": ["heart", "rating", "type"]
+					}
+				},
+				"required": ["easyMin", "moderateMin", "hardMin", "source"],
+				"additionalProperties": false
+			},
+			"TrainingHeart": {
+				"type": "object",
+				"properties": {
+					"avg": {
+						"type": "number"
+					},
+					"peak": {
+						"type": "number"
+					},
+					"zoneSeconds": {
+						"anyOf": [
+							{
+								"type": "array",
+								"items": {
+									"type": "number"
+								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"curve": {
+						"anyOf": [
+							{
+								"type": "array",
+								"items": {
+									"type": "number"
+								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"curveStepSec": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"source": {
+						"type": "string",
+						"x-extensible-enum": ["strap", "apple_watch", "watch", "unknown"]
+					}
+				},
+				"required": ["avg", "peak", "zoneSeconds", "curve", "curveStepSec", "source"],
+				"additionalProperties": false
+			},
+			"TrainingItem": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"exerciseId": {
+						"type": "string",
+						"description": "A slug of the exercise catalogue or the UUID of one of the user's own exercises. The name stays readable when neither is known."
+					},
+					"name": {
+						"type": "string"
+					},
+					"group": {
+						"type": ["string", "null"]
+					},
+					"mode": {
+						"type": "string",
+						"x-extensible-enum": ["reps", "seconds", "cardio"]
+					},
+					"perSide": {
+						"type": "boolean"
+					},
+					"restSec": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"note": {
+						"type": ["string", "null"]
+					},
+					"pain": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingPain"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"sets": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingSet"
+						}
+					}
+				},
+				"required": [
+					"id",
+					"exerciseId",
+					"name",
+					"group",
+					"mode",
+					"perSide",
+					"restSec",
+					"note",
+					"pain",
+					"sets"
+				],
+				"additionalProperties": false
+			},
+			"TrainingPain": {
+				"type": "object",
+				"properties": {
+					"score": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"note": {
+						"type": ["string", "null"]
+					}
+				},
+				"required": ["score", "note"],
+				"additionalProperties": false,
+				"description": "A note the user made. Show it; no rule may read it."
+			},
+			"TrainingSet": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"kind": {
+						"type": "string",
+						"x-extensible-enum": ["warmup", "work"]
+					},
+					"target": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingSetTarget"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"actual": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingSetActual"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"effort": {
+						"description": "Repetitions left, 0 to 5 in half steps; 5 means 5 or more.",
+						"type": ["number", "null"]
+					},
+					"status": {
+						"type": "string",
+						"x-extensible-enum": ["open", "done", "skipped"]
+					},
+					"startedAt": {
+						"type": ["string", "null"]
+					},
+					"doneAt": {
+						"type": ["string", "null"]
+					},
+					"heart": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/TrainingSetHeart"
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": [
+					"id",
+					"kind",
+					"target",
+					"actual",
+					"effort",
+					"status",
+					"startedAt",
+					"doneAt",
+					"heart"
+				],
+				"additionalProperties": false
+			},
+			"TrainingSetTarget": {
+				"type": "object",
+				"properties": {
+					"kg": {
+						"type": ["number", "null"]
+					},
+					"reps": {
+						"anyOf": [
+							{
+								"type": "array",
+								"items": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"seconds": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"meters": {
+						"type": ["number", "null"]
+					},
+					"intensity": {
+						"anyOf": [
+							{
+								"type": "string",
+								"x-extensible-enum": ["easy", "moderate", "hard"]
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"additionalProperties": false,
+				"description": "What was planned; reps is the lowest and the highest number."
+			},
+			"TrainingSetActual": {
+				"type": "object",
+				"properties": {
+					"kg": {
+						"type": ["number", "null"]
+					},
+					"reps": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"seconds": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"secondsRight": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"meters": {
+						"type": ["number", "null"]
+					}
+				},
+				"additionalProperties": false,
+				"description": "What was done. On a bodyweight exercise kg is extra weight, negative for assistance."
+			},
+			"TrainingSetHeart": {
+				"type": "object",
+				"properties": {
+					"before": {
+						"type": ["number", "null"]
+					},
+					"peak": {
+						"type": ["number", "null"]
+					},
+					"after60": {
+						"type": ["number", "null"]
+					},
+					"samples": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					}
+				},
+				"required": ["before", "peak", "after60", "samples"],
+				"additionalProperties": false
+			},
+			"TrainingEnergy": {
+				"type": "object",
+				"properties": {
+					"met": {
+						"type": "number"
+					},
+					"source": {
+						"type": "string",
+						"x-extensible-enum": ["estimate", "manual"]
+					}
+				},
+				"required": ["met", "source"],
+				"additionalProperties": false
+			},
+			"TrainingLinkedWorkout": {
+				"type": "object",
+				"properties": {
+					"source": {
+						"type": "string",
+						"x-extensible-enum": ["apple_health", "health_connect"]
+					},
+					"externalId": {
+						"type": "string"
+					},
+					"startedAt": {
+						"type": "string"
+					},
+					"endedAt": {
+						"type": "string"
+					},
+					"kcal": {
+						"type": "number"
+					}
+				},
+				"required": ["source", "externalId", "startedAt", "endedAt", "kcal"],
+				"additionalProperties": false
+			},
+			"TrainingExport": {
+				"type": "object",
+				"properties": {
+					"source": {
+						"type": "string",
+						"x-extensible-enum": ["apple_health", "health_connect"]
+					},
+					"externalId": {
+						"type": "string"
+					}
+				},
+				"required": ["source", "externalId"],
+				"additionalProperties": false
+			},
+			"TrainingSessionResponse": {
+				"type": "object",
+				"properties": {
+					"session": {
+						"$ref": "#/components/schemas/TrainingSession"
+					}
+				},
+				"required": ["session"],
+				"additionalProperties": false
+			},
+			"TrainingPlansResponse": {
+				"type": "object",
+				"properties": {
+					"plans": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingPlan"
+						}
+					}
+				},
+				"required": ["plans"],
+				"additionalProperties": false
+			},
+			"TrainingPlan": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"name": {
+						"type": "string"
+					},
+					"archived": {
+						"type": "boolean"
+					},
+					"doc": {
+						"$ref": "#/components/schemas/TrainingPlanDoc"
+					},
+					"createdAt": {
+						"type": "string"
+					},
+					"updatedAt": {
+						"type": "string"
+					}
+				},
+				"required": ["id", "name", "archived", "doc"],
+				"additionalProperties": false
+			},
+			"TrainingPlanDoc": {
+				"type": "object",
+				"properties": {
+					"schemaVersion": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"repeat": {
+						"type": "string",
+						"x-extensible-enum": ["weekdays", "rotation"]
+					},
+					"activatedAt": {
+						"description": "The active plan is the one with the latest value.",
+						"type": ["string", "null"]
+					},
+					"templateId": {
+						"type": ["string", "null"]
+					},
+					"days": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingPlanDay"
+						}
+					}
+				},
+				"required": ["schemaVersion", "repeat", "activatedAt", "templateId", "days"],
+				"additionalProperties": false
+			},
+			"TrainingPlanDay": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"name": {
+						"type": "string"
+					},
+					"weekdays": {
+						"type": "array",
+						"items": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						}
+					},
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingPlanItem"
+						}
+					}
+				},
+				"required": ["id", "name", "weekdays", "items"],
+				"additionalProperties": false
+			},
+			"TrainingPlanItem": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"exerciseId": {
+						"type": "string"
+					},
+					"group": {
+						"type": ["string", "null"]
+					},
+					"perSide": {
+						"type": "boolean"
+					},
+					"restSec": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"sets": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingPlanSet"
+						}
+					}
+				},
+				"required": ["id", "exerciseId", "group", "perSide", "restSec", "sets"],
+				"additionalProperties": false
+			},
+			"TrainingPlanSet": {
+				"type": "object",
+				"properties": {
+					"kind": {
+						"type": "string",
+						"x-extensible-enum": ["warmup", "work"]
+					},
+					"count": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"reps": {
+						"anyOf": [
+							{
+								"type": "array",
+								"items": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"seconds": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"meters": {
+						"type": ["number", "null"]
+					},
+					"intensity": {
+						"anyOf": [
+							{
+								"type": "string",
+								"x-extensible-enum": ["easy", "moderate", "hard"]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"kg": {
+						"type": ["number", "null"]
+					},
+					"effort": {
+						"type": ["number", "null"]
+					}
+				},
+				"required": ["kind", "count"],
+				"additionalProperties": false
+			},
+			"TrainingPlanResponse": {
+				"type": "object",
+				"properties": {
+					"plan": {
+						"$ref": "#/components/schemas/TrainingPlan"
+					}
+				},
+				"required": ["plan"],
+				"additionalProperties": false
+			},
+			"TrainingGoalsResponse": {
+				"type": "object",
+				"properties": {
+					"goals": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingGoal"
+						}
+					}
+				},
+				"required": ["goals"],
+				"additionalProperties": false
+			},
+			"TrainingGoal": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"startDate": {
+						"type": "string"
+					},
+					"endDate": {
+						"type": ["string", "null"]
+					},
+					"mainGoal": {
+						"type": "string",
+						"x-extensible-enum": [
+							"muscle",
+							"strength",
+							"endurance",
+							"health",
+							"cut",
+							"mobility",
+							"maintain"
+						]
+					},
+					"doc": {
+						"$ref": "#/components/schemas/TrainingGoalDoc"
+					},
+					"createdAt": {
+						"type": "string"
+					},
+					"updatedAt": {
+						"type": "string"
+					}
+				},
+				"required": ["id", "startDate", "endDate", "mainGoal", "doc"],
+				"additionalProperties": false
+			},
+			"TrainingGoalDoc": {
+				"type": "object",
+				"properties": {
+					"schemaVersion": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"extras": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"x-extensible-enum": ["achilles", "knee", "range"]
+						}
+					},
+					"rangeMuscles": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"sessionsPerWeek": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"cardioMinutes": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"experience": {
+						"type": "string",
+						"x-extensible-enum": ["new", "trained"]
+					},
+					"targets": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string"
+						},
+						"additionalProperties": {
+							"type": "number"
+						}
+					},
+					"overridden": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					}
+				},
+				"required": [
+					"schemaVersion",
+					"extras",
+					"rangeMuscles",
+					"sessionsPerWeek",
+					"cardioMinutes",
+					"experience",
+					"targets",
+					"overridden"
+				],
+				"additionalProperties": false
+			},
+			"TrainingGoalResponse": {
+				"type": "object",
+				"properties": {
+					"goal": {
+						"$ref": "#/components/schemas/TrainingGoal"
+					}
+				},
+				"required": ["goal"],
+				"additionalProperties": false
+			},
+			"TrainingExercisesResponse": {
+				"type": "object",
+				"properties": {
+					"exercises": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingExercise"
+						}
+					}
+				},
+				"required": ["exercises"],
+				"additionalProperties": false
+			},
+			"TrainingExercise": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"name": {
+						"type": "string"
+					},
+					"archived": {
+						"type": "boolean"
+					},
+					"doc": {
+						"$ref": "#/components/schemas/TrainingExerciseDoc"
+					},
+					"createdAt": {
+						"type": "string"
+					},
+					"updatedAt": {
+						"type": "string"
+					}
+				},
+				"required": ["id", "name", "archived", "doc"],
+				"additionalProperties": false
+			},
+			"TrainingExerciseDoc": {
+				"type": "object",
+				"properties": {
+					"schemaVersion": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"equipment": {
+						"type": "string"
+					},
+					"mode": {
+						"type": "string",
+						"x-extensible-enum": ["reps", "seconds", "cardio"]
+					},
+					"perSide": {
+						"type": "boolean"
+					},
+					"contributions": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string"
+						},
+						"additionalProperties": {
+							"type": "number"
+						},
+						"description": "Muscle id to the share of a set it counts: 1 for a target, 0.5 for a helper."
+					},
+					"alsoInvolved": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"weightStepKg": {
+						"type": ["number", "null"]
+					}
+				},
+				"required": [
+					"schemaVersion",
+					"equipment",
+					"mode",
+					"perSide",
+					"contributions",
+					"alsoInvolved",
+					"weightStepKg"
+				],
+				"additionalProperties": false
+			},
+			"TrainingExerciseResponse": {
+				"type": "object",
+				"properties": {
+					"exercise": {
+						"$ref": "#/components/schemas/TrainingExercise"
+					}
+				},
+				"required": ["exercise"],
+				"additionalProperties": false
+			},
+			"TrainingMeasurementsResponse": {
+				"type": "object",
+				"properties": {
+					"measurements": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TrainingMeasurement"
+						}
+					}
+				},
+				"required": ["measurements"],
+				"additionalProperties": false
+			},
+			"TrainingMeasurement": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"kind": {
+						"type": "string",
+						"x-extensible-enum": ["knee_to_wall", "straight_leg_raise"]
+					},
+					"date": {
+						"type": "string"
+					},
+					"side": {
+						"anyOf": [
+							{
+								"type": "string",
+								"x-extensible-enum": ["left", "right"]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"value": {
+						"type": "number"
+					},
+					"doc": {
+						"$ref": "#/components/schemas/TrainingMeasurementDoc"
+					},
+					"createdAt": {
+						"type": "string"
+					},
+					"updatedAt": {
+						"type": "string"
+					}
+				},
+				"required": ["id", "kind", "date", "side", "value", "doc"],
+				"additionalProperties": false
+			},
+			"TrainingMeasurementDoc": {
+				"type": "object",
+				"properties": {
+					"schemaVersion": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"note": {
+						"type": ["string", "null"]
+					}
+				},
+				"required": ["schemaVersion", "note"],
+				"additionalProperties": false
+			},
+			"TrainingMeasurementResponse": {
+				"type": "object",
+				"properties": {
+					"measurement": {
+						"$ref": "#/components/schemas/TrainingMeasurement"
+					}
+				},
+				"required": ["measurement"],
+				"additionalProperties": false
+			},
 			"DailyStatsResponse": {
 				"type": "object",
 				"properties": {
@@ -15199,6 +18196,56 @@
 								"additionalProperties": {
 									"type": "number"
 								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"trainingEnabled": {
+						"description": "Shows the workout module. The server always sends it; a server without it has no /api/training routes, so offer the module only when it is there.",
+						"type": "boolean"
+					},
+					"effortPrompt": {
+						"type": "string",
+						"description": "Treat an absent or unknown value as 'last'.",
+						"x-extensible-enum": ["last", "every", "never"]
+					},
+					"effortScale": {
+						"type": "string",
+						"description": "Treat an absent or unknown value as 'left'.",
+						"x-extensible-enum": ["left", "rpe"]
+					},
+					"hiddenMuscles": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"trainingNotes": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"x-extensible-enum": ["low_food", "readiness", "range_tests"]
+						}
+					},
+					"maxHeartRate": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"maxHeartRateSource": {
+						"anyOf": [
+							{
+								"type": "string",
+								"x-extensible-enum": ["entered", "estimated"]
 							},
 							{
 								"type": "null"
