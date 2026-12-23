@@ -32,11 +32,11 @@
 <div class="flex min-w-0 flex-col">
 	{#snippet header()}
 		<ChatStepMark state={item.state} />
-		<span class="type-label min-w-0 flex-1 truncate text-left text-ink-secondary">
+		<span class="type-label min-w-0 flex-1 truncate text-left text-ink-secondary md:flex-none">
 			{item.headline.label}
 		</span>
 		{#if canExpand}
-			<NumText text={countText} />
+			<span class="type-label shrink-0"><NumText text={countText} /></span>
 			<ChevronDown
 				class={cn(
 					'size-4 shrink-0 text-ink-tertiary transition-transform motion-reduce:transition-none',

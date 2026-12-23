@@ -1,7 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { devices, test, expect } from '@playwright/test';
 import { resetAndSeed } from '../utils/db';
 import { prepare, gotoReady } from '../utils/app';
-import { stubChat } from '../utils/chat';
+import { conversation, stubChat } from '../utils/chat';
 
 test.beforeEach(async () => {
 	await resetAndSeed();
@@ -38,4 +38,61 @@ test('the first message of a new chat is sent, answered and leaves the page usab
 		() => (window as unknown as { historyWrites: number }).historyWrites
 	);
 	expect(writes).toBeLessThan(20);
+});
+
+test('on a desktop the list and the chat share the full width and sending moves nothing', async ({
+	browser
+}) => {
+	const page = await browser.newPage({
+		...devices['Desktop Chrome'],
+		viewport: { width: 1600, height: 900 }
+	});
+	await prepare(page);
+	await page.addInitScript(() => {
+		const held = JSON.parse(localStorage.getItem('bissbilanz_hints_v1') ?? '[]') as string[];
+		localStorage.setItem('bissbilanz_hints_v1', JSON.stringify([...held, 'chat-privacy']));
+	});
+	const title = 'today for lunch log the usual pasta salad, brunos sauce and a coffee afterwards';
+	const open = conversation(title);
+	await stubChat(page, {
+		conversations: [open, conversation('How did my last week go?')],
+		exchanges: [['log the pasta salad', 'Logged the pasta salad.']]
+	});
+	await gotoReady(page, `/chat/${open.id}`);
+
+	const listHeader = page.locator('header', { hasText: 'Chats' });
+	const chatHeader = page.locator('header', { hasText: title });
+	const [list, chat] = [await listHeader.boundingBox(), await chatHeader.boundingBox()];
+	expect(list!.y).toBeCloseTo(chat!.y, 0);
+	expect(chat!.x + chat!.width).toBeGreaterThan(1500);
+	const row = page.getByRole('link', { name: /today for lunch/ });
+	expect((await row.boundingBox())!.height).toBeLessThan(64);
+
+	const composer = page.locator('#chat-composer-input');
+	const before = {
+		header: await chatHeader.boundingBox(),
+		row: await row.boundingBox(),
+		composer: await composer.boundingBox()
+	};
+	await page.evaluate(() => {
+		const seen = window as unknown as { shift: number };
+		seen.shift = 0;
+		new PerformanceObserver((entries) => {
+			for (const entry of entries.getEntries()) {
+				seen.shift += (entry as unknown as { value: number }).value;
+			}
+		}).observe({ type: 'layout-shift' });
+	});
+	await composer.fill('and an espresso');
+	await composer.press('Enter');
+	await expect(page.getByText('Logged.', { exact: true })).toBeVisible();
+	expect({
+		header: await chatHeader.boundingBox(),
+		row: await row.boundingBox(),
+		composer: await composer.boundingBox()
+	}).toEqual(before);
+	expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(
+		0.02
+	);
+	await page.close();
 });

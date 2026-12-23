@@ -35,20 +35,22 @@
 	<title>{m.chat_web_seo_title()}</title>
 </svelte:head>
 
-<div class="flex flex-col gap-5">
-	<ChatPrivacyNotice />
-	<div class="md:grid md:grid-cols-[17rem_minmax(0,1fr)] md:items-start md:gap-x-10">
-		<aside
-			class={cn(
-				'min-w-0 md:sticky md:top-8 md:-mx-2.5 md:max-h-[calc(100dvh-4rem)] md:overflow-x-hidden md:overflow-y-auto md:px-2.5',
-				inConversation ? 'hidden md:block' : 'block'
-			)}
-		>
-			<ChatList level={inConversation ? 'sheet' : 'page'} />
-		</aside>
-		<div class={cn('min-w-0', inConversation ? 'block' : 'hidden md:block')}>
-			{@render children()}
-		</div>
+<!--
+	Up to lg: the list or a conversation. Wider: both, side by side over the full width; the list
+	scrolls on its own beside the conversation, which scrolls with the window.
+-->
+<div data-page-wide class="lg:flex lg:min-h-dvh">
+	<aside
+		class={cn(
+			'min-w-0 flex-col gap-5 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-80 lg:shrink-0 lg:gap-0 lg:border-r lg:border-hairline 2xl:w-96',
+			inConversation ? 'hidden' : 'flex'
+		)}
+	>
+		<ChatPrivacyNotice class="lg:hidden" />
+		<ChatList level={inConversation ? 'sheet' : 'page'} />
+	</aside>
+	<div class={cn('min-w-0 flex-1 flex-col lg:flex', inConversation ? 'flex' : 'hidden')}>
+		{@render children()}
 	</div>
 </div>
 

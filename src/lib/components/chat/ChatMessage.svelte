@@ -30,7 +30,7 @@
 		<ChatPhotos urls={userPhotos} class="justify-end" />
 		{#if userText}
 			<p
-				class="type-body max-w-full rounded-xl bg-raised px-3.5 py-2.5 break-words whitespace-pre-wrap text-ink"
+				class="type-body max-w-full rounded-xl bg-raised px-3.5 py-2.5 break-words whitespace-pre-wrap text-ink md:max-w-[40rem] md:px-4 md:py-3"
 			>
 				<span class="sr-only">{m.chat_web_you()}: </span>{userText}
 			</p>

@@ -17,13 +17,13 @@
 
 {#each blocks as block, index (index)}
 	{#if block.type === 'paragraph'}
-		<p class="type-body break-words text-ink">
+		<p class="type-body max-w-[46rem] break-words text-ink">
 			<ChatMarkdownInline nodes={block.inline} />
 		</p>
 	{:else if block.type === 'heading'}
 		<svelte:element
 			this={block.level <= 2 ? 'h3' : 'h4'}
-			class="type-body font-semibold break-words text-ink"
+			class="type-body max-w-[46rem] font-semibold break-words text-ink"
 		>
 			<ChatMarkdownInline nodes={block.inline} />
 		</svelte:element>
@@ -31,7 +31,7 @@
 		<svelte:element
 			this={block.ordered ? 'ol' : 'ul'}
 			start={block.ordered ? block.start : undefined}
-			class="flex flex-col gap-1.5 pl-6 marker:text-ink-secondary {block.ordered
+			class="flex max-w-[46rem] flex-col gap-1.5 pl-6 marker:text-ink-secondary {block.ordered
 				? 'list-decimal'
 				: 'list-disc'}"
 		>
@@ -51,14 +51,16 @@
 				>{block.text}</code
 			></pre>
 	{:else if block.type === 'quote'}
-		<blockquote class="flex flex-col gap-2 border-l-2 border-hairline pl-3.5 text-ink-secondary">
+		<blockquote
+			class="flex max-w-[46rem] flex-col gap-2 border-l-2 border-hairline pl-3.5 text-ink-secondary"
+		>
 			<Self blocks={block.blocks} />
 		</blockquote>
 	{:else if block.type === 'rule'}
 		<hr class="border-hairline" />
 	{:else if block.type === 'table'}
 		<div class="overflow-x-auto">
-			<table class="type-body-dense w-full border-collapse text-ink">
+			<table class="type-body-dense min-w-[min(100%,46rem)] border-collapse text-ink">
 				<thead>
 					<tr>
 						{#each block.header as cell, column (column)}

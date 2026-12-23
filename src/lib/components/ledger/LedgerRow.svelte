@@ -33,6 +33,8 @@
 		/** Body size of the label: 15 in dense ledgers, 16 in lists and pickers. */
 		labelSize?: 'dense' | 'body';
 		href?: string;
+		/** Tooltip of the link, e.g. the full text of a cut label. */
+		title?: string;
 		target?: string;
 		rel?: string;
 		onclick?: (event: MouseEvent) => void;
@@ -78,6 +80,7 @@
 		density = 'default',
 		labelSize,
 		href,
+		title,
 		target,
 		rel,
 		onclick,
@@ -206,6 +209,7 @@
 			{target}
 			{rel}
 			class="-mx-2 flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-md px-2 transition-colors hover:bg-raised"
+			{title}
 			aria-label={ariaLabel}
 			aria-current={ariaCurrent}
 		>
