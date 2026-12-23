@@ -50,6 +50,9 @@ test('the embedded review plays a diary, keeps it on the device and shares the c
 	await expect.poll(async () => (await sent(page)).map((m) => m.type)).toContain('share');
 	const share = (await sent(page)).find((m) => m.type === 'share')!;
 	expect(share.name).toBe('bissbilanz-2026.png');
+	const chosen = (await sent(page)).filter((m) => m.type === 'shareItems');
+	expect(chosen).toHaveLength(1);
+	expect(chosen[0].items).toContain('sleep');
 	expect(Buffer.from(share.image!, 'base64').subarray(1, 4).toString()).toBe('PNG');
 
 	const origin = new URL(page.url()).origin;

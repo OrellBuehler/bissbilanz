@@ -3,7 +3,7 @@
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
 	import X from '@lucide/svelte/icons/x';
-	import { onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import * as m from '$lib/paraglide/messages';
 	import AppMark from '$lib/components/ledger/AppMark.svelte';
@@ -105,13 +105,22 @@
 		return () => cancelAnimationFrame(frame);
 	});
 
-	$effect(() => {
-		if (sheetOpen) return;
+	function saveItems() {
 		const chosen = items.join();
 		if (chosen === savedItems) return;
 		savedItems = chosen;
-		onshareitems(untrack(() => $state.snapshot(items)));
+		onshareitems($state.snapshot(items));
+	}
+
+	$effect(() => {
+		if (!sheetOpen) untrack(saveItems);
 	});
+	onDestroy(saveItems);
+
+	function shareCard(image: Blob, name: string) {
+		saveItems();
+		return onshare(image, name);
+	}
 
 	let stage = $state<HTMLElement>();
 	let press: { x: number; y: number; at: number } | null = null;
@@ -236,4 +245,4 @@
 	</section>
 </div>
 
-<ShareSheet bind:open={sheetOpen} bind:items {recap} {unfinished} {saveOnly} {onshare} />
+<ShareSheet bind:open={sheetOpen} bind:items {recap} {unfinished} {saveOnly} onshare={shareCard} />
