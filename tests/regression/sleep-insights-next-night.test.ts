@@ -22,9 +22,11 @@ const nightsBefore = nightsAfter.map((n) => ({ ...n, date: shiftDate(n.date, -1)
 
 const text = (html: string) =>
 	html
-		.replace(/<!--.*?-->/g, '')
-		.replace(/<[^>]+>/g, ' ')
-		.replace(/\s+/g, ' ');
+		.split('<')
+		.map((part, i) => (i === 0 ? part : part.slice(part.indexOf('>') + 1)))
+		.join(' ')
+		.split(/\s+/)
+		.join(' ');
 
 const mealEntries = evenings.map(({ date, ate }) => ({
 	date,
