@@ -9,12 +9,15 @@
 	"tdee": {
 		"plateauThresholdKgPerWeek": 0.1,
 		"minPlateauSpanDays": 10,
-		"windowDays": 14,
+		"windowDays": 28,
+		"plateauWindowDays": 14,
 		"minWeighIns": 5,
 		"minCalorieDays": 10,
 		"roughMinWeighIns": 3,
 		"roughMinSpanDays": 7,
-		"roughMinCalorieDays": 5
+		"roughMinCalorieDays": 5,
+		"rangeMinHalfWidthKcal": 150,
+		"rangeRoundKcal": 50
 	},
 	"dii": {
 		"zeroValidNutrients": ["alcohol", "transFat", "caffeine"],

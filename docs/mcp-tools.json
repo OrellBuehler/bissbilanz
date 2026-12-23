@@ -1922,7 +1922,7 @@
 		"/tools/get_maintenance_calories": {
 			"post": {
 				"operationId": "get_maintenance_calories",
-				"description": "Estimate maintenance calories (TDEE) from the weight trend and logged intake over a date range. Needs at least two weight entries and some food entries in the range; 4+ weeks of consistent logging gives a usable estimate. Defaults to the last 28 days.",
+				"description": "Estimate maintenance calories (TDEE) from the weight trend and logged intake over a date range. Needs at least two weight entries and some food entries in the range; 4+ weeks of consistent logging gives a usable estimate; rangeLow to rangeHigh is its likely range (null with too few weigh-ins). Defaults to the last 28 days.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -1961,6 +1961,8 @@
 											"type": "object",
 											"properties": {
 												"maintenanceCalories": { "type": "number" },
+												"rangeLow": { "type": ["number", "null"] },
+												"rangeHigh": { "type": ["number", "null"] },
 												"dailyDeficit": { "type": "number" },
 												"totalEnergyBalance": { "type": "number" },
 												"fatMassKg": { "type": "number" },

@@ -1,10 +1,12 @@
 import { round2 } from '$lib/utils/number';
 import { calculateEntryMacros } from '$lib/utils/nutrition';
 import { daysBetween } from '$lib/utils/dates';
+import { calorieRange, measuredWeights, type CalorieRange } from '../analytics/tdee';
 import {
 	KCAL_PER_KG_FAT,
 	KCAL_PER_KG_MUSCLE,
-	DEFAULT_MUSCLE_RATIO
+	DEFAULT_MUSCLE_RATIO,
+	TDEE_ROUGH_MIN_SPAN_DAYS
 } from '../analytics/constants.generated';
 
 export { KCAL_PER_KG_FAT, KCAL_PER_KG_MUSCLE, DEFAULT_MUSCLE_RATIO };
@@ -83,7 +85,8 @@ export type MaintenanceReportInput = {
 };
 
 export type MaintenanceReport = {
-	result: MaintenanceResult;
+	/** The estimate and its 95% range (see `maintenanceRange`), null when there is none. */
+	result: MaintenanceResult & { rangeLow: number | null; rangeHigh: number | null };
 	meta: {
 		weightEntries: number;
 		foodEntryDays: number;
@@ -150,6 +153,29 @@ export function smoothedWeightChange(
 	};
 }
 
+/**
+ * 95% range around the calculator's estimate, from the scatter of the interval's
+ * weigh-ins around their trend, with the calculator's own energy per kg (fat and
+ * muscle in the given shares). Null when the weights carry no dates, on fewer than
+ * three weigh-in days or when they span less than a week.
+ */
+export function maintenanceRange(
+	weights: Array<{ weightKg: number; entryDate?: string }>,
+	maintenanceCalories: number,
+	muscleRatio = DEFAULT_MUSCLE_RATIO
+): CalorieRange | null {
+	const dated = weights.flatMap((w) =>
+		w.entryDate ? [{ date: w.entryDate, weightKg: w.weightKg }] : []
+	);
+	if (dated.length < weights.length) return null;
+	const points = measuredWeights(dated);
+	if (points.length < 3) return null;
+	const spanDays = points[points.length - 1].day - points[0].day + 1;
+	if (spanDays < TDEE_ROUGH_MIN_SPAN_DAYS) return null;
+	const kcalPerKg = (1 - muscleRatio) * KCAL_PER_KG_FAT + muscleRatio * KCAL_PER_KG_MUSCLE;
+	return calorieRange(maintenanceCalories, points, kcalPerKg);
+}
+
 export function buildMaintenanceReport(
 	input: MaintenanceReportInput
 ): MaintenanceReport | MaintenanceReportError {
@@ -198,8 +224,10 @@ export function buildMaintenanceReport(
 		return { error: 'calculation_failed', message: 'Could not calculate maintenance calories' };
 	}
 
+	const range = maintenanceRange(weights, result.maintenanceCalories, muscleRatio);
+
 	return {
-		result,
+		result: { ...result, rangeLow: range?.low ?? null, rangeHigh: range?.high ?? null },
 		meta: {
 			weightEntries: weights.length,
 			foodEntryDays: daysWithEntries.length,

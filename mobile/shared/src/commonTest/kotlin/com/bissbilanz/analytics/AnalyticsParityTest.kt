@@ -117,11 +117,22 @@ class AnalyticsParityTest {
                 calculateMaintenance(maintenanceInputFrom(input))?.toJson() ?: JsonNull
             }
 
+            "maintenanceRange" -> {
+                maintenanceRange(
+                    datedWeightsFrom(input.getValue("weights")),
+                    input.dbl("maintenanceCalories"),
+                    input.dbl("muscleRatio"),
+                )?.let {
+                    buildJsonObject {
+                        put("low", it.low)
+                        put("high", it.high)
+                    }
+                } ?: JsonNull
+            }
+
             "smoothedWeightChange" -> {
                 smoothedWeightChange(
-                    input.getValue("weights").jsonArray.map { it.jsonObject }.map { o ->
-                        DatedWeight(weightKg = o.dbl("weightKg"), entryDate = o.optStr("entryDate"))
-                    },
+                    datedWeightsFrom(input.getValue("weights")),
                     input.getValue("days").jsonPrimitive.int,
                 ).let {
                     buildJsonObject {
@@ -135,6 +146,8 @@ class AnalyticsParityTest {
             "normalCdf" -> JsonPrimitive(normalCdf(input.dbl("z")))
 
             "studentTwoSidedP" -> JsonPrimitive(studentTwoSidedP(input.dbl("t"), input.dbl("df")))
+
+            "studentT95" -> JsonPrimitive(studentT95(input.dbl("df")))
 
             "welchTTest" -> {
                 welchTTest(doubleArrayFrom(input.getValue("a")).toList(), doubleArrayFrom(input.getValue("b")).toList()).let {
@@ -438,6 +451,8 @@ class AnalyticsParityTest {
             put("calorieDays", calorieDays)
             put("spanDays", spanDays)
             put("roughEstimate", roughEstimate)
+            putNullableDouble("rangeLow", rangeLow)
+            putNullableDouble("rangeHigh", rangeHigh)
         }
 
     private fun PlateauResult.toJson() =
@@ -840,6 +855,11 @@ class AnalyticsParityTest {
             days = input.getValue("days").jsonPrimitive.int,
             muscleRatio = input.optDouble("muscleRatio") ?: DEFAULT_MUSCLE_RATIO,
         )
+
+    private fun datedWeightsFrom(el: JsonElement): List<DatedWeight> =
+        el.jsonArray.map { it.jsonObject }.map { o ->
+            DatedWeight(weightKg = o.dbl("weightKg"), entryDate = o.optStr("entryDate"))
+        }
 
     private fun tefInputsFrom(el: JsonElement): List<TEFInput> =
         el.jsonArray.map { it.jsonObject }.map { o ->

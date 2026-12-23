@@ -217,7 +217,7 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
 
     // TDEE feeds the plateau and forecast cards too, so estimate it once, on the
     // TDEE window whatever the range, with a rough estimate below the normal
-    // thresholds.
+    // thresholds. The plateau test itself reads its own shorter window.
     val tdeeData = weightFoodAll.since(windows.of(InsightKind.ADAPTIVE_TDEE)) { it.date }
     val weightSeries = tdeeData.map { Pair(it.date, it.weightKg) }
     val calorieSeries = tdeeData.map { Pair(it.date, it.calories) }
@@ -291,7 +291,10 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 },
             ),
         tdee = tdee,
-        plateau = detectPlateau(weightSeries, calorieSeries, tdee.estimatedTDEE),
+        plateau =
+            weightFood(InsightKind.PLATEAU_DETECTION).let { series ->
+                detectPlateau(series.map { Pair(it.date, it.weightKg) }, series.map { Pair(it.date, it.calories) }, tdee.estimatedTDEE)
+            },
         weightForecast = projectWeight(weightSeries, tdee.weeklyRate, tdee.confidence, tdee.roughEstimate),
         sodiumWeight =
             computeSodiumWeightCorrelation(

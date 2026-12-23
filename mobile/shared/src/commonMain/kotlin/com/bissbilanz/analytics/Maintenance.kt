@@ -92,7 +92,7 @@ fun calculateMaintenance(input: MaintenanceInput): MaintenanceResult? {
  */
 internal fun jsRound(value: Double): Double = floor(value + 0.5)
 
-/** A weight measurement with an optional date, for [smoothedWeightChange]. */
+/** A weight measurement with an optional date, for [smoothedWeightChange] and [maintenanceRange]. */
 data class DatedWeight(
     val weightKg: Double,
     val entryDate: String? = null,
@@ -143,4 +143,25 @@ fun smoothedWeightChange(
     val firstWeight = head.sumOf { it.second } / head.size
     val lastWeight = tail.sumOf { it.second } / tail.size
     return WeightChange(firstWeight, lastWeight, ((lastWeight - firstWeight) * days) / separation)
+}
+
+/**
+ * 95% range around the calculator's estimate, from the scatter of the interval's
+ * weigh-ins around their trend, with the calculator's own energy per kg (fat and
+ * muscle in the given shares). Null when the weights carry no dates, on fewer than
+ * three weigh-in days or when they span less than a week. Mirrors the TS
+ * `maintenanceRange`.
+ */
+fun maintenanceRange(
+    weights: List<DatedWeight>,
+    maintenanceCalories: Double,
+    muscleRatio: Double,
+): CalorieRange? {
+    if (weights.any { it.entryDate == null }) return null
+    val points = measuredWeights(weights.map { Pair(it.entryDate!!, it.weightKg) })
+    if (points.size < 3) return null
+    val spanDays = points.last().day - points.first().day + 1
+    if (spanDays < TDEE_ROUGH_MIN_SPAN_DAYS) return null
+    val kcalPerKg = (1 - muscleRatio) * KCAL_PER_KG_FAT + muscleRatio * KCAL_PER_KG_MUSCLE
+    return calorieRange(maintenanceCalories, points, kcalPerKg)
 }

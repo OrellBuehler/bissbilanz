@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -546,11 +547,13 @@ class InsightsComputerTest {
         assertEquals(7, b.calorieCycling.sampleSize)
         assertEquals(7, b.nutrientAdequacyDays)
         assertEquals(7, b.mealTiming.dailyWindows.size)
-        // The TDEE model, its plateau test and forecast: their own 14 days.
-        assertEquals(14, b.tdee.sampleSize)
-        assertEquals(14, b.tdee.calorieDays)
+        // The TDEE model and its forecast: their own 28 days; the plateau test: 14.
+        assertEquals(28, b.tdee.sampleSize)
+        assertEquals(28, b.tdee.calorieDays)
+        assertEquals(28, b.weightForecast.sampleSize)
+        assertEquals(ConfidenceLevel.HIGH, b.tdee.confidence)
+        assertEquals(300.0, b.tdee.rangeHigh!! - b.tdee.rangeLow!!)
         assertEquals(14, b.plateau.sampleSize)
-        assertTrue(b.tdee.confidence != ConfidenceLevel.INSUFFICIENT)
         // Weekday vs weekend: four weeks.
         assertEquals(28, b.weekdayWeekend.sampleSize)
         // Sodium vs next-day weight: 14 days give 13 pairs.
@@ -566,8 +569,34 @@ class InsightsComputerTest {
 
         assertEquals(28, b.tef.sampleSize)
         assertEquals(27, b.sodiumWeight.sampleSize)
-        // TDEE stays on its own 14 days.
-        assertEquals(14, b.tdee.sampleSize)
+        // TDEE stays on its own 28 days, the plateau test on its 14.
+        assertEquals(28, b.tdee.sampleSize)
+        assertEquals(14, b.plateau.sampleSize)
+    }
+
+    @Test
+    fun thePlateauVerdictReadsItsOwnTwoWeeksOnly() {
+        // Losing 0.12 kg a day until the 14th, flat since: over 28 days that is no plateau.
+        val flatSince =
+            (1..28).map { day ->
+                WeightRow("2026-03-${day.toString().padStart(2, '0')}", 82.0 - 0.12 * minOf(day, 14) + (day % 3) * 0.1)
+            }
+        for (rangeDays in listOf(7, 30, 90)) {
+            val b = computeInsights(input().copy(weights = flatSince, endDate = "2026-03-28", rangeDays = rangeDays))
+
+            assertTrue(b.plateau.isPlateaued)
+            assertEquals(14, b.plateau.plateauDays)
+            assertEquals(14, b.plateau.sampleSize)
+            assertEquals("none", b.plateau.cause)
+            assertEquals(ConfidenceLevel.MEDIUM, b.plateau.confidence)
+        }
+        for (rangeDays in listOf(7, 30, 90)) {
+            val losing = flatSince.map { row -> row.copy(weightKg = 82.0 - 0.12 * maxOf(0, row.entryDate.takeLast(2).toInt() - 14)) }
+            val b = computeInsights(input().copy(weights = losing, endDate = "2026-03-28", rangeDays = rangeDays))
+
+            assertTrue(!b.plateau.isPlateaued)
+            assertEquals(14, b.plateau.sampleSize)
+        }
     }
 
     @Test
@@ -578,6 +607,8 @@ class InsightsComputerTest {
         assertTrue(b.tdee.roughEstimate)
         assertEquals(ConfidenceLevel.LOW, b.tdee.confidence)
         assertNotNull(b.tdee.estimatedTDEE)
+        assertNull(b.tdee.rangeLow)
+        assertNull(b.tdee.rangeHigh)
         assertTrue(b.weightForecast.roughEstimate)
         assertEquals(ConfidenceLevel.LOW, b.weightForecast.confidence)
     }

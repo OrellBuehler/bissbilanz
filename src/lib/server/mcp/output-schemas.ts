@@ -43,6 +43,8 @@ const dailyStatusSchema = z.object(dailyStatusCore);
 
 const maintenanceResult = {
 	maintenanceCalories: z.number(),
+	rangeLow: z.number().nullable().optional(),
+	rangeHigh: z.number().nullable().optional(),
 	dailyDeficit: z.number(),
 	totalEnergyBalance: z.number(),
 	fatMassKg: z.number(),

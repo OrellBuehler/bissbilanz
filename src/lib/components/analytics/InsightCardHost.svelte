@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { insightWindowDays } from '$lib/analytics/insight-windows';
 	import { setInsightBasisContext, setInsightPinContext } from '$lib/insights/context';
-	import type { InsightCardDefinition } from '$lib/insights/registry';
+	import { cardDataDays, type InsightCardDefinition } from '$lib/insights/registry';
 	import { sliceBundle, windowStart, type AnalyticsBundle } from '$lib/insights/sources';
 	import InsightCardError from './InsightCardError.svelte';
 
@@ -39,8 +39,11 @@
 	const CardComponent = $derived(card.component);
 	const cardProps = $derived(
 		card.props(
-			windowDays === null ? bundle : sliceBundle(bundle, card.sources, windowStart(windowDays)),
-			loading
+			rangeDays
+				? sliceBundle(bundle, card.sources, windowStart(cardDataDays(card, rangeDays)))
+				: bundle,
+			loading,
+			windowDays === null ? null : windowStart(windowDays)
 		)
 	);
 </script>

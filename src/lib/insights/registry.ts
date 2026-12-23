@@ -5,6 +5,7 @@ import type { InsightCardId } from './card-ids';
 import type { AnalyticsBundle, AnalyticsSourceId } from './sources';
 import type { InsightGroupId } from './groups';
 import { insightWindowDays } from '$lib/analytics/insight-windows';
+import { TDEE_WINDOW_DAYS } from '$lib/analytics/constants.generated';
 
 import NOVAScoreCard from '$lib/components/analytics/NOVAScoreCard.svelte';
 import OmegaRatioCard from '$lib/components/analytics/OmegaRatioCard.svelte';
@@ -37,14 +38,28 @@ export type InsightCardDefinition = {
 	group: InsightGroupId;
 	title: () => string;
 	sources: readonly AnalyticsSourceId[];
+	/**
+	 * Days the card's data has to cover when that is more than its own window
+	 * (`insightWindowDays`): the plateau test reads 14 days, the maintenance
+	 * estimate behind its deficit 28.
+	 */
+	dataDays?: number;
 	component: Component<Record<string, unknown>>;
-	props: (bundle: AnalyticsBundle, loading: boolean) => Record<string, unknown>;
+	/**
+	 * `windowStart` is the first day of the card's own window on the Insights
+	 * page, null on Home; only a card with `dataDays` gets older rows than that.
+	 */
+	props: (
+		bundle: AnalyticsBundle,
+		loading: boolean,
+		windowStart: string | null
+	) => Record<string, unknown>;
 };
 
 const def = <P extends Record<string, unknown>>(
 	entry: Omit<InsightCardDefinition, 'component' | 'props'> & {
 		component: Component<P>;
-		props: (bundle: AnalyticsBundle, loading: boolean) => P;
+		props: (bundle: AnalyticsBundle, loading: boolean, windowStart: string | null) => P;
 	}
 ): InsightCardDefinition => entry as unknown as InsightCardDefinition;
 
@@ -166,9 +181,11 @@ export const INSIGHT_CARDS: Record<InsightCardId, InsightCardDefinition> = {
 		group: 'weight-insights',
 		title: m.analytics_plateau,
 		sources: ['weightFood90', 'weightTarget'],
+		dataDays: TDEE_WINDOW_DAYS,
 		component: PlateauDetectionCard,
-		props: (b, loading) => ({
+		props: (b, loading, windowStart) => ({
 			weightFoodData: b.weightFood90,
+			windowStart,
 			targetWeightKg: b.weightTarget.targetWeightKg,
 			targetDate: b.weightTarget.targetDate,
 			loading
@@ -306,9 +323,16 @@ export const sourcesForCards = (ids: readonly InsightCardId[]): AnalyticsSourceI
 ];
 
 /**
+ * Days a card's data has to cover on the Insights page: its own window
+ * (`insightWindowDays`), or `dataDays` when that is more.
+ */
+export const cardDataDays = (card: InsightCardDefinition, rangeDays: number): number =>
+	Math.max(insightWindowDays(card.id, rangeDays), card.dataDays ?? 0);
+
+/**
  * Days each source has to cover on the Insights page so every card reading it
- * finds its own window (`insightWindowDays`) in it: the range for the plain
- * summaries, more for the insights that need more days than the range holds.
+ * finds its data in it: the range for the plain summaries, more for the insights
+ * that need more days than the range holds.
  */
 export const sourceDaysForCards = (
 	cards: readonly InsightCardDefinition[],
@@ -316,8 +340,8 @@ export const sourceDaysForCards = (
 ): Partial<Record<AnalyticsSourceId, number>> => {
 	const days: Partial<Record<AnalyticsSourceId, number>> = {};
 	for (const card of cards) {
-		const window = insightWindowDays(card.id, rangeDays);
-		for (const source of card.sources) days[source] = Math.max(days[source] ?? 0, window);
+		const needed = cardDataDays(card, rangeDays);
+		for (const source of card.sources) days[source] = Math.max(days[source] ?? 0, needed);
 	}
 	return days;
 };

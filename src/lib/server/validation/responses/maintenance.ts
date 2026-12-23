@@ -6,6 +6,13 @@ export const maintenanceResponseSchema = z
 		result: z
 			.object({
 				maintenanceCalories: z.number(),
+				rangeLow: z.number().nullable().optional().meta({
+					description:
+						'Lower end of the likely range of maintenanceCalories (95%, rounded to 50 kcal); null without at least three weigh-ins over a week.'
+				}),
+				rangeHigh: z.number().nullable().optional().meta({
+					description: 'Upper end of the likely range of maintenanceCalories, see rangeLow.'
+				}),
 				dailyDeficit: z.number(),
 				totalEnergyBalance: z.number(),
 				fatMassKg: z.number(),

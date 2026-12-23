@@ -1,16 +1,20 @@
 import { type ConfidenceLevel } from './correlation';
 import { weightMovingAverage } from './moving-average';
+import { studentT95 } from './stats';
 import {
 	KCAL_PER_KG_FAT,
 	EXPENDITURE_PER_KG_KCAL_PER_DAY,
 	PLATEAU_THRESHOLD_KG_PER_WEEK,
 	PLATEAU_MIN_SPAN_DAYS,
+	PLATEAU_WINDOW_DAYS,
 	TDEE_WINDOW_DAYS,
 	TDEE_MIN_WEIGH_INS,
 	TDEE_MIN_CALORIE_DAYS,
 	TDEE_ROUGH_MIN_WEIGH_INS,
 	TDEE_ROUGH_MIN_SPAN_DAYS,
-	TDEE_ROUGH_MIN_CALORIE_DAYS
+	TDEE_ROUGH_MIN_CALORIE_DAYS,
+	TDEE_RANGE_MIN_HALF_WIDTH_KCAL,
+	TDEE_RANGE_ROUND_KCAL
 } from './constants.generated';
 
 export type TDEEResult = {
@@ -30,6 +34,9 @@ export type TDEEResult = {
 	 * the caller asked for it (`allowRough`); `confidence` is then 'low'.
 	 */
 	roughEstimate: boolean;
+	/** The estimate's 95% range (see `calorieRange`); null without an estimate and for a rough one. */
+	rangeLow: number | null;
+	rangeHigh: number | null;
 };
 
 export type PlateauResult = {
@@ -64,6 +71,9 @@ type DatedWeight = { date: string; weightKg: number | null };
 type DatedCalories = { date: string; calories: number | null };
 type SmoothedPoint = { date: string; day: number; value: number };
 
+const MIN_MAINTENANCE_KCAL = 1200;
+const MAX_MAINTENANCE_KCAL = 5000;
+
 function epochDay(date: string): number {
 	return Math.floor(Date.parse(date + 'T00:00:00Z') / 86_400_000);
 }
@@ -73,7 +83,7 @@ function epochDay(date: string): number {
  * than the row index keeps sparse logging from compressing time: weigh-ins on
  * days 1, 2, 3 and 14 are 13 days apart, not three rows.
  */
-function slopePerDay(points: SmoothedPoint[]): number {
+function slopePerDay(points: { day: number; value: number }[]): number {
 	const n = points.length;
 	const xMean = points.reduce((s, p) => s + p.day, 0) / n;
 	const yMean = points.reduce((s, p) => s + p.value, 0) / n;
@@ -87,6 +97,44 @@ function slopePerDay(points: SmoothedPoint[]): number {
 	return den === 0 ? 0 : num / den;
 }
 
+export type CalorieRange = { low: number; high: number };
+
+/**
+ * 95% range of a maintenance estimate, from how far the weigh-ins scatter around
+ * their own trend: the standard error of the OLS slope (kg/day) times the Student
+ * quantile times `kcalPerKg`, at least TDEE_RANGE_MIN_HALF_WIDTH_KCAL either way
+ * because a food log is never exact. Kept within the plausible 1200–5000 kcal and
+ * rounded to TDEE_RANGE_ROUND_KCAL. Null below three weigh-ins and for an
+ * estimate outside the plausible band.
+ */
+export function calorieRange(
+	estimate: number,
+	points: { day: number; value: number }[],
+	kcalPerKg: number
+): CalorieRange | null {
+	const n = points.length;
+	if (n < 3 || estimate < MIN_MAINTENANCE_KCAL || estimate > MAX_MAINTENANCE_KCAL) return null;
+	const slope = slopePerDay(points);
+	const xMean = points.reduce((s, p) => s + p.day, 0) / n;
+	const yMean = points.reduce((s, p) => s + p.value, 0) / n;
+	let ssr = 0;
+	let sxx = 0;
+	for (const p of points) {
+		const dx = p.day - xMean;
+		const residual = p.value - yMean - slope * dx;
+		ssr += residual * residual;
+		sxx += dx * dx;
+	}
+	const se = Math.sqrt(ssr / (n - 2) / sxx);
+	const halfWidth = Math.max(TDEE_RANGE_MIN_HALF_WIDTH_KCAL, studentT95(n - 2) * se * kcalPerKg);
+	const roundTo = (kcal: number) =>
+		Math.round(kcal / TDEE_RANGE_ROUND_KCAL) * TDEE_RANGE_ROUND_KCAL;
+	return {
+		low: roundTo(Math.max(MIN_MAINTENANCE_KCAL, estimate - halfWidth)),
+		high: roundTo(Math.min(MAX_MAINTENANCE_KCAL, estimate + halfWidth))
+	};
+}
+
 /**
  * One weight per measured date (same-date entries collapse to the latest).
  * The slope is fitted to these raw points: over a window an OLS line is
@@ -94,7 +142,7 @@ function slopePerDay(points: SmoothedPoint[]): number {
  * average would only add lag bias at the window's start plus autocorrelated
  * residuals.
  */
-function measuredWeights(series: DatedWeight[]): SmoothedPoint[] {
+export function measuredWeights(series: DatedWeight[]): SmoothedPoint[] {
 	const measured = series
 		.filter((e) => e.weightKg !== null)
 		.map((e) => ({ date: e.date, weightKg: e.weightKg as number }));
@@ -210,7 +258,9 @@ export function computeAdaptiveTDEE(
 			sampleSize,
 			calorieDays,
 			spanDays,
-			roughEstimate: false
+			roughEstimate: false,
+			rangeLow: null,
+			rangeHigh: null
 		};
 	}
 
@@ -222,10 +272,11 @@ export function computeAdaptiveTDEE(
 	let confidence: ConfidenceLevel =
 		rough || sampleSize < 14 ? 'low' : sampleSize >= 21 ? 'high' : 'medium';
 
-	if (estimatedTDEE < 1200 || estimatedTDEE > 5000) {
-		estimatedTDEE = Math.max(1200, Math.min(5000, estimatedTDEE));
+	if (estimatedTDEE < MIN_MAINTENANCE_KCAL || estimatedTDEE > MAX_MAINTENANCE_KCAL) {
+		estimatedTDEE = Math.max(MIN_MAINTENANCE_KCAL, Math.min(MAX_MAINTENANCE_KCAL, estimatedTDEE));
 		confidence = 'low';
 	}
+	const range = rough ? null : calorieRange(estimatedTDEE, weights, KCAL_PER_KG_FAT);
 
 	const trend: TDEEResult['trend'] =
 		weeklyRate < -0.05 ? 'loss' : weeklyRate > 0.05 ? 'gain' : 'maintenance';
@@ -239,7 +290,9 @@ export function computeAdaptiveTDEE(
 		sampleSize,
 		calorieDays,
 		spanDays,
-		roughEstimate: rough
+		roughEstimate: rough,
+		rangeLow: range?.low ?? null,
+		rangeHigh: range?.high ?? null
 	};
 }
 
@@ -256,12 +309,16 @@ export function tdeeShortfall(result: TDEEResult): TDEEShortfall {
 	};
 }
 
+/**
+ * Looks at its own PLATEAU_WINDOW_DAYS, not at the longer TDEE window: a plateau
+ * is about the latest two weeks, `estimatedTDEE` is the best estimate available.
+ */
 export function detectPlateau(
 	weightSeries: DatedWeight[],
 	calorieSeries: DatedCalories[],
 	estimatedTDEE: number | null
 ): PlateauResult {
-	const { weights, calories } = windowInputs(weightSeries, calorieSeries, TDEE_WINDOW_DAYS);
+	const { weights, calories } = windowInputs(weightSeries, calorieSeries, PLATEAU_WINDOW_DAYS);
 	const sampleSize = weights.length;
 	const confidence: ConfidenceLevel =
 		sampleSize >= 14 ? 'medium' : sampleSize >= 7 ? 'low' : 'insufficient';
@@ -307,7 +364,7 @@ export function detectPlateau(
  * (≈ 22 kcal/kg/day, Hall 2011) gives an exponential approach with time
  * constant τ = ρ / 22 ≈ 350 days, so a straight line overstates loss by ~12% at
  * 90 days. `rateConfidence` is the confidence of the rate estimate itself (from
- * the 14-day TDEE window), which is what the projection actually rests on.
+ * the 28-day TDEE window), which is what the projection actually rests on.
  */
 export function projectWeight(
 	weightSeries: DatedWeight[],

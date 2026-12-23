@@ -3,12 +3,14 @@ import { INSIGHT_CARD_IDS, MAX_PINNED_INSIGHTS } from '../card-ids';
 import {
 	INSIGHT_CARDS,
 	INSIGHT_CARD_LIST,
+	cardDataDays,
 	cardsForGroup,
 	sourceDaysForCards,
 	sourcesForCards
 } from '../registry';
 import { INSIGHT_GROUPS, INSIGHT_GROUP_IDS } from '../groups';
 import { ANALYTICS_SOURCES, EMPTY_ANALYTICS_BUNDLE } from '../sources';
+import { insightWindowDays } from '$lib/analytics/insight-windows';
 import { preferencesUpdateSchema } from '$lib/server/validation/preferences';
 
 describe('insight card registry', () => {
@@ -43,7 +45,7 @@ describe('insight card registry', () => {
 
 	it('builds props only out of the sources it declares', () => {
 		for (const card of INSIGHT_CARD_LIST) {
-			const props = card.props(EMPTY_ANALYTICS_BUNDLE, true);
+			const props = card.props(EMPTY_ANALYTICS_BUNDLE, true, null);
 			expect(Object.keys(props).length, `${card.id} props`).toBeGreaterThan(0);
 			expect(props).toHaveProperty('loading');
 		}
@@ -84,8 +86,8 @@ describe('insight card registry', () => {
 describe('sourceDaysForCards', () => {
 	it('loads a shared source for the widest window among its cards', () => {
 		const weight = sourceDaysForCards(cardsForGroup('weight-insights'), 7);
-		// TDEE needs 14 days, sodium 14 at least; the 7-day range alone would starve both.
-		expect(weight.weightFood90).toBe(14);
+		// TDEE needs 28 days, sodium 14 at least; the 7-day range alone would starve both.
+		expect(weight.weightFood90).toBe(28);
 		expect(weight.nutrientsExtended90).toBe(14);
 
 		const patterns = sourceDaysForCards(cardsForGroup('nutrition-patterns'), 7);
@@ -93,6 +95,24 @@ describe('sourceDaysForCards', () => {
 		expect(patterns.foodDiversity90).toBe(49);
 		expect(patterns.nutrientsExtended90).toBe(28);
 		expect(patterns.mealTiming90).toBe(7);
+	});
+
+	it('loads the maintenance estimate behind the plateau card on its own', () => {
+		// The card's window stays 14 days, but its deficit needs the 28-day estimate.
+		expect(insightWindowDays('plateau-detection', 7)).toBe(14);
+		expect(cardDataDays(INSIGHT_CARDS['plateau-detection'], 7)).toBe(28);
+		expect(cardDataDays(INSIGHT_CARDS['adaptive-tdee'], 7)).toBe(28);
+		expect(cardDataDays(INSIGHT_CARDS['protein-distribution'], 7)).toBe(7);
+		expect(sourceDaysForCards([INSIGHT_CARDS['plateau-detection']], 7).weightFood90).toBe(28);
+	});
+
+	it('hands the plateau card the first day of its own window', () => {
+		const props = INSIGHT_CARDS['plateau-detection'].props(
+			EMPTY_ANALYTICS_BUNDLE,
+			false,
+			'2026-03-15'
+		);
+		expect(props.windowStart).toBe('2026-03-15');
 	});
 
 	it('follows a long range', () => {

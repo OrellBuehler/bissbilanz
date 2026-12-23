@@ -11,6 +11,7 @@
 	"ledger_insights_omega_limitation": "Die App zählt Omega-3 insgesamt und kann daher pflanzliches Omega-3 (ALA) nicht von den marinen Formen (EPA, DHA) unterscheiden.",
 	"ledger_insights_omega_sources": "Quellen: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). Angemessene Zufuhr (AI): US Dietary Reference Intakes 2005.",
 	"ledger_insights_kcal_per_day": "kcal/Tag",
+	"ledger_insights_likely_range": "Wahrscheinlich zwischen {low} und {high}",
 	"ledger_insights_tdee_trend_loss": "Abnehmend",
 	"ledger_insights_tdee_trend_gain": "Zunehmend",
 	"ledger_insights_tdee_trend_stable": "Stabil",

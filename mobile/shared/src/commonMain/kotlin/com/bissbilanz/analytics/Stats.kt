@@ -46,6 +46,21 @@ fun studentTwoSidedP(
     return min(1.0, max(0.0, p))
 }
 
+/**
+ * Two-sided 95% quantile of Student's t with [df] degrees of freedom (2.056 at
+ * 26), by bisection on [studentTwoSidedP]. Never above 100, which df = 1 (12.706)
+ * stays well below.
+ */
+fun studentT95(df: Double): Double {
+    var low = 0.0
+    var high = 100.0
+    repeat(60) {
+        val mid = (low + high) / 2
+        if (studentTwoSidedP(mid, df) > 0.05) low = mid else high = mid
+    }
+    return (low + high) / 2
+}
+
 data class WelchResult(
     val t: Double,
     val df: Double,

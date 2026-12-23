@@ -1130,7 +1130,7 @@ export function createMcpServer(userId: string): McpServer {
 		{
 			title: 'Get Maintenance Calories',
 			description:
-				'Estimate maintenance calories (TDEE) from the weight trend and logged intake over a date range. Needs at least two weight entries and some food entries in the range; 4+ weeks of consistent logging gives a usable estimate. Defaults to the last 28 days.',
+				'Estimate maintenance calories (TDEE) from the weight trend and logged intake over a date range. Needs at least two weight entries and some food entries in the range; 4+ weeks of consistent logging gives a usable estimate; rangeLow to rangeHigh is its likely range (null with too few weigh-ins). Defaults to the last 28 days.',
 			inputSchema: {
 				startDate: z
 					.string()

@@ -15832,6 +15832,14 @@
 					"maintenanceCalories": {
 						"type": "number"
 					},
+					"rangeLow": {
+						"description": "Lower end of the likely range of maintenanceCalories (95%, rounded to 50 kcal); null without at least three weigh-ins over a week.",
+						"type": ["number", "null"]
+					},
+					"rangeHigh": {
+						"description": "Upper end of the likely range of maintenanceCalories, see rangeLow.",
+						"type": ["number", "null"]
+					},
 					"dailyDeficit": {
 						"type": "number"
 					},

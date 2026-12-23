@@ -3843,6 +3843,10 @@ export interface components {
 		};
 		MaintenanceResult: {
 			maintenanceCalories: number;
+			/** @description Lower end of the likely range of maintenanceCalories (95%, rounded to 50 kcal); null without at least three weigh-ins over a week. */
+			rangeLow?: number | null;
+			/** @description Upper end of the likely range of maintenanceCalories, see rangeLow. */
+			rangeHigh?: number | null;
 			dailyDeficit: number;
 			totalEnergyBalance: number;
 			fatMassKg: number;

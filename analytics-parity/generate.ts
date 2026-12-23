@@ -29,6 +29,7 @@ import {
 } from '../src/lib/analytics/aggregation';
 import {
 	calculateMaintenance,
+	maintenanceRange,
 	smoothedWeightChange,
 	type MaintenanceInput
 } from '../src/lib/utils/maintenance';
@@ -37,6 +38,7 @@ import {
 	welchTTest,
 	benjaminiHochberg,
 	fisherCI95,
+	studentT95,
 	studentTwoSidedP
 } from '../src/lib/analytics/stats';
 import {
@@ -248,6 +250,39 @@ function round(v: number, dp: number): number {
 		detectPlateau(w4, c4, 2300)
 	);
 
+	// 40 days of data: only the plateau's own 14 days count, not the longer TDEE window.
+	const longCase = (
+		name: string,
+		kg: (i: number) => number,
+		kcal: (i: number) => number,
+		estimatedTDEE: number
+	) => {
+		const weights = Array.from({ length: 40 }, (_, i) => ({
+			date: isoDay(i),
+			weightKg: round(kg(i), 4)
+		}));
+		const calories = calorieSeries(40, kcal);
+		add(
+			'detectPlateau',
+			name,
+			{ weightSeries: weights, calorieSeries: calories, estimatedTDEE },
+			detectPlateau(weights, calories, estimatedTDEE)
+		);
+	};
+	const wobble = (i: number) => 0.3 * Math.sin(i * 1.7);
+	longCase(
+		'flat_after_loss_40d',
+		(i) => 82 - 0.09 * Math.min(i, 25) + wobble(i),
+		(i) => (i < 25 && i % 2 === 0 ? 3200 : 2050),
+		2450
+	);
+	longCase(
+		'loss_after_flat_40d',
+		(i) => 80 - 0.07 * Math.max(0, i - 25) + wobble(i),
+		(i) => (i < 25 ? 2400 : 1900 + (i % 2) * 100),
+		2450
+	);
+
 	// Sparse weigh-ins regressed on the date: 0.05 kg/day over 13 days stays 0.35 kg/week.
 	const sparseDense = weightSeries(14, 80, -0.05);
 	const w5 = [sparseDense[0], sparseDense[1], sparseDense[2], sparseDense[5], sparseDense[13]];
@@ -347,6 +382,36 @@ function round(v: number, dp: number): number {
 	);
 }
 
+// --- the TDEE range over the 28-day window --------------------------------------
+{
+	const noise = (i: number) => 0.8 * Math.sin(i * 2.3) + 0.4 * Math.cos(i * 0.9);
+	const noisy = (days: number, startKg: number, dailyChangeKg: number) =>
+		weightSeries(days, startKg, dailyChangeKg).map((w, i) => ({
+			...w,
+			weightKg: round(w.weightKg + noise(i), 1)
+		}));
+	const rangeCase = (
+		name: string,
+		weights: ReturnType<typeof weightSeries>,
+		calories: ReturnType<typeof calorieSeries>,
+		allowRough = false
+	) =>
+		add(
+			'computeAdaptiveTDEE',
+			name,
+			{ weightSeries: weights, calorieSeries: calories, windowDays: 28, allowRough },
+			computeAdaptiveTDEE(weights, calories, 28, { allowRough })
+		);
+	const kcal = (days: number) => calorieSeries(days, (i) => 2000 + (i % 4) * 90);
+
+	rangeCase('range_28_daily_noisy', noisy(28, 81, -0.05), kcal(28));
+	const five = noisy(28, 81, -0.05);
+	rangeCase('range_five_weighins', [five[0], five[6], five[13], five[20], five[27]], kcal(28));
+	rangeCase('range_flat_line_minimum_width', weightSeries(28, 78, 0), kcal(28));
+	rangeCase('range_clamped_estimate', weightSeries(28, 60, 0.4), kcal(28));
+	rangeCase('range_rough_estimate_has_none', [five[0], five[6], five[13]], kcal(28), true);
+}
+
 // --- insight windows and rough floors -------------------------------------------
 {
 	for (const kind of INSIGHT_KINDS) {
@@ -418,6 +483,42 @@ function round(v: number, dp: number): number {
 			calculateMaintenance(input)
 		);
 	}
+}
+
+// --- maintenanceRange -------------------------------------------------------
+{
+	const weighIns = (days: number[]) =>
+		days.map((i) => ({
+			entryDate: isoDay(i),
+			weightKg: round(82 - 0.04 * i + 1.1 * Math.sin(i * 2.1), 1)
+		}));
+	const every = (step: number, days: number) =>
+		Array.from({ length: Math.ceil(days / step) }, (_, i) => i * step);
+	const rangeCase = (
+		name: string,
+		weights: { weightKg: number; entryDate?: string }[],
+		maintenanceCalories: number,
+		muscleRatio: number
+	) =>
+		add(
+			'maintenanceRange',
+			name,
+			{ weights, maintenanceCalories, muscleRatio },
+			maintenanceRange(weights, maintenanceCalories, muscleRatio)
+		);
+	rangeCase('daily_four_weeks', weighIns(every(1, 28)), 2324, 0.3);
+	rangeCase('twelve_weeks_minimum_width', weighIns(every(1, 84)), 2324, 0.3);
+	rangeCase('all_muscle_is_narrower', weighIns(every(4, 28)), 2324, 1);
+	rangeCase('few_weighins_fill_the_band', weighIns([0, 5, 9]), 2324, 0.3);
+	rangeCase('two_weighins', weighIns([0, 20]), 2324, 0.3);
+	rangeCase('span_under_a_week', weighIns([0, 1, 2, 3, 4, 5]), 2324, 0.3);
+	rangeCase(
+		'undated',
+		weighIns(every(1, 28)).map(({ weightKg }) => ({ weightKg })),
+		2324,
+		0.3
+	);
+	rangeCase('estimate_outside_the_band', weighIns(every(1, 28)), 5200, 0.3);
 }
 
 // --- smoothedWeightChange ---------------------------------------------------
@@ -1252,6 +1353,7 @@ function round(v: number, dp: number): number {
 	add('studentTwoSidedP', 't2.228_df10', { t: 2.228, df: 10 }, studentTwoSidedP(2.228, 10));
 	add('studentTwoSidedP', 't0_df5', { t: 0, df: 5 }, studentTwoSidedP(0, 5));
 	add('studentTwoSidedP', 'df0', { t: 1, df: 0 }, studentTwoSidedP(1, 0));
+	for (const df of [1, 3, 12, 26]) add('studentT95', `df${df}`, { df }, studentT95(df));
 
 	const wa = [8, 8.2, 7.9, 8.1, 8.3, 7.8];
 	const wb = [5, 5.2, 4.9, 5.1, 5.3, 4.8];

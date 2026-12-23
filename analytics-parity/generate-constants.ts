@@ -31,11 +31,14 @@ type Spec = {
 		plateauThresholdKgPerWeek: number;
 		minPlateauSpanDays: number;
 		windowDays: number;
+		plateauWindowDays: number;
 		minWeighIns: number;
 		minCalorieDays: number;
 		roughMinWeighIns: number;
 		roughMinSpanDays: number;
 		roughMinCalorieDays: number;
+		rangeMinHalfWidthKcal: number;
+		rangeRoundKcal: number;
 	};
 	coverage: { minDayFraction: number };
 	caffeine: { defaultCutoffHour: number };
@@ -144,6 +147,7 @@ export const EXPENDITURE_PER_KG_KCAL_PER_DAY = ${spec.energy.expenditurePerKgKca
 
 export const PLATEAU_THRESHOLD_KG_PER_WEEK = ${spec.tdee.plateauThresholdKgPerWeek};
 export const PLATEAU_MIN_SPAN_DAYS = ${spec.tdee.minPlateauSpanDays};
+export const PLATEAU_WINDOW_DAYS = ${spec.tdee.plateauWindowDays};
 
 export const MIN_NUTRIENT_COVERAGE = ${spec.coverage.minDayFraction};
 
@@ -159,6 +163,8 @@ export const TDEE_MIN_CALORIE_DAYS = ${spec.tdee.minCalorieDays};
 export const TDEE_ROUGH_MIN_WEIGH_INS = ${spec.tdee.roughMinWeighIns};
 export const TDEE_ROUGH_MIN_SPAN_DAYS = ${spec.tdee.roughMinSpanDays};
 export const TDEE_ROUGH_MIN_CALORIE_DAYS = ${spec.tdee.roughMinCalorieDays};
+export const TDEE_RANGE_MIN_HALF_WIDTH_KCAL = ${spec.tdee.rangeMinHalfWidthKcal};
+export const TDEE_RANGE_ROUND_KCAL = ${spec.tdee.rangeRoundKcal};
 
 export const INSIGHTS_DEFAULT_RANGE_DAYS = ${spec.insights.defaultRangeDays};
 export const INSIGHT_CORRELATION_WINDOW_DAYS = ${spec.insights.correlationWindowDays};
@@ -223,6 +229,7 @@ const val EXPENDITURE_PER_KG_KCAL_PER_DAY = ${kt(spec.energy.expenditurePerKgKca
 
 const val PLATEAU_THRESHOLD_KG_PER_WEEK = ${spec.tdee.plateauThresholdKgPerWeek}
 const val PLATEAU_MIN_SPAN_DAYS = ${spec.tdee.minPlateauSpanDays}
+const val PLATEAU_WINDOW_DAYS = ${spec.tdee.plateauWindowDays}
 
 const val MIN_NUTRIENT_COVERAGE = ${spec.coverage.minDayFraction}
 
@@ -238,6 +245,8 @@ const val TDEE_MIN_CALORIE_DAYS = ${spec.tdee.minCalorieDays}
 const val TDEE_ROUGH_MIN_WEIGH_INS = ${spec.tdee.roughMinWeighIns}
 const val TDEE_ROUGH_MIN_SPAN_DAYS = ${spec.tdee.roughMinSpanDays}
 const val TDEE_ROUGH_MIN_CALORIE_DAYS = ${spec.tdee.roughMinCalorieDays}
+const val TDEE_RANGE_MIN_HALF_WIDTH_KCAL = ${kt(spec.tdee.rangeMinHalfWidthKcal)}
+const val TDEE_RANGE_ROUND_KCAL = ${kt(spec.tdee.rangeRoundKcal)}
 
 const val INSIGHTS_DEFAULT_RANGE_DAYS = ${spec.insights.defaultRangeDays}
 const val INSIGHT_CORRELATION_WINDOW_DAYS = ${spec.insights.correlationWindowDays}

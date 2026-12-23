@@ -725,7 +725,9 @@
         "sampleSize": 15,
         "calorieDays": 15,
         "spanDays": 15,
-        "roughEstimate": false
+        "roughEstimate": false,
+        "rangeLow": 2350,
+        "rangeHigh": 2650
       }
     },
     {
@@ -779,7 +781,9 @@
         "sampleSize": 4,
         "calorieDays": 4,
         "spanDays": 4,
-        "roughEstimate": false
+        "roughEstimate": false,
+        "rangeLow": null,
+        "rangeHigh": null
       }
     },
     {
@@ -945,7 +949,9 @@
         "sampleSize": 15,
         "calorieDays": 15,
         "spanDays": 15,
-        "roughEstimate": false
+        "roughEstimate": false,
+        "rangeLow": 2250,
+        "rangeHigh": 2550
       }
     },
     {
@@ -1409,6 +1415,684 @@
       }
     },
     {
+      "fn": "detectPlateau",
+      "name": "flat_after_loss_40d",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 82
+          },
+          {
+            "date": "2025-01-02",
+            "weightKg": 82.2075
+          },
+          {
+            "date": "2025-01-03",
+            "weightKg": 81.7433
+          },
+          {
+            "date": "2025-01-04",
+            "weightKg": 81.4523
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 81.7882
+          },
+          {
+            "date": "2025-01-06",
+            "weightKg": 81.7895
+          },
+          {
+            "date": "2025-01-07",
+            "weightKg": 81.25
+          },
+          {
+            "date": "2025-01-08",
+            "weightKg": 81.1846
+          },
+          {
+            "date": "2025-01-09",
+            "weightKg": 81.5377
+          },
+          {
+            "date": "2025-01-10",
+            "weightKg": 81.309
+          },
+          {
+            "date": "2025-01-11",
+            "weightKg": 80.8116
+          },
+          {
+            "date": "2025-01-12",
+            "weightKg": 80.9653
+          },
+          {
+            "date": "2025-01-13",
+            "weightKg": 81.2199
+          },
+          {
+            "date": "2025-01-14",
+            "weightKg": 80.7974
+          },
+          {
+            "date": "2025-01-15",
+            "weightKg": 80.4485
+          },
+          {
+            "date": "2025-01-16",
+            "weightKg": 80.7577
+          },
+          {
+            "date": "2025-01-17",
+            "weightKg": 80.8238
+          },
+          {
+            "date": "2025-01-18",
+            "weightKg": 80.2943
+          },
+          {
+            "date": "2025-01-19",
+            "weightKg": 80.1615
+          },
+          {
+            "date": "2025-01-20",
+            "weightKg": 80.522
+          },
+          {
+            "date": "2025-01-21",
+            "weightKg": 80.3587
+          },
+          {
+            "date": "2025-01-22",
+            "weightKg": 79.8371
+          },
+          {
+            "date": "2025-01-23",
+            "weightKg": 79.9316
+          },
+          {
+            "date": "2025-01-24",
+            "weightKg": 80.2257
+          },
+          {
+            "date": "2025-01-25",
+            "weightKg": 79.8522
+          },
+          {
+            "date": "2025-01-26",
+            "weightKg": 79.4512
+          },
+          {
+            "date": "2025-01-27",
+            "weightKg": 79.8148
+          },
+          {
+            "date": "2025-01-28",
+            "weightKg": 80.0321
+          },
+          {
+            "date": "2025-01-29",
+            "weightKg": 79.6125
+          },
+          {
+            "date": "2025-01-30",
+            "weightKg": 79.5033
+          },
+          {
+            "date": "2025-01-31",
+            "weightKg": 79.9511
+          },
+          {
+            "date": "2025-02-01",
+            "weightKg": 79.9449
+          },
+          {
+            "date": "2025-02-02",
+            "weightKg": 79.4987
+          },
+          {
+            "date": "2025-02-03",
+            "weightKg": 79.6199
+          },
+          {
+            "date": "2025-02-04",
+            "weightKg": 80.0348
+          },
+          {
+            "date": "2025-02-05",
+            "weightKg": 79.8067
+          },
+          {
+            "date": "2025-02-06",
+            "weightKg": 79.4506
+          },
+          {
+            "date": "2025-02-07",
+            "weightKg": 79.7704
+          },
+          {
+            "date": "2025-02-08",
+            "weightKg": 80.0442
+          },
+          {
+            "date": "2025-02-09",
+            "weightKg": 79.6538
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-03",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-05",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-07",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-09",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-10",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-11",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-12",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-13",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-14",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-15",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-16",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-17",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-18",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-19",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-20",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-21",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-22",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-23",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-24",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-25",
+            "calories": 3200
+          },
+          {
+            "date": "2025-01-26",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-27",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-28",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-29",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-30",
+            "calories": 2050
+          },
+          {
+            "date": "2025-01-31",
+            "calories": 2050
+          },
+          {
+            "date": "2025-02-01",
+            "calories": 2050
+          },
+          {
+            "date": "2025-02-02",
+            "calories": 2050
+          },
+          {
+            "date": "2025-02-03",
+            "calories": 2050
+          },
+          {
+            "date": "2025-02-04",
+            "calories": 2050
+          },
+          {
+            "date": "2025-02-05",
+            "calories": 2050
+          },
+          {
+            "date": "2025-02-06",
+            "calories": 2050
+          },
+          {
+            "date": "2025-02-07",
+            "calories": 2050
+          },
+          {
+            "date": "2025-02-08",
+            "calories": 2050
+          },
+          {
+            "date": "2025-02-09",
+            "calories": 2050
+          }
+        ],
+        "estimatedTDEE": 2450
+      },
+      "expected": {
+        "isPlateaued": true,
+        "plateauDays": 15,
+        "estimatedDeficit": 400,
+        "cause": "none",
+        "confidence": "medium",
+        "sampleSize": 15
+      }
+    },
+    {
+      "fn": "detectPlateau",
+      "name": "loss_after_flat_40d",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 80
+          },
+          {
+            "date": "2025-01-02",
+            "weightKg": 80.2975
+          },
+          {
+            "date": "2025-01-03",
+            "weightKg": 79.9233
+          },
+          {
+            "date": "2025-01-04",
+            "weightKg": 79.7223
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 80.1482
+          },
+          {
+            "date": "2025-01-06",
+            "weightKg": 80.2395
+          },
+          {
+            "date": "2025-01-07",
+            "weightKg": 79.79
+          },
+          {
+            "date": "2025-01-08",
+            "weightKg": 79.8146
+          },
+          {
+            "date": "2025-01-09",
+            "weightKg": 80.2577
+          },
+          {
+            "date": "2025-01-10",
+            "weightKg": 80.119
+          },
+          {
+            "date": "2025-01-11",
+            "weightKg": 79.7116
+          },
+          {
+            "date": "2025-01-12",
+            "weightKg": 79.9553
+          },
+          {
+            "date": "2025-01-13",
+            "weightKg": 80.2999
+          },
+          {
+            "date": "2025-01-14",
+            "weightKg": 79.9674
+          },
+          {
+            "date": "2025-01-15",
+            "weightKg": 79.7085
+          },
+          {
+            "date": "2025-01-16",
+            "weightKg": 80.1077
+          },
+          {
+            "date": "2025-01-17",
+            "weightKg": 80.2638
+          },
+          {
+            "date": "2025-01-18",
+            "weightKg": 79.8243
+          },
+          {
+            "date": "2025-01-19",
+            "weightKg": 79.7815
+          },
+          {
+            "date": "2025-01-20",
+            "weightKg": 80.232
+          },
+          {
+            "date": "2025-01-21",
+            "weightKg": 80.1587
+          },
+          {
+            "date": "2025-01-22",
+            "weightKg": 79.7271
+          },
+          {
+            "date": "2025-01-23",
+            "weightKg": 79.9116
+          },
+          {
+            "date": "2025-01-24",
+            "weightKg": 80.2957
+          },
+          {
+            "date": "2025-01-25",
+            "weightKg": 80.0122
+          },
+          {
+            "date": "2025-01-26",
+            "weightKg": 79.7012
+          },
+          {
+            "date": "2025-01-27",
+            "weightKg": 79.9948
+          },
+          {
+            "date": "2025-01-28",
+            "weightKg": 80.1421
+          },
+          {
+            "date": "2025-01-29",
+            "weightKg": 79.6525
+          },
+          {
+            "date": "2025-01-30",
+            "weightKg": 79.4733
+          },
+          {
+            "date": "2025-01-31",
+            "weightKg": 79.8511
+          },
+          {
+            "date": "2025-02-01",
+            "weightKg": 79.7749
+          },
+          {
+            "date": "2025-02-02",
+            "weightKg": 79.2587
+          },
+          {
+            "date": "2025-02-03",
+            "weightKg": 79.3099
+          },
+          {
+            "date": "2025-02-04",
+            "weightKg": 79.6548
+          },
+          {
+            "date": "2025-02-05",
+            "weightKg": 79.3567
+          },
+          {
+            "date": "2025-02-06",
+            "weightKg": 78.9306
+          },
+          {
+            "date": "2025-02-07",
+            "weightKg": 79.1804
+          },
+          {
+            "date": "2025-02-08",
+            "weightKg": 79.3842
+          },
+          {
+            "date": "2025-02-09",
+            "weightKg": 78.9238
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-03",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-05",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-07",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-09",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-10",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-11",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-12",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-13",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-14",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-15",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-16",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-17",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-18",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-19",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-20",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-21",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-22",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-23",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-24",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-25",
+            "calories": 2400
+          },
+          {
+            "date": "2025-01-26",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-27",
+            "calories": 1900
+          },
+          {
+            "date": "2025-01-28",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-29",
+            "calories": 1900
+          },
+          {
+            "date": "2025-01-30",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-31",
+            "calories": 1900
+          },
+          {
+            "date": "2025-02-01",
+            "calories": 2000
+          },
+          {
+            "date": "2025-02-02",
+            "calories": 1900
+          },
+          {
+            "date": "2025-02-03",
+            "calories": 2000
+          },
+          {
+            "date": "2025-02-04",
+            "calories": 1900
+          },
+          {
+            "date": "2025-02-05",
+            "calories": 2000
+          },
+          {
+            "date": "2025-02-06",
+            "calories": 1900
+          },
+          {
+            "date": "2025-02-07",
+            "calories": 2000
+          },
+          {
+            "date": "2025-02-08",
+            "calories": 1900
+          },
+          {
+            "date": "2025-02-09",
+            "calories": 2000
+          }
+        ],
+        "estimatedTDEE": 2450
+      },
+      "expected": {
+        "isPlateaued": false,
+        "plateauDays": 0,
+        "estimatedDeficit": null,
+        "cause": "none",
+        "confidence": "medium",
+        "sampleSize": 15
+      }
+    },
+    {
       "fn": "computeAdaptiveTDEE",
       "name": "sparse_weighins_on_date_axis",
       "input": {
@@ -1503,7 +2187,9 @@
         "sampleSize": 5,
         "calorieDays": 14,
         "spanDays": 14,
-        "roughEstimate": false
+        "roughEstimate": false,
+        "rangeLow": 2250,
+        "rangeHigh": 2550
       }
     },
     {
@@ -1800,7 +2486,9 @@
         "sampleSize": 3,
         "calorieDays": 6,
         "spanDays": 9,
-        "roughEstimate": true
+        "roughEstimate": true,
+        "rangeLow": null,
+        "rangeHigh": null
       }
     },
     {
@@ -1859,7 +2547,9 @@
         "sampleSize": 3,
         "calorieDays": 6,
         "spanDays": 9,
-        "roughEstimate": false
+        "roughEstimate": false,
+        "rangeLow": null,
+        "rangeHigh": null
       }
     },
     {
@@ -1918,7 +2608,9 @@
         "sampleSize": 3,
         "calorieDays": 6,
         "spanDays": 5,
-        "roughEstimate": false
+        "roughEstimate": false,
+        "rangeLow": null,
+        "rangeHigh": null
       }
     },
     {
@@ -1969,7 +2661,9 @@
         "sampleSize": 3,
         "calorieDays": 4,
         "spanDays": 9,
-        "roughEstimate": false
+        "roughEstimate": false,
+        "rangeLow": null,
+        "rangeHigh": null
       }
     },
     {
@@ -2060,7 +2754,9 @@
         "sampleSize": 10,
         "calorieDays": 7,
         "spanDays": 10,
-        "roughEstimate": true
+        "roughEstimate": true,
+        "rangeLow": null,
+        "rangeHigh": null
       }
     },
     {
@@ -2251,7 +2947,9 @@
         "sampleSize": 15,
         "calorieDays": 15,
         "spanDays": 15,
-        "roughEstimate": false
+        "roughEstimate": false,
+        "rangeLow": 2350,
+        "rangeHigh": 2650
       }
     },
     {
@@ -2285,6 +2983,1059 @@
         "sampleSize": 3,
         "confidence": "low",
         "roughEstimate": true
+      }
+    },
+    {
+      "fn": "computeAdaptiveTDEE",
+      "name": "range_28_daily_noisy",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 81.4
+          },
+          {
+            "date": "2025-01-02",
+            "weightKg": 81.8
+          },
+          {
+            "date": "2025-01-03",
+            "weightKg": 80
+          },
+          {
+            "date": "2025-01-04",
+            "weightKg": 81
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 80.6
+          },
+          {
+            "date": "2025-01-06",
+            "weightKg": 80
+          },
+          {
+            "date": "2025-01-07",
+            "weightKg": 81.7
+          },
+          {
+            "date": "2025-01-08",
+            "weightKg": 80.7
+          },
+          {
+            "date": "2025-01-09",
+            "weightKg": 80.5
+          },
+          {
+            "date": "2025-01-10",
+            "weightKg": 81.2
+          },
+          {
+            "date": "2025-01-11",
+            "weightKg": 79.5
+          },
+          {
+            "date": "2025-01-12",
+            "weightKg": 80.2
+          },
+          {
+            "date": "2025-01-13",
+            "weightKg": 80.8
+          },
+          {
+            "date": "2025-01-14",
+            "weightKg": 79.8
+          },
+          {
+            "date": "2025-01-15",
+            "weightKg": 81.3
+          },
+          {
+            "date": "2025-01-16",
+            "weightKg": 80.5
+          },
+          {
+            "date": "2025-01-17",
+            "weightKg": 79.5
+          },
+          {
+            "date": "2025-01-18",
+            "weightKg": 80.6
+          },
+          {
+            "date": "2025-01-19",
+            "weightKg": 79.3
+          },
+          {
+            "date": "2025-01-20",
+            "weightKg": 79.8
+          },
+          {
+            "date": "2025-01-21",
+            "weightKg": 81
+          },
+          {
+            "date": "2025-01-22",
+            "weightKg": 79.6
+          },
+          {
+            "date": "2025-01-23",
+            "weightKg": 80.4
+          },
+          {
+            "date": "2025-01-24",
+            "weightKg": 80.1
+          },
+          {
+            "date": "2025-01-25",
+            "weightKg": 78.6
+          },
+          {
+            "date": "2025-01-26",
+            "weightKg": 80.1
+          },
+          {
+            "date": "2025-01-27",
+            "weightKg": 79.5
+          },
+          {
+            "date": "2025-01-28",
+            "weightKg": 79.4
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-03",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-05",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-07",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-09",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-10",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-11",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-12",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-13",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-14",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-15",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-16",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-17",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-18",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-19",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-20",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-21",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-22",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-23",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-24",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-25",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-26",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-27",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-28",
+            "calories": 2270
+          }
+        ],
+        "windowDays": 28,
+        "allowRough": false
+      },
+      "expected": {
+        "estimatedTDEE": 2577.318007662836,
+        "trend": "loss",
+        "avgIntake": 2135,
+        "weeklyRate": -0.4021072796934872,
+        "confidence": "high",
+        "sampleSize": 28,
+        "calorieDays": 28,
+        "spanDays": 28,
+        "roughEstimate": false,
+        "rangeLow": 2350,
+        "rangeHigh": 2800
+      }
+    },
+    {
+      "fn": "computeAdaptiveTDEE",
+      "name": "range_five_weighins",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 81.4
+          },
+          {
+            "date": "2025-01-07",
+            "weightKg": 81.7
+          },
+          {
+            "date": "2025-01-14",
+            "weightKg": 79.8
+          },
+          {
+            "date": "2025-01-21",
+            "weightKg": 81
+          },
+          {
+            "date": "2025-01-28",
+            "weightKg": 79.4
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-03",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-05",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-07",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-09",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-10",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-11",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-12",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-13",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-14",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-15",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-16",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-17",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-18",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-19",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-20",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-21",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-22",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-23",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-24",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-25",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-26",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-27",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-28",
+            "calories": 2270
+          }
+        ],
+        "windowDays": 28,
+        "allowRough": false
+      },
+      "expected": {
+        "estimatedTDEE": 2670.073465859983,
+        "trend": "loss",
+        "avgIntake": 2135,
+        "weeklyRate": -0.4864304235090754,
+        "confidence": "low",
+        "sampleSize": 5,
+        "calorieDays": 28,
+        "spanDays": 28,
+        "roughEstimate": false,
+        "rangeLow": 1800,
+        "rangeHigh": 3550
+      }
+    },
+    {
+      "fn": "computeAdaptiveTDEE",
+      "name": "range_flat_line_minimum_width",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-02",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-03",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-04",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-06",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-07",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-08",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-09",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-10",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-11",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-12",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-13",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-14",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-15",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-16",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-17",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-18",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-19",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-20",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-21",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-22",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-23",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-24",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-25",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-26",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-27",
+            "weightKg": 78
+          },
+          {
+            "date": "2025-01-28",
+            "weightKg": 78
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-03",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-05",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-07",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-09",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-10",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-11",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-12",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-13",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-14",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-15",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-16",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-17",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-18",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-19",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-20",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-21",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-22",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-23",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-24",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-25",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-26",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-27",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-28",
+            "calories": 2270
+          }
+        ],
+        "windowDays": 28,
+        "allowRough": false
+      },
+      "expected": {
+        "estimatedTDEE": 2135,
+        "trend": "maintenance",
+        "avgIntake": 2135,
+        "weeklyRate": 0,
+        "confidence": "high",
+        "sampleSize": 28,
+        "calorieDays": 28,
+        "spanDays": 28,
+        "roughEstimate": false,
+        "rangeLow": 2000,
+        "rangeHigh": 2300
+      }
+    },
+    {
+      "fn": "computeAdaptiveTDEE",
+      "name": "range_clamped_estimate",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 60
+          },
+          {
+            "date": "2025-01-02",
+            "weightKg": 60.4
+          },
+          {
+            "date": "2025-01-03",
+            "weightKg": 60.8
+          },
+          {
+            "date": "2025-01-04",
+            "weightKg": 61.2
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 61.6
+          },
+          {
+            "date": "2025-01-06",
+            "weightKg": 62
+          },
+          {
+            "date": "2025-01-07",
+            "weightKg": 62.4
+          },
+          {
+            "date": "2025-01-08",
+            "weightKg": 62.8
+          },
+          {
+            "date": "2025-01-09",
+            "weightKg": 63.2
+          },
+          {
+            "date": "2025-01-10",
+            "weightKg": 63.6
+          },
+          {
+            "date": "2025-01-11",
+            "weightKg": 64
+          },
+          {
+            "date": "2025-01-12",
+            "weightKg": 64.4
+          },
+          {
+            "date": "2025-01-13",
+            "weightKg": 64.8
+          },
+          {
+            "date": "2025-01-14",
+            "weightKg": 65.2
+          },
+          {
+            "date": "2025-01-15",
+            "weightKg": 65.6
+          },
+          {
+            "date": "2025-01-16",
+            "weightKg": 66
+          },
+          {
+            "date": "2025-01-17",
+            "weightKg": 66.4
+          },
+          {
+            "date": "2025-01-18",
+            "weightKg": 66.8
+          },
+          {
+            "date": "2025-01-19",
+            "weightKg": 67.2
+          },
+          {
+            "date": "2025-01-20",
+            "weightKg": 67.6
+          },
+          {
+            "date": "2025-01-21",
+            "weightKg": 68
+          },
+          {
+            "date": "2025-01-22",
+            "weightKg": 68.4
+          },
+          {
+            "date": "2025-01-23",
+            "weightKg": 68.8
+          },
+          {
+            "date": "2025-01-24",
+            "weightKg": 69.2
+          },
+          {
+            "date": "2025-01-25",
+            "weightKg": 69.6
+          },
+          {
+            "date": "2025-01-26",
+            "weightKg": 70
+          },
+          {
+            "date": "2025-01-27",
+            "weightKg": 70.4
+          },
+          {
+            "date": "2025-01-28",
+            "weightKg": 70.8
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-03",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-05",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-07",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-09",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-10",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-11",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-12",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-13",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-14",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-15",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-16",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-17",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-18",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-19",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-20",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-21",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-22",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-23",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-24",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-25",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-26",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-27",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-28",
+            "calories": 2270
+          }
+        ],
+        "windowDays": 28,
+        "allowRough": false
+      },
+      "expected": {
+        "estimatedTDEE": 1200,
+        "trend": "gain",
+        "avgIntake": 2135,
+        "weeklyRate": 2.8000000000000003,
+        "confidence": "low",
+        "sampleSize": 28,
+        "calorieDays": 28,
+        "spanDays": 28,
+        "roughEstimate": false,
+        "rangeLow": 1200,
+        "rangeHigh": 1350
+      }
+    },
+    {
+      "fn": "computeAdaptiveTDEE",
+      "name": "range_rough_estimate_has_none",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 81.4
+          },
+          {
+            "date": "2025-01-07",
+            "weightKg": 81.7
+          },
+          {
+            "date": "2025-01-14",
+            "weightKg": 79.8
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-03",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-05",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-07",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-09",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-10",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-11",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-12",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-13",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-14",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-15",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-16",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-17",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-18",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-19",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-20",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-21",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-22",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-23",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-24",
+            "calories": 2270
+          },
+          {
+            "date": "2025-01-25",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-26",
+            "calories": 2090
+          },
+          {
+            "date": "2025-01-27",
+            "calories": 2180
+          },
+          {
+            "date": "2025-01-28",
+            "calories": 2270
+          }
+        ],
+        "windowDays": 28,
+        "allowRough": true
+      },
+      "expected": {
+        "estimatedTDEE": 3114.1732283464617,
+        "trend": "loss",
+        "avgIntake": 2135,
+        "weeklyRate": -0.8901574803149651,
+        "confidence": "low",
+        "sampleSize": 3,
+        "calorieDays": 28,
+        "spanDays": 14,
+        "roughEstimate": true,
+        "rangeLow": null,
+        "rangeHigh": null
       }
     },
     {
@@ -2672,7 +4423,7 @@
         "kind": "adaptive-tdee",
         "rangeDays": 7
       },
-      "expected": 14
+      "expected": 28
     },
     {
       "fn": "insightWindowDays",
@@ -2681,7 +4432,7 @@
         "kind": "adaptive-tdee",
         "rangeDays": 30
       },
-      "expected": 14
+      "expected": 28
     },
     {
       "fn": "insightWindowDays",
@@ -2690,7 +4441,7 @@
         "kind": "adaptive-tdee",
         "rangeDays": 90
       },
-      "expected": 14
+      "expected": 28
     },
     {
       "fn": "insightWindowDays",
@@ -2726,7 +4477,7 @@
         "kind": "weight-forecast",
         "rangeDays": 7
       },
-      "expected": 14
+      "expected": 28
     },
     {
       "fn": "insightWindowDays",
@@ -2735,7 +4486,7 @@
         "kind": "weight-forecast",
         "rangeDays": 30
       },
-      "expected": 14
+      "expected": 28
     },
     {
       "fn": "insightWindowDays",
@@ -2744,7 +4495,7 @@
         "kind": "weight-forecast",
         "rangeDays": 90
       },
-      "expected": 14
+      "expected": 28
     },
     {
       "fn": "insightWindowDays",
@@ -3231,6 +4982,822 @@
         "weightChangeKg": -1,
         "avgDailyCalories": 2000,
         "days": 0,
+        "muscleRatio": 0.3
+      },
+      "expected": null
+    },
+    {
+      "fn": "maintenanceRange",
+      "name": "daily_four_weeks",
+      "input": {
+        "weights": [
+          {
+            "entryDate": "2025-01-01",
+            "weightKg": 82
+          },
+          {
+            "entryDate": "2025-01-02",
+            "weightKg": 82.9
+          },
+          {
+            "entryDate": "2025-01-03",
+            "weightKg": 81
+          },
+          {
+            "entryDate": "2025-01-04",
+            "weightKg": 81.9
+          },
+          {
+            "entryDate": "2025-01-05",
+            "weightKg": 82.8
+          },
+          {
+            "entryDate": "2025-01-06",
+            "weightKg": 80.8
+          },
+          {
+            "entryDate": "2025-01-07",
+            "weightKg": 81.8
+          },
+          {
+            "entryDate": "2025-01-08",
+            "weightKg": 82.7
+          },
+          {
+            "entryDate": "2025-01-09",
+            "weightKg": 80.7
+          },
+          {
+            "entryDate": "2025-01-10",
+            "weightKg": 81.7
+          },
+          {
+            "entryDate": "2025-01-11",
+            "weightKg": 82.5
+          },
+          {
+            "entryDate": "2025-01-12",
+            "weightKg": 80.6
+          },
+          {
+            "entryDate": "2025-01-13",
+            "weightKg": 81.6
+          },
+          {
+            "entryDate": "2025-01-14",
+            "weightKg": 82.4
+          },
+          {
+            "entryDate": "2025-01-15",
+            "weightKg": 80.4
+          },
+          {
+            "entryDate": "2025-01-16",
+            "weightKg": 81.5
+          },
+          {
+            "entryDate": "2025-01-17",
+            "weightKg": 82.3
+          },
+          {
+            "entryDate": "2025-01-18",
+            "weightKg": 80.3
+          },
+          {
+            "entryDate": "2025-01-19",
+            "weightKg": 81.4
+          },
+          {
+            "entryDate": "2025-01-20",
+            "weightKg": 82.1
+          },
+          {
+            "entryDate": "2025-01-21",
+            "weightKg": 80.2
+          },
+          {
+            "entryDate": "2025-01-22",
+            "weightKg": 81.3
+          },
+          {
+            "entryDate": "2025-01-23",
+            "weightKg": 82
+          },
+          {
+            "entryDate": "2025-01-24",
+            "weightKg": 80.1
+          },
+          {
+            "entryDate": "2025-01-25",
+            "weightKg": 81.2
+          },
+          {
+            "entryDate": "2025-01-26",
+            "weightKg": 81.9
+          },
+          {
+            "entryDate": "2025-01-27",
+            "weightKg": 79.9
+          },
+          {
+            "entryDate": "2025-01-28",
+            "weightKg": 81.1
+          }
+        ],
+        "maintenanceCalories": 2324,
+        "muscleRatio": 0.3
+      },
+      "expected": {
+        "low": 2100,
+        "high": 2550
+      }
+    },
+    {
+      "fn": "maintenanceRange",
+      "name": "twelve_weeks_minimum_width",
+      "input": {
+        "weights": [
+          {
+            "entryDate": "2025-01-01",
+            "weightKg": 82
+          },
+          {
+            "entryDate": "2025-01-02",
+            "weightKg": 82.9
+          },
+          {
+            "entryDate": "2025-01-03",
+            "weightKg": 81
+          },
+          {
+            "entryDate": "2025-01-04",
+            "weightKg": 81.9
+          },
+          {
+            "entryDate": "2025-01-05",
+            "weightKg": 82.8
+          },
+          {
+            "entryDate": "2025-01-06",
+            "weightKg": 80.8
+          },
+          {
+            "entryDate": "2025-01-07",
+            "weightKg": 81.8
+          },
+          {
+            "entryDate": "2025-01-08",
+            "weightKg": 82.7
+          },
+          {
+            "entryDate": "2025-01-09",
+            "weightKg": 80.7
+          },
+          {
+            "entryDate": "2025-01-10",
+            "weightKg": 81.7
+          },
+          {
+            "entryDate": "2025-01-11",
+            "weightKg": 82.5
+          },
+          {
+            "entryDate": "2025-01-12",
+            "weightKg": 80.6
+          },
+          {
+            "entryDate": "2025-01-13",
+            "weightKg": 81.6
+          },
+          {
+            "entryDate": "2025-01-14",
+            "weightKg": 82.4
+          },
+          {
+            "entryDate": "2025-01-15",
+            "weightKg": 80.4
+          },
+          {
+            "entryDate": "2025-01-16",
+            "weightKg": 81.5
+          },
+          {
+            "entryDate": "2025-01-17",
+            "weightKg": 82.3
+          },
+          {
+            "entryDate": "2025-01-18",
+            "weightKg": 80.3
+          },
+          {
+            "entryDate": "2025-01-19",
+            "weightKg": 81.4
+          },
+          {
+            "entryDate": "2025-01-20",
+            "weightKg": 82.1
+          },
+          {
+            "entryDate": "2025-01-21",
+            "weightKg": 80.2
+          },
+          {
+            "entryDate": "2025-01-22",
+            "weightKg": 81.3
+          },
+          {
+            "entryDate": "2025-01-23",
+            "weightKg": 82
+          },
+          {
+            "entryDate": "2025-01-24",
+            "weightKg": 80.1
+          },
+          {
+            "entryDate": "2025-01-25",
+            "weightKg": 81.2
+          },
+          {
+            "entryDate": "2025-01-26",
+            "weightKg": 81.9
+          },
+          {
+            "entryDate": "2025-01-27",
+            "weightKg": 79.9
+          },
+          {
+            "entryDate": "2025-01-28",
+            "weightKg": 81.1
+          },
+          {
+            "entryDate": "2025-01-29",
+            "weightKg": 81.7
+          },
+          {
+            "entryDate": "2025-01-30",
+            "weightKg": 79.8
+          },
+          {
+            "entryDate": "2025-01-31",
+            "weightKg": 81
+          },
+          {
+            "entryDate": "2025-02-01",
+            "weightKg": 81.6
+          },
+          {
+            "entryDate": "2025-02-02",
+            "weightKg": 79.7
+          },
+          {
+            "entryDate": "2025-02-03",
+            "weightKg": 80.9
+          },
+          {
+            "entryDate": "2025-02-04",
+            "weightKg": 81.5
+          },
+          {
+            "entryDate": "2025-02-05",
+            "weightKg": 79.6
+          },
+          {
+            "entryDate": "2025-02-06",
+            "weightKg": 80.8
+          },
+          {
+            "entryDate": "2025-02-07",
+            "weightKg": 81.3
+          },
+          {
+            "entryDate": "2025-02-08",
+            "weightKg": 79.4
+          },
+          {
+            "entryDate": "2025-02-09",
+            "weightKg": 80.7
+          },
+          {
+            "entryDate": "2025-02-10",
+            "weightKg": 81.2
+          },
+          {
+            "entryDate": "2025-02-11",
+            "weightKg": 79.3
+          },
+          {
+            "entryDate": "2025-02-12",
+            "weightKg": 80.6
+          },
+          {
+            "entryDate": "2025-02-13",
+            "weightKg": 81.1
+          },
+          {
+            "entryDate": "2025-02-14",
+            "weightKg": 79.2
+          },
+          {
+            "entryDate": "2025-02-15",
+            "weightKg": 80.5
+          },
+          {
+            "entryDate": "2025-02-16",
+            "weightKg": 80.9
+          },
+          {
+            "entryDate": "2025-02-17",
+            "weightKg": 79.1
+          },
+          {
+            "entryDate": "2025-02-18",
+            "weightKg": 80.4
+          },
+          {
+            "entryDate": "2025-02-19",
+            "weightKg": 80.8
+          },
+          {
+            "entryDate": "2025-02-20",
+            "weightKg": 78.9
+          },
+          {
+            "entryDate": "2025-02-21",
+            "weightKg": 80.3
+          },
+          {
+            "entryDate": "2025-02-22",
+            "weightKg": 80.7
+          },
+          {
+            "entryDate": "2025-02-23",
+            "weightKg": 78.8
+          },
+          {
+            "entryDate": "2025-02-24",
+            "weightKg": 80.2
+          },
+          {
+            "entryDate": "2025-02-25",
+            "weightKg": 80.5
+          },
+          {
+            "entryDate": "2025-02-26",
+            "weightKg": 78.7
+          },
+          {
+            "entryDate": "2025-02-27",
+            "weightKg": 80.1
+          },
+          {
+            "entryDate": "2025-02-28",
+            "weightKg": 80.4
+          },
+          {
+            "entryDate": "2025-03-01",
+            "weightKg": 78.6
+          },
+          {
+            "entryDate": "2025-03-02",
+            "weightKg": 80
+          },
+          {
+            "entryDate": "2025-03-03",
+            "weightKg": 80.3
+          },
+          {
+            "entryDate": "2025-03-04",
+            "weightKg": 78.4
+          },
+          {
+            "entryDate": "2025-03-05",
+            "weightKg": 79.9
+          },
+          {
+            "entryDate": "2025-03-06",
+            "weightKg": 80.1
+          },
+          {
+            "entryDate": "2025-03-07",
+            "weightKg": 78.3
+          },
+          {
+            "entryDate": "2025-03-08",
+            "weightKg": 79.8
+          },
+          {
+            "entryDate": "2025-03-09",
+            "weightKg": 80
+          },
+          {
+            "entryDate": "2025-03-10",
+            "weightKg": 78.2
+          },
+          {
+            "entryDate": "2025-03-11",
+            "weightKg": 79.7
+          },
+          {
+            "entryDate": "2025-03-12",
+            "weightKg": 79.9
+          },
+          {
+            "entryDate": "2025-03-13",
+            "weightKg": 78.1
+          },
+          {
+            "entryDate": "2025-03-14",
+            "weightKg": 79.6
+          },
+          {
+            "entryDate": "2025-03-15",
+            "weightKg": 79.7
+          },
+          {
+            "entryDate": "2025-03-16",
+            "weightKg": 77.9
+          },
+          {
+            "entryDate": "2025-03-17",
+            "weightKg": 79.4
+          },
+          {
+            "entryDate": "2025-03-18",
+            "weightKg": 79.6
+          },
+          {
+            "entryDate": "2025-03-19",
+            "weightKg": 77.8
+          },
+          {
+            "entryDate": "2025-03-20",
+            "weightKg": 79.3
+          },
+          {
+            "entryDate": "2025-03-21",
+            "weightKg": 79.5
+          },
+          {
+            "entryDate": "2025-03-22",
+            "weightKg": 77.7
+          },
+          {
+            "entryDate": "2025-03-23",
+            "weightKg": 79.2
+          },
+          {
+            "entryDate": "2025-03-24",
+            "weightKg": 79.3
+          },
+          {
+            "entryDate": "2025-03-25",
+            "weightKg": 77.6
+          }
+        ],
+        "maintenanceCalories": 2324,
+        "muscleRatio": 0.3
+      },
+      "expected": {
+        "low": 2150,
+        "high": 2450
+      }
+    },
+    {
+      "fn": "maintenanceRange",
+      "name": "all_muscle_is_narrower",
+      "input": {
+        "weights": [
+          {
+            "entryDate": "2025-01-01",
+            "weightKg": 82
+          },
+          {
+            "entryDate": "2025-01-05",
+            "weightKg": 82.8
+          },
+          {
+            "entryDate": "2025-01-09",
+            "weightKg": 80.7
+          },
+          {
+            "entryDate": "2025-01-13",
+            "weightKg": 81.6
+          },
+          {
+            "entryDate": "2025-01-17",
+            "weightKg": 82.3
+          },
+          {
+            "entryDate": "2025-01-21",
+            "weightKg": 80.2
+          },
+          {
+            "entryDate": "2025-01-25",
+            "weightKg": 81.2
+          }
+        ],
+        "maintenanceCalories": 2324,
+        "muscleRatio": 1
+      },
+      "expected": {
+        "low": 2150,
+        "high": 2500
+      }
+    },
+    {
+      "fn": "maintenanceRange",
+      "name": "few_weighins_fill_the_band",
+      "input": {
+        "weights": [
+          {
+            "entryDate": "2025-01-01",
+            "weightKg": 82
+          },
+          {
+            "entryDate": "2025-01-06",
+            "weightKg": 80.8
+          },
+          {
+            "entryDate": "2025-01-10",
+            "weightKg": 81.7
+          }
+        ],
+        "maintenanceCalories": 2324,
+        "muscleRatio": 0.3
+      },
+      "expected": {
+        "low": 1200,
+        "high": 5000
+      }
+    },
+    {
+      "fn": "maintenanceRange",
+      "name": "two_weighins",
+      "input": {
+        "weights": [
+          {
+            "entryDate": "2025-01-01",
+            "weightKg": 82
+          },
+          {
+            "entryDate": "2025-01-21",
+            "weightKg": 80.2
+          }
+        ],
+        "maintenanceCalories": 2324,
+        "muscleRatio": 0.3
+      },
+      "expected": null
+    },
+    {
+      "fn": "maintenanceRange",
+      "name": "span_under_a_week",
+      "input": {
+        "weights": [
+          {
+            "entryDate": "2025-01-01",
+            "weightKg": 82
+          },
+          {
+            "entryDate": "2025-01-02",
+            "weightKg": 82.9
+          },
+          {
+            "entryDate": "2025-01-03",
+            "weightKg": 81
+          },
+          {
+            "entryDate": "2025-01-04",
+            "weightKg": 81.9
+          },
+          {
+            "entryDate": "2025-01-05",
+            "weightKg": 82.8
+          },
+          {
+            "entryDate": "2025-01-06",
+            "weightKg": 80.8
+          }
+        ],
+        "maintenanceCalories": 2324,
+        "muscleRatio": 0.3
+      },
+      "expected": null
+    },
+    {
+      "fn": "maintenanceRange",
+      "name": "undated",
+      "input": {
+        "weights": [
+          {
+            "weightKg": 82
+          },
+          {
+            "weightKg": 82.9
+          },
+          {
+            "weightKg": 81
+          },
+          {
+            "weightKg": 81.9
+          },
+          {
+            "weightKg": 82.8
+          },
+          {
+            "weightKg": 80.8
+          },
+          {
+            "weightKg": 81.8
+          },
+          {
+            "weightKg": 82.7
+          },
+          {
+            "weightKg": 80.7
+          },
+          {
+            "weightKg": 81.7
+          },
+          {
+            "weightKg": 82.5
+          },
+          {
+            "weightKg": 80.6
+          },
+          {
+            "weightKg": 81.6
+          },
+          {
+            "weightKg": 82.4
+          },
+          {
+            "weightKg": 80.4
+          },
+          {
+            "weightKg": 81.5
+          },
+          {
+            "weightKg": 82.3
+          },
+          {
+            "weightKg": 80.3
+          },
+          {
+            "weightKg": 81.4
+          },
+          {
+            "weightKg": 82.1
+          },
+          {
+            "weightKg": 80.2
+          },
+          {
+            "weightKg": 81.3
+          },
+          {
+            "weightKg": 82
+          },
+          {
+            "weightKg": 80.1
+          },
+          {
+            "weightKg": 81.2
+          },
+          {
+            "weightKg": 81.9
+          },
+          {
+            "weightKg": 79.9
+          },
+          {
+            "weightKg": 81.1
+          }
+        ],
+        "maintenanceCalories": 2324,
+        "muscleRatio": 0.3
+      },
+      "expected": null
+    },
+    {
+      "fn": "maintenanceRange",
+      "name": "estimate_outside_the_band",
+      "input": {
+        "weights": [
+          {
+            "entryDate": "2025-01-01",
+            "weightKg": 82
+          },
+          {
+            "entryDate": "2025-01-02",
+            "weightKg": 82.9
+          },
+          {
+            "entryDate": "2025-01-03",
+            "weightKg": 81
+          },
+          {
+            "entryDate": "2025-01-04",
+            "weightKg": 81.9
+          },
+          {
+            "entryDate": "2025-01-05",
+            "weightKg": 82.8
+          },
+          {
+            "entryDate": "2025-01-06",
+            "weightKg": 80.8
+          },
+          {
+            "entryDate": "2025-01-07",
+            "weightKg": 81.8
+          },
+          {
+            "entryDate": "2025-01-08",
+            "weightKg": 82.7
+          },
+          {
+            "entryDate": "2025-01-09",
+            "weightKg": 80.7
+          },
+          {
+            "entryDate": "2025-01-10",
+            "weightKg": 81.7
+          },
+          {
+            "entryDate": "2025-01-11",
+            "weightKg": 82.5
+          },
+          {
+            "entryDate": "2025-01-12",
+            "weightKg": 80.6
+          },
+          {
+            "entryDate": "2025-01-13",
+            "weightKg": 81.6
+          },
+          {
+            "entryDate": "2025-01-14",
+            "weightKg": 82.4
+          },
+          {
+            "entryDate": "2025-01-15",
+            "weightKg": 80.4
+          },
+          {
+            "entryDate": "2025-01-16",
+            "weightKg": 81.5
+          },
+          {
+            "entryDate": "2025-01-17",
+            "weightKg": 82.3
+          },
+          {
+            "entryDate": "2025-01-18",
+            "weightKg": 80.3
+          },
+          {
+            "entryDate": "2025-01-19",
+            "weightKg": 81.4
+          },
+          {
+            "entryDate": "2025-01-20",
+            "weightKg": 82.1
+          },
+          {
+            "entryDate": "2025-01-21",
+            "weightKg": 80.2
+          },
+          {
+            "entryDate": "2025-01-22",
+            "weightKg": 81.3
+          },
+          {
+            "entryDate": "2025-01-23",
+            "weightKg": 82
+          },
+          {
+            "entryDate": "2025-01-24",
+            "weightKg": 80.1
+          },
+          {
+            "entryDate": "2025-01-25",
+            "weightKg": 81.2
+          },
+          {
+            "entryDate": "2025-01-26",
+            "weightKg": 81.9
+          },
+          {
+            "entryDate": "2025-01-27",
+            "weightKg": 79.9
+          },
+          {
+            "entryDate": "2025-01-28",
+            "weightKg": 81.1
+          }
+        ],
+        "maintenanceCalories": 5200,
         "muscleRatio": 0.3
       },
       "expected": null
@@ -8883,6 +11450,38 @@
         "df": 0
       },
       "expected": 1
+    },
+    {
+      "fn": "studentT95",
+      "name": "df1",
+      "input": {
+        "df": 1
+      },
+      "expected": 12.706204736066962
+    },
+    {
+      "fn": "studentT95",
+      "name": "df3",
+      "input": {
+        "df": 3
+      },
+      "expected": 3.1824463049985914
+    },
+    {
+      "fn": "studentT95",
+      "name": "df12",
+      "input": {
+        "df": 12
+      },
+      "expected": 2.178812800614975
+    },
+    {
+      "fn": "studentT95",
+      "name": "df26",
+      "input": {
+        "df": 26
+      },
+      "expected": 2.0555294185122683
     },
     {
       "fn": "welchTTest",

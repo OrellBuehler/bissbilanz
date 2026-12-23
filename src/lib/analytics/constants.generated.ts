@@ -743,6 +743,7 @@ export const EXPENDITURE_PER_KG_KCAL_PER_DAY = 22;
 
 export const PLATEAU_THRESHOLD_KG_PER_WEEK = 0.1;
 export const PLATEAU_MIN_SPAN_DAYS = 10;
+export const PLATEAU_WINDOW_DAYS = 14;
 
 export const MIN_NUTRIENT_COVERAGE = 0.7;
 
@@ -752,12 +753,14 @@ export const PROTEIN_TARGET_FEEDINGS_PER_DAY = 3;
 export const PROTEIN_PER_MEAL_G_PER_KG = 0.4;
 export const PROTEIN_DEFAULT_PER_MEAL_G = 20;
 
-export const TDEE_WINDOW_DAYS = 14;
+export const TDEE_WINDOW_DAYS = 28;
 export const TDEE_MIN_WEIGH_INS = 5;
 export const TDEE_MIN_CALORIE_DAYS = 10;
 export const TDEE_ROUGH_MIN_WEIGH_INS = 3;
 export const TDEE_ROUGH_MIN_SPAN_DAYS = 7;
 export const TDEE_ROUGH_MIN_CALORIE_DAYS = 5;
+export const TDEE_RANGE_MIN_HALF_WIDTH_KCAL = 150;
+export const TDEE_RANGE_ROUND_KCAL = 50;
 
 export const INSIGHTS_DEFAULT_RANGE_DAYS = 30;
 export const INSIGHT_CORRELATION_WINDOW_DAYS = 14;

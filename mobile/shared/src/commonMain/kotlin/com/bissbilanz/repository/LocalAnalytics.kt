@@ -19,6 +19,7 @@ import com.bissbilanz.analytics.extendedNutrientEntries
 import com.bissbilanz.analytics.foodDiversityRows
 import com.bissbilanz.analytics.insightsLoadDays
 import com.bissbilanz.analytics.localMinutesOfDay
+import com.bissbilanz.analytics.maintenanceRange
 import com.bissbilanz.analytics.mealTimingRows
 import com.bissbilanz.analytics.shiftDate
 import com.bissbilanz.analytics.sleepFoodCorrelation
@@ -268,7 +269,8 @@ class LocalAnalytics(
         val totalCalories = dailyTotals.values.sum()
         val avgDailyCalories = totalCalories / dailyTotals.size
         val coverage = dailyTotals.size.toDouble() / inclusiveDays
-        val change = smoothedWeightChange(weights.map { DatedWeight(it.weightKg, it.entryDate) }, days)
+        val datedWeights = weights.map { DatedWeight(it.weightKg, it.entryDate) }
+        val change = smoothedWeightChange(datedWeights, days)
         val firstWeight = change.firstWeight
         val lastWeight = change.lastWeight
         val weightChangeKg = change.weightChangeKg
@@ -282,6 +284,7 @@ class LocalAnalytics(
                     muscleRatio = muscleRatio,
                 ),
             ) ?: return null
+        val range = maintenanceRange(datedWeights, result.maintenanceCalories, muscleRatio)
 
         return MaintenanceResponse(
             result =
@@ -297,6 +300,8 @@ class LocalAnalytics(
                     weightChangeKg = result.weightChangeKg,
                     days = result.days,
                     muscleRatio = result.muscleRatio,
+                    rangeLow = range?.low,
+                    rangeHigh = range?.high,
                 ),
             meta =
                 MaintenanceMeta(

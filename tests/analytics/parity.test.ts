@@ -11,9 +11,14 @@ import {
 	isRoughEstimate
 } from '../../src/lib/analytics/insight-windows';
 import { aggregateDailyNutrientTotals } from '../../src/lib/analytics/aggregation';
-import { calculateMaintenance, smoothedWeightChange } from '../../src/lib/utils/maintenance';
+import {
+	calculateMaintenance,
+	maintenanceRange,
+	smoothedWeightChange
+} from '../../src/lib/utils/maintenance';
 import {
 	normalCdf,
+	studentT95,
 	studentTwoSidedP,
 	welchTTest,
 	benjaminiHochberg,
@@ -83,12 +88,16 @@ function runFn(fn: string, input: any): unknown {
 			);
 		case 'calculateMaintenance':
 			return calculateMaintenance(input);
+		case 'maintenanceRange':
+			return maintenanceRange(input.weights, input.maintenanceCalories, input.muscleRatio);
 		case 'smoothedWeightChange':
 			return smoothedWeightChange(input.weights, input.days);
 		case 'normalCdf':
 			return normalCdf(input.z);
 		case 'studentTwoSidedP':
 			return studentTwoSidedP(input.t, input.df);
+		case 'studentT95':
+			return studentT95(input.df);
 		case 'welchTTest':
 			return welchTTest(input.a, input.b);
 		case 'benjaminiHochberg':
