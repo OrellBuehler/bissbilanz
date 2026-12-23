@@ -103,6 +103,7 @@ data class InsightsBundle(
     val dii: DIIResult,
     val tef: TEFResult,
     val proteinDistribution: ProteinDistributionResult,
+    val proteinPerDay: ProteinPerDayResult,
     val frontLoading: FrontLoadingResult,
     val calorieCycling: CalorieCyclingResult,
     val weekdayWeekend: WeekdayWeekendResult,
@@ -276,6 +277,7 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 extData.map { Triple(it.date, it.mealType, it.protein) },
                 proteinPerMealThreshold(latestWeightKg),
             ),
+        proteinPerDay = computeProteinPerDay(extData.map { Triple(it.date, it.mealType, it.protein) }, latestWeightKg),
         frontLoading = computeCalorieFrontLoading(extData.map { Triple(it.date, it.eatenAt, it.calories) }, tz),
         calorieCycling = computeCalorieCycling(dailyData.map { Pair(it.date, it.calories) }),
         weekdayWeekend =

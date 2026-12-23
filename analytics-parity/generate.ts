@@ -56,6 +56,7 @@ import { computeFoodDiversity } from '../src/lib/analytics/food-diversity';
 import { computeCalorieCycling } from '../src/lib/analytics/calorie-patterns';
 import { computeCaloricLag } from '../src/lib/analytics/caloric-lag';
 import { computeProteinDistribution } from '../src/lib/analytics/protein-distribution';
+import { computeProteinPerDay } from '../src/lib/analytics/protein-per-day';
 import { computeSodiumWeightCorrelation } from '../src/lib/analytics/sodium-weight';
 import { computeWeekdayWeekendSplit } from '../src/lib/analytics/weekday-weekend';
 import { computeNutrientOutcomeCorrelations } from '../src/lib/analytics/nutrient-correlation';
@@ -1134,6 +1135,84 @@ function round(v: number, dp: number): number {
 		{ entries: [], threshold: 20 },
 		computeProteinDistribution([], 20)
 	);
+}
+
+// --- computeProteinPerDay -------------------------------------------------------
+{
+	type Row = { date: string; mealType: string; protein: number };
+	const day = (i: number) => `2025-03-${String(i + 1).padStart(2, '0')}`;
+	const days = (count: number, meals: (i: number) => [string, number][]): Row[] =>
+		Array.from({ length: count }, (_, i) =>
+			meals(i).map(([mealType, protein]) => ({ date: day(i), mealType, protein }))
+		).flat();
+	const addCase = (
+		name: string,
+		entries: Row[],
+		bodyWeightKg: number | null,
+		mealOrder?: string[]
+	) =>
+		add(
+			'computeProteinPerDay',
+			name,
+			{ entries, bodyWeightKg, ...(mealOrder ? { mealOrder } : {}) },
+			computeProteinPerDay(entries, bodyWeightKg, mealOrder)
+		);
+
+	// Two breakfast rows a day add up; snacks are the lowest but never the hint.
+	addCase(
+		'breakfast_is_lowest_snacks_never',
+		days(14, (i) => [
+			['Breakfast', 4.5 + (i % 3)],
+			['Breakfast', 3.2],
+			['Lunch', 34 + (i % 5)],
+			['Dinner', 41.5 - (i % 4)],
+			['Snacks', 2.1]
+		]),
+		77.4
+	);
+	addCase(
+		'without_a_weight',
+		days(8, () => [
+			['Lunch', 30],
+			['Dinner', 50]
+		]),
+		null
+	);
+	// The custom meal is logged on 3 of 8 days, breakfast on exactly half of them.
+	addCase(
+		'a_rare_meal_does_not_count_half_the_days_do',
+		days(8, (i) => [
+			...(i < 3 ? ([['Pre-workout', 1]] as [string, number][]) : []),
+			...(i % 2 === 0 ? ([['Breakfast', 12]] as [string, number][]) : []),
+			['Dinner', 60]
+		]),
+		80
+	);
+	addCase(
+		'one_usual_meal_has_no_lowest',
+		days(7, () => [
+			['Dinner', 90],
+			['Snacks', 10]
+		]),
+		70
+	);
+	const tied = days(7, () => [
+		['Lunch', 25],
+		['Breakfast', 25],
+		['Dinner', 60]
+	]);
+	addCase('tie_alphabetical', tied, 70);
+	addCase('tie_in_the_users_order', tied, 70, ['Dinner', 'Lunch', 'Breakfast']);
+	addCase('tie_unordered_meal_goes_last', tied, 70, ['Dinner', 'Lunch']);
+	addCase(
+		'three_days_insufficient',
+		days(3, () => [
+			['Lunch', 40],
+			['Dinner', 45]
+		]),
+		65
+	);
+	addCase('empty', [], 80);
 }
 
 // --- computeSodiumWeightCorrelation ---------------------------------------------

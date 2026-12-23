@@ -789,7 +789,10 @@
 	"protein": {
 		"targetFeedingsPerDay": 3,
 		"perMealGramsPerKg": 0.4,
-		"defaultPerMealGrams": 20
+		"defaultPerMealGrams": 20,
+		"perDayBandLowGPerKg": 1.2,
+		"perDayBandHighGPerKg": 2.2,
+		"perDayScaleMaxGPerKg": 2.4
 	},
 	"insights": {
 		"defaultRangeDays": 30,

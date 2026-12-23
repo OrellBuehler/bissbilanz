@@ -153,6 +153,11 @@ class InsightsComputerTest {
             b.proteinDistribution,
         )
         assertEquals(
+            computeProteinPerDay(ext.map { Triple(it.date, it.mealType, it.protein) }, weights.last().weightKg),
+            b.proteinPerDay,
+        )
+        assertEquals("Breakfast", b.proteinPerDay.lowestMeal?.mealType)
+        assertEquals(
             computeCalorieFrontLoading(ext.map { Triple(it.date, it.eatenAt, it.calories) }, "UTC"),
             b.frontLoading,
         )

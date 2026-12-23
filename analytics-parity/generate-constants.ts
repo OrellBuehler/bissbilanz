@@ -42,7 +42,14 @@ type Spec = {
 	};
 	coverage: { minDayFraction: number };
 	caffeine: { defaultCutoffHour: number };
-	protein: { targetFeedingsPerDay: number; perMealGramsPerKg: number; defaultPerMealGrams: number };
+	protein: {
+		targetFeedingsPerDay: number;
+		perMealGramsPerKg: number;
+		defaultPerMealGrams: number;
+		perDayBandLowGPerKg: number;
+		perDayBandHighGPerKg: number;
+		perDayScaleMaxGPerKg: number;
+	};
 	insights: {
 		defaultRangeDays: number;
 		correlationWindowDays: number;
@@ -156,6 +163,9 @@ export const DEFAULT_CAFFEINE_CUTOFF_HOUR = ${spec.caffeine.defaultCutoffHour};
 export const PROTEIN_TARGET_FEEDINGS_PER_DAY = ${spec.protein.targetFeedingsPerDay};
 export const PROTEIN_PER_MEAL_G_PER_KG = ${spec.protein.perMealGramsPerKg};
 export const PROTEIN_DEFAULT_PER_MEAL_G = ${spec.protein.defaultPerMealGrams};
+export const PROTEIN_PER_DAY_BAND_LOW_G_PER_KG = ${spec.protein.perDayBandLowGPerKg};
+export const PROTEIN_PER_DAY_BAND_HIGH_G_PER_KG = ${spec.protein.perDayBandHighGPerKg};
+export const PROTEIN_PER_DAY_SCALE_MAX_G_PER_KG = ${spec.protein.perDayScaleMaxGPerKg};
 
 export const TDEE_WINDOW_DAYS = ${spec.tdee.windowDays};
 export const TDEE_MIN_WEIGH_INS = ${spec.tdee.minWeighIns};
@@ -238,6 +248,9 @@ const val DEFAULT_CAFFEINE_CUTOFF_HOUR = ${spec.caffeine.defaultCutoffHour}
 const val PROTEIN_TARGET_FEEDINGS_PER_DAY = ${spec.protein.targetFeedingsPerDay}
 const val PROTEIN_PER_MEAL_G_PER_KG = ${spec.protein.perMealGramsPerKg}
 const val PROTEIN_DEFAULT_PER_MEAL_G = ${kt(spec.protein.defaultPerMealGrams)}
+const val PROTEIN_PER_DAY_BAND_LOW_G_PER_KG = ${spec.protein.perDayBandLowGPerKg}
+const val PROTEIN_PER_DAY_BAND_HIGH_G_PER_KG = ${spec.protein.perDayBandHighGPerKg}
+const val PROTEIN_PER_DAY_SCALE_MAX_G_PER_KG = ${spec.protein.perDayScaleMaxGPerKg}
 
 const val TDEE_WINDOW_DAYS = ${spec.tdee.windowDays}
 const val TDEE_MIN_WEIGH_INS = ${spec.tdee.minWeighIns}

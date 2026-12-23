@@ -1366,7 +1366,8 @@ export function createMcpServer(userId: string): McpServer {
 			outputSchema: TOOL_OUTPUT.get_eating_patterns,
 			description:
 				'How the user actually eats: meal timing and eating window, meal regularity, calorie front-loading and ' +
-				'day-to-day cycling, weekday versus weekend, protein distribution across meals, food variety, and a ' +
+				'day-to-day cycling, weekday versus weekend, protein per day and per kg of body weight (proteinPerDay; ' +
+				'the daily total matters more than the split) and its distribution across meals, food variety, and a ' +
 				'per-meal-slot breakdown of calories, protein and typical clock time. Use it to fit a plan to existing ' +
 				'habits rather than inventing a schedule. Per-day series are omitted to keep the payload small.',
 			inputSchema: {

@@ -8910,6 +8910,1099 @@
       }
     },
     {
+      "fn": "computeProteinPerDay",
+      "name": "breakfast_is_lowest_snacks_never",
+      "input": {
+        "entries": [
+          {
+            "date": "2025-03-01",
+            "mealType": "Breakfast",
+            "protein": 4.5
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Lunch",
+            "protein": 34
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Dinner",
+            "protein": 41.5
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Breakfast",
+            "protein": 5.5
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Lunch",
+            "protein": 35
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Dinner",
+            "protein": 40.5
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Breakfast",
+            "protein": 6.5
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Lunch",
+            "protein": 36
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Dinner",
+            "protein": 39.5
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Breakfast",
+            "protein": 4.5
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Lunch",
+            "protein": 37
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Dinner",
+            "protein": 38.5
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Breakfast",
+            "protein": 5.5
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Lunch",
+            "protein": 38
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Dinner",
+            "protein": 41.5
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Breakfast",
+            "protein": 6.5
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Lunch",
+            "protein": 34
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Dinner",
+            "protein": 40.5
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Breakfast",
+            "protein": 4.5
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Lunch",
+            "protein": 35
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Dinner",
+            "protein": 39.5
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-08",
+            "mealType": "Breakfast",
+            "protein": 5.5
+          },
+          {
+            "date": "2025-03-08",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-08",
+            "mealType": "Lunch",
+            "protein": 36
+          },
+          {
+            "date": "2025-03-08",
+            "mealType": "Dinner",
+            "protein": 38.5
+          },
+          {
+            "date": "2025-03-08",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-09",
+            "mealType": "Breakfast",
+            "protein": 6.5
+          },
+          {
+            "date": "2025-03-09",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-09",
+            "mealType": "Lunch",
+            "protein": 37
+          },
+          {
+            "date": "2025-03-09",
+            "mealType": "Dinner",
+            "protein": 41.5
+          },
+          {
+            "date": "2025-03-09",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-10",
+            "mealType": "Breakfast",
+            "protein": 4.5
+          },
+          {
+            "date": "2025-03-10",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-10",
+            "mealType": "Lunch",
+            "protein": 38
+          },
+          {
+            "date": "2025-03-10",
+            "mealType": "Dinner",
+            "protein": 40.5
+          },
+          {
+            "date": "2025-03-10",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-11",
+            "mealType": "Breakfast",
+            "protein": 5.5
+          },
+          {
+            "date": "2025-03-11",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-11",
+            "mealType": "Lunch",
+            "protein": 34
+          },
+          {
+            "date": "2025-03-11",
+            "mealType": "Dinner",
+            "protein": 39.5
+          },
+          {
+            "date": "2025-03-11",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-12",
+            "mealType": "Breakfast",
+            "protein": 6.5
+          },
+          {
+            "date": "2025-03-12",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-12",
+            "mealType": "Lunch",
+            "protein": 35
+          },
+          {
+            "date": "2025-03-12",
+            "mealType": "Dinner",
+            "protein": 38.5
+          },
+          {
+            "date": "2025-03-12",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-13",
+            "mealType": "Breakfast",
+            "protein": 4.5
+          },
+          {
+            "date": "2025-03-13",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-13",
+            "mealType": "Lunch",
+            "protein": 36
+          },
+          {
+            "date": "2025-03-13",
+            "mealType": "Dinner",
+            "protein": 41.5
+          },
+          {
+            "date": "2025-03-13",
+            "mealType": "Snacks",
+            "protein": 2.1
+          },
+          {
+            "date": "2025-03-14",
+            "mealType": "Breakfast",
+            "protein": 5.5
+          },
+          {
+            "date": "2025-03-14",
+            "mealType": "Breakfast",
+            "protein": 3.2
+          },
+          {
+            "date": "2025-03-14",
+            "mealType": "Lunch",
+            "protein": 37
+          },
+          {
+            "date": "2025-03-14",
+            "mealType": "Dinner",
+            "protein": 40.5
+          },
+          {
+            "date": "2025-03-14",
+            "mealType": "Snacks",
+            "protein": 2.1
+          }
+        ],
+        "bodyWeightKg": 77.4
+      },
+      "expected": {
+        "avgPerDay": 86.72857142857144,
+        "perKg": 1.1205241786637137,
+        "lowestMeal": {
+          "mealType": "Breakfast",
+          "avgProtein": 8.62857142857143
+        },
+        "confidence": "medium",
+        "sampleSize": 14
+      }
+    },
+    {
+      "fn": "computeProteinPerDay",
+      "name": "without_a_weight",
+      "input": {
+        "entries": [
+          {
+            "date": "2025-03-01",
+            "mealType": "Lunch",
+            "protein": 30
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Dinner",
+            "protein": 50
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Lunch",
+            "protein": 30
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Dinner",
+            "protein": 50
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Lunch",
+            "protein": 30
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Dinner",
+            "protein": 50
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Lunch",
+            "protein": 30
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Dinner",
+            "protein": 50
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Lunch",
+            "protein": 30
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Dinner",
+            "protein": 50
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Lunch",
+            "protein": 30
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Dinner",
+            "protein": 50
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Lunch",
+            "protein": 30
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Dinner",
+            "protein": 50
+          },
+          {
+            "date": "2025-03-08",
+            "mealType": "Lunch",
+            "protein": 30
+          },
+          {
+            "date": "2025-03-08",
+            "mealType": "Dinner",
+            "protein": 50
+          }
+        ],
+        "bodyWeightKg": null
+      },
+      "expected": {
+        "avgPerDay": 80,
+        "perKg": null,
+        "lowestMeal": {
+          "mealType": "Lunch",
+          "avgProtein": 30
+        },
+        "confidence": "low",
+        "sampleSize": 8
+      }
+    },
+    {
+      "fn": "computeProteinPerDay",
+      "name": "a_rare_meal_does_not_count_half_the_days_do",
+      "input": {
+        "entries": [
+          {
+            "date": "2025-03-01",
+            "mealType": "Pre-workout",
+            "protein": 1
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Breakfast",
+            "protein": 12
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Pre-workout",
+            "protein": 1
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Pre-workout",
+            "protein": 1
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Breakfast",
+            "protein": 12
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Breakfast",
+            "protein": 12
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Breakfast",
+            "protein": 12
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-08",
+            "mealType": "Dinner",
+            "protein": 60
+          }
+        ],
+        "bodyWeightKg": 80
+      },
+      "expected": {
+        "avgPerDay": 66.375,
+        "perKg": 0.8296875,
+        "lowestMeal": {
+          "mealType": "Breakfast",
+          "avgProtein": 12
+        },
+        "confidence": "low",
+        "sampleSize": 8
+      }
+    },
+    {
+      "fn": "computeProteinPerDay",
+      "name": "one_usual_meal_has_no_lowest",
+      "input": {
+        "entries": [
+          {
+            "date": "2025-03-01",
+            "mealType": "Dinner",
+            "protein": 90
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Snacks",
+            "protein": 10
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Dinner",
+            "protein": 90
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Snacks",
+            "protein": 10
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Dinner",
+            "protein": 90
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Snacks",
+            "protein": 10
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Dinner",
+            "protein": 90
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Snacks",
+            "protein": 10
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Dinner",
+            "protein": 90
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Snacks",
+            "protein": 10
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Dinner",
+            "protein": 90
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Snacks",
+            "protein": 10
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Dinner",
+            "protein": 90
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Snacks",
+            "protein": 10
+          }
+        ],
+        "bodyWeightKg": 70
+      },
+      "expected": {
+        "avgPerDay": 100,
+        "perKg": 1.4285714285714286,
+        "lowestMeal": null,
+        "confidence": "low",
+        "sampleSize": 7
+      }
+    },
+    {
+      "fn": "computeProteinPerDay",
+      "name": "tie_alphabetical",
+      "input": {
+        "entries": [
+          {
+            "date": "2025-03-01",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Dinner",
+            "protein": 60
+          }
+        ],
+        "bodyWeightKg": 70
+      },
+      "expected": {
+        "avgPerDay": 110,
+        "perKg": 1.5714285714285714,
+        "lowestMeal": {
+          "mealType": "Breakfast",
+          "avgProtein": 25
+        },
+        "confidence": "low",
+        "sampleSize": 7
+      }
+    },
+    {
+      "fn": "computeProteinPerDay",
+      "name": "tie_in_the_users_order",
+      "input": {
+        "entries": [
+          {
+            "date": "2025-03-01",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Dinner",
+            "protein": 60
+          }
+        ],
+        "bodyWeightKg": 70,
+        "mealOrder": [
+          "Dinner",
+          "Lunch",
+          "Breakfast"
+        ]
+      },
+      "expected": {
+        "avgPerDay": 110,
+        "perKg": 1.5714285714285714,
+        "lowestMeal": {
+          "mealType": "Lunch",
+          "avgProtein": 25
+        },
+        "confidence": "low",
+        "sampleSize": 7
+      }
+    },
+    {
+      "fn": "computeProteinPerDay",
+      "name": "tie_unordered_meal_goes_last",
+      "input": {
+        "entries": [
+          {
+            "date": "2025-03-01",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-04",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-05",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-06",
+            "mealType": "Dinner",
+            "protein": 60
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Lunch",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Breakfast",
+            "protein": 25
+          },
+          {
+            "date": "2025-03-07",
+            "mealType": "Dinner",
+            "protein": 60
+          }
+        ],
+        "bodyWeightKg": 70,
+        "mealOrder": [
+          "Dinner",
+          "Lunch"
+        ]
+      },
+      "expected": {
+        "avgPerDay": 110,
+        "perKg": 1.5714285714285714,
+        "lowestMeal": {
+          "mealType": "Lunch",
+          "avgProtein": 25
+        },
+        "confidence": "low",
+        "sampleSize": 7
+      }
+    },
+    {
+      "fn": "computeProteinPerDay",
+      "name": "three_days_insufficient",
+      "input": {
+        "entries": [
+          {
+            "date": "2025-03-01",
+            "mealType": "Lunch",
+            "protein": 40
+          },
+          {
+            "date": "2025-03-01",
+            "mealType": "Dinner",
+            "protein": 45
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Lunch",
+            "protein": 40
+          },
+          {
+            "date": "2025-03-02",
+            "mealType": "Dinner",
+            "protein": 45
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Lunch",
+            "protein": 40
+          },
+          {
+            "date": "2025-03-03",
+            "mealType": "Dinner",
+            "protein": 45
+          }
+        ],
+        "bodyWeightKg": 65
+      },
+      "expected": {
+        "avgPerDay": 85,
+        "perKg": 1.3076923076923077,
+        "lowestMeal": {
+          "mealType": "Lunch",
+          "avgProtein": 40
+        },
+        "confidence": "insufficient",
+        "sampleSize": 3
+      }
+    },
+    {
+      "fn": "computeProteinPerDay",
+      "name": "empty",
+      "input": {
+        "entries": [],
+        "bodyWeightKg": 80
+      },
+      "expected": {
+        "avgPerDay": 0,
+        "perKg": null,
+        "lowestMeal": null,
+        "confidence": "insufficient",
+        "sampleSize": 0
+      }
+    },
+    {
       "fn": "computeSodiumWeightCorrelation",
       "name": "spikes_precede_gain",
       "input": {

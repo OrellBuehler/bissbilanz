@@ -324,6 +324,16 @@ class AnalyticsParityTest {
                 ).toJson()
             }
 
+            "computeProteinPerDay" -> {
+                computeProteinPerDay(
+                    input.getValue("entries").jsonArray.map { it.jsonObject }.map { o ->
+                        Triple(o.str("date"), o.str("mealType"), o.dbl("protein"))
+                    },
+                    input.optDouble("bodyWeightKg"),
+                    input["mealOrder"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty(),
+                ).toJson()
+            }
+
             "computeSodiumWeightCorrelation" -> {
                 computeSodiumWeightCorrelation(
                     input.getValue("dailyNutrients").jsonArray.map { it.jsonObject }.map { o ->
@@ -745,6 +755,23 @@ class AnalyticsParityTest {
             put("mealsBelowThreshold", mealsBelowThreshold)
             put("totalMeals", totalMeals)
             put("threshold", threshold)
+            put("confidence", confidence.wire())
+            put("sampleSize", sampleSize)
+        }
+
+    private fun ProteinPerDayResult.toJson() =
+        buildJsonObject {
+            put("avgPerDay", avgPerDay)
+            put("perKg", perKg)
+            put(
+                "lowestMeal",
+                lowestMeal?.let {
+                    buildJsonObject {
+                        put("mealType", it.mealType)
+                        put("avgProtein", it.avgProtein)
+                    }
+                } ?: JsonNull,
+            )
             put("confidence", confidence.wire())
             put("sampleSize", sampleSize)
         }

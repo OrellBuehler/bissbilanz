@@ -40,6 +40,7 @@ import { suggestRecipes } from '../../src/lib/analytics/recipe-suggestions';
 import { computeCalorieCycling } from '../../src/lib/analytics/calorie-patterns';
 import { computeCaloricLag } from '../../src/lib/analytics/caloric-lag';
 import { computeProteinDistribution } from '../../src/lib/analytics/protein-distribution';
+import { computeProteinPerDay } from '../../src/lib/analytics/protein-per-day';
 import { computeSodiumWeightCorrelation } from '../../src/lib/analytics/sodium-weight';
 import { computeWeekdayWeekendSplit } from '../../src/lib/analytics/weekday-weekend';
 import { computeNutrientOutcomeCorrelations } from '../../src/lib/analytics/nutrient-correlation';
@@ -143,6 +144,8 @@ function runFn(fn: string, input: any): unknown {
 			return computeCaloricLag(input.dailyCalories, input.dailyWeight, input.maxLag);
 		case 'computeProteinDistribution':
 			return computeProteinDistribution(input.entries, input.threshold);
+		case 'computeProteinPerDay':
+			return computeProteinPerDay(input.entries, input.bodyWeightKg, input.mealOrder);
 		case 'computeSodiumWeightCorrelation':
 			return computeSodiumWeightCorrelation(
 				input.dailyNutrients,

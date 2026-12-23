@@ -136,6 +136,7 @@ export const TOOL_OUTPUT = {
 		calorieFrontLoading: opaque,
 		calorieCycling: opaque,
 		weekdayWeekend: opaque,
+		proteinPerDay: opaque,
 		proteinDistribution: opaque,
 		proteinThresholdG: z.number(),
 		mealSlots: z.array(opaque),

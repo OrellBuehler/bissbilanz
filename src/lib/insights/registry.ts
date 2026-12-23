@@ -9,7 +9,7 @@ import { TDEE_WINDOW_DAYS } from '$lib/analytics/constants.generated';
 
 import NOVAScoreCard from '$lib/components/analytics/NOVAScoreCard.svelte';
 import OmegaRatioCard from '$lib/components/analytics/OmegaRatioCard.svelte';
-import ProteinDistributionCard from '$lib/components/analytics/ProteinDistributionCard.svelte';
+import ProteinPerDayCard from '$lib/components/analytics/ProteinPerDayCard.svelte';
 import WeekdayWeekendCard from '$lib/components/analytics/WeekdayWeekendCard.svelte';
 import CalorieFrontLoadingCard from '$lib/components/analytics/CalorieFrontLoadingCard.svelte';
 import DIIScoreCard from '$lib/components/analytics/DIIScoreCard.svelte';
@@ -83,9 +83,9 @@ export const INSIGHT_CARDS: Record<InsightCardId, InsightCardDefinition> = {
 	'protein-distribution': def({
 		id: 'protein-distribution',
 		group: 'nutrition-patterns',
-		title: m.analytics_protein_dist,
+		title: m.ledger_insights_protein_per_day,
 		sources: ['nutrientsExtended90'],
-		component: ProteinDistributionCard,
+		component: ProteinPerDayCard,
 		props: (b, loading) => ({ nutrientEntries: b.nutrientsExtended90, loading })
 	}),
 	'weekday-weekend': def({

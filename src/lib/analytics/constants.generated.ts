@@ -752,6 +752,9 @@ export const DEFAULT_CAFFEINE_CUTOFF_HOUR = 14;
 export const PROTEIN_TARGET_FEEDINGS_PER_DAY = 3;
 export const PROTEIN_PER_MEAL_G_PER_KG = 0.4;
 export const PROTEIN_DEFAULT_PER_MEAL_G = 20;
+export const PROTEIN_PER_DAY_BAND_LOW_G_PER_KG = 1.2;
+export const PROTEIN_PER_DAY_BAND_HIGH_G_PER_KG = 2.2;
+export const PROTEIN_PER_DAY_SCALE_MAX_G_PER_KG = 2.4;
 
 export const TDEE_WINDOW_DAYS = 28;
 export const TDEE_MIN_WEIGH_INS = 5;
