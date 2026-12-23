@@ -146,13 +146,6 @@ class InsightsComputerTest {
         )
         assertEquals(computeTEF(daily.map { TEFInput(it.protein, it.carbs, it.fat, it.calories, it.alcohol) }), b.tef)
         assertEquals(
-            computeProteinDistribution(
-                ext.map { Triple(it.date, it.mealType, it.protein) },
-                proteinPerMealThreshold(weights.last().weightKg),
-            ),
-            b.proteinDistribution,
-        )
-        assertEquals(
             computeProteinPerDay(ext.map { Triple(it.date, it.mealType, it.protein) }, weights.last().weightKg),
             b.proteinPerDay,
         )

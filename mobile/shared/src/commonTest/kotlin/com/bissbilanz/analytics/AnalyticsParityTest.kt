@@ -315,15 +315,6 @@ class AnalyticsParityTest {
                 ).toJson()
             }
 
-            "computeProteinDistribution" -> {
-                computeProteinDistribution(
-                    input.getValue("entries").jsonArray.map { it.jsonObject }.map { o ->
-                        Triple(o.str("date"), o.str("mealType"), o.dbl("protein"))
-                    },
-                    input.optDouble("threshold") ?: 20.0,
-                ).toJson()
-            }
-
             "computeProteinPerDay" -> {
                 computeProteinPerDay(
                     input.getValue("entries").jsonArray.map { it.jsonObject }.map { o ->
@@ -759,18 +750,6 @@ class AnalyticsParityTest {
                     },
                 ),
             )
-        }
-
-    private fun ProteinDistributionResult.toJson() =
-        buildJsonObject {
-            put("score", score)
-            put("avgPerMeal", avgPerMeal)
-            put("mealsPerDay", mealsPerDay)
-            put("mealsBelowThreshold", mealsBelowThreshold)
-            put("totalMeals", totalMeals)
-            put("threshold", threshold)
-            put("confidence", confidence.wire())
-            put("sampleSize", sampleSize)
         }
 
     private fun ProteinPerDayResult.toJson() =

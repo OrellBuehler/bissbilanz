@@ -1661,6 +1661,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const target = resolve(here, 'fixtures/golden-vectors.json');
 const jsonSource = JSON.stringify(out, null, 2) + '\n';
 
+/** No Kotlin twin (only the server's MCP tools use them): their cases stay out of the Kotlin source. */
+const TS_ONLY_FUNCTIONS = new Set(['computeProteinDistribution']);
+const kotlinCases = cases.filter((c) => !TS_ONLY_FUNCTIONS.has(c.fn));
+
 /**
  * The same cases as Kotlin source.
  *
@@ -1691,7 +1695,7 @@ internal const val GOLDEN_TOLERANCE_P_VALUE: Double = ${out.tolerances.pValue}
 /** One JSON \`{ fn, name, input, expected }\` object per case. */
 internal val GOLDEN_VECTOR_CASES: List<String> =
     listOf(
-${cases.map((c) => '        ' + kotlinLiteral(JSON.stringify(c))).join(',\n')},
+${kotlinCases.map((c) => '        ' + kotlinLiteral(JSON.stringify(c))).join(',\n')},
     )
 `;
 // `--check` is the CI guard: the Kotlin fixture is generated, so a hand-edit or a
@@ -1699,12 +1703,12 @@ ${cases.map((c) => '        ' + kotlinLiteral(JSON.stringify(c))).join(',\n')},
 // languages assert different vectors and quietly agree with nobody.
 const checkMode = process.argv.includes('--check');
 const targets = [
-	{ path: target, content: jsonSource },
-	{ path: kotlinTarget, content: kotlinSource }
+	{ path: target, content: jsonSource, count: cases.length },
+	{ path: kotlinTarget, content: kotlinSource, count: kotlinCases.length }
 ];
 
 let drift = false;
-for (const { path, content } of targets) {
+for (const { path, content, count } of targets) {
 	if (checkMode) {
 		// A missing file counts as drift.
 		const current = existsSync(path) ? readFileSync(path, 'utf-8') : '';
@@ -1715,7 +1719,7 @@ for (const { path, content } of targets) {
 	} else {
 		mkdirSync(dirname(path), { recursive: true });
 		writeFileSync(path, content);
-		console.log(`Wrote ${cases.length} cases to ${path}`);
+		console.log(`Wrote ${count} cases to ${path}`);
 	}
 }
 if (checkMode) {

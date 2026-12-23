@@ -104,7 +104,6 @@ data class InsightsBundle(
     val omega: OmegaResult,
     val dii: DIIResult,
     val tef: TEFResult,
-    val proteinDistribution: ProteinDistributionResult,
     val proteinPerDay: ProteinPerDayResult,
     val frontLoading: FrontLoadingResult,
     val calorieCycling: CalorieCyclingResult,
@@ -274,11 +273,6 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 },
             ),
         tef = computeTEF(dailyData.map { TEFInput(it.protein, it.carbs, it.fat, it.calories, it.alcohol) }),
-        proteinDistribution =
-            computeProteinDistribution(
-                extData.map { Triple(it.date, it.mealType, it.protein) },
-                proteinPerMealThreshold(latestWeightKg),
-            ),
         proteinPerDay = computeProteinPerDay(extData.map { Triple(it.date, it.mealType, it.protein) }, latestWeightKg),
         frontLoading = computeCalorieFrontLoading(extData.map { Triple(it.date, it.eatenAt, it.calories) }, tz),
         calorieCycling = computeCalorieCycling(dailyData.map { Pair(it.date, it.calories) }),

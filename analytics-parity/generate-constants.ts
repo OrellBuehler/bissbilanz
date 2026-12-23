@@ -260,9 +260,6 @@ ${spec.caffeine.steps.map((s) => `        CaffeineStep(maxMg = ${s.maxMg}, hours
 const val CAFFEINE_DEFAULT_BEDTIME_MINUTES = ${spec.caffeine.defaultBedtimeMinutes}
 const val CAFFEINE_BEDTIME_NIGHTS = ${spec.caffeine.bedtimeNights}
 
-const val PROTEIN_TARGET_FEEDINGS_PER_DAY = ${spec.protein.targetFeedingsPerDay}
-const val PROTEIN_PER_MEAL_G_PER_KG = ${spec.protein.perMealGramsPerKg}
-const val PROTEIN_DEFAULT_PER_MEAL_G = ${kt(spec.protein.defaultPerMealGrams)}
 const val PROTEIN_PER_DAY_BAND_LOW_G_PER_KG = ${spec.protein.perDayBandLowGPerKg}
 const val PROTEIN_PER_DAY_BAND_HIGH_G_PER_KG = ${spec.protein.perDayBandHighGPerKg}
 const val PROTEIN_PER_DAY_SCALE_MAX_G_PER_KG = ${spec.protein.perDayScaleMaxGPerKg}
