@@ -14,16 +14,20 @@ import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.detail
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.event
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.listItem
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.message
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.queued
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.run
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.text
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.waiting
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.generated.model.ChatActionDecisionResponse
 import com.bissbilanz.api.generated.model.ChatCapability
 import com.bissbilanz.api.generated.model.ChatChange
 import com.bissbilanz.api.generated.model.ChatConversationListItem
-import com.bissbilanz.api.generated.model.ChatMessageAcceptedResponse
 import com.bissbilanz.api.generated.model.ChatMessageCreate
 import com.bissbilanz.api.generated.model.ChatMessagePart
+import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
+import com.bissbilanz.api.generated.model.ChatQueuedMessage
+import com.bissbilanz.api.generated.model.ChatRun
 import com.bissbilanz.chat.ChatChangeScope
 import com.bissbilanz.chat.ChatDomain
 import com.bissbilanz.chat.ChatFeedItem
@@ -92,7 +96,7 @@ class ChatViewModelTest {
         chatRepo =
             mockk(relaxed = true) {
                 every { conversations } returns this@ChatViewModelTest.conversations
-                every { follow(any(), any()) } answers {
+                every { follow(any(), any(), any()) } answers {
                     followedFrom += secondArg<() -> Int>().invoke()
                     feed.receiveAsFlow()
                 }
@@ -129,7 +133,7 @@ class ChatViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun acceptSends(respond: (String, ChatMessageCreate) -> ChatMessageAcceptedResponse = ::accepted) {
+    private fun acceptSends(respond: (String, ChatMessageCreate) -> ChatMessageQueuedResponse = ::accepted) {
         coEvery { chatRepo.send(any(), any()) } answers {
             val request = secondArg<ChatMessageCreate>()
             sent += request
@@ -266,7 +270,7 @@ class ChatViewModelTest {
                     ?.first()
                     ?.text,
             )
-            verify(exactly = 1) { chatRepo.follow(id, any()) }
+            verify(exactly = 1) { chatRepo.follow(id, any(), any()) }
         }
 
     @Test
@@ -394,7 +398,7 @@ class ChatViewModelTest {
                     ?.single()
                     ?.text,
             )
-            verify(exactly = 0) { chatRepo.follow(any(), any()) }
+            verify(exactly = 0) { chatRepo.follow(any(), any(), any()) }
         }
 
     @Test
@@ -601,7 +605,7 @@ class ChatViewModelTest {
             runCurrent()
 
             coVerify { chatRepo.conversation("c2") }
-            verify(exactly = 0) { chatRepo.follow(any(), any()) }
+            verify(exactly = 0) { chatRepo.follow(any(), any(), any()) }
         }
 
     @Test
@@ -1001,7 +1005,7 @@ class ChatViewModelTest {
             visible()
             stopped()
 
-            verify(exactly = 0) { watcher.watch(any(), any()) }
+            verify(exactly = 0) { watcher.watch(any(), any(), any()) }
         }
 
     @Test
@@ -1140,7 +1144,7 @@ class ChatViewModelTest {
         acceptSends { conversation, request ->
             val response = accepted(conversation, request)
             response.copy(
-                message = response.message.copy(runId = "r2"),
+                message = response.message?.copy(runId = "r2"),
                 run = run("queued", conversation, id = "r2"),
                 seq = 6,
             )
@@ -1239,7 +1243,7 @@ class ChatViewModelTest {
                 gate.await()
                 val request = secondArg<ChatMessageCreate>()
                 sent += request
-                accepted(firstArg(), request).let { it.copy(run = run("queued", it.run.conversationId, id = "r2")) }
+                accepted(firstArg(), request).copy(run = run("queued", firstArg(), id = "r2"))
             }
 
             viewModel.retryFailedTurn(prompt)
@@ -1334,6 +1338,364 @@ class ChatViewModelTest {
             runCurrent()
             val lost = outbox.messages.value.single()
             coEvery { chatRepo.conversation(id) } returns detail(id, emptyList(), lastSeq = 0)
+
+            viewModel.discard(lost.id)
+            runCurrent()
+
+            assertEquals(emptyList(), outbox.messages.value)
+            assertEquals("", viewModel.draftFor(id))
+        }
+
+    private fun TestScope.openQueue(
+        queued: List<ChatQueuedMessage> = emptyList(),
+        activeRun: ChatRun? = run("running", "c1"),
+        photos: Int = 0,
+    ): String {
+        val id = "c1"
+        capability.value = ChatCapability(available = true, queue = true)
+        conversations.value = listOf(listItem(id))
+        val parts = List(photos) { ChatMessagePart(type = "image", url = "/uploads/m$it.webp") } + text("Log my lunch")
+        coEvery { chatRepo.conversation(id) } returns
+            detail(id, listOf(message("u1", id, "user", parts)), lastSeq = 6, activeRun = activeRun, queued = queued)
+        visible()
+        viewModel.open(id)
+        runCurrent()
+        return id
+    }
+
+    private fun queuedNow() =
+        viewModel.state.value.thread!!
+            .queued
+
+    private fun refused(
+        status: Int,
+        code: String,
+    ) = ApiException(code, status, responseBody = """{"error":"x","code":"$code"}""")
+
+    @Test
+    fun onAServerWithTheQueueAMessageSentWhileTheAssistantAnswersWaits() =
+        runTest {
+            openQueue()
+            acceptSends { conversation, request -> waiting(conversation, request) }
+
+            assertTrue(viewModel.canSend("And a coffee"))
+            sendText("And a coffee")
+
+            assertEquals(listOf(sent.single().id), queuedNow().map { it.id })
+            val thread = viewModel.state.value.thread!!
+            assertEquals(listOf("u1"), thread.messages.map { it.id })
+            assertEquals(ChatTestFixtures.RUN, thread.activeRun?.id)
+            assertEquals(emptyList(), outbox.messages.value)
+        }
+
+    @Test
+    fun photosSharedIntoABusyChatGoThereAndWait() =
+        runTest {
+            openQueue()
+            acceptSends { conversation, request -> waiting(conversation, request) }
+
+            viewModel.receiveSharedPhotos(SharedChatPhotos(listOf(byteArrayOf(1))))
+            viewModel.addSharedPhotosTo("c1")
+            sendText("What is this?")
+
+            assertEquals(listOf("/uploads/p1.webp"), sent.single().imageFilenames)
+            assertEquals(listOf(sent.single().id), queuedNow().map { it.id })
+            assertEquals(emptyList(), viewModel.attachments.value)
+        }
+
+    @Test
+    fun withoutTheQueueNothingCanBeSentWhileTheAssistantAnswers() =
+        runTest {
+            openQueue()
+            capability.value = ChatCapability(available = true)
+
+            assertFalse(viewModel.canSend("And a coffee"))
+        }
+
+    @Test
+    fun theEventOfAMessageThatWaitsTakesItOffTheSendingList() =
+        runTest {
+            val id = openQueue()
+            val gate = CompletableDeferred<Unit>()
+            coEvery { chatRepo.send(any(), any()) } coAnswers {
+                gate.await()
+                waiting(firstArg(), secondArg())
+            }
+            sendText("And a coffee")
+            val sending = outbox.messages.value.single()
+
+            emit(ChatFeedItem.Event(event(7, "message_queued", queued = queued(sending.id, id))))
+
+            assertEquals(emptyList(), outbox.messages.value)
+            assertEquals(listOf(sending.id), queuedNow().map { it.id })
+            gate.complete(Unit)
+        }
+
+    @Test
+    fun aWaitingMessageThatStartsBringsItsRunWhileTheChatStaysFollowed() =
+        runTest {
+            val id = openQueue(queued = listOf(queued("q1", "c1")))
+
+            emit(ChatFeedItem.Event(event(7, "run_finished", status = "completed", run = run("completed", id))))
+            val started = message("q1", id, "user", listOf(text("And a coffee"))).copy(runId = "r2")
+            emit(ChatFeedItem.Event(event(8, "message_created", message = started, run = run("queued", id, id = "r2"))))
+
+            assertEquals(emptyList(), queuedNow())
+            val run =
+                viewModel.state.value.thread
+                    ?.activeRun
+            assertEquals("r2", run?.id)
+            verify { chatRepo.noteActiveRun(id, run) }
+            verify(exactly = 1) { chatRepo.follow(id, any(), any()) }
+        }
+
+    @Test
+    fun theFollowerKnowsWhetherAMessageStillWaitsByItself() =
+        runTest {
+            val queueWaits = mutableListOf<() -> Boolean>()
+            every { chatRepo.follow(any(), any(), any()) } answers {
+                queueWaits += thirdArg<() -> Boolean>()
+                feed.receiveAsFlow()
+            }
+            openQueue(queued = listOf(queued("q1", "c1")), activeRun = null)
+            assertTrue(queueWaits.single().invoke())
+
+            emit(ChatFeedItem.Event(event(7, "message_queued", queued = queued("q1", "c1", holdReason = "stopped"))))
+
+            assertFalse(queueWaits.single().invoke())
+        }
+
+    @Test
+    fun leavingWithAWaitingMessageHandsItToTheWatcher() =
+        runTest {
+            val held = queued("q2", "c1", holdReason = "stopped")
+            val id = openQueue(queued = listOf(queued("q1", "c1"), held), activeRun = null)
+
+            stopped()
+
+            verify { watcher.watch(id, 6, setOf("q1")) }
+        }
+
+    @Test
+    fun aHeldMessageAloneIsNeitherFollowedNorWatched() =
+        runTest {
+            openQueue(queued = listOf(queued("q1", "c1", holdReason = "stopped")), activeRun = null)
+
+            stopped()
+
+            verify(exactly = 0) { chatRepo.follow(any(), any(), any()) }
+            verify(exactly = 0) { watcher.watch(any(), any(), any()) }
+        }
+
+    @Test
+    fun aMessageAcceptedAfterTheScreenStoppedIsStillWatched() =
+        runTest {
+            val id = openQueue(activeRun = null)
+            val gate = CompletableDeferred<Unit>()
+            coEvery { chatRepo.send(any(), any()) } coAnswers {
+                gate.await()
+                sent += secondArg<ChatMessageCreate>()
+                waiting(firstArg(), secondArg())
+            }
+            sendText("And a coffee")
+            stopped()
+
+            gate.complete(Unit)
+            runCurrent()
+
+            verify { watcher.watch(id, 6, setOf(sent.single().id)) }
+        }
+
+    @Test
+    fun theWaitingMessagesPhotosCountIntoTheConversationsPhotos() =
+        runTest {
+            val waiting = List(3) { queued("q$it", "c1", imageUrls = List(5) { photo -> "/uploads/$photo.webp" }) }
+
+            openQueue(queued = waiting, photos = 3)
+
+            assertEquals(2, viewModel.photoRoom.value)
+        }
+
+    @Test
+    fun tenWaitingMessagesHeldOnesIncludedBlockSending() =
+        runTest {
+            openQueue(queued = List(9) { queued("q$it", "c1", holdReason = "stopped".takeIf { _ -> it == 0 }) })
+            assertTrue(viewModel.canSend("One more"))
+
+            emit(ChatFeedItem.Event(event(7, "message_queued", queued = queued("q9", "c1"))))
+
+            assertFalse(viewModel.canSend("One more"))
+        }
+
+    @Test
+    fun aMessageTheFullQueueRefusedReadsTheQueueAgain() =
+        runTest {
+            val id = openQueue()
+            failSends { refused(409, "queue_full") }
+
+            sendText("One more")
+            runCurrent()
+
+            assertEquals(
+                ChatSendProblem.QUEUE_FULL,
+                outbox.messages.value
+                    .single()
+                    .problem,
+            )
+            coVerify(exactly = 2) { chatRepo.conversation(id) }
+        }
+
+    @Test
+    fun sendingAHeldMessageAgainPostsItsIdAndTextOnce() =
+        runTest {
+            val held = queued("q1", "c1", holdReason = "stopped", imageUrls = listOf("/uploads/p.webp"))
+            val id = openQueue(queued = listOf(held), activeRun = null)
+            val answer = CompletableDeferred<ChatMessageQueuedResponse>()
+            val posted = mutableListOf<ChatMessageCreate>()
+            coEvery { chatRepo.queue(id, any()) } coAnswers {
+                posted += secondArg<ChatMessageCreate>()
+                answer.await()
+            }
+
+            viewModel.resendQueued("q1")
+            assertEquals(setOf("q1"), viewModel.state.value.resending)
+            viewModel.resendQueued("q1")
+            answer.complete(ChatMessageQueuedResponse(queued = queued("q1", id), message = null, run = null, seq = null))
+            runCurrent()
+
+            assertEquals(listOf(ChatMessageCreate(id = "q1", text = "And a coffee")), posted)
+            assertEquals(emptySet(), viewModel.state.value.resending)
+            assertEquals(listOf<String?>(null), queuedNow().map { it.holdReason })
+            coVerify { refresher.flushLocalChanges() }
+            coVerify(exactly = 0) { chatRepo.send(any(), any()) }
+        }
+
+    @Test
+    fun aHeldMessageSentAgainAfterLeavingItsChatIsStillWatched() =
+        runTest {
+            val id = openQueue(queued = listOf(queued("q1", "c1", holdReason = "stopped")), activeRun = null)
+            val answer = CompletableDeferred<ChatMessageQueuedResponse>()
+            coEvery { chatRepo.queue(id, any()) } coAnswers { answer.await() }
+            coEvery { chatRepo.conversation("c2") } returns detail("c2", emptyList(), lastSeq = 0)
+
+            viewModel.resendQueued("q1")
+            viewModel.open("c2")
+            runCurrent()
+            answer.complete(ChatMessageQueuedResponse(queued = queued("q1", id), message = null, run = null, seq = null))
+            runCurrent()
+
+            verify { watcher.watch(id, 6, setOf("q1")) }
+        }
+
+    @Test
+    fun aRefusedSendAgainSaysWhyAndKeepsTheMessage() =
+        runTest {
+            val messages = collectMessages()
+            val id = openQueue(queued = listOf(queued("q1", "c1", holdReason = "chat_unavailable")), activeRun = null)
+            coEvery { chatRepo.queue(id, any()) } throws refused(403, "chat_unavailable")
+
+            viewModel.resendQueued("q1")
+
+            assertEquals(listOf(R.string.chat_problem_unavailable), messages)
+            assertEquals(listOf("q1"), queuedNow().map { it.id })
+            assertEquals(emptySet(), viewModel.state.value.resending)
+        }
+
+    @Test
+    fun offlineAWaitingMessageIsNeitherSentAgainNorRemoved() =
+        runTest {
+            val messages = collectMessages()
+            openQueue(queued = listOf(queued("q1", "c1", holdReason = "stopped")), activeRun = null)
+            online.value = false
+
+            viewModel.resendQueued("q1")
+            viewModel.removeQueued("q1")
+
+            assertEquals(listOf(R.string.chat_problem_offline, R.string.chat_problem_offline), messages)
+            coVerify(exactly = 0) { chatRepo.queue(any(), any()) }
+            coVerify(exactly = 0) { chatRepo.removeQueued(any(), any()) }
+        }
+
+    @Test
+    fun aRemovedMessageIsGoneAndNoLongerFollowed() =
+        runTest {
+            val id = openQueue(queued = listOf(queued("q1", "c1")), activeRun = null)
+
+            viewModel.removeQueued("q1")
+            stopped()
+
+            coVerify { chatRepo.removeQueued(id, "q1") }
+            assertEquals(emptyList(), queuedNow())
+            verify(exactly = 0) { watcher.watch(any(), any(), any()) }
+        }
+
+    @Test
+    fun removingAMessageThatStartedMeanwhileReadsTheChatWithoutAnError() =
+        runTest {
+            val messages = collectMessages()
+            val id = openQueue(queued = listOf(queued("q1", "c1")))
+            coEvery { chatRepo.removeQueued(id, "q1") } throws refused(409, "message_started")
+            coEvery { chatRepo.conversation(id) } returns
+                detail(id, listOf(message("q1", id, "user", listOf(text("And a coffee")))), lastSeq = 9)
+
+            viewModel.removeQueued("q1")
+
+            assertEquals(emptyList(), messages)
+            assertEquals(emptyList(), queuedNow())
+            assertEquals(
+                listOf("q1"),
+                viewModel.state.value.thread
+                    ?.messages
+                    ?.map { it.id },
+            )
+        }
+
+    @Test
+    fun aHeldMessageOfAFullChatMovesItsTextToANewChat() =
+        runTest {
+            val full = openQueue(queued = listOf(queued("q1", "c1", holdReason = "conversation_too_long")), activeRun = null)
+
+            viewModel.startNewFromQueued("q1")
+
+            assertNotEquals(full, openId())
+            assertEquals("And a coffee", viewModel.draftFor(openId()))
+        }
+
+    @Test
+    fun whatEveryRunChangedWhileNothingFollowedIsRefreshed() =
+        runTest {
+            val id = openQueue(queued = listOf(queued("q1", "c1")))
+            stopped()
+            val logged = ChatMessagePart(type = "tool", name = "log_food", label = "Logging food", status = "ok", changes = entries)
+            val goals = listOf(ChatChange(domain = ChatDomain.GOALS))
+            coEvery { chatRepo.conversation(id) } returns
+                detail(
+                    id,
+                    listOf(
+                        message("u1", id, "user", listOf(text("Log my lunch"))),
+                        message(ChatTestFixtures.ASSISTANT, id, "assistant", listOf(logged)),
+                        message("q1", id, "user", listOf(text("And a coffee"))).copy(runId = "r2"),
+                        message("a2", id, "assistant", listOf(logged.copy(changes = goals))).copy(runId = "r2"),
+                    ),
+                    lastSeq = 20,
+                )
+
+            visible()
+            runCurrent()
+
+            verify { refresher.request(entriesPlan, any()) }
+            verify { refresher.request(ChatRefreshPlan(mapOf(ChatDomain.GOALS to ChatChangeScope.EVERYTHING)), any()) }
+        }
+
+    @Test
+    fun discardingAMessageThatWaitsOnTheServerAfterAllDoesNotPutItBack() =
+        runTest {
+            val id = openQueue()
+            failSends { RuntimeException("timeout") }
+            sendText("And a coffee")
+            val lost = outbox.messages.value.single()
+            coEvery { chatRepo.conversation(id) } returns
+                detail(id, emptyList(), lastSeq = 6, activeRun = run("running", id), queued = listOf(queued(lost.id, id)))
 
             viewModel.discard(lost.id)
             runCurrent()

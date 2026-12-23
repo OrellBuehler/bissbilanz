@@ -2,7 +2,10 @@ package com.bissbilanz.android.chat
 
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.event
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.message
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.queued
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.run
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.text
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.ChatEventPage
 import com.bissbilanz.api.ChatStreamItem
@@ -134,5 +137,62 @@ class ChatRunWatcherTest {
 
             assertEquals(listOf(6), polledFrom)
             coVerify(exactly = 1) { chatRepo.pollRun(any(), any()) }
+        }
+
+    private fun finished(
+        seq: Int,
+        runId: String = "r1",
+        changes: List<ChatChange> = entries,
+    ) = ChatStreamItem.Event(
+        event(seq, "run_finished", status = "completed", run = run("completed", "c1", id = runId), changes = changes),
+    )
+
+    @Test
+    fun theRunOfAWaitingMessageIsCoveredToo() =
+        runTest {
+            val watcher = watcher()
+            val goals = listOf(ChatChange(domain = ChatDomain.GOALS))
+            val started = run("queued", "c1", id = "r2")
+            val coffee = message("q1", "c1", "user", listOf(text("And a coffee")))
+            pages += { page(finished(7), activeRun = null) }
+            pages += { page(ChatStreamItem.Event(event(8, "message_created", message = coffee, run = started)), activeRun = started) }
+            pages += { page(finished(9, "r2", goals), activeRun = null) }
+
+            watcher.watch("c1", 6, setOf("q1"))
+            runCurrent()
+
+            assertEquals(listOf(6, 7, 8), polledFrom)
+            assertEquals(listOf(ChatRunWatcher.WORKING_MS, ChatRunWatcher.WORKING_MS), waits)
+            verify { chatRepo.noteActiveRun("c1", started) }
+            verify { refresher.request(entriesPlan, null) }
+            verify { refresher.request(ChatRefreshPlan(mapOf(ChatDomain.GOALS to ChatChangeScope.EVERYTHING)), null) }
+        }
+
+    @Test
+    fun aMessageQueuedWhileTheWatchRunsIsWaitedForUntilItIsRemoved() =
+        runTest {
+            val watcher = watcher()
+            pages += { page(ChatStreamItem.Event(event(7, "message_queued", queued = queued("q1", "c1")))) }
+            pages += { page(finished(8), activeRun = null) }
+            pages += { page(ChatStreamItem.Event(event(9, "queue_removed", messageId = "q1")), activeRun = null) }
+
+            watcher.watch("c1", 6)
+            runCurrent()
+
+            assertEquals(listOf(6, 7, 8), polledFrom)
+        }
+
+    @Test
+    fun aHeldMessageEndsTheWatch() =
+        runTest {
+            val watcher = watcher()
+            val held = queued("q1", "c1", holdReason = "stopped")
+            pages += { page(finished(7), ChatStreamItem.Event(event(8, "message_queued", queued = held)), activeRun = null) }
+
+            watcher.watch("c1", 6, setOf("q1"))
+            runCurrent()
+
+            assertEquals(listOf(6), polledFrom)
+            assertEquals(emptyList(), waits)
         }
 }

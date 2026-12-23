@@ -12,6 +12,7 @@ import com.bissbilanz.api.generated.model.ChatErrorResponse
 import com.bissbilanz.api.generated.model.ChatEvent
 import com.bissbilanz.api.generated.model.ChatMessageAcceptedResponse
 import com.bissbilanz.api.generated.model.ChatMessageCreate
+import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
 import com.bissbilanz.api.generated.model.ChatRun
 import com.bissbilanz.api.generated.model.ChatRunResponse
 import io.ktor.client.plugins.HttpTimeoutConfig
@@ -116,6 +117,17 @@ interface ChatApi : ApiTransport {
         conversationId: String,
         message: ChatMessageCreate,
     ): ChatMessageAcceptedResponse = post("/api/chat/conversations/$conversationId/messages", message)
+
+    /** Starts the message, or lets it wait while the assistant is busy (only with capability `queue`). */
+    suspend fun queueChatMessage(
+        conversationId: String,
+        message: ChatMessageCreate,
+    ): ChatMessageQueuedResponse = post("/api/chat/conversations/$conversationId/queue", message)
+
+    suspend fun removeQueuedChatMessage(
+        conversationId: String,
+        messageId: String,
+    ) = delete("/api/chat/conversations/$conversationId/queue/$messageId")
 
     suspend fun cancelChatRun(runId: String): ChatRun {
         val response: ChatRunResponse = post("/api/chat/runs/$runId/cancel", JsonObject(emptyMap()))

@@ -1857,6 +1857,12 @@
     <string name="chat_try_again">Try again</string>
     <string name="chat_try_again_action">Send a message asking to try again</string>
     <string name="chat_retry_prompt">Please try again.</string>
+    <string name="chat_queued">Queued</string>
+    <string name="chat_queue_remove">Remove</string>
+    <string name="chat_send_again">Send again</string>
+    <string name="chat_not_sent">Not sent</string>
+    <string name="chat_held_stopped">Not sent, because you stopped the assistant.</string>
+    <string name="chat_problem_queue_full">%1$d messages are already waiting. Wait for the assistant first.</string>
     <!-- Ledger redesign -->
     <string name="ledger_tab_today">Today</string>
     <string name="ledger_tab_more">More</string>
