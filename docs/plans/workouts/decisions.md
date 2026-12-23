@@ -41,7 +41,7 @@ Studies: melanson2005, henselmans2022
 
 **Open.** The open drawings are free to use with a credit, but their share-alike licence forbids technical locks. Whether app store copy protection counts as one is not settled.
 
-- **The open drawings** (recommended): About 200 are ready. They sit in their own folder, so they can be swapped at any time.
+- **The open drawings** (recommended): They cover most of the 200 exercises. About 20 show only the body map at first. They sit in their own folder, so they can be swapped at any time.
 - **Open ones on the web, body map only in the apps**: Avoids the store question. The apps look barer at first.
 - **Wait for our own**: Clear rights, and a lot of drawing before anything ships.
 
