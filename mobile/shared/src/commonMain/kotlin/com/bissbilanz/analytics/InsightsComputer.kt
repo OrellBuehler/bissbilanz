@@ -37,6 +37,8 @@ data class InsightsSleepRow(
     val entryDate: String,
     val durationMinutes: Int,
     val quality: Double,
+    /** ISO instant, null when the night carries none. */
+    val bedtime: String? = null,
 )
 
 data class InsightsInput(
@@ -336,7 +338,9 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 extAll.since(windows.of(InsightKind.CAFFEINE_SLEEP)) { it.date }.filter { (it.caffeine ?: 0.0) > 0.0 }.map {
                     CaffeineEntry(it.date, it.eatenAt, it.caffeine!!)
                 },
-                input.sleep.map { SleepDataPoint(it.entryDate, it.quality, it.durationMinutes.toDouble()) },
+                input.sleep.since(windows.of(InsightKind.CAFFEINE_SLEEP)) { it.entryDate }.map {
+                    SleepDataPoint(it.entryDate, it.quality, it.durationMinutes.toDouble(), it.bedtime)
+                },
                 tz,
             ),
         nutrientAdequacyDays = dailyData.size,

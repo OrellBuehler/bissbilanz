@@ -826,6 +826,66 @@ function round(v: number, dp: number): number {
 		{ caffeineEntries: sparse, sleepData: sparseSleep, timeZone: 'Europe/Zurich' },
 		computeCaffeineSleepCutoff(sparse, sparseSleep, 'Europe/Zurich')
 	);
+
+	const night = (date: string, bedtime: string | null) => ({
+		date,
+		sleepQuality: 7,
+		sleepDurationMinutes: 450,
+		bedtime
+	});
+	const addDoses = (
+		name: string,
+		entries: { date: string; eatenAt: string | null; caffeine: number }[],
+		nights: ReturnType<typeof night>[],
+		timeZone = 'Europe/Zurich'
+	) =>
+		add(
+			'computeCaffeineSleepCutoff',
+			name,
+			{ caffeineEntries: entries, sleepData: nights, timeZone },
+			computeCaffeineSleepCutoff(entries, nights, timeZone)
+		);
+
+	// Last doses 80, 150 (the later one of two), 130 (the larger one at 16:00) → median 130 mg.
+	const doses = [
+		{ date: '2025-02-03', eatenAt: '2025-02-03T07:00:00Z', caffeine: 80 },
+		{ date: '2025-02-04', eatenAt: '2025-02-04T14:00:00Z', caffeine: 150 },
+		{ date: '2025-02-04', eatenAt: '2025-02-04T06:30:00Z', caffeine: 300 },
+		{ date: '2025-02-05', eatenAt: '2025-02-05T15:00:00Z', caffeine: 130 },
+		{ date: '2025-02-05', eatenAt: '2025-02-05T15:00:00Z', caffeine: 40 }
+	];
+	addDoses('doses_bedtime_across_midnight', doses, [
+		night('2025-02-04', '2025-02-03T22:30:00Z'), // 23:30 local
+		night('2025-02-05', '2025-02-04T23:30:00Z'), // 00:30 local
+		night('2025-02-06', null)
+	]);
+	addDoses('doses_bedtime_assumed', doses.slice(0, 1), [night('2025-02-04', null)]);
+	addDoses(
+		'doses_two_days_half_mg_no_sleep',
+		[
+			{ date: '2025-02-03', eatenAt: '2025-02-03T07:00:00Z', caffeine: 95 },
+			{ date: '2025-02-04', eatenAt: '2025-02-04T07:00:00Z', caffeine: 106 }
+		],
+		[]
+	);
+	addDoses(
+		'doses_no_caffeine_new_york',
+		[],
+		[night('2025-03-09', '2025-03-09T04:10:00Z'), night('2025-03-10', '2025-03-10T03:21:00Z')],
+		'America/New_York'
+	);
+	// 16 nights: the two oldest (20:00) fall out of the 14 the median reads. Going to
+	// bed at noon puts every cut-off on the evening and night before.
+	addDoses(
+		'doses_latest_14_nights_day_sleeper',
+		[{ date: '2025-01-10', eatenAt: '2025-01-10T01:00:00Z', caffeine: 260 }],
+		Array.from({ length: 16 }, (_, i) =>
+			night(
+				`2025-01-${String(i + 1).padStart(2, '0')}`,
+				`2025-01-${String(i + 1).padStart(2, '0')}T${i < 2 ? '19:00' : i % 2 === 0 ? '10:40' : '11:15'}:00Z`
+			)
+		)
+	);
 }
 
 // --- computeMealRegularity ------------------------------------------------------

@@ -301,11 +301,12 @@ export const INSIGHT_CARDS: Record<InsightCardId, InsightCardDefinition> = {
 		id: 'caffeine-sleep',
 		group: 'sleep-insights',
 		title: m.analytics_caffeine_sleep,
-		sources: ['nutrientsExtended90', 'sleepFood90'],
+		sources: ['nutrientsExtended90', 'sleepFood90', 'sleepBedtimes60'],
 		component: CaffeineSleepCard,
 		props: (b, loading) => ({
 			nutrientEntries: b.nutrientsExtended90,
 			sleepFoodData: b.sleepFood90,
+			sleepWithBedtime: b.sleepBedtimes60,
 			loading
 		})
 	})

@@ -599,7 +599,21 @@ class AnalyticsParityTest {
     private fun CaffeineSleepResult.toJson() =
         buildJsonObject {
             put("estimatedCutoffHour", estimatedCutoffHour?.let(::JsonPrimitive) ?: JsonNull)
-            put("defaultCutoffHour", defaultCutoffHour)
+            put("bedtimeMinutes", bedtimeMinutes)
+            put("bedtimeAssumed", bedtimeAssumed)
+            put(
+                "doseCutoffs",
+                JsonArray(
+                    doseCutoffs.map {
+                        buildJsonObject {
+                            put("maxMg", it.maxMg)
+                            put("cutoffMinutes", it.cutoffMinutes)
+                        }
+                    },
+                ),
+            )
+            put("usualDoseMg", usualDoseMg)
+            put("usualCutoffMinutes", usualCutoffMinutes)
             putNullableDouble("pValue", pValue)
             put("comparisons", comparisons)
             put("hourlyImpact", JsonArray(hourlyImpact.map { it.toJson() }))
@@ -990,6 +1004,7 @@ class AnalyticsParityTest {
                 date = o.str("date"),
                 sleepQuality = o.optDouble("sleepQuality"),
                 sleepDurationMinutes = o.optDouble("sleepDurationMinutes"),
+                bedtime = o.optStr("bedtime"),
             )
         }
 

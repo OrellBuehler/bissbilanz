@@ -126,7 +126,15 @@ const val PLATEAU_WINDOW_DAYS = 14
 
 const val MIN_NUTRIENT_COVERAGE = 0.7
 
-const val DEFAULT_CAFFEINE_CUTOFF_HOUR = 14
+/** Hours before bed for a dose of at most maxMg (null: anything above), smallest dose first. */
+val CAFFEINE_STEPS: List<CaffeineStep> =
+    listOf(
+        CaffeineStep(maxMg = 100, hours = 4),
+        CaffeineStep(maxMg = 200, hours = 9),
+        CaffeineStep(maxMg = null, hours = 12),
+    )
+const val CAFFEINE_DEFAULT_BEDTIME_MINUTES = 1380
+const val CAFFEINE_BEDTIME_NIGHTS = 14
 
 const val PROTEIN_TARGET_FEEDINGS_PER_DAY = 3
 const val PROTEIN_PER_MEAL_G_PER_KG = 0.4

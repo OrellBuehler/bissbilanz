@@ -6885,7 +6885,24 @@
       },
       "expected": {
         "estimatedCutoffHour": 14,
-        "defaultCutoffHour": 14,
+        "bedtimeMinutes": 1380,
+        "bedtimeAssumed": true,
+        "doseCutoffs": [
+          {
+            "maxMg": 100,
+            "cutoffMinutes": 1140
+          },
+          {
+            "maxMg": 200,
+            "cutoffMinutes": 840
+          },
+          {
+            "maxMg": null,
+            "cutoffMinutes": 660
+          }
+        ],
+        "usualDoseMg": 90,
+        "usualCutoffMinutes": 1140,
         "pValue": 0.0000017052952995167653,
         "comparisons": 5,
         "hourlyImpact": [
@@ -6970,7 +6987,24 @@
       },
       "expected": {
         "estimatedCutoffHour": null,
-        "defaultCutoffHour": 14,
+        "bedtimeMinutes": 1380,
+        "bedtimeAssumed": true,
+        "doseCutoffs": [
+          {
+            "maxMg": 100,
+            "cutoffMinutes": 1140
+          },
+          {
+            "maxMg": 200,
+            "cutoffMinutes": 840
+          },
+          {
+            "maxMg": null,
+            "cutoffMinutes": 660
+          }
+        ],
+        "usualDoseMg": 90,
+        "usualCutoffMinutes": 1140,
         "pValue": null,
         "comparisons": 0,
         "hourlyImpact": [
@@ -6978,6 +7012,399 @@
             "hour": 9,
             "avgQuality": 7,
             "avgDuration": 430,
+            "count": 1
+          }
+        ],
+        "confidence": "insufficient",
+        "sampleSize": 1
+      }
+    },
+    {
+      "fn": "computeCaffeineSleepCutoff",
+      "name": "doses_bedtime_across_midnight",
+      "input": {
+        "caffeineEntries": [
+          {
+            "date": "2025-02-03",
+            "eatenAt": "2025-02-03T07:00:00Z",
+            "caffeine": 80
+          },
+          {
+            "date": "2025-02-04",
+            "eatenAt": "2025-02-04T14:00:00Z",
+            "caffeine": 150
+          },
+          {
+            "date": "2025-02-04",
+            "eatenAt": "2025-02-04T06:30:00Z",
+            "caffeine": 300
+          },
+          {
+            "date": "2025-02-05",
+            "eatenAt": "2025-02-05T15:00:00Z",
+            "caffeine": 130
+          },
+          {
+            "date": "2025-02-05",
+            "eatenAt": "2025-02-05T15:00:00Z",
+            "caffeine": 40
+          }
+        ],
+        "sleepData": [
+          {
+            "date": "2025-02-04",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-02-03T22:30:00Z"
+          },
+          {
+            "date": "2025-02-05",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-02-04T23:30:00Z"
+          },
+          {
+            "date": "2025-02-06",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": null
+          }
+        ],
+        "timeZone": "Europe/Zurich"
+      },
+      "expected": {
+        "estimatedCutoffHour": null,
+        "bedtimeMinutes": 0,
+        "bedtimeAssumed": false,
+        "doseCutoffs": [
+          {
+            "maxMg": 100,
+            "cutoffMinutes": 1200
+          },
+          {
+            "maxMg": 200,
+            "cutoffMinutes": 900
+          },
+          {
+            "maxMg": null,
+            "cutoffMinutes": 720
+          }
+        ],
+        "usualDoseMg": 130,
+        "usualCutoffMinutes": 900,
+        "pValue": null,
+        "comparisons": 0,
+        "hourlyImpact": [
+          {
+            "hour": 8,
+            "avgQuality": 7,
+            "avgDuration": 450,
+            "count": 1
+          },
+          {
+            "hour": 15,
+            "avgQuality": 7,
+            "avgDuration": 450,
+            "count": 1
+          },
+          {
+            "hour": 16,
+            "avgQuality": 7,
+            "avgDuration": 450,
+            "count": 1
+          }
+        ],
+        "confidence": "insufficient",
+        "sampleSize": 3
+      }
+    },
+    {
+      "fn": "computeCaffeineSleepCutoff",
+      "name": "doses_bedtime_assumed",
+      "input": {
+        "caffeineEntries": [
+          {
+            "date": "2025-02-03",
+            "eatenAt": "2025-02-03T07:00:00Z",
+            "caffeine": 80
+          }
+        ],
+        "sleepData": [
+          {
+            "date": "2025-02-04",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": null
+          }
+        ],
+        "timeZone": "Europe/Zurich"
+      },
+      "expected": {
+        "estimatedCutoffHour": null,
+        "bedtimeMinutes": 1380,
+        "bedtimeAssumed": true,
+        "doseCutoffs": [
+          {
+            "maxMg": 100,
+            "cutoffMinutes": 1140
+          },
+          {
+            "maxMg": 200,
+            "cutoffMinutes": 840
+          },
+          {
+            "maxMg": null,
+            "cutoffMinutes": 660
+          }
+        ],
+        "usualDoseMg": 80,
+        "usualCutoffMinutes": 1140,
+        "pValue": null,
+        "comparisons": 0,
+        "hourlyImpact": [
+          {
+            "hour": 8,
+            "avgQuality": 7,
+            "avgDuration": 450,
+            "count": 1
+          }
+        ],
+        "confidence": "insufficient",
+        "sampleSize": 1
+      }
+    },
+    {
+      "fn": "computeCaffeineSleepCutoff",
+      "name": "doses_two_days_half_mg_no_sleep",
+      "input": {
+        "caffeineEntries": [
+          {
+            "date": "2025-02-03",
+            "eatenAt": "2025-02-03T07:00:00Z",
+            "caffeine": 95
+          },
+          {
+            "date": "2025-02-04",
+            "eatenAt": "2025-02-04T07:00:00Z",
+            "caffeine": 106
+          }
+        ],
+        "sleepData": [],
+        "timeZone": "Europe/Zurich"
+      },
+      "expected": {
+        "estimatedCutoffHour": null,
+        "bedtimeMinutes": 1380,
+        "bedtimeAssumed": true,
+        "doseCutoffs": [
+          {
+            "maxMg": 100,
+            "cutoffMinutes": 1140
+          },
+          {
+            "maxMg": 200,
+            "cutoffMinutes": 840
+          },
+          {
+            "maxMg": null,
+            "cutoffMinutes": 660
+          }
+        ],
+        "usualDoseMg": 101,
+        "usualCutoffMinutes": 840,
+        "pValue": null,
+        "comparisons": 0,
+        "hourlyImpact": [],
+        "confidence": "insufficient",
+        "sampleSize": 0
+      }
+    },
+    {
+      "fn": "computeCaffeineSleepCutoff",
+      "name": "doses_no_caffeine_new_york",
+      "input": {
+        "caffeineEntries": [],
+        "sleepData": [
+          {
+            "date": "2025-03-09",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-03-09T04:10:00Z"
+          },
+          {
+            "date": "2025-03-10",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-03-10T03:21:00Z"
+          }
+        ],
+        "timeZone": "America/New_York"
+      },
+      "expected": {
+        "estimatedCutoffHour": null,
+        "bedtimeMinutes": 1396,
+        "bedtimeAssumed": false,
+        "doseCutoffs": [
+          {
+            "maxMg": 100,
+            "cutoffMinutes": 1156
+          },
+          {
+            "maxMg": 200,
+            "cutoffMinutes": 856
+          },
+          {
+            "maxMg": null,
+            "cutoffMinutes": 676
+          }
+        ],
+        "usualDoseMg": null,
+        "usualCutoffMinutes": null,
+        "pValue": null,
+        "comparisons": 0,
+        "hourlyImpact": [],
+        "confidence": "insufficient",
+        "sampleSize": 0
+      }
+    },
+    {
+      "fn": "computeCaffeineSleepCutoff",
+      "name": "doses_latest_14_nights_day_sleeper",
+      "input": {
+        "caffeineEntries": [
+          {
+            "date": "2025-01-10",
+            "eatenAt": "2025-01-10T01:00:00Z",
+            "caffeine": 260
+          }
+        ],
+        "sleepData": [
+          {
+            "date": "2025-01-01",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-01T19:00:00Z"
+          },
+          {
+            "date": "2025-01-02",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-02T19:00:00Z"
+          },
+          {
+            "date": "2025-01-03",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-03T10:40:00Z"
+          },
+          {
+            "date": "2025-01-04",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-04T11:15:00Z"
+          },
+          {
+            "date": "2025-01-05",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-05T10:40:00Z"
+          },
+          {
+            "date": "2025-01-06",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-06T11:15:00Z"
+          },
+          {
+            "date": "2025-01-07",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-07T10:40:00Z"
+          },
+          {
+            "date": "2025-01-08",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-08T11:15:00Z"
+          },
+          {
+            "date": "2025-01-09",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-09T10:40:00Z"
+          },
+          {
+            "date": "2025-01-10",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-10T11:15:00Z"
+          },
+          {
+            "date": "2025-01-11",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-11T10:40:00Z"
+          },
+          {
+            "date": "2025-01-12",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-12T11:15:00Z"
+          },
+          {
+            "date": "2025-01-13",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-13T10:40:00Z"
+          },
+          {
+            "date": "2025-01-14",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-14T11:15:00Z"
+          },
+          {
+            "date": "2025-01-15",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-15T10:40:00Z"
+          },
+          {
+            "date": "2025-01-16",
+            "sleepQuality": 7,
+            "sleepDurationMinutes": 450,
+            "bedtime": "2025-01-16T11:15:00Z"
+          }
+        ],
+        "timeZone": "Europe/Zurich"
+      },
+      "expected": {
+        "estimatedCutoffHour": null,
+        "bedtimeMinutes": 718,
+        "bedtimeAssumed": false,
+        "doseCutoffs": [
+          {
+            "maxMg": 100,
+            "cutoffMinutes": 478
+          },
+          {
+            "maxMg": 200,
+            "cutoffMinutes": 178
+          },
+          {
+            "maxMg": null,
+            "cutoffMinutes": 1438
+          }
+        ],
+        "usualDoseMg": 260,
+        "usualCutoffMinutes": 1438,
+        "pValue": null,
+        "comparisons": 0,
+        "hourlyImpact": [
+          {
+            "hour": 2,
+            "avgQuality": 7,
+            "avgDuration": 450,
             "count": 1
           }
         ],

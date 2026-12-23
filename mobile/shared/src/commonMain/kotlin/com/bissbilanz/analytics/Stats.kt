@@ -126,6 +126,14 @@ fun fisherCI95(
 
 internal fun mean(values: List<Double>): Double = values.sum() / values.size
 
+/** Middle value, or the mean of the two middle ones; null for an empty list. */
+internal fun median(values: List<Double>): Double? {
+    if (values.isEmpty()) return null
+    val sorted = values.sorted()
+    val middle = sorted.size / 2
+    return if (sorted.size % 2 == 1) sorted[middle] else (sorted[middle - 1] + sorted[middle]) / 2
+}
+
 private fun sampleVariance(
     values: List<Double>,
     m: Double,

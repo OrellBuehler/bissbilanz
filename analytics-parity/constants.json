@@ -784,7 +784,13 @@
 		"minDayFraction": 0.7
 	},
 	"caffeine": {
-		"defaultCutoffHour": 14
+		"steps": [
+			{ "maxMg": 100, "hours": 4 },
+			{ "maxMg": 200, "hours": 9 },
+			{ "maxMg": null, "hours": 12 }
+		],
+		"defaultBedtimeMinutes": 1380,
+		"bedtimeNights": 14
 	},
 	"protein": {
 		"targetFeedingsPerDay": 3,

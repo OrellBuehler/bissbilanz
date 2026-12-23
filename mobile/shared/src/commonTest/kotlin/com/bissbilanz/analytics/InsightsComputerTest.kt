@@ -580,6 +580,22 @@ class InsightsComputerTest {
     }
 
     @Test
+    fun theCaffeineTimesFollowTheLoggedBedtimes() {
+        val assumed = computeInsights(input()).caffeineSleep
+        assertTrue(assumed.bedtimeAssumed)
+        assertEquals(95, assumed.usualDoseMg)
+        assertEquals(19 * 60, assumed.usualCutoffMinutes)
+
+        val nights = sleep.map { it.copy(bedtime = "${it.entryDate}T00:30:00Z") }
+        val logged = computeInsights(input().copy(sleep = nights)).caffeineSleep
+        assertEquals(30, logged.bedtimeMinutes)
+        assertEquals(false, logged.bedtimeAssumed)
+        assertEquals(20 * 60 + 30, logged.usualCutoffMinutes)
+        assertEquals(assumed.hourlyImpact, logged.hourlyImpact)
+        assertEquals(assumed.estimatedCutoffHour, logged.estimatedCutoffHour)
+    }
+
+    @Test
     fun thePlateauVerdictReadsItsOwnTwoWeeksOnly() {
         // Losing 0.12 kg a day until the 14th, flat since: over 28 days that is no plateau.
         val flatSince =

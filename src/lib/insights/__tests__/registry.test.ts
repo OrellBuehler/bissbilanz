@@ -106,6 +106,16 @@ describe('sourceDaysForCards', () => {
 		expect(sourceDaysForCards([INSIGHT_CARDS['plateau-detection']], 7).weightFood90).toBe(28);
 	});
 
+	it('gives the caffeine card the bedtimes', () => {
+		const bedtimes = [{ entryDate: '2026-03-15', bedtime: '2026-03-14T22:00:00Z' }];
+		const card = INSIGHT_CARDS['caffeine-sleep'];
+		expect(card.sources).toContain('sleepBedtimes60');
+		expect(
+			card.props({ ...EMPTY_ANALYTICS_BUNDLE, sleepBedtimes60: bedtimes }, false, null)
+				.sleepWithBedtime
+		).toEqual(bedtimes);
+	});
+
 	it('hands the plateau card the first day of its own window', () => {
 		const props = INSIGHT_CARDS['plateau-detection'].props(
 			EMPTY_ANALYTICS_BUNDLE,

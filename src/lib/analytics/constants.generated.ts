@@ -747,7 +747,14 @@ export const PLATEAU_WINDOW_DAYS = 14;
 
 export const MIN_NUTRIENT_COVERAGE = 0.7;
 
-export const DEFAULT_CAFFEINE_CUTOFF_HOUR = 14;
+/** Hours before bed for a dose of at most maxMg (null: anything above), smallest dose first. */
+export const CAFFEINE_STEPS: { maxMg: number | null; hours: number }[] = [
+	{ maxMg: 100, hours: 4 },
+	{ maxMg: 200, hours: 9 },
+	{ maxMg: null, hours: 12 }
+];
+export const CAFFEINE_DEFAULT_BEDTIME_MINUTES = 1380;
+export const CAFFEINE_BEDTIME_NIGHTS = 14;
 
 export const PROTEIN_TARGET_FEEDINGS_PER_DAY = 3;
 export const PROTEIN_PER_MEAL_G_PER_KG = 0.4;

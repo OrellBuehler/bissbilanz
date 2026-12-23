@@ -41,7 +41,11 @@ type Spec = {
 		rangeRoundKcal: number;
 	};
 	coverage: { minDayFraction: number };
-	caffeine: { defaultCutoffHour: number };
+	caffeine: {
+		steps: { maxMg: number | null; hours: number }[];
+		defaultBedtimeMinutes: number;
+		bedtimeNights: number;
+	};
 	protein: {
 		targetFeedingsPerDay: number;
 		perMealGramsPerKg: number;
@@ -158,7 +162,12 @@ export const PLATEAU_WINDOW_DAYS = ${spec.tdee.plateauWindowDays};
 
 export const MIN_NUTRIENT_COVERAGE = ${spec.coverage.minDayFraction};
 
-export const DEFAULT_CAFFEINE_CUTOFF_HOUR = ${spec.caffeine.defaultCutoffHour};
+/** Hours before bed for a dose of at most maxMg (null: anything above), smallest dose first. */
+export const CAFFEINE_STEPS: { maxMg: number | null; hours: number }[] = [
+${spec.caffeine.steps.map((s) => `\t{ maxMg: ${s.maxMg}, hours: ${s.hours} }`).join(',\n')}
+];
+export const CAFFEINE_DEFAULT_BEDTIME_MINUTES = ${spec.caffeine.defaultBedtimeMinutes};
+export const CAFFEINE_BEDTIME_NIGHTS = ${spec.caffeine.bedtimeNights};
 
 export const PROTEIN_TARGET_FEEDINGS_PER_DAY = ${spec.protein.targetFeedingsPerDay};
 export const PROTEIN_PER_MEAL_G_PER_KG = ${spec.protein.perMealGramsPerKg};
@@ -243,7 +252,13 @@ const val PLATEAU_WINDOW_DAYS = ${spec.tdee.plateauWindowDays}
 
 const val MIN_NUTRIENT_COVERAGE = ${spec.coverage.minDayFraction}
 
-const val DEFAULT_CAFFEINE_CUTOFF_HOUR = ${spec.caffeine.defaultCutoffHour}
+/** Hours before bed for a dose of at most maxMg (null: anything above), smallest dose first. */
+val CAFFEINE_STEPS: List<CaffeineStep> =
+    listOf(
+${spec.caffeine.steps.map((s) => `        CaffeineStep(maxMg = ${s.maxMg}, hours = ${s.hours}),`).join('\n')}
+    )
+const val CAFFEINE_DEFAULT_BEDTIME_MINUTES = ${spec.caffeine.defaultBedtimeMinutes}
+const val CAFFEINE_BEDTIME_NIGHTS = ${spec.caffeine.bedtimeNights}
 
 const val PROTEIN_TARGET_FEEDINGS_PER_DAY = ${spec.protein.targetFeedingsPerDay}
 const val PROTEIN_PER_MEAL_G_PER_KG = ${spec.protein.perMealGramsPerKg}

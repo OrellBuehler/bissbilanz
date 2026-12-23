@@ -100,6 +100,14 @@ export function mean(values: number[]): number {
 	return values.reduce((s, v) => s + v, 0) / values.length;
 }
 
+/** Middle value, or the mean of the two middle ones; null for an empty list. */
+export function median(values: number[]): number | null {
+	if (values.length === 0) return null;
+	const sorted = [...values].sort((a, b) => a - b);
+	const middle = Math.floor(sorted.length / 2);
+	return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 function sampleVariance(values: number[], m: number): number {
 	if (values.length < 2) return 0;
 	return values.reduce((s, v) => s + (v - m) ** 2, 0) / (values.length - 1);

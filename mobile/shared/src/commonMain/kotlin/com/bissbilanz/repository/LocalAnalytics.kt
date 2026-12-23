@@ -357,7 +357,7 @@ class LocalAnalytics(
                 // quality as an INTEGER, and the caffeine cutoff wants the Double.
                 .mapNotNull { row ->
                     json.decodeOrNull<SleepEntry>(row.jsonData)?.let {
-                        InsightsSleepRow(it.entryDate, it.durationMinutes, it.quality)
+                        InsightsSleepRow(it.entryDate, it.durationMinutes, it.quality, it.bedtime)
                     }
                 }
         return computeInsights(
