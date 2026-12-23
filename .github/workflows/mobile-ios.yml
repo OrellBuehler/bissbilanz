@@ -394,7 +394,8 @@ jobs:
           fi
 
   # Slower checks that need Xcode 27 and the compile signal first: Kotlin/Native
-  # tests, the device SDK build, the snapshot tests and the App Intents UI tests.
+  # tests, the device SDK build and the compile check of every test target. No
+  # simulator is booted for the app here.
   ios-27-tests:
     needs: [changes, ios-build]
     if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.changes.outputs.relevant == 'true'
@@ -417,17 +418,6 @@ jobs:
 
       - name: Set up the Xcode runner
         uses: ./.github/actions/ios-setup
-
-      # Every test step below runs on the simulator the snapshot references
-      # were recorded on (iPhone 17, iOS 27.0; the script fails when the image
-      # no longer has it), erased here. It boots only once the builds are done:
-      # booted beside them (3 cores, 7 GB) it slowed them down by far more
-      # than its first boot takes.
-      - name: Pick the test simulator
-        working-directory: mobile/iosApp
-        run: |
-          DEVICE_ID=$(../../scripts/ios/snapshot-tests.sh device)
-          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
 
       - name: Download shared simulator framework
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -480,6 +470,74 @@ jobs:
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             ARCHS=arm64
+
+      # The suite (sync manager, migrator, repositories, quick-add writer,
+      # schedule maths, view logic) existed and was structured to be runnable —
+      # SyncManager.autoDrain and LocalStore.makeContainer(inMemory:) are
+      # explicit test seams — but every workflow ran `xcodebuild build`, so
+      # none of it ever executed. Compiling the test target is the blocking
+      # gate: it deterministically catches exactly the rot the first run
+      # surfaced (missing framework search paths, drifted call signatures).
+      - name: Build iOS tests
+        id: build-tests
+        working-directory: mobile/iosApp
+        run: |
+          xcodebuild build-for-testing \
+            -project Bissbilanz.xcodeproj \
+            -scheme Bissbilanz \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64
+
+  # The snapshot tests and the App Intents UI tests need an iOS 27 simulator, and
+  # so the xcode-27 image that hangs with one booted (see ios-tests). Not in
+  # ios-gate until a fixed image is out: a red result here blocks nothing, so
+  # look at it before merging a UI change. The App Intents tests skip themselves
+  # on every runner so far (they need an Apple-internal OS build).
+  ios-snapshots:
+    needs: [changes, ios-build]
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.changes.outputs.relevant == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up the Xcode runner
+        uses: ./.github/actions/ios-setup
+
+      # Every test step below runs on the simulator the snapshot references
+      # were recorded on (iPhone 17, iOS 27.0; the script fails when the image
+      # no longer has it), erased here. It boots only once the builds are done:
+      # booted beside them (3 cores, 7 GB) it slowed them down by far more
+      # than its first boot takes.
+      - name: Pick the test simulator
+        working-directory: mobile/iosApp
+        run: |
+          DEVICE_ID=$(../../scripts/ios/snapshot-tests.sh device)
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+
+      - name: Download shared simulator framework
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-shared-framework-sim
+          path: mobile/shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework
+
+      - name: Stage shared framework for Xcode
+        run: |
+          SDK_NAME=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          DEST="shared/build/xcode-frameworks/Debug/iphonesimulator${SDK_NAME}"
+          mkdir -p "$DEST"
+          cp -R shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework "$DEST/"
+
+      - name: Generate Xcode project
+        working-directory: mobile/iosApp
+        run: xcodegen generate
 
       # The suite (sync manager, migrator, repositories, quick-add writer,
       # schedule maths, view logic) existed and was structured to be runnable —
