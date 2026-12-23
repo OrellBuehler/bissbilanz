@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Row labels, verdicts and scale descriptions for the Ledger insight cards (TEF, protein
-  distribution, front-loading, calorie cycling, weekday vs weekend, meal regularity).
+  per day, front-loading, calorie cycling, weekday vs weekend, meal regularity).
   Android merges every file in values/, so these resolve exactly like the ones in strings.xml.
 -->
 <resources>
@@ -10,13 +10,15 @@
     <string name="insights_kcal_per_day_unit">kcal/day</string>
     <string name="insights_tef_share_label">Share of calories burned in digestion</string>
 
-    <!-- Protein distribution -->
-    <string name="insights_distribution_even">Even</string>
-    <string name="insights_distribution_mixed">Mixed</string>
-    <string name="insights_distribution_uneven">Uneven</string>
-    <string name="insights_protein_distribution_scale_description">Protein distribution score %1$s of 100</string>
-    <string name="insights_avg_per_meal_label">Average per meal</string>
-    <string name="insights_meals_below_threshold_label">Meals below threshold</string>
+    <!-- Protein per day (same wording as the web, messages/ledger-insights) -->
+    <string name="insights_protein_per_day">Protein per day</string>
+    <string name="insights_protein_per_kg">g per kg</string>
+    <string name="insights_protein_grams_per_day">g per day</string>
+    <string name="insights_protein_average">Average per day</string>
+    <string name="insights_protein_lowest_meal">Lowest meal: %1$s</string>
+    <string name="insights_protein_weight_needed">Log your weight to see your protein per kg of body weight.</string>
+    <string name="insights_protein_guide">If you lift weights, about 1.6 g per kg a day brings most of the benefit. Anything from 1.2 to 2.2 fits the studies.</string>
+    <string name="insights_protein_scale">%1$s g per kg on a scale from 0 to %2$s, marked from %3$s to %4$s</string>
 
     <!-- Calorie front-loading -->
     <string name="insights_front_loading_before">Before 2pm</string>

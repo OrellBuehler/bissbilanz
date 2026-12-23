@@ -1,6 +1,8 @@
 package com.bissbilanz.android.screenshots
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.bissbilanz.android.navigation.AppNavigation
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import org.junit.Rule
@@ -34,9 +36,14 @@ class ScreenScreenshotTest {
         query: String? = null,
         insightsTab: String? = null,
         whole: Boolean = false,
+        tap: String? = null,
     ) {
         seeded.open(screen, query, insightsTab)
         compose.setContent { BissbilanzTheme { AppNavigation() } }
+        tap?.let {
+            compose.settle(it)
+            compose.onNodeWithText(it).performClick()
+        }
         compose.settle(*expect)
         if (whole) compose.assertWhole()
         captureScreen(name)
@@ -136,6 +143,22 @@ class ScreenScreenshotTest {
     @Test
     @Config(qualifiers = "+night")
     fun weightDark() = shot("weight_dark", "weight", "Weight target", "76.8")
+
+    @Test
+    @Config(qualifiers = TALL)
+    fun maintenance() = shot("maintenance_full_light", "maintenance", "Likely between", "End weight", whole = true, tap = "Calculate")
+
+    @Test
+    @Config(qualifiers = "de-w412dp-h3600dp-night-hdpi")
+    fun maintenanceGermanDark() =
+        shot(
+            "maintenance_de_full_dark",
+            "maintenance",
+            "Wahrscheinlich zwischen",
+            "Endgewicht",
+            whole = true,
+            tap = "Berechnen",
+        )
 
     @Test
     fun fasting() = shot("fasting_light", "fasting", "Discard fast", "End fast")

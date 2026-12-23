@@ -29,6 +29,7 @@ import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SegmentedRange
 import com.bissbilanz.android.ui.components.SettingSliderRow
 import com.bissbilanz.android.ui.components.SettingsSection
+import com.bissbilanz.android.ui.components.insights.LikelyRangeNote
 import com.bissbilanz.android.ui.theme.*
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.util.formatIsoDate
@@ -169,6 +170,7 @@ fun MaintenanceScreen(navController: NavController) {
                             style = Ledger.type.label,
                             color = Ledger.colors.secondary,
                         )
+                        LikelyRangeNote(r.rangeLow, r.rangeHigh)
                     }
                     HairlineRule()
                     LedgerRow(stringResource(R.string.maintenance_avg_daily_calories), value = "${r.avgDailyCalories.formatAsInt()} $kcal")

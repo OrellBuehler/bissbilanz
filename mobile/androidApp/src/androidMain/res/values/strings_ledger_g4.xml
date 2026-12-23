@@ -41,11 +41,25 @@
     <string name="insights_sleep_quality_scale_description">Sleep quality %1$s on a scale from 0 to 10</string>
     <string name="insights_evening_delta_label">sleep quality, light vs. heavy evening</string>
     <string name="insights_hours_value">%1$s h</string>
-    <string name="insights_caffeine_cutoff_label">caffeine cut-off</string>
     <plurals name="insights_nights">
         <item quantity="one">%1$d night</item>
         <item quantity="other">%1$d nights</item>
     </plurals>
+
+    <!-- Caffeine and sleep (same wording as the web, messages/ledger-insights) -->
+    <string name="insights_caffeine_cutoff_label">caffeine cutoff</string>
+    <string name="insights_caffeine_usual">for your usual %1$d mg</string>
+    <string name="insights_caffeine_up_to">Up to %1$d mg</string>
+    <string name="insights_caffeine_more">More</string>
+    <string name="insights_caffeine_until">until %1$s</string>
+    <string name="insights_caffeine_estimate">estimate</string>
+    <string name="insights_caffeine_bedtime">For a bedtime of %1$s, your median of the last %2$d nights</string>
+    <string name="insights_caffeine_bedtime_assumed">We assume %1$s, because no bedtime is logged</string>
+    <string name="insights_caffeine_evidence">In one trial 100 mg up to 4 hours before bed did not disturb sleep, while 400 mg did even 12 hours before. What lies between is an estimate. Amounts within a few hours add up.</string>
+    <string name="insights_caffeine_quality">Avg. sleep quality</string>
+    <string name="insights_caffeine_after_cutoff">after cutoff</string>
+    <string name="insights_caffeine_tested">%1$d cutoffs tested, corrected p = %2$s</string>
+    <string name="insights_correlation_disclaimer">These correlations suggest patterns worth exploring — they are not proof of causation</string>
 
     <!-- Assistant -->
     <string name="chat_suggestions_title">Try asking</string>

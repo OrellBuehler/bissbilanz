@@ -11,9 +11,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.ui.components.HeroFigure
+import com.bissbilanz.android.ui.components.appendWithMonoNumbers
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.formatLocalizedNumber
 
@@ -64,6 +66,16 @@ fun InsightNote(
     style: TextStyle = Ledger.type.label,
 ) {
     Text(text, modifier = modifier, style = style, color = color)
+}
+
+/** An [InsightNote] with its numbers in mono. */
+@Composable
+fun InsightNumberNote(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = Ledger.type.label,
+) {
+    Text(buildAnnotatedString { appendWithMonoNumbers(text) }, modifier = modifier, style = style, color = Ledger.colors.secondary)
 }
 
 /** A decimal with an explicit sign and a real minus ("−1.7", "+0.3"), in the UI locale. */

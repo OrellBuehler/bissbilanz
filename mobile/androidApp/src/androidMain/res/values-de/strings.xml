@@ -1416,19 +1416,11 @@
 
     <!-- Insights: caffeine & sleep card -->
     <string name="insights_caffeine_sleep_title">Koffein &amp; Schlaf</string>
-    <string name="insights_caffeine_cutoff">Grenze bei %1$d:00 Uhr</string>
-    <string name="insights_caffeine_no_cutoff">Keine klare Grenze gefunden</string>
 
     <!-- Insights: TEF card -->
     <string name="insights_tef_title">Thermischer Effekt der Nahrung</string>
     <string name="insights_tef_pct">%1$d%% der Kalorien bei der Verdauung verbrannt</string>
     <string name="insights_tef_explanation">TEF sind Kalorien, die bei der Verdauung verbrannt werden. Proteinreiche Ernährung erhöht ihn.</string>
-
-    <!-- Insights: protein distribution card -->
-    <string name="insights_protein_distribution_title">Proteinverteilung</string>
-    <string name="insights_distribution_score">Verteilungswert</string>
-    <string name="insights_avg_per_meal">Ø pro Mahlzeit</string>
-    <string name="insights_meals_below_threshold">Mahlzeiten unter Schwellenwert</string>
 
     <!-- Insights: calorie front-loading card -->
     <string name="insights_front_loading_title">Kalorien-Vorverlagerung</string>

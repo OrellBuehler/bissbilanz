@@ -135,8 +135,8 @@ class InsightsViewModel(
     val diiResult: StateFlow<DIIResult?> = _diiResult.asStateFlow()
     private val _tefResult = MutableStateFlow<TEFResult?>(null)
     val tefResult: StateFlow<TEFResult?> = _tefResult.asStateFlow()
-    private val _proteinDistributionResult = MutableStateFlow<ProteinDistributionResult?>(null)
-    val proteinDistributionResult: StateFlow<ProteinDistributionResult?> = _proteinDistributionResult.asStateFlow()
+    private val _proteinPerDayResult = MutableStateFlow<ProteinPerDayResult?>(null)
+    val proteinPerDayResult: StateFlow<ProteinPerDayResult?> = _proteinPerDayResult.asStateFlow()
     private val _frontLoadingResult = MutableStateFlow<FrontLoadingResult?>(null)
     val frontLoadingResult: StateFlow<FrontLoadingResult?> = _frontLoadingResult.asStateFlow()
     private val _calorieCyclingResult = MutableStateFlow<CalorieCyclingResult?>(null)
@@ -522,7 +522,7 @@ class InsightsViewModel(
             _omegaResult.value = b.omega
             _diiResult.value = b.dii
             _tefResult.value = b.tef
-            _proteinDistributionResult.value = b.proteinDistribution
+            _proteinPerDayResult.value = b.proteinPerDay
             _frontLoadingResult.value = b.frontLoading
             _calorieCyclingResult.value = b.calorieCycling
             _weekdayWeekendResult.value = b.weekdayWeekend

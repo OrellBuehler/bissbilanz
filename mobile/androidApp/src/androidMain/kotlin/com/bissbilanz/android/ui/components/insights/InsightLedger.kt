@@ -70,7 +70,7 @@ fun InsightBarRow(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val secondary = Ledger.colors.secondary
-    val suffixSize = Ledger.type.label.fontSize
+    val suffixStyle = Ledger.type.label
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier =
@@ -89,7 +89,9 @@ fun InsightBarRow(
                             append(label)
                             if (!suffix.isNullOrEmpty()) {
                                 append(" ")
-                                withStyle(SpanStyle(fontSize = suffixSize, color = secondary)) { append(suffix) }
+                                withStyle(
+                                    SpanStyle(fontSize = suffixStyle.fontSize, fontFamily = suffixStyle.fontFamily, color = secondary),
+                                ) { append(suffix) }
                             }
                         },
                         style = labelStyle,

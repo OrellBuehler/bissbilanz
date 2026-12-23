@@ -5,13 +5,15 @@
     <string name="insights_kcal_per_day_unit">kcal/Tag</string>
     <string name="insights_tef_share_label">Anteil der Kalorien, die bei der Verdauung verbrannt werden</string>
 
-    <!-- Protein distribution -->
-    <string name="insights_distribution_even">Gleichmäßig</string>
-    <string name="insights_distribution_mixed">Gemischt</string>
-    <string name="insights_distribution_uneven">Ungleichmäßig</string>
-    <string name="insights_protein_distribution_scale_description">Proteinverteilung %1$s von 100</string>
-    <string name="insights_avg_per_meal_label">Ø pro Mahlzeit</string>
-    <string name="insights_meals_below_threshold_label">Mahlzeiten unter Schwellenwert</string>
+    <!-- Protein per day -->
+    <string name="insights_protein_per_day">Protein pro Tag</string>
+    <string name="insights_protein_per_kg">g pro kg</string>
+    <string name="insights_protein_grams_per_day">g pro Tag</string>
+    <string name="insights_protein_average">Durchschnitt pro Tag</string>
+    <string name="insights_protein_lowest_meal">Am wenigsten: %1$s</string>
+    <string name="insights_protein_weight_needed">Trag dein Gewicht ein, um dein Protein pro kg Körpergewicht zu sehen.</string>
+    <string name="insights_protein_guide">Wenn du Krafttraining machst, bringen rund 1,6 g pro kg und Tag den größten Teil des Nutzens. Alles von 1,2 bis 2,2 passt zu den Studien.</string>
+    <string name="insights_protein_scale">%1$s g pro kg auf einer Skala von 0 bis %2$s, markiert von %3$s bis %4$s</string>
 
     <!-- Calorie front-loading -->
     <string name="insights_front_loading_before">Vor 14 Uhr</string>
