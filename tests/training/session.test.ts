@@ -1,0 +1,240 @@
+import { describe, expect, test } from 'vitest';
+import { loadCatalog } from '$lib/training/catalog';
+import { setsText, setText, exerciseNames, clockText, durationText } from '$lib/training/format';
+import {
+	cardioSession,
+	distinctWorkouts,
+	doneSets,
+	durationMinutes,
+	editSession,
+	lastSetsOf,
+	newItem,
+	recentExerciseIds,
+	repeatItems,
+	sessionRow,
+	newWorkout,
+	suggestedEndOf,
+	type ExerciseInfo,
+	type LastTime
+} from '$lib/training/session';
+import type { TrainingSession } from '$lib/training/types';
+import { sessionDoc, trainingItem, trainingSet } from '../helpers/training';
+
+const catalog = await loadCatalog();
+const rules = catalog.rules;
+
+const bench: ExerciseInfo = {
+	id: 'bench-press',
+	name: 'Bench press',
+	equipment: 'barbell',
+	mode: 'reps',
+	perSide: false,
+	restSec: 120,
+	weightStepKg: 2.5,
+	needsWeight: true,
+	own: false
+};
+
+const session = (patch: Partial<TrainingSession> = {}): TrainingSession => ({
+	id: 's1',
+	date: '2026-03-02',
+	startedAt: '2026-03-02T17:00:00.000Z',
+	endedAt: '2026-03-02T18:00:00.000Z',
+	netKcal: null,
+	doc: sessionDoc(),
+	...patch
+});
+
+const benchSets = [
+	trainingSet('w1', { kind: 'warmup', actual: { kg: 40, reps: 10 } }),
+	trainingSet('a1', { actual: { kg: 80, reps: 8 } }),
+	trainingSet('a2', { actual: { kg: 80, reps: 7 } })
+];
+const benchDay = session({
+	doc: sessionDoc({ items: [trainingItem('i1', benchSets, { exerciseId: 'bench-press' })] })
+});
+
+describe('a new exercise in a workout', () => {
+	test('starts with the usual sets when it was never done', () => {
+		const item = newItem(bench, null, rules);
+		expect(item.sets).toHaveLength(rules.defaults.sets);
+		expect(item.sets[0].actual).toEqual({ kg: null, reps: rules.defaults.reps[0] });
+		expect(new Set(item.sets.map((s) => s.id)).size).toBe(item.sets.length);
+	});
+
+	test('takes over kinds, weights and reps of last time', () => {
+		const item = newItem(bench, lastSetsOf(benchDay, 'bench-press'), rules);
+		expect(item.sets.map((s) => [s.kind, s.actual])).toEqual([
+			['warmup', { kg: 40, reps: 10 }],
+			['work', { kg: 80, reps: 8 }],
+			['work', { kg: 80, reps: 7 }]
+		]);
+		expect(item.sets.every((s) => s.status === 'open' && s.doneAt === null)).toBe(true);
+	});
+
+	test('a cardio machine is one set without values', () => {
+		const item = newItem({ ...bench, id: 'rowing-machine', mode: 'cardio' }, null, rules);
+		expect(item.sets).toHaveLength(1);
+		expect(item.sets[0].actual).toBeNull();
+	});
+
+	test('last time only counts finished workouts and done sets', () => {
+		expect(lastSetsOf(session({ endedAt: null, doc: benchDay.doc }), 'bench-press')).toBeNull();
+		expect(lastSetsOf(benchDay, 'squat')).toBeNull();
+		const skipped = sessionDoc({
+			items: [
+				trainingItem('i1', [trainingSet('a', { status: 'skipped' })], { exerciseId: 'bench-press' })
+			]
+		});
+		expect(lastSetsOf(session({ doc: skipped }), 'bench-press')).toBeNull();
+	});
+});
+
+describe('starting a workout again', () => {
+	const library = {
+		catalog,
+		get: (id: string) => (id === 'bench-press' ? { info: bench } : null)
+	};
+	const lastTime = async (id: string): Promise<LastTime | null> => lastSetsOf(benchDay, id);
+
+	test('keeps the sets that were left open, not the skipped ones', async () => {
+		const cutShort = session({
+			doc: sessionDoc({
+				items: [
+					trainingItem(
+						'i1',
+						[
+							trainingSet('a'),
+							trainingSet('b', { status: 'open', actual: null, doneAt: null }),
+							trainingSet('c', { status: 'open', actual: null, doneAt: null }),
+							trainingSet('d', { status: 'skipped', actual: null, doneAt: null })
+						],
+						{ exerciseId: 'bench-press', restSec: 200, note: 'Bank flach', group: 'g' }
+					),
+					trainingItem('i2', [trainingSet('e')], { exerciseId: 'gone', group: 'g' })
+				]
+			})
+		});
+		const [first, second] = await repeatItems(cutShort, library, lastTime);
+		expect(first.sets.map((s) => s.actual)).toEqual([
+			{ kg: 80, reps: 8 },
+			{ kg: 80, reps: 7 },
+			{ kg: 80, reps: 7 }
+		]);
+		expect(first).toMatchObject({ restSec: 200, note: 'Bank flach' });
+		expect(first.group).toBe(second.group);
+		expect(first.group).not.toBe('g');
+		expect(second.name).toBe('Barbell back squat');
+	});
+
+	test('offers every set of exercises once, the newest first', () => {
+		const other = session({
+			id: 's2',
+			doc: sessionDoc({ items: [trainingItem('x', [trainingSet('y')])] })
+		});
+		const run = session({ id: 's3', doc: sessionDoc({ activity: 'running' }) });
+		expect(
+			distinctWorkouts([benchDay, run, other, { ...benchDay, id: 'old' }]).map((s) => s.id)
+		).toEqual(['s1', 's2']);
+		expect(recentExerciseIds([benchDay, run, other, benchDay])).toEqual([
+			'bench-press',
+			'running',
+			'barbell-back-squat'
+		]);
+	});
+});
+
+describe('results of a workout', () => {
+	const entry = {
+		id: 'c1',
+		activity: 'running',
+		date: '2026-03-02',
+		startedAt: '2026-03-02T17:00:00.000Z',
+		minutes: 30,
+		distanceM: 5000,
+		workoutEffort: null,
+		bodyWeightKg: 70,
+		notes: null
+	};
+
+	test('a run gets its end, its minutes and an estimate of the calories', () => {
+		const run = cardioSession(entry, catalog);
+		expect(run.endedAt).toBe('2026-03-02T17:30:00.000Z');
+		expect(run.doc.cardio).toMatchObject({ hardMin: 30 });
+		expect(run.netKcal).toBeGreaterThan(200);
+		expect(run.doc.energy).toMatchObject({ source: 'estimate' });
+		expect(durationMinutes(run)).toBe(30);
+	});
+
+	test('without a body weight there are no calories', () => {
+		const run = cardioSession({ ...entry, bodyWeightKg: null }, catalog);
+		expect(run.netKcal).toBeNull();
+		expect(run.doc.energy).toBeNull();
+	});
+
+	test('a running workout has no results yet', () => {
+		const state = newWorkout({ id: 'n', now: 0, date: '2026-03-02', bodyWeightKg: 70 });
+		expect(sessionRow(state, catalog)).toMatchObject({ endedAt: null, netKcal: null });
+	});
+
+	test('an edit of a past workout keeps its end and works the results out again', () => {
+		const edited = editSession(
+			benchDay,
+			[{ type: 'edit', setId: 'a2', patch: { reps: 9 } }],
+			catalog
+		);
+		expect(edited.endedAt).toBe(benchDay.endedAt);
+		expect(doneSets(edited).map((s) => s.actual?.reps)).toEqual([10, 8, 9]);
+		expect(edited.doc.rev).toBeGreaterThan(benchDay.doc.rev);
+	});
+
+	test('calories typed by hand survive an edit', () => {
+		const manual: TrainingSession = {
+			...benchDay,
+			netKcal: 321,
+			doc: { ...benchDay.doc, bodyWeightKg: 70, energy: { met: 3.5, source: 'manual' } }
+		};
+		const edited = editSession(manual, [{ type: 'undo', setId: 'a2' }], catalog);
+		expect(edited.netKcal).toBe(321);
+		expect(edited.doc.energy?.source).toBe('manual');
+	});
+
+	test('a workout without an end is closed at its last set', () => {
+		const open = { ...benchDay, endedAt: null };
+		expect(suggestedEndOf(open)).toBe('2026-03-02T17:05:00.000Z');
+		expect(editSession(open, [], catalog).endedAt).toBe('2026-03-02T17:05:00.000Z');
+	});
+});
+
+describe('how sets are written', () => {
+	test('one set', () => {
+		expect(setText('reps', { kg: 80, reps: 8 })).toBe('80 kg × 8');
+		expect(setText('reps', { kg: 10, reps: 6 }, true)).toBe('+10 kg × 6');
+		expect(setText('reps', { kg: -15, reps: 6 }, true)).toBe('−15 kg × 6');
+		expect(setText('reps', { kg: 0, reps: 6 }, true)).toBe('6 reps');
+		expect(setText('seconds', { seconds: 45 })).toBe('0:45');
+		expect(setText('seconds', { seconds: 45, secondsRight: 40 })).toBe('0:45 / 0:40');
+		expect(setText('cardio', { seconds: 1200, meters: 4200 })).toBe('20 min · 4.2 km');
+	});
+
+	test('neighbours with the same weight share it', () => {
+		expect(
+			setsText('reps', [
+				{ kg: 80, reps: 8 },
+				{ kg: 80, reps: 7 },
+				{ kg: 75, reps: 8 }
+			])
+		).toBe('80 kg × 8, 7 · 75 kg × 8');
+		expect(setsText('reps', [{ reps: 12 }, { reps: 10 }])).toBe('12, 10 reps');
+	});
+
+	test('names and times', () => {
+		const items = ['a', 'b', 'c', 'd', 'a'].map((id) =>
+			trainingItem(id, [], { exerciseId: id, name: id })
+		);
+		expect(exerciseNames(items, (_, name) => name)).toBe('a, b, c +1');
+		expect(clockText(3725)).toBe('1:02:05');
+		expect(clockText(-3)).toBe('0:00');
+		expect(durationText(95)).toBe('1 h 35 min');
+	});
+});

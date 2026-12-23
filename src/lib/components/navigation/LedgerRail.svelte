@@ -5,6 +5,7 @@
 	import { getNavGroups, isNavActive } from '$lib/config/navigation';
 	import { getUser } from '$lib/stores/auth.svelte';
 	import { commandPalette } from '$lib/stores/command-palette.svelte';
+	import { useTrainingPreferences } from '$lib/training/access.svelte';
 	import { aiTaskService } from '$lib/services/ai-task-service.svelte';
 	import { deLocalizeHref } from '$lib/paraglide/runtime';
 	import AppMark from '$lib/components/ledger/AppMark.svelte';
@@ -17,7 +18,10 @@
 	let { onLogFood }: Props = $props();
 
 	const user = $derived(getUser());
-	const groups = $derived(getNavGroups({ isAdmin: user?.isAdmin === true }));
+	const training = useTrainingPreferences();
+	const groups = $derived(
+		getNavGroups({ isAdmin: user?.isAdmin === true, training: training.enabled })
+	);
 	const pathname = $derived(deLocalizeHref(page.url.pathname));
 
 	const isApple =

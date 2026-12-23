@@ -19,6 +19,8 @@ type RefreshTableOpts<T extends { id: string }> = {
 	syncTableName: string;
 	fetchServer: () => Promise<T[] | null | undefined>;
 	keepLocalRow?: (row: T) => boolean;
+	/** Rows whose write the server refused stay as they are too, until it is retried or discarded. */
+	keepParked?: boolean;
 	extraTables?: Table[];
 	cascadeDelete?: (staleIds: string[]) => Promise<void>;
 };
@@ -33,7 +35,9 @@ export async function refreshTable<T extends { id: string }>(
 		// Rows with an un-synced queued write are the local truth for now: a
 		// refresh must neither delete an offline-created row (the server doesn't
 		// know it yet) nor overwrite an offline edit with the stale server copy.
-		const pendingIds = await pendingIdsFor(opts.syncTableName);
+		const pendingIds = await pendingIdsFor(opts.syncTableName, {
+			includeFailed: opts.keepParked
+		});
 
 		const localIds = opts.keepLocalRow
 			? (await opts.table.toArray()).filter(opts.keepLocalRow).map((r) => r.id)

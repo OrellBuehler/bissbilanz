@@ -62,6 +62,13 @@ async function refresh() {
 				aiWebResearch: p.aiWebResearch,
 				aiRealServings: p.aiRealServings,
 				aiTaskCreateFoods: p.aiTaskCreateFoods,
+				trainingEnabled: p.trainingEnabled,
+				effortPrompt: p.effortPrompt,
+				effortScale: p.effortScale,
+				hiddenMuscles: p.hiddenMuscles,
+				trainingNotes: p.trainingNotes,
+				maxHeartRate: p.maxHeartRate,
+				maxHeartRateSource: p.maxHeartRateSource,
 				favoriteMealTimeframes: (p.favoriteMealTimeframes ?? []).map((t) => ({
 					id: t.id,
 					userId: 'me',

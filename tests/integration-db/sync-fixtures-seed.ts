@@ -15,6 +15,8 @@ import {
 	sleepEntries,
 	supplementIngredients,
 	supplements,
+	trainingExercises,
+	trainingSessions,
 	userGoals,
 	userPreferences,
 	users,
@@ -22,6 +24,7 @@ import {
 } from '$lib/server/schema';
 import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
 import type { getTestDB } from './helpers';
+import { sessionDoc, trainingItem, trainingSet } from '../helpers/training';
 
 type TestDB = ReturnType<typeof getTestDB>;
 
@@ -65,6 +68,13 @@ export const ids = {
 	weightMax: uuid('3e000000', 2),
 	sleepFull: uuid('51000000', 1),
 	sleepMin: uuid('51000000', 2),
+	workoutStrength: uuid('7a000000', 1),
+	workoutRun: uuid('7a000000', 2),
+	workoutRunning: uuid('7a000000', 3),
+	workoutNew: uuid('7a000000', 4),
+	exerciseOwn: uuid('7e000000', 1),
+	exerciseArchived: uuid('7e000000', 2),
+	exerciseNew: uuid('7e000000', 3),
 	fastShort: uuid('fa000000', 1),
 	fastMax: uuid('fa000000', 2),
 	reminderWeight: uuid('7e000000', 1),
@@ -591,5 +601,131 @@ export async function seedSyncWorld(db: TestDB) {
 			weekdays: [0, 6]
 		},
 		{ ...owned, id: ids.reminderSleep, kind: 'sleep', time: '22:00', weekdays: [1], enabled: false }
+	]);
+
+	const setId = (n: number) => uuid('7a5e0000', n);
+	await db.insert(trainingSessions).values([
+		{
+			...owned,
+			id: ids.workoutStrength,
+			date: PREV_DAY,
+			startedAt: at(PREV_DAY, '17:00:00.000'),
+			endedAt: at(PREV_DAY, '18:05:30.000'),
+			netKcal: 214,
+			doc: sessionDoc({
+				rev: 9,
+				name: 'Oberkörper 💪',
+				bodyWeightKg: 72.4,
+				readiness: 7,
+				workoutEffort: 8,
+				notes: 'Schulter war müde\nZeile 2',
+				energy: { met: 3.5, source: 'estimate' },
+				items: [
+					trainingItem(
+						uuid('7a170000', 1),
+						[
+							trainingSet(setId(1), {
+								kind: 'warmup',
+								target: null,
+								actual: { kg: 40, reps: 10 }
+							}),
+							trainingSet(setId(2), { actual: { kg: 82.5, reps: 8 }, effort: 1.5 }),
+							trainingSet(setId(3), {
+								actual: { kg: 82.5, reps: 6 },
+								heart: { before: 98, peak: 151, after60: 122, samples: 240 }
+							}),
+							trainingSet(setId(4), { status: 'skipped', actual: null, doneAt: null })
+						],
+						{
+							exerciseId: 'bench-press',
+							name: 'Bankdrücken',
+							group: uuid('7a990000', 1),
+							note: 'Griff an der Markierung',
+							pain: { score: 2, note: 'linke Schulter' }
+						}
+					),
+					trainingItem(
+						uuid('7a170000', 2),
+						[
+							trainingSet(setId(5), {
+								target: { seconds: 45 },
+								actual: { seconds: 45, secondsRight: 40 },
+								startedAt: `${PREV_DAY}T17:40:00.000Z`,
+								doneAt: `${PREV_DAY}T17:41:30.000Z`
+							})
+						],
+						{
+							exerciseId: ids.exerciseOwn,
+							name: 'Seitstütz am Ring',
+							group: uuid('7a990000', 1),
+							mode: 'seconds',
+							perSide: true,
+							restSec: 60
+						}
+					)
+				]
+			})
+		},
+		{
+			...owned,
+			id: ids.workoutRun,
+			date: '2025-11-20',
+			startedAt: at('2025-11-20', '06:15:00.000'),
+			endedAt: at('2025-11-20', '06:50:00.000'),
+			netKcal: 380,
+			doc: sessionDoc({
+				activity: 'running',
+				distanceM: 6500,
+				workoutEffort: 5,
+				bodyWeightKg: 72.4,
+				cardio: { easyMin: 0, moderateMin: 35, hardMin: 0, source: 'rating' },
+				energy: { met: 9.3, source: 'manual' }
+			})
+		},
+		{
+			...owned,
+			id: ids.workoutRunning,
+			date: DAY,
+			startedAt: at(DAY, '17:30:00.000'),
+			doc: sessionDoc({
+				items: [
+					trainingItem(uuid('7a170000', 3), [
+						trainingSet(setId(6), { status: 'open', doneAt: null })
+					])
+				]
+			})
+		}
+	]);
+
+	await db.insert(trainingExercises).values([
+		{
+			...owned,
+			id: ids.exerciseOwn,
+			name: 'Seitstütz am Ring',
+			doc: {
+				schemaVersion: 1,
+				equipment: 'other',
+				mode: 'seconds',
+				perSide: true,
+				contributions: { obliques: 1, abs: 0.5 },
+				alsoInvolved: ['forearms'],
+				weightStepKg: null
+			}
+		},
+		{
+			...owned,
+			id: ids.exerciseArchived,
+			name: 'Alte Beinpresse',
+			archived: true,
+			doc: {
+				schemaVersion: 1,
+				equipment: 'machine',
+				mode: 'reps',
+				perSide: false,
+				contributions: { quads: 1 },
+				alsoInvolved: ['forearms'],
+				weightStepKg: 7.5
+			}
+		}
 	]);
 }

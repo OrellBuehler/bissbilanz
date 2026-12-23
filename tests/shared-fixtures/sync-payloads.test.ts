@@ -76,6 +76,7 @@ const { entryService } = await import('$lib/services/entry-service.svelte');
 const { mealTypeService } = await import('$lib/services/meal-type-service.svelte');
 const { goalsService } = await import('$lib/services/goals-service.svelte');
 const { preferencesService } = await import('$lib/services/preferences-service.svelte');
+const { trainingService } = await import('$lib/services/training-service.svelte');
 const { weightService } = await import('$lib/services/weight-service.svelte');
 const { sleepService } = await import('$lib/services/sleep-service.svelte');
 const { fastingService } = await import('$lib/services/fasting-service.svelte');
@@ -504,6 +505,33 @@ const readers: Record<string, Reader | Skip> = {
 			await reminderService.refresh();
 		},
 		rows: () => db.reminders.toArray()
+	},
+	'sync-response-get-api-training-sessions.json': {
+		apply: async (c) => {
+			route('GET /api/training/sessions', (opts) =>
+				opts.params?.query?.before && c.request.query?.before !== opts.params.query.before
+					? { status: 200, body: { sessions: [], nextBefore: null } }
+					: answer(c)
+			);
+			await trainingService.refreshSessions();
+		},
+		rows: () => db.trainingSessions.toArray()
+	},
+	'sync-response-get-api-training-exercises.json': {
+		apply: async (c) => {
+			route('GET /api/training/exercises', always(c));
+			await trainingService.refreshExercises();
+		},
+		rows: () => db.trainingExercises.toArray()
+	},
+	'sync-response-put-api-training-sessions-id.json': {
+		skip: 'the web queues the write, reads only its status and re-reads the list'
+	},
+	'sync-response-put-api-training-exercises-id.json': {
+		skip: 'the web queues the write, reads only its status and re-reads the list'
+	},
+	'sync-response-delete-api-training-sessions-id.json': {
+		skip: 'the web queues the delete and reads only its status'
 	},
 	'sync-response-post-api-entries.json': {
 		skip: 'the web reads only the status of a create and re-reads the day (entryService.refresh)'

@@ -39,6 +39,7 @@ import {
 	withoutOptionalFields
 } from './sync-fixtures-spec';
 import { expectResponseContract } from '../helpers/contract';
+import { sessionDoc } from '../helpers/training';
 import { apiPaths } from '../../src/lib/server/openapi';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -755,6 +756,127 @@ const files: FileSpec[] = [
 		item: 'session',
 		phase: 'write',
 		cases: [{ name: 'target', request: { path: { id: ids.fastMax }, body: { targetHours: 20 } } }]
+	},
+	{
+		file: 'sync-response-get-api-training-sessions.json',
+		method: 'GET',
+		path: '/api/training/sessions',
+		items: ['sessions'],
+		phase: 'read',
+		cases: [
+			{ name: 'first_page', request: { query: { limit: '2' } } },
+			{
+				name: 'next_page',
+				request: (previous) => ({
+					query: {
+						before: String((previous[0].body as { nextBefore: string }).nextBefore),
+						limit: '2'
+					}
+				})
+			},
+			{ name: 'since', request: { query: { from: '2026-01-01' } } },
+			{ name: 'empty', request: { who: 'empty' } }
+		]
+	},
+	{
+		file: 'sync-response-get-api-training-exercises.json',
+		method: 'GET',
+		path: '/api/training/exercises',
+		items: ['exercises'],
+		phase: 'read',
+		cases: [
+			{ name: 'all', request: {} },
+			{ name: 'empty', request: { who: 'empty' } }
+		]
+	},
+	{
+		file: 'sync-response-put-api-training-sessions-id.json',
+		method: 'PUT',
+		path: '/api/training/sessions/{id}',
+		item: 'session',
+		phase: 'write',
+		cases: [
+			{
+				name: 'created',
+				request: {
+					path: { id: ids.workoutNew },
+					body: {
+						date: DAY,
+						startedAt: '2026-03-02T07:00:00.000Z',
+						endedAt: '2026-03-02T07:40:00.000Z',
+						netKcal: null,
+						doc: sessionDoc({
+							activity: 'cycling',
+							cardio: { easyMin: 40, moderateMin: 0, hardMin: 0, source: 'rating' },
+							workoutEffort: 3
+						}) as unknown as Json
+					}
+				}
+			},
+			{
+				name: 'finished',
+				request: {
+					path: { id: ids.workoutRunning },
+					body: {
+						date: DAY,
+						startedAt: '2026-03-02T17:30:00.000Z',
+						endedAt: '2026-03-02T17:55:00.000Z',
+						netKcal: 80,
+						doc: sessionDoc({ rev: 4, notes: 'kurz' }) as unknown as Json
+					}
+				}
+			},
+			// A copy written before the one above, arriving after it: it lost last-write-wins.
+			{
+				name: 'stale',
+				request: {
+					path: { id: ids.workoutRunning },
+					editedAt: '2026-03-02T17:00:00.000Z',
+					body: {
+						date: DAY,
+						startedAt: '2026-03-02T17:30:00.000Z',
+						doc: sessionDoc({ rev: 2 }) as unknown as Json
+					}
+				}
+			}
+		]
+	},
+	{
+		file: 'sync-response-put-api-training-exercises-id.json',
+		method: 'PUT',
+		path: '/api/training/exercises/{id}',
+		item: 'exercise',
+		phase: 'write',
+		cases: [
+			{
+				name: 'created',
+				request: {
+					path: { id: ids.exerciseNew },
+					body: {
+						name: 'Rudern am Ring',
+						doc: {
+							schemaVersion: 1,
+							equipment: 'other',
+							mode: 'reps',
+							perSide: false,
+							contributions: { lats: 1, biceps: 0.5 },
+							alsoInvolved: ['forearms'],
+							weightStepKg: null
+						}
+					}
+				}
+			}
+		]
+	},
+	{
+		file: 'sync-response-delete-api-training-sessions-id.json',
+		method: 'DELETE',
+		path: '/api/training/sessions/{id}',
+		phase: 'write',
+		cases: [
+			{ name: 'deleted', request: { path: { id: ids.workoutRun } } },
+			{ name: 'already_deleted', request: { path: { id: ids.workoutRun } } }
+		]
 	},
 	{
 		file: 'sync-response-delete-api-fasts-id.json',
