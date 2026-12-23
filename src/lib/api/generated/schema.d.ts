@@ -1492,7 +1492,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Text search Open Food Facts products. Online fallback used by the food picker when local + catalog results are sparse. */
+		/** @description Text search Open Food Facts products. Online fallback used by the food picker when local + catalog results are sparse. Open Food Facts allows few searches a minute and no search-as-you-type: wait until typing has stopped for a second. Answers are cached for a day. */
 		get: operations['searchOpenFoodFacts'];
 		put?: never;
 		post?: never;
@@ -4192,6 +4192,8 @@ export interface components {
 		};
 		OpenFoodFactsSearchResponse: {
 			results: components['schemas']['OpenFoodFactsProduct'][];
+			/** @description True when Open Food Facts could not be asked (it refused, timed out, or this server reached its limit of searches a minute), so empty `results` do not mean that nothing matches. Say so; never an error. Absent on servers before 2.6.0. */
+			unavailable?: boolean;
 		};
 		OpenFoodFactsProduct: {
 			id: string;

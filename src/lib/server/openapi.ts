@@ -2708,7 +2708,7 @@ export const apiPaths = {
 			operationId: 'searchOpenFoodFacts',
 			tags: ['OpenFoodFacts'],
 			description:
-				'Text search Open Food Facts products. Online fallback used by the food picker when local + catalog results are sparse.',
+				'Text search Open Food Facts products. Online fallback used by the food picker when local + catalog results are sparse. Open Food Facts allows few searches a minute and no search-as-you-type: wait until typing has stopped for a second. Answers are cached for a day.',
 			requestParams: {
 				query: z.object({ q: z.string(), limit: z.number().int().optional() })
 			},
