@@ -25,6 +25,8 @@ final class FoodRepository {
     @ObservationIgnored var onEntriesRewritten: ((Set<String>) -> Void)?
     /// Until when the server's rate limit holds back Swiss searches.
     @ObservationIgnored var swissSearchPausedUntil: Date?
+    /// Until when the server's rate limit holds back Open Food Facts searches.
+    @ObservationIgnored var openFoodFactsSearchPausedUntil: Date?
     /// The Swiss adoption under way per Swiss food id.
     @ObservationIgnored private var swissAdoptions: [String: Task<Food, Error>] = [:]
 
@@ -532,12 +534,16 @@ final class FoodRepository {
 
     /// Free-text Open Food Facts search, the fallback when the user's own
     /// database has few matches. Never throws: OFF being down must not break
-    /// the local search that already succeeded. Local mode queries OFF
-    /// directly; Synced mode goes through the authenticated proxy.
-    func searchOpenFoodFacts(query: String) async -> [BissbilanzAPI.OpenFoodFactsSearchHit] {
+    /// the local search that already succeeded, and reads as `.unavailable`,
+    /// not as nothing found. Local mode queries OFF directly (paced and cached
+    /// by `OpenFoodFactsSearchPacer`); Synced mode goes through the
+    /// authenticated proxy, which is not asked again before the `Retry-After`
+    /// of its rate limit has passed.
+    func searchOpenFoodFacts(query: String) async -> OpenFoodFactsSearchOutcome {
         do {
             if appMode.isLocal {
-                return try await OpenFoodFactsClient().searchProducts(query: query).compactMap { food in
+                let foods = try await openFoodFacts.searchProducts(query: query)
+                return .found(foods.compactMap { food in
                     guard let barcode = food.barcode, !barcode.isEmpty else { return nil }
                     return BissbilanzAPI.OpenFoodFactsSearchHit(
                         barcode: barcode,
@@ -549,12 +555,30 @@ final class FoodRepository {
                         carbs: food.carbs,
                         fat: food.fat
                     )
-                }
+                })
             }
-            return try await api.searchOpenFoodFacts(query: query)
+            if let openFoodFactsSearchPausedUntil, openFoodFactsSearchPausedUntil > Date() {
+                return .unavailable
+            }
+            return try await OpenFoodFactsSearchOutcome(api.searchOpenFoodFacts(query: query))
+        } catch let OpenFoodFactsLookupFailure.unavailable(retryAfter) {
+            // Where it was refused left the breadcrumb. In Local mode the pacer keeps the pause.
+            if !appMode.isLocal, let retryAfter {
+                openFoodFactsSearchPausedUntil = Date().addingTimeInterval(retryAfter)
+            }
+            return .unavailable
         } catch {
-            ErrorReporter.captureWarning("Open Food Facts search failed", context: ["reason": ErrorReporter.reason(for: error)])
-            return []
+            let reason = OpenFoodFactsLookupFailure.reason(for: error)
+            ErrorReporter.addBreadcrumb(
+                "Open Food Facts search failed",
+                category: "openfoodfacts",
+                level: .warning,
+                data: ["reason": reason]
+            )
+            if OpenFoodFactsLookupFailure.needsReport(error) {
+                ErrorReporter.captureWarning("Open Food Facts search failed", context: ["reason": reason])
+            }
+            return reason == "cancelled" ? .absent : .unavailable
         }
     }
 

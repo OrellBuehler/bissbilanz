@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlin.math.round
 
@@ -31,6 +32,24 @@ sealed interface OpenFoodFactsLookup {
     ) : OpenFoodFactsLookup
 }
 
+sealed interface OpenFoodFactsSearch {
+    data class Found(
+        val products: List<OpenFoodFactsProduct>,
+    ) : OpenFoodFactsSearch
+
+    /**
+     * No answer to go by: [httpStatus] is what Open Food Facts said, [cause] why its answer could
+     * not be read. Neither when nothing was sent (a pause, or too many searches in the last minute).
+     */
+    data class Unavailable(
+        val httpStatus: Int? = null,
+        val cause: Throwable? = null,
+    ) : OpenFoodFactsSearch {
+        /** It turned the request down (over the limit, banned or failing), as it is known to do. */
+        val isRefusal: Boolean get() = httpStatus != null && (httpStatus == 429 || httpStatus == 403 || httpStatus >= 500)
+    }
+}
+
 /**
  * Direct Open Food Facts v2 client used in Local mode, where the app has no backend
  * to proxy through. Replicates the field selection and mapping of the SvelteKit
@@ -40,6 +59,7 @@ sealed interface OpenFoodFactsLookup {
 class OpenFoodFactsClient(
     engine: HttpClientEngine = createHttpEngine(),
     private val json: Json = Json { ignoreUnknownKeys = true },
+    private val searchPacer: OpenFoodFactsSearchPacer = OpenFoodFactsSearchPacer(),
 ) {
     private val client =
         HttpClient(engine) {
@@ -60,12 +80,7 @@ class OpenFoodFactsClient(
             }
         if (response.status == HttpStatusCode.NotFound) return OpenFoodFactsLookup.NotFound
         if (!response.status.isSuccess()) {
-            val retryAfter =
-                response.headers[HttpHeaders.RetryAfter]
-                    ?.trim()
-                    ?.toLongOrNull()
-                    ?.takeIf { it > 0 }
-            return OpenFoodFactsLookup.Unavailable(response.status.value, retryAfter)
+            return OpenFoodFactsLookup.Unavailable(response.status.value, response.retryAfterSeconds())
         }
 
         val root =
@@ -83,38 +98,50 @@ class OpenFoodFactsClient(
     /**
      * Free-text product search, mirroring the server proxy's `searchProducts`
      * (`/cgi/search.pl`). Only products with a name and a barcode are returned so
-     * every hit can be instantiated by barcode later.
+     * every hit can be instantiated by barcode later. Cached and paced by the
+     * [OpenFoodFactsSearchPacer]; a failed connection is thrown.
      */
-    suspend fun searchProducts(
-        query: String,
-        limit: Int = 10,
-    ): List<OpenFoodFactsProduct> {
+    suspend fun searchProducts(query: String): OpenFoodFactsSearch {
+        searchPacer.cached(query)?.let { return OpenFoodFactsSearch.Found(it) }
+        if (!searchPacer.mayAsk()) return OpenFoodFactsSearch.Unavailable()
         val response =
             client.get(SEARCH_BASE) {
-                parameter("search_terms", query)
+                parameter("search_terms", OpenFoodFactsSearchPacer.term(query))
                 parameter("search_simple", "1")
                 parameter("action", "process")
                 parameter("json", "1")
-                parameter("page_size", limit.coerceIn(1, 20))
+                parameter("page_size", SEARCH_PAGE_SIZE)
                 parameter("fields", "code,$FIELDS")
                 header(HttpHeaders.UserAgent, USER_AGENT)
                 accept(ContentType.Application.Json)
             }
-        if (!response.status.isSuccess()) return emptyList()
+        val status = response.status.value
+        if (!response.status.isSuccess()) {
+            val unavailable = OpenFoodFactsSearch.Unavailable(status)
+            if (unavailable.isRefusal) searchPacer.refused(response.retryAfterSeconds())
+            return unavailable
+        }
 
-        val root =
+        val body = response.bodyAsText()
+        val products =
             try {
-                json.parseToJsonElement(response.bodyAsText()).jsonObject
+                json
+                    .parseToJsonElement(body)
+                    .jsonObject
+                    .getValue("products")
+                    .jsonArray
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                return emptyList()
+                return OpenFoodFactsSearch.Unavailable(status, e)
             }
-        val products = root["products"] as? JsonArray ?: return emptyList()
-        return products.mapNotNull { element ->
-            val product = element as? JsonObject ?: return@mapNotNull null
-            val code = product.stringOrNull("code")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            mapProduct(product, code).takeIf { it.name.isNotBlank() }
-        }
+        val found =
+            products.mapNotNull { element ->
+                val product = element as? JsonObject ?: return@mapNotNull null
+                val code = product.stringOrNull("code")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                mapProduct(product, code).takeIf { it.name.isNotBlank() }
+            }
+        searchPacer.remember(query, found)
+        return OpenFoodFactsSearch.Found(found)
     }
 
     private fun mapProduct(
@@ -193,6 +220,12 @@ class OpenFoodFactsClient(
         )
     }
 
+    private fun HttpResponse.retryAfterSeconds(): Long? =
+        headers[HttpHeaders.RetryAfter]
+            ?.trim()
+            ?.toLongOrNull()
+            ?.takeIf { it > 0 }
+
     private fun JsonObject.stringOrNull(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     /** OFF nutriment values may be numbers or numeric strings. */
@@ -224,5 +257,6 @@ class OpenFoodFactsClient(
                 "ingredients_text,image_front_url,nutriments"
         private const val G_TO_MG = 1_000.0
         private const val G_TO_UG = 1_000_000.0
+        private const val SEARCH_PAGE_SIZE = 10
     }
 }

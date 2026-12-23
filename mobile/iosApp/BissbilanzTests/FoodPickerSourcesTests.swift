@@ -27,8 +27,13 @@ struct FoodPickerSourcesTests {
         )
     }
 
-    private static func offAsked(allowed: Bool = true, own: Int = 0) -> Bool {
-        FoodPickerSources.asksOpenFoodFacts(allowsExternal: allowed, ownMatches: own)
+    private static func offAsked(
+        allowed: Bool = true,
+        query: String = "apple",
+        online: Bool = true,
+        own: Int = 0
+    ) -> Bool {
+        FoodPickerSources.asksOpenFoodFacts(allowsExternal: allowed, query: query, isOnline: online, ownMatches: own)
     }
 
     private static func swissAsked(
@@ -80,10 +85,14 @@ struct FoodPickerSourcesTests {
         #expect(Self.swissAsked(query: "1 2"))
     }
 
-    @Test("Open Food Facts doesn't wait for connectivity or sign-in: Local mode asks it directly")
-    func openFoodFactsAlwaysWhenAllowed() {
+    @Test("Open Food Facts needs no sign-in, but a connection and three characters")
+    func openFoodFactsNeedsAQueryWorthSending() {
         #expect(Self.offAsked())
         #expect(Self.offAsked(own: 4))
+        #expect(!Self.offAsked(online: false))
+        #expect(!Self.offAsked(query: "ei"))
+        #expect(!Self.offAsked(query: " ei "))
+        #expect(Self.offAsked(query: "eis"))
     }
 
     // MARK: - Own rows

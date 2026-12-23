@@ -2,15 +2,15 @@
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import PickRow from '$lib/components/ledger/PickRow.svelte';
 	import * as m from '$lib/paraglide/messages';
-	import type { components } from '$lib/api/generated/schema';
+	import type { OffAnswer, OffProduct } from '$lib/services/off-search';
 
 	type Props = {
 		loading: boolean;
-		results: components['schemas']['OpenFoodFactsProduct'][];
-		onPick: (product: components['schemas']['OpenFoodFactsProduct']) => void;
+		answer: OffAnswer;
+		onPick: (product: OffProduct) => void;
 	};
 
-	let { loading, results, onPick }: Props = $props();
+	let { loading, answer, onPick }: Props = $props();
 </script>
 
 <!-- Open Food Facts hits as picker rows; picking one opens the new-food form prefilled. -->
@@ -20,9 +20,13 @@
 		<p class="type-label py-4 text-ink-secondary" aria-live="polite">
 			{m.add_food_off_searching()}
 		</p>
+	{:else if answer.unavailable}
+		<p class="type-label py-4 text-ink-secondary" aria-live="polite">
+			{m.add_food_off_unavailable()}
+		</p>
 	{:else}
 		<ul class="flex flex-col">
-			{#each results as product (product.barcode)}
+			{#each answer.results as product (product.barcode)}
 				<li>
 					<PickRow
 						name={product.name}

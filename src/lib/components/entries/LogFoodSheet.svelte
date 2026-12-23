@@ -49,6 +49,12 @@
 	import { requestQuickAction } from '$lib/stores/command-palette.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { foodService, type SwissFoodProduct } from '$lib/services/food-service.svelte';
+	import {
+		NO_OFF_ANSWER,
+		OFF_SEARCH_PAUSE_MS,
+		askOff,
+		offSearchTerm
+	} from '$lib/services/off-search';
 	import { recipeService } from '$lib/services/recipe-service.svelte';
 	import { entryService } from '$lib/services/entry-service.svelte';
 	import { goalsService } from '$lib/services/goals-service.svelte';
@@ -69,7 +75,6 @@
 
 	type Tab = 'recent' | 'favorites' | 'all' | 'recipes';
 	type CatalogHit = { id: string; name: string; brand: string | null; source: string };
-	type OffHit = { barcode: string; name: string; brand: string | null };
 
 	// ── Request ────────────────────────────────────────────────────────
 	let mealType = $state(getCurrentMealByTime());
@@ -225,76 +230,75 @@
 	);
 
 	// ── Online search (the Swiss Food Composition Database; the catalog,
-	// then Open Food Facts when sparse) ───────────────────────────────
+	// then Open Food Facts when sparse and typing has rested) ─────────
 	let swissResults = $state<SwissFoodProduct[]>([]);
 	let swissLoading = $state(false);
 	let catalogResults = $state<CatalogHit[]>([]);
-	let offResults = $state<OffHit[]>([]);
+	let offAnswer = $state.raw(NO_OFF_ANSWER);
 	let onlineLoading = $state(false);
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	let searchRun = 0;
 	const OFF_FALLBACK_THRESHOLD = 5;
 
 	$effect(() => {
 		const term = query.trim();
 		const active = logFood.open && tab === 'all';
+		const run = ++searchRun;
 		clearTimeout(searchTimer);
 		if (!active || term.length < 2) {
 			swissResults = [];
 			catalogResults = [];
-			offResults = [];
+			offAnswer = NO_OFF_ANSWER;
 			swissLoading = false;
 			onlineLoading = false;
 			return;
 		}
 		onlineLoading = true;
+		const typedAt = Date.now();
 		searchTimer = setTimeout(() => {
 			swissLoading = true;
-			void untrack(() => runSwissSearch(term));
-			void untrack(() => runOnlineSearch(term));
+			void untrack(() => runSwissSearch(term, run));
+			void untrack(() => runOnlineSearch(term, run, typedAt));
 		}, 300);
 	});
 
-	async function runSwissSearch(term: string) {
+	async function runSwissSearch(term: string, run: number) {
 		try {
 			const { data } = await foodService.searchSwiss(term, getLocale());
-			if (term === query.trim()) swissResults = data?.results ?? [];
+			if (run === searchRun) swissResults = data?.results ?? [];
 		} catch (err) {
 			if (navigator.onLine)
 				Sentry.captureException(err, { extra: { context: 'LogFoodSheet.swissSearch' } });
-			if (term === query.trim()) swissResults = [];
+			if (run === searchRun) swissResults = [];
 		} finally {
-			if (term === query.trim()) swissLoading = false;
+			if (run === searchRun) swissLoading = false;
 		}
 	}
 
-	async function runOnlineSearch(term: string) {
-		const localCount = searchQuery.value.length;
+	async function runOnlineSearch(term: string, run: number, typedAt: number) {
 		try {
 			const { data } = await api.GET('/api/catalog/search', { params: { query: { q: term } } });
-			if (term === query.trim()) catalogResults = (data?.results ?? []) as CatalogHit[];
+			if (run === searchRun) catalogResults = (data?.results ?? []) as CatalogHit[];
 		} catch (err) {
 			if (navigator.onLine)
 				Sentry.captureException(err, { extra: { context: 'LogFoodSheet.catalogSearch' } });
-			catalogResults = [];
+			if (run === searchRun) catalogResults = [];
 		}
-		if (term !== query.trim()) return;
-		if (localCount + catalogResults.length >= OFF_FALLBACK_THRESHOLD) {
-			offResults = [];
+		if (run !== searchRun) return;
+		const sparse = searchQuery.value.length + catalogResults.length < OFF_FALLBACK_THRESHOLD;
+		const offTerm = sparse ? offSearchTerm(term, navigator.onLine) : null;
+		if (offTerm === null) {
+			offAnswer = NO_OFF_ANSWER;
 			onlineLoading = false;
 			return;
 		}
-		try {
-			const { data } = await api.GET('/api/openfoodfacts/search', {
-				params: { query: { q: term } }
-			});
-			if (term === query.trim()) offResults = (data?.results ?? []) as OffHit[];
-		} catch (err) {
-			if (navigator.onLine)
-				Sentry.captureException(err, { extra: { context: 'LogFoodSheet.offSearch' } });
-			offResults = [];
-		} finally {
-			if (term === query.trim()) onlineLoading = false;
-		}
+		const rest = typedAt + OFF_SEARCH_PAUSE_MS - Date.now();
+		if (rest > 0) await new Promise((resolve) => setTimeout(resolve, rest));
+		if (run !== searchRun) return;
+		const answer = await askOff(offTerm, 'LogFoodSheet.offSearch');
+		if (run !== searchRun) return;
+		offAnswer = answer;
+		onlineLoading = false;
 	}
 
 	// ── Rows per tab ───────────────────────────────────────────────────
@@ -346,7 +350,7 @@
 				servingUnit: null,
 				source: m.catalog_source_badge({ source: hit.source })
 			})),
-			...offResults.map((hit) => ({
+			...offAnswer.results.map((hit) => ({
 				key: `off:${hit.barcode}`,
 				kind: 'off' as const,
 				id: hit.barcode,
@@ -369,6 +373,18 @@
 
 	const visible = (items: LogFoodItem[]) =>
 		pinned ? items.filter((item) => item.key !== pinned?.key) : items;
+
+	const nothingFound = $derived(
+		tab === 'all' &&
+			query.trim() !== '' &&
+			!pinned &&
+			!onlineLoading &&
+			!swissLoading &&
+			visible(listItems).length === 0 &&
+			recipeMatches.length === 0 &&
+			swissItems.length === 0 &&
+			onlineItems.length === 0
+	);
 
 	const historyItems = $derived.by((): LogFoodItem[] => {
 		const recipeIds = new Set(
@@ -747,10 +763,12 @@
 				{#if visible(listItems).length === 0 && !pinned}
 					{#if tab === 'recent' && !recentLoaded}
 						<p class="type-label py-6 text-ink-secondary">{m.add_food_loading()}</p>
-					{:else if query.trim() && tab === 'all' && !onlineLoading && !swissLoading && onlineItems.length === 0 && swissItems.length === 0 && recipeMatches.length === 0}
+					{:else if nothingFound}
 						<EmptyState
 							title={m.ledger_no_matches({ query: query.trim() })}
-							message={m.ledger_no_matches_hint()}
+							message={offAnswer.unavailable
+								? m.add_food_off_unavailable()
+								: m.ledger_no_matches_hint()}
 						>
 							{#snippet actions()}
 								<Button variant="outline" size="sm" onclick={() => startScan()}
@@ -809,6 +827,10 @@
 					{#if onlineLoading}
 						<p class="type-label py-4 text-ink-secondary" aria-live="polite">
 							{m.add_food_catalog_searching()}
+						</p>
+					{:else if offAnswer.unavailable && !nothingFound}
+						<p class="type-label py-4 text-ink-secondary" aria-live="polite">
+							{m.add_food_off_unavailable()}
 						</p>
 					{/if}
 				{/if}

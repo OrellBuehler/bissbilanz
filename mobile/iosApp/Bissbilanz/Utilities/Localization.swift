@@ -357,6 +357,14 @@ enum L10n {
         )
     }
 
+    static var openFoodFactsUnavailable: String {
+        localized(
+            "open_food_facts_unavailable",
+            en: "Open Food Facts can't be reached right now.",
+            de: "Open Food Facts ist gerade nicht erreichbar."
+        )
+    }
+
     static var noRecentFoods: String {
         localized(
             "no_recent_foods",

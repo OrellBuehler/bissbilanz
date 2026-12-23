@@ -272,60 +272,149 @@ function isTimeout(err: unknown): boolean {
 	);
 }
 
-/**
- * Text search that tells an empty result apart from Open Food Facts not answering
- * (timeout, network error, non-2xx), so a caller does not read an outage as "no such
- * product".
- */
-export async function searchProductsResult(
-	query: string,
-	limit?: number
-): Promise<ProductSearchResult> {
-	const pageSize = Math.min(limit ?? 5, 20);
-	const params = new URLSearchParams({
-		search_terms: query,
-		search_simple: '1',
-		action: 'process',
-		json: '1',
-		page_size: String(pageSize),
-		fields: `code,${OFF_FIELDS}`
-	});
+const SEARCH_PAGE_SIZE = 20;
+const SEARCH_CACHE_TTL_MS = 24 * 60 * 60_000;
+const SEARCH_CACHE_ENTRIES = 300;
+// Open Food Facts allows 10 searches a minute per IP address, and every user of
+// this server shares its address; one is spare for requests that arrive bunched.
+export const OFF_SEARCHES_PER_MINUTE = 9;
+const MINUTE_MS = 60_000;
+// After a 429, a 403 or a 5xx no search is sent until the cooldown is over; it
+// doubles with every refusal in a row.
+const SEARCH_COOLDOWN_MS = 30_000;
+const MAX_SEARCH_COOLDOWN_MS = 15 * 60_000;
 
-	try {
-		const response = await fetch(`${OFF_SEARCH_BASE}?${params}`, {
-			headers: { 'User-Agent': USER_AGENT },
-			signal: AbortSignal.timeout(OFF_TIMEOUT_MS)
+type CachedSearch = { products: OFFProduct[]; fetchedAt: number };
+
+/**
+ * The text search with what it remembers: answers of the last day (an older one
+ * is still served while Open Food Facts does not answer), the searches of the
+ * last minute and the cooldown after a refusal.
+ */
+export function createProductSearch(now: () => number = Date.now) {
+	const cache = new Map<string, CachedSearch>();
+	const running = new Map<string, Promise<OFFProduct[] | null>>();
+	let sentAt: number[] = [];
+	let blockedUntil = 0;
+	let refusals = 0;
+	let reportedBan = false;
+
+	function remember(key: string, products: OFFProduct[]) {
+		cache.delete(key);
+		cache.set(key, { products, fetchedAt: now() });
+		if (cache.size > SEARCH_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
+	}
+
+	function mayAsk(): boolean {
+		const time = now();
+		if (time < blockedUntil) return false;
+		sentAt = sentAt.filter((sent) => time - sent < MINUTE_MS);
+		if (sentAt.length >= OFF_SEARCHES_PER_MINUTE) return false;
+		sentAt.push(time);
+		return true;
+	}
+
+	function refused(response: Response) {
+		if (response.status !== 429 && response.status !== 403 && response.status < 500) return;
+		refusals++;
+		const backoff = Math.min(SEARCH_COOLDOWN_MS * 2 ** (refusals - 1), MAX_SEARCH_COOLDOWN_MS);
+		const requested = (parseRetryAfter(response.headers.get('retry-after')) ?? 0) * 1000;
+		blockedUntil = now() + Math.max(backoff, requested);
+		if (response.status === 403 && !reportedBan) {
+			reportedBan = true;
+			Sentry.captureMessage('Open Food Facts refuses this server (403)', { level: 'warning' });
+		}
+	}
+
+	/** The products of a search, null when Open Food Facts did not answer. */
+	async function ask(query: string): Promise<OFFProduct[] | null> {
+		const params = new URLSearchParams({
+			search_terms: query,
+			search_simple: '1',
+			action: 'process',
+			json: '1',
+			page_size: String(SEARCH_PAGE_SIZE),
+			fields: `code,${OFF_FIELDS}`
 		});
 
-		if (!response.ok) return { products: [], unavailable: true };
-
-		const json = await response.json();
-		const parsed = offSearchResponseSchema.safeParse(json);
-		if (!parsed.success) return { products: [], unavailable: false };
-
-		return {
-			products: parsed.data.products
-				.filter((p) => p.product_name.length > 0)
-				.map((p) => mapSearchProduct(p, p.code ?? '')),
-			unavailable: false
-		};
-	} catch (err) {
-		// Their search endpoint is slow often enough that a timeout is expected; the
-		// caller is told, so it only leaves a breadcrumb (BISSBILANZ-3R).
-		if (isTimeout(err)) {
-			Sentry.addBreadcrumb({
-				category: 'openfoodfacts',
-				level: 'warning',
-				message: 'Open Food Facts search timed out',
-				data: { query }
+		try {
+			const response = await fetch(`${OFF_SEARCH_BASE}?${params}`, {
+				headers: { 'User-Agent': USER_AGENT },
+				signal: AbortSignal.timeout(OFF_TIMEOUT_MS)
 			});
-		} else {
-			Sentry.captureException(err, { extra: { query } });
+
+			if (!response.ok) {
+				refused(response);
+				Sentry.addBreadcrumb({
+					category: 'openfoodfacts',
+					level: 'warning',
+					message: 'Open Food Facts refused a search',
+					data: { query, status: response.status }
+				});
+				return null;
+			}
+
+			const parsed = offSearchResponseSchema.safeParse(await response.json());
+			refusals = 0;
+			if (!parsed.success) return [];
+			return parsed.data.products
+				.filter((p) => p.product_name.length > 0)
+				.map((p) => mapSearchProduct(p, p.code ?? ''));
+		} catch (err) {
+			// Their search endpoint is slow often enough that a timeout is expected; the
+			// caller is told, so it only leaves a breadcrumb (BISSBILANZ-3R).
+			if (isTimeout(err)) {
+				Sentry.addBreadcrumb({
+					category: 'openfoodfacts',
+					level: 'warning',
+					message: 'Open Food Facts search timed out',
+					data: { query }
+				});
+			} else {
+				Sentry.captureException(err, { extra: { query } });
+			}
+			return null;
 		}
-		return { products: [], unavailable: true };
 	}
+
+	return async (query: string, limit = 5): Promise<ProductSearchResult> => {
+		const term = query.trim().replace(/\s+/g, ' ');
+		const key = term.toLowerCase();
+		const count = Math.min(limit, SEARCH_PAGE_SIZE);
+		const cached = cache.get(key);
+		if (cached && now() - cached.fetchedAt < SEARCH_CACHE_TTL_MS) {
+			return { products: cached.products.slice(0, count), unavailable: false };
+		}
+
+		let pending = running.get(key);
+		if (!pending && mayAsk()) {
+			pending = ask(term)
+				.then((products) => {
+					if (products) remember(key, products);
+					return products;
+				})
+				.finally(() => running.delete(key));
+			running.set(key, pending);
+		}
+		const products = (await pending) ?? cached?.products;
+		return products
+			? { products: products.slice(0, count), unavailable: false }
+			: { products: [], unavailable: true };
+	};
 }
 
-export async function searchProducts(query: string, limit?: number): Promise<OFFProduct[]> {
-	return (await searchProductsResult(query, limit)).products;
+let productSearch = createProductSearch();
+
+/** Forgets the cached answers, the searches of the last minute and a cooldown; for tests. */
+export function resetProductSearch() {
+	productSearch = createProductSearch();
+}
+
+/**
+ * Text search that tells an empty result apart from Open Food Facts not answering
+ * (timeout, network error, non-2xx, our own limit of searches a minute), so a
+ * caller does not read an outage as "no such product".
+ */
+export function searchProductsResult(query: string, limit?: number): Promise<ProductSearchResult> {
+	return productSearch(query, limit);
 }
