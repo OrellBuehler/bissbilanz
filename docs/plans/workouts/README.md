@@ -1,6 +1,6 @@
 # Workout module: plan
 
-Status: 2026-12-23. The research is done and 44 of 56 questions are answered. Apple Health, the Apple Watch, heart rate and cardio were added at the owner's request. The owner approved the plan on 2026-12-23. Phase 0 ships first, in one pull request of its own, so it can be released before the module.
+Status: 2026-12-23. The research is done and 47 of 56 questions are answered. Apple Health, the Apple Watch, heart rate and cardio were added at the owner's request. The owner approved the plan on 2026-12-23. Phase 0 ships first, in one pull request of its own, so it can be released before the module.
 
 Goal: strength and cardio workouts, custom plans, targeted muscles, stretching, recovery times, little trained muscles, tendon training, sync with Apple Health and the Apple Watch, and insights that connect training with the food log. Every rule names its studies.
 

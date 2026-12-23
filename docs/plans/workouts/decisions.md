@@ -12,31 +12,6 @@ Answers from 2026-12-23. Study ids refer to `data/evidence.json`.
 - **Logging first**: You can log workouts sooner. The repairs follow later.
 - **Only the repairs for now**: Training waits until you say so.
 
-### Who should record your strength workouts on the watch?
-
-**Open.** Apple Watch runs only one recorded workout at a time. If a second app starts one, the first one ends. So either our watch app records, or Apple's Workout app does. Both fill your rings and Fitness, and both give you heart rate per exercise.
-
-- **Our watch app** (recommended): Start on the iPhone and the watch starts too. Sets, weights and live heart rate on your wrist, and a tap when the rest ends. Until it is ready, you use Apple's app as below.
-- **Apple's Workout app, as today**: You log sets on the iPhone. Heart rate is matched by time some minutes after the workout. No sets on the wrist. Saves four pull requests.
-
-### What do you want to see about heart rate?
-
-**Open.** The app can show which heart rate goes with which exercise, but not that the exercise alone causes it. Ten more repetitions or a shorter rest change it as much. Right after a set a watch is also about 10 beats off, so we show usual values from several sets.
-
-- **The curve of one workout with your sets** (recommended): Shows at a glance where it went up.
-- **Exercises side by side** (recommended): Your usual peak per exercise, once there are 8 sets from 3 workouts. Shows repetitions and rest beside it, because they matter just as much.
-- **The same sets over the months** (recommended): In an older study the same weight caused 94 instead of 108 beats after 12 weeks. The most useful trend, but rests on little evidence.
-
-Studies: lee2026-postset, scott2023, moreira2017, mccartney1993
-
-### Where may your heart rate from workouts be kept?
-
-**Open.** The website and the assistant only see what is on the server. The exact beats always stay in Apple Health. Heart rate is off until you switch it on.
-
-- **Figures per set and a thin curve** (recommended): Four values a minute, about 1 KB per workout. The curve then works on the web too.
-- **Only figures per set**: Peak per set and the average of the workout. The curve shows on the iPhone only.
-- **Everything stays on the iPhone**: The most private. Nothing about heart rate on the web or in the assistant.
-
 ### How much cardio should the goal "Build muscle" suggest?
 
 **Open.** The guideline is 150 minutes a week for everyone, and hard minutes count double. About half of it already goes with most of the difference in health studies. No study shows the best amount beside a muscle plan. Whole muscles grow the same with cardio, and you can change the number for every goal.
@@ -465,6 +440,32 @@ Not chosen: Import my history from Strong or Hevy.
 Note: Changed by the user on the same day: the Apple Watch app becomes phase 4. See health.md.
 
 Not chosen: In the first app version; No.
+
+### Who should record your strength workouts on the watch?
+
+- **Our watch app:** Start on the iPhone and the watch starts too. Sets, weights and live heart rate on your wrist, and a tap when the rest ends. Until it is ready, Apple's Workout app records and the sets are logged on the iPhone.
+
+Note: Requirement from the user: the workouts must show up in Apple Fitness. Our watch app saves each workout to Apple Health, so it appears in Fitness and fills the rings (4.2). Recording in both apps at once is not possible, see health.md.
+
+Not chosen: Apple's Workout app, as today.
+
+### What do you want to see about heart rate?
+
+- **The curve of one workout with your sets:** Shows at a glance where it went up.
+- **Exercises side by side:** Your usual peak per exercise, once there are 8 sets from 3 workouts. Shows repetitions and rest beside it, because they matter just as much.
+- **The same sets over the months:** In an older study the same weight caused 94 instead of 108 beats after 12 weeks. The most useful trend, but rests on little evidence.
+
+Note: The user asked for "a normal amount to track the workout a bit but not excessive". Read as the recommended set, nothing beyond it.
+
+Studies: lee2026-postset, scott2023, moreira2017, mccartney1993
+
+### Where may your heart rate from workouts be kept?
+
+- **Figures per set and a thin curve:** Four values a minute, about 1 KB per workout. The curve then works on the web too. The exact beats stay in Apple Health. Heart rate is off until you switch it on.
+
+Note: Taken from the same answer as the question above, as the recommended middle way.
+
+Not chosen: Only figures per set; Everything stays on the iPhone.
 
 ### What may the assistant do with training?
 
