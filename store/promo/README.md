@@ -42,7 +42,7 @@ gh run download <run id> -n ios-store-screenshots -D store/promo/screens-ios
 bun run store:screenshots
 ```
 
-The artifacts hold `<locale>/<name>.png`, so they unpack straight into `screens-ios/` and `screens-android/`. Both workflows also run on pull requests that touch their script, seed or workflow.
+The artifacts hold `<locale>/<name>.png`, so they unpack straight into `screens-ios/` and `screens-android/`. The Android workflow also runs on pull requests that touch its script, seed or workflow; the iOS one runs only when started by hand, because it takes 35 minutes on a macOS runner.
 
 The watch capture (`scripts/ios/store-screenshots-watch.sh`) builds the watch app for the largest Apple Watch simulator on the runner, installs it, and launches it once per screen with `-store_screenshots YES -app_locale <locale> -store_screenshot_screen <insights|meals|log|weight|sleep>`. A lone watch simulator has no phone to sync from, so `WatchScreenshotSeed.swift` (Debug builds only) hands the app invented state matching the phone seed. Each capture logs its pixel size, and a blank one is retried.
 

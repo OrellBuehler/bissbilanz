@@ -11,7 +11,7 @@ name: Store Screenshots (iOS)
 # language each, into `ios-review-<locale>` artifacts; `shots` limits them to
 # the named captures. The store job then also captures the watch's review
 # screens into `watch-review/` and the smallest watch into `watch-small/`;
-# pull requests and plain runs skip both to stay well inside the time limit.
+# plain runs skip both to stay well inside the time limit.
 on:
   workflow_dispatch:
     inputs:
@@ -23,17 +23,6 @@ on:
         description: Review only these shots (space-separated names, e.g. "widgets-small widgets-lock"); empty for all
         type: string
         default: ''
-  # Also when the capture itself changes, so a broken script or seed shows up
-  # on the pull request instead of on the next manual run.
-  pull_request:
-    paths:
-      - .github/workflows/store-screenshots-ios.yml
-      - scripts/ios/store-screenshots.sh
-      - scripts/ios/store-screenshots-watch.sh
-      - scripts/ios/simctl-limits.sh
-      - mobile/iosApp/Bissbilanz/Utilities/StoreScreenshotSeed.swift
-      - mobile/iosApp/Bissbilanz/Utilities/WidgetGallery.swift
-      - mobile/iosApp/BissbilanzWatch/WatchScreenshotSeed.swift
 
 concurrency:
   group: store-screenshots-ios-${{ github.ref }}
@@ -173,7 +162,7 @@ jobs:
       # breakdown, the complication faces), in their own folder so they never
       # end up among the store raws. Review runs only.
       - name: Capture watch review screenshots
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.review }}
+        if: ${{ inputs.review }}
         timeout-minutes: 15
         working-directory: ${{ github.workspace }}
         run: REVIEW=1 scripts/ios/store-screenshots-watch.sh "$WATCH_ID" "$RUNNER_TEMP/store-screenshots/watch-review"
@@ -181,7 +170,7 @@ jobs:
       # The same screens on the smallest watch the runner offers, so German
       # labels are checked where they are tightest. Review runs only, best effort.
       - name: Capture the smallest watch
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.review }}
+        if: ${{ inputs.review }}
         timeout-minutes: 20
         continue-on-error: true
         working-directory: ${{ github.workspace }}
@@ -228,7 +217,7 @@ jobs:
   review:
     # The design-review screens: only on a manual run with review=true, one
     # job per language so each stays well inside its time limit.
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.review }}
+    if: ${{ inputs.review }}
     runs-on: xcode-27
     timeout-minutes: 75
     strategy:
