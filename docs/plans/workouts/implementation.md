@@ -6,7 +6,7 @@ Checked against the code on 2026-12-23. (A) marks an assumption or own choice. B
 
 ### Tables
 
-Five tables are right, but all have the same shape: owner, client id, a few search columns, one document, one clock. So write one helper for schema, service and routes, and create all five in **one** migration (next is `0087`). Every migration adds about 8,000 generated snapshot lines.
+Five tables are right, but all have the same shape: owner, client id, a few search columns, one document, one clock. So write one helper for schema, service and routes, and create all five in **one** migration (next is `0089`, after the credit default of phase 0). Every migration adds about 8,000 generated snapshot lines.
 
 Common columns: `user_id` (FK, cascade), `id uuid` (made by the client), `doc jsonb`, `created_at`, `updated_at` (the last-write-wins clock). Primary key **(`user_id`, `id`)**, not `id` alone as in `fasting_sessions`: a client id can never collide with another account, and first sign-in uploads rows without new ids.
 
@@ -252,7 +252,9 @@ iOS already runs Kotlin rules through the linked `shared.framework` (`LocalInsig
 
 **Hiding unfinished work.** `trainingEnabled` is off, and the Settings switch lands last in phase 1. Later phases: a constant `TRAINING_PHASE` per platform hides the new rows; the last PR of a phase raises it on all three. A release deploys the server and submits both apps in one run, so release only complete phases. The server is always ahead of the apps, since stores wait for a manual step. Old apps ignore new fields and routes.
 
-### Phase 0: fix today's app (6 PRs)
+### Phase 0: fix today's app (1 PR)
+
+The owner wants the repairs released before the module, so the six parts below ship in one pull request, one or more commits each.
 
 | PR                                         | Scope and main files                                                                                                                                                                                                                             | Done when                                                                                                                                                                                                                                                                                                                                                                                                        | Size                      |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
@@ -344,7 +346,7 @@ All parallel after 5.1's fixtures. This phase comes before the muscle overview o
 
 Data and web, Android, iOS. Mostly templates. Off by default. Wear OS follows as a separate plan.
 
-**Total: 55 PRs, 52 up to phase 9.** For scale: fasting, one table, took about ten PRs including repairs.
+**Total: 50 PRs, 47 up to phase 9.** For scale: fasting, one table, took about ten PRs including repairs.
 
 ## 6. Chat token budget
 
@@ -366,7 +368,7 @@ Tools: `find_exercises`, `get_training_status`, `list_workouts`, `list_training_
 
 | Risk                                                             | Mitigation                                                                              |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Size: 55 PRs on three platforms and the watch                    | every phase can be the last; phases 1 to 3 already replace a gym log                    |
+| Size: 50 PRs on three platforms and the watch                    | every phase can be the last; phases 1 to 3 already replace a gym log                    |
 | Lost sets                                                        | draft saved on every tap, whole-document upsert, new key on replace, 404 parked         |
 | Two devices edit one workout                                     | running workout is read only elsewhere; the later save wins as a whole                  |
 | Calories counted twice                                           | one fixture, stored link, own workouts skipped in the same PR as the write              |

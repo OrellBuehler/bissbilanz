@@ -1,6 +1,6 @@
 # Workout module: plan
 
-Status: 2026-12-23. The research is done and 44 of 56 questions are answered. Apple Health, the Apple Watch, heart rate and cardio were added at the owner's request. No code yet. Building starts once the owner approves this plan.
+Status: 2026-12-23. The research is done and 44 of 56 questions are answered. Apple Health, the Apple Watch, heart rate and cardio were added at the owner's request. The owner approved the plan on 2026-12-23. Phase 0 ships first, in one pull request of its own, so it can be released before the module.
 
 Goal: strength and cardio workouts, custom plans, targeted muscles, stretching, recovery times, little trained muscles, tendon training, sync with Apple Health and the Apple Watch, and insights that connect training with the food log. Every rule names its studies.
 
@@ -9,7 +9,7 @@ Goal: strength and cardio workouts, custom plans, targeted muscles, stretching, 
 | File                                                     | What it holds                                                               |
 | -------------------------------------------------------- | --------------------------------------------------------------------------- |
 | [decisions.md](decisions.md)                             | What the owner chose, and the questions still open                          |
-| [implementation.md](implementation.md)                   | Data model, sync, shared rules, eleven phases with 55 pull requests         |
+| [implementation.md](implementation.md)                   | Data model, sync, shared rules, eleven phases with 50 pull requests         |
 | [goals.md](goals.md)                                     | Goals that change over time, targets per goal, rating effort                |
 | [logging.md](logging.md)                                 | Logging one set at a time, Live Activity, Live Update, rest timer           |
 | [health.md](health.md)                                   | Apple Health, Health Connect, the Apple Watch app, heart rate per exercise  |
@@ -30,7 +30,7 @@ Every phase ships on web, iOS and Android together, with the server first. Each 
 
 | Phase                   | What the user gets                                                                                                                       | Pull requests |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| 0 Repairs               | Workout credit 50% for new users, 28-day maintenance with a range, protein by day, caffeine by dose, honest privacy text                 | 6             |
+| 0 Repairs               | Workout credit 50% for new users, 28-day maintenance with a range, protein by day, caffeine by dose, honest privacy text                 | 1             |
 | 1 Log a workout         | Training tab, about 200 exercises in English and German, own exercises, one set at a time, rest timer, history, cardio by hand           | 11            |
 | 2 Health and heart rate | Workouts from and to Apple Health and Health Connect, heart rate per set and exercise, cardio minutes of the week, calories counted once | 6             |
 | 3 Goals and plans       | Goal periods with strength days and cardio minutes, "Get fitter", plan editor with live checks, intervals, templates, "next up" on Today | 4             |
@@ -88,7 +88,7 @@ From phase 2 on, heart rate per exercise works with Apple's Workout app on the w
 
 ## Main risks
 
-- **Size:** 55 pull requests on three platforms and the watch. Phases 1 to 5 replace a gym log and its watch app.
+- **Size:** 50 pull requests on three platforms and the watch. Phases 1 to 5 replace a gym log and its watch app.
 - **Lost sets:** an old server answers a new route with 404, and all three clients would drop the upload. Training therefore starts only when the server knows it.
 - **Rest sound on Android:** a phone lying still can sleep after about a minute. Must be measured on real phones.
 - **Medical device:** the review is careful reading, not legal advice. Someone confirms it before phase 7.
