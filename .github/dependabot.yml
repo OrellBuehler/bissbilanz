@@ -14,6 +14,12 @@ updates:
       - dependency-name: 'typescript'
         update-types:
           - 'version-update:semver-major'
+      # Only here to keep the copy behind @modelcontextprotocol/sdk patched. The SDK
+      # requires hono 4, so a major bump leaves it on a nested copy that no update
+      # reaches; drop this ignore once the SDK accepts hono 5.
+      - dependency-name: 'hono'
+        update-types:
+          - 'version-update:semver-major'
     groups:
       # testcontainers core and its modules share types — bumping one
       # without the other breaks svelte-check (duplicate nested copies)
