@@ -12,7 +12,7 @@ describe('allowedImageUrl', () => {
 	});
 
 	test('drops hosts the CSP img-src does not allow', () => {
-		// What the Migros crawler adapter writes into a dataset.
+		// What a Migros dataset carries.
 		expect(allowedImageUrl('https://image.migros.ch/100001.jpg')).toBeNull();
 		expect(allowedImageUrl('https://evil.example/images.openfoodfacts.org/x.jpg')).toBeNull();
 		expect(allowedImageUrl('https://images.openfoodfacts.org.evil.example/x.jpg')).toBeNull();

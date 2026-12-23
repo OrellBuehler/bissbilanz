@@ -1,8 +1,8 @@
 /**
  * Image hosts a catalog row may point a client at.
  *
- * A dataset carries whatever absolute URL its crawler found — the Migros
- * adapter emits `https://image.migros.ch/...` — but the page's CSP `img-src`
+ * A dataset carries whatever absolute URL its source had — a Migros one has
+ * `https://image.migros.ch/...` — but the page's CSP `img-src`
  * (csp.config.ts) only allows the Open Food Facts hosts. An image from
  * anywhere else renders as a broken tile plus a console violation, so it is
  * dropped server-side instead of widening the CSP to every crawled host.

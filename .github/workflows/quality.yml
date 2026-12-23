@@ -82,11 +82,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Crawler tests
-        if: ${{ hashFiles('crawler/package.json') != '' }}
-        working-directory: crawler
-        run: bun install && bun test
-
   lint:
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest

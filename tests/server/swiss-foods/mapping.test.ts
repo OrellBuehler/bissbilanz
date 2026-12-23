@@ -92,7 +92,7 @@ test('the recorded English milk maps with its English name', () => {
 	expect(milk.nutrients.calcium).toBeGreaterThan(0);
 });
 
-describe('the mapping is the one the crawler uses (shared fixture)', () => {
+describe('the mapping matches the published table (fixture)', () => {
 	const codes = (entries: Record<string, { code: string }>) =>
 		Object.fromEntries(Object.entries(entries).map(([key, entry]) => [key, entry.code]));
 
