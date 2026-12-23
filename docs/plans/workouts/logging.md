@@ -27,30 +27,31 @@ Ledger blocks from `src/lib/components/ledger/` and their app twins. Phone first
 | Done      | One solid button, always at the bottom                                                       | `BottomActionBar placement="page"` |
 | Below     | Sets of this exercise (tap to edit), then "Next: Row, 4 sets"                                | `LedgerRow`, `ExpandedRow`         |
 
-| Situation               | What happens                                                                                               |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Done                    | Set saved with its time, rest starts, next set appears prefilled, haptic tick                              |
-| Last set of an exercise | The same, and "Reps left" opens. No default value, never blocks. Unanswered ones are listed in the summary |
-| Last set of the workout | No rest. Summary with "Finish" and "Add exercise"                                                          |
-| Skip                    | Set or whole exercise marked skipped, counts nowhere, no rest                                              |
-| Order                   | Drag in the exercise list, or tap an exercise to do it now                                                 |
-| Add a set               | Copies the last set of the exercise                                                                        |
-| Edit an earlier set     | Row opens in place. Running rest and current set do not move                                               |
-| Undo                    | Row menu "Not done". Ends the rest that set started                                                        |
-| Superset                | A1, B1, A2, B2. No rest inside a round, the longer rest after it                                           |
-| Warm-up                 | Own label, not counted, no effort question, rest at most 60 s (own choice)                                 |
-| Timed hold              | "Start" replaces Done. Counts down, completes itself at zero, "Stop" keeps the seconds reached             |
-| Bodyweight              | Reps only. Extra weight or assistance is an optional signed kg field                                       |
-| One-sided               | One set covers both sides, reps are "per side". Holds run left, then right, each with its own start        |
-| No weight known         | Weight empty; Done opens the number field. On the lock screen: "Open app"                                  |
+| Situation               | What happens                                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Done                    | Set saved with its time, rest starts, next set appears prefilled, haptic tick                                                      |
+| Last set of an exercise | The same, and "Reps left" opens. No default value, never blocks. Unanswered ones are listed in the summary                         |
+| Last set of the workout | No rest. Summary with "Finish" and "Add exercise"                                                                                  |
+| Skip                    | Set or whole exercise marked skipped, counts nowhere, no rest                                                                      |
+| Order                   | Drag in the exercise list, or tap an exercise to do it now                                                                         |
+| Add a set               | Copies the last set of the exercise                                                                                                |
+| Edit an earlier set     | Row opens in place. Running rest and current set do not move                                                                       |
+| Undo                    | Row menu "Not done". Ends the rest that set started                                                                                |
+| Superset                | A1, B1, A2, B2. No rest inside a round, the longer rest after it                                                                   |
+| Warm-up                 | Own label, not counted, no effort question, rest at most 60 s (own choice)                                                         |
+| Timed hold              | "Start" replaces Done. Counts down, completes itself at zero, "Stop" keeps the seconds reached                                     |
+| Bodyweight              | Reps only. Extra weight or assistance is an optional signed kg field                                                               |
+| Cardio inside a workout | One line with minutes and, if wanted, distance; "Start" counts up. Intervals are timed sets with a rest between them (`cardio.md`) |
+| One-sided               | One set covers both sides, reps are "per side". Holds run left, then right, each with its own start                                |
+| No weight known         | Weight empty; Done opens the number field. On the lock screen: "Open app"                                                          |
 
 Weight steps: 2.5 kg barbell, 2 kg dumbbell (own choice), changeable per exercise. No plate calculator.
 
 ## Shared logic
 
-`tests/fixtures/shared/workout-session.json`, implemented in `src/lib/training/workout-session.ts`, `mobile/shared/.../training/WorkoutSession.kt` and `mobile/iosApp/PhoneShared/Utilities/WorkoutSession.swift`. The Swift port is needed: `PhoneShared` also builds in the widget extension, which does not link the Kotlin framework (`project.yml`).
+`tests/fixtures/shared/workout-session.json`, implemented in `src/lib/training/workout-session.ts`, `mobile/shared/.../training/WorkoutSession.kt` and `mobile/iosApp/Shared/WorkoutSession.swift`. The Swift port is needed: the widget extension and the watch app do not link the Kotlin framework (`project.yml`).
 
-**State:** `id`, `rev` (+1 per accepted event), `startedAt`, `endedAt`, `pickedItemId`, `rest {setId, startedAt, endsAt}`, `hold {setId, side, startedAt, endsAt}`, `effortAskedFor`, `items[] {id, exerciseId, group, mode, perSide, restSec, sets[]}`, `sets[] {id, kind, target, actual, effort, status, doneAt}`.
+**State:** `id`, `rev` (+1 per accepted event), `startedAt`, `endedAt`, `pickedItemId`, `rest {setId, startedAt, endsAt}`, `hold {setId, side, startedAt, endsAt}`, `effortAskedFor`, `items[] {id, exerciseId, group, mode, perSide, restSec, sets[]}`, `sets[] {id, kind, target, actual, effort, status, startedAt, doneAt}`. `startedAt` is only known for timed holds, else empty.
 
 **Phase is derived, never stored:**
 
@@ -110,6 +111,7 @@ Weight steps: 2.5 kg barbell, 2 kg dumbbell (own choice), changeable per exercis
 - **One per device.** "Start" with a draft present offers "Continue" or "Finish that one".
 - **Upload:** at finish, and when the app leaves the screen, at most every 5 minutes, with `endedAt` null. Every total, insight, calorie and health export ignores rows without `endedAt`.
 - **Queue rule that differs from today:** a newer copy replaces the queued one with a _new_ idempotency key and edit time. The queues keep the key when they rewrite a row (`SyncQueue.kt`, `SyncManager.swift`). With a changed document the server would replay the old answer and drop the newer sets (`src/lib/server/sync/idempotency.ts`). A row already in flight stays; the new copy queues behind it.
+- **Apple Watch:** while it records, it owns the workout and the phone sends its taps to it (`health.md`). The rule below is for all other devices.
 - **Second device:** "Workout running on another device, 6 sets, 18:42", read only. After 2 hours without news it opens like any past workout. No takeover, because the later save wins as a whole and two editors would lose sets.
 
 ## iOS Live Activity

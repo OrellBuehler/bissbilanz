@@ -12,6 +12,51 @@ Answers from 2026-12-23. Study ids refer to `data/evidence.json`.
 - **Logging first**: You can log workouts sooner. The repairs follow later.
 - **Only the repairs for now**: Training waits until you say so.
 
+### Who should record your strength workouts on the watch?
+
+**Open.** Apple Watch runs only one recorded workout at a time. If a second app starts one, the first one ends. So either our watch app records, or Apple's Workout app does. Both fill your rings and Fitness, and both give you heart rate per exercise.
+
+- **Our watch app** (recommended): Start on the iPhone and the watch starts too. Sets, weights and live heart rate on your wrist, and a tap when the rest ends. Until it is ready, you use Apple's app as below.
+- **Apple's Workout app, as today**: You log sets on the iPhone. Heart rate is matched by time some minutes after the workout. No sets on the wrist. Saves four pull requests.
+
+### What do you want to see about heart rate?
+
+**Open.** The app can show which heart rate goes with which exercise, but not that the exercise alone causes it. Ten more repetitions or a shorter rest change it as much. Right after a set a watch is also about 10 beats off, so we show usual values from several sets.
+
+- **The curve of one workout with your sets** (recommended): Shows at a glance where it went up.
+- **Exercises side by side** (recommended): Your usual peak per exercise, once there are 8 sets from 3 workouts. Shows repetitions and rest beside it, because they matter just as much.
+- **The same sets over the months** (recommended): In an older study the same weight caused 94 instead of 108 beats after 12 weeks. The most useful trend, but rests on little evidence.
+
+Studies: lee2026-postset, scott2023, moreira2017, mccartney1993
+
+### Where may your heart rate from workouts be kept?
+
+**Open.** The website and the assistant only see what is on the server. The exact beats always stay in Apple Health. Heart rate is off until you switch it on.
+
+- **Figures per set and a thin curve** (recommended): Four values a minute, about 1 KB per workout. The curve then works on the web too.
+- **Only figures per set**: Peak per set and the average of the workout. The curve shows on the iPhone only.
+- **Everything stays on the iPhone**: The most private. Nothing about heart rate on the web or in the assistant.
+
+### How much cardio should the goal "Build muscle" suggest?
+
+**Open.** The guideline is 150 minutes a week for everyone, and hard minutes count double. About half of it already goes with most of the difference in health studies. No study shows the best amount beside a muscle plan. Whole muscles grow the same with cardio, and you can change the number for every goal.
+
+- **90 minutes** (recommended): Our own choice. Leaves room for leg training next to three or four strength days.
+- **150 minutes, like every other goal**: The official number. Many lifters will miss it most weeks.
+- **No target, only the minutes**: The quietest. Cardio is then easy to forget.
+
+Studies: who2020, garcia2023, monserda2023
+
+### What do you want to see about your cardio?
+
+**Open.** The weekly minutes are always shown. These come on top. The best sign of progress is a lower heart rate at the same pace. The fitness value of the watch is popular, but was about 6 points too low on average.
+
+- **Heart rate at your usual pace** (recommended): Compares your last 4 steady runs or rides with 4 older ones.
+- **Easy, moderate and hard minutes** (recommended): One bar for the last four weeks.
+- **The VO2max of the watch, with its error**: One line in the details, without a grade or fitness age.
+
+Studies: shushan2023, vesterinen2014, rosenblat2025, lambe2026-vo2max
+
 ### Should workout calories also raise your protein and fibre goals?
 
 **Open.** Today every goal grows with the workout. No study supports more protein or fibre because of one session. Sessions burn mostly carbs and fat.
@@ -47,22 +92,23 @@ Studies: melanson2005, henselmans2022
 
 ### Who checks the medical side before tendons and the pain note ship?
 
-**Open.** Our review is careful reading, not legal advice. No official text judges a training app with a pain note. This matters only for phase 6.
+**Open.** Our review is careful reading, not legal advice. No official text judges a training app with a pain note. This matters only for phase 7.
 
 - **You ask Swissmedic by mail** (recommended): We prepare the feature table and the wording. You send it.
 - **A lawyer**: More certain, and costs money.
 - **Leave the pain note out**: Only tendon training and the general help page ship. The lowest risk.
 
-### Which activities besides lifting should count?
+### Which activities do you do besides lifting?
 
-**Open.** Still open from the first round. It decides the order of the exercise list and which extra blocks come first. Name your sports in the note.
+**Open.** Every activity can be logged or imported. Your answer decides which ones stand first in the list and which extra blocks come first. Name your sports in the note.
 
-- **Running or hiking**: Calf, Achilles and shin load.
-- **Cycling or swimming**: Endurance load with little tendon impact.
-- **Climbing or bouldering**: Finger flexors and elbows need their own plan.
+- **Running or hiking**: Distance, pace and heart rate. Loads calves and Achilles tendons.
+- **Cycling, indoor bike or rowing**: Endurance that is easy to combine with leg days.
+- **Swimming**: Time and distance. Loads shoulders.
+- **Climbing or bouldering**: Finger flexors and elbows.
 - **Kitesurfing or other board sports**: Grip, elbows, trunk, knees and ankles.
-- **Team or racket sports**: Sprint and change of direction: hamstrings, groin, elbow.
-- **Only lifting for now**: Cardio stays a calorie number imported from Apple Health or Health Connect.
+- **Team or racket sports**: Sprints and turns: hamstrings, groin, elbow.
+- **None right now**: Cardio stays available, with walking and running first.
 
 ## What it is for
 
@@ -408,11 +454,15 @@ Studies: milkman2021, mazeas2022, ingalls2026
 - **Write workouts to Apple Health and Health Connect:** Duration, type and effort, plus full sets on Android.
 - **Match workouts from the watch:** Links the imported workout to your logged session, so calories count once.
 
+Note: Extended by the user: all workouts are tracked with the Apple Watch, so import, export and heart rate come in phase 2. See health.md.
+
 Not chosen: Import my history from Strong or Hevy.
 
 ### Do you want to log sets on the watch?
 
 - **Later, once the phone works well:** Phone first, then the watch with one set at a time and the rest timer.
+
+Note: Changed by the user on the same day: the Apple Watch app becomes phase 4. See health.md.
 
 Not chosen: In the first app version; No.
 
