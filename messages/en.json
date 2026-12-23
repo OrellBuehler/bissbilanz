@@ -288,6 +288,7 @@
 	"add_food_off_section": "From Open Food Facts",
 	"add_food_off_badge": "OFF",
 	"add_food_off_add_failed": "Could not add this product from Open Food Facts.",
+	"add_food_off_unavailable": "Open Food Facts can't be reached right now.",
 	"add_food_swiss_section": "Swiss Food Composition Database",
 	"add_food_swiss_searching": "Searching the Swiss Food Composition Database…",
 	"add_food_swiss_source": "Values per 100 g from the {source}:",

@@ -39,6 +39,12 @@
 	import { DEFAULT_VISIBLE_NUTRIENTS, pickNutrients } from '$lib/nutrients';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { foodService, type SwissFoodProduct } from '$lib/services/food-service.svelte';
+	import {
+		NO_OFF_ANSWER,
+		OFF_SEARCH_PAUSE_MS,
+		askOff,
+		offSearchTerm
+	} from '$lib/services/off-search';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { consumeQuickAction, requestQuickAction } from '$lib/stores/command-palette.svelte';
 	import HintCard from '$lib/components/help/HintCard.svelte';
@@ -58,7 +64,7 @@
 	let offLoading = $state(false);
 	let offNotFound = $state(false);
 	let activeBarcode = $state('');
-	let offResults = $state<components['schemas']['OpenFoodFactsProduct'][]>([]);
+	let offAnswer = $state.raw(NO_OFF_ANSWER);
 	let offSearchLoading = $state(false);
 	let swissResults = $state<SwissFoodProduct[]>([]);
 	let swissSearchLoading = $state(false);
@@ -196,36 +202,33 @@
 		showForm = true;
 	};
 
-	// Online Open Food Facts fallback when the personal DB has few matches.
+	const sparse = $derived(foods.length < OFF_FALLBACK_THRESHOLD);
+
+	// Online Open Food Facts fallback when the personal DB has few matches, once
+	// typing has rested; until then the group counts as searching.
+	let restedQuery = $state('');
 	$effect(() => {
-		const q = debouncedQuery.trim();
-		const localCount = foods.length;
-		if (!browser || q.length < 2 || localCount >= OFF_FALLBACK_THRESHOLD) {
-			offResults = [];
-			offSearchLoading = false;
-			return;
-		}
+		const q = query;
+		const timer = setTimeout(() => (restedQuery = q), OFF_SEARCH_PAUSE_MS);
+		return () => clearTimeout(timer);
+	});
+	$effect(() => {
+		const term = browser && sparse ? offSearchTerm(debouncedQuery, navigator.onLine) : null;
+		offSearchLoading = term !== null;
+		if (term === null) offAnswer = NO_OFF_ANSWER;
+		if (term === null || restedQuery !== query || debouncedQuery !== query) return;
 		let cancelled = false;
-		offSearchLoading = true;
-		foodService
-			.searchOff(q)
-			.then(({ data }) => {
-				if (!cancelled) offResults = data?.results ?? [];
-			})
-			.catch((e) => {
-				if (navigator.onLine) Sentry.captureException(e, { extra: { context: 'foods.offSearch' } });
-				if (!cancelled) offResults = [];
-			})
-			.finally(() => {
-				if (!cancelled) offSearchLoading = false;
-			});
+		void askOff(term, 'foods.offSearch').then((answer) => {
+			if (cancelled) return;
+			offAnswer = answer;
+			offSearchLoading = false;
+		});
 		return () => {
 			cancelled = true;
 		};
 	});
 
 	// The Swiss Food Composition Database comes before Open Food Facts, for the same gap.
-	const sparse = $derived(foods.length < OFF_FALLBACK_THRESHOLD);
 	$effect(() => {
 		const q = debouncedQuery.trim();
 		if (!browser || q.length < 2 || !sparse) {
@@ -258,9 +261,10 @@
 		const own = new Set(foods.map((food) => food.name.toLowerCase()));
 		return swissResults.filter((product) => !own.has(product.name.toLowerCase()));
 	});
-	const externalShown = $derived(
-		swissSearchLoading || swissOffered.length > 0 || offSearchLoading || offResults.length > 0
+	const offShown = $derived(
+		offSearchLoading || offAnswer.unavailable || offAnswer.results.length > 0
 	);
+	const externalShown = $derived(swissSearchLoading || swissOffered.length > 0 || offShown);
 
 	$effect(() => {
 		if (browser) {
@@ -689,13 +693,9 @@
 					/>
 				</div>
 			{/if}
-			{#if debouncedQuery && (offSearchLoading || offResults.length > 0)}
+			{#if debouncedQuery && offShown}
 				<div class="mt-[22px]">
-					<OffSearchResults
-						loading={offSearchLoading}
-						results={offResults}
-						onPick={prefillFromOff}
-					/>
+					<OffSearchResults loading={offSearchLoading} answer={offAnswer} onPick={prefillFromOff} />
 				</div>
 			{/if}
 		</div>
