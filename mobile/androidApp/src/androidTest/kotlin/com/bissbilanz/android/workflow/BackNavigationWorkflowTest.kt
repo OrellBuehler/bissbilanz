@@ -1,6 +1,8 @@
 package com.bissbilanz.android.workflow
 
 import android.Manifest
+import android.view.WindowManager
+import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -10,6 +12,7 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import com.bissbilanz.android.R
+import com.bissbilanz.android.awaitCondition
 import com.bissbilanz.android.waitForNode
 import org.junit.Rule
 import org.junit.Test
@@ -130,7 +133,25 @@ class BackNavigationWorkflowTest : WorkflowTest() {
 
     /** Back as the system sends it, not the back arrow. The keyboard goes first: it would take the press itself. */
     private fun systemBack() {
+        awaitTopWindowFocus()
         Espresso.closeSoftKeyboard()
         Espresso.pressBack()
+    }
+
+    /**
+     * A dialog's content is there before its window has the focus. Espresso then picks the
+     * activity's window, which never gets the focus back, and fails after 10 seconds.
+     */
+    private fun awaitTopWindowFocus() {
+        compose.awaitCondition("the top window to have the focus") {
+            compose.runOnUiThread {
+                WindowInspector
+                    .getGlobalWindowViews()
+                    .lastOrNull { view ->
+                        val params = view.layoutParams as? WindowManager.LayoutParams
+                        params != null && params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0
+                    }?.hasWindowFocus() == true
+            }
+        }
     }
 }
