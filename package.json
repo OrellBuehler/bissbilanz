@@ -134,7 +134,7 @@
 		"drizzle-orm": "^0.45.4",
 		"express-rate-limit": "^8.7.6",
 		"fflate": "^0.8.4",
-		"hono": "^4.13.12",
+		"hono": "^4.13.28",
 		"jose": "^6.2.12",
 		"openapi-fetch": "^0.17.0",
 		"path-to-regexp": "^8.4.2",
