@@ -132,10 +132,270 @@ jobs:
           path: mobile/shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework
           retention-days: 1
 
-  # Slower checks that need the compile signal first: Kotlin/Native tests, the device
-  # SDK build, the snapshot tests, the unit test suite, the App Intents UI tests and
-  # the workflow UI tests.
+  # The unit tests and the workflow UI tests, on iOS 26.5: a booted simulator
+  # overloads the xcode-27 image 20261216.0451 (its Xcode 27.3 RC replaced the
+  # CoreSimulator every Xcode there shares) until the test step hangs, see
+  # https://github.com/actions/runner-images/issues/15553. Move them back into
+  # ios-27-tests once a fixed image is out. Not covered here: code behind
+  # `#if compiler(>=6.4)` and iOS 27 behaviour.
   ios-tests:
+    needs: [changes, ios-build]
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.changes.outputs.relevant == 'true'
+    runs-on: macos-26
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: '26.6'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Gradle and Kotlin/Native dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.gradle/build-cache
+            ~/.konan
+          key: gradle-ios-${{ runner.os }}-${{ hashFiles('mobile/**/*.gradle*', 'mobile/**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-ios-${{ runner.os }}-
+
+      - name: Cache Homebrew packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/Library/Caches/Homebrew
+            /opt/homebrew/Cellar/xcodegen
+          key: brew-xcodegen-macos26-${{ runner.os }}
+
+      - name: Install XcodeGen
+        run: |
+          # The macOS runner ships unused aws/tap and azure/bicep taps that
+          # trigger untrusted-tap warnings as Homebrew moves to require tap
+          # trust. We only need xcodegen from the core tap, so drop them.
+          for tap in aws/tap azure/bicep; do
+            brew untap "$tap" 2>/dev/null || true
+          done
+          brew install --formula xcodegen
+          # A cache-restored Cellar makes `brew install` skip linking, leaving
+          # xcodegen off PATH (see mobile-ios.yml).
+          brew link --overwrite xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+
+      - name: Build shared iOS framework
+        run: ./gradlew shared:linkDebugFrameworkIosSimulatorArm64
+
+      - name: Stage shared framework for Xcode
+        run: |
+          SDK_NAME=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          DEST="shared/build/xcode-frameworks/Debug/iphonesimulator${SDK_NAME}"
+          mkdir -p "$DEST"
+          cp -R shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework "$DEST/"
+
+      # The two targets left out need iOS 27.
+      - name: Generate Xcode project
+        working-directory: mobile/iosApp
+        run: |
+          python3 - <<'PY'
+          import re
+          s = open('project.yml').read()
+          for t in ('BissbilanzSnapshotTests', 'BissbilanzIntentsUITests'):
+              s, n = re.subn(r'(?m)^  ' + t + r':\n(?:(?:    .*)?\n)+', '', s)
+              assert n == 1, t
+          open('project.yml', 'w').write(s)
+          PY
+          xcodegen generate
+
+      # CODEQL leaves out the one Siri call Xcode 26 cannot compile (SiriIOS27.swift).
+      - name: Build iOS tests
+        id: build-tests
+        working-directory: mobile/iosApp
+        run: |
+          DEVICE_ID=$(xcrun simctl list devices available --json | jq -r '.devices["com.apple.CoreSimulator.SimRuntime.iOS-26-5"] // [] | map(select(.name == "iPhone 17")) | first | .udid // empty')
+          if [ -z "$DEVICE_ID" ]; then
+            echo "::error::No iPhone 17 simulator with iOS 26.5 on this image. Available:"
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcodebuild build-for-testing \
+            -project Bissbilanz.xcodeproj \
+            -scheme Bissbilanz \
+            -destination "id=$DEVICE_ID" \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) DEBUG CODEQL" \
+            ARCHS=arm64
+
+      # Blocking. It was reporting-only until the "Restarting after unexpected
+      # exit" host crashes were root-caused (issue #501) from the xcresult
+      # bundle uploaded below: every one of them was the debounced
+      # WidgetSnapshotWriter task fetching through a finished test's
+      # deallocated in-memory container, which is why the victim test drifted.
+      #
+      # Serial: every test is @MainActor and StubURLProtocol keys its stubs
+      # and recorded requests in process-wide statics.
+      #
+      # -only-testing:BissbilanzTests excludes BissbilanzSnapshotTests (above),
+      # BissbilanzIntentsUITests and BissbilanzUITests (both below): "Build iOS
+      # tests" above already built them via the scheme's Test action, but a UI
+      # test relaunches the whole app per test method, and this step's 3x
+      # retry-on-failure would triple that cost for a much newer, less-proven
+      # test surface.
+      #
+      # Each test step (snapshots, unit, App Intents, workflow UI) runs
+      # whenever the build succeeded, whatever the steps before it did, so one
+      # failing suite never hides another's result; any failed step still
+      # fails the job. The result bundles upload whatever the other steps did
+      # (the snapshot one whenever its step failed).
+      # The on-device Foundation Models tests (meal-estimator eval, food
+      # labeller) fail on the runner with ModelManagerError 1019 even though
+      # availability reports `.available`; TEST_RUNNER_ forwards the variable
+      # into the test process so those tests skip. Run them locally instead.
+      - name: Run iOS unit tests
+        id: unit-tests
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
+        timeout-minutes: 40
+        working-directory: mobile/iosApp
+        env:
+          TEST_RUNNER_SKIP_ON_DEVICE_MODEL_TESTS: '1'
+        run: |
+          xcodebuild test-without-building \
+            -project Bissbilanz.xcodeproj \
+            -scheme Bissbilanz \
+            -destination "id=$DEVICE_ID" \
+            -configuration Debug \
+            -parallel-testing-enabled NO \
+            -retry-tests-on-failure \
+            -test-iterations 3 \
+            -only-testing:BissbilanzTests \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64
+
+      # A host crash leaves nothing in stdout — the signal, thread and
+      # backtrace only exist in the result bundle, which is how #501 was
+      # traced. Keep uploading it so the next one is diagnosable too.
+      - name: Upload iOS test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-test-results
+          path: mobile/iosApp/TestResults.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # The workflow UI tests (BissbilanzUITests): whole flows tapped through the
+      # app in Local mode on an in-memory store, so no server is needed. On the
+      # products and simulator above, and only when the iOS app itself changed:
+      # each test relaunches the app and the suite takes minutes. Serial and
+      # without retries, so a flaky flow shows up red instead of being hidden by
+      # a second attempt. CreateFoodWorkflowTests and LocalModeFirstLaunchTests
+      # leave this step for the non-gating one below while they hang on the
+      # simulator ("Non-gating workflow UI tests" in mobile/iosApp/CLAUDE.md).
+      - name: Run iOS workflow UI tests
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.ios == 'true' }}
+        timeout-minutes: 45
+        working-directory: mobile/iosApp
+        run: |
+          # Typing into a word field once left the app animating for good, so every later action
+          # waited a minute for the animations to end and the job ran out of time. The keyboard
+          # runs without predictions, corrections and slide-to-type, and a test that still hangs
+          # fails on its own time allowance instead of taking the others with it.
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          for key in KeyboardPrediction KeyboardAutocorrection KeyboardCheckSpelling; do
+            xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.Preferences "$key" -bool NO
+          done
+          xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.keyboard.ContinuousPath EnabledForSimulator -bool NO
+          xcodebuild test-without-building \
+            -project Bissbilanz.xcodeproj \
+            -scheme Bissbilanz \
+            -destination "id=$DEVICE_ID" \
+            -configuration Debug \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 480 \
+            -maximum-test-execution-time-allowance 480 \
+            -only-testing:BissbilanzUITests \
+            -skip-testing:BissbilanzUITests/CreateFoodWorkflowTests \
+            -skip-testing:BissbilanzUITests/LocalModeFirstLaunchTests \
+            -resultBundlePath UITestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64
+
+      - name: Upload iOS workflow UI test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-ui-test-results
+          path: mobile/iosApp/UITestResults.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # The two workflow UI tests taken out of the gate: run whenever the gating
+      # ones could run, whatever they did, but never fail the job. Last, so a
+      # hang that the step timeout kills cannot leave the simulator broken for
+      # another step. The job summary says how they did.
+      - name: Run non-gating iOS workflow UI tests
+        id: ui-tests-nongating
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.ios == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 20
+        working-directory: mobile/iosApp
+        run: |
+          xcodebuild test-without-building \
+            -project Bissbilanz.xcodeproj \
+            -scheme Bissbilanz \
+            -destination "id=$DEVICE_ID" \
+            -configuration Debug \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 480 \
+            -maximum-test-execution-time-allowance 480 \
+            -only-testing:BissbilanzUITests/CreateFoodWorkflowTests \
+            -only-testing:BissbilanzUITests/LocalModeFirstLaunchTests \
+            -resultBundlePath UITestResultsNonGating.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64
+
+      - name: Upload non-gating iOS workflow UI test results
+        if: ${{ always() && steps.ui-tests-nongating.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-ui-test-results-nongating
+          path: mobile/iosApp/UITestResultsNonGating.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Report non-gating iOS workflow UI tests
+        if: ${{ always() && steps.ui-tests-nongating.outcome != 'skipped' }}
+        env:
+          OUTCOME: ${{ steps.ui-tests-nongating.outcome }}
+        run: |
+          if [ "$OUTCOME" = success ]; then
+            echo "Non-gating iOS workflow UI tests (CreateFoodWorkflowTests, LocalModeFirstLaunchTests): passed" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Non-gating iOS workflow UI tests (CreateFoodWorkflowTests, LocalModeFirstLaunchTests): did not pass ($OUTCOME), see the ios-ui-test-results-nongating artifact" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # Slower checks that need Xcode 27 and the compile signal first: Kotlin/Native
+  # tests, the device SDK build, the snapshot tests and the App Intents UI tests.
+  ios-27-tests:
     needs: [changes, ios-build]
     if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.changes.outputs.relevant == 'true'
     # GitHub's arm64 Xcode 27 image (macOS 27, Xcode 27.0 / Swift 6.4 by
@@ -276,63 +536,6 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      # Blocking. It was reporting-only until the "Restarting after unexpected
-      # exit" host crashes were root-caused (issue #501) from the xcresult
-      # bundle uploaded below: every one of them was the debounced
-      # WidgetSnapshotWriter task fetching through a finished test's
-      # deallocated in-memory container, which is why the victim test drifted.
-      #
-      # Serial: every test is @MainActor and StubURLProtocol keys its stubs
-      # and recorded requests in process-wide statics.
-      #
-      # -only-testing:BissbilanzTests excludes BissbilanzSnapshotTests (above),
-      # BissbilanzIntentsUITests and BissbilanzUITests (both below): "Build iOS
-      # tests" above already built them via the scheme's Test action, but a UI
-      # test relaunches the whole app per test method, and this step's 3x
-      # retry-on-failure would triple that cost for a much newer, less-proven
-      # test surface.
-      #
-      # Each test step (snapshots, unit, App Intents, workflow UI) runs
-      # whenever the build succeeded, whatever the steps before it did, so one
-      # failing suite never hides another's result; any failed step still
-      # fails the job. The result bundles upload whatever the other steps did
-      # (the snapshot one whenever its step failed).
-      # The on-device Foundation Models tests (meal-estimator eval, food
-      # labeller) fail on the runner with ModelManagerError 1019 even though
-      # availability reports `.available`; TEST_RUNNER_ forwards the variable
-      # into the test process so those tests skip. Run them locally instead.
-      - name: Run iOS unit tests
-        id: unit-tests
-        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
-        working-directory: mobile/iosApp
-        env:
-          TEST_RUNNER_SKIP_ON_DEVICE_MODEL_TESTS: '1'
-        run: |
-          xcodebuild test-without-building \
-            -project Bissbilanz.xcodeproj \
-            -scheme Bissbilanz \
-            -destination "id=$DEVICE_ID" \
-            -configuration Debug \
-            -parallel-testing-enabled NO \
-            -retry-tests-on-failure \
-            -test-iterations 3 \
-            -only-testing:BissbilanzTests \
-            -resultBundlePath TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            ARCHS=arm64
-
-      # A host crash leaves nothing in stdout — the signal, thread and
-      # backtrace only exist in the result bundle, which is how #501 was
-      # traced. Keep uploading it so the next one is diagnosable too.
-      - name: Upload iOS test results
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: ios-test-results
-          path: mobile/iosApp/TestResults.xcresult
-          retention-days: 7
-          if-no-files-found: ignore
-
       # AppIntentsTesting (WWDC26): drives LogFoodIntent/LogRecipeIntent/
       # GetDailyStatusIntent/GetWeeklyStatsIntent/GetWeightIntent/
       # GetSleepIntent and their entity queries out-of-process, through the
@@ -345,6 +548,7 @@ jobs:
       # deploymentTarget (project.yml) requires it.
       - name: Run iOS App Intents tests
         if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
+        timeout-minutes: 20
         working-directory: mobile/iosApp
         run: |
           xcodebuild test-without-building \
@@ -367,104 +571,12 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      # The workflow UI tests (BissbilanzUITests): whole flows tapped through the
-      # app in Local mode on an in-memory store, so no server is needed. On the
-      # products and simulator above, and only when the iOS app itself changed:
-      # each test relaunches the app and the suite takes minutes. Serial and
-      # without retries, so a flaky flow shows up red instead of being hidden by
-      # a second attempt. CreateFoodWorkflowTests and LocalModeFirstLaunchTests
-      # leave this step for the non-gating one below while they hang on the
-      # simulator ("Non-gating workflow UI tests" in mobile/iosApp/CLAUDE.md).
-      - name: Run iOS workflow UI tests
-        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.ios == 'true' }}
-        working-directory: mobile/iosApp
-        run: |
-          # Typing into a word field once left the app animating for good, so every later action
-          # waited a minute for the animations to end and the job ran out of time. The keyboard
-          # runs without predictions, corrections and slide-to-type, and a test that still hangs
-          # fails on its own time allowance instead of taking the others with it.
-          xcrun simctl bootstatus "$DEVICE_ID" -b
-          for key in KeyboardPrediction KeyboardAutocorrection KeyboardCheckSpelling; do
-            xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.Preferences "$key" -bool NO
-          done
-          xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.keyboard.ContinuousPath EnabledForSimulator -bool NO
-          xcodebuild test-without-building \
-            -project Bissbilanz.xcodeproj \
-            -scheme Bissbilanz \
-            -destination "id=$DEVICE_ID" \
-            -configuration Debug \
-            -parallel-testing-enabled NO \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 480 \
-            -maximum-test-execution-time-allowance 480 \
-            -only-testing:BissbilanzUITests \
-            -skip-testing:BissbilanzUITests/CreateFoodWorkflowTests \
-            -skip-testing:BissbilanzUITests/LocalModeFirstLaunchTests \
-            -resultBundlePath UITestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            ARCHS=arm64
-
-      - name: Upload iOS workflow UI test results
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: ios-ui-test-results
-          path: mobile/iosApp/UITestResults.xcresult
-          retention-days: 7
-          if-no-files-found: ignore
-
-      # The two workflow UI tests taken out of the gate: run whenever the gating
-      # ones could run, whatever they did, but never fail the job. Last, so a
-      # hang that the step timeout kills cannot leave the simulator broken for
-      # another step. The job summary says how they did.
-      - name: Run non-gating iOS workflow UI tests
-        id: ui-tests-nongating
-        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.ios == 'true' }}
-        continue-on-error: true
-        timeout-minutes: 20
-        working-directory: mobile/iosApp
-        run: |
-          xcodebuild test-without-building \
-            -project Bissbilanz.xcodeproj \
-            -scheme Bissbilanz \
-            -destination "id=$DEVICE_ID" \
-            -configuration Debug \
-            -parallel-testing-enabled NO \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 480 \
-            -maximum-test-execution-time-allowance 480 \
-            -only-testing:BissbilanzUITests/CreateFoodWorkflowTests \
-            -only-testing:BissbilanzUITests/LocalModeFirstLaunchTests \
-            -resultBundlePath UITestResultsNonGating.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            ARCHS=arm64
-
-      - name: Upload non-gating iOS workflow UI test results
-        if: ${{ always() && steps.ui-tests-nongating.outcome != 'skipped' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: ios-ui-test-results-nongating
-          path: mobile/iosApp/UITestResultsNonGating.xcresult
-          retention-days: 7
-          if-no-files-found: ignore
-
-      - name: Report non-gating iOS workflow UI tests
-        if: ${{ always() && steps.ui-tests-nongating.outcome != 'skipped' }}
-        env:
-          OUTCOME: ${{ steps.ui-tests-nongating.outcome }}
-        run: |
-          if [ "$OUTCOME" = success ]; then
-            echo "Non-gating iOS workflow UI tests (CreateFoodWorkflowTests, LocalModeFirstLaunchTests): passed" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Non-gating iOS workflow UI tests (CreateFoodWorkflowTests, LocalModeFirstLaunchTests): did not pass ($OUTCOME), see the ios-ui-test-results-nongating artifact" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
   # Always-reporting required check. Skipped jobs (draft PR, no relevant paths)
   # count as passing; a failed or cancelled one fails the gate.
   ios-gate:
     if: always()
     permissions: {}
-    needs: [changes, ios-build, ios-tests]
+    needs: [changes, ios-build, ios-tests, ios-27-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
