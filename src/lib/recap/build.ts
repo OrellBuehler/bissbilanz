@@ -86,8 +86,22 @@ const dated = <T extends { date: string }>(rows: T[], cal: Calendar): Dated<T>[]
 
 type Eaten = Dated<RecapEntry>;
 
+const MEAL_WORDS = new Set(
+	['breakfast', 'brunch', 'lunch', 'dinner', 'supper', 'snack', 'snacks', 'meal'].concat(
+		['frühstück', 'zmorge', 'znüni', 'mittagessen', 'zmittag', 'zvieri'],
+		['abendessen', 'znacht', 'abendbrot', 'zwischenmahlzeit', 'essen', 'mahlzeit']
+	)
+);
+
+const isNamedFood = (entry: Eaten): boolean => {
+	if (entry.food === null || !entry.name) return false;
+	if (!entry.food.startsWith('quick:')) return true;
+	const name = entry.name.trim().toLowerCase();
+	return name !== entry.meal.toLowerCase() && !MEAL_WORDS.has(name);
+};
+
 function buildFoods(eaten: Eaten[], cal: Calendar): Recap['foods'] {
-	const named = eaten.filter((e) => e.food !== null && e.name);
+	const named = eaten.filter(isNamedFood);
 	const weekCount = Math.ceil(cal.total / 7);
 	const items = [...groupBy(named, (e) => e.food!).values()].map((rows) => {
 		const weeks = Array.from({ length: weekCount }, () => 0);
@@ -326,7 +340,7 @@ function buildType(
 	daily: number[],
 	cal: Calendar
 ): Recap['type'] {
-	const named = eaten.filter((e) => e.food !== null && e.name);
+	const named = eaten.filter(isNamedFood);
 	const counts = [...groupBy(named, (e) => e.food!).values()]
 		.map((rows) => rows.length)
 		.sort((a, b) => b - a);

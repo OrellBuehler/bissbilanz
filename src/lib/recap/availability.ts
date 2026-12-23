@@ -9,3 +9,9 @@ export const isRecapUnlocked = (year: number, today: string): boolean =>
 
 export const isRecapSettled = (year: number, today: string): boolean =>
 	today > recapSettlesOn(year);
+
+export const announcedRecapYear = (today: string): number | null => {
+	const year = Number(today.slice(0, 4));
+	if (isRecapUnlocked(year, today)) return year;
+	return today.slice(5, 7) === '01' && year - 1 >= FIRST_RECAP_YEAR ? year - 1 : null;
+};

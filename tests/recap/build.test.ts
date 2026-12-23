@@ -59,6 +59,7 @@ describe('buildRecap', () => {
 		const names = items.map((i) => i.name);
 		expect(names).toContain('Strawberries');
 		expect(names).not.toContain('Vitamin D3');
+		expect(names).not.toContain('Lunch');
 		for (const item of items) expect(item.weeks.at(-1)).toBe(item.count);
 		expect([...items].sort((a, b) => b.count - a.count)).toEqual(items);
 		if (overtook) expect(overtook.name).not.toBe(items[0].name);

@@ -8,6 +8,8 @@ import {
 	cleanupExpiredOAuthData,
 	SCOPE_WIDGETS_READ
 } from '$lib/server/oauth';
+import { isEmbedPath } from '$lib/embed';
+import { embedPolicy, withoutAnalytics } from '$lib/server/embed';
 import { securityHeaders } from '$lib/server/security';
 import { rateLimitWrite } from '$lib/server/rate-limit';
 import { rateLimitedResponse } from '$lib/server/errors';
@@ -131,7 +133,8 @@ const paraglideHandle: Handle = ({ event, resolve }) =>
 		(event as { request: Request }).request = localizedRequest;
 		return resolve(event, {
 			transformPageChunk: ({ html }) => {
-				return html.replace('%lang%', locale);
+				const page = html.replace('%lang%', locale);
+				return isEmbedPath(event.url.pathname) ? withoutAnalytics(page) : page;
 			},
 			preload: preloadAsset
 		});
@@ -246,6 +249,7 @@ const sessionHandle: Handle = async ({ event, resolve }) => {
 		'/account-deletion',
 		'/support',
 		'/help',
+		'/embed/',
 		'/sitemap.xml',
 		'/api/',
 		'/authorize',
@@ -302,6 +306,10 @@ const sessionHandle: Handle = async ({ event, resolve }) => {
 
 	for (const [key, value] of Object.entries(securityHeaders())) {
 		response.headers.set(key, value);
+	}
+	const policy = response.headers.get('content-security-policy');
+	if (policy && isEmbedPath(pathname)) {
+		response.headers.set('content-security-policy', embedPolicy(policy));
 	}
 	return response;
 };
