@@ -1,0 +1,5407 @@
+[
+	{
+		"id": "barbell-back-squat",
+		"name": {
+			"en": "Barbell back squat",
+			"de": "Langhantel-Kniebeuge"
+		},
+		"aka": ["squat", "Kniebeuge"],
+		"equipment": "barbell",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus", "lower-back"],
+		"basis": "study",
+		"measured": ["quads", "glutes", "adductors", "quads-rectus"],
+		"howTo": {
+			"en": "Rest the bar on your upper back, feet about shoulder width. Sit down between your hips until your thighs are at least level, then stand up. Keep your whole foot on the floor.",
+			"de": "Leg die Stange auf den oberen Rücken, Füsse etwa schulterbreit. Geh tief, bis die Oberschenkel mindestens waagrecht sind, und steh wieder auf. Der ganze Fuss bleibt am Boden."
+		}
+	},
+	{
+		"id": "front-squat",
+		"name": {
+			"en": "Front squat",
+			"de": "Frontkniebeuge"
+		},
+		"equipment": "barbell",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus", "lower-back", "upper-back"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Rest the bar on the front of your shoulders, elbows high. Squat down with an upright chest and stand up again. If the elbows drop, the weight is too heavy.",
+			"de": "Leg die Stange vorne auf die Schultern, Ellbogen hoch. Geh mit aufrechter Brust in die Knie und steh wieder auf. Sinken die Ellbogen, ist das Gewicht zu hoch."
+		}
+	},
+	{
+		"id": "goblet-squat",
+		"name": {
+			"en": "Goblet squat",
+			"de": "Goblet-Kniebeuge"
+		},
+		"equipment": "dumbbell",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold one dumbbell upright against your chest. Squat down between your knees with your chest up, then stand.",
+			"de": "Halte eine Kurzhantel senkrecht vor der Brust. Geh mit aufrechter Brust zwischen die Knie hinunter und steh wieder auf."
+		}
+	},
+	{
+		"id": "bodyweight-squat",
+		"name": {
+			"en": "Bodyweight squat",
+			"de": "Kniebeuge ohne Gewicht"
+		},
+		"aka": ["air squat"],
+		"equipment": "bodyweight",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand with feet about shoulder width. Squat as deep as you can with flat feet, then stand up. Slow down the way to the bottom to make it harder.",
+			"de": "Steh etwa schulterbreit. Geh so tief, wie es mit flachen Füssen geht, und steh wieder auf. Langsamer absenken macht es schwerer."
+		}
+	},
+	{
+		"id": "leg-press",
+		"name": {
+			"en": "Leg press",
+			"de": "Beinpresse"
+		},
+		"equipment": "machine",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["quads", "glutes", "adductors"],
+		"howTo": {
+			"en": "Place your feet about hip width on the plate. Lower it until your knees are well bent and your lower back still touches the pad, then press. Don't lock your knees hard.",
+			"de": "Stell die Füsse etwa hüftbreit auf die Platte. Senk sie ab, bis die Knie gut gebeugt sind und der untere Rücken noch anliegt, dann drück. Streck die Knie nicht ruckartig durch."
+		}
+	},
+	{
+		"id": "hack-squat",
+		"name": {
+			"en": "Hack squat",
+			"de": "Hackenschmidt-Kniebeuge"
+		},
+		"equipment": "machine",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lean your back and shoulders against the pads. Lower yourself until your thighs are at least level with the plate, then push up through your whole foot.",
+			"de": "Lehn Rücken und Schultern an die Polster. Senk dich ab, bis die Oberschenkel mindestens parallel zur Platte sind, und drück dich über den ganzen Fuss hoch."
+		}
+	},
+	{
+		"id": "box-squat",
+		"name": {
+			"en": "Box squat",
+			"de": "Box-Kniebeuge"
+		},
+		"equipment": "barbell",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus", "lower-back"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set a box behind you at about knee height. Sit back onto it under control, stay tight and stand up again.",
+			"de": "Stell eine etwa kniehohe Box hinter dich. Setz dich kontrolliert darauf, bleib angespannt und steh wieder auf."
+		}
+	},
+	{
+		"id": "paused-squat",
+		"name": {
+			"en": "Paused squat",
+			"de": "Kniebeuge mit Pause"
+		},
+		"equipment": "barbell",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus", "lower-back"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Squat as usual and stay still at the bottom for about two seconds. Stand up without bouncing. Use less weight than normal.",
+			"de": "Geh wie gewohnt in die Kniebeuge und bleib unten etwa zwei Sekunden ruhig. Steh ohne Schwung auf. Nimm weniger Gewicht als sonst."
+		}
+	},
+	{
+		"id": "safety-bar-squat",
+		"name": {
+			"en": "Safety bar squat",
+			"de": "Kniebeuge mit Safety-Bar"
+		},
+		"equipment": "barbell",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus", "lower-back", "upper-back"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Rest the padded bar on your shoulders and hold the front handles. Squat down between your hips and stand up with your chest high.",
+			"de": "Leg die gepolsterte Stange auf die Schultern und halte die vorderen Griffe. Geh in die Knie und steh mit hoher Brust auf."
+		}
+	},
+	{
+		"id": "zercher-squat",
+		"name": {
+			"en": "Zercher squat",
+			"de": "Zercher-Kniebeuge"
+		},
+		"equipment": "barbell",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus", "lower-back", "upper-back", "biceps"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold the bar in the crook of your elbows, close to your body. Squat down with an upright chest and stand up.",
+			"de": "Halte die Stange in den Ellbeugen nah am Körper. Geh mit aufrechter Brust in die Knie und steh auf."
+		}
+	},
+	{
+		"id": "smith-machine-squat",
+		"name": {
+			"en": "Smith machine squat",
+			"de": "Kniebeuge an der Multipresse"
+		},
+		"equipment": "machine",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Bar on your upper back, feet a little in front of it. Turn the bar free, squat down and push up through your whole foot.",
+			"de": "Stange auf dem oberen Rücken, Füsse etwas davor. Dreh die Stange aus, geh in die Knie und drück dich über den ganzen Fuss hoch."
+		}
+	},
+	{
+		"id": "dumbbell-squat",
+		"name": {
+			"en": "Dumbbell squat",
+			"de": "Kniebeuge mit Kurzhanteln"
+		},
+		"equipment": "dumbbell",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold a dumbbell at each side. Squat down with your chest up until your thighs are about level, then stand.",
+			"de": "Halte links und rechts eine Kurzhantel. Geh mit aufrechter Brust in die Knie, bis die Oberschenkel etwa waagrecht sind, und steh auf."
+		}
+	},
+	{
+		"id": "sumo-squat",
+		"name": {
+			"en": "Sumo squat",
+			"de": "Sumo-Kniebeuge"
+		},
+		"equipment": "dumbbell",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Take a wide stance with your toes out and hold one weight between your legs. Squat down with your knees over your toes, then stand.",
+			"de": "Steh breit mit den Zehen nach aussen und halte ein Gewicht zwischen den Beinen. Geh in die Knie, die Knie zeigen über die Zehen, und steh auf."
+		}
+	},
+	{
+		"id": "belt-squat",
+		"name": {
+			"en": "Belt squat",
+			"de": "Gürtelkniebeuge"
+		},
+		"equipment": "machine",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hang the weight from a belt around your hips. Squat as deep as you can with flat feet and stand up. Your back stays unloaded.",
+			"de": "Häng das Gewicht an einen Gürtel um die Hüfte. Geh so tief, wie es mit flachen Füssen geht, und steh auf. Der Rücken trägt keine Last."
+		}
+	},
+	{
+		"id": "pendulum-squat",
+		"name": {
+			"en": "Pendulum squat",
+			"de": "Pendelkniebeuge"
+		},
+		"equipment": "machine",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["quads-rectus"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Shoulders under the pads, back against the rest. Lower yourself as deep as is comfortable and push up through your whole foot.",
+			"de": "Schultern unter die Polster, Rücken an die Lehne. Senk dich so tief ab, wie es angenehm ist, und drück dich über den ganzen Fuss hoch."
+		}
+	},
+	{
+		"id": "single-leg-leg-press",
+		"name": {
+			"en": "Single-leg leg press",
+			"de": "Einbeinige Beinpresse"
+		},
+		"equipment": "machine",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Place one foot in the middle of the plate. Lower it until the knee is well bent, then press without turning your hips.",
+			"de": "Stell einen Fuss in die Mitte der Platte. Senk sie ab, bis das Knie gut gebeugt ist, und drück, ohne die Hüfte zu drehen."
+		}
+	},
+	{
+		"id": "pistol-squat",
+		"name": {
+			"en": "Pistol squat",
+			"de": "Einbeinige Kniebeuge"
+		},
+		"aka": ["pistol"],
+		"equipment": "bodyweight",
+		"pattern": "squat",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["glutes-med"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand on one leg with the other stretched out in front. Squat as deep as you can and stand up. Hold on to something to make it easier.",
+			"de": "Steh auf einem Bein, das andere ist nach vorne gestreckt. Geh so tief wie möglich und steh auf. Mit Festhalten wird es leichter."
+		}
+	},
+	{
+		"id": "wall-sit",
+		"name": {
+			"en": "Wall sit",
+			"de": "Wandsitzen"
+		},
+		"equipment": "bodyweight",
+		"pattern": "squat",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"quads": 0.5
+		},
+		"alsoInvolved": ["glutes"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Lean your back against a wall and slide down until your knees are at a right angle. Hold and keep breathing.",
+			"de": "Lehn den Rücken an eine Wand und rutsch hinunter, bis die Knie im rechten Winkel sind. Halte und atme weiter."
+		}
+	},
+	{
+		"id": "bulgarian-split-squat",
+		"name": {
+			"en": "Bulgarian split squat",
+			"de": "Bulgarische Kniebeuge"
+		},
+		"equipment": "dumbbell",
+		"pattern": "lunge",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["glutes-med"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Put the back foot on a bench, dumbbells at your sides. Lower the back knee towards the floor and push up with the front leg. A longer step works the glutes more.",
+			"de": "Leg den hinteren Fuss auf eine Bank, Kurzhanteln neben dem Körper. Senk das hintere Knie Richtung Boden und drück dich mit dem vorderen Bein hoch. Ein längerer Schritt fordert das Gesäss mehr."
+		}
+	},
+	{
+		"id": "walking-lunge",
+		"name": {
+			"en": "Walking lunge",
+			"de": "Ausfallschritt im Gehen"
+		},
+		"equipment": "dumbbell",
+		"pattern": "lunge",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["glutes-med"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Step forward and lower the back knee close to the floor. Push off and step straight into the next lunge with the other leg.",
+			"de": "Mach einen Schritt nach vorne und senk das hintere Knie bis kurz über den Boden. Drück dich ab und geh mit dem anderen Bein direkt in den nächsten Schritt."
+		}
+	},
+	{
+		"id": "step-up",
+		"name": {
+			"en": "Step-up",
+			"de": "Aufsteiger auf die Bank"
+		},
+		"equipment": "dumbbell",
+		"pattern": "lunge",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1
+		},
+		"alsoInvolved": ["glutes-med"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Put one foot fully on a bench or box. Stand up with that leg and step down slowly. Push as little as possible with the lower leg.",
+			"de": "Stell einen Fuss ganz auf eine Bank oder Box. Steh mit diesem Bein auf und geh langsam zurück. Das untere Bein hilft so wenig wie möglich mit."
+		}
+	},
+	{
+		"id": "split-squat",
+		"name": {
+			"en": "Split squat",
+			"de": "Ausfallschritt im Stand"
+		},
+		"equipment": "dumbbell",
+		"pattern": "lunge",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["glutes-med"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand in a long step. Lower the back knee straight down close to the floor and push up. Your feet stay where they are.",
+			"de": "Steh in einem langen Schritt. Senk das hintere Knie gerade nach unten bis kurz über den Boden und drück dich hoch. Die Füsse bleiben stehen."
+		}
+	},
+	{
+		"id": "reverse-lunge",
+		"name": {
+			"en": "Reverse lunge",
+			"de": "Ausfallschritt rückwärts"
+		},
+		"equipment": "dumbbell",
+		"pattern": "lunge",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["glutes-med"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Step back and lower the back knee close to the floor. Push through the front foot to stand up again.",
+			"de": "Mach einen Schritt zurück und senk das hintere Knie bis kurz über den Boden. Drück dich über den vorderen Fuss wieder hoch."
+		}
+	},
+	{
+		"id": "forward-lunge",
+		"name": {
+			"en": "Forward lunge",
+			"de": "Ausfallschritt vorwärts"
+		},
+		"equipment": "dumbbell",
+		"pattern": "lunge",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["glutes-med"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Step forward and lower the back knee close to the floor. Push off the front foot to return to standing.",
+			"de": "Mach einen Schritt nach vorne und senk das hintere Knie bis kurz über den Boden. Drück dich mit dem vorderen Fuss zurück in den Stand."
+		}
+	},
+	{
+		"id": "barbell-lunge",
+		"name": {
+			"en": "Barbell lunge",
+			"de": "Ausfallschritt mit Langhantel"
+		},
+		"equipment": "barbell",
+		"pattern": "lunge",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["glutes-med"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Bar on your upper back. Step forward or back, lower the back knee close to the floor and stand up under control.",
+			"de": "Stange auf dem oberen Rücken. Mach einen Schritt nach vorne oder hinten, senk das hintere Knie bis kurz über den Boden und steh kontrolliert auf."
+		}
+	},
+	{
+		"id": "lateral-lunge",
+		"name": {
+			"en": "Lateral lunge",
+			"de": "Seitlicher Ausfallschritt"
+		},
+		"aka": ["side lunge"],
+		"equipment": "dumbbell",
+		"pattern": "lunge",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"adductors": 0.5
+		},
+		"alsoInvolved": ["glutes-med"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Take a wide step to the side. Bend that knee and push your hips back while the other leg stays straight, then push off.",
+			"de": "Mach einen grossen Schritt zur Seite. Beug dieses Knie und schieb die Hüfte nach hinten, das andere Bein bleibt gestreckt, dann drück dich ab."
+		}
+	},
+	{
+		"id": "leg-extension",
+		"name": {
+			"en": "Leg extension",
+			"de": "Beinstrecker"
+		},
+		"equipment": "machine",
+		"pattern": "knee-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"quads-rectus": 1
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["quads", "quads-rectus"],
+		"howTo": {
+			"en": "Set the pad just above your ankles and the knee in line with the pivot. Straighten your legs, hold briefly and lower slowly.",
+			"de": "Stell das Polster knapp über die Knöchel, das Knie auf Höhe der Drehachse. Streck die Beine, halte kurz und senk langsam ab."
+		}
+	},
+	{
+		"id": "sissy-squat",
+		"name": {
+			"en": "Sissy squat",
+			"de": "Sissy Squat"
+		},
+		"equipment": "bodyweight",
+		"pattern": "knee-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"quads-rectus": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold on with one hand and rise onto your toes. Lean back in one line from knees to shoulders while your knees move forward, then come up.",
+			"de": "Halte dich mit einer Hand fest und geh auf die Zehen. Lehn dich mit geradem Körper zurück, während die Knie nach vorne gehen, und komm hoch."
+		}
+	},
+	{
+		"id": "reverse-nordic",
+		"name": {
+			"en": "Reverse Nordic curl",
+			"de": "Reverse Nordic Curl"
+		},
+		"equipment": "bodyweight",
+		"pattern": "knee-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"quads-rectus": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Kneel upright on a soft mat. Lean back slowly with a straight body as far as you can control and pull yourself up again.",
+			"de": "Knie aufrecht auf einer weichen Matte. Lehn dich mit geradem Körper langsam so weit zurück, wie du es kontrollieren kannst, und komm wieder hoch."
+		}
+	},
+	{
+		"id": "barbell-hip-thrust",
+		"name": {
+			"en": "Barbell hip thrust",
+			"de": "Hip Thrust mit Langhantel"
+		},
+		"equipment": "barbell",
+		"pattern": "hip-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 1
+		},
+		"alsoInvolved": ["quads", "adductors"],
+		"basis": "study",
+		"measured": ["glutes"],
+		"howTo": {
+			"en": "Upper back on a bench, padded bar over your hips. Push your hips up until your body is straight from knees to shoulders, pause, then lower.",
+			"de": "Oberer Rücken auf der Bank, gepolsterte Stange über der Hüfte. Drück die Hüfte hoch, bis Knie, Hüfte und Schultern eine Linie bilden, halte kurz und senk ab."
+		}
+	},
+	{
+		"id": "glute-bridge",
+		"name": {
+			"en": "Glute bridge",
+			"de": "Beckenheben"
+		},
+		"equipment": "bodyweight",
+		"pattern": "hip-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back, knees bent, feet flat. Push your hips up and squeeze your glutes at the top. Use one leg to make it harder.",
+			"de": "Leg dich auf den Rücken, Knie gebeugt, Füsse flach. Drück die Hüfte hoch und spann oben das Gesäss an. Mit einem Bein wird es schwerer."
+		}
+	},
+	{
+		"id": "cable-hip-extension",
+		"name": {
+			"en": "Cable hip extension (kickback)",
+			"de": "Hüftstrecken am Kabelzug"
+		},
+		"aka": ["kickback"],
+		"equipment": "cable",
+		"pattern": "hip-extension",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"glutes": 1
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["glutes"],
+		"howTo": {
+			"en": "Fix the strap to your ankle and hold on to the frame. Move your leg straight back without arching your back, then return slowly.",
+			"de": "Befestige die Schlaufe am Knöchel und halte dich am Gerät fest. Führ das Bein gerade nach hinten, ohne ins Hohlkreuz zu gehen, und langsam zurück."
+		}
+	},
+	{
+		"id": "hip-thrust-machine",
+		"name": {
+			"en": "Hip thrust machine",
+			"de": "Hip-Thrust-Maschine"
+		},
+		"equipment": "machine",
+		"pattern": "hip-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 1
+		},
+		"alsoInvolved": ["quads", "adductors"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Fasten the belt over your hips, back against the pad. Push your hips up until they are straight, pause and lower.",
+			"de": "Leg den Gurt über die Hüfte, Rücken ans Polster. Drück die Hüfte hoch, bis sie gestreckt ist, halte kurz und senk ab."
+		}
+	},
+	{
+		"id": "smith-machine-hip-thrust",
+		"name": {
+			"en": "Smith machine hip thrust",
+			"de": "Hip Thrust an der Multipresse"
+		},
+		"equipment": "machine",
+		"pattern": "hip-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 1
+		},
+		"alsoInvolved": ["quads", "adductors"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Upper back on a bench, padded bar over your hips. Turn the bar free, push your hips up, pause and lower.",
+			"de": "Oberer Rücken auf der Bank, gepolsterte Stange über der Hüfte. Dreh die Stange aus, drück die Hüfte hoch, halte kurz und senk ab."
+		}
+	},
+	{
+		"id": "single-leg-hip-thrust",
+		"name": {
+			"en": "Single-leg hip thrust",
+			"de": "Einbeiniger Hip Thrust"
+		},
+		"equipment": "bodyweight",
+		"pattern": "hip-extension",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"glutes": 1
+		},
+		"alsoInvolved": ["quads", "glutes-med"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Upper back on a bench, one foot on the floor. Push your hips up with that leg and keep both sides level.",
+			"de": "Oberer Rücken auf der Bank, ein Fuss am Boden. Drück die Hüfte mit diesem Bein hoch, beide Seiten bleiben auf gleicher Höhe."
+		}
+	},
+	{
+		"id": "glute-kickback-machine",
+		"name": {
+			"en": "Glute kickback machine",
+			"de": "Glute-Kickback-Maschine"
+		},
+		"equipment": "machine",
+		"pattern": "hip-extension",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"glutes": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Chest on the pad, one foot against the plate. Push the leg back until the hip is straight and return slowly.",
+			"de": "Brust ans Polster, ein Fuss an der Platte. Drück das Bein nach hinten, bis die Hüfte gestreckt ist, und geh langsam zurück."
+		}
+	},
+	{
+		"id": "reverse-hyperextension",
+		"name": {
+			"en": "Reverse hyperextension",
+			"de": "Reverse Hyperextension"
+		},
+		"equipment": "machine",
+		"pattern": "hip-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 1,
+			"hamstrings": 0.5,
+			"lower-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie face down with your hips at the edge and your legs hanging. Raise your legs until they are in line with your body and lower slowly.",
+			"de": "Leg dich auf den Bauch, die Hüfte an der Kante, die Beine hängen. Heb die Beine, bis sie eine Linie mit dem Körper bilden, und senk langsam ab."
+		}
+	},
+	{
+		"id": "romanian-deadlift",
+		"name": {
+			"en": "Romanian or stiff-leg deadlift",
+			"de": "Rumänisches Kreuzheben"
+		},
+		"aka": ["RDL", "stiff-leg"],
+		"equipment": "barbell",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"hamstrings": 1,
+			"glutes": 0.5
+		},
+		"alsoInvolved": ["adductors", "lower-back", "forearms"],
+		"basis": "study",
+		"measured": ["hamstrings"],
+		"howTo": {
+			"en": "Start standing with the bar in your hands. Push your hips back with a flat back and slightly bent knees until your hamstrings are tight, then stand up.",
+			"de": "Beginne im Stand mit der Stange in den Händen. Schieb die Hüfte mit geradem Rücken und leicht gebeugten Knien nach hinten, bis die Beinrückseite spannt, und richte dich auf."
+		}
+	},
+	{
+		"id": "dumbbell-rdl",
+		"name": {
+			"en": "Dumbbell Romanian deadlift",
+			"de": "Rumänisches Kreuzheben mit Kurzhanteln"
+		},
+		"aka": ["RDL"],
+		"equipment": "dumbbell",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"hamstrings": 1,
+			"glutes": 0.5
+		},
+		"alsoInvolved": ["adductors", "lower-back", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold two dumbbells in front of your thighs. Push your hips back with a flat back, weights close to your legs, then stand up.",
+			"de": "Halte zwei Kurzhanteln vor den Oberschenkeln. Schieb die Hüfte mit geradem Rücken nach hinten, Gewichte nah an den Beinen, und richte dich auf."
+		}
+	},
+	{
+		"id": "conventional-deadlift",
+		"name": {
+			"en": "Deadlift",
+			"de": "Kreuzheben"
+		},
+		"aka": ["deadlift"],
+		"equipment": "barbell",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 1,
+			"hamstrings": 0.5,
+			"quads": 0.5,
+			"lower-back": 0.5
+		},
+		"alsoInvolved": ["adductors", "traps-upper", "upper-back", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand with the bar over the middle of your feet and grip it just outside your legs. Brace, keep your back flat and push the floor away until you stand.",
+			"de": "Steh so, dass die Stange über der Fussmitte liegt, und greif knapp neben den Beinen. Spann den Rumpf an, halte den Rücken gerade und drück den Boden weg, bis du stehst."
+		}
+	},
+	{
+		"id": "sumo-deadlift",
+		"name": {
+			"en": "Sumo deadlift",
+			"de": "Sumo-Kreuzheben"
+		},
+		"equipment": "barbell",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 1,
+			"quads": 0.5,
+			"adductors": 0.5,
+			"hamstrings": 0.5
+		},
+		"alsoInvolved": ["lower-back", "traps-upper", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Take a wide stance with your toes out and grip the bar between your legs. Keep your chest up, push your knees out and stand up.",
+			"de": "Steh breit mit den Zehen nach aussen und greif die Stange zwischen den Beinen. Brust hoch, Knie nach aussen, dann richte dich auf."
+		}
+	},
+	{
+		"id": "trap-bar-deadlift",
+		"name": {
+			"en": "Trap-bar deadlift",
+			"de": "Kreuzheben mit Hex-Stange"
+		},
+		"aka": ["hex bar"],
+		"equipment": "barbell",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 1,
+			"quads": 0.5
+		},
+		"alsoInvolved": ["hamstrings", "lower-back", "traps-upper", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand in the middle of the bar and grip the handles. Bend your hips and knees, keep your back flat and stand up.",
+			"de": "Stell dich in die Mitte der Stange und fass die Griffe. Beug Hüfte und Knie, halte den Rücken gerade und richte dich auf."
+		}
+	},
+	{
+		"id": "good-morning",
+		"name": {
+			"en": "Good morning",
+			"de": "Good Morning"
+		},
+		"equipment": "barbell",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"hamstrings": 1,
+			"glutes": 0.5,
+			"lower-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Bar on your upper back, knees slightly bent. Push your hips back until your upper body is close to level, then come up. Start light.",
+			"de": "Stange auf dem oberen Rücken, Knie leicht gebeugt. Schieb die Hüfte nach hinten, bis der Oberkörper fast waagrecht ist, und komm hoch. Beginne leicht."
+		}
+	},
+	{
+		"id": "kettlebell-swing",
+		"name": {
+			"en": "Kettlebell swing",
+			"de": "Kettlebell-Schwung"
+		},
+		"equipment": "kettlebell",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 0.5,
+			"hamstrings": 0.5
+		},
+		"alsoInvolved": ["lower-back"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Swing the kettlebell back between your legs and snap your hips forward so it floats to chest height. Your arms only guide it.",
+			"de": "Schwing die Kettlebell zwischen den Beinen nach hinten und streck die Hüfte schnell, sodass sie bis auf Brusthöhe fliegt. Die Arme führen nur."
+		}
+	},
+	{
+		"id": "back-extension",
+		"name": {
+			"en": "Back extension (45 degrees)",
+			"de": "Rückenstrecker an der Bank"
+		},
+		"aka": ["hyperextension"],
+		"equipment": "bodyweight",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lower-back": 1,
+			"glutes": 0.5,
+			"hamstrings": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the pad just below your hip crease. Lower your upper body with a flat back and come up until you are in one line. Hold a plate to make it harder.",
+			"de": "Stell das Polster knapp unter die Hüftbeuge. Senk den Oberkörper mit geradem Rücken und komm hoch, bis der Körper eine Linie bildet. Mit einer Scheibe wird es schwerer."
+		}
+	},
+	{
+		"id": "cable-pull-through",
+		"name": {
+			"en": "Cable pull-through",
+			"de": "Pull-Through am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 1,
+			"hamstrings": 0.5
+		},
+		"alsoInvolved": ["adductors"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand with your back to a low cable, rope between your legs. Push your hips back, then stand up and squeeze your glutes.",
+			"de": "Steh mit dem Rücken zum tiefen Kabelzug, das Seil zwischen den Beinen. Schieb die Hüfte nach hinten, richte dich auf und spann das Gesäss an."
+		}
+	},
+	{
+		"id": "single-leg-rdl",
+		"name": {
+			"en": "Single-leg Romanian deadlift",
+			"de": "Einbeiniges rumänisches Kreuzheben"
+		},
+		"aka": ["single-leg RDL"],
+		"equipment": "dumbbell",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"hamstrings": 1,
+			"glutes": 0.5
+		},
+		"alsoInvolved": ["glutes-med", "adductors", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand on one leg with a slightly bent knee. Push your hips back while the free leg goes up behind you, then stand up.",
+			"de": "Steh auf einem Bein, das Knie leicht gebeugt. Schieb die Hüfte nach hinten, das freie Bein geht hinten hoch, und richte dich auf."
+		}
+	},
+	{
+		"id": "deficit-deadlift",
+		"name": {
+			"en": "Deficit deadlift",
+			"de": "Kreuzheben auf Erhöhung"
+		},
+		"aka": ["deficit"],
+		"equipment": "barbell",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 1,
+			"hamstrings": 0.5,
+			"quads": 0.5,
+			"lower-back": 0.5
+		},
+		"alsoInvolved": ["adductors", "traps-upper", "upper-back", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand on a plate or low platform. Deadlift as usual from the lower start position. Use less weight than normal.",
+			"de": "Steh auf einer Scheibe oder einem niedrigen Podest. Mach Kreuzheben wie gewohnt aus der tieferen Position. Nimm weniger Gewicht als sonst."
+		}
+	},
+	{
+		"id": "rack-pull",
+		"name": {
+			"en": "Rack pull",
+			"de": "Kreuzheben ab Ablage"
+		},
+		"aka": ["rack pull"],
+		"equipment": "barbell",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 0.5,
+			"lower-back": 0.5,
+			"traps-upper": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": ["hamstrings", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the bar on the pins at about knee height. Grip it, brace and stand up, then lower it back to the pins.",
+			"de": "Leg die Stange auf etwa Kniehöhe auf die Ablage. Greif sie, spann dich an, steh auf und senk sie wieder ab."
+		}
+	},
+	{
+		"id": "kettlebell-deadlift",
+		"name": {
+			"en": "Kettlebell deadlift",
+			"de": "Kreuzheben mit Kettlebell"
+		},
+		"equipment": "kettlebell",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 1,
+			"hamstrings": 0.5,
+			"quads": 0.5
+		},
+		"alsoInvolved": ["lower-back", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand over the kettlebell with feet hip width. Push your hips back, grip it with a flat back and stand up.",
+			"de": "Steh hüftbreit über der Kettlebell. Schieb die Hüfte nach hinten, greif sie mit geradem Rücken und richte dich auf."
+		}
+	},
+	{
+		"id": "smith-machine-rdl",
+		"name": {
+			"en": "Smith machine Romanian deadlift",
+			"de": "Rumänisches Kreuzheben an der Multipresse"
+		},
+		"aka": ["RDL"],
+		"equipment": "machine",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"hamstrings": 1,
+			"glutes": 0.5
+		},
+		"alsoInvolved": ["adductors", "lower-back", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Turn the bar free at hip height. Push your hips back with a flat back until your hamstrings are tight, then stand up.",
+			"de": "Dreh die Stange auf Hüfthöhe aus. Schieb die Hüfte mit geradem Rücken nach hinten, bis die Beinrückseite spannt, und richte dich auf."
+		}
+	},
+	{
+		"id": "back-extension-machine",
+		"name": {
+			"en": "Back extension machine",
+			"de": "Rückenstrecker-Maschine"
+		},
+		"equipment": "machine",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lower-back": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit with the pad against your upper back. Push back until you sit upright and return slowly.",
+			"de": "Setz dich mit dem Polster am oberen Rücken hin. Drück nach hinten, bis du aufrecht bist, und geh langsam zurück."
+		}
+	},
+	{
+		"id": "superman",
+		"name": {
+			"en": "Superman",
+			"de": "Superman"
+		},
+		"equipment": "bodyweight",
+		"pattern": "hinge",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lower-back": 0.5,
+			"glutes": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Lie face down with your arms stretched out. Lift arms, chest and legs a little off the floor, hold briefly and lower.",
+			"de": "Leg dich mit gestreckten Armen auf den Bauch. Heb Arme, Brust und Beine leicht vom Boden, halte kurz und senk ab."
+		}
+	},
+	{
+		"id": "seated-leg-curl",
+		"name": {
+			"en": "Seated leg curl",
+			"de": "Beinbeuger sitzend"
+		},
+		"equipment": "machine",
+		"pattern": "knee-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"hamstrings": 1
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["hamstrings"],
+		"howTo": {
+			"en": "Sit back against the pad with the thigh pad snug. Pull your heels down and back, then let them up slowly.",
+			"de": "Setz dich ganz nach hinten, das Oberschenkelpolster liegt fest an. Zieh die Fersen nach unten und hinten und lass sie langsam hoch."
+		}
+	},
+	{
+		"id": "lying-leg-curl",
+		"name": {
+			"en": "Lying leg curl",
+			"de": "Beinbeuger liegend"
+		},
+		"equipment": "machine",
+		"pattern": "knee-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"hamstrings": 1
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["hamstrings"],
+		"howTo": {
+			"en": "Lie face down with the pad above your heels. Pull your heels towards your bottom, hips on the bench, then lower slowly.",
+			"de": "Leg dich auf den Bauch, das Polster über den Fersen. Zieh die Fersen zum Gesäss, die Hüfte bleibt auf der Bank, und senk langsam ab."
+		}
+	},
+	{
+		"id": "nordic-hamstring",
+		"name": {
+			"en": "Nordic hamstring curl",
+			"de": "Nordic Hamstring Curl"
+		},
+		"aka": ["Nordic curl"],
+		"equipment": "bodyweight",
+		"pattern": "knee-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"hamstrings": 1
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["hamstrings"],
+		"howTo": {
+			"en": "Kneel with your feet held down. Lower your straight body forward as slowly as you can, catch yourself with your hands and push back up.",
+			"de": "Knie dich hin, die Füsse sind fixiert. Senk den geraden Körper so langsam wie möglich nach vorne, fang dich mit den Händen ab und drück dich zurück."
+		}
+	},
+	{
+		"id": "standing-leg-curl",
+		"name": {
+			"en": "Standing leg curl",
+			"de": "Beinbeuger stehend"
+		},
+		"equipment": "machine",
+		"pattern": "knee-flexion",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"hamstrings": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Thigh against the pad, roller above your heel. Pull the heel up towards your bottom and lower slowly.",
+			"de": "Oberschenkel ans Polster, Rolle über der Ferse. Zieh die Ferse zum Gesäss und senk langsam ab."
+		}
+	},
+	{
+		"id": "ball-leg-curl",
+		"name": {
+			"en": "Stability ball leg curl",
+			"de": "Beinbeuger auf dem Gymnastikball"
+		},
+		"equipment": "bodyweight",
+		"pattern": "knee-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"hamstrings": 1,
+			"glutes": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back with your heels on the ball and lift your hips. Roll the ball towards you and back while your hips stay up.",
+			"de": "Leg dich auf den Rücken, die Fersen auf dem Ball, und heb die Hüfte. Roll den Ball zu dir und zurück, die Hüfte bleibt oben."
+		}
+	},
+	{
+		"id": "sliding-leg-curl",
+		"name": {
+			"en": "Sliding leg curl",
+			"de": "Beinbeuger mit Gleitpads"
+		},
+		"equipment": "bodyweight",
+		"pattern": "knee-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"hamstrings": 1,
+			"glutes": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back with your heels on sliders and lift your hips. Slide your feet away slowly and pull them back.",
+			"de": "Leg dich auf den Rücken, die Fersen auf Gleitpads, und heb die Hüfte. Schieb die Füsse langsam weg und zieh sie zurück."
+		}
+	},
+	{
+		"id": "glute-ham-raise",
+		"name": {
+			"en": "Glute-ham raise",
+			"de": "Glute-Ham-Raise"
+		},
+		"aka": ["GHR"],
+		"equipment": "bodyweight",
+		"pattern": "knee-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"hamstrings": 1,
+			"glutes": 0.5
+		},
+		"alsoInvolved": ["lower-back"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Knees on the pad, feet fixed. Lower your straight body forward until it is level and pull yourself up with your legs.",
+			"de": "Knie aufs Polster, Füsse fixiert. Senk den geraden Körper nach vorne, bis er waagrecht ist, und zieh dich mit den Beinen hoch."
+		}
+	},
+	{
+		"id": "hip-abduction-machine",
+		"name": {
+			"en": "Hip abduction machine",
+			"de": "Abduktorenmaschine"
+		},
+		"equipment": "machine",
+		"pattern": "hip-abduction",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes-med": 1,
+			"glutes": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit with the pads outside your knees. Push your legs apart, hold briefly and return slowly.",
+			"de": "Setz dich mit den Polstern aussen an den Knien hin. Drück die Beine auseinander, halte kurz und führ sie langsam zurück."
+		}
+	},
+	{
+		"id": "cable-hip-abduction",
+		"name": {
+			"en": "Cable hip abduction",
+			"de": "Hüftabduktion am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "hip-abduction",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"glutes-med": 1,
+			"glutes": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["glutes-med", "glutes"],
+		"howTo": {
+			"en": "Stand sideways to the cable, strap on the far ankle. Lift the leg out to the side without leaning, then lower it slowly.",
+			"de": "Steh seitlich zum Kabelzug, Schlaufe am äusseren Knöchel. Heb das Bein zur Seite, ohne dich zu neigen, und senk es langsam."
+		}
+	},
+	{
+		"id": "band-lateral-walk",
+		"name": {
+			"en": "Lateral band walk",
+			"de": "Seitgang mit Band"
+		},
+		"aka": ["monster walk"],
+		"equipment": "band",
+		"pattern": "hip-abduction",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"glutes-med": 1
+		},
+		"alsoInvolved": ["glutes"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Put a band around your legs above the knees or ankles. Bend your knees slightly and take small steps to the side, keeping the band tight.",
+			"de": "Leg ein Band über den Knien oder Knöcheln um die Beine. Beug die Knie leicht und mach kleine Schritte zur Seite, das Band bleibt gespannt."
+		}
+	},
+	{
+		"id": "clamshell",
+		"name": {
+			"en": "Clamshell",
+			"de": "Muschelübung"
+		},
+		"equipment": "band",
+		"pattern": "hip-abduction",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"glutes-med": 1
+		},
+		"alsoInvolved": ["glutes"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your side with bent knees and a band above them. Open the upper knee without rolling back and close it slowly.",
+			"de": "Seitlage mit gebeugten Knien, ein Band darüber. Öffne das obere Knie, ohne nach hinten zu kippen, und schliess es langsam."
+		}
+	},
+	{
+		"id": "side-lying-leg-raise",
+		"name": {
+			"en": "Side-lying leg raise",
+			"de": "Beinheben in Seitenlage"
+		},
+		"equipment": "bodyweight",
+		"pattern": "hip-abduction",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"glutes-med": 1
+		},
+		"alsoInvolved": ["glutes"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your side with straight legs. Raise the upper leg with the toes pointing forward and lower it slowly.",
+			"de": "Leg dich mit gestreckten Beinen auf die Seite. Heb das obere Bein, die Zehen zeigen nach vorne, und senk es langsam."
+		}
+	},
+	{
+		"id": "hip-adduction-machine",
+		"name": {
+			"en": "Hip adduction machine",
+			"de": "Adduktorenmaschine"
+		},
+		"equipment": "machine",
+		"pattern": "hip-adduction",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"adductors": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit with the pads inside your knees. Press your legs together and let them open slowly as far as is comfortable.",
+			"de": "Setz dich mit den Polstern innen an den Knien hin. Drück die Beine zusammen und lass sie langsam so weit aufgehen, wie es angenehm ist."
+		}
+	},
+	{
+		"id": "copenhagen-adduction",
+		"name": {
+			"en": "Copenhagen adduction",
+			"de": "Copenhagen-Adduktion"
+		},
+		"equipment": "bodyweight",
+		"pattern": "hip-adduction",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"adductors": 1
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your side, upper leg on a bench, forearm on the floor. Lift your hips and bring the lower leg up to the bench. Support the knee instead of the foot to make it easier.",
+			"de": "Seitlage, das obere Bein auf einer Bank, Unterarm am Boden. Heb die Hüfte und führ das untere Bein zur Bank. Mit dem Knie statt dem Fuss auf der Bank wird es leichter."
+		}
+	},
+	{
+		"id": "cable-hip-adduction",
+		"name": {
+			"en": "Cable hip adduction",
+			"de": "Hüftadduktion am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "hip-adduction",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"adductors": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand sideways to the cable, strap on the near ankle. Pull the leg across in front of the other and return slowly.",
+			"de": "Steh seitlich zum Kabelzug, Schlaufe am inneren Knöchel. Zieh das Bein vor das andere und geh langsam zurück."
+		}
+	},
+	{
+		"id": "adductor-squeeze",
+		"name": {
+			"en": "Ball squeeze",
+			"de": "Ball zwischen den Knien drücken"
+		},
+		"aka": ["adductor squeeze"],
+		"equipment": "bodyweight",
+		"pattern": "hip-adduction",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"adductors": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back with bent knees and a ball between them. Press your knees together and hold while you keep breathing.",
+			"de": "Leg dich mit gebeugten Knien auf den Rücken, ein Ball dazwischen. Drück die Knie zusammen, halte und atme weiter."
+		}
+	},
+	{
+		"id": "cable-hip-flexion",
+		"name": {
+			"en": "Cable hip flexion",
+			"de": "Hüftbeugen am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "hip-flexion",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"hip-flexors": 1
+		},
+		"alsoInvolved": ["quads-rectus", "quads"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand with your back to a low cable, strap on your ankle. Pull your knee up to hip height and lower it slowly.",
+			"de": "Steh mit dem Rücken zum tiefen Kabelzug, Schlaufe am Knöchel. Zieh das Knie bis auf Hüfthöhe und senk es langsam."
+		}
+	},
+	{
+		"id": "band-knee-raise",
+		"name": {
+			"en": "Standing knee raise with band",
+			"de": "Knieheben im Stand mit Band"
+		},
+		"equipment": "band",
+		"pattern": "hip-flexion",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"hip-flexors": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Loop a band around both feet and hold on lightly. Pull one knee up to hip height and lower it slowly.",
+			"de": "Leg ein Band um beide Füsse und halte dich leicht fest. Zieh ein Knie bis auf Hüfthöhe und senk es langsam."
+		}
+	},
+	{
+		"id": "standing-calf-raise",
+		"name": {
+			"en": "Standing calf raise",
+			"de": "Wadenheben stehend"
+		},
+		"equipment": "machine",
+		"pattern": "calf",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"calves": 1,
+			"calves-gastroc": 1,
+			"calves-soleus": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["calves", "calves-gastroc", "calves-soleus"],
+		"howTo": {
+			"en": "Balls of your feet on the step, shoulders under the pads. Let your heels sink low, then rise as high as you can.",
+			"de": "Fussballen auf die Stufe, Schultern unter die Polster. Lass die Fersen tief sinken und drück dich so hoch wie möglich."
+		}
+	},
+	{
+		"id": "seated-calf-raise",
+		"name": {
+			"en": "Seated calf raise",
+			"de": "Wadenheben sitzend"
+		},
+		"equipment": "machine",
+		"pattern": "calf",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"calves": 0.5,
+			"calves-soleus": 1
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["calves", "calves-soleus"],
+		"howTo": {
+			"en": "Pad on your knees, balls of your feet on the step. Let your heels sink low, then push up as high as you can.",
+			"de": "Polster auf den Knien, Fussballen auf der Stufe. Lass die Fersen tief sinken und drück sie so hoch wie möglich."
+		}
+	},
+	{
+		"id": "leg-press-calf-raise",
+		"name": {
+			"en": "Calf raise in the leg press",
+			"de": "Wadenheben an der Beinpresse"
+		},
+		"equipment": "machine",
+		"pattern": "calf",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"calves": 1,
+			"calves-gastroc": 1,
+			"calves-soleus": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Balls of your feet on the lower edge of the plate, knees almost straight. Let the toes come towards you, then push away.",
+			"de": "Fussballen auf den unteren Rand der Platte, Knie fast gestreckt. Lass die Zehen zu dir kommen und drück dann weg."
+		}
+	},
+	{
+		"id": "single-leg-calf-raise",
+		"name": {
+			"en": "Single-leg calf raise",
+			"de": "Einbeiniges Wadenheben"
+		},
+		"equipment": "bodyweight",
+		"pattern": "calf",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"calves": 1,
+			"calves-gastroc": 1,
+			"calves-soleus": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand with one forefoot on a step and hold on lightly. Let the heel sink low and rise as high as you can.",
+			"de": "Steh mit einem Vorfuss auf einer Stufe und halte dich leicht fest. Lass die Ferse tief sinken und drück dich so hoch wie möglich."
+		}
+	},
+	{
+		"id": "smith-machine-calf-raise",
+		"name": {
+			"en": "Smith machine calf raise",
+			"de": "Wadenheben an der Multipresse"
+		},
+		"equipment": "machine",
+		"pattern": "calf",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"calves": 1,
+			"calves-gastroc": 1,
+			"calves-soleus": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Bar on your upper back, balls of your feet on a plate. Let your heels sink low and rise as high as you can.",
+			"de": "Stange auf dem oberen Rücken, Fussballen auf einer Scheibe. Lass die Fersen tief sinken und drück dich so hoch wie möglich."
+		}
+	},
+	{
+		"id": "dumbbell-calf-raise",
+		"name": {
+			"en": "Dumbbell calf raise",
+			"de": "Wadenheben mit Kurzhanteln"
+		},
+		"equipment": "dumbbell",
+		"pattern": "calf",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"calves": 1,
+			"calves-gastroc": 1,
+			"calves-soleus": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold two dumbbells and stand with the balls of your feet on a step. Let your heels sink low and rise as high as you can.",
+			"de": "Halte zwei Kurzhanteln und steh mit den Fussballen auf einer Stufe. Lass die Fersen tief sinken und drück dich so hoch wie möglich."
+		}
+	},
+	{
+		"id": "bodyweight-calf-raise",
+		"name": {
+			"en": "Calf raise without weight",
+			"de": "Wadenheben ohne Gewicht"
+		},
+		"equipment": "bodyweight",
+		"pattern": "calf",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"calves": 1,
+			"calves-gastroc": 1,
+			"calves-soleus": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand with the balls of both feet on a step. Let your heels sink low and rise as high as you can, slowly both ways.",
+			"de": "Steh mit beiden Fussballen auf einer Stufe. Lass die Fersen tief sinken und drück dich so hoch wie möglich, beide Wege langsam."
+		}
+	},
+	{
+		"id": "donkey-calf-raise",
+		"name": {
+			"en": "Donkey calf raise",
+			"de": "Donkey-Wadenheben"
+		},
+		"equipment": "machine",
+		"pattern": "calf",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"calves": 1,
+			"calves-gastroc": 1,
+			"calves-soleus": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Bend forward at the hips, pad on your lower back, balls of your feet on the step. Let your heels sink and push up high.",
+			"de": "Beug dich in der Hüfte nach vorne, Polster am Becken, Fussballen auf der Stufe. Lass die Fersen sinken und drück dich hoch."
+		}
+	},
+	{
+		"id": "tibialis-raise",
+		"name": {
+			"en": "Tibialis raise",
+			"de": "Schienbeinheben"
+		},
+		"equipment": "bodyweight",
+		"pattern": "dorsiflexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"tibialis": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lean your back against a wall, feet a step in front. Pull your toes up as high as you can and lower them slowly.",
+			"de": "Lehn den Rücken an eine Wand, die Füsse einen Schritt davor. Zieh die Zehen so hoch wie möglich und senk sie langsam."
+		}
+	},
+	{
+		"id": "barbell-bench-press",
+		"name": {
+			"en": "Bench press",
+			"de": "Bankdrücken"
+		},
+		"aka": ["bench", "Bankdrücken"],
+		"equipment": "barbell",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 0.5,
+			"delts-front": 0.5,
+			"chest-upper": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["chest", "triceps", "delts-front"],
+		"howTo": {
+			"en": "Lie with your eyes under the bar, shoulder blades pulled together, feet on the floor. Lower the bar to your lower chest and press it up.",
+			"de": "Leg dich so hin, dass die Augen unter der Stange sind, Schulterblätter zusammen, Füsse am Boden. Senk die Stange zur unteren Brust und drück sie hoch."
+		}
+	},
+	{
+		"id": "dumbbell-bench-press",
+		"name": {
+			"en": "Dumbbell bench press",
+			"de": "Kurzhantel-Bankdrücken"
+		},
+		"equipment": "dumbbell",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 0.5,
+			"delts-front": 0.5,
+			"chest-upper": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on a flat bench with a dumbbell in each hand. Lower them beside your chest until you feel a stretch, then press up.",
+			"de": "Leg dich mit je einer Kurzhantel auf die Flachbank. Senk sie neben die Brust, bis du eine Dehnung spürst, und drück sie hoch."
+		}
+	},
+	{
+		"id": "incline-bench-press",
+		"name": {
+			"en": "Incline bench press",
+			"de": "Schrägbankdrücken"
+		},
+		"equipment": "barbell",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"chest-upper": 1,
+			"delts-front": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["chest", "chest-upper"],
+		"howTo": {
+			"en": "Set the bench to about 30 degrees. Lower the bar to your upper chest and press it up. A steeper bench works the shoulders more.",
+			"de": "Stell die Bank auf etwa 30 Grad. Senk die Stange zur oberen Brust und drück sie hoch. Eine steilere Bank fordert die Schultern mehr."
+		}
+	},
+	{
+		"id": "close-grip-bench-press",
+		"name": {
+			"en": "Close-grip bench press",
+			"de": "Enges Bankdrücken"
+		},
+		"equipment": "barbell",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"triceps": 1,
+			"chest": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Grip the bar about shoulder width. Lower it to your lower chest with your elbows close to your body and press up.",
+			"de": "Greif die Stange etwa schulterbreit. Senk sie mit engen Ellbogen zur unteren Brust und drück sie hoch."
+		}
+	},
+	{
+		"id": "machine-chest-press",
+		"name": {
+			"en": "Machine chest press",
+			"de": "Brustpresse"
+		},
+		"equipment": "machine",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the seat so the handles are level with the middle of your chest. Press forward and return slowly.",
+			"de": "Stell den Sitz so ein, dass die Griffe auf Höhe der Brustmitte sind. Drück nach vorne und führ langsam zurück."
+		}
+	},
+	{
+		"id": "push-up",
+		"name": {
+			"en": "Push-up",
+			"de": "Liegestütz"
+		},
+		"equipment": "bodyweight",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["chest", "triceps"],
+		"howTo": {
+			"en": "Hands a little wider than your shoulders, body in one line. Lower your chest almost to the floor and push up.",
+			"de": "Hände etwas weiter als schulterbreit, der Körper bildet eine Linie. Senk die Brust fast bis zum Boden und drück dich hoch."
+		}
+	},
+	{
+		"id": "decline-bench-press",
+		"name": {
+			"en": "Decline bench press",
+			"de": "Negativ-Bankdrücken"
+		},
+		"equipment": "barbell",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hook your feet on a bench sloping down. Lower the bar to your lower chest and press it up.",
+			"de": "Fixier die Füsse auf einer nach unten geneigten Bank. Senk die Stange zur unteren Brust und drück sie hoch."
+		}
+	},
+	{
+		"id": "incline-dumbbell-press",
+		"name": {
+			"en": "Incline dumbbell press",
+			"de": "Schrägbankdrücken mit Kurzhanteln"
+		},
+		"equipment": "dumbbell",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"chest-upper": 1,
+			"delts-front": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the bench to about 30 degrees. Lower the dumbbells beside your upper chest and press them up.",
+			"de": "Stell die Bank auf etwa 30 Grad. Senk die Kurzhanteln neben die obere Brust und drück sie hoch."
+		}
+	},
+	{
+		"id": "smith-machine-bench-press",
+		"name": {
+			"en": "Smith machine bench press",
+			"de": "Bankdrücken an der Multipresse"
+		},
+		"equipment": "machine",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 0.5,
+			"delts-front": 0.5,
+			"chest-upper": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Place the bench so the bar meets your lower chest. Turn it free, lower it to your chest and press up.",
+			"de": "Stell die Bank so, dass die Stange die untere Brust trifft. Dreh sie aus, senk sie zur Brust und drück sie hoch."
+		}
+	},
+	{
+		"id": "smith-machine-incline-press",
+		"name": {
+			"en": "Smith machine incline press",
+			"de": "Schrägbankdrücken an der Multipresse"
+		},
+		"equipment": "machine",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"chest-upper": 1,
+			"delts-front": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the bench to about 30 degrees so the bar meets your upper chest. Lower it under control and press up.",
+			"de": "Stell die Bank auf etwa 30 Grad, die Stange trifft die obere Brust. Senk sie kontrolliert und drück sie hoch."
+		}
+	},
+	{
+		"id": "incline-machine-press",
+		"name": {
+			"en": "Incline chest press machine",
+			"de": "Schräge Brustpresse"
+		},
+		"equipment": "machine",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"chest-upper": 1,
+			"delts-front": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the seat so the handles are level with your upper chest. Press up and forward and return slowly.",
+			"de": "Stell den Sitz so ein, dass die Griffe auf Höhe der oberen Brust sind. Drück nach oben vorne und führ langsam zurück."
+		}
+	},
+	{
+		"id": "paused-bench-press",
+		"name": {
+			"en": "Paused bench press",
+			"de": "Bankdrücken mit Pause"
+		},
+		"equipment": "barbell",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 0.5,
+			"delts-front": 0.5,
+			"chest-upper": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Bench press as usual and let the bar rest on your chest for about one second. Press up without bouncing.",
+			"de": "Mach Bankdrücken wie gewohnt und lass die Stange etwa eine Sekunde auf der Brust ruhen. Drück ohne Schwung hoch."
+		}
+	},
+	{
+		"id": "floor-press",
+		"name": {
+			"en": "Floor press",
+			"de": "Bankdrücken am Boden"
+		},
+		"aka": ["floor press"],
+		"equipment": "dumbbell",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on the floor with bent knees. Lower the weights until your upper arms touch the floor, pause and press up.",
+			"de": "Leg dich mit gebeugten Knien auf den Boden. Senk die Gewichte, bis die Oberarme den Boden berühren, halte kurz und drück hoch."
+		}
+	},
+	{
+		"id": "cable-chest-press",
+		"name": {
+			"en": "Cable chest press",
+			"de": "Brustdrücken am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand between two cables at chest height with one foot in front. Press both handles forward and return slowly.",
+			"de": "Steh zwischen zwei Kabelzügen auf Brusthöhe, ein Fuss vorne. Drück beide Griffe nach vorne und geh langsam zurück."
+		}
+	},
+	{
+		"id": "incline-push-up",
+		"name": {
+			"en": "Incline push-up",
+			"de": "Liegestütz mit erhöhten Händen"
+		},
+		"equipment": "bodyweight",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hands on a bench or table, body in one line. Lower your chest to the edge and push up. The higher your hands, the easier.",
+			"de": "Hände auf eine Bank oder einen Tisch, der Körper bildet eine Linie. Senk die Brust zur Kante und drück dich hoch. Je höher die Hände, desto leichter."
+		}
+	},
+	{
+		"id": "knee-push-up",
+		"name": {
+			"en": "Knee push-up",
+			"de": "Liegestütz auf den Knien"
+		},
+		"equipment": "bodyweight",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hands a little wider than your shoulders, knees on the floor. Lower your chest almost to the floor and push up with straight hips.",
+			"de": "Hände etwas weiter als schulterbreit, Knie am Boden. Senk die Brust fast bis zum Boden und drück dich mit gestreckter Hüfte hoch."
+		}
+	},
+	{
+		"id": "decline-push-up",
+		"name": {
+			"en": "Decline push-up",
+			"de": "Liegestütz mit erhöhten Füssen"
+		},
+		"equipment": "bodyweight",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"chest-upper": 0.5,
+			"triceps": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Feet on a bench, hands on the floor. Keep your body in one line, lower your chest and push up.",
+			"de": "Füsse auf einer Bank, Hände am Boden. Halte den Körper in einer Linie, senk die Brust und drück dich hoch."
+		}
+	},
+	{
+		"id": "diamond-push-up",
+		"name": {
+			"en": "Diamond push-up",
+			"de": "Enger Liegestütz"
+		},
+		"equipment": "bodyweight",
+		"pattern": "horizontal-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"triceps": 1,
+			"chest": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Place your hands close together under your chest. Lower yourself with your elbows close to your body and push up.",
+			"de": "Stell die Hände eng zusammen unter die Brust. Senk dich mit engen Ellbogen ab und drück dich hoch."
+		}
+	},
+	{
+		"id": "dip",
+		"name": {
+			"en": "Dip",
+			"de": "Barrenstütz"
+		},
+		"equipment": "bodyweight",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 1,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold yourself up on the bars. Lean slightly forward, bend your arms until your upper arms are about level and push up.",
+			"de": "Stütz dich auf die Barren. Neig dich leicht nach vorne, beug die Arme, bis die Oberarme etwa waagrecht sind, und drück dich hoch."
+		}
+	},
+	{
+		"id": "overhead-press",
+		"name": {
+			"en": "Overhead press",
+			"de": "Schulterdrücken mit Langhantel"
+		},
+		"aka": ["OHP", "military press"],
+		"equipment": "barbell",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 1,
+			"delts-side": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand with the bar on your front shoulders. Brace your core and press the bar straight up, moving your head slightly out of the way.",
+			"de": "Steh mit der Stange auf den vorderen Schultern. Spann den Rumpf an und drück die Stange gerade nach oben, der Kopf weicht leicht aus."
+		}
+	},
+	{
+		"id": "dumbbell-shoulder-press",
+		"name": {
+			"en": "Dumbbell shoulder press",
+			"de": "Schulterdrücken mit Kurzhanteln"
+		},
+		"equipment": "dumbbell",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 1,
+			"delts-side": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit upright with the dumbbells at ear height. Press them up until your arms are straight and lower slowly.",
+			"de": "Setz dich aufrecht hin, die Kurzhanteln auf Ohrhöhe. Drück sie hoch, bis die Arme gestreckt sind, und senk langsam ab."
+		}
+	},
+	{
+		"id": "machine-shoulder-press",
+		"name": {
+			"en": "Machine shoulder press",
+			"de": "Schulterpresse"
+		},
+		"equipment": "machine",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 1,
+			"delts-side": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the seat so the handles start at about ear height. Press up and lower slowly.",
+			"de": "Stell den Sitz so ein, dass die Griffe etwa auf Ohrhöhe beginnen. Drück hoch und senk langsam ab."
+		}
+	},
+	{
+		"id": "push-press",
+		"name": {
+			"en": "Push press",
+			"de": "Push Press"
+		},
+		"equipment": "barbell",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 1,
+			"delts-side": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": ["quads"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Bar on your front shoulders. Dip your knees a little, push up fast and press the bar overhead with that swing.",
+			"de": "Stange auf den vorderen Schultern. Geh leicht in die Knie, streck sie schnell und drück die Stange mit diesem Schwung über den Kopf."
+		}
+	},
+	{
+		"id": "assisted-dip",
+		"name": {
+			"en": "Assisted dip machine",
+			"de": "Dip-Maschine mit Unterstützung"
+		},
+		"equipment": "machine",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"triceps": 1,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Kneel on the pad and hold the bars. Lower yourself until your upper arms are about level and push up. More weight means more help.",
+			"de": "Knie aufs Polster und fass die Barren. Senk dich, bis die Oberarme etwa waagrecht sind, und drück dich hoch. Mehr Gewicht hilft mehr."
+		}
+	},
+	{
+		"id": "bench-dip",
+		"name": {
+			"en": "Bench dip",
+			"de": "Dip an der Bank"
+		},
+		"equipment": "bodyweight",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"triceps": 1,
+			"chest": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hands on the edge of a bench behind you, legs in front. Bend your arms until your elbows are at a right angle and push up.",
+			"de": "Hände auf die Bankkante hinter dir, Beine nach vorne. Beug die Arme, bis die Ellbogen im rechten Winkel sind, und drück dich hoch."
+		}
+	},
+	{
+		"id": "landmine-press",
+		"name": {
+			"en": "Landmine press",
+			"de": "Landmine Press"
+		},
+		"equipment": "barbell",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"delts-front": 1,
+			"chest-upper": 0.5,
+			"chest": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold the free end of an anchored bar at your shoulder. Press it up and forward and lower it slowly.",
+			"de": "Halte das freie Ende einer verankerten Stange an der Schulter. Drück sie nach vorne oben und senk sie langsam."
+		}
+	},
+	{
+		"id": "arnold-press",
+		"name": {
+			"en": "Arnold press",
+			"de": "Arnold Press"
+		},
+		"equipment": "dumbbell",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 1,
+			"delts-side": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Start with the dumbbells in front of your shoulders, palms facing you. Turn your hands outwards while you press up and reverse on the way down.",
+			"de": "Beginne mit den Kurzhanteln vor den Schultern, Handflächen zu dir. Dreh die Hände beim Hochdrücken nach aussen und beim Senken zurück."
+		}
+	},
+	{
+		"id": "seated-barbell-press",
+		"name": {
+			"en": "Seated barbell press",
+			"de": "Schulterdrücken sitzend mit Langhantel"
+		},
+		"equipment": "barbell",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 1,
+			"delts-side": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit with your back supported, bar at chin height. Press it straight up and lower it under control.",
+			"de": "Setz dich mit gestütztem Rücken hin, die Stange auf Kinnhöhe. Drück sie gerade hoch und senk sie kontrolliert."
+		}
+	},
+	{
+		"id": "smith-machine-shoulder-press",
+		"name": {
+			"en": "Smith machine shoulder press",
+			"de": "Schulterdrücken an der Multipresse"
+		},
+		"equipment": "machine",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 1,
+			"delts-side": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit upright with the bar just in front of your face. Turn it free, press up and lower to chin height.",
+			"de": "Setz dich aufrecht hin, die Stange knapp vor dem Gesicht. Dreh sie aus, drück hoch und senk bis auf Kinnhöhe."
+		}
+	},
+	{
+		"id": "kettlebell-press",
+		"name": {
+			"en": "Kettlebell press",
+			"de": "Schulterdrücken mit Kettlebell"
+		},
+		"equipment": "kettlebell",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"delts-front": 1,
+			"delts-side": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold the kettlebell at your shoulder with a straight wrist. Press it overhead without leaning and lower slowly.",
+			"de": "Halte die Kettlebell mit geradem Handgelenk an der Schulter. Drück sie über den Kopf, ohne dich zu neigen, und senk langsam ab."
+		}
+	},
+	{
+		"id": "pike-push-up",
+		"name": {
+			"en": "Pike push-up",
+			"de": "Pike-Liegestütz"
+		},
+		"equipment": "bodyweight",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 1,
+			"delts-side": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hands and feet on the floor, hips high. Lower your head between your hands and push up again.",
+			"de": "Hände und Füsse am Boden, Hüfte hoch. Senk den Kopf zwischen die Hände und drück dich wieder hoch."
+		}
+	},
+	{
+		"id": "handstand-push-up",
+		"name": {
+			"en": "Handstand push-up",
+			"de": "Handstand-Liegestütz"
+		},
+		"equipment": "bodyweight",
+		"pattern": "vertical-push",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 1,
+			"delts-side": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": ["traps-upper"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand on your hands with your heels against a wall. Lower your head to a mat under control and push up.",
+			"de": "Steh im Handstand mit den Fersen an der Wand. Senk den Kopf kontrolliert auf eine Matte und drück dich hoch."
+		}
+	},
+	{
+		"id": "cable-fly",
+		"name": {
+			"en": "Cable fly",
+			"de": "Fliegende am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "chest-fly",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1
+		},
+		"alsoInvolved": ["delts-front"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand between two cables with your elbows slightly bent. Bring your hands together in front of your chest in a wide arc, then open slowly.",
+			"de": "Steh mit leicht gebeugten Ellbogen zwischen zwei Kabelzügen. Führ die Hände in einem weiten Bogen vor der Brust zusammen und öffne langsam."
+		}
+	},
+	{
+		"id": "pec-deck",
+		"name": {
+			"en": "Pec deck",
+			"de": "Butterfly-Maschine"
+		},
+		"aka": ["butterfly"],
+		"equipment": "machine",
+		"pattern": "chest-fly",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1
+		},
+		"alsoInvolved": ["delts-front"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the seat so the handles are at chest height. Bring them together in front of you and open slowly.",
+			"de": "Stell den Sitz so ein, dass die Griffe auf Brusthöhe sind. Führ sie vor dir zusammen und öffne langsam."
+		}
+	},
+	{
+		"id": "dumbbell-fly",
+		"name": {
+			"en": "Dumbbell fly",
+			"de": "Fliegende mit Kurzhanteln"
+		},
+		"equipment": "dumbbell",
+		"pattern": "chest-fly",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1
+		},
+		"alsoInvolved": ["delts-front"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on a bench with the dumbbells above your chest, elbows slightly bent. Open your arms wide until you feel a stretch and close them.",
+			"de": "Leg dich auf eine Bank, Kurzhanteln über der Brust, Ellbogen leicht gebeugt. Öffne die Arme weit, bis du eine Dehnung spürst, und schliess sie."
+		}
+	},
+	{
+		"id": "incline-dumbbell-fly",
+		"name": {
+			"en": "Incline dumbbell fly",
+			"de": "Fliegende auf der Schrägbank"
+		},
+		"equipment": "dumbbell",
+		"pattern": "chest-fly",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"chest-upper": 1
+		},
+		"alsoInvolved": ["delts-front"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the bench to about 30 degrees. Open your arms wide with slightly bent elbows and bring them together above your chest.",
+			"de": "Stell die Bank auf etwa 30 Grad. Öffne die Arme mit leicht gebeugten Ellbogen weit und führ sie über der Brust zusammen."
+		}
+	},
+	{
+		"id": "low-cable-fly",
+		"name": {
+			"en": "Low-to-high cable fly",
+			"de": "Fliegende am tiefen Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "chest-fly",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1,
+			"chest-upper": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set both cables low. Bring your hands up and together in front of your upper chest and return slowly.",
+			"de": "Stell beide Kabelzüge tief. Führ die Hände nach oben vor die obere Brust zusammen und geh langsam zurück."
+		}
+	},
+	{
+		"id": "high-cable-fly",
+		"name": {
+			"en": "High-to-low cable fly",
+			"de": "Fliegende am hohen Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "chest-fly",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 1
+		},
+		"alsoInvolved": ["delts-front"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set both cables high. Bring your hands down and together in front of your hips and return slowly.",
+			"de": "Stell beide Kabelzüge hoch. Führ die Hände nach unten vor die Hüfte zusammen und geh langsam zurück."
+		}
+	},
+	{
+		"id": "barbell-row",
+		"name": {
+			"en": "Barbell row",
+			"de": "Langhantelrudern"
+		},
+		"equipment": "barbell",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 1,
+			"lats": 1,
+			"biceps": 0.5,
+			"delts-rear": 0.5
+		},
+		"alsoInvolved": ["lower-back", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Bend forward with a flat back, bar hanging below your shoulders. Pull it to your stomach and lower it under control.",
+			"de": "Beug dich mit geradem Rücken nach vorne, die Stange hängt unter den Schultern. Zieh sie zum Bauch und senk sie kontrolliert."
+		}
+	},
+	{
+		"id": "dumbbell-row",
+		"name": {
+			"en": "Dumbbell row",
+			"de": "Kurzhantelrudern"
+		},
+		"equipment": "dumbbell",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"lats": 1,
+			"upper-back": 1,
+			"biceps": 0.5,
+			"delts-rear": 0.5
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "study",
+		"measured": ["biceps"],
+		"howTo": {
+			"en": "Support one hand and knee on a bench. Pull the dumbbell to your hip and lower it until your arm is straight.",
+			"de": "Stütz eine Hand und ein Knie auf eine Bank. Zieh die Kurzhantel zur Hüfte und senk sie, bis der Arm gestreckt ist."
+		}
+	},
+	{
+		"id": "seated-cable-row",
+		"name": {
+			"en": "Seated cable row",
+			"de": "Rudern am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 1,
+			"lats": 1,
+			"biceps": 0.5,
+			"delts-rear": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit upright with slightly bent knees. Pull the handle to your stomach, bring your shoulder blades together and return slowly.",
+			"de": "Setz dich aufrecht mit leicht gebeugten Knien hin. Zieh den Griff zum Bauch, führ die Schulterblätter zusammen und geh langsam zurück."
+		}
+	},
+	{
+		"id": "chest-supported-row",
+		"name": {
+			"en": "Chest-supported row",
+			"de": "Rudern mit Brustauflage"
+		},
+		"equipment": "machine",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 1,
+			"lats": 0.5,
+			"delts-rear": 0.5,
+			"biceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lean your chest against the pad. Pull the handles towards you, bring your shoulder blades together and let go slowly.",
+			"de": "Lehn die Brust ans Polster. Zieh die Griffe zu dir, führ die Schulterblätter zusammen und lass langsam nach."
+		}
+	},
+	{
+		"id": "inverted-row",
+		"name": {
+			"en": "Inverted row",
+			"de": "Umgekehrtes Rudern"
+		},
+		"aka": ["bodyweight row"],
+		"equipment": "bodyweight",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 1,
+			"lats": 0.5,
+			"delts-rear": 0.5,
+			"biceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hang under a low bar with a straight body, heels on the floor. Pull your chest to the bar and lower yourself slowly.",
+			"de": "Häng dich mit geradem Körper unter eine tiefe Stange, Fersen am Boden. Zieh die Brust zur Stange und lass dich langsam ab."
+		}
+	},
+	{
+		"id": "pendlay-row",
+		"name": {
+			"en": "Pendlay row",
+			"de": "Pendlay-Rudern"
+		},
+		"equipment": "barbell",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 1,
+			"lats": 1,
+			"biceps": 0.5,
+			"delts-rear": 0.5
+		},
+		"alsoInvolved": ["lower-back", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Bend forward until your back is about level, bar on the floor. Pull it fast to your lower chest and set it down each time.",
+			"de": "Beug dich nach vorne, bis der Rücken etwa waagrecht ist, die Stange am Boden. Zieh sie zügig zur unteren Brust und leg sie jedes Mal ab."
+		}
+	},
+	{
+		"id": "t-bar-row",
+		"name": {
+			"en": "T-bar row",
+			"de": "T-Bar-Rudern"
+		},
+		"equipment": "barbell",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 1,
+			"lats": 1,
+			"biceps": 0.5,
+			"delts-rear": 0.5
+		},
+		"alsoInvolved": ["lower-back", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand over the bar and bend forward with a flat back. Pull the handles to your chest and lower slowly.",
+			"de": "Steh über der Stange und beug dich mit geradem Rücken nach vorne. Zieh die Griffe zur Brust und senk langsam ab."
+		}
+	},
+	{
+		"id": "machine-row",
+		"name": {
+			"en": "Machine row",
+			"de": "Rudern an der Maschine"
+		},
+		"equipment": "machine",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 1,
+			"lats": 1,
+			"biceps": 0.5,
+			"delts-rear": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the pad so you can just reach the handles. Pull them to your sides, bring your shoulder blades together and return slowly.",
+			"de": "Stell das Polster so ein, dass du die Griffe gerade erreichst. Zieh sie an die Seiten, führ die Schulterblätter zusammen und geh langsam zurück."
+		}
+	},
+	{
+		"id": "single-arm-cable-row",
+		"name": {
+			"en": "Single-arm cable row",
+			"de": "Einarmiges Rudern am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"upper-back": 1,
+			"lats": 1,
+			"biceps": 0.5,
+			"delts-rear": 0.5
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit or stand facing the cable. Pull the handle to your side without turning your body and return slowly.",
+			"de": "Sitz oder steh mit Blick zum Kabelzug. Zieh den Griff an die Seite, ohne den Körper zu drehen, und geh langsam zurück."
+		}
+	},
+	{
+		"id": "wide-grip-cable-row",
+		"name": {
+			"en": "Wide-grip cable row",
+			"de": "Breites Rudern am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 1,
+			"delts-rear": 0.5,
+			"lats": 0.5,
+			"biceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Grip the wide bar with both hands. Pull it to your lower chest with your elbows out and return slowly.",
+			"de": "Fass die breite Stange mit beiden Händen. Zieh sie mit den Ellbogen nach aussen zur unteren Brust und geh langsam zurück."
+		}
+	},
+	{
+		"id": "incline-dumbbell-row",
+		"name": {
+			"en": "Incline bench dumbbell row",
+			"de": "Kurzhantelrudern auf der Schrägbank"
+		},
+		"aka": ["chest-supported row"],
+		"equipment": "dumbbell",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 1,
+			"lats": 0.5,
+			"delts-rear": 0.5,
+			"biceps": 0.5
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie face down on a bench set to about 30 degrees. Pull the dumbbells to your sides and lower them slowly.",
+			"de": "Leg dich bäuchlings auf eine auf etwa 30 Grad gestellte Bank. Zieh die Kurzhanteln an die Seiten und senk sie langsam."
+		}
+	},
+	{
+		"id": "band-row",
+		"name": {
+			"en": "Band row",
+			"de": "Rudern mit Band"
+		},
+		"equipment": "band",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 1,
+			"lats": 1,
+			"biceps": 0.5,
+			"delts-rear": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Fix the band at stomach height. Pull your hands to your sides, bring your shoulder blades together and return slowly.",
+			"de": "Befestige das Band auf Bauchhöhe. Zieh die Hände an die Seiten, führ die Schulterblätter zusammen und geh langsam zurück."
+		}
+	},
+	{
+		"id": "renegade-row",
+		"name": {
+			"en": "Renegade row",
+			"de": "Renegade Row"
+		},
+		"equipment": "dumbbell",
+		"pattern": "horizontal-pull",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"upper-back": 0.5,
+			"lats": 0.5,
+			"abs": 0.5,
+			"obliques": 0.5
+		},
+		"alsoInvolved": ["biceps"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Hold a push-up position on two dumbbells, feet wide. Pull one dumbbell to your hip without turning your body and set it down.",
+			"de": "Geh auf zwei Kurzhanteln in die Liegestützposition, Füsse breit. Zieh eine Kurzhantel zur Hüfte, ohne den Körper zu drehen, und setz sie ab."
+		}
+	},
+	{
+		"id": "upright-row",
+		"name": {
+			"en": "Upright row",
+			"de": "Aufrechtes Rudern"
+		},
+		"equipment": "barbell",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-side": 1,
+			"traps-upper": 0.5
+		},
+		"alsoInvolved": ["biceps"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold the bar a little wider than your shoulders. Pull it up along your body until your elbows are at shoulder height.",
+			"de": "Greif die Stange etwas weiter als schulterbreit. Zieh sie am Körper hoch, bis die Ellbogen auf Schulterhöhe sind."
+		}
+	},
+	{
+		"id": "pull-up",
+		"name": {
+			"en": "Pull-up",
+			"de": "Klimmzug"
+		},
+		"equipment": "bodyweight",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1,
+			"biceps": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hang from the bar with an overhand grip, a little wider than your shoulders. Pull up until your chin is over the bar and lower yourself fully.",
+			"de": "Häng dich im Obergriff etwas weiter als schulterbreit an die Stange. Zieh dich hoch, bis das Kinn über der Stange ist, und lass dich ganz ab."
+		}
+	},
+	{
+		"id": "chin-up",
+		"name": {
+			"en": "Chin-up",
+			"de": "Klimmzug im Untergriff"
+		},
+		"equipment": "bodyweight",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1,
+			"biceps": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hang from the bar with your palms facing you, about shoulder width. Pull up until your chin is over the bar and lower yourself fully.",
+			"de": "Häng dich mit den Handflächen zu dir etwa schulterbreit an die Stange. Zieh dich hoch, bis das Kinn über der Stange ist, und lass dich ganz ab."
+		}
+	},
+	{
+		"id": "lat-pulldown",
+		"name": {
+			"en": "Lat pulldown",
+			"de": "Latzug"
+		},
+		"equipment": "cable",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1,
+			"biceps": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["biceps"],
+		"howTo": {
+			"en": "Grip the bar a little wider than your shoulders, thighs under the pad. Pull the bar to your upper chest and let it up slowly.",
+			"de": "Greif die Stange etwas weiter als schulterbreit, Oberschenkel unter dem Polster. Zieh sie zur oberen Brust und lass sie langsam hoch."
+		}
+	},
+	{
+		"id": "assisted-pull-up",
+		"name": {
+			"en": "Assisted pull-up machine",
+			"de": "Klimmzug-Maschine mit Unterstützung"
+		},
+		"equipment": "machine",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1,
+			"biceps": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Kneel on the pad and grip the bar. Pull up until your chin is over it and lower yourself fully. More weight means more help.",
+			"de": "Knie aufs Polster und greif die Stange. Zieh dich hoch, bis das Kinn darüber ist, und lass dich ganz ab. Mehr Gewicht hilft mehr."
+		}
+	},
+	{
+		"id": "band-assisted-pull-up",
+		"name": {
+			"en": "Band-assisted pull-up",
+			"de": "Klimmzug mit Band"
+		},
+		"equipment": "band",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1,
+			"biceps": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hang a band over the bar and put a foot or knee in it. Pull up until your chin is over the bar and lower yourself fully.",
+			"de": "Häng ein Band über die Stange und stell einen Fuss oder ein Knie hinein. Zieh dich hoch, bis das Kinn über der Stange ist, und lass dich ganz ab."
+		}
+	},
+	{
+		"id": "neutral-grip-pull-up",
+		"name": {
+			"en": "Neutral-grip pull-up",
+			"de": "Klimmzug im Parallelgriff"
+		},
+		"equipment": "bodyweight",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1,
+			"biceps": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Grip two parallel handles with your palms facing each other. Pull up until your chin passes your hands and lower yourself fully.",
+			"de": "Greif zwei parallele Griffe, Handflächen zueinander. Zieh dich hoch, bis das Kinn über den Händen ist, und lass dich ganz ab."
+		}
+	},
+	{
+		"id": "close-grip-pulldown",
+		"name": {
+			"en": "Close-grip lat pulldown",
+			"de": "Enger Latzug"
+		},
+		"equipment": "cable",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1,
+			"biceps": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Use the narrow handle, thighs under the pad. Pull it to your upper chest with your elbows close and let it up slowly.",
+			"de": "Nimm den engen Griff, Oberschenkel unter dem Polster. Zieh ihn mit engen Ellbogen zur oberen Brust und lass ihn langsam hoch."
+		}
+	},
+	{
+		"id": "underhand-pulldown",
+		"name": {
+			"en": "Underhand lat pulldown",
+			"de": "Latzug im Untergriff"
+		},
+		"equipment": "cable",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1,
+			"biceps": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Grip the bar shoulder width with your palms facing you. Pull it to your upper chest and let it up slowly.",
+			"de": "Greif die Stange schulterbreit, Handflächen zu dir. Zieh sie zur oberen Brust und lass sie langsam hoch."
+		}
+	},
+	{
+		"id": "single-arm-pulldown",
+		"name": {
+			"en": "Single-arm lat pulldown",
+			"de": "Einarmiger Latzug"
+		},
+		"equipment": "cable",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"lats": 1,
+			"biceps": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit or kneel under a high cable. Pull the handle down until your elbow is at your side and let it up slowly.",
+			"de": "Sitz oder knie unter dem hohen Kabelzug. Zieh den Griff nach unten, bis der Ellbogen am Körper ist, und lass ihn langsam hoch."
+		}
+	},
+	{
+		"id": "machine-pulldown",
+		"name": {
+			"en": "Pulldown machine",
+			"de": "Latzug-Maschine"
+		},
+		"equipment": "machine",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1,
+			"biceps": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the thigh pad so you stay seated. Pull the handles down to shoulder height and let them up slowly.",
+			"de": "Stell das Oberschenkelpolster so ein, dass du sitzen bleibst. Zieh die Griffe bis auf Schulterhöhe und lass sie langsam hoch."
+		}
+	},
+	{
+		"id": "band-pulldown",
+		"name": {
+			"en": "Band pulldown",
+			"de": "Latzug mit Band"
+		},
+		"equipment": "band",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1,
+			"biceps": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Fix the band above you and kneel down. Pull your hands to your shoulders with your elbows pointing down and return slowly.",
+			"de": "Befestige das Band über dir und knie dich hin. Zieh die Hände zu den Schultern, Ellbogen nach unten, und geh langsam zurück."
+		}
+	},
+	{
+		"id": "muscle-up",
+		"name": {
+			"en": "Muscle-up",
+			"de": "Muscle-up"
+		},
+		"equipment": "bodyweight",
+		"pattern": "vertical-pull",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1,
+			"upper-back": 0.5,
+			"biceps": 0.5,
+			"chest": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Pull yourself up fast to chest height. Turn your wrists over the bar and push up until your arms are straight.",
+			"de": "Zieh dich schnell bis auf Brusthöhe hoch. Dreh die Handgelenke über die Stange und drück dich hoch, bis die Arme gestreckt sind."
+		}
+	},
+	{
+		"id": "straight-arm-pulldown",
+		"name": {
+			"en": "Straight-arm pulldown",
+			"de": "Latzug mit gestreckten Armen"
+		},
+		"equipment": "cable",
+		"pattern": "shoulder-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"lats": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand in front of a high cable with your arms almost straight. Pull the bar down to your thighs in an arc and return slowly.",
+			"de": "Steh mit fast gestreckten Armen vor dem hohen Kabelzug. Zieh die Stange in einem Bogen zu den Oberschenkeln und geh langsam zurück."
+		}
+	},
+	{
+		"id": "dumbbell-pullover",
+		"name": {
+			"en": "Dumbbell pullover",
+			"de": "Überzug mit Kurzhantel"
+		},
+		"equipment": "dumbbell",
+		"pattern": "shoulder-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 0.5,
+			"lats": 0.5
+		},
+		"alsoInvolved": ["triceps", "triceps-long"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on a bench and hold one dumbbell above your chest. Lower it behind your head with almost straight arms and pull it back.",
+			"de": "Leg dich auf eine Bank und halte eine Kurzhantel über der Brust. Senk sie mit fast gestreckten Armen hinter den Kopf und zieh sie zurück."
+		}
+	},
+	{
+		"id": "dumbbell-lateral-raise",
+		"name": {
+			"en": "Dumbbell lateral raise",
+			"de": "Seitheben mit Kurzhanteln"
+		},
+		"equipment": "dumbbell",
+		"pattern": "shoulder-abduction",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-side": 1
+		},
+		"alsoInvolved": ["delts-front", "traps-upper"],
+		"basis": "study",
+		"measured": ["delts-side"],
+		"howTo": {
+			"en": "Hold the dumbbells at your sides, elbows slightly bent. Raise your arms sideways to shoulder height and lower slowly.",
+			"de": "Halte die Kurzhanteln neben dem Körper, Ellbogen leicht gebeugt. Heb die Arme seitlich bis auf Schulterhöhe und senk langsam ab."
+		}
+	},
+	{
+		"id": "cable-lateral-raise",
+		"name": {
+			"en": "Cable lateral raise",
+			"de": "Seitheben am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "shoulder-abduction",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"delts-side": 1
+		},
+		"alsoInvolved": ["delts-front", "traps-upper"],
+		"basis": "study",
+		"measured": ["delts-side"],
+		"howTo": {
+			"en": "Stand sideways to a low cable and hold it with the far hand. Raise your arm sideways to shoulder height and lower slowly.",
+			"de": "Steh seitlich zum tiefen Kabelzug und fass ihn mit der äusseren Hand. Heb den Arm seitlich bis auf Schulterhöhe und senk langsam ab."
+		}
+	},
+	{
+		"id": "machine-lateral-raise",
+		"name": {
+			"en": "Lateral raise machine",
+			"de": "Seitheben an der Maschine"
+		},
+		"equipment": "machine",
+		"pattern": "shoulder-abduction",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-side": 1
+		},
+		"alsoInvolved": ["delts-front", "traps-upper"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Arms against the pads, shoulders in line with the pivots. Raise your arms to shoulder height and lower slowly.",
+			"de": "Arme an die Polster, Schultern auf Höhe der Drehachsen. Heb die Arme bis auf Schulterhöhe und senk langsam ab."
+		}
+	},
+	{
+		"id": "band-lateral-raise",
+		"name": {
+			"en": "Band lateral raise",
+			"de": "Seitheben mit Band"
+		},
+		"equipment": "band",
+		"pattern": "shoulder-abduction",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-side": 1
+		},
+		"alsoInvolved": ["delts-front", "traps-upper"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand on the band and hold the ends. Raise your arms sideways to shoulder height and lower slowly.",
+			"de": "Steh auf dem Band und halte die Enden. Heb die Arme seitlich bis auf Schulterhöhe und senk langsam ab."
+		}
+	},
+	{
+		"id": "front-raise",
+		"name": {
+			"en": "Front raise",
+			"de": "Frontheben"
+		},
+		"equipment": "dumbbell",
+		"pattern": "shoulder-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 1
+		},
+		"alsoInvolved": ["delts-side"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold the dumbbells in front of your thighs. Raise them forward to shoulder height without swinging and lower slowly.",
+			"de": "Halte die Kurzhanteln vor den Oberschenkeln. Heb sie ohne Schwung nach vorne bis auf Schulterhöhe und senk langsam ab."
+		}
+	},
+	{
+		"id": "cable-front-raise",
+		"name": {
+			"en": "Cable front raise",
+			"de": "Frontheben am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "shoulder-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 1
+		},
+		"alsoInvolved": ["delts-side"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand with your back to a low cable, handle between your legs. Raise your arms forward to shoulder height and lower slowly.",
+			"de": "Steh mit dem Rücken zum tiefen Kabelzug, Griff zwischen den Beinen. Heb die Arme nach vorne bis auf Schulterhöhe und senk langsam ab."
+		}
+	},
+	{
+		"id": "rear-delt-fly",
+		"name": {
+			"en": "Rear delt fly",
+			"de": "Reverse Fly"
+		},
+		"equipment": "dumbbell",
+		"pattern": "horizontal-abduction",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-rear": 1,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Bend forward with a flat back. Raise the dumbbells out to the sides with slightly bent elbows and lower slowly.",
+			"de": "Beug dich mit geradem Rücken nach vorne. Heb die Kurzhanteln mit leicht gebeugten Ellbogen zur Seite und senk langsam ab."
+		}
+	},
+	{
+		"id": "band-pull-apart",
+		"name": {
+			"en": "Band pull-apart",
+			"de": "Band auseinanderziehen"
+		},
+		"equipment": "band",
+		"pattern": "horizontal-abduction",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-rear": 1,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold a band in front of your chest with straight arms. Pull it apart until it touches your chest and return slowly.",
+			"de": "Halte ein Band mit gestreckten Armen vor der Brust. Zieh es auseinander, bis es die Brust berührt, und geh langsam zurück."
+		}
+	},
+	{
+		"id": "face-pull",
+		"name": {
+			"en": "Face pull",
+			"de": "Face Pull"
+		},
+		"equipment": "cable",
+		"pattern": "horizontal-abduction",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-rear": 1,
+			"upper-back": 0.5,
+			"rotator-cuff": 0.5
+		},
+		"alsoInvolved": ["biceps"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the cable to face height with a rope. Pull the rope towards your face with high elbows, hands ending beside your ears.",
+			"de": "Stell den Kabelzug mit Seil auf Gesichtshöhe. Zieh das Seil mit hohen Ellbogen zum Gesicht, die Hände enden neben den Ohren."
+		}
+	},
+	{
+		"id": "reverse-pec-deck",
+		"name": {
+			"en": "Reverse pec deck",
+			"de": "Reverse Butterfly"
+		},
+		"aka": ["reverse fly machine"],
+		"equipment": "machine",
+		"pattern": "horizontal-abduction",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-rear": 1,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit facing the pad with the handles at shoulder height. Move your arms back in a wide arc and return slowly.",
+			"de": "Setz dich mit der Brust zum Polster, die Griffe auf Schulterhöhe. Führ die Arme in einem weiten Bogen nach hinten und langsam zurück."
+		}
+	},
+	{
+		"id": "cable-rear-delt-fly",
+		"name": {
+			"en": "Cable rear delt fly",
+			"de": "Reverse Fly am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "horizontal-abduction",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"delts-rear": 1,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Cross two cables at shoulder height, left hand on the right cable. Pull your arms apart with slightly bent elbows and return.",
+			"de": "Fass zwei Kabel auf Schulterhöhe über Kreuz. Zieh die Arme mit leicht gebeugten Ellbogen auseinander und geh zurück."
+		}
+	},
+	{
+		"id": "barbell-shrug",
+		"name": {
+			"en": "Shrug",
+			"de": "Schulterheben"
+		},
+		"equipment": "barbell",
+		"pattern": "scapular-elevation",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"traps-upper": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand with the bar in front of your thighs, arms straight. Lift your shoulders straight up, hold briefly and lower.",
+			"de": "Steh mit der Stange vor den Oberschenkeln, Arme gestreckt. Zieh die Schultern gerade hoch, halte kurz und senk ab."
+		}
+	},
+	{
+		"id": "dumbbell-shrug",
+		"name": {
+			"en": "Dumbbell shrug",
+			"de": "Schulterheben mit Kurzhanteln"
+		},
+		"equipment": "dumbbell",
+		"pattern": "scapular-elevation",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"traps-upper": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold heavy dumbbells at your sides. Lift your shoulders straight up, hold briefly and lower.",
+			"de": "Halte schwere Kurzhanteln neben dem Körper. Zieh die Schultern gerade hoch, halte kurz und senk ab."
+		}
+	},
+	{
+		"id": "prone-y-raise",
+		"name": {
+			"en": "Prone Y raise",
+			"de": "Y-Heben in Bauchlage"
+		},
+		"equipment": "dumbbell",
+		"pattern": "scapular",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 1,
+			"rotator-cuff": 0.5
+		},
+		"alsoInvolved": ["delts-rear"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie face down on an incline bench. Raise your arms in a Y above your head, thumbs up, and lower slowly.",
+			"de": "Leg dich mit der Brust auf eine Schrägbank. Heb die Arme in Y-Form über den Kopf, Daumen nach oben, und senk langsam ab."
+		}
+	},
+	{
+		"id": "scapular-pull-up",
+		"name": {
+			"en": "Scapular pull-up",
+			"de": "Schulterblatt-Klimmzug"
+		},
+		"aka": ["scap pull-up"],
+		"equipment": "bodyweight",
+		"pattern": "scapular",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"upper-back": 0.5
+		},
+		"alsoInvolved": ["lats", "forearms"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Hang from a bar with straight arms. Pull your shoulder blades down so your body rises a little, then let go slowly.",
+			"de": "Häng dich mit gestreckten Armen an eine Stange. Zieh die Schulterblätter nach unten, sodass du leicht steigst, und lass langsam nach."
+		}
+	},
+	{
+		"id": "cable-external-rotation",
+		"name": {
+			"en": "Cable external rotation",
+			"de": "Aussenrotation am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "shoulder-rotation",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"rotator-cuff": 1
+		},
+		"alsoInvolved": ["delts-rear"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand sideways to the cable, elbow bent at your side. Turn your forearm outwards and return slowly. Use a light weight.",
+			"de": "Steh seitlich zum Kabelzug, der Ellbogen liegt gebeugt am Körper. Dreh den Unterarm nach aussen und langsam zurück. Nimm ein leichtes Gewicht."
+		}
+	},
+	{
+		"id": "band-external-rotation",
+		"name": {
+			"en": "Band external rotation",
+			"de": "Aussenrotation mit Band"
+		},
+		"equipment": "band",
+		"pattern": "shoulder-rotation",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"rotator-cuff": 1
+		},
+		"alsoInvolved": ["delts-rear"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Fix the band at elbow height and keep your elbow at your side. Turn your forearm outwards and return slowly.",
+			"de": "Befestige das Band auf Ellbogenhöhe, der Ellbogen bleibt am Körper. Dreh den Unterarm nach aussen und langsam zurück."
+		}
+	},
+	{
+		"id": "cable-internal-rotation",
+		"name": {
+			"en": "Cable internal rotation",
+			"de": "Innenrotation am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "shoulder-rotation",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"rotator-cuff": 1
+		},
+		"alsoInvolved": ["chest"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand sideways to the cable, elbow bent at your side. Turn your forearm towards your stomach and return slowly.",
+			"de": "Steh seitlich zum Kabelzug, der Ellbogen liegt gebeugt am Körper. Dreh den Unterarm zum Bauch und langsam zurück."
+		}
+	},
+	{
+		"id": "side-lying-external-rotation",
+		"name": {
+			"en": "Side-lying external rotation",
+			"de": "Aussenrotation in Seitenlage"
+		},
+		"equipment": "dumbbell",
+		"pattern": "shoulder-rotation",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"rotator-cuff": 1
+		},
+		"alsoInvolved": ["delts-rear"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your side, upper elbow bent at your waist. Turn the light dumbbell up and lower it slowly.",
+			"de": "Leg dich auf die Seite, der obere Ellbogen liegt gebeugt an der Taille. Dreh die leichte Kurzhantel nach oben und senk sie langsam."
+		}
+	},
+	{
+		"id": "barbell-curl",
+		"name": {
+			"en": "Barbell curl",
+			"de": "Langhantel-Curl"
+		},
+		"equipment": "barbell",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"biceps": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand with your elbows at your sides. Curl the bar up without swinging and lower it slowly.",
+			"de": "Steh mit den Ellbogen am Körper. Beug die Arme ohne Schwung und senk die Stange langsam."
+		}
+	},
+	{
+		"id": "dumbbell-curl",
+		"name": {
+			"en": "Dumbbell curl",
+			"de": "Kurzhantel-Curl"
+		},
+		"equipment": "dumbbell",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"biceps": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "study",
+		"measured": ["biceps"],
+		"howTo": {
+			"en": "Hold the dumbbells at your sides. Curl them up while turning your palms up, then lower slowly.",
+			"de": "Halte die Kurzhanteln neben dem Körper. Beug die Arme und dreh dabei die Handflächen nach oben, dann senk langsam ab."
+		}
+	},
+	{
+		"id": "incline-dumbbell-curl",
+		"name": {
+			"en": "Incline dumbbell curl",
+			"de": "Kurzhantel-Curl auf der Schrägbank"
+		},
+		"equipment": "dumbbell",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"biceps": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lean back on a bench set to about 60 degrees, arms hanging down. Curl the dumbbells and lower them all the way.",
+			"de": "Lehn dich an eine auf etwa 60 Grad gestellte Bank, die Arme hängen. Beug die Arme und senk die Kurzhanteln ganz ab."
+		}
+	},
+	{
+		"id": "preacher-curl",
+		"name": {
+			"en": "Preacher curl",
+			"de": "Scott-Curl"
+		},
+		"equipment": "dumbbell",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"biceps": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Rest your upper arms on the pad. Curl the weight up and lower it until your arms are almost straight.",
+			"de": "Leg die Oberarme auf das Polster. Beug die Arme und senk das Gewicht, bis sie fast gestreckt sind."
+		}
+	},
+	{
+		"id": "hammer-curl",
+		"name": {
+			"en": "Hammer curl",
+			"de": "Hammer-Curl"
+		},
+		"equipment": "dumbbell",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"biceps": 1,
+			"forearms": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold the dumbbells with your palms facing each other. Curl them up without turning your hands and lower slowly.",
+			"de": "Halte die Kurzhanteln mit den Handflächen zueinander. Beug die Arme, ohne die Hände zu drehen, und senk langsam ab."
+		}
+	},
+	{
+		"id": "ez-bar-curl",
+		"name": {
+			"en": "EZ-bar curl",
+			"de": "SZ-Curl"
+		},
+		"aka": ["SZ-Stange"],
+		"equipment": "barbell",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"biceps": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold the angled part of the bar, elbows at your sides. Curl it up without swinging and lower slowly.",
+			"de": "Greif den schrägen Teil der Stange, Ellbogen am Körper. Beug die Arme ohne Schwung und senk langsam ab."
+		}
+	},
+	{
+		"id": "cable-curl",
+		"name": {
+			"en": "Cable curl",
+			"de": "Curl am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"biceps": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand in front of a low cable, elbows at your sides. Curl the bar up and lower it slowly.",
+			"de": "Steh vor dem tiefen Kabelzug, Ellbogen am Körper. Beug die Arme und senk die Stange langsam."
+		}
+	},
+	{
+		"id": "rope-hammer-curl",
+		"name": {
+			"en": "Rope hammer curl",
+			"de": "Hammer-Curl am Seil"
+		},
+		"equipment": "cable",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"biceps": 1,
+			"forearms": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold a rope on a low cable with your palms facing each other. Curl up without turning your hands and lower slowly.",
+			"de": "Halte ein Seil am tiefen Kabelzug, Handflächen zueinander. Beug die Arme, ohne die Hände zu drehen, und senk langsam ab."
+		}
+	},
+	{
+		"id": "bayesian-curl",
+		"name": {
+			"en": "Behind-the-body cable curl",
+			"de": "Curl am Kabelzug hinter dem Körper"
+		},
+		"aka": ["Bayesian curl"],
+		"equipment": "cable",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"biceps": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand with your back to a low cable, arm slightly behind you. Curl the handle up and let the arm go back slowly.",
+			"de": "Steh mit dem Rücken zum tiefen Kabelzug, der Arm leicht hinter dir. Beug den Arm und lass ihn langsam zurück."
+		}
+	},
+	{
+		"id": "machine-curl",
+		"name": {
+			"en": "Biceps curl machine",
+			"de": "Bizepsmaschine"
+		},
+		"equipment": "machine",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"biceps": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Rest your upper arms on the pad, elbows in line with the pivot. Curl up and lower until your arms are almost straight.",
+			"de": "Leg die Oberarme aufs Polster, Ellbogen auf Höhe der Drehachse. Beug die Arme und senk ab, bis sie fast gestreckt sind."
+		}
+	},
+	{
+		"id": "concentration-curl",
+		"name": {
+			"en": "Concentration curl",
+			"de": "Konzentrationscurl"
+		},
+		"equipment": "dumbbell",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"biceps": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit down and rest your elbow against the inside of your thigh. Curl the dumbbell up and lower it fully.",
+			"de": "Setz dich hin und stütz den Ellbogen innen an den Oberschenkel. Beug den Arm und senk die Kurzhantel ganz ab."
+		}
+	},
+	{
+		"id": "spider-curl",
+		"name": {
+			"en": "Spider curl",
+			"de": "Spider-Curl"
+		},
+		"equipment": "dumbbell",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"biceps": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie face down on an incline bench, arms hanging down. Curl the dumbbells without moving your upper arms and lower slowly.",
+			"de": "Leg dich bäuchlings auf eine Schrägbank, die Arme hängen. Beug die Arme, ohne die Oberarme zu bewegen, und senk langsam ab."
+		}
+	},
+	{
+		"id": "reverse-curl",
+		"name": {
+			"en": "Reverse curl",
+			"de": "Curl im Obergriff"
+		},
+		"aka": ["reverse curl"],
+		"equipment": "barbell",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"forearms": 1,
+			"biceps": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold the bar with your palms facing down. Curl it up with your elbows at your sides and lower slowly.",
+			"de": "Greif die Stange mit den Handflächen nach unten. Beug die Arme mit den Ellbogen am Körper und senk langsam ab."
+		}
+	},
+	{
+		"id": "band-curl",
+		"name": {
+			"en": "Band curl",
+			"de": "Curl mit Band"
+		},
+		"equipment": "band",
+		"pattern": "elbow-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"biceps": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand on the band and hold the ends. Curl your hands to your shoulders and lower slowly.",
+			"de": "Steh auf dem Band und halte die Enden. Beug die Arme zu den Schultern und senk langsam ab."
+		}
+	},
+	{
+		"id": "triceps-pushdown",
+		"name": {
+			"en": "Triceps pushdown",
+			"de": "Trizepsdrücken am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "elbow-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"triceps": 1,
+			"triceps-long": 1
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["triceps", "triceps-long"],
+		"howTo": {
+			"en": "Stand in front of a high cable, elbows at your sides. Push the bar down until your arms are straight and return slowly.",
+			"de": "Steh vor dem hohen Kabelzug, Ellbogen am Körper. Drück die Stange nach unten, bis die Arme gestreckt sind, und geh langsam zurück."
+		}
+	},
+	{
+		"id": "overhead-triceps-extension",
+		"name": {
+			"en": "Overhead triceps extension",
+			"de": "Trizepsstrecken über Kopf"
+		},
+		"equipment": "cable",
+		"pattern": "elbow-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"triceps": 1,
+			"triceps-long": 1
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["triceps", "triceps-long"],
+		"howTo": {
+			"en": "Stand with your back to the cable, hands behind your head. Straighten your arms up and forward, then bend slowly.",
+			"de": "Steh mit dem Rücken zum Kabelzug, Hände hinter dem Kopf. Streck die Arme nach oben und beug sie langsam wieder."
+		}
+	},
+	{
+		"id": "lying-triceps-press",
+		"name": {
+			"en": "Lying triceps press (skull crusher)",
+			"de": "Trizepsdrücken liegend"
+		},
+		"aka": ["skull crusher"],
+		"equipment": "barbell",
+		"pattern": "elbow-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"triceps": 1,
+			"triceps-long": 1
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["triceps", "triceps-long"],
+		"howTo": {
+			"en": "Lie on a bench with the bar above your shoulders. Bend your elbows to bring the bar behind your forehead, then straighten.",
+			"de": "Leg dich auf eine Bank, die Stange über den Schultern. Beug die Ellbogen, bis die Stange hinter der Stirn ist, und streck die Arme."
+		}
+	},
+	{
+		"id": "rope-pushdown",
+		"name": {
+			"en": "Rope pushdown",
+			"de": "Trizepsdrücken am Seil"
+		},
+		"equipment": "cable",
+		"pattern": "elbow-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"triceps": 1,
+			"triceps-long": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold the rope on a high cable, elbows at your sides. Push down, move the ends apart at the bottom and return slowly.",
+			"de": "Halte das Seil am hohen Kabelzug, Ellbogen am Körper. Drück nach unten, führ die Enden unten auseinander und geh langsam zurück."
+		}
+	},
+	{
+		"id": "single-arm-pushdown",
+		"name": {
+			"en": "Single-arm pushdown",
+			"de": "Einarmiges Trizepsdrücken"
+		},
+		"equipment": "cable",
+		"pattern": "elbow-extension",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"triceps": 1,
+			"triceps-long": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand in front of a high cable, elbow at your side. Push the handle down until your arm is straight and return slowly.",
+			"de": "Steh vor dem hohen Kabelzug, Ellbogen am Körper. Drück den Griff nach unten, bis der Arm gestreckt ist, und geh langsam zurück."
+		}
+	},
+	{
+		"id": "dumbbell-overhead-extension",
+		"name": {
+			"en": "Dumbbell overhead triceps extension",
+			"de": "Trizepsstrecken über Kopf mit Kurzhantel"
+		},
+		"equipment": "dumbbell",
+		"pattern": "elbow-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"triceps": 1,
+			"triceps-long": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold one dumbbell with both hands above your head. Lower it behind your head and straighten your arms.",
+			"de": "Halte eine Kurzhantel mit beiden Händen über dem Kopf. Senk sie hinter den Kopf und streck die Arme."
+		}
+	},
+	{
+		"id": "dumbbell-skull-crusher",
+		"name": {
+			"en": "Lying dumbbell triceps extension",
+			"de": "Trizepsstrecken liegend mit Kurzhanteln"
+		},
+		"aka": ["skull crusher"],
+		"equipment": "dumbbell",
+		"pattern": "elbow-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"triceps": 1,
+			"triceps-long": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on a bench with the dumbbells above your shoulders. Bend your elbows until the weights are beside your head and straighten.",
+			"de": "Leg dich auf eine Bank, die Kurzhanteln über den Schultern. Beug die Ellbogen, bis die Gewichte neben dem Kopf sind, und streck die Arme."
+		}
+	},
+	{
+		"id": "triceps-kickback",
+		"name": {
+			"en": "Triceps kickback",
+			"de": "Trizeps-Kickback"
+		},
+		"equipment": "dumbbell",
+		"pattern": "elbow-extension",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"triceps": 1,
+			"triceps-long": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Bend forward with your upper arm along your body. Straighten your arm to the back and bend it slowly.",
+			"de": "Beug dich nach vorne, der Oberarm liegt am Körper. Streck den Arm nach hinten und beug ihn langsam."
+		}
+	},
+	{
+		"id": "machine-triceps-extension",
+		"name": {
+			"en": "Triceps extension machine",
+			"de": "Trizepsmaschine"
+		},
+		"equipment": "machine",
+		"pattern": "elbow-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"triceps": 1,
+			"triceps-long": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Rest your upper arms on the pad, elbows in line with the pivot. Straighten your arms and return slowly.",
+			"de": "Leg die Oberarme aufs Polster, Ellbogen auf Höhe der Drehachse. Streck die Arme und geh langsam zurück."
+		}
+	},
+	{
+		"id": "band-pushdown",
+		"name": {
+			"en": "Band pushdown",
+			"de": "Trizepsdrücken mit Band"
+		},
+		"equipment": "band",
+		"pattern": "elbow-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"triceps": 1,
+			"triceps-long": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Fix the band above you, elbows at your sides. Push down until your arms are straight and return slowly.",
+			"de": "Befestige das Band über dir, Ellbogen am Körper. Drück nach unten, bis die Arme gestreckt sind, und geh langsam zurück."
+		}
+	},
+	{
+		"id": "wrist-curl",
+		"name": {
+			"en": "Wrist curl",
+			"de": "Handgelenk-Curl"
+		},
+		"equipment": "dumbbell",
+		"pattern": "wrist",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"forearms": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Rest your forearms on your thighs, palms up. Let the weight roll down and curl your wrists up.",
+			"de": "Leg die Unterarme auf die Oberschenkel, Handflächen nach oben. Lass das Gewicht sinken und beug die Handgelenke nach oben."
+		}
+	},
+	{
+		"id": "reverse-wrist-curl",
+		"name": {
+			"en": "Reverse wrist curl",
+			"de": "Handgelenkstrecken"
+		},
+		"equipment": "dumbbell",
+		"pattern": "wrist",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"forearms": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Rest your forearms on your thighs, palms down. Lift the backs of your hands and lower them slowly.",
+			"de": "Leg die Unterarme auf die Oberschenkel, Handflächen nach unten. Heb die Handrücken und senk sie langsam."
+		}
+	},
+	{
+		"id": "wrist-roller",
+		"name": {
+			"en": "Wrist roller",
+			"de": "Handgelenkroller"
+		},
+		"equipment": "other",
+		"pattern": "wrist",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"forearms": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold the roller in front of you with straight arms. Roll the weight up by turning your wrists and let it down slowly.",
+			"de": "Halte den Roller mit gestreckten Armen vor dir. Roll das Gewicht mit den Handgelenken hoch und langsam wieder ab."
+		}
+	},
+	{
+		"id": "hand-gripper",
+		"name": {
+			"en": "Hand gripper",
+			"de": "Handtrainer"
+		},
+		"equipment": "other",
+		"pattern": "wrist",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"forearms": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the gripper deep in your palm. Close it fully, hold briefly and open slowly.",
+			"de": "Leg den Handtrainer tief in die Handfläche. Drück ihn ganz zu, halte kurz und öffne langsam."
+		}
+	},
+	{
+		"id": "plate-pinch",
+		"name": {
+			"en": "Plate pinch hold",
+			"de": "Scheibengriff halten"
+		},
+		"equipment": "other",
+		"pattern": "wrist",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"forearms": 1
+		},
+		"alsoInvolved": [],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Hold two plates together between your fingers and thumb, smooth sides out. Stand tall and hold.",
+			"de": "Halte zwei Scheiben mit Fingern und Daumen zusammen, glatte Seiten aussen. Steh aufrecht und halte."
+		}
+	},
+	{
+		"id": "dead-hang",
+		"name": {
+			"en": "Dead hang",
+			"de": "Aushängen an der Stange"
+		},
+		"equipment": "bodyweight",
+		"pattern": "wrist",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"forearms": 0.5
+		},
+		"alsoInvolved": ["lats"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Hang from a bar with straight arms, feet off the floor. Keep your shoulders lightly active and breathe.",
+			"de": "Häng dich mit gestreckten Armen an eine Stange, Füsse in der Luft. Halte die Schultern leicht angespannt und atme."
+		}
+	},
+	{
+		"id": "hanging-knee-raise",
+		"name": {
+			"en": "Hanging knee or leg raise",
+			"de": "Beinheben im Hang"
+		},
+		"aka": ["leg raise"],
+		"equipment": "bodyweight",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1,
+			"hip-flexors": 1
+		},
+		"alsoInvolved": ["obliques", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hang from a bar. Curl your hips and bring your knees up towards your chest without swinging. Straight legs make it harder.",
+			"de": "Häng dich an eine Stange. Roll das Becken ein und zieh die Knie ohne Schwung zur Brust. Gestreckte Beine machen es schwerer."
+		}
+	},
+	{
+		"id": "crunch",
+		"name": {
+			"en": "Crunch",
+			"de": "Crunch"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back with bent knees. Curl your shoulders up towards your hips and lower slowly. Your lower back stays on the floor.",
+			"de": "Leg dich mit gebeugten Knien auf den Rücken. Roll die Schultern Richtung Becken hoch und senk langsam ab. Der untere Rücken bleibt am Boden."
+		}
+	},
+	{
+		"id": "cable-crunch",
+		"name": {
+			"en": "Cable crunch",
+			"de": "Crunch am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Kneel under a high cable and hold the rope beside your head. Curl your chest towards your hips, hips stay still, and return slowly.",
+			"de": "Knie unter dem hohen Kabelzug und halte das Seil neben dem Kopf. Roll die Brust zum Becken, die Hüfte bleibt ruhig, und geh langsam zurück."
+		}
+	},
+	{
+		"id": "sit-up",
+		"name": {
+			"en": "Sit-up",
+			"de": "Sit-up"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1,
+			"hip-flexors": 0.5
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back with bent knees. Roll up until your chest is at your thighs and lower yourself slowly.",
+			"de": "Leg dich mit gebeugten Knien auf den Rücken. Roll dich auf, bis die Brust bei den Oberschenkeln ist, und senk dich langsam."
+		}
+	},
+	{
+		"id": "decline-crunch",
+		"name": {
+			"en": "Decline crunch",
+			"de": "Crunch auf der Schrägbank"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1
+		},
+		"alsoInvolved": ["hip-flexors", "obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hook your feet on a bench sloping down. Curl your upper body up and lower it slowly. Hold a plate to make it harder.",
+			"de": "Fixier die Füsse auf einer nach unten geneigten Bank. Roll den Oberkörper hoch und senk ihn langsam. Mit einer Scheibe wird es schwerer."
+		}
+	},
+	{
+		"id": "machine-crunch",
+		"name": {
+			"en": "Ab crunch machine",
+			"de": "Bauchmaschine"
+		},
+		"equipment": "machine",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Set the pads so you bend at the middle of your trunk. Curl your chest towards your hips and return slowly.",
+			"de": "Stell die Polster so ein, dass du dich in der Körpermitte beugst. Roll die Brust zum Becken und geh langsam zurück."
+		}
+	},
+	{
+		"id": "reverse-crunch",
+		"name": {
+			"en": "Reverse crunch",
+			"de": "Reverse Crunch"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1
+		},
+		"alsoInvolved": ["hip-flexors", "obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back with your knees above your hips. Curl your hips off the floor towards your chest and lower slowly.",
+			"de": "Leg dich auf den Rücken, Knie über der Hüfte. Roll das Becken vom Boden Richtung Brust und senk langsam ab."
+		}
+	},
+	{
+		"id": "bicycle-crunch",
+		"name": {
+			"en": "Bicycle crunch",
+			"de": "Fahrrad-Crunch"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1,
+			"obliques": 0.5
+		},
+		"alsoInvolved": ["hip-flexors"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back with your legs in the air. Bring one elbow and the opposite knee together, then switch slowly.",
+			"de": "Leg dich auf den Rücken, Beine in der Luft. Führ einen Ellbogen und das andere Knie zusammen und wechsle langsam."
+		}
+	},
+	{
+		"id": "lying-leg-raise",
+		"name": {
+			"en": "Lying leg raise",
+			"de": "Beinheben im Liegen"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1,
+			"hip-flexors": 1
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back with straight legs. Raise them until they point up and lower them only as far as your back stays flat.",
+			"de": "Leg dich mit gestreckten Beinen auf den Rücken. Heb sie, bis sie nach oben zeigen, und senk sie nur so weit, wie der Rücken anliegt."
+		}
+	},
+	{
+		"id": "captains-chair-knee-raise",
+		"name": {
+			"en": "Captain's chair knee raise",
+			"de": "Knieheben im Stütz"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1,
+			"hip-flexors": 1
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Rest your forearms on the pads, back against the rest. Curl your knees up towards your chest and lower slowly.",
+			"de": "Stütz die Unterarme auf die Polster, Rücken an die Lehne. Zieh die Knie zur Brust und senk sie langsam."
+		}
+	},
+	{
+		"id": "toes-to-bar",
+		"name": {
+			"en": "Toes to bar",
+			"de": "Zehen zur Stange"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1,
+			"hip-flexors": 1
+		},
+		"alsoInvolved": ["lats", "obliques", "forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hang from a bar with straight legs. Bring your toes up to the bar and lower them under control.",
+			"de": "Häng dich mit gestreckten Beinen an eine Stange. Führ die Zehen zur Stange und senk sie kontrolliert."
+		}
+	},
+	{
+		"id": "v-up",
+		"name": {
+			"en": "V-up",
+			"de": "Klappmesser"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-flexion",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1,
+			"hip-flexors": 0.5
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie flat with your arms behind your head. Bring hands and feet together above your hips and lower slowly.",
+			"de": "Leg dich flach hin, Arme hinter dem Kopf. Führ Hände und Füsse über der Hüfte zusammen und senk langsam ab."
+		}
+	},
+	{
+		"id": "l-sit",
+		"name": {
+			"en": "L-sit",
+			"de": "L-Sitz"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-flexion",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"abs": 0.5,
+			"hip-flexors": 0.5
+		},
+		"alsoInvolved": ["triceps"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Support yourself on bars or handles with straight arms. Lift your straight legs until they are level and hold.",
+			"de": "Stütz dich mit gestreckten Armen auf Barren oder Griffe. Heb die gestreckten Beine, bis sie waagrecht sind, und halte."
+		}
+	},
+	{
+		"id": "ab-wheel",
+		"name": {
+			"en": "Ab wheel rollout",
+			"de": "Bauchroller"
+		},
+		"aka": ["ab roller"],
+		"equipment": "bodyweight",
+		"pattern": "core-anti-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1,
+			"obliques": 0.5
+		},
+		"alsoInvolved": ["lats"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Kneel with your hands on the wheel. Roll forward as far as you can without your back sagging and pull back.",
+			"de": "Knie dich hin, die Hände am Rad. Roll so weit nach vorne, wie es ohne Hohlkreuz geht, und zieh dich zurück."
+		}
+	},
+	{
+		"id": "plank",
+		"name": {
+			"en": "Plank",
+			"de": "Unterarmstütz"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-anti-extension",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"abs": 0.5,
+			"obliques": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Rest on your forearms and toes, body in one line. Tighten your abs and glutes and keep breathing.",
+			"de": "Stütz dich auf Unterarme und Zehen, der Körper bildet eine Linie. Spann Bauch und Gesäss an und atme weiter."
+		}
+	},
+	{
+		"id": "hollow-hold",
+		"name": {
+			"en": "Hollow hold",
+			"de": "Hollow Hold"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-anti-extension",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"abs": 0.5,
+			"hip-flexors": 0.5
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back and press your lower back into the floor. Lift shoulders and straight legs a little and hold.",
+			"de": "Leg dich auf den Rücken und drück den unteren Rücken an den Boden. Heb Schultern und gestreckte Beine leicht an und halte."
+		}
+	},
+	{
+		"id": "dead-bug",
+		"name": {
+			"en": "Dead bug",
+			"de": "Dead Bug"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-anti-extension",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"abs": 0.5
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back, arms and knees up. Lower one arm and the opposite leg while your lower back stays on the floor, then switch.",
+			"de": "Leg dich auf den Rücken, Arme und Knie oben. Senk einen Arm und das andere Bein, der untere Rücken bleibt am Boden, und wechsle."
+		}
+	},
+	{
+		"id": "stir-the-pot",
+		"name": {
+			"en": "Stir the pot",
+			"de": "Kreise auf dem Gymnastikball"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-anti-extension",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"abs": 1,
+			"obliques": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold a plank with your forearms on a stability ball. Draw small circles with your arms while your body stays still.",
+			"de": "Halte den Unterarmstütz auf einem Gymnastikball. Zeichne mit den Armen kleine Kreise, der Körper bleibt ruhig."
+		}
+	},
+	{
+		"id": "russian-twist",
+		"name": {
+			"en": "Russian twist",
+			"de": "Russian Twist"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-rotation",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"obliques": 1,
+			"abs": 0.5
+		},
+		"alsoInvolved": ["hip-flexors"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit with your knees bent and lean back a little. Turn your upper body from side to side. Hold a weight to make it harder.",
+			"de": "Setz dich mit gebeugten Knien hin und lehn dich leicht zurück. Dreh den Oberkörper von Seite zu Seite. Mit einem Gewicht wird es schwerer."
+		}
+	},
+	{
+		"id": "cable-woodchop",
+		"name": {
+			"en": "Cable woodchop",
+			"de": "Holzhacker am Kabelzug"
+		},
+		"equipment": "cable",
+		"pattern": "core-rotation",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"obliques": 1
+		},
+		"alsoInvolved": ["abs"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand sideways to a high cable and hold the handle with both hands. Pull it down across your body and return slowly.",
+			"de": "Steh seitlich zum hohen Kabelzug und fass den Griff mit beiden Händen. Zieh ihn schräg nach unten am Körper vorbei und geh langsam zurück."
+		}
+	},
+	{
+		"id": "rotary-torso-machine",
+		"name": {
+			"en": "Rotary torso machine",
+			"de": "Rumpfdreh-Maschine"
+		},
+		"equipment": "machine",
+		"pattern": "core-rotation",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"obliques": 1
+		},
+		"alsoInvolved": ["abs"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Sit upright with the pads snug. Turn your upper body to one side without using your arms and return slowly.",
+			"de": "Setz dich aufrecht hin, die Polster liegen fest an. Dreh den Oberkörper ohne Hilfe der Arme zur Seite und langsam zurück."
+		}
+	},
+	{
+		"id": "pallof-press",
+		"name": {
+			"en": "Pallof press",
+			"de": "Pallof Press"
+		},
+		"equipment": "cable",
+		"pattern": "core-anti-rotation",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"obliques": 1
+		},
+		"alsoInvolved": ["abs"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Stand sideways to the cable and hold the handle at your chest. Press it straight out without letting your body turn, then return.",
+			"de": "Steh seitlich zum Kabelzug und halte den Griff vor der Brust. Drück ihn gerade nach vorne, ohne dass sich der Körper dreht, und geh zurück."
+		}
+	},
+	{
+		"id": "side-plank",
+		"name": {
+			"en": "Side plank",
+			"de": "Seitstütz"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-anti-lateral",
+		"mode": "seconds",
+		"perSide": true,
+		"muscles": {
+			"obliques": 1
+		},
+		"alsoInvolved": ["glutes-med"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Rest on one forearm, legs stacked. Lift your hips until your body is in one line and hold.",
+			"de": "Stütz dich auf einen Unterarm, Beine übereinander. Heb die Hüfte, bis der Körper eine Linie bildet, und halte."
+		}
+	},
+	{
+		"id": "side-bend",
+		"name": {
+			"en": "Dumbbell side bend",
+			"de": "Seitbeugen mit Kurzhantel"
+		},
+		"equipment": "dumbbell",
+		"pattern": "core-anti-lateral",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"obliques": 1
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Hold a dumbbell in one hand. Bend sideways towards it and pull yourself back up with the other side.",
+			"de": "Halte eine Kurzhantel in einer Hand. Beug dich zu ihr zur Seite und zieh dich mit der anderen Seite wieder hoch."
+		}
+	},
+	{
+		"id": "bird-dog",
+		"name": {
+			"en": "Bird dog",
+			"de": "Vierfüsslerstand diagonal"
+		},
+		"equipment": "bodyweight",
+		"pattern": "core-stability",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {},
+		"alsoInvolved": ["lower-back", "glutes"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "On hands and knees, stretch out one arm and the opposite leg. Hold briefly without twisting your hips, then switch.",
+			"de": "Geh auf Hände und Knie und streck einen Arm und das andere Bein aus. Halte kurz, ohne die Hüfte zu drehen, und wechsle."
+		}
+	},
+	{
+		"id": "farmers-carry",
+		"name": {
+			"en": "Farmer's carry",
+			"de": "Farmer's Walk"
+		},
+		"aka": ["farmer walk"],
+		"equipment": "dumbbell",
+		"pattern": "carry",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"forearms": 1,
+			"traps-upper": 0.5
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Pick up two heavy weights and stand tall. Walk with short, even steps without leaning.",
+			"de": "Nimm zwei schwere Gewichte auf und steh aufrecht. Geh mit kurzen, gleichmässigen Schritten, ohne dich zu neigen."
+		}
+	},
+	{
+		"id": "suitcase-carry",
+		"name": {
+			"en": "Suitcase carry",
+			"de": "Einseitiges Tragen"
+		},
+		"equipment": "dumbbell",
+		"pattern": "carry",
+		"mode": "seconds",
+		"perSide": true,
+		"muscles": {
+			"obliques": 0.5,
+			"forearms": 0.5
+		},
+		"alsoInvolved": ["traps-upper"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Pick up one heavy weight and stand tall. Walk without leaning to either side, then switch hands.",
+			"de": "Nimm ein schweres Gewicht auf und steh aufrecht. Geh, ohne dich zur Seite zu neigen, und wechsle die Hand."
+		}
+	},
+	{
+		"id": "turkish-get-up",
+		"name": {
+			"en": "Turkish get-up",
+			"de": "Turkish Get-up"
+		},
+		"equipment": "kettlebell",
+		"pattern": "carry",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"delts-front": 0.5,
+			"obliques": 0.5,
+			"glutes": 0.5
+		},
+		"alsoInvolved": ["abs"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Lie down with a kettlebell held straight up. Stand up step by step with your arm straight, then go back the same way.",
+			"de": "Leg dich hin und halte eine Kettlebell gerade nach oben. Steh Schritt für Schritt mit gestrecktem Arm auf und geh gleich zurück."
+		}
+	},
+	{
+		"id": "neck-extension",
+		"name": {
+			"en": "Neck extension",
+			"de": "Nackenstrecken"
+		},
+		"equipment": "machine",
+		"pattern": "neck",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"neck": 1
+		},
+		"alsoInvolved": [],
+		"basis": "study",
+		"measured": ["neck"],
+		"howTo": {
+			"en": "Rest the pad against the back of your head. Move your head back slowly and return under control. Use a light weight.",
+			"de": "Leg das Polster an den Hinterkopf. Führ den Kopf langsam nach hinten und kontrolliert zurück. Nimm ein leichtes Gewicht."
+		}
+	},
+	{
+		"id": "neck-flexion",
+		"name": {
+			"en": "Neck flexion",
+			"de": "Nackenbeugen"
+		},
+		"equipment": "bodyweight",
+		"pattern": "neck",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"neck": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your back with your head over the edge of the bench. Bring your chin to your chest and lower your head slowly.",
+			"de": "Leg dich auf den Rücken, der Kopf ragt über die Bank. Führ das Kinn zur Brust und senk den Kopf langsam."
+		}
+	},
+	{
+		"id": "neck-side-flexion",
+		"name": {
+			"en": "Neck side flexion",
+			"de": "Seitliches Nackenbeugen"
+		},
+		"equipment": "bodyweight",
+		"pattern": "neck",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"neck": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Lie on your side with your head over the edge of the bench. Bring your ear towards the upper shoulder and lower slowly.",
+			"de": "Leg dich auf die Seite, der Kopf ragt über die Bank. Führ das Ohr zur oberen Schulter und senk den Kopf langsam."
+		}
+	},
+	{
+		"id": "pelvic-floor-training",
+		"name": {
+			"en": "Pelvic floor training",
+			"de": "Beckenbodentraining"
+		},
+		"aka": ["Kegel"],
+		"equipment": "bodyweight",
+		"pattern": "pelvic-floor",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"pelvic-floor": 1
+		},
+		"alsoInvolved": [],
+		"basis": "anatomy",
+		"measured": [],
+		"howTo": {
+			"en": "Tighten the muscles you would use to stop urinating and lift them inwards. Hold while you keep breathing, then relax fully.",
+			"de": "Spann die Muskeln an, mit denen du den Harn anhalten würdest, und zieh sie nach innen oben. Halte und atme weiter, dann entspann ganz."
+		}
+	},
+	{
+		"id": "power-clean",
+		"name": {
+			"en": "Power clean",
+			"de": "Umsetzen (Power Clean)"
+		},
+		"aka": ["clean"],
+		"equipment": "barbell",
+		"pattern": "olympic",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 0.5,
+			"quads": 0.5,
+			"hamstrings": 0.5,
+			"traps-upper": 0.5
+		},
+		"alsoInvolved": ["upper-back", "forearms"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Pull the bar from the floor close to your legs. Straighten your hips fast, shrug and catch the bar on your front shoulders with bent knees.",
+			"de": "Zieh die Stange nah an den Beinen vom Boden. Streck die Hüfte schnell, zieh die Schultern hoch und fang die Stange mit gebeugten Knien auf den vorderen Schultern."
+		}
+	},
+	{
+		"id": "hang-clean",
+		"name": {
+			"en": "Hang clean",
+			"de": "Umsetzen aus dem Hang"
+		},
+		"aka": ["clean"],
+		"equipment": "barbell",
+		"pattern": "olympic",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 0.5,
+			"quads": 0.5,
+			"hamstrings": 0.5,
+			"traps-upper": 0.5
+		},
+		"alsoInvolved": ["upper-back", "forearms"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Start standing and lower the bar to just above your knees. Straighten your hips fast and catch the bar on your front shoulders.",
+			"de": "Beginne im Stand und senk die Stange bis knapp über die Knie. Streck die Hüfte schnell und fang die Stange auf den vorderen Schultern."
+		}
+	},
+	{
+		"id": "power-snatch",
+		"name": {
+			"en": "Power snatch",
+			"de": "Reissen (Power Snatch)"
+		},
+		"aka": ["snatch"],
+		"equipment": "barbell",
+		"pattern": "olympic",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"glutes": 0.5,
+			"quads": 0.5,
+			"hamstrings": 0.5,
+			"traps-upper": 0.5
+		},
+		"alsoInvolved": ["delts-front", "upper-back", "forearms"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Grip the bar wide and pull it close to your body. Straighten your hips fast and catch the bar overhead with straight arms.",
+			"de": "Greif die Stange breit und zieh sie nah am Körper hoch. Streck die Hüfte schnell und fang die Stange mit gestreckten Armen über dem Kopf."
+		}
+	},
+	{
+		"id": "thruster",
+		"name": {
+			"en": "Thruster",
+			"de": "Thruster"
+		},
+		"equipment": "barbell",
+		"pattern": "olympic",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 1,
+			"glutes": 1,
+			"delts-front": 0.5,
+			"triceps": 0.5
+		},
+		"alsoInvolved": ["delts-side", "adductors"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Bar on your front shoulders. Do a front squat and press the bar overhead in one move as you stand up.",
+			"de": "Stange auf den vorderen Schultern. Mach eine Frontkniebeuge und drück die Stange beim Aufstehen in einem Zug über den Kopf."
+		}
+	},
+	{
+		"id": "kettlebell-clean-press",
+		"name": {
+			"en": "Kettlebell clean and press",
+			"de": "Kettlebell umsetzen und drücken"
+		},
+		"aka": ["clean and press"],
+		"equipment": "kettlebell",
+		"pattern": "olympic",
+		"mode": "reps",
+		"perSide": true,
+		"muscles": {
+			"delts-front": 0.5,
+			"triceps": 0.5,
+			"glutes": 0.5
+		},
+		"alsoInvolved": ["delts-side", "hamstrings", "forearms"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Swing the kettlebell up close to your body and catch it at your shoulder. Press it overhead and return the same way.",
+			"de": "Schwing die Kettlebell nah am Körper hoch und fang sie an der Schulter. Drück sie über den Kopf und geh gleich zurück."
+		}
+	},
+	{
+		"id": "jump-squat",
+		"name": {
+			"en": "Jump squat",
+			"de": "Sprungkniebeuge"
+		},
+		"equipment": "bodyweight",
+		"pattern": "plyometric",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 0.5,
+			"glutes": 0.5
+		},
+		"alsoInvolved": ["calves"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Squat halfway down and jump as high as you can. Land softly with bent knees and go straight into the next one.",
+			"de": "Geh halb in die Knie und spring so hoch wie möglich. Lande weich mit gebeugten Knien und mach gleich weiter."
+		}
+	},
+	{
+		"id": "box-jump",
+		"name": {
+			"en": "Box jump",
+			"de": "Sprung auf die Box"
+		},
+		"equipment": "bodyweight",
+		"pattern": "plyometric",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 0.5,
+			"glutes": 0.5
+		},
+		"alsoInvolved": ["calves"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Stand in front of a stable box. Swing your arms, jump and land softly with both feet flat. Step down, don't jump down.",
+			"de": "Steh vor einer stabilen Box. Hol mit den Armen Schwung, spring und lande weich mit beiden Füssen flach. Steig hinunter, statt zu springen."
+		}
+	},
+	{
+		"id": "pogo-jumps",
+		"name": {
+			"en": "Pogo jumps",
+			"de": "Federnde Sprünge"
+		},
+		"aka": ["pogos"],
+		"equipment": "bodyweight",
+		"pattern": "plyometric",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"calves": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Jump quickly on the spot with almost straight knees. Spring from the balls of your feet and keep the contact short.",
+			"de": "Spring mit fast gestreckten Knien schnell am Ort. Feder aus den Fussballen und halte den Bodenkontakt kurz."
+		}
+	},
+	{
+		"id": "mountain-climber",
+		"name": {
+			"en": "Mountain climber",
+			"de": "Bergsteiger"
+		},
+		"equipment": "bodyweight",
+		"pattern": "conditioning",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"abs": 0.5,
+			"hip-flexors": 0.5
+		},
+		"alsoInvolved": ["obliques"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Start in a push-up position. Pull your knees to your chest in turn at a quick, even pace with low hips.",
+			"de": "Beginne in der Liegestützposition. Zieh die Knie abwechselnd zügig und gleichmässig zur Brust, die Hüfte bleibt tief."
+		}
+	},
+	{
+		"id": "wall-ball",
+		"name": {
+			"en": "Wall ball",
+			"de": "Wall Ball"
+		},
+		"equipment": "other",
+		"pattern": "conditioning",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"quads": 0.5,
+			"glutes": 0.5,
+			"delts-front": 0.5
+		},
+		"alsoInvolved": ["triceps"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Hold a medicine ball at your chest and squat. Stand up fast, throw the ball high against the wall and catch it.",
+			"de": "Halte einen Medizinball vor der Brust und geh in die Knie. Steh schnell auf, wirf den Ball hoch an die Wand und fang ihn."
+		}
+	},
+	{
+		"id": "burpee",
+		"name": {
+			"en": "Burpee",
+			"de": "Burpee"
+		},
+		"equipment": "bodyweight",
+		"pattern": "conditioning",
+		"mode": "reps",
+		"perSide": false,
+		"muscles": {
+			"chest": 0.5,
+			"quads": 0.5
+		},
+		"alsoInvolved": ["triceps", "glutes"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "From standing, put your hands down and jump your feet back. Lower your chest to the floor, push up, jump forward and up.",
+			"de": "Setz aus dem Stand die Hände auf und spring mit den Füssen zurück. Senk die Brust zum Boden, drück dich hoch, spring nach vorne und hoch."
+		}
+	},
+	{
+		"id": "sled-push",
+		"name": {
+			"en": "Sled push",
+			"de": "Schlitten schieben"
+		},
+		"aka": ["prowler"],
+		"equipment": "other",
+		"pattern": "conditioning",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"quads": 0.5,
+			"glutes": 0.5,
+			"calves": 0.5
+		},
+		"alsoInvolved": [],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Lean into the sled with straight arms. Push it with short, strong steps.",
+			"de": "Lehn dich mit gestreckten Armen in den Schlitten. Schieb ihn mit kurzen, kräftigen Schritten."
+		}
+	},
+	{
+		"id": "sled-pull",
+		"name": {
+			"en": "Sled pull",
+			"de": "Schlitten ziehen"
+		},
+		"equipment": "other",
+		"pattern": "conditioning",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"glutes": 0.5,
+			"hamstrings": 0.5,
+			"upper-back": 0.5
+		},
+		"alsoInvolved": ["forearms"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Hold the straps with straight arms and lean back a little. Walk backwards with short steps and pull the sled along.",
+			"de": "Halte die Gurte mit gestreckten Armen und lehn dich leicht zurück. Geh mit kurzen Schritten rückwärts und zieh den Schlitten mit."
+		}
+	},
+	{
+		"id": "battle-ropes",
+		"name": {
+			"en": "Battle ropes",
+			"de": "Battle Ropes"
+		},
+		"equipment": "other",
+		"pattern": "conditioning",
+		"mode": "seconds",
+		"perSide": false,
+		"muscles": {
+			"delts-front": 0.5
+		},
+		"alsoInvolved": ["delts-side", "forearms", "abs"],
+		"basis": "convention",
+		"measured": [],
+		"howTo": {
+			"en": "Hold one rope end in each hand and bend your knees slightly. Make even waves by moving your arms up and down fast.",
+			"de": "Halte je ein Seilende in einer Hand, Knie leicht gebeugt. Mach mit schnellen Armbewegungen gleichmässige Wellen."
+		}
+	}
+]

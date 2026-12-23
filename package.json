@@ -47,6 +47,8 @@
 		"analytics:check": "bun run analytics-parity/generate.ts --check",
 		"constants:generate": "bun run analytics-parity/generate-constants.ts",
 		"constants:check": "bun run analytics-parity/generate-constants.ts --check",
+		"training:generate": "bun run training-data/generate.ts",
+		"training:check": "bun run training-data/generate.ts --check",
 		"shared:generate": "bun run scripts/shared-fixtures/generate.ts",
 		"shared:check": "bun run scripts/shared-fixtures/generate.ts --check",
 		"test:mutation": "bun run paraglide:compile && svelte-kit sync && stryker run",
