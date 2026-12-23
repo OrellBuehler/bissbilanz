@@ -52,16 +52,16 @@
 		chatService.setViewedDate(diaryDate ?? today());
 	});
 
+	// Untracked: replaceState sets page.state but not page.url, so reading either here would run
+	// this effect again after every call, without end.
 	$effect(() => {
-		if (
-			chatService.conversationId === id &&
-			chatService.exists &&
-			page.url.searchParams.has('new')
-		) {
+		if (chatService.conversationId !== id || !chatService.exists) return;
+		untrack(() => {
+			if (!page.url.searchParams.has('new')) return;
 			const url = new URL(page.url.href);
 			url.searchParams.delete('new');
 			void replaceState(`${url.pathname}${url.search}`, page.state);
-		}
+		});
 	});
 
 	const scrollToEnd = () =>
