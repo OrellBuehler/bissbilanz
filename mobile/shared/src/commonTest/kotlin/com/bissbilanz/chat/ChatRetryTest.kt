@@ -4,6 +4,7 @@ import com.bissbilanz.api.generated.model.ChatMessage
 import com.bissbilanz.api.generated.model.ChatMessagePart
 import com.bissbilanz.chat.ChatFixtures.CONVERSATION
 import com.bissbilanz.chat.ChatFixtures.assistantMessage
+import com.bissbilanz.chat.ChatFixtures.queued
 import com.bissbilanz.chat.ChatFixtures.run
 import com.bissbilanz.chat.ChatFixtures.userMessage
 import kotlin.test.Test
@@ -105,6 +106,12 @@ class ChatRetryTest {
         assertNull(ChatRetry.target(thread(activeRun = true), pending = false, blocked = false))
         assertNull(ChatRetry.target(thread(), pending = true, blocked = false))
         assertNull(ChatRetry.target(thread(), pending = false, blocked = true))
+    }
+
+    @Test
+    fun nothingIsOfferedWhileAMessageWaitsOrIsHeld() {
+        assertNull(ChatRetry.target(thread().copy(queued = listOf(queued())), pending = false, blocked = false))
+        assertNull(ChatRetry.target(thread().copy(queued = listOf(queued(holdReason = "stopped"))), pending = false, blocked = false))
     }
 
     @Test

@@ -103,6 +103,7 @@ import com.bissbilanz.android.util.formatIsoDateTime
 import com.bissbilanz.api.generated.model.ChatConversationListItem
 import com.bissbilanz.api.generated.model.ChatRun
 import com.bissbilanz.chat.ChatConnection
+import com.bissbilanz.chat.ChatFolder
 import com.bissbilanz.chat.ChatProblems
 import com.bissbilanz.chat.ChatRetry
 import com.bissbilanz.chat.ChatStatus
@@ -274,7 +275,7 @@ fun ChatScreen(
                                 modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.ListGap),
                             )
                         }
-                        if (thread != null && thread.activeRun != null) {
+                        if (thread != null && ChatFolder.isFollowed(thread)) {
                             when {
                                 state.followFailed ->
                                     Banner(
@@ -300,7 +301,7 @@ fun ChatScreen(
                                     val outbox = pending.filter { it.conversationId == openId && it.accepted == null }
                                     val rows =
                                         remember(thread, outbox) {
-                                            chatRows(thread.messages, outbox, thread.activeRun, thread.unansweredRuns)
+                                            chatRows(thread.messages, outbox, thread.activeRun, thread.unansweredRuns, thread.queued)
                                         }
                                     val retryMessageId =
                                         remember(thread, pending, block) {
@@ -312,6 +313,7 @@ fun ChatScreen(
                                             rows = rows,
                                             viewModel = viewModel,
                                             stateDeciding = state.deciding,
+                                            resending = state.resending,
                                             activeRun = thread.activeRun,
                                             retryMessageId = retryMessageId,
                                             onSuggestion = { suggestion ->
@@ -347,6 +349,8 @@ fun ChatScreen(
                             onSend = viewModel::send,
                             onStop = viewModel::stop,
                             focusRequester = focusRequester,
+                            queueable = capability?.queue == true,
+                            queueFull = block == null && thread?.queued.orEmpty().size >= ChatViewModel.MAX_QUEUED_MESSAGES,
                         )
                     }
                 }
@@ -432,6 +436,7 @@ private fun ConversationView(
     rows: List<ChatRow>,
     viewModel: ChatViewModel,
     stateDeciding: Set<String>,
+    resending: Set<String>,
     activeRun: ChatRun?,
     retryMessageId: String?,
     onSuggestion: (String) -> Unit,
@@ -469,6 +474,10 @@ private fun ConversationView(
             onCopiedFromMenu = onCopiedFromMenu,
             retryMessageId = retryMessageId,
             onRetryTurn = { viewModel.retryFailedTurn(retryPrompt) },
+            resending = resending,
+            onResendQueued = viewModel::resendQueued,
+            onRemoveQueued = viewModel::removeQueued,
+            onNewChatFromQueued = viewModel::startNewFromQueued,
         )
         if (!stickToNewest) {
             LedgerFab(

@@ -16,12 +16,22 @@ enum class ChatSendProblem {
     RATE_LIMITED,
     CONVERSATION_TOO_LONG,
     RUN_ACTIVE,
+    QUEUE_FULL,
     MESSAGE_ID_CONFLICT,
     UPLOAD_QUOTA,
     INVALID_IMAGE,
     INVALID,
     CONVERSATION_GONE,
     UNKNOWN,
+}
+
+/** Why a queued message waits for the user, from its `holdReason`. */
+enum class ChatHold {
+    STOPPED,
+    UNAVAILABLE,
+    BUDGET_EXHAUSTED,
+    CONVERSATION_TOO_LONG,
+    OTHER,
 }
 
 /** Why chat is closed for now, from a capability's `blockedReason`. */
@@ -66,6 +76,7 @@ object ChatProblems {
             409 ->
                 when (code) {
                     "run_active" -> ChatSendProblem.RUN_ACTIVE
+                    "queue_full" -> ChatSendProblem.QUEUE_FULL
                     "conversation_too_long" -> ChatSendProblem.CONVERSATION_TOO_LONG
                     "message_id_conflict" -> ChatSendProblem.MESSAGE_ID_CONFLICT
                     "upload_quota_exceeded" -> ChatSendProblem.UPLOAD_QUOTA
@@ -76,6 +87,17 @@ object ChatProblems {
             else -> ChatSendProblem.UNKNOWN
         }
     }
+
+    /** Null while the message goes on by itself. */
+    fun hold(reason: String?): ChatHold? =
+        when (reason) {
+            null -> null
+            "stopped" -> ChatHold.STOPPED
+            "chat_unavailable" -> ChatHold.UNAVAILABLE
+            "budget_exhausted" -> ChatHold.BUDGET_EXHAUSTED
+            "conversation_too_long" -> ChatHold.CONVERSATION_TOO_LONG
+            else -> ChatHold.OTHER
+        }
 
     /** Null while chat is open, or while nothing is known (offline, an older server). */
     fun block(capability: ChatCapability?): ChatBlock? {
