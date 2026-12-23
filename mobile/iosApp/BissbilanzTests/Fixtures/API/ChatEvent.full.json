@@ -22,6 +22,7 @@
 		"blockedReason": "sample-blockedReason",
 		"provider": "sample-provider",
 		"providers": ["sample-providers"],
+		"queue": true,
 		"remainingBudgetUsd": 12.5
 	},
 	"changed": ["sample-changed"],
@@ -75,6 +76,14 @@
 	"messageId": "a312e76a-178b-445b-8ae6-c4f8d4159dd1",
 	"name": "sample-name",
 	"partIndex": 3,
+	"queued": {
+		"conversationId": "1f86b43d-5b73-4432-8322-b5835f676300",
+		"createdAt": "sample-createdAt",
+		"holdReason": "sample-holdReason",
+		"id": "912b7d4c-4479-4195-8a2a-32aa68e38e9b",
+		"imageUrls": ["sample-imageUrls"],
+		"text": "sample-text"
+	},
 	"reason": "sample-reason",
 	"run": {
 		"assistantMessageId": "892a0fbb-dd55-4cd8-8de9-0831b39d9b16",

@@ -13,7 +13,9 @@ export const chatEventTypeValues = [
 	'action_resolved',
 	'message_completed',
 	'run_finished',
-	'error'
+	'error',
+	'message_queued',
+	'queue_removed'
 ] as const;
 export type ChatEventType = (typeof chatEventTypeValues)[number];
 
@@ -56,6 +58,17 @@ export const chatErrorCodeValues = [
 	'action_not_found',
 	'action_not_pending',
 	'action_expired',
-	'images_unsupported'
+	'images_unsupported',
+	'queue_full',
+	'queued_message_not_found',
+	'message_started'
 ] as const;
 export type ChatErrorCode = (typeof chatErrorCodeValues)[number];
+
+export const chatHoldReasonValues = [
+	'stopped',
+	'chat_unavailable',
+	'budget_exhausted',
+	'conversation_too_long'
+] as const;
+export type ChatHoldReason = (typeof chatHoldReasonValues)[number];

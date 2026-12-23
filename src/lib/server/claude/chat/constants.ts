@@ -9,6 +9,7 @@ export const MAX_CONCURRENT_CHAT_RUNS_PER_USER = 2;
 export const MAX_CHAT_MESSAGES_PER_DAY = 60;
 export const CHAT_DAY_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const MAX_USER_MESSAGES_PER_CONVERSATION = 40;
+export const MAX_QUEUED_MESSAGES_PER_CONVERSATION = 10;
 // Bytes of the API transcript, images excluded.
 export const MAX_CONVERSATION_BYTES = 1_000_000;
 export const AUTO_TITLE_CHARS = 60;

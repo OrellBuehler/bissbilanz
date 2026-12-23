@@ -19,6 +19,7 @@ import com.bissbilanz.api.generated.model.ChatAction
 import com.bissbilanz.api.generated.model.ChatCapability
 import com.bissbilanz.api.generated.model.ChatChange
 import com.bissbilanz.api.generated.model.ChatMessage
+import com.bissbilanz.api.generated.model.ChatQueuedMessage
 import com.bissbilanz.api.generated.model.ChatRun
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -45,7 +46,8 @@ import kotlinx.serialization.encoding.*
  * @param actionId
  * @param action
  * @param message message_created and message_completed: the full message.
- * @param run
+ * @param queued message_queued: the waiting message, sent again when its holdReason changes (upsert by id).
+ * @param run run_started, run_resumed and run_finished; also message_created, where it is the queued run that will answer the message (absent on older servers).
  * @param capability run_finished: chat availability after the run.
  * @param code error: the reason code.
  * @param error error: an English message for logs.
@@ -77,6 +79,9 @@ data class ChatEvent(
     @SerialName(value = "action") val action: ChatAction? = null,
     // message_created and message_completed: the full message.
     @SerialName(value = "message") val message: ChatMessage? = null,
+    // message_queued: the waiting message, sent again when its holdReason changes (upsert by id).
+    @SerialName(value = "queued") val queued: ChatQueuedMessage? = null,
+    // run_started, run_resumed and run_finished; also message_created, where it is the queued run that will answer the message (absent on older servers).
     @SerialName(value = "run") val run: ChatRun? = null,
     // run_finished: chat availability after the run.
     @SerialName(value = "capability") val capability: ChatCapability? = null,

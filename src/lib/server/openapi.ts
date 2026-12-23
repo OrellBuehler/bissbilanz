@@ -181,6 +181,7 @@ import {
 	chatErrorResponseSchema,
 	chatEventsResponseSchema,
 	chatMessageAcceptedResponseSchema,
+	chatMessageQueuedResponseSchema,
 	chatRunResponseSchema
 } from './validation/responses/chat';
 import { mcpStatusResponseSchema } from './validation/responses/mcp';
@@ -2968,6 +2969,63 @@ export const apiPaths = {
 					headers: retryAfterHeaders,
 					content: { 'application/json': { schema: chatErrorResponseSchema } }
 				}
+			}
+		}
+	},
+	'/api/chat/conversations/{id}/queue': {
+		post: {
+			operationId: 'queueChatMessage',
+			tags: ['Chat'],
+			description:
+				'Send a message whether or not the assistant is busy. With no active run and nothing waiting it starts at once, exactly like POST …/messages (a run waiting for a confirmation is superseded). Otherwise the message waits: the server starts it on its own once the messages before it are answered, also when no client is connected. While a run waits for a confirmation, so does the queue. Stopping a run (POST /api/chat/runs/{id}/cancel) makes the waiting messages wait for the user (holdReason `stopped`), as do a closed gate and a full conversation; sending the same id again lets that one go on. The message `id` is the idempotency key, as for POST …/messages. Queued messages count against the limits of the conversation and of the day. Offer this only when the chat capability has `queue: true`.' +
+				CHAT_AUTH,
+			requestParams: { path: uuidPathId },
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: chatMessageCreateSchema } }
+			},
+			responses: {
+				'202': {
+					description:
+						'Accepted: the message waits (`queued`) or its run started (`message`, `run`)',
+					content: { 'application/json': { schema: chatMessageQueuedResponseSchema } }
+				},
+				'400': chatError(
+					"Validation error (with `details`, no `code`), an image that is not one of the user's uploads (`invalid_image`), or photos while the account's chat model cannot read them (`images_unsupported`)."
+				),
+				'401': res401,
+				'403': chatRes403,
+				'404': chatRes404Conversation,
+				'409': chatError(
+					'10 messages already wait (`queue_full`), or one of `conversation_too_long`, `message_id_conflict` and `upload_quota_exceeded` as for POST …/messages.'
+				),
+				'429': {
+					description:
+						'The daily message limit (`daily_limit_reached`, waiting messages included) or the write rate limit, with Retry-After',
+					headers: retryAfterHeaders,
+					content: { 'application/json': { schema: chatErrorResponseSchema } }
+				}
+			}
+		}
+	},
+	'/api/chat/conversations/{id}/queue/{messageId}': {
+		delete: {
+			operationId: 'removeQueuedChatMessage',
+			tags: ['Chat'],
+			description: 'Remove a message that still waits, with the copies of its photos.' + CHAT_AUTH,
+			requestParams: {
+				path: z.object({ id: z.string().uuid(), messageId: z.string().uuid() })
+			},
+			responses: {
+				'204': { description: 'Removed' },
+				'400': res400,
+				'401': res401,
+				'403': res403,
+				'404': chatError(
+					'No conversation (`conversation_not_found`) or no waiting message (`queued_message_not_found`) with this id.'
+				),
+				'409': chatError('The assistant already started on the message (`message_started`).'),
+				'429': res429
 			}
 		}
 	},

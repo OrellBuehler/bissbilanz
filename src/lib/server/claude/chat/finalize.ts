@@ -25,6 +25,7 @@ import {
 } from './events';
 import { message, toChatLocale } from './labels';
 import { possibleChanges } from './policy';
+import { holdQueue } from './queue';
 import { serializeMessage, serializeRun } from './store';
 import { appendRaw, danglingToolUses, loadRaw } from './transcript';
 
@@ -84,6 +85,14 @@ export function changesOfParts(parts: ReturnType<typeof foldParts>): ChatChange[
 	return mergeChanges(parts.flatMap((part) => (part.type === 'tool' ? part.changes : [])));
 }
 
+type FinishedListener = (run: ChatRun) => Promise<void>;
+let onFinished: FinishedListener | null = null;
+
+/** What finalizeRun does after a run ended, e.g. starting the next queued message. */
+export function setChatRunFinishedListener(listener: FinishedListener | null): void {
+	onFinished = listener;
+}
+
 /**
  * Ends a run exactly once: resolves its pending confirmation, answers tool
  * calls the transcript still owes a result (so the next turn is a valid
@@ -100,7 +109,10 @@ export async function finalizeRun(
 	if (!current || TERMINAL.includes(current.status as ChatRunStatus)) return null;
 	const capability = await getChatCapabilitySafe(current.userId);
 	const finished = await db.transaction((tx) => finalizeRunInTx(tx, current, options, capability));
-	if (finished) notifyConversation(finished.conversationId);
+	if (finished) {
+		notifyConversation(finished.conversationId);
+		await onFinished?.(finished);
+	}
 	return finished;
 }
 
@@ -244,7 +256,11 @@ export async function finalizeRunInTx(
 		.where(eq(chatRuns.id, run.id))
 		.returning();
 	const view = serializeRun(updated!);
+	// Stop means stop: what waits behind the stopped answer waits for the user.
+	const held =
+		options.reason === 'user_cancelled' ? await holdQueue(tx, run.conversationId, 'stopped') : [];
 	await appendEvents(tx, run.conversationId, [
+		...held,
 		...(finalMessage
 			? [
 					{

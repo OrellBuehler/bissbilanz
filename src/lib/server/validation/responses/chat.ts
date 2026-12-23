@@ -10,6 +10,7 @@ import { chatChangeDomainValues } from '$lib/server/claude/chat/changes';
 import {
 	chatErrorCodeValues,
 	chatEventTypeValues,
+	chatHoldReasonValues,
 	chatRunReasonValues,
 	chatToolStatusValues
 } from '$lib/server/claude/chat/codes';
@@ -164,6 +165,28 @@ export const chatActionSchema = z
 	})
 	.meta({ id: 'ChatAction' });
 
+export const chatQueuedMessageSchema = z
+	.object({
+		id: z.string().uuid().meta({
+			description: 'The id the message keeps when the assistant starts on it.'
+		}),
+		conversationId: z.string().uuid(),
+		text: z.string(),
+		imageUrls: z.array(z.string()).meta({ description: 'Its photos: /uploads/<uuid>.webp.' }),
+		holdReason: z
+			.string()
+			.nullable()
+			.meta({
+				description: `null: the server starts the message on its own when the messages before it are answered. Otherwise it waits for the user, who sends it again or removes it: stopped (they stopped the answer it waited behind), chat_unavailable, budget_exhausted, conversation_too_long. ${UNKNOWN_HINT}`,
+				'x-extensible-enum': [...chatHoldReasonValues]
+			}),
+		createdAt: z.string()
+	})
+	.meta({
+		id: 'ChatQueuedMessage',
+		description: 'A message sent while the assistant was still busy, waiting for its turn.'
+	});
+
 export const chatCapabilitySchema = z
 	.object({
 		available: z.boolean(),
@@ -182,6 +205,10 @@ export const chatCapabilitySchema = z
 			}),
 		remainingBudgetUsd: z.number().optional().meta({
 			description: 'USD left this month (2 decimals), only when available.'
+		}),
+		queue: z.boolean().optional().meta({
+			description:
+				'true when messages can be sent while the assistant is still answering (POST …/queue). Absent on older servers and while chat is unavailable.'
 		}),
 		provider: z
 			.string()
@@ -238,6 +265,10 @@ export const chatConversationDetailResponseSchema = z
 				'Oldest first. The assistant message of an active run already contains every event up to lastSeq.'
 		}),
 		pendingActions: z.array(chatActionSchema),
+		queuedMessages: z.array(chatQueuedMessageSchema).optional().meta({
+			description:
+				'Messages waiting for the assistant, oldest first; they are not in messages yet. Absent on older servers.'
+		}),
 		activeRun: chatRunSchema.nullable(),
 		lastSeq: z.number().int().meta({
 			description: 'Continue with GET …/events?after=lastSeq.'
@@ -255,6 +286,20 @@ export const chatMessageAcceptedResponseSchema = z
 		})
 	})
 	.meta({ id: 'ChatMessageAcceptedResponse' });
+
+export const chatMessageQueuedResponseSchema = z
+	.object({
+		queued: chatQueuedMessageSchema.nullable().meta({
+			description: 'Set when the message waits; null when its run started (message and run).'
+		}),
+		message: chatMessageSchema.nullable(),
+		run: chatRunSchema.nullable(),
+		seq: z.number().int().nullable().meta({
+			description:
+				'Seq of the message’s message_queued or message_created event; null when the id was already waiting.'
+		})
+	})
+	.meta({ id: 'ChatMessageQueuedResponse' });
 
 export const chatEventSchema = z
 	.object({
@@ -291,7 +336,14 @@ export const chatEventSchema = z
 		message: chatMessageSchema.optional().meta({
 			description: 'message_created and message_completed: the full message.'
 		}),
-		run: chatRunSchema.optional(),
+		queued: chatQueuedMessageSchema.optional().meta({
+			description:
+				'message_queued: the waiting message, sent again when its holdReason changes (upsert by id).'
+		}),
+		run: chatRunSchema.optional().meta({
+			description:
+				'run_started, run_resumed and run_finished; also message_created, where it is the queued run that will answer the message (absent on older servers).'
+		}),
 		capability: chatCapabilitySchema.optional().meta({
 			description: 'run_finished: chat availability after the run.'
 		}),

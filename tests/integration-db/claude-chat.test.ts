@@ -6,6 +6,7 @@ import {
 	chatConversations,
 	chatEvents,
 	chatMessages,
+	chatQueuedMessages,
 	chatRawMessages,
 	chatRuns,
 	chatToolCalls,
@@ -126,6 +127,7 @@ beforeAll(async () => {
 	store = await import('$lib/server/claude/chat/store');
 	account = await import('$lib/server/account');
 	exporter = await import('$lib/server/export');
+	executor.followChatQueues();
 });
 
 afterAll(async () => {
@@ -1334,6 +1336,394 @@ describe('stopping a run', () => {
 		await executor.sweepChatRuns();
 		await executor.settleChatRunsForTests();
 		expect((await runOf(run!.id)).status).toBe('completed');
+	});
+});
+
+describe('queued messages', () => {
+	/** A chat whose first run answers once released. */
+	const busyChat = async (steps: Step[] = [], budget?: number) => {
+		const user = await seedUser(db, budget === undefined ? {} : { budget });
+		const conversation = await newConversation(user.id);
+		let release!: () => void;
+		const hold = new Promise<void>((resolve) => (release = resolve));
+		let begin!: () => void;
+		const begun = new Promise<void>((resolve) => (begin = resolve));
+		const fake = fakeClaude([
+			async (_params, options) => {
+				begin();
+				await Promise.race([
+					hold,
+					abortable(options.signal, () => new Anthropic.APIUserAbortError())
+				]);
+				return message([textBlock('First answer')], 'end_turn');
+			},
+			...steps
+		]);
+		const first = await service.postMessage(user.id, conversation.id, {
+			id: randomUUID(),
+			text: 'First'
+		});
+		await begun;
+		const queueText = (text: string, id: string = randomUUID()) =>
+			service.queueMessage(user.id, conversation.id, {
+				id,
+				text,
+				context: { date: '2026-11-18', timezone: 'Europe/Zurich', locale: 'en' }
+			});
+		return { user, conversation, fake, first, release, queueText };
+	};
+	const queuedOf = (conversationId: string) =>
+		db
+			.select()
+			.from(chatQueuedMessages)
+			.where(eq(chatQueuedMessages.conversationId, conversationId))
+			.orderBy(asc(chatQueuedMessages.createdAt), asc(chatQueuedMessages.id));
+	const userTexts = async (conversationId: string) =>
+		(
+			await db
+				.select()
+				.from(chatMessages)
+				.where(and(eq(chatMessages.conversationId, conversationId), eq(chatMessages.role, 'user')))
+				.orderBy(asc(chatMessages.createdSeq))
+		).map((row) => (row.parts as { text: string }[]).at(-1)!.text);
+
+	it('starts at once when nothing is active', async () => {
+		const user = await seedUser(db);
+		const conversation = await newConversation(user.id);
+		fakeClaude([message([textBlock('Hi')], 'end_turn')]);
+		const result = await service.queueMessage(user.id, conversation.id, {
+			id: randomUUID(),
+			text: 'Hello'
+		});
+		expect(result.queued).toBeNull();
+		expect(result.run!.status).toBe('queued');
+		await executor.settleChatRunsForTests();
+		expect((await runOf(result.run!.id)).status).toBe('completed');
+	});
+
+	it('waits behind the active run and is answered in order without the client', async () => {
+		const { user, conversation, fake, release, queueText } = await busyChat([
+			message([textBlock('Second answer')], 'end_turn'),
+			message([textBlock('Third answer')], 'end_turn')
+		]);
+		const second = await queueText('Second');
+		const third = await queueText('Third');
+		expect(second).toMatchObject({ message: null, run: null, queued: { text: 'Second' } });
+		expect(third.queued!.holdReason).toBeNull();
+		const detail = await service.getConversationDetail(user.id, conversation.id);
+		expect(detail.queuedMessages.map((queued) => queued.text)).toEqual(['Second', 'Third']);
+		expect(detail.messages.map((entry) => entry.role)).toEqual(['user', 'assistant']);
+
+		release();
+		await executor.settleChatRunsForTests();
+
+		expect(await userTexts(conversation.id)).toEqual(['First', 'Second', 'Third']);
+		expect(await queuedOf(conversation.id)).toEqual([]);
+		const roles = (await rawOf(conversation.id)).map((row) => row.role);
+		expect(roles).toEqual(['user', 'assistant', 'user', 'assistant', 'user', 'assistant']);
+		expect(messagesApiViolations(fake.calls[2]!.messages)).toEqual([]);
+		const log = (await eventsOf(conversation.id)).filter((event) => event.type !== 'text_delta');
+		expect(log.map((event) => event.type)).toEqual([
+			'message_created',
+			'run_started',
+			'message_queued',
+			'message_queued',
+			'message_completed',
+			'run_finished',
+			'message_created',
+			'run_started',
+			'message_completed',
+			'run_finished',
+			'message_created',
+			'run_started',
+			'message_completed',
+			'run_finished'
+		]);
+		expect(log[6]).toMatchObject({
+			message: { id: second.queued!.id },
+			run: { status: 'queued', userMessageId: second.queued!.id }
+		});
+		const [stored] = await db
+			.select()
+			.from(chatMessages)
+			.where(eq(chatMessages.id, second.queued!.id));
+		expect(stored).toMatchObject({ role: 'user', status: 'completed' });
+	});
+
+	it('tells the assistant when the message was written, not when it was started', async () => {
+		const { conversation, fake, release, queueText } = await busyChat([
+			message([textBlock('Second answer')], 'end_turn')
+		]);
+		const { queued } = await queueText('Second');
+		await db
+			.update(chatQueuedMessages)
+			.set({ createdAt: new Date('2026-11-18T07:15:00Z') })
+			.where(eq(chatQueuedMessages.id, queued!.id));
+		release();
+		await executor.settleChatRunsForTests();
+		const turn = fake.calls[1]!.messages.at(-1)!.content as Anthropic.TextBlockParam[];
+		expect(turn[0]!.text).toContain('2026-11-18');
+		expect(turn[0]!.text).toMatch(/0?[78]:15/);
+		expect(await queuedOf(conversation.id)).toEqual([]);
+	});
+
+	it('is idempotent by message id while it waits and after it started', async () => {
+		const { conversation, release, queueText } = await busyChat([
+			message([textBlock('Second answer')], 'end_turn')
+		]);
+		const id = randomUUID();
+		const [one, two] = await Promise.all([queueText('Second', id), queueText('Second', id)]);
+		expect([one.queued!.id, two.queued!.id]).toEqual([id, id]);
+		expect(await queuedOf(conversation.id)).toHaveLength(1);
+		release();
+		await executor.settleChatRunsForTests();
+		const again = await queueText('Second', id);
+		expect(again).toMatchObject({ queued: null, message: { id }, run: { status: 'completed' } });
+		expect(await userTexts(conversation.id)).toEqual(['First', 'Second']);
+	});
+
+	it('holds every waiting message when the user stops the answer, until they send it again', async () => {
+		const { user, conversation, first, queueText } = await busyChat([
+			message([textBlock('Third answer')], 'end_turn')
+		]);
+		const second = await queueText('Second');
+		const third = await queueText('Third');
+		await service.cancelRun(user.id, first.run.id);
+		await executor.settleChatRunsForTests();
+		expect((await queuedOf(conversation.id)).map((row) => row.holdReason)).toEqual([
+			'stopped',
+			'stopped'
+		]);
+		const log = await eventsOf(conversation.id);
+		const held = log.filter((event) => event.type === 'message_queued').slice(-2);
+		expect(held).toMatchObject([
+			{ queued: { id: second.queued!.id, holdReason: 'stopped' } },
+			{ queued: { id: third.queued!.id, holdReason: 'stopped' } }
+		]);
+		expect(log.at(-1)!.type).toBe('run_finished');
+		await executor.sweepChatRuns();
+		await executor.settleChatRunsForTests();
+		expect(await userTexts(conversation.id)).toEqual(['First']);
+
+		const resumed = await queueText('Third', third.queued!.id);
+		expect(resumed).toMatchObject({ queued: null, message: { id: third.queued!.id } });
+		await executor.settleChatRunsForTests();
+		expect(await userTexts(conversation.id)).toEqual(['First', 'Third']);
+		expect((await queuedOf(conversation.id)).map((row) => row.text)).toEqual(['Second']);
+	});
+
+	it('goes on after a run that failed', async () => {
+		const user = await seedUser(db);
+		const conversation = await newConversation(user.id);
+		let release!: () => void;
+		const hold = new Promise<void>((resolve) => (release = resolve));
+		fakeClaude([
+			async () => {
+				await hold;
+				throw new Error('broken');
+			},
+			message([textBlock('Second answer')], 'end_turn')
+		]);
+		const first = await service.postMessage(user.id, conversation.id, {
+			id: randomUUID(),
+			text: 'First'
+		});
+		await service.queueMessage(user.id, conversation.id, { id: randomUUID(), text: 'Second' });
+		release();
+		await executor.settleChatRunsForTests();
+		expect((await runOf(first.run.id)).status).toBe('failed');
+		expect(await userTexts(conversation.id)).toEqual(['First', 'Second']);
+	});
+
+	it('waits while a run asks for confirmation and goes on after the decision', async () => {
+		const { user, conversation, release, queueText, fake } = await busyChat();
+		const food = await seedFood(user.id);
+		const entry = await seedEntry(user.id, food.id);
+		const remove = toolUse('delete_entry', { entryId: entry.id });
+		fake.queue.push(
+			message([remove], 'tool_use'),
+			message([textBlock('Deleted')], 'end_turn'),
+			message([textBlock('Third answer')], 'end_turn')
+		);
+		await queueText('Delete it');
+		await queueText('Third');
+		release();
+		await executor.settleChatRunsForTests();
+		expect((await queuedOf(conversation.id)).map((row) => row.text)).toEqual(['Third']);
+		const later = await queueText('Fourth');
+		expect(later.queued).not.toBeNull();
+		await service.removeQueuedMessage(user.id, conversation.id, later.queued!.id);
+
+		const [action] = await db
+			.select()
+			.from(chatToolCalls)
+			.where(eq(chatToolCalls.toolUseId, remove.id as string));
+		expect(action!.actionStatus).toBe('pending');
+		await service.decideAction(user.id, action!.id, 'approve');
+		await executor.settleChatRunsForTests();
+		expect(await userTexts(conversation.id)).toEqual(['First', 'Delete it', 'Third']);
+		expect(await queuedOf(conversation.id)).toEqual([]);
+	});
+
+	it('holds the queue when chat closes before its turn', async () => {
+		const { user, conversation, release, queueText } = await busyChat();
+		await queueText('Second');
+		await db.update(claudeAccess).set({ enabled: false }).where(eq(claudeAccess.userId, user.id));
+		release();
+		await executor.settleChatRunsForTests();
+		expect((await queuedOf(conversation.id)).map((row) => row.holdReason)).toEqual([
+			'chat_unavailable'
+		]);
+		expect(await userTexts(conversation.id)).toEqual(['First']);
+		const [run] = await db
+			.select()
+			.from(chatRuns)
+			.where(and(eq(chatRuns.conversationId, conversation.id), eq(chatRuns.status, 'queued')));
+		expect(run).toBeUndefined();
+	});
+
+	it('goes on in the sweep when a restart left the queue behind', async () => {
+		const user = await seedUser(db);
+		const conversation = await newConversation(user.id);
+		fakeClaude([
+			message([textBlock('First answer')], 'end_turn'),
+			message([textBlock('Second answer')], 'end_turn')
+		]);
+		await db.insert(chatQueuedMessages).values(
+			['First', 'Second'].map((text, index) => ({
+				id: randomUUID(),
+				conversationId: conversation.id,
+				userId: user.id,
+				text,
+				context: { date: null, timezone: null, locale: 'en' },
+				createdAt: new Date(Date.now() - 10_000 + index)
+			}))
+		);
+		await executor.sweepChatRuns();
+		await executor.settleChatRunsForTests();
+		expect(await userTexts(conversation.id)).toEqual(['First', 'Second']);
+	});
+
+	it('starts a message once when the end of a run and the sweep race', async () => {
+		const user = await seedUser(db);
+		const conversation = await newConversation(user.id);
+		const fake = fakeClaude([message([textBlock('Answer')], 'end_turn')]);
+		await db.insert(chatQueuedMessages).values({
+			id: randomUUID(),
+			conversationId: conversation.id,
+			userId: user.id,
+			text: 'Once',
+			context: { date: null, timezone: null, locale: 'en' }
+		});
+		await Promise.all(Array.from({ length: 4 }, () => executor.continueQueue(conversation.id)));
+		await executor.settleChatRunsForTests();
+		expect(fake.calls).toHaveLength(1);
+		expect(await userTexts(conversation.id)).toEqual(['Once']);
+	});
+
+	it('takes ten messages, counts them against the chat and the day, and removes one', async () => {
+		const { user, conversation, release, queueText, fake } = await busyChat();
+		await db
+			.insert(schema.chatMessageLog)
+			.values(Array.from({ length: 49 }, () => ({ userId: user.id })));
+		const waiting: string[] = [];
+		for (let index = 0; index < 10; index++) {
+			waiting.push((await queueText(`Message ${index}`)).queued!.id);
+		}
+		await expect(queueText('One too many')).rejects.toMatchObject({
+			code: 'daily_limit_reached'
+		});
+		await db.delete(schema.chatMessageLog).where(eq(schema.chatMessageLog.userId, user.id));
+		await expect(queueText('One too many')).rejects.toMatchObject({
+			code: 'queue_full',
+			status: 409
+		});
+
+		await service.removeQueuedMessage(user.id, conversation.id, waiting[0]!);
+		await expect(
+			service.removeQueuedMessage(user.id, conversation.id, waiting[0]!)
+		).rejects.toMatchObject({ code: 'queued_message_not_found', status: 404 });
+		expect((await eventsOf(conversation.id)).at(-1)).toMatchObject({
+			type: 'queue_removed',
+			messageId: waiting[0]
+		});
+		await db.insert(chatMessages).values(
+			Array.from({ length: 30 }, () => ({
+				conversationId: conversation.id,
+				userId: user.id,
+				role: 'user',
+				parts: []
+			}))
+		);
+		await expect(queueText('Does not fit')).rejects.toMatchObject({
+			code: 'conversation_too_long'
+		});
+
+		fake.queue.push(message([textBlock('Next answer')], 'end_turn'));
+		const other = await seedUser(db);
+		await expect(
+			service.removeQueuedMessage(other.id, conversation.id, waiting[1]!)
+		).rejects.toMatchObject({ code: 'conversation_not_found' });
+		await service.deleteConversation(user.id, conversation.id);
+		release();
+		await executor.settleChatRunsForTests();
+		expect(fake.calls).toHaveLength(1);
+		expect(await queuedOf(conversation.id)).toEqual([]);
+	});
+
+	it('says so when the message to remove already started', async () => {
+		const { user, conversation, first, release } = await busyChat();
+		await expect(
+			service.removeQueuedMessage(user.id, conversation.id, first.message.id)
+		).rejects.toMatchObject({ code: 'message_started', status: 409 });
+		release();
+		await executor.settleChatRunsForTests();
+	});
+
+	it('keeps a queued photo from the clean-up, sends it, and deletes it with a removed message', async () => {
+		const { mkdir, writeFile, utimes } = await import('node:fs/promises');
+		const { existsSync } = await import('node:fs');
+		const { join } = await import('node:path');
+		const { UPLOAD_DIR } = await import('$lib/server/images');
+		const { cleanupOrphanedImages } = await import('$lib/server/image-cleanup');
+		await mkdir(UPLOAD_DIR, { recursive: true });
+		const { user, conversation, fake, release } = await busyChat([
+			message([textBlock('A photo')], 'end_turn')
+		]);
+		const source = `${randomUUID()}.webp`;
+		await writeFile(join(UPLOAD_DIR, source), new Uint8Array([1, 2, 3, 4]));
+		await db.insert(schema.uploads).values({ filename: source, userId: user.id, sizeBytes: 4 });
+		const queueWithPhoto = (text: string) =>
+			service.queueMessage(user.id, conversation.id, {
+				id: randomUUID(),
+				text,
+				imageFilenames: [source]
+			});
+		const kept = await queueWithPhoto('What is this?');
+		const removed = await queueWithPhoto('And this?');
+		const file = (url: string) => join(UPLOAD_DIR, url.slice('/uploads/'.length));
+		const keptFile = file(kept.queued!.imageUrls[0]!);
+		const removedFile = file(removed.queued!.imageUrls[0]!);
+		expect(keptFile).not.toBe(join(UPLOAD_DIR, source));
+
+		const old = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+		await Promise.all([keptFile, removedFile].map((path) => utimes(path, old, old)));
+		await cleanupOrphanedImages();
+		expect(existsSync(keptFile)).toBe(true);
+
+		await service.removeQueuedMessage(user.id, conversation.id, removed.queued!.id);
+		expect(existsSync(removedFile)).toBe(false);
+		expect(existsSync(keptFile)).toBe(true);
+
+		release();
+		await executor.settleChatRunsForTests();
+		const turn = fake.calls[1]!.messages.at(-1)!.content as Anthropic.ContentBlockParam[];
+		expect(turn[0]).toMatchObject({ type: 'image' });
+		const [stored] = await db
+			.select()
+			.from(chatMessages)
+			.where(eq(chatMessages.id, kept.queued!.id));
+		expect(stored!.imageUrls).toEqual(kept.queued!.imageUrls);
 	});
 });
 

@@ -29,6 +29,7 @@ export type ChatCapability = {
 	available: boolean;
 	blockedReason?: ClaudeGateCode;
 	remainingBudgetUsd?: number;
+	queue?: true;
 	provider?: ModelProvider;
 	providers?: ModelProvider[];
 };
@@ -57,6 +58,7 @@ export function toChatCapability(state: ClaudeGateState): ChatCapability {
 	return {
 		available: true,
 		remainingBudgetUsd: round2(Math.max(0, state.remainingUsd)),
+		queue: true,
 		...provider
 	};
 }

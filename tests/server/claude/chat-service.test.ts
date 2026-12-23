@@ -3,7 +3,14 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import { createMockDB } from '../../helpers/mock-db';
 import { join } from 'node:path';
-import { chatEvents, chatMessageLog, chatMessages, chatRuns, uploads } from '$lib/server/schema';
+import {
+	chatEvents,
+	chatMessageLog,
+	chatMessages,
+	chatQueuedMessages,
+	chatRuns,
+	uploads
+} from '$lib/server/schema';
 import type { ChatConversation, ChatMessageRow, ChatRun, ChatToolCall } from '$lib/server/schema';
 
 const h = vi.hoisted(() => ({
@@ -18,6 +25,10 @@ const h = vi.hoisted(() => ({
 	isChatRunActiveHere: vi.fn(),
 	reconcileConversation: vi.fn(),
 	stopChatRun: vi.fn(),
+	continueQueue: vi.fn(),
+	listQueued: vi.fn(),
+	queueSize: vi.fn(),
+	queuedByUser: vi.fn(),
 	finalizeRun: vi.fn(),
 	finalizeRunInTx: vi.fn(),
 	getConversation: vi.fn(),
@@ -59,7 +70,14 @@ vi.mock('$lib/server/claude/chat/executor', () => ({
 	enqueueChatRun: h.enqueueChatRun,
 	isChatRunActiveHere: h.isChatRunActiveHere,
 	reconcileConversation: h.reconcileConversation,
-	stopChatRun: h.stopChatRun
+	stopChatRun: h.stopChatRun,
+	continueQueue: h.continueQueue
+}));
+vi.mock('$lib/server/claude/chat/queue', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/claude/chat/queue')>()),
+	listQueued: h.listQueued,
+	queueSize: h.queueSize,
+	queuedByUser: h.queuedByUser
 }));
 vi.mock('$lib/server/claude/chat/finalize', () => ({
 	finalizeRun: h.finalizeRun,
@@ -224,6 +242,9 @@ beforeEach(() => {
 	h.writeUploadFile.mockImplementation(async () => `copy-${++copies}.webp`);
 	h.dropUploadFiles.mockResolvedValue([]);
 	h.appendEvents.mockResolvedValue([{ seq: 7 }]);
+	h.listQueued.mockResolvedValue([]);
+	h.queueSize.mockResolvedValue({ messages: 0, waiting: 0, images: 0, imageBytes: 0 });
+	h.queuedByUser.mockResolvedValue(0);
 });
 
 describe('ChatRequestError and chatErrorResponse', () => {
@@ -242,7 +263,10 @@ describe('ChatRequestError and chatErrorResponse', () => {
 		['run_not_active', 409],
 		['action_not_found', 404],
 		['action_not_pending', 409],
-		['action_expired', 409]
+		['action_expired', 409],
+		['queue_full', 409],
+		['queued_message_not_found', 404],
+		['message_started', 409]
 	] as const)('%s maps to HTTP %i with a message', (code, status) => {
 		const error = new service.ChatRequestError(code);
 		expect(error).toBeInstanceOf(ApiError);
@@ -479,6 +503,20 @@ describe('deleteConversation', () => {
 		expect(h.stopChatRun).toHaveBeenCalledWith('run-1', 'deleted');
 		expect(h.deleteConversationRow).toHaveBeenCalledWith(UID, CID);
 		expect(order(h.stopChatRun)).toBeLessThan(order(h.deleteConversationRow));
+	});
+
+	test('empties the queue before the run stops, so its end starts nothing', async () => {
+		h.getActiveRun.mockResolvedValue(runRow({ status: 'running' }));
+		h.isChatRunActiveHere.mockReturnValue(true);
+		let emptied = false;
+		h.stopChatRun.mockImplementation(async () => {
+			emptied = getCalls().some(
+				(call) => call.method === 'delete' && call.args[0] === chatQueuedMessages
+			);
+			return true;
+		});
+		await service.deleteConversation(UID, CID);
+		expect(emptied).toBe(true);
 	});
 
 	test('leaves a run owned by another process alone', async () => {
@@ -1155,7 +1193,8 @@ describe('postMessage: storing the message', () => {
 		expect(events).toEqual([
 			{
 				type: 'message_created',
-				message: expect.objectContaining({ id: 'msg-1', runId: 'run-7', role: 'user' })
+				message: expect.objectContaining({ id: 'msg-1', runId: 'run-7', role: 'user' }),
+				run: expect.objectContaining({ id: 'run-7', status: 'queued' })
 			}
 		]);
 

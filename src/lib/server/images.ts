@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/sveltekit';
 import { getDB } from './db';
-import { chatMessages, uploads } from './schema';
+import { chatMessages, chatQueuedMessages, uploads } from './schema';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import sharp from 'sharp';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
@@ -140,7 +140,18 @@ const attachedInChat = async (userId: string, imageUrl: string): Promise<boolean
 		.from(chatMessages)
 		.where(and(eq(chatMessages.userId, userId), sql`${imageUrl} = ANY(${chatMessages.imageUrls})`))
 		.limit(1);
-	return !!row;
+	if (row) return true;
+	const [queued] = await getDB()
+		.select({ id: chatQueuedMessages.id })
+		.from(chatQueuedMessages)
+		.where(
+			and(
+				eq(chatQueuedMessages.userId, userId),
+				sql`${imageUrl} = ANY(${chatQueuedMessages.imageUrls})`
+			)
+		)
+		.limit(1);
+	return !!queued;
 };
 
 export const unlinkUpload = async (

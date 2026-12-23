@@ -1597,6 +1597,35 @@ export const chatToolCalls = pgTable(
 
 export type ChatToolCall = typeof chatToolCalls.$inferSelect;
 
+// Messages sent while a run of their conversation was active. Each becomes a
+// chat message with a run of its own, oldest first, once no run is active; the
+// row goes then. With a holdReason a row waits for the user instead.
+export const chatQueuedMessages = pgTable(
+	'chat_queued_messages',
+	{
+		id: uuid('id').primaryKey(),
+		conversationId: uuid('conversation_id')
+			.notNull()
+			.references(() => chatConversations.id, { onDelete: 'cascade' }),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		text: text('text').notNull(),
+		imageUrls: text('image_urls').array(),
+		// Base64 size of the photos, as in chat_raw_messages.
+		imageBytes: integer('image_bytes').notNull().default(0),
+		context: jsonb('context').notNull(),
+		holdReason: text('hold_reason'),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index('idx_chat_queued_messages_conversation').on(table.conversationId, table.createdAt),
+		index('idx_chat_queued_messages_user').on(table.userId)
+	]
+);
+
+export type ChatQueuedMessage = typeof chatQueuedMessages.$inferSelect;
+
 // One row per accepted chat message, for the daily limit. Unlike
 // chat_messages it survives deleting the conversation; old rows are pruned.
 export const chatMessageLog = pgTable(
