@@ -5,9 +5,8 @@ import type { SwissSearchHit } from '$lib/server/schema';
 
 /**
  * Component codes of the Swiss Food Composition Database (`component.code` in
- * `food/{DBID}`) for the app's nutrient keys. Same columns and semantics as the
- * crawler's xlsx mapping (`crawler/adapters/blv/normalize-blv.ts`); both are
- * pinned by `tests/fixtures/swiss-foods/nutrient-map.json`.
+ * `food/{DBID}`) for the app's nutrient keys, pinned by
+ * `tests/fixtures/swiss-foods/nutrient-map.json`.
  */
 export const SWISS_NUTRIENT_CODES: Record<string, string> = {
 	saturatedFat: 'FASAT',
@@ -64,9 +63,9 @@ const KJ_PER_KCAL = 4.184;
 
 /**
  * Value type codes (EuroFIR) that stand for "less than x" and for traces. The
- * published tables print them as "<x" and "Sp." ("tr."); like the crawler, both
- * count as 0. A component the record does not list, or one without a value and
- * any other code, is unknown ("k.A.").
+ * published tables print them as "<x" and "Sp." ("tr."); both count as 0. A
+ * component the record does not list, or one without a value and any other
+ * code, is unknown ("k.A.").
  */
 const BELOW_LIMIT_CODES = new Set(['LT', 'BL', 'BLX']);
 const TRACE_CODES = new Set(['TR', 'BQ']);
@@ -196,7 +195,7 @@ export function mapSwissDetail(detail: SwissDetail): SwissFoodRecord {
 
 const CORE_KEYS = ['calories', 'protein', 'carbs', 'fat', 'fiber'] as const;
 
-/** Like the crawler, a food without all five core values cannot become a food in the app. */
+/** A food without all five core values cannot become a food in the app. */
 export const hasCoreNutrients = (nutrients: Record<string, number | null>) =>
 	CORE_KEYS.every((key) => typeof nutrients[key] === 'number');
 

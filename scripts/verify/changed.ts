@@ -32,7 +32,7 @@ const changed = [
 	)
 ];
 
-const external = (f: string) => f.startsWith('mobile/') || f.startsWith('crawler/');
+const external = (f: string) => f.startsWith('mobile/');
 const codeRe = /\.(ts|js|mjs|cjs|svelte)$/;
 const code = changed.filter((f) => codeRe.test(f) && !external(f));
 const tsSvelte = code.filter((f) => /\.(ts|svelte)$/.test(f));
