@@ -124,7 +124,7 @@
 		"@fontsource-variable/geist-mono": "^5.3.0",
 		"@hono/node-server": "^2.1.11",
 		"@inlang/paraglide-js": "^3.4.0",
-		"@modelcontextprotocol/sdk": "^1.32.2",
+		"@modelcontextprotocol/sdk": "^1.32.3",
 		"@rodrigodagostino/svelte-sortable-list": "^2.2.6",
 		"@sentry/sveltekit": "^11.20.0",
 		"@zxing/browser": "^0.2.1",
