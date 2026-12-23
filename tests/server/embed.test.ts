@@ -26,6 +26,8 @@ describe('embedded pages', () => {
 		expect(shell).toContain('data-website-id');
 		const html = withoutAnalytics(shell);
 		expect(html).not.toContain('data-website-id');
+		expect(html).toContain('%sveltekit.head%');
 		expect(html).toContain('%sveltekit.body%');
+		expect(withoutAnalytics(html)).toBe(html);
 	});
 });

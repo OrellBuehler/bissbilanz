@@ -15,5 +15,13 @@ export const embedPolicy = (policy: string): string =>
 		.filter(Boolean)
 		.join('; ');
 
-export const withoutAnalytics = (html: string): string =>
-	html.replace(/<script\b[^>]*\bdata-website-id=[^>]*><\/script>/, '');
+const ANALYTICS_START = '<!-- analytics -->';
+const ANALYTICS_END = '<!-- /analytics -->';
+
+export const withoutAnalytics = (html: string): string => {
+	const start = html.indexOf(ANALYTICS_START);
+	const end = html.indexOf(ANALYTICS_END, start);
+	return start < 0 || end < 0
+		? html
+		: html.slice(0, start) + html.slice(end + ANALYTICS_END.length);
+};
