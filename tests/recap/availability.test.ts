@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { isRecapSettled, isRecapUnlocked } from '$lib/recap/availability';
+import { announcedRecapYear, isRecapSettled, isRecapUnlocked } from '$lib/recap/availability';
 import { activeShareItems, availableShareItems, DEFAULT_SHARE_ITEMS } from '$lib/recap/share';
 import { buildRecap } from '$lib/recap/build';
 import { fullDiary } from '../helpers/recap-diary';
@@ -39,5 +40,18 @@ describe('share items', () => {
 	test('a section without data cannot be shared', () => {
 		expect(availableShareItems({ ...recap, sleep: null })).not.toContain('sleep');
 		expect(activeShareItems({ ...recap, sleep: null }, ['sleep'])).toEqual([]);
+	});
+});
+
+describe('the shared dates', () => {
+	const fixture = JSON.parse(readFileSync('tests/fixtures/shared/recap-dates.json', 'utf8')) as {
+		cases: { name: string; input: { year: number; today: string }; expected: unknown }[];
+	};
+	test.each(fixture.cases.map((c) => [c.name, c] as const))('%s', (_, { input, expected }) => {
+		expect({
+			unlocked: isRecapUnlocked(input.year, input.today),
+			settled: isRecapSettled(input.year, input.today),
+			announced: announcedRecapYear(input.today)
+		}).toEqual(expected);
 	});
 });
