@@ -5,6 +5,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.swissProduct
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.api.generated.model.OpenFoodFactsSearchResponse
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.FoodsPage
@@ -15,11 +16,15 @@ import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -79,23 +84,145 @@ class FoodSearchViewModelTest {
     @Test
     fun openFoodFactsFallbackRunsByDefaultOnSparseResults() =
         runTest {
-            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoods("app") } returns listOf(testFood())
 
             val vm = viewModel()
-            vm.updateQuery("ap")
+            vm.updateQuery("app")
             advanceUntilIdle()
 
-            coVerify { foodRepo.searchOpenFoodFacts("ap") }
+            coVerify { foodRepo.searchOpenFoodFacts("app") }
+        }
+
+    private fun TestScope.advance(millis: Long) {
+        advanceTimeBy(millis)
+        runCurrent()
+    }
+
+    @Test
+    fun openFoodFactsIsAskedAfterASecondWithoutTypingAndTheWaitCountsAsSearching() =
+        runTest {
+            coEvery { foodRepo.searchFoods("apple") } returns listOf(testFood())
+
+            val vm = viewModel()
+            vm.updateQuery(" apple ")
+            advance(999)
+
+            coVerify(exactly = 0) { foodRepo.searchOpenFoodFacts(any()) }
+            assertEquals(false, vm.isSearching.value)
+            assertEquals(true, vm.isSearchingOff.value)
+
+            advance(1)
+
+            coVerify(exactly = 1) { foodRepo.searchOpenFoodFacts("apple") }
+            assertEquals(false, vm.isSearchingOff.value)
+        }
+
+    @Test
+    fun ownFoodsDoNotWaitForOpenFoodFacts() =
+        runTest {
+            coEvery { foodRepo.searchFoods(" apple") } returns listOf(testFood())
+
+            val vm = viewModel()
+            vm.updateQuery(" apple")
+            advance(300)
+
+            assertEquals(listOf("food-1"), vm.searchResults.value.map { it.id })
+            assertEquals(false, vm.isSearching.value)
+        }
+
+    @Test
+    fun aKeystrokeCancelsTheWaitForOpenFoodFacts() =
+        runTest {
+            val vm = viewModel()
+            vm.updateQuery("app")
+            advance(900)
+            vm.updateQuery("appl")
+            advance(999)
+
+            coVerify(exactly = 0) { foodRepo.searchOpenFoodFacts(any()) }
+
+            advance(1)
+
+            coVerify(exactly = 1) { foodRepo.searchOpenFoodFacts(any()) }
+            coVerify { foodRepo.searchOpenFoodFacts("appl") }
+        }
+
+    @Test
+    fun aSlowOwnSearchDoesNotAddToTheWaitForOpenFoodFacts() =
+        runTest {
+            coEvery { foodRepo.searchFoods("apple") } coAnswers {
+                delay(2_000)
+                emptyList()
+            }
+
+            val vm = viewModel()
+            vm.updateQuery("apple")
+            advance(2_300)
+
+            coVerify(exactly = 1) { foodRepo.searchOpenFoodFacts("apple") }
+        }
+
+    @Test
+    fun openFoodFactsIsNotAskedForFewerThanThreeCharacters() =
+        runTest {
+            val vm = viewModel()
+            vm.updateQuery("  ap  ")
+            advanceUntilIdle()
+
+            coVerify { foodRepo.searchFoods("  ap  ") }
+            coVerify(exactly = 0) { foodRepo.searchOpenFoodFacts(any()) }
+            assertEquals(false, vm.isSearchingOff.value)
+        }
+
+    @Test
+    fun offlineOpenFoodFactsIsNotWaitedFor() =
+        runTest {
+            every { foodRepo.isOffline } returns true
+
+            val vm = viewModel()
+            vm.updateQuery("apple")
+            advance(300)
+
+            assertEquals(false, vm.isSearchingOff.value)
+            advanceUntilIdle()
+            coVerify(exactly = 0) { foodRepo.searchOpenFoodFacts(any()) }
+        }
+
+    @Test
+    fun anOpenFoodFactsThatCannotBeAskedIsToldApartFromNoMatches() =
+        runTest {
+            coEvery { foodRepo.searchOpenFoodFacts("apple") } returns OpenFoodFactsSearchResponse(emptyList(), unavailable = true)
+            coEvery { foodRepo.searchOpenFoodFacts("pear") } returns OpenFoodFactsSearchResponse(emptyList())
+
+            val vm = viewModel()
+            vm.updateQuery("apple")
+            advanceUntilIdle()
+            assertEquals(true, vm.offUnavailable.value)
+
+            vm.updateQuery("pear")
+            advanceUntilIdle()
+            assertEquals(false, vm.offUnavailable.value)
+
+            vm.updateQuery("apple")
+            advanceUntilIdle()
+            vm.updateQuery("ap")
+            advanceUntilIdle()
+            assertEquals(false, vm.offUnavailable.value)
+
+            vm.updateQuery("apple")
+            advanceUntilIdle()
+            vm.resetSearch()
+            assertEquals(false, vm.offUnavailable.value)
         }
 
     @Test
     fun disabledOpenFoodFactsFallbackNeverCallsOpenFoodFacts() =
         runTest {
-            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoods("app") } returns listOf(testFood())
 
             val vm = viewModel()
             vm.openFoodFactsFallback = false
-            vm.updateQuery("ap")
+            vm.updateQuery("app")
             advanceUntilIdle()
 
             coVerify(exactly = 0) { foodRepo.searchOpenFoodFacts(any()) }
@@ -116,7 +243,7 @@ class FoodSearchViewModelTest {
         }
 
     @Test
-    fun thePickerAsksTheSwissDatabaseOnlyOnTheTabThatShowsIt() =
+    fun thePickerAsksTheExternalSourcesOnlyOnTheTabThatShowsThem() =
         runTest {
             coEvery { foodRepo.searchSwissFoods("apple", "en") } returns listOf(swissProduct())
 
@@ -126,6 +253,7 @@ class FoodSearchViewModelTest {
             vm.updateQuery("apple")
             advanceUntilIdle()
             coVerify(exactly = 0) { foodRepo.searchSwissFoods(any(), any()) }
+            coVerify(exactly = 0) { foodRepo.searchOpenFoodFacts(any()) }
 
             vm.selectTab(FoodSearchViewModel.TAB_ALL)
             advanceUntilIdle()
@@ -135,6 +263,7 @@ class FoodSearchViewModelTest {
             vm.selectTab(FoodSearchViewModel.TAB_ALL)
             advanceUntilIdle()
             coVerify(exactly = 1) { foodRepo.searchSwissFoods(any(), any()) }
+            coVerify(exactly = 1) { foodRepo.searchOpenFoodFacts("apple") }
         }
 
     @Test
@@ -231,17 +360,17 @@ class FoodSearchViewModelTest {
     @Test
     fun refiningTheQueryKeepsThePreviousResultsUntilNewOnesArrive() =
         runTest {
-            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood("a"))
-            coEvery { foodRepo.searchFoods("app") } returns listOf(testFood("b"))
-            coEvery { foodRepo.searchOpenFoodFacts("ap") } returns listOf(offProduct())
+            coEvery { foodRepo.searchFoods("app") } returns listOf(testFood("a"))
+            coEvery { foodRepo.searchFoods("appl") } returns listOf(testFood("b"))
+            coEvery { foodRepo.searchOpenFoodFacts("app") } returns OpenFoodFactsSearchResponse(listOf(offProduct()))
 
             val vm = viewModel()
-            vm.updateQuery("ap")
+            vm.updateQuery("app")
             advanceUntilIdle()
             assertEquals(listOf("a"), vm.searchResults.value.map { it.id })
             assertEquals(1, vm.offResults.value.size)
 
-            vm.updateQuery("app")
+            vm.updateQuery("appl")
 
             assertEquals(true, vm.isSearching.value)
             assertEquals(listOf("a"), vm.searchResults.value.map { it.id })

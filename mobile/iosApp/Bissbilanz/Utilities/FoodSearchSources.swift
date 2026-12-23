@@ -52,6 +52,21 @@ enum FoodSearchMerge {
     }
 }
 
+/// When a food search asks Open Food Facts. Its API allows 10 text searches a
+/// minute and none while the user types, so unlike the other sources it is
+/// asked only after `typingPause` without a keystroke, and only online, for a
+/// query of `minimumLength` characters that found few own foods.
+enum OpenFoodFactsSearchRule {
+    static let minimumLength = 3
+    static let typingPause = Duration.seconds(1)
+
+    static func shouldSearch(query: String, isOnline: Bool, ownMatches: Int) -> Bool {
+        isOnline
+            && query.trimmingCharacters(in: .whitespacesAndNewlines).count >= minimumLength
+            && ownMatches < SwissFoodSource.catalogThreshold
+    }
+}
+
 /// The sources of the food picker (a recipe's ingredient, a food's merge target, a food package's
 /// mapping), asked as Android's picker asks them (`FoodSearch.update`): the user's own foods, then
 /// the Swiss Food Composition Database, then Open Food Facts. The other two only when the picker
@@ -63,8 +78,12 @@ enum FoodPickerSources {
 
     static let sparseThreshold = SwissFoodSource.catalogThreshold
 
-    static func asksOpenFoodFacts(allowsExternal: Bool, ownMatches: Int) -> Bool {
-        allowsExternal && ownMatches < sparseThreshold
+    static func asksOpenFoodFacts(allowsExternal: Bool, query: String, isOnline: Bool, ownMatches: Int) -> Bool {
+        allowsExternal && OpenFoodFactsSearchRule.shouldSearch(
+            query: query,
+            isOnline: isOnline,
+            ownMatches: ownMatches
+        )
     }
 
     /// The Swiss group's own conditions as the Foods tab has them: signed in and online, for a

@@ -72,7 +72,8 @@ export class ChatEventFollower {
 	async *follow(
 		conversationId: string,
 		after: () => number,
-		signal: AbortSignal
+		signal: AbortSignal,
+		queueWaits: () => boolean = () => false
 	): AsyncGenerator<ChatFeedItem> {
 		let failures = 0;
 		let reconnectMillis = DEFAULT_RECONNECT_MS;
@@ -103,10 +104,9 @@ export class ChatEventFollower {
 				}
 				catchUps = 0;
 				yield { kind: 'polled', activeRun: page.activeRun };
-				await this.wait(
-					isWorkingRun(page.activeRun?.status) ? POLL_WORKING_MS : POLL_IDLE_MS,
-					signal
-				);
+				const working =
+					isWorkingRun(page.activeRun?.status) || (page.activeRun === null && queueWaits());
+				await this.wait(working ? POLL_WORKING_MS : POLL_IDLE_MS, signal);
 				continue;
 			}
 

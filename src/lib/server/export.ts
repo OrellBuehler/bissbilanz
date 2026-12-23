@@ -9,6 +9,7 @@ import {
 	claudeTaskMessages,
 	chatConversations,
 	chatMessages,
+	chatQueuedMessages,
 	customMealTypes,
 	dayProperties,
 	fastingSessions,
@@ -90,7 +91,8 @@ async function gatherData(userId: string) {
 		aiTaskRows,
 		aiTaskMessageRows,
 		chatConversationRows,
-		chatMessageRows
+		chatMessageRows,
+		chatQueuedRows
 	] = await Promise.all([
 		db
 			.select({
@@ -274,7 +276,19 @@ async function gatherData(userId: string) {
 			})
 			.from(chatMessages)
 			.where(eq(chatMessages.userId, userId))
-			.orderBy(asc(chatMessages.createdAt), asc(chatMessages.id))
+			.orderBy(asc(chatMessages.createdAt), asc(chatMessages.id)),
+		db
+			.select({
+				id: chatQueuedMessages.id,
+				conversationId: chatQueuedMessages.conversationId,
+				text: chatQueuedMessages.text,
+				imageUrls: chatQueuedMessages.imageUrls,
+				holdReason: chatQueuedMessages.holdReason,
+				createdAt: chatQueuedMessages.createdAt
+			})
+			.from(chatQueuedMessages)
+			.where(eq(chatQueuedMessages.userId, userId))
+			.orderBy(asc(chatQueuedMessages.createdAt), asc(chatQueuedMessages.id))
 	]);
 
 	return {
@@ -304,7 +318,9 @@ async function gatherData(userId: string) {
 		aiTaskMessages: aiTaskMessageRows,
 		// Assistant chat: conversations and their messages in display form.
 		chatConversations: chatConversationRows,
-		chatMessages: chatMessageRows
+		chatMessages: chatMessageRows,
+		// Messages still waiting for the assistant's turn.
+		chatQueuedMessages: chatQueuedRows
 	};
 }
 
@@ -572,7 +588,7 @@ async function gatherImages(data: ExportData): Promise<Record<string, Uint8Array
 			if (photoUrl.startsWith('/uploads/')) urls.add(photoUrl);
 		}
 	}
-	for (const message of data.chatMessages) {
+	for (const message of [...data.chatMessages, ...data.chatQueuedMessages]) {
 		for (const imageUrl of message.imageUrls ?? []) {
 			if (imageUrl.startsWith('/uploads/')) urls.add(imageUrl);
 		}

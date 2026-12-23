@@ -7,9 +7,12 @@ import Foundation
 /// the barcode scanner uses.
 struct OpenFoodFactsClient {
     private let session: URLSession
+    private let pacer: OpenFoodFactsSearchPacer
+    private let searchURL: String
 
     private static let apiBase = "https://world.openfoodfacts.org/api/v2/product"
-    private static let searchBase = "https://world.openfoodfacts.org/cgi/search.pl"
+    static let searchBase = "https://world.openfoodfacts.org/cgi/search.pl"
+    private static let searchPageSize = 10
     private static let userAgent = "Bissbilanz/1.0 (https://bissbilanz.orellbuehler.ch)"
     private static let fields = [
         "product_name", "brands", "nutriscore_grade", "nova_group",
@@ -45,8 +48,14 @@ struct OpenFoodFactsClient {
         ("alcohol", "alcohol_100g", 1), ("water", "water_100g", 1), ("salt", "salt_100g", 1),
     ]
 
-    init(session: URLSession = .shared) {
+    init(
+        session: URLSession = .shared,
+        pacer: OpenFoodFactsSearchPacer = .shared,
+        searchURL: String = OpenFoodFactsClient.searchBase
+    ) {
         self.session = session
+        self.pacer = pacer
+        self.searchURL = searchURL
     }
 
     /// Looks the barcode up on Open Food Facts. Returns nil only when Open Food
@@ -118,36 +127,68 @@ struct OpenFoodFactsClient {
 
     /// Free-text product search (`/cgi/search.pl`), mirroring the server
     /// proxy's `searchProducts`. Only products with a name and a barcode are
-    /// returned so every hit can be instantiated by barcode later.
-    func searchProducts(query: String, limit: Int = 10) async throws -> [Food] {
-        guard var components = URLComponents(string: Self.searchBase) else { return [] }
+    /// returned so every hit can be instantiated by barcode later. A query
+    /// answered before comes from `pacer` without a request. A search it holds
+    /// back, or one Open Food Facts refuses (429, 403, 5xx), throws
+    /// `.unavailable`, so it is never read as "nothing found"; any other
+    /// answer that cannot be read throws `.invalidResponse`.
+    func searchProducts(query: String) async throws -> [Food] {
+        let term = OpenFoodFactsSearchPacer.term(query)
+        let key = term.lowercased()
+        if let remembered = await pacer.answer(for: key) {
+            return remembered
+        }
+        guard await pacer.admit() else {
+            ErrorReporter.addBreadcrumb("Open Food Facts search held back", category: "openfoodfacts")
+            throw OpenFoodFactsLookupFailure.unavailable(retryAfter: nil)
+        }
+        guard var components = URLComponents(string: searchURL) else {
+            throw OpenFoodFactsLookupFailure.invalidResponse
+        }
         components.queryItems = [
-            URLQueryItem(name: "search_terms", value: query),
+            URLQueryItem(name: "search_terms", value: term),
             URLQueryItem(name: "search_simple", value: "1"),
             URLQueryItem(name: "action", value: "process"),
             URLQueryItem(name: "json", value: "1"),
-            URLQueryItem(name: "page_size", value: String(min(max(limit, 1), 20))),
+            URLQueryItem(name: "page_size", value: String(Self.searchPageSize)),
             URLQueryItem(name: "fields", value: "code,\(Self.fields)"),
         ]
-        guard let url = components.url else { return [] }
+        guard let url = components.url else { throw OpenFoodFactsLookupFailure.invalidResponse }
         var request = URLRequest(url: url)
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
-            return []
+        guard let http = response as? HTTPURLResponse else {
+            throw OpenFoodFactsLookupFailure.invalidResponse
+        }
+        let status = http.statusCode
+        guard (200 ..< 300).contains(status) else {
+            ErrorReporter.addBreadcrumb(
+                "Open Food Facts search refused",
+                category: "openfoodfacts",
+                level: .warning,
+                data: ["status_code": status]
+            )
+            guard status == 429 || status == 403 || status >= 500 else {
+                throw OpenFoodFactsLookupFailure.invalidResponse
+            }
+            let retryAfter = AiTaskRequestInProgress.retryDelay(header: http.value(forHTTPHeaderField: "Retry-After"))
+            await pacer.pause(retryAfter: retryAfter)
+            throw OpenFoodFactsLookupFailure.unavailable(retryAfter: retryAfter)
         }
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let products = root["products"] as? [[String: Any]]
         else {
-            return []
+            throw OpenFoodFactsLookupFailure.invalidResponse
         }
-        return products.compactMap { product in
+        let foods: [Food] = products.compactMap { product in
             guard let code = product["code"] as? String, !code.isEmpty else { return nil }
             guard let food = Self.mapProduct(product, barcode: code), !food.name.isEmpty else { return nil }
             return food
         }
+        await pacer.remember(foods, for: key)
+        return foods
     }
 
     /// Maps an OFF product onto the `Food` prefill shape (per-100g values,
@@ -238,5 +279,18 @@ enum OpenFoodFactsLookupFailure: Error, Equatable {
 
     static func isExpected(reason: String) -> Bool {
         reason == "off_unavailable" || reason == "server_error_429" || ErrorReporter.isExpectedFailureReason(reason)
+    }
+
+    /// Whether a failed text search is still worth a warning: not a refusal,
+    /// not a status or an answer the API layer already reported, not a failure
+    /// the device or session explains.
+    static func needsReport(_ error: Error) -> Bool {
+        if let apiError = error as? APIError {
+            switch apiError {
+            case .serverError, .decodingError: return false
+            default: break
+            }
+        }
+        return !isExpected(reason: reason(for: error))
     }
 }

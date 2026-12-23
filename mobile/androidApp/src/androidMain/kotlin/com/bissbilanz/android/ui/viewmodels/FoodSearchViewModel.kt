@@ -73,6 +73,7 @@ class FoodSearchViewModel(
     val isSearching: StateFlow<Boolean> = search.isSearching
     val offResults: StateFlow<List<OpenFoodFactsProduct>> = search.offResults
     val isSearchingOff: StateFlow<Boolean> = search.isSearchingOff
+    val offUnavailable: StateFlow<Boolean> = search.offUnavailable
     val isResolvingOff: StateFlow<Boolean> = search.isResolvingOff
     val swissResults: StateFlow<List<SwissFoodProduct>> = search.swissResults
     val isSearchingSwiss: StateFlow<Boolean> = search.isSearchingSwiss
@@ -162,11 +163,11 @@ class FoodSearchViewModel(
 
     /** The Swiss Food Composition Database is asked like on the web's Foods page: when the own foods are few. */
     fun updateQuery(newQuery: String) {
-        val shown = !hitsOnAllTabOnly || _selectedTab.value == TAB_ALL
+        val external = openFoodFactsFallback && (!hitsOnAllTabOnly || _selectedTab.value == TAB_ALL)
         search.update(
             newQuery,
-            openFoodFacts = openFoodFactsFallback,
-            swiss = if (openFoodFactsFallback && shown) SwissSearch.WHEN_SPARSE else SwissSearch.NONE,
+            openFoodFacts = external,
+            swiss = if (external) SwissSearch.WHEN_SPARSE else SwissSearch.NONE,
         )
     }
 

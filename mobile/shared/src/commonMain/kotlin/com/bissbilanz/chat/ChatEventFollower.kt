@@ -54,8 +54,8 @@ sealed interface ChatFeedItem {
  * After [STREAM_FAILURES_BEFORE_POLLING] failed attempts in a row it falls back to polling
  * the JSON form for the rest of this follow. An attempt only counts as working once something
  * came through the body (an event or the heartbeat): a proxy that sends the headers but holds
- * the body back would otherwise reconnect forever. The caller decides when to stop (the run
- * is over, the screen is gone) by cancelling the collection. An error a retry cannot fix
+ * the body back would otherwise reconnect forever. The caller decides when to stop (nothing
+ * runs or waits any more, the screen is gone) by cancelling the collection. An error a retry cannot fix
  * (signed out, the conversation is gone, another 4xx) ends the flow with that error.
  */
 class ChatEventFollower(
@@ -73,6 +73,7 @@ class ChatEventFollower(
     fun follow(
         conversationId: String,
         after: () -> Int,
+        queueWaits: () -> Boolean = { false },
     ): Flow<ChatFeedItem> =
         flow {
             var failures = 0
@@ -108,7 +109,9 @@ class ChatEventFollower(
                     }
                     catchUps = 0
                     emit(ChatFeedItem.Polled(page.activeRun))
-                    wait(if (ChatStatus.isWorking(page.activeRun?.status)) POLL_WORKING_MS else POLL_IDLE_MS)
+                    // Between two runs a queued message starts any moment.
+                    val working = ChatStatus.isWorking(page.activeRun?.status) || (page.activeRun == null && queueWaits())
+                    wait(if (working) POLL_WORKING_MS else POLL_IDLE_MS)
                 } else {
                     var failure: Throwable? = null
                     var bodyArrived = false

@@ -163,6 +163,18 @@ extension L10n {
         localized("chat_not_sent", en: "Not sent", de: "Nicht gesendet")
     }
 
+    static var chatMessageQueued: String {
+        localized("chat_message_queued", en: "Queued", de: "In der Warteschlange")
+    }
+
+    static var chatRemoveQueued: String {
+        localized("chat_remove_queued", en: "Remove", de: "Entfernen")
+    }
+
+    static var chatSendAgain: String {
+        localized("chat_send_again", en: "Send again", de: "Erneut senden")
+    }
+
     static var chatTryAgain: String {
         localized("chat_try_again", en: "Try again", de: "Noch einmal versuchen")
     }
@@ -378,6 +390,27 @@ extension L10n {
             chatStateNotice(notice)
         case .dailyLimit, .rateLimited, .offline, .signedOut, .failed, .server:
             chatRequestNotice(notice)
+        case .queueFull, .heldStopped, .notSent:
+            chatQueueNotice(notice)
+        }
+    }
+
+    private static func chatQueueNotice(_ notice: ChatNotice) -> String {
+        switch notice {
+        case .queueFull:
+            localized(
+                "chat_notice_queue_full",
+                en: "\(ChatLimits.maxQueuedMessages) messages are already waiting. Wait for the assistant first.",
+                de: "Es warten schon \(ChatLimits.maxQueuedMessages) Nachrichten. Warte zuerst auf den Assistenten."
+            )
+        case .heldStopped:
+            localized(
+                "chat_notice_held_stopped",
+                en: "Not sent, because you stopped the assistant.",
+                de: "Nicht gesendet, weil du den Assistenten gestoppt hast."
+            )
+        default:
+            chatNotSent
         }
     }
 

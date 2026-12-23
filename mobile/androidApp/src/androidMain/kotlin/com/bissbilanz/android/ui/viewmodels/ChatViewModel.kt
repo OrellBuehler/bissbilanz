@@ -11,6 +11,7 @@ import com.bissbilanz.android.chat.ChatPhoto
 import com.bissbilanz.android.chat.ChatRunWatcher
 import com.bissbilanz.android.chat.OutgoingChatMessage
 import com.bissbilanz.android.chat.ViewedDiaryDay
+import com.bissbilanz.android.ui.components.message
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.UnauthorizedException
 import com.bissbilanz.api.chatError
@@ -18,8 +19,9 @@ import com.bissbilanz.api.generated.model.ChatCapability
 import com.bissbilanz.api.generated.model.ChatConversationDetailResponse
 import com.bissbilanz.api.generated.model.ChatConversationListItem
 import com.bissbilanz.api.generated.model.ChatEvent
-import com.bissbilanz.api.generated.model.ChatMessageAcceptedResponse
 import com.bissbilanz.api.generated.model.ChatMessageContext
+import com.bissbilanz.api.generated.model.ChatMessageCreate
+import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
 import com.bissbilanz.chat.ChatConnection
 import com.bissbilanz.chat.ChatEventType
 import com.bissbilanz.chat.ChatFeedItem
@@ -67,6 +69,8 @@ data class ChatUiState(
     val followFailed: Boolean = false,
     val deciding: Set<String> = emptySet(),
     val stopping: Boolean = false,
+    /** Held messages whose "Send again" is on its way. */
+    val resending: Set<String> = emptySet(),
 ) {
     val activeRunWorking: Boolean get() = ChatStatus.isWorking(thread?.activeRun?.status)
 }
@@ -81,7 +85,8 @@ data class SharedChatPhotos(
 /**
  * The assistant chat (`docs/ai-chat.md`): the conversation list and one open conversation,
  * folded from the server's events while the screen is started ([whileVisible]). Messages are
- * sent through the app-wide [ChatOutbox], so a send outlives the screen.
+ * sent through the app-wide [ChatOutbox], so a send outlives the screen; on a server with the
+ * message queue they can be sent while the assistant answers and wait there.
  */
 @OptIn(ExperimentalUuidApi::class)
 class ChatViewModel(
@@ -140,7 +145,11 @@ class ChatViewModel(
                 .orEmpty()
                 .filter { it.role == ChatRole.USER }
                 .sumOf { message -> message.parts.count { it.type == ChatPartType.IMAGE } } +
-                outgoing.filter { it.conversationId == state.openId && it.accepted == null }.sumOf { it.photos.size }
+                outgoing.filter { it.conversationId == state.openId && it.accepted == null }.sumOf { it.photos.size } +
+                state.thread
+                    ?.queued
+                    .orEmpty()
+                    .sumOf { it.imageUrls.size }
         return (MAX_PHOTOS_PER_CONVERSATION - inConversation).coerceAtLeast(0)
     }
 
@@ -162,6 +171,7 @@ class ChatViewModel(
 
     private val followGeneration = MutableStateFlow(0)
     private var startedNewForEmptyList = false
+    private var visible = false
 
     init {
         viewModelScope.launch {
@@ -178,14 +188,17 @@ class ChatViewModel(
 
     /**
      * Runs while the screen is started: loads the list, the open conversation, and follows
-     * its events for as long as a run is active. Cancelled when the screen stops; the next
-     * start reloads the conversation and continues from its last seq.
+     * its events for as long as a run is active or a queued message waits for one. Cancelled
+     * when the screen stops; the next start reloads the conversation and continues from its
+     * last seq.
      */
     suspend fun whileVisible() {
         if (appModeManager.isLocal) return
+        visible = true
         try {
             follow()
         } finally {
+            visible = false
             // The answer goes on without the screen; the diary should not wait for it.
             handOffActiveRun()
         }
@@ -199,16 +212,19 @@ class ChatViewModel(
                 watcher.stop(id)
                 if (!_state.value.isNew) reload(id)
                 combine(
-                    _state.map { state -> state.thread?.takeIf { it.conversationId == id }?.activeRun != null }.distinctUntilChanged(),
+                    _state
+                        .map { state -> state.thread?.takeIf { it.conversationId == id }?.let(ChatFolder::isFollowed) == true }
+                        .distinctUntilChanged(),
                     followGeneration,
-                ) { active, _ -> active }.collectLatest { active -> if (active) follow(id) }
+                ) { followed, _ -> followed }.collectLatest { followed -> if (followed) follow(id) }
             }
         }
     }
 
     private fun handOffActiveRun() {
         val thread = _state.value.thread ?: return
-        if (thread.activeRun != null) watcher.watch(thread.conversationId, thread.lastSeq)
+        if (!ChatFolder.isFollowed(thread)) return
+        watcher.watch(thread.conversationId, thread.lastSeq, thread.waiting.mapTo(mutableSetOf()) { it.id })
     }
 
     suspend fun refreshConversations() = loadConversations()
@@ -420,7 +436,8 @@ class ChatViewModel(
             state.thread?.conversationId == state.openId &&
             trimmed.isNotEmpty() &&
             trimmed.length <= MAX_TEXT_CHARS &&
-            !state.activeRunWorking &&
+            (capability.value?.queue == true || !state.activeRunWorking) &&
+            state.thread.queued.size < MAX_QUEUED_MESSAGES &&
             outbox.messages.value.none { it.conversationId == state.openId && it.sending } &&
             ChatProblems.block(capability.value) == null
     }
@@ -504,7 +521,9 @@ class ChatViewModel(
                 }
             outbox.remove(listOf(messageId))
             if (_state.value.openId == message.conversationId) applyDetail(message.conversationId, detail)
-            if (detail.messages.none { it.id == message.id }) putBack(message)
+            val arrived =
+                detail.messages.any { it.id == message.id } || detail.queuedMessages.orEmpty().any { it.id == message.id }
+            if (!arrived) putBack(message)
         }
     }
 
@@ -538,24 +557,103 @@ class ChatViewModel(
 
     private fun onAccepted(
         id: String,
-        accepted: ChatMessageAcceptedResponse,
+        accepted: ChatMessageQueuedResponse,
     ) {
-        updateThread(id) { ChatFolder.accept(it, accepted) }
-        val following = currentThread(id)?.activeRun?.id == accepted.run.id
-        chatRepo.noteActiveRun(id, accepted.run.takeIf { following })
-        if (following) {
-            reconnectIfPolling()
-        } else {
-            // A retried send can come back with a run that already ended (its first answer was
-            // lost): nothing will be followed, so the answer is read and its changes refreshed.
-            refresh(ChatRefreshPlan.of(accepted.run.changed, accepted.run.changes))
-            viewModelScope.launch { reload(id) }
+        updateThread(id) { ChatFolder.acceptQueued(it, accepted) }
+        val thread = currentThread(id) ?: return
+        // Answered after the screen stopped: nothing follows this until it comes back.
+        if (!visible) handOffActiveRun()
+        val run = accepted.run
+        if (run != null) {
+            chatRepo.noteActiveRun(id, thread.activeRun)
+            if (thread.activeRun?.id != run.id) {
+                // A retried send can come back with a run that already ended (its first answer
+                // was lost): nothing will be followed, so the answer is read and its changes
+                // refreshed.
+                refresh(ChatRefreshPlan.of(run.changed, run.changes))
+                viewModelScope.launch { reload(id) }
+                return
+            }
         }
+        if (ChatFolder.isFollowed(thread)) reconnectIfPolling()
+    }
+
+    /** A held message goes again with its id and text; its photos are on the server. */
+    fun resendQueued(messageId: String) {
+        val conversationId = _state.value.openId ?: return
+        val thread = currentThread(conversationId) ?: return
+        val message = thread.queued.firstOrNull { it.id == messageId } ?: return
+        if (messageId in _state.value.resending) return
+        if (!connectivity.isOnline.value) {
+            _messages.tryEmit(R.string.chat_problem_offline)
+            return
+        }
+        _state.update { it.copy(resending = it.resending + messageId) }
+        viewModelScope.launch {
+            try {
+                refresher.flushLocalChanges()
+                val accepted = chatRepo.queue(conversationId, ChatMessageCreate(id = message.id, text = message.text))
+                if (_state.value.openId == conversationId) {
+                    onAccepted(conversationId, accepted)
+                } else {
+                    watcher.watch(conversationId, thread.lastSeq, thread.waiting.mapTo(mutableSetOf(message.id)) { it.id })
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                onQueueFailed(conversationId, e)
+            } finally {
+                _state.update { it.copy(resending = it.resending - messageId) }
+            }
+        }
+    }
+
+    fun removeQueued(messageId: String) {
+        val conversationId = _state.value.openId ?: return
+        if (!connectivity.isOnline.value) {
+            _messages.tryEmit(R.string.chat_problem_offline)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                chatRepo.removeQueued(conversationId, messageId)
+                updateThread(conversationId) { ChatFolder.withoutQueued(it, messageId) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                onQueueFailed(conversationId, e)
+            }
+        }
+    }
+
+    /** "New chat" on a held message the full chat would refuse again: its text moves along. */
+    fun startNewFromQueued(messageId: String) {
+        val thread = _state.value.thread ?: return
+        val message = thread.queued.firstOrNull { it.id == messageId } ?: return
+        startNew(ChatRetry.newChatText(message.text, thread.messages))
+    }
+
+    private suspend fun onQueueFailed(
+        id: String,
+        e: Exception,
+    ) {
+        val api = e as? ApiException
+        // It started meanwhile: the reload shows it as an ordinary message.
+        if (api?.chatError()?.code == "message_started") {
+            reload(id)
+            return
+        }
+        report(e)
+        val problem = ChatProblems.sendProblem(e)
+        // A gone conversation is reported by the reload, a full queue shows at the composer.
+        if (problem != ChatSendProblem.CONVERSATION_GONE && problem != ChatSendProblem.QUEUE_FULL) {
+            _messages.emit(problem.message())
+        }
+        if (api?.statusCode == 404 || api?.statusCode == 409) reload(id)
     }
 
     private suspend fun onSendFailed(message: OutgoingChatMessage) {
         when (message.problem) {
-            ChatSendProblem.RUN_ACTIVE -> if (_state.value.openId == message.conversationId) reload(message.conversationId)
+            ChatSendProblem.RUN_ACTIVE, ChatSendProblem.QUEUE_FULL ->
+                if (_state.value.openId == message.conversationId) reload(message.conversationId)
             ChatSendProblem.CONVERSATION_GONE -> refreshConversationsQuietly()
             ChatSendProblem.SIGNED_OUT -> _messages.emit(R.string.chat_signed_out)
             else -> {}
@@ -653,7 +751,9 @@ class ChatViewModel(
     private suspend fun follow(id: String) {
         _state.update { it.copy(followFailed = false) }
         try {
-            chatRepo.follow(id) { currentThread(id)?.lastSeq ?: 0 }.collect { onFeed(id, it) }
+            chatRepo
+                .follow(id, { currentThread(id)?.lastSeq ?: 0 }) { currentThread(id)?.waiting?.isNotEmpty() == true }
+                .collect { onFeed(id, it) }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             _state.update { if (it.openId == id) it.copy(followFailed = true) else it }
@@ -692,7 +792,12 @@ class ChatViewModel(
         if (after === before) return
         updateThread(id) { after }
         when (event.type) {
-            ChatEventType.MESSAGE_CREATED -> event.message?.id?.let { outbox.remove(listOf(it)) }
+            ChatEventType.MESSAGE_CREATED -> {
+                event.message?.id?.let { outbox.remove(listOf(it)) }
+                // A queued message starts with its run.
+                if (event.run != null) chatRepo.noteActiveRun(id, after.activeRun)
+            }
+            ChatEventType.MESSAGE_QUEUED -> event.queued?.let { outbox.remove(listOf(it.id)) }
             ChatEventType.RUN_STARTED, ChatEventType.RUN_RESUMED -> chatRepo.noteActiveRun(id, after.activeRun)
             ChatEventType.TOOL_FINISHED -> refresh(ChatRefreshPlan.of(event.changed, event.changes))
             ChatEventType.RUN_FINISHED -> {
@@ -727,22 +832,24 @@ class ChatViewModel(
         if (_state.value.openId != id) return
         val old = currentThread(id)
         val fresh = ChatFolder.reseed(old, detail)
-        // A run that ended while nothing followed it (the app was in the background) never
-        // delivered its run_finished here; what it changed is in its tool parts.
-        val endedRun = old?.activeRun?.takeIf { fresh !== old && fresh.activeRun?.id != it.id }
-        if (endedRun != null) refresh(ChatRefreshPlan.ofRun(fresh.messages, endedRun.id))
+        // Runs that ended while nothing followed them (the app was in the background) never
+        // delivered their run_finished here; what they changed is in their tool parts.
+        if (old != null && fresh !== old) {
+            (fresh.finishedRunIds - old.finishedRunIds).forEach { refresh(ChatRefreshPlan.ofRun(fresh.messages, it)) }
+        }
         _state.update { state ->
             state.copy(
                 thread = fresh,
                 loadingThread = false,
                 threadFailed = false,
-                stopping = state.stopping && fresh.activeRun != null,
+                stopping = state.stopping && fresh.activeRun != null && fresh.activeRun?.id == old?.activeRun?.id,
             )
         }
+        val onServer = fresh.messages.mapTo(mutableSetOf()) { it.id }.apply { fresh.queued.forEach { add(it.id) } }
         outbox.remove(
             outbox.messages.value
-                .filter { outgoing -> fresh.messages.any { it.id == outgoing.id } }
-                .map { it.id },
+                .map { it.id }
+                .filter { it in onServer },
         )
         takeArriving(id)
     }
@@ -789,6 +896,7 @@ class ChatViewModel(
         const val MAX_TITLE_CHARS = 120
         const val MAX_PHOTOS_PER_MESSAGE = 5
         const val MAX_PHOTOS_PER_CONVERSATION = 20
+        const val MAX_QUEUED_MESSAGES = 10
         private const val KEY_OPEN = "chat_open_conversation"
         private const val KEY_OPEN_NEW = "chat_open_is_new"
         private const val KEY_DRAFT_PREFIX = "chat_draft_"

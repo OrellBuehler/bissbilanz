@@ -35,6 +35,9 @@ export type ChatNoticeKind =
 	| 'rate_limited'
 	| 'offline'
 	| 'signed_out'
+	| 'queue_full'
+	| 'held_stopped'
+	| 'held'
 	| 'server';
 
 export type ChatNotice = {
@@ -97,6 +100,23 @@ export function noticeForMessage(status: string, reason: string | null): ChatNot
 	}
 }
 
+/** Why a queued message waits for the user (docs/ai-chat.md §4.1); null while it goes on by itself. */
+export function noticeForHold(reason: string | null): ChatNotice | null {
+	switch (reason) {
+		case null:
+			return null;
+		case 'stopped':
+			return notice('held_stopped');
+		case 'chat_unavailable':
+			return notice('unavailable');
+		case 'budget_exhausted':
+		case 'conversation_too_long':
+			return notice(reason);
+		default:
+			return notice('held');
+	}
+}
+
 /** Why the composer is off; null while chat is open, or while nothing is known. */
 export function noticeForCapability(
 	capability: ChatCapability | null | undefined
@@ -119,6 +139,7 @@ const CODE_NOTICES: Record<string, ChatNoticeKind> = {
 	chat_unavailable: 'unavailable',
 	conversation_too_long: 'conversation_too_long',
 	images_unsupported: 'images_unsupported',
+	queue_full: 'queue_full',
 	run_active: 'run_active',
 	invalid_image: 'invalid_image',
 	upload_quota_exceeded: 'upload_quota',

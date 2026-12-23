@@ -2,6 +2,7 @@ package com.bissbilanz.api
 
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import io.ktor.client.engine.mock.*
+import io.ktor.client.request.HttpRequestData
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -205,6 +206,110 @@ class OpenFoodFactsClientTest {
             )
             val garbled = clientAnswering(HttpStatusCode.OK, "<html>maintenance</html>").lookupProduct("0000")
             assertTrue(garbled is OpenFoodFactsLookup.Unavailable && garbled.httpStatus == 200 && garbled.cause != null)
+        }
+
+    private val searchHits =
+        """
+        {
+          "count": 3,
+          "products": [
+            {"code": "7622210449283", "product_name": "Prince Chocolat", "nutriments": {"energy-kcal_100g": 467}},
+            {"code": "", "product_name": "No barcode", "nutriments": {}},
+            {"code": "4000000000001", "product_name": "", "nutriments": {}}
+          ]
+        }
+        """.trimIndent()
+
+    private val requests = mutableListOf<HttpRequestData>()
+    private var status = HttpStatusCode.OK
+    private var body = searchHits
+
+    private fun searchingClient() =
+        OpenFoodFactsClient(
+            MockEngine { request ->
+                requests += request
+                respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+            },
+        )
+
+    private suspend fun OpenFoodFactsClient.found(query: String) = (searchProducts(query) as OpenFoodFactsSearch.Found).products
+
+    @Test
+    fun searchSendsTheTidiedQueryAndKeepsTheHitsWithANameAndABarcode() =
+        runBlocking {
+            val hits = searchingClient().found("  prince   chocolat ")
+
+            assertEquals(listOf("7622210449283"), hits.map { it.barcode })
+            val request = requests.single()
+            assertEquals("prince chocolat", request.url.parameters["search_terms"])
+            assertEquals("10", request.url.parameters["page_size"])
+        }
+
+    @Test
+    fun aRepeatedSearchIsAnsweredWithoutARequest() =
+        runBlocking {
+            val client = searchingClient()
+            val first = client.found("Prince Chocolat")
+
+            val second = client.found(" prince  chocolat")
+
+            assertEquals(first, second)
+            assertEquals(1, requests.size)
+        }
+
+    @Test
+    fun aRefusedSearchIsUnavailableAndPausesEveryFurtherOne() =
+        runBlocking {
+            for (refusal in listOf(HttpStatusCode.TooManyRequests, HttpStatusCode.Forbidden, HttpStatusCode.ServiceUnavailable)) {
+                requests.clear()
+                status = HttpStatusCode.OK
+                body = searchHits
+                val client = searchingClient()
+                client.found("cached")
+                status = refusal
+                body = "<html>no</html>"
+
+                assertEquals(OpenFoodFactsSearch.Unavailable(refusal.value), client.searchProducts("oat"))
+                assertEquals(OpenFoodFactsSearch.Unavailable(), client.searchProducts("milk"))
+                assertEquals(1, client.found("cached").size)
+                assertEquals(2, requests.size)
+            }
+        }
+
+    @Test
+    fun anotherFailureStatusDoesNotPause() =
+        runBlocking {
+            status = HttpStatusCode.BadRequest
+            val client = searchingClient()
+
+            assertEquals(OpenFoodFactsSearch.Unavailable(400), client.searchProducts("oat"))
+            client.searchProducts("milk")
+
+            assertEquals(2, requests.size)
+        }
+
+    @Test
+    fun anUnreadableAnswerIsUnavailableAndNotKept() =
+        runBlocking {
+            val client = searchingClient()
+            for (unreadable in listOf("<html>maintenance</html>", """{"count":0}""")) {
+                body = unreadable
+
+                val answer = client.searchProducts("oat")
+
+                assertTrue(answer is OpenFoodFactsSearch.Unavailable && answer.httpStatus == 200 && answer.cause != null)
+            }
+            assertEquals(2, requests.size)
+        }
+
+    @Test
+    fun aTenthSearchWithinAMinuteIsNotSent() =
+        runBlocking {
+            val client = searchingClient()
+            repeat(9) { client.found("query $it") }
+
+            assertEquals(OpenFoodFactsSearch.Unavailable(), client.searchProducts("one more"))
+            assertEquals(9, requests.size)
         }
 
     @Test

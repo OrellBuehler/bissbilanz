@@ -16,6 +16,7 @@ struct ChatAPITests {
     private typealias Fixture = ChatEventFixtures
     private static let conversationId = ChatEventFixtures.conversationId
     private static let messagesPath = "/api/chat/conversations/\(ChatEventFixtures.conversationId)/messages"
+    private static let queuePath = "/api/chat/conversations/\(ChatEventFixtures.conversationId)/queue"
     private static let eventsPath = "/api/chat/conversations/\(ChatEventFixtures.conversationId)/events"
     private static let detailPath = "/api/chat/conversations/\(ChatEventFixtures.conversationId)"
     private static let conversationsPath = "/api/chat/conversations"
@@ -89,6 +90,51 @@ struct ChatAPITests {
         #expect(headers["Idempotency-Key"] == nil)
         #expect(headers["X-Client-Platform"] == "ios")
         #expect(headers["Content-Type"] == "application/json")
+    }
+
+    @Test("A queued message is posted to the queue, and removed there")
+    func queueRequests() async throws {
+        let harness = try RepositoryHarness()
+        let waiting = ChatQueuedMessage(id: "d0a7f2a9-8122-420c-ad0b-e2e5c29644a7", text: "Hi", imageUrls: [])
+        harness.stub(
+            "POST", Self.queuePath, status: 202,
+            json: try Self.json(ChatMessageQueuedResponse(queued: waiting, seq: 4))
+        )
+        let response = try await harness.api.queueChatMessage(conversationId: Self.conversationId, Self.message("Hi"))
+        #expect(response.queued == waiting)
+        #expect(response.run == nil)
+        #expect(response.seq == 4)
+
+        _ = try await harness.api.queueChatMessage(
+            conversationId: Self.conversationId, ChatMessageCreate(id: waiting.id, text: waiting.text)
+        )
+        let body = try #require(harness.recordedBodies("POST", Self.queuePath).last)
+        let resent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(resent.keys.sorted() == ["id", "text"])
+
+        let removePath = "\(Self.queuePath)/\(waiting.id)"
+        harness.stub("DELETE", removePath, status: 204, json: "")
+        try await harness.api.removeQueuedChatMessage(conversationId: Self.conversationId, messageId: waiting.id)
+        #expect(harness.recordedRequests.contains("DELETE \(removePath)"))
+    }
+
+    @Test("The queue's refusals keep their codes", arguments: [
+        (409, "queue_full"),
+        (409, "message_started"),
+        (404, "queued_message_not_found")
+    ])
+    func queueRejections(status: Int, code: String) async throws {
+        let harness = try RepositoryHarness()
+        let removePath = "\(Self.queuePath)/w1"
+        harness.stub("DELETE", removePath, status: status, json: #"{"error":"Refused","code":"\#(code)"}"#)
+        do {
+            try await harness.api.removeQueuedChatMessage(conversationId: Self.conversationId, messageId: "w1")
+            Issue.record("Expected a rejection")
+        } catch let failure as ChatFailure {
+            #expect(failure.rejection?.status == status)
+            #expect(failure.rejection?.code == code)
+            #expect(failure.rejection?.isExpected == true)
+        }
     }
 
     @Test("Approve and reject post the decision; cancel posts to the run")

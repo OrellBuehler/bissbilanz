@@ -79,6 +79,7 @@ fun FoodPickerSheet(
     val isLoadingMore by viewModel.isLoadingMore.collectAsStateWithLifecycle()
     val offResults by viewModel.offResults.collectAsStateWithLifecycle()
     val isSearchingOff by viewModel.isSearchingOff.collectAsStateWithLifecycle()
+    val offUnavailable by viewModel.offUnavailable.collectAsStateWithLifecycle()
     val isResolvingOff by viewModel.isResolvingOff.collectAsStateWithLifecycle()
     val swissResults by viewModel.swissResults.collectAsStateWithLifecycle()
     val isSearchingSwiss by viewModel.isSearchingSwiss.collectAsStateWithLifecycle()
@@ -159,8 +160,8 @@ fun FoodPickerSheet(
                     onSelect = { viewModel.selectTab(it) },
                 )
 
-                val externalVisible =
-                    showExternal && (isSearchingSwiss || swissResults.isNotEmpty() || isSearchingOff || offResults.isNotEmpty())
+                val offVisible = isSearchingOff || offUnavailable || offResults.isNotEmpty()
+                val externalVisible = showExternal && (isSearchingSwiss || swissResults.isNotEmpty() || offVisible)
                 when {
                     shown.isEmpty() && loading -> LedgerLoadingRow()
                     shown.isEmpty() && !externalVisible ->
@@ -202,6 +203,7 @@ fun FoodPickerSheet(
                                 openFoodFactsSection(
                                     products = offResults,
                                     isLoading = isSearchingOff,
+                                    unavailable = offUnavailable,
                                     enabled = !isResolvingOff,
                                     onSelect = { product -> viewModel.selectOffProduct(product, onFoodSelected) },
                                 )

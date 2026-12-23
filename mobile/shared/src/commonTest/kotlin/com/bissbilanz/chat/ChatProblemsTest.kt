@@ -28,6 +28,7 @@ class ChatProblemsTest {
                 failure(403, "budget_exhausted") to ChatSendProblem.BUDGET_EXHAUSTED,
                 failure(404, "conversation_not_found") to ChatSendProblem.CONVERSATION_GONE,
                 failure(409, "run_active") to ChatSendProblem.RUN_ACTIVE,
+                failure(409, "queue_full") to ChatSendProblem.QUEUE_FULL,
                 failure(409, "conversation_too_long") to ChatSendProblem.CONVERSATION_TOO_LONG,
                 failure(409, "message_id_conflict") to ChatSendProblem.MESSAGE_ID_CONFLICT,
                 failure(409, "upload_quota_exceeded") to ChatSendProblem.UPLOAD_QUOTA,
@@ -64,6 +65,16 @@ class ChatProblemsTest {
         assertEquals(ChatBlock.NOT_CONFIGURED, ChatProblems.block(ChatCapability(false, "not_configured")))
         assertEquals(ChatBlock.OTHER, ChatProblems.block(ChatCapability(false, "maintenance")))
         assertEquals(ChatBlock.OTHER, ChatProblems.block(ChatCapability(false)))
+    }
+
+    @Test
+    fun holdReasonsMapAndUnknownOnesStillHold() {
+        assertNull(ChatProblems.hold(null))
+        assertEquals(ChatHold.STOPPED, ChatProblems.hold("stopped"))
+        assertEquals(ChatHold.UNAVAILABLE, ChatProblems.hold("chat_unavailable"))
+        assertEquals(ChatHold.BUDGET_EXHAUSTED, ChatProblems.hold("budget_exhausted"))
+        assertEquals(ChatHold.CONVERSATION_TOO_LONG, ChatProblems.hold("conversation_too_long"))
+        assertEquals(ChatHold.OTHER, ChatProblems.hold("something_new"))
     }
 
     @Test

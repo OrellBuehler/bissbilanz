@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+	acceptQueued,
 	acceptSend,
 	actionPart,
 	applyEvent,
 	emptyThread,
+	isFollowed,
 	polledThread,
 	reseedThread,
 	seedThread,
 	skipEvent,
 	upsertMessage,
 	withAction,
+	withoutQueued,
 	withRun,
 	type ChatThread
 } from '$lib/chat/folder';
@@ -19,6 +22,7 @@ import type {
 	ChatEvent,
 	ChatMessage,
 	ChatMessagePart,
+	ChatQueuedMessage,
 	ChatRun
 } from '$lib/chat/types';
 
@@ -464,6 +468,48 @@ describe('events', () => {
 			})
 		);
 		expect(again.messages).toHaveLength(2);
+	});
+});
+
+describe('queued messages', () => {
+	const queuedOf = (id: string, holdReason: string | null = null): ChatQueuedMessage => ({
+		id,
+		conversationId: 'c1',
+		text: id,
+		imageUrls: [],
+		holdReason,
+		createdAt: NOW
+	});
+	const ids = (thread: ChatThread) => thread.queued.map((message) => message.id);
+
+	it('keeps the thread as it is when an unknown message is removed or an event has no message', () => {
+		const thread = seedThread(detailOf({ queuedMessages: [queuedOf('q1')], lastSeq: 1 }));
+		expect(withoutQueued(thread, 'q9')).toBe(thread);
+		expect(ids(applyEvent(thread, ev(2, 'message_queued')))).toEqual(['q1']);
+		expect(ids(applyEvent(thread, ev(2, 'queue_removed')))).toEqual(['q1']);
+	});
+
+	it('takes the message of a repeated send whose id was already waiting', () => {
+		const thread = seedThread(detailOf({ queuedMessages: [queuedOf('q1', 'stopped')] }));
+		const next = acceptQueued(thread, {
+			queued: queuedOf('q1'),
+			message: null,
+			run: null,
+			seq: null
+		});
+		expect(next.queued).toEqual([queuedOf('q1')]);
+		expect(isFollowed(next)).toBe(true);
+	});
+
+	it('does not lose a queued message to a reload that is older than it', () => {
+		const thread = acceptQueued(seedThread(detailOf({ lastSeq: 3 })), {
+			queued: queuedOf('q1'),
+			message: null,
+			run: null,
+			seq: 4
+		});
+		expect(ids(reseedThread(thread, detailOf({ lastSeq: 3 })))).toEqual(['q1']);
+		expect(ids(reseedThread(thread, detailOf({ lastSeq: 4 })))).toEqual([]);
 	});
 });
 

@@ -2,9 +2,9 @@ package com.bissbilanz.android.chat
 
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.api.ApiException
-import com.bissbilanz.api.generated.model.ChatMessageAcceptedResponse
 import com.bissbilanz.api.generated.model.ChatMessageContext
 import com.bissbilanz.api.generated.model.ChatMessageCreate
+import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
 import com.bissbilanz.chat.ChatProblems
 import com.bissbilanz.chat.ChatSendProblem
 import com.bissbilanz.repository.AiTaskRepository
@@ -33,7 +33,7 @@ class ChatPhoto(
 /**
  * A message on its way to the server. Its [id] is the idempotency key: every retry sends the
  * same id, so a send whose answer was lost never creates a second message. [accepted] holds
- * the 202 until the chat screen has shown it.
+ * the 202 (the message started, or waits on the server) until the chat screen has shown it.
  */
 data class OutgoingChatMessage(
     val id: String,
@@ -46,7 +46,7 @@ data class OutgoingChatMessage(
     val sending: Boolean = true,
     val problem: ChatSendProblem? = null,
     val retryAfterSeconds: Long? = null,
-    val accepted: ChatMessageAcceptedResponse? = null,
+    val accepted: ChatMessageQueuedResponse? = null,
 )
 
 /**

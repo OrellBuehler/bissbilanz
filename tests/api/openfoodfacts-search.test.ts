@@ -30,9 +30,10 @@ const mockProduct = (overrides: Record<string, unknown> = {}) => ({
 });
 
 let mockSearchResults: any[] = [];
+let mockUnavailable = false;
 
 vi.mock('$lib/server/openfoodfacts', () => ({
-	searchProducts: async () => mockSearchResults
+	searchProductsResult: async () => ({ products: mockSearchResults, unavailable: mockUnavailable })
 }));
 
 vi.mock('$lib/server/rate-limit', () => ({
@@ -49,6 +50,7 @@ const eventFor = (q: string, user = TEST_USER) =>
 describe('api/openfoodfacts/search', () => {
 	beforeEach(() => {
 		mockSearchResults = [];
+		mockUnavailable = false;
 		mockRateLimit.mockReset();
 	});
 
@@ -92,6 +94,17 @@ describe('api/openfoodfacts/search', () => {
 		await expectResponseContract('GET', '/api/openfoodfacts/search', response);
 		const data = await response.json();
 		expect(data.results.map((r: any) => r.name)).toEqual(['Valid']);
+	});
+
+	test('says when Open Food Facts could not be asked', async () => {
+		const answered = await GET(eventFor('milk'));
+		expect(await answered.json()).toEqual({ results: [], unavailable: false });
+
+		mockUnavailable = true;
+		const response = await GET(eventFor('milk'));
+		await expectResponseContract('GET', '/api/openfoodfacts/search', response);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ results: [], unavailable: true });
 	});
 
 	test('returns 429 when the rate limit is exceeded', async () => {

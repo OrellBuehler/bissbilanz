@@ -11,16 +11,17 @@ struct ChatComposerSeed: Equatable {
 
 /// The message box: multi-line text, photos (camera or library, within the
 /// per-message and per-conversation caps), and Send — or Stop while the
-/// assistant is answering, or the microphone while the box is empty and voice
-/// input is offered (the heard text lands in the box, sent with Send). The
-/// text and photos are kept per conversation in the store, so leaving the
-/// screen keeps the draft.
+/// assistant is answering (both, once the server queues messages and there is
+/// text), or the microphone while the box is empty and voice input is offered
+/// (the heard text lands in the box, sent with Send). The text and photos are
+/// kept per conversation in the store, so leaving the screen keeps the draft.
 struct ChatComposer: View {
     let conversationId: String
     let isEnabled: Bool
     /// A message of this chat is still on its way: one at a time.
     let isSending: Bool
-    /// The run is queued or running: Stop instead of Send.
+    /// The run is queued or running: Stop instead of Send, or beside it when
+    /// the server queues messages.
     let isAnswering: Bool
     /// The run waits for a confirmation: Stop is offered while the box is empty.
     let isWaiting: Bool
@@ -56,12 +57,20 @@ struct ChatComposer: View {
         max(0, store.photoRoom(in: conversationId) - images.count)
     }
 
+    private var isQueueFull: Bool {
+        store.isQueueFull(in: conversationId)
+    }
+
     private var canSend: Bool {
-        isEnabled && !isSending && !isAnswering && !trimmed.isEmpty && !isTooLong
+        isEnabled && !isSending && (!isAnswering || store.canQueue) && !isQueueFull && !trimmed.isEmpty && !isTooLong
     }
 
     private var showsStop: Bool {
         isAnswering || (isWaiting && trimmed.isEmpty)
+    }
+
+    private var showsSend: Bool {
+        ChatQueue.offersSend(showsStop: showsStop, canQueue: store.canQueue, text: trimmed)
     }
 
     private var showsMicrophone: Bool {
@@ -79,7 +88,14 @@ struct ChatComposer: View {
             HStack(alignment: .bottom, spacing: 8) {
                 attachButton
                 field
-                trailingButton
+                trailingButtons
+            }
+            if isQueueFull {
+                Text(L10n.chatNotice(.queueFull))
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 56)
             }
             if let photosNotice {
                 Text(photosNotice)
@@ -201,15 +217,32 @@ struct ChatComposer: View {
     }
 
     @ViewBuilder
-    private var trailingButton: some View {
+    private var trailingButtons: some View {
         if showsStop {
-            Button(action: onStop) {
+            stopButton
+        }
+        if showsSend {
+            sendButton
+        }
+    }
+
+    /// Quiet beside Send: the ink square is for the one main action.
+    private var stopButton: some View {
+        Button(action: onStop) {
+            if showsSend {
+                LedgerIconGlyph(systemImage: isStopping ? "hourglass" : "stop.fill")
+            } else {
                 ChatComposerActionGlyph(systemImage: isStopping ? "hourglass" : "stop.fill")
             }
-            .buttonStyle(.ledgerPress)
-            .disabled(isStopping)
-            .accessibilityLabel(isStopping ? L10n.chatStopping : L10n.chatStop)
-        } else if showsMicrophone {
+        }
+        .buttonStyle(.ledgerPress)
+        .disabled(isStopping)
+        .accessibilityLabel(isStopping ? L10n.chatStopping : L10n.chatStop)
+    }
+
+    @ViewBuilder
+    private var sendButton: some View {
+        if showsMicrophone {
             VoiceInputMicButton(voice: voice) { heard in
                 text = VoiceTranscript.join(text, heard)
             }

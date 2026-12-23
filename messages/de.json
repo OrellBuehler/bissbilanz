@@ -288,6 +288,7 @@
 	"add_food_off_section": "Aus Open Food Facts",
 	"add_food_off_badge": "OFF",
 	"add_food_off_add_failed": "Produkt konnte nicht aus Open Food Facts hinzugefügt werden.",
+	"add_food_off_unavailable": "Open Food Facts ist gerade nicht erreichbar.",
 	"add_food_swiss_section": "Schweizer Nährwertdatenbank",
 	"add_food_swiss_searching": "Schweizer Nährwertdatenbank wird durchsucht…",
 	"add_food_swiss_source": "Werte pro 100 g aus der {source}:",

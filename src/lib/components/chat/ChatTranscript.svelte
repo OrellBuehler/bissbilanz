@@ -2,9 +2,10 @@
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import ChatMessage from './ChatMessage.svelte';
+	import ChatNoticeLine from './ChatNoticeLine.svelte';
 	import ChatPhotos from './ChatPhotos.svelte';
 	import { chatService } from '$lib/services/chat-service.svelte';
-	import { returnsToComposer } from '$lib/chat/notices';
+	import { noticeForHold, offersNewChat, returnsToComposer } from '$lib/chat/notices';
 	import { offersRetry, questionAnsweredBy } from '$lib/chat/retry';
 	import { ChatStatus, isUserMessage, isWorkingRun } from '$lib/chat/types';
 	import { chatTurn } from '$lib/chat/turn';
@@ -22,6 +23,7 @@
 	const activeRun = $derived(thread?.activeRun ?? null);
 	const working = $derived(isWorkingRun(activeRun?.status));
 	const pending = $derived(chatService.pending);
+	const queued = $derived(chatService.queued);
 	const userMessages = $derived(messages.filter(isUserMessage).length);
 
 	const answerShowsProgress = $derived.by(() => {
@@ -43,12 +45,23 @@
 		return offersRetry(message, {
 			isLast: index === messages.length - 1,
 			run: activeRun,
-			hasPending: pending.length > 0,
+			hasPending: pending.length > 0 || queued.length > 0,
 			canSend: chatService.canSend,
 			userMessages
 		});
 	};
 </script>
+
+{#snippet outgoing(text: string, photos: string[])}
+	<ChatPhotos urls={photos} class="justify-end" />
+	{#if text}
+		<p
+			class="type-body max-w-full rounded-xl bg-raised px-3.5 py-2.5 break-words whitespace-pre-wrap text-ink md:max-w-[40rem] md:px-4 md:py-3"
+		>
+			<span class="sr-only">{m.chat_web_you()}: </span>{text}
+		</p>
+	{/if}
+{/snippet}
 
 <ol class="flex flex-col gap-6 md:gap-8" aria-label={m.chat_web_conversation_label()}>
 	{#each messages as message, index (message.id)}
@@ -61,16 +74,43 @@
 			/>
 		</li>
 	{/each}
+	{#if progress}
+		<li>
+			<p class="type-label flex items-center gap-2 text-ink-secondary" role="status">
+				<LoaderCircle class="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+				{progress}
+			</p>
+		</li>
+	{/if}
+	{#each queued as message (message.id)}
+		{@const hold = noticeForHold(message.holdReason)}
+		<li class="flex flex-col items-end gap-1.5 pl-10">
+			{@render outgoing(message.text, message.imageUrls)}
+			{#if hold}
+				<ChatNoticeLine notice={hold} onnewchat={() => onnewchat(message.text)} class="items-end" />
+			{/if}
+			<div class="flex flex-wrap items-center justify-end gap-2">
+				{#if !hold}
+					<p class="type-label text-ink-secondary">{m.chat_web_message_queued()}</p>
+				{:else if !offersNewChat(hold)}
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={chatService.resending.has(message.id)}
+						onclick={() => void chatService.resendQueued(message.id)}
+					>
+						{m.chat_web_retry_send()}
+					</Button>
+				{/if}
+				<Button variant="ghost" size="sm" onclick={() => void chatService.removeQueued(message.id)}>
+					{m.chat_web_remove_queued()}
+				</Button>
+			</div>
+		</li>
+	{/each}
 	{#each pending as message (message.id)}
 		<li class="flex flex-col items-end gap-1.5 pl-10">
-			<ChatPhotos urls={message.previews} class="justify-end" />
-			{#if message.text}
-				<p
-					class="type-body max-w-full rounded-xl bg-raised px-3.5 py-2.5 break-words whitespace-pre-wrap text-ink md:max-w-[40rem] md:px-4 md:py-3"
-				>
-					<span class="sr-only">{m.chat_web_you()}: </span>{message.text}
-				</p>
-			{/if}
+			{@render outgoing(message.text, message.previews)}
 			{#if message.state === 'sending'}
 				<p class="type-label flex items-center gap-1.5 text-ink-secondary" role="status">
 					<LoaderCircle
@@ -114,12 +154,4 @@
 			{/if}
 		</li>
 	{/each}
-	{#if progress}
-		<li>
-			<p class="type-label flex items-center gap-2 text-ink-secondary" role="status">
-				<LoaderCircle class="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-				{progress}
-			</p>
-		</li>
-	{/if}
 </ol>

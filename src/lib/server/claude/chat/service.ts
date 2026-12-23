@@ -6,12 +6,12 @@ import { ApiError, rateLimitedResponse, RateLimitError } from '../../errors';
 import {
 	dropUploadFiles,
 	ownsUpload,
+	unlinkUploads,
 	UPLOAD_DIR,
 	UPLOAD_FILENAME_PATTERN,
 	writeUploadFile
 } from '../../images';
 import { uploadQuotaBytes, usedUploadBytes } from '../../food-bulk';
-import type { TxOrDb } from '../../ownership';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getUserTimeZone } from '../../preferences';
@@ -21,33 +21,33 @@ import {
 	chatEvents,
 	chatMessageLog,
 	chatMessages,
+	chatQueuedMessages,
 	chatRuns,
 	chatToolCalls,
 	uploads,
 	users,
-	type ChatMessageRow
+	type ChatMessageRow,
+	type ChatQueuedMessage
 } from '../../schema';
 import type { ChatMessageCreate } from '../../validation/chat';
 import { modelSupport } from '../models';
 import type { ChatErrorCode } from './codes';
 import { getChatCapabilitySafe, getChatGateState, toChatCapability } from './capability';
 import {
-	AUTO_TITLE_CHARS,
 	CHAT_DAY_WINDOW_MS,
 	MAX_CHAT_MESSAGES_PER_DAY,
-	MAX_CONVERSATION_BYTES,
-	MAX_CONVERSATION_IMAGE_BYTES,
-	MAX_IMAGES_PER_CONVERSATION,
-	MAX_USER_MESSAGES_PER_CONVERSATION
+	MAX_QUEUED_MESSAGES_PER_CONVERSATION
 } from './constants';
 import {
 	appendEvents,
 	foldParts,
 	notifyConversation,
 	toEventRecord,
-	type ChatPart
+	type ChatPart,
+	type ChatQueuedMessageView
 } from './events';
 import {
+	continueQueue,
 	enqueueChatRun,
 	isChatRunActiveHere,
 	reconcileConversation,
@@ -55,7 +55,8 @@ import {
 } from './executor';
 import { finalizeRun, finalizeRunInTx } from './finalize';
 import { toChatLocale } from './labels';
-import { buildUserContent, wellFormedText } from './prompt';
+import { wellFormedText } from './prompt';
+import { chatGateCode, listQueued, queuedByUser, queueSize, serializeQueued } from './queue';
 import {
 	deleteConversationRow,
 	getActiveRun,
@@ -68,7 +69,8 @@ import {
 	serializeMessage,
 	serializeRun
 } from './store';
-import { appendRaw, transcriptSize } from './transcript';
+import { transcriptSize } from './transcript';
+import { hasRoom, storeTurn, type StoredTurn } from './turns';
 
 const STATUS: Record<ChatErrorCode, number> = {
 	conversation_not_found: 404,
@@ -86,7 +88,10 @@ const STATUS: Record<ChatErrorCode, number> = {
 	action_not_found: 404,
 	action_not_pending: 409,
 	action_expired: 409,
-	images_unsupported: 400
+	images_unsupported: 400,
+	queue_full: 409,
+	queued_message_not_found: 404,
+	message_started: 409
 };
 
 const MESSAGES: Record<ChatErrorCode, string> = {
@@ -106,7 +111,10 @@ const MESSAGES: Record<ChatErrorCode, string> = {
 	action_not_pending: 'The action was already decided',
 	action_expired: 'The action expired',
 	images_unsupported:
-		'The assistant model of this account cannot read photos; start a new chat without photos'
+		'The assistant model of this account cannot read photos; start a new chat without photos',
+	queue_full: `At most ${MAX_QUEUED_MESSAGES_PER_CONVERSATION} messages can wait in a conversation`,
+	queued_message_not_found: 'Queued message not found',
+	message_started: 'The assistant already started on this message'
 };
 
 export class ChatRequestError extends ApiError {
@@ -146,43 +154,46 @@ export async function getConversationDetail(userId: string, conversationId: stri
 	const capability = await getChatCapabilitySafe(userId);
 	// One snapshot: lastSeq, the messages and the active run always agree, so a
 	// detail never shows no active run beside a message still in progress.
-	const { conversation, rows, pending, activeRun, owner, liveParts } = await getDB().transaction(
-		async (tx) => {
-			const found = await getConversation(tx, userId, conversationId);
-			if (!found) throw new ChatRequestError('conversation_not_found');
-			const messages = await listMessages(tx, conversationId);
-			const actions = await listPendingActions(tx, conversationId);
-			const run = await getActiveRun(tx, conversationId);
-			const [user] = await tx
-				.select({ locale: users.locale })
-				.from(users)
-				.where(eq(users.id, userId));
-			let parts: ChatPart[] | null = null;
-			if (run?.assistantMessageId) {
-				const events = await tx
-					.select()
-					.from(chatEvents)
-					.where(
-						and(
-							eq(chatEvents.conversationId, conversationId),
-							eq(chatEvents.runId, run.id),
-							lte(chatEvents.seq, found.nextSeq)
+	const { conversation, rows, pending, queued, activeRun, owner, liveParts } =
+		await getDB().transaction(
+			async (tx) => {
+				const found = await getConversation(tx, userId, conversationId);
+				if (!found) throw new ChatRequestError('conversation_not_found');
+				const messages = await listMessages(tx, conversationId);
+				const actions = await listPendingActions(tx, conversationId);
+				const waiting = await listQueued(tx, conversationId);
+				const run = await getActiveRun(tx, conversationId);
+				const [user] = await tx
+					.select({ locale: users.locale })
+					.from(users)
+					.where(eq(users.id, userId));
+				let parts: ChatPart[] | null = null;
+				if (run?.assistantMessageId) {
+					const events = await tx
+						.select()
+						.from(chatEvents)
+						.where(
+							and(
+								eq(chatEvents.conversationId, conversationId),
+								eq(chatEvents.runId, run.id),
+								lte(chatEvents.seq, found.nextSeq)
+							)
 						)
-					)
-					.orderBy(asc(chatEvents.seq));
-				parts = foldParts(events.map(toEventRecord));
-			}
-			return {
-				conversation: found,
-				rows: messages,
-				pending: actions,
-				activeRun: run,
-				owner: user,
-				liveParts: parts
-			};
-		},
-		{ isolationLevel: 'repeatable read', accessMode: 'read only' }
-	);
+						.orderBy(asc(chatEvents.seq));
+					parts = foldParts(events.map(toEventRecord));
+				}
+				return {
+					conversation: found,
+					rows: messages,
+					pending: actions,
+					queued: waiting,
+					activeRun: run,
+					owner: user,
+					liveParts: parts
+				};
+			},
+			{ isolationLevel: 'repeatable read', accessMode: 'read only' }
+		);
 	const lastSeq = conversation.nextSeq;
 	const locale = toChatLocale(owner?.locale);
 	return {
@@ -194,6 +205,7 @@ export async function getConversationDetail(userId: string, conversationId: stri
 				: view;
 		}),
 		pendingActions: pending.map((row) => serializeAction(row, locale)),
+		queuedMessages: queued.map(serializeQueued),
 		activeRun: activeRun ? serializeRun(activeRun) : null,
 		lastSeq,
 		capability
@@ -202,6 +214,10 @@ export async function getConversationDetail(userId: string, conversationId: stri
 
 export async function deleteConversation(userId: string, conversationId: string): Promise<void> {
 	await requireConversation(userId, conversationId);
+	// Emptied first: the end of the run stopped below would start the next queued message.
+	await getDB()
+		.delete(chatQueuedMessages)
+		.where(eq(chatQueuedMessages.conversationId, conversationId));
 	const run = await getActiveRun(getDB(), conversationId);
 	if (run && isChatRunActiveHere(run.id)) await stopChatRun(run.id, 'deleted');
 	await deleteConversationRow(userId, conversationId);
@@ -254,39 +270,6 @@ async function dailyWindow(userId: string) {
 	return { count: Number(row?.count ?? 0), oldest: row?.oldest ?? null };
 }
 
-/** Whether the conversation can take this message and its photos. */
-async function hasRoom(
-	tx: TxOrDb,
-	conversationId: string,
-	images: number,
-	imageBytes: number
-): Promise<boolean> {
-	const [sent] = await tx
-		.select({
-			messages: count(),
-			images:
-				sql<number>`coalesce(sum(coalesce(array_length(${chatMessages.imageUrls}, 1), 0)), 0)`.mapWith(
-					Number
-				)
-		})
-		.from(chatMessages)
-		.where(and(eq(chatMessages.conversationId, conversationId), eq(chatMessages.role, 'user')));
-	const size = await transcriptSize(tx, conversationId);
-	return (
-		Number(sent?.messages ?? 0) < MAX_USER_MESSAGES_PER_CONVERSATION &&
-		size.bytes < MAX_CONVERSATION_BYTES &&
-		(sent?.images ?? 0) + images <= MAX_IMAGES_PER_CONVERSATION &&
-		size.imageBytes + imageBytes <= MAX_CONVERSATION_IMAGE_BYTES
-	);
-}
-
-function autoTitle(text: string): string {
-	const flat = text.replace(/\s+/g, ' ').trim();
-	return flat.length <= AUTO_TITLE_CHARS
-		? flat
-		: `${flat.slice(0, AUTO_TITLE_CHARS - 1).trimEnd()}…`;
-}
-
 async function replay(row: ChatMessageRow) {
 	const [run] = await getDB().select().from(chatRuns).where(eq(chatRuns.userMessageId, row.id));
 	if (!run) throw new Error('A stored chat message has no run');
@@ -323,17 +306,124 @@ export async function postMessage(
 	await requireConversation(userId, conversationId);
 	const known = await existingMessage(userId, conversationId, input.id);
 	if (known) return replay(known);
+	const outcome = await acceptMessage(userId, conversationId, input, false);
+	if ('queued' in outcome) throw new Error('A message sent to run now was queued');
+	return outcome;
+}
 
+async function queuedRow(userId: string, conversationId: string, id: string) {
+	const [row] = await getDB()
+		.select()
+		.from(chatQueuedMessages)
+		.where(eq(chatQueuedMessages.id, id));
+	if (row && (row.userId !== userId || row.conversationId !== conversationId)) {
+		throw new ChatRequestError('message_id_conflict');
+	}
+	return row ?? null;
+}
+
+/**
+ * postMessage for a client that lets the user write on while the assistant
+ * works: when a run is active, or messages already wait, the message joins
+ * the queue and the server starts it in its turn, whether or not the client
+ * is still there. Sending the id of a message that waits for the user (it has
+ * a holdReason) lets it go on.
+ */
+export async function queueMessage(
+	userId: string,
+	conversationId: string,
+	input: ChatMessageCreate
+) {
+	await requireConversation(userId, conversationId);
+	const started = async () => {
+		const known = await existingMessage(userId, conversationId, input.id);
+		return known ? { ...(await replay(known)), queued: null } : null;
+	};
+	const already = await started();
+	if (already) return already;
+
+	const row = await queuedRow(userId, conversationId, input.id);
+	if (row) {
+		if (row.holdReason) await releaseQueued(row);
+		await continueQueue(conversationId);
+		const running = await started();
+		if (running) return running;
+		const waiting = await queuedRow(userId, conversationId, input.id);
+		if (!waiting) throw new ChatRequestError('queued_message_not_found');
+		return { queued: serializeQueued(waiting), message: null, run: null, seq: null };
+	}
+
+	const outcome = await acceptMessage(userId, conversationId, input, true);
+	if (!('queued' in outcome)) return { ...outcome, queued: null };
+	await continueQueue(conversationId);
+	return { ...outcome, message: null, run: null };
+}
+
+async function releaseQueued(row: ChatQueuedMessage): Promise<void> {
+	await getDB().transaction(async (tx) => {
+		await tx
+			.select({ id: chatConversations.id })
+			.from(chatConversations)
+			.where(eq(chatConversations.id, row.conversationId))
+			.for('update');
+		const [released] = await tx
+			.update(chatQueuedMessages)
+			.set({ holdReason: null })
+			.where(eq(chatQueuedMessages.id, row.id))
+			.returning();
+		if (!released) return;
+		await appendEvents(tx, row.conversationId, [
+			{ type: 'message_queued', queued: serializeQueued(released) }
+		]);
+	});
+	notifyConversation(row.conversationId);
+}
+
+export async function removeQueuedMessage(
+	userId: string,
+	conversationId: string,
+	messageId: string
+): Promise<void> {
+	await requireConversation(userId, conversationId);
+	const removed = await getDB().transaction(async (tx) => {
+		await tx
+			.select({ id: chatConversations.id })
+			.from(chatConversations)
+			.where(eq(chatConversations.id, conversationId))
+			.for('update');
+		const [row] = await tx
+			.delete(chatQueuedMessages)
+			.where(
+				and(
+					eq(chatQueuedMessages.id, messageId),
+					eq(chatQueuedMessages.conversationId, conversationId)
+				)
+			)
+			.returning();
+		if (row) await appendEvents(tx, conversationId, [{ type: 'queue_removed', messageId }]);
+		return row ?? null;
+	});
+	if (!removed) {
+		const [message] = await getDB()
+			.select({ id: chatMessages.id })
+			.from(chatMessages)
+			.where(and(eq(chatMessages.id, messageId), eq(chatMessages.conversationId, conversationId)));
+		throw new ChatRequestError(message ? 'message_started' : 'queued_message_not_found');
+	}
+	notifyConversation(conversationId);
+	await unlinkUploads(removed.imageUrls ?? [], userId);
+}
+
+async function acceptMessage(
+	userId: string,
+	conversationId: string,
+	input: ChatMessageCreate,
+	mayWait: boolean
+) {
 	const gate = await getChatGateState(userId);
 	const capability = toChatCapability(gate);
 	if (!gate.available) {
-		throw new ChatRequestError(
-			gate.blockedBy === 'user_budget_exhausted' || gate.blockedBy === 'global_budget_exhausted'
-				? 'budget_exhausted'
-				: 'chat_unavailable',
-			null,
-			{ capability }
-		);
+		throw new ChatRequestError(chatGateCode(gate), null, { capability });
 	}
 	// Every run replays the photos the conversation already holds, so a model that cannot read
 	// them fails every run: refuse the message now instead.
@@ -346,7 +436,8 @@ export async function postMessage(
 	const text = wellFormedText(input.text);
 	const images = await readImages(userId, input.imageFilenames ?? []);
 	const window = await dailyWindow(userId);
-	if (window.count >= MAX_CHAT_MESSAGES_PER_DAY) {
+	const reserved = mayWait ? await queuedByUser(userId) : 0;
+	if (window.count + reserved >= MAX_CHAT_MESSAGES_PER_DAY) {
 		const retryAfter = window.oldest
 			? Math.max(1, Math.ceil((window.oldest.getTime() + CHAT_DAY_WINDOW_MS - Date.now()) / 1000))
 			: 60;
@@ -371,21 +462,13 @@ export async function postMessage(
 	const copies: string[] = [];
 	const imageBytes = images.reduce((sum, image) => sum + base64Length(image.bytes.byteLength), 0);
 
-	let outcome;
+	let outcome:
+		| StoredTurn
+		| { replayOf: ChatMessageRow }
+		| { queued: ChatQueuedMessageView; seq: number | null };
 	try {
 		for (const image of images) copies.push(await writeUploadFile(image.bytes));
-		const content = buildUserContent(text, copies, {
-			now: new Date(),
-			timeZone,
-			viewedDate: context.date,
-			deviceTimeZone: context.timezone,
-			locale: context.locale
-		});
 		const imageUrls = copies.map((filename) => `/uploads/${filename}`);
-		const parts: ChatPart[] = [
-			...imageUrls.map((url): ChatPart => ({ type: 'image', url })),
-			{ type: 'text', text }
-		];
 		outcome = await getDB().transaction(async (tx) => {
 			const [locked] = await tx
 				.select()
@@ -402,17 +485,31 @@ export async function postMessage(
 				) {
 					throw new ChatRequestError('message_id_conflict');
 				}
-				return { replayOf: again as ChatMessageRow };
+				return { replayOf: again };
+			}
+			if (mayWait) {
+				const [waiting] = await tx
+					.select()
+					.from(chatQueuedMessages)
+					.where(eq(chatQueuedMessages.id, input.id));
+				if (waiting && (waiting.userId !== userId || waiting.conversationId !== conversationId)) {
+					throw new ChatRequestError('message_id_conflict');
+				}
+				if (waiting) return { queued: serializeQueued(waiting), seq: null };
 			}
 
 			const active = await getActiveRun(tx, conversationId);
-			if (active && active.status !== 'awaiting_confirmation') {
-				throw new ChatRequestError('run_active');
+			const working = !!active && active.status !== 'awaiting_confirmation';
+			const queue = mayWait ? await queueSize(tx, conversationId) : null;
+			const waits = !!queue && (working || queue.waiting > 0);
+			if (working && !waits) throw new ChatRequestError('run_active');
+			if (queue && waits && queue.messages >= MAX_QUEUED_MESSAGES_PER_CONVERSATION) {
+				throw new ChatRequestError('queue_full');
 			}
-			if (!(await hasRoom(tx, conversationId, copies.length, imageBytes))) {
+			if (!(await hasRoom(tx, conversationId, copies.length, imageBytes, queue ?? undefined))) {
 				throw new ChatRequestError('conversation_too_long');
 			}
-			if (active) {
+			if (active && !waits) {
 				await finalizeRunInTx(
 					tx,
 					active,
@@ -435,54 +532,50 @@ export async function postMessage(
 					}))
 				);
 			}
-			await tx.insert(chatMessageLog).values({ userId });
-			const [message] = await tx
-				.insert(chatMessages)
-				.values({
-					id: input.id,
-					conversationId,
-					userId,
-					role: 'user',
-					status: 'completed',
-					parts,
-					imageUrls: imageUrls.length > 0 ? imageUrls : null,
-					context
-				})
-				.returning();
-			await appendRaw(tx, conversationId, null, [{ role: 'user', content, imageBytes }]);
-			const [run] = await tx
-				.insert(chatRuns)
-				.values({ conversationId, userId, userMessageId: message!.id, status: 'queued' })
-				.returning();
-			await tx.update(chatMessages).set({ runId: run!.id }).where(eq(chatMessages.id, message!.id));
-			await tx
-				.update(chatConversations)
-				.set({
-					lastMessageAt: sql`now()`,
-					updatedAt: sql`now()`,
-					...(locked.title === null ? { title: autoTitle(text) } : {})
-				})
-				.where(eq(chatConversations.id, conversationId));
-			const view = { ...serializeMessage(message!), runId: run!.id };
-			const [created] = await appendEvents(tx, conversationId, [
-				{ type: 'message_created', message: view }
-			]);
-			await tx
-				.update(chatMessages)
-				.set({ createdSeq: created!.seq })
-				.where(eq(chatMessages.id, message!.id));
-			return { message: view, run: run!, seq: created!.seq };
+			if (waits) {
+				const [row] = await tx
+					.insert(chatQueuedMessages)
+					.values({
+						id: input.id,
+						conversationId,
+						userId,
+						text,
+						imageUrls: imageUrls.length > 0 ? imageUrls : null,
+						imageBytes,
+						context
+					})
+					.returning();
+				const queued = serializeQueued(row!);
+				const [event] = await appendEvents(tx, conversationId, [
+					{ type: 'message_queued', queued }
+				]);
+				return { queued, seq: event!.seq };
+			}
+			return storeTurn(tx, locked, {
+				id: input.id,
+				userId,
+				text,
+				imageUrls,
+				imageBytes,
+				context,
+				timeZone,
+				writtenAt: new Date()
+			});
 		});
 	} catch (error) {
 		await dropUploadFiles(copies);
 		throw error;
 	}
 
-	if ('replayOf' in outcome && outcome.replayOf) {
+	if ('replayOf' in outcome) {
 		await dropUploadFiles(copies);
 		return replay(outcome.replayOf);
 	}
-	if (!('run' in outcome)) throw new Error('Chat message was neither stored nor found');
+	if ('queued' in outcome) {
+		if (outcome.seq === null) await dropUploadFiles(copies);
+		else notifyConversation(conversationId);
+		return outcome;
+	}
 	notifyConversation(conversationId);
 	enqueueChatRun(outcome.run.id, userId);
 	return {

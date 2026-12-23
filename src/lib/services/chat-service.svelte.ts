@@ -5,13 +5,16 @@ import { chatApi, chatEventSource } from '$lib/chat/api';
 import { refreshChatChanges } from '$lib/chat/data-refresh';
 import { ChatApiError, ChatStreamIdleError, isPermanentFailure } from '$lib/chat/errors';
 import {
-	acceptSend,
+	acceptQueued,
 	applyEvent,
 	emptyThread,
+	isFollowed,
 	polledThread,
 	reseedThread,
+	seedThread,
 	skipEvent,
 	withAction,
+	withoutQueued,
 	withRun,
 	type ChatThread
 } from '$lib/chat/folder';
@@ -56,7 +59,8 @@ import {
 	type ChatConversationDetail,
 	type ChatConversationListItem,
 	type ChatEvent,
-	type ChatMessageContext
+	type ChatMessageContext,
+	type ChatMessageQueued
 } from '$lib/chat/types';
 import { syncQueue } from '$lib/stores/sync';
 import { aiTaskService } from './ai-task-service.svelte';
@@ -112,6 +116,7 @@ export function createChatService() {
 	let actionNotice = $state.raw<ChatNotice | null>(null);
 	let cancellingRunId = $state<string | null>(null);
 	let deciding = $state.raw<ReadonlySet<string>>(new SvelteSet());
+	let resending = $state.raw<ReadonlySet<string>>(new SvelteSet());
 	let draft = $state<Draft>({ text: '', photos: [] });
 	let exists = $state(true);
 
@@ -310,7 +315,7 @@ export function createChatService() {
 	function closeConversation() {
 		if (currentId === null) return;
 		const id = currentId;
-		const runId = thread?.activeRun?.id;
+		const left = thread;
 		stopFollowing();
 		if (draft.text.trim()) drafts.set(id, draft.text);
 		else drafts.delete(id);
@@ -323,11 +328,12 @@ export function createChatService() {
 		actionNotice = null;
 		cancellingRunId = null;
 		deciding = new SvelteSet();
+		resending = new SvelteSet();
 		connection = 'live';
 		gapReloads = 0;
 		exists = true;
 		epoch++;
-		if (runId) void watchRun(id, runId);
+		if (left && isFollowed(left)) void watchRuns(id, left.activeRun?.id ?? left.queued[0].id);
 	}
 
 	async function open(id: string, options: { isNew?: boolean } = {}): Promise<void> {
@@ -388,13 +394,13 @@ export function createChatService() {
 		if (quiet && previous) {
 			scheduleRefresh(finishedToolPlan(previous.messages, next.messages), FINISH_REFRESH_MS);
 		}
-		if (next.activeRun) {
+		if (isFollowed(next)) {
 			follow();
 		} else {
 			stopFollowing();
-			cancellingRunId = null;
 			connection = 'live';
 		}
+		if (cancellingRunId !== next.activeRun?.id) cancellingRunId = null;
 	}
 
 	function reload(): Promise<void> {
@@ -411,10 +417,16 @@ export function createChatService() {
 
 	async function runFollow(id: string, abort: AbortController): Promise<void> {
 		try {
-			for await (const item of follower.follow(id, () => thread?.lastSeq ?? 0, abort.signal)) {
+			const items = follower.follow(
+				id,
+				() => thread?.lastSeq ?? 0,
+				abort.signal,
+				() => queuedHere().some((message) => message.holdReason === null)
+			);
+			for await (const item of items) {
 				if (abort.signal.aborted || currentId !== id) break;
 				handleFeed(item);
-				if (thread && !thread.activeRun) break;
+				if (thread && !isFollowed(thread)) break;
 			}
 		} catch (error) {
 			if (!abort.signal.aborted && currentId === id) followFailed(error);
@@ -492,15 +504,17 @@ export function createChatService() {
 	}
 
 	/**
-	 * Keeps an eye on a run whose conversation was left, so that what it changes still reaches the
-	 * cached data of the other pages: the conversation is read every few seconds until the run
-	 * ends (at most 20 minutes), then the data it changed is refreshed.
+	 * Keeps an eye on the runs of a conversation that was left, so that what they change still
+	 * reaches the cached data of the other pages: the conversation is read every few seconds until
+	 * nothing runs or waits in it any more (at most 20 minutes), and what a run changed is
+	 * refreshed when it ends. `since` is the run, or the waiting message, to start from.
 	 */
-	async function watchRun(id: string, runId: string): Promise<void> {
+	async function watchRuns(id: string, since: string): Promise<void> {
 		if (watching.has(id)) return;
 		const abort = new AbortController();
 		watching.set(id, abort);
 		const deadline = Date.now() + WATCH_MAX_MS;
+		const refreshed = new SvelteSet<string>();
 		try {
 			while (!abort.signal.aborted && Date.now() < deadline) {
 				await sleep(WATCH_INTERVAL_MS, abort.signal);
@@ -515,8 +529,21 @@ export function createChatService() {
 					continue;
 				}
 				capability = detail.capability;
-				if (detail.activeRun && isActiveRun(detail.activeRun.status)) continue;
-				scheduleRefresh(planOfRun(detail.messages, runId), FINISH_REFRESH_MS);
+				const running = seedThread(detail);
+				const start = detail.messages.findIndex(
+					(message) => message.runId === since || message.id === since
+				);
+				const ended = new SvelteSet(
+					(start === -1 ? [] : detail.messages.slice(start)).flatMap((message) =>
+						message.runId && message.runId !== running.activeRun?.id ? [message.runId] : []
+					)
+				);
+				for (const runId of ended) {
+					if (refreshed.has(runId)) continue;
+					refreshed.add(runId);
+					scheduleRefresh(planOfRun(detail.messages, runId), FINISH_REFRESH_MS);
+				}
+				if (isFollowed(running)) continue;
 				void refreshList();
 				return;
 			}
@@ -527,7 +554,12 @@ export function createChatService() {
 
 	// Sending
 
-	const userMessageCount = () => thread?.messages.filter(isUserMessage).length ?? 0;
+	const queuedHere = () => thread?.queued ?? [];
+
+	const userMessageCount = () =>
+		(thread?.messages.filter(isUserMessage).length ?? 0) + queuedHere().length;
+
+	const canQueue = () => capability?.queue === true;
 
 	const pendingHere = () => pending.filter((message) => message.conversationId === currentId);
 
@@ -539,6 +571,7 @@ export function createChatService() {
 		if (userMessageCount() >= ChatLimits.maxUserMessagesPerConversation) {
 			return makeNotice('conversation_too_long');
 		}
+		if (queuedHere().length >= ChatLimits.maxQueuedMessages) return makeNotice('queue_full');
 		return actionNotice;
 	}
 
@@ -548,7 +581,8 @@ export function createChatService() {
 			thread !== null &&
 			noticeForCapability(capability) === null &&
 			userMessageCount() < ChatLimits.maxUserMessagesPerConversation &&
-			!isWorkingRun(thread.activeRun?.status) &&
+			(canQueue() || !isWorkingRun(thread.activeRun?.status)) &&
+			queuedHere().length < ChatLimits.maxQueuedMessages &&
 			pendingHere().length === 0
 		);
 	}
@@ -611,20 +645,23 @@ export function createChatService() {
 					message.files.length > 0 ? await aiTaskService.uploadPhotos(message.files) : [];
 				updatePending(id, { imageFilenames });
 			}
-			const accepted = await chatApi.sendMessage(conversationId, {
+			const outgoing = {
 				id,
 				text: message.text,
 				imageFilenames: imageFilenames.length > 0 ? imageFilenames : undefined,
 				context: message.context
-			});
+			};
+			const accepted: ChatMessageQueued = canQueue()
+				? await chatApi.queueMessage(conversationId, outgoing)
+				: { ...(await chatApi.sendMessage(conversationId, outgoing)), queued: null };
 			pending = pending.filter((candidate) => candidate.id !== id);
 			if (currentId === conversationId && thread) {
-				thread = acceptSend(thread, accepted);
+				thread = acceptQueued(thread, accepted);
 				gapReloads = 0;
 				actionNotice = null;
 				follow();
 			} else {
-				void watchRun(conversationId, accepted.run.id);
+				void watchRuns(conversationId, accepted.run?.id ?? id);
 			}
 			void refreshList();
 			return true;
@@ -690,6 +727,41 @@ export function createChatService() {
 		};
 	}
 
+	/** Lets a queued message that waits for the user go on: it starts, or waits for the active run. */
+	async function resendQueued(id: string): Promise<void> {
+		const conversationId = currentId;
+		const message = queuedHere().find((candidate) => candidate.id === id);
+		if (conversationId === null || !message || resending.has(id)) return;
+		resending = new SvelteSet([...resending, id]);
+		actionNotice = null;
+		try {
+			const result = await chatApi.queueMessage(conversationId, { id, text: message.text });
+			if (currentId !== conversationId || !thread) return;
+			thread = acceptQueued(thread, result);
+			follow();
+		} catch (error) {
+			runRequestFailed(error, 'send queued');
+		} finally {
+			resending = new SvelteSet([...resending].filter((candidate) => candidate !== id));
+		}
+	}
+
+	async function removeQueued(id: string): Promise<void> {
+		const conversationId = currentId;
+		if (conversationId === null) return;
+		actionNotice = null;
+		try {
+			await chatApi.removeQueuedMessage(conversationId, id);
+		} catch (error) {
+			const gone = error instanceof ChatApiError && error.code === 'queued_message_not_found';
+			if (!gone) {
+				runRequestFailed(error, 'remove queued');
+				return;
+			}
+		}
+		if (currentId === conversationId && thread) thread = withoutQueued(thread, id);
+	}
+
 	/** "Try again" is a message of its own: the server cannot run a failed turn again. */
 	async function retryAnswer(context: ChatMessageContext): Promise<boolean> {
 		const last = thread?.messages.at(-1);
@@ -697,7 +769,7 @@ export function createChatService() {
 		const allowed = offersRetry(last, {
 			isLast: true,
 			run: thread.activeRun,
-			hasPending: false,
+			hasPending: queuedHere().length > 0,
 			canSend: true,
 			userMessages: userMessageCount()
 		});
@@ -746,7 +818,7 @@ export function createChatService() {
 			if (thread && error.body?.action) thread = withAction(thread, error.body.action);
 			if (thread && error.body?.run) thread = withRun(thread, error.body.run);
 			if (error.status === 404 || error.status === 409) void reload();
-			if (error.code === 'run_not_active') return;
+			if (error.code === 'run_not_active' || error.code === 'message_started') return;
 		}
 		actionNotice = noticeForFailure(error);
 	}
@@ -759,6 +831,7 @@ export function createChatService() {
 
 	const photosInConversation = () =>
 		conversationPhotoCount(thread?.messages ?? []) +
+		queuedHere().reduce((total, message) => total + message.imageUrls.length, 0) +
 		pendingHere().reduce((total, message) => total + message.files.length, 0);
 
 	const photoRoom = () =>
@@ -857,6 +930,12 @@ export function createChatService() {
 		get pending() {
 			return pendingHere();
 		},
+		get queued() {
+			return queuedHere();
+		},
+		get resending() {
+			return resending;
+		},
 		get draft() {
 			return draft;
 		},
@@ -904,6 +983,8 @@ export function createChatService() {
 		submit,
 		retryPending,
 		discardPending,
+		resendQueued,
+		removeQueued,
 		editPending,
 		retryAnswer,
 		cancelRun,

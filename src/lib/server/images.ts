@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/sveltekit';
 import { getDB } from './db';
-import { chatMessages, uploads } from './schema';
+import { chatMessages, chatQueuedMessages, uploads } from './schema';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import sharp from 'sharp';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
@@ -135,6 +135,18 @@ export const ownsUpload = async (userId: string, filename: string): Promise<bool
 // food or recipe was later pointed at the same file: replacing that photo must
 // not delete it. The orphan sweep removes it once no message refers to it.
 const attachedInChat = async (userId: string, imageUrl: string): Promise<boolean> => {
+	// The queue first: a queued message can become a chat message between the two reads.
+	const [queued] = await getDB()
+		.select({ id: chatQueuedMessages.id })
+		.from(chatQueuedMessages)
+		.where(
+			and(
+				eq(chatQueuedMessages.userId, userId),
+				sql`${imageUrl} = ANY(${chatQueuedMessages.imageUrls})`
+			)
+		)
+		.limit(1);
+	if (queued) return true;
 	const [row] = await getDB()
 		.select({ id: chatMessages.id })
 		.from(chatMessages)

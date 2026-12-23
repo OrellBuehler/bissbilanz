@@ -16,6 +16,7 @@ import type {
 	ChatEventsPage,
 	ChatMessageAccepted,
 	ChatMessageContext,
+	ChatMessageQueued,
 	ChatRun
 } from './types';
 
@@ -85,6 +86,13 @@ async function chatJson<T>(
 
 const conversationPath = (id: string) => `/api/chat/conversations/${encodeURIComponent(id)}`;
 
+type OutgoingMessage = {
+	id: string;
+	text: string;
+	imageFilenames?: string[];
+	context?: ChatMessageContext;
+};
+
 export const chatApi = {
 	listConversations: (limit: number, offset = 0, signal?: AbortSignal) =>
 		chatJson<ChatConversationList>(`/api/chat/conversations?limit=${limit}&offset=${offset}`, {
@@ -110,19 +118,23 @@ export const chatApi = {
 		await chatFetch(conversationPath(id), { method: 'DELETE' });
 	},
 
-	sendMessage: (
-		conversationId: string,
-		message: {
-			id: string;
-			text: string;
-			imageFilenames?: string[];
-			context?: ChatMessageContext;
-		}
-	) =>
+	sendMessage: (conversationId: string, message: OutgoingMessage) =>
 		chatJson<ChatMessageAccepted>(`${conversationPath(conversationId)}/messages`, {
 			method: 'POST',
 			body: message
 		}),
+
+	queueMessage: (conversationId: string, message: OutgoingMessage) =>
+		chatJson<ChatMessageQueued>(`${conversationPath(conversationId)}/queue`, {
+			method: 'POST',
+			body: message
+		}),
+
+	removeQueuedMessage: async (conversationId: string, messageId: string): Promise<void> => {
+		await chatFetch(`${conversationPath(conversationId)}/queue/${encodeURIComponent(messageId)}`, {
+			method: 'DELETE'
+		});
+	},
 
 	cancelRun: (runId: string) =>
 		chatJson<{ run: ChatRun }>(`/api/chat/runs/${encodeURIComponent(runId)}/cancel`, {

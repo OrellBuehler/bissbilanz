@@ -2,6 +2,7 @@ import * as m from '$lib/paraglide/messages';
 import { shiftDate } from '$lib/utils/dates';
 import { appLocale, dayLabel, shortDayLabel, timeLabel } from '$lib/utils/ledger-dates';
 import type { ChatNotice, ChatNoticeKind } from './notices';
+import { ChatLimits } from './types';
 
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
@@ -46,7 +47,10 @@ const FIXED_TEXTS: Record<
 	photo_upload: () => m.chat_web_notice_photo_upload(),
 	conversation_missing: () => m.chat_web_notice_missing(),
 	offline: () => m.chat_web_notice_offline(),
-	signed_out: () => m.chat_web_notice_signed_out()
+	signed_out: () => m.chat_web_notice_signed_out(),
+	queue_full: () => m.chat_web_notice_queue_full({ count: ChatLimits.maxQueuedMessages }),
+	held_stopped: () => m.chat_web_notice_held_stopped(),
+	held: () => m.chat_web_not_sent()
 };
 
 /** The line shown for a notice, in the app language. */

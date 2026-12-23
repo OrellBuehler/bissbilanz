@@ -276,4 +276,83 @@ class BissbilanzApiChatTest {
             assertEquals("budget_exhausted", body?.code)
             assertEquals("user_budget_exhausted", body?.capability?.blockedReason)
         }
+
+    private val queuedJson =
+        """{"id":"m2","conversationId":"c1","text":"And a coffee","imageUrls":[],"holdReason":null,
+           "createdAt":"2026-12-23T10:00:00.000Z"}"""
+
+    @Test
+    fun queuingAMessagePostsToTheQueueRouteAndReadsBothAnswers() =
+        runBlocking {
+            val api =
+                api { request ->
+                    val started = """"id":"m1"""" in request.bodyText()
+                    json(
+                        if (started) {
+                            """{"queued":null,"message":$messageJson,"run":$runJson,"seq":12}"""
+                        } else {
+                            """{"queued":$queuedJson,"message":null,"run":null,"seq":null}"""
+                        },
+                        HttpStatusCode.Accepted,
+                    )
+                }
+
+            val started = api.queueChatMessage("c1", ChatMessageCreate(id = "m1", text = "Hi"))
+            val waiting = api.queueChatMessage("c1", ChatMessageCreate(id = "m2", text = "And a coffee"))
+
+            assertTrue(requests.all { it.method == HttpMethod.Post })
+            assertEquals("/api/chat/conversations/c1/queue", requests.first().url.encodedPath)
+            assertNull(requests.first().headers["Idempotency-Key"])
+            assertEquals(12, started.seq)
+            assertEquals("r1", started.run?.id)
+            assertNull(started.queued)
+            assertEquals("And a coffee", waiting.queued?.text)
+            assertNull(waiting.message)
+            assertNull(waiting.seq)
+        }
+
+    @Test
+    fun sendingAHeldMessageAgainPostsOnlyItsIdAndText() =
+        runBlocking {
+            val api = api { json("""{"queued":$queuedJson,"message":null,"run":null,"seq":null}""", HttpStatusCode.Accepted) }
+
+            api.queueChatMessage("c1", ChatMessageCreate(id = "m2", text = "And a coffee"))
+
+            assertEquals("""{"id":"m2","text":"And a coffee"}""", requests.single().bodyText())
+        }
+
+    @Test
+    fun removingAWaitingMessageDeletesIt() =
+        runBlocking {
+            val api = api { respond("", HttpStatusCode.NoContent) }
+
+            api.removeQueuedChatMessage("c1", "m2")
+
+            assertEquals(HttpMethod.Delete, requests.single().method)
+            assertEquals("/api/chat/conversations/c1/queue/m2", requests.single().url.encodedPath)
+            assertNull(requests.single().headers["Idempotency-Key"])
+        }
+
+    @Test
+    fun theQueuesRefusalsCarryTheirCodes() =
+        runBlocking {
+            val api =
+                api { request ->
+                    if (request.method == HttpMethod.Post) {
+                        json("""{"error":"At most 10","code":"queue_full"}""", HttpStatusCode.Conflict)
+                    } else if (request.url.encodedPath.endsWith("/m1")) {
+                        json("""{"error":"Started","code":"message_started"}""", HttpStatusCode.Conflict)
+                    } else {
+                        json("""{"error":"Not found","code":"queued_message_not_found"}""", HttpStatusCode.NotFound)
+                    }
+                }
+
+            val full = assertFailsWith<ApiException> { api.queueChatMessage("c1", ChatMessageCreate(id = "m3", text = "Hi")) }
+            val started = assertFailsWith<ApiException> { api.removeQueuedChatMessage("c1", "m1") }
+            val gone = assertFailsWith<ApiException> { api.removeQueuedChatMessage("c1", "m2") }
+
+            assertEquals(listOf("queue_full", "message_started"), listOf(full, started).map { it.chatError()?.code })
+            assertEquals(404, gone.statusCode)
+            assertEquals("queued_message_not_found", gone.chatError()?.code)
+        }
 }

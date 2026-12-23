@@ -13,7 +13,8 @@ import {
 	SWEEP_INTERVAL_MS
 } from './constants';
 import { pruneTextDeltas } from './events';
-import { finalizeRun } from './finalize';
+import { finalizeRun, setChatRunFinishedListener } from './finalize';
+import { conversationsWithWaitingMessages, startNextQueued } from './queue';
 import { executeChatRun, type StopReason } from './runner';
 
 const instanceId = crypto.randomUUID();
@@ -78,6 +79,24 @@ export function enqueueChatRun(runId: string, userId: string): void {
 	queued.add(runId);
 	queue.push({ runId, userId });
 	pump();
+}
+
+/**
+ * Starts the oldest waiting message of a conversation unless a run is active.
+ * A failure is reported and leaves the message waiting: the sweep tries again.
+ */
+export async function continueQueue(conversationId: string): Promise<void> {
+	try {
+		const next = await startNextQueued(conversationId);
+		if (next) enqueueChatRun(next.runId, next.userId);
+	} catch (error) {
+		Sentry.captureException(error, { tags: { job: 'chat-queue' }, extra: { conversationId } });
+	}
+}
+
+/** Lets every run that ends start the next queued message of its conversation. */
+export function followChatQueues(): void {
+	setChatRunFinishedListener((run) => continueQueue(run.conversationId));
 }
 
 // A tool call in flight is not interrupted; after this the caller finishes the
@@ -168,6 +187,9 @@ export async function sweepChatRuns(): Promise<void> {
 		.from(chatRuns)
 		.where(inArray(chatRuns.status, ['queued']));
 	for (const run of waiting) enqueueChatRun(run.id, run.userId);
+	for (const conversationId of await conversationsWithWaitingMessages()) {
+		await continueQueue(conversationId);
+	}
 
 	await pruneTextDeltas();
 	await db
@@ -232,6 +254,7 @@ export function startChatWorker(): void {
 	if (started) return;
 	started = true;
 	onClaudeAccessChanged(({ userId }) => abortChatRunsWhereGated(userId));
+	followChatQueues();
 	const sweep = () => {
 		sweepChatRuns().catch((error) => {
 			console.error('[chat-sweep] Error:', error);

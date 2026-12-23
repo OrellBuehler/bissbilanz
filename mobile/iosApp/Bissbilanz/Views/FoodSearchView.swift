@@ -48,8 +48,11 @@ struct FoodSearchView: View {
 
     @State private var query = ""
     @State private var searchResults: [Food] = []
-    @State private var offResults: [BissbilanzAPI.OpenFoodFactsSearchHit] = []
+    @State private var offOutcome = OpenFoodFactsSearchOutcome.absent
+    /// Waiting for the pause in typing counts as searching.
     @State private var isSearchingOff = false
+    /// When the query last changed: Open Food Facts waits for a pause in typing.
+    @State private var typedAt = ContinuousClock.now
     @State private var isResolvingOff = false
     @State private var allFoods: [Food] = []
     @State private var allFoodsOffset = 0
@@ -230,6 +233,7 @@ struct FoodSearchView: View {
             .ledgerSheet()
         }
         .onChange(of: query) { previous, newValue in
+            typedAt = ContinuousClock.now
             // Typing in Log food searches everything, as the All tab did when
             // it was the first one.
             if isLogMode, previous.isEmpty, !newValue.isEmpty, currentTab == .recent || currentTab == .favorites {
@@ -454,6 +458,9 @@ struct FoodSearchView: View {
     private var allTab: some View {
         let listsSwiss = !isSelecting && SwissFoodSource.listsGroup(isLogMode: isLogMode, ownListed: searchResults.count)
         let swissShown = listsSwiss ? FoodSearchMerge.swiss(swiss.products, own: searchResults) : []
+        // Open Food Facts hits aren't in the user's database yet, so there is
+        // nothing to merge them with.
+        let showsOff = !isSelecting && (isSearchingOff || offOutcome.showsGroup)
         if query.count < 2 {
             let items = allFoods.filter { matches($0) }
             if items.isEmpty, matchingRecipes.isEmpty {
@@ -479,12 +486,14 @@ struct FoodSearchView: View {
                 }
                 .ledgerList()
             }
-        } else if isSearching, searchResults.isEmpty, offResults.isEmpty, matchingRecipes.isEmpty, swissShown.isEmpty {
+        } else if isSearching, searchResults.isEmpty, offOutcome.hits.isEmpty, matchingRecipes.isEmpty,
+                  swissShown.isEmpty
+        {
             // Results for the previous query stay up while the next one
             // loads, so the list isn't torn down under a finger mid-typing.
             LoadingView(message: L10n.loading)
-        } else if searchResults.isEmpty, offResults.isEmpty, matchingRecipes.isEmpty, swissShown.isEmpty,
-                  !isSearchingOff, !listsSwiss || !swiss.isLoading
+        } else if searchResults.isEmpty, !showsOff, matchingRecipes.isEmpty, swissShown.isEmpty,
+                  !listsSwiss || !swiss.isLoading
         {
             noResultsState
         } else {
@@ -498,20 +507,8 @@ struct FoodSearchView: View {
                 if listsSwiss {
                     swissSection(swissShown)
                 }
-                // Open Food Facts hits aren't in the user's database yet,
-                // so there is nothing to merge them with.
-                if !isSelecting, isSearchingOff || !offResults.isEmpty {
-                    Section {
-                        if isSearchingOff {
-                            spinnerRow
-                        } else {
-                            ForEach(offResults) { hit in
-                                openFoodFactsRow(hit)
-                            }
-                        }
-                    } header: {
-                        listHeader(L10n.openFoodFacts)
-                    }
+                if showsOff {
+                    openFoodFactsSection
                 }
             }
             .ledgerList()
@@ -754,7 +751,7 @@ struct FoodSearchView: View {
                     )
                 }
                 if let status {
-                    SwissFoodStatusRow(text: status)
+                    FoodSourceStatusRow(text: status)
                 }
                 if let first = products.first {
                     SwissFoodAttribution(source: first.sourceName, url: SwissFoodSource.url(first.sourceUrl))
@@ -771,6 +768,24 @@ struct FoodSearchView: View {
         guard products.isEmpty else { return nil }
         if swiss.isLoading { return L10n.swissFoodsSearching }
         return swiss.outcome == .unavailable ? L10n.swissFoodsUnavailable : nil
+    }
+
+    /// The Open Food Facts group: a spinner while it waits or searches, then
+    /// its hits, or a quiet line when it could not answer.
+    private var openFoodFactsSection: some View {
+        Section {
+            if isSearchingOff {
+                spinnerRow
+            } else if offOutcome == .unavailable {
+                FoodSourceStatusRow(text: L10n.openFoodFactsUnavailable)
+            } else {
+                ForEach(offOutcome.hits) { hit in
+                    openFoodFactsRow(hit)
+                }
+            }
+        } header: {
+            listHeader(L10n.openFoodFacts)
+        }
     }
 
     /// An Open Food Facts hit is copied into the user's database on tap and
@@ -1159,7 +1174,7 @@ struct FoodSearchView: View {
     private func search(_ query: String) async {
         guard query.count >= 2 else {
             searchResults = []
-            offResults = []
+            offOutcome = .absent
             // A superseded search no longer clears this, so the query dropping
             // below the minimum length has to.
             isSearching = false
@@ -1198,25 +1213,28 @@ struct FoodSearchView: View {
     }
 
     /// Mirrors the web FoodPicker: only fall back to Open Food Facts when the
-    /// user's own database has few matches.
+    /// user's own database has few matches, and only once typing has paused
+    /// (`OpenFoodFactsSearchRule`). More typing cancels the wait.
     private func searchOpenFoodFactsFallback(_ query: String, ownCount: Int) {
         offTask?.cancel()
-        offResults = []
-        guard ownCount < Self.offFallbackThreshold else {
+        offOutcome = .absent
+        guard OpenFoodFactsSearchRule.shouldSearch(query: query, isOnline: connectivity.isOnline, ownMatches: ownCount)
+        else {
             isSearchingOff = false
             return
         }
         isSearchingOff = true
         let repository = foodRepository
+        let pauseEnd = typedAt.advanced(by: OpenFoodFactsSearchRule.typingPause)
         offTask = Task {
-            let hits = await repository.searchOpenFoodFacts(query: query)
+            try? await Task.sleep(until: pauseEnd, clock: .continuous)
             guard !Task.isCancelled, query == self.query else { return }
-            offResults = hits
+            let outcome = await repository.searchOpenFoodFacts(query: query)
+            guard !Task.isCancelled, query == self.query else { return }
+            offOutcome = outcome
             isSearchingOff = false
         }
     }
-
-    private static let offFallbackThreshold = 5
 
     /// Asks the Swiss database for the query in the field (`SwissFoodSource.shouldSearch`).
     private func searchSwiss(_ query: String, ownCount: Int) {
