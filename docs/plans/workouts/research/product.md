@@ -1,5 +1,7 @@
 # Workout module: product and data research
 
+> Research notes. Where they propose app behaviour, [README.md](../README.md) and [regulatory.md](../regulatory.md) win.
+
 Checked 2026-12-23. "Counted" = from the downloaded files. Items marked (unverified) could not be read at the source.
 
 ## 1. Recommendation

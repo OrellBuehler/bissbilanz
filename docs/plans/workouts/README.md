@@ -6,22 +6,22 @@ Goal: custom workout plans, targeted muscles, stretching, recovery times, little
 
 ## Contents
 
-| File                                                     | What it holds                                                            |
-| -------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [decisions.md](decisions.md)                             | 45 questions with options and recommendations                            |
-| [research/nutrition.md](research/nutrition.md)           | Food and training                                                        |
-| [research/energy.md](research/energy.md)                 | Exercise calories, maintenance, energy availability                      |
-| [research/programming.md](research/programming.md)       | Volume, load, effort, rest, progression, defaults per goal               |
-| [research/muscles.md](research/muscles.md)               | What exercises train, balance, neglect                                   |
-| [research/recovery.md](research/recovery.md)             | Recovery windows, sleep, deload                                          |
-| [research/tendons.md](research/tendons.md)               | Tendon loading, pain, collagen, medical device limits                    |
-| [research/stretching.md](research/stretching.md)         | Range of motion, dose, home tests                                        |
-| [research/product.md](research/product.md)               | Exercise databases, licences, platform APIs, other apps                  |
-| [data/evidence.json](data/evidence.json)                 | 371 papers and 170 findings with certainty, quote, app rule              |
-| [data/muscles-map.json](data/muscles-map.json)           | 87 exercises to 24 muscle groups                                         |
-| [data/recovery-model.json](data/recovery-model.json)     | Recovery windows, version 1                                              |
-| [data/tendon-protocols.json](data/tendon-protocols.json) | 14 conditioning protocols; the 8 marked `rehab-only` stay out of the app |
-| [data/stretches.json](data/stretches.json)               | 39 stretching drills                                                     |
+| File                                                     | What it holds                                               |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| [decisions.md](decisions.md)                             | 45 questions with options and recommendations               |
+| [research/nutrition.md](research/nutrition.md)           | Food and training                                           |
+| [research/energy.md](research/energy.md)                 | Exercise calories, maintenance, energy availability         |
+| [research/programming.md](research/programming.md)       | Volume, load, effort, rest, progression, defaults per goal  |
+| [research/muscles.md](research/muscles.md)               | What exercises train, balance, neglect                      |
+| [research/recovery.md](research/recovery.md)             | Recovery windows, sleep, deload                             |
+| [research/tendons.md](research/tendons.md)               | Tendon loading, pain, collagen, medical device limits       |
+| [research/stretching.md](research/stretching.md)         | Range of motion, dose, home tests                           |
+| [research/product.md](research/product.md)               | Exercise databases, licences, platform APIs, other apps     |
+| [data/evidence.json](data/evidence.json)                 | 379 papers and 174 findings with certainty, quote, app rule |
+| [data/muscles-map.json](data/muscles-map.json)           | 87 exercises to 24 muscle groups                            |
+| [data/recovery-model.json](data/recovery-model.json)     | Recovery windows, version 1                                 |
+| [data/tendon-protocols.json](data/tendon-protocols.json) | 13 conditioning protocols                                   |
+| [data/stretches.json](data/stretches.json)               | 39 stretching drills                                        |
 
 ## How far to trust the evidence
 

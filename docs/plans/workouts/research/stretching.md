@@ -1,6 +1,8 @@
 # Stretching and mobility
 
-56 studies, 24 claims (`../data/evidence.json`), 39 drills (`../data/stretches.json`).
+> Research notes. Where they propose app behaviour, [README.md](../README.md) and [regulatory.md](../regulatory.md) win.
+
+55 studies, 24 claims (`../data/evidence.json`), 39 drills (`../data/stretches.json`).
 
 ## In short
 
@@ -34,7 +36,7 @@ Stretching does one thing well: it lets a joint move further. It does not preven
 
 Possible benefits with thin evidence: lower arterial stiffness after 4-12 weeks [logan2026-arterial] and a little less neck-related disability, about the same as with strength training [guo2026-neck].
 
-## Caution
+## Caution (background only, the app asks for no complaints)
 
 - Pain at the heel bone (insertional Achilles): a programme without calf stretching and deep ankle bending did better in one trial of 42 people [pringels2025-IAT].
 - Pain at the sit bone: experts limit deep hip bending at first [nasser2021-PHT].
@@ -66,7 +68,7 @@ Trained testers produced these values; at home the error is probably larger. Mov
 
 ## Drill library
 
-`basis: study` (6 of 39) means the position itself was tested: three by how taut the muscle gets in 14-21 men, three by gained range. For 14 more, only the muscle or method was studied; for 19 nothing direct was found. Doses are rounded from the rules above; foam rolling uses a published suggestion [behm2020-FRdose]. `flags` hide a drill when the user reports a matching problem: `heel-tendon`, `sit-bone-tendon`, `knee-pressure`, `hip-groin`, `shoulder-unstable`, `shoulder-pinch`, `neck-nerve`. Only the first two rest on cited sources; the others are common caution.
+`basis: study` (6 of 39) means the position itself was tested: three by how taut the muscle gets in 14-21 men, three by gained range. For 14 more, only the muscle or method was studied; for 19 nothing direct was found. Doses are rounded from the rules above; foam rolling uses a published suggestion [behm2020-FRdose]. Some drills carry a fixed line such as "Skip this if your heel hurts", the same for everyone. Only the lines for heel and sit bone rest on cited sources; the others are common caution.
 
 ## What popular apps get wrong
 

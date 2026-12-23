@@ -1,6 +1,8 @@
 # Recovery between sessions
 
-69 studies checked against Europe PMC, see `../data/evidence.json`. The model below is a proposal and has not been tested as a whole.
+> Research notes. Where they propose app behaviour, [README.md](../README.md) and [regulatory.md](../regulatory.md) win.
+
+67 studies checked against Europe PMC; 32 carry the app rules (`key: true` in `../data/evidence.json`). The model below is a proposal and has not been tested as a whole.
 
 ## What the evidence says
 

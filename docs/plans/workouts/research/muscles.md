@@ -1,6 +1,8 @@
 # Muscles: what an exercise trains, and what "neglected" can mean
 
-50 studies, all confirmed in Europe PMC. Certainty is given in brackets. Study ids refer to `../data/evidence.json`; the exercise table is `../data/muscles-map.json`.
+> Research notes. Where they propose app behaviour, [README.md](../README.md) and [regulatory.md](../regulatory.md) win.
+
+49 studies, all confirmed in Europe PMC. Certainty is given in brackets. Study ids refer to `../data/evidence.json`; the exercise table is `../data/muscles-map.json`.
 
 ## 1. Counting sets
 

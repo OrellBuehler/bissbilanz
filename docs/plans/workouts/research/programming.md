@@ -1,6 +1,8 @@
 # Programming: rules for a custom workout plan builder
 
-Evidence read up to December 2026. 51 studies, details and quotes in `../data/evidence.json`. "Convention" marks a number that is our own choice, not a study result.
+> Research notes. Where they propose app behaviour, [README.md](../README.md) and [regulatory.md](../regulatory.md) win.
+
+Evidence read up to December 2026. 58 studies, details and quotes in `../data/evidence.json`. "Convention" marks a number that is our own choice, not a study result.
 
 ## What the evidence says
 
@@ -52,6 +54,10 @@ Evidence read up to December 2026. 51 studies, details and quotes in `../data/ev
 ## Which plan checks hold up
 
 Fine to show, each with its source: weekly sets per muscle, days per main lift, sets per session, movement patterns covered, load fits goal, main lift early, estimated time. False precision: a 0-100 plan score, muscle recovery in percent, predicted kilos of muscle, push:pull ratio targets, injury risk. The best studied balance ratio, hamstring to quadriceps, hardly predicts injury [kellis2023].
+
+**Rating effort.** An effort scale tied to the reps left (RPE 8 = 2 left) follows bar speed well in trained people and beginners [zourdos2016, ormsbee2019]. It is most accurate close to failure [zourdos2021]. Choosing weights by effort was not clearly better than fixed percentages [hickmott2022, huang2025-autoreg].
+
+**Changing the goal.** Three heavy weeks before five muscle-building weeks gave slightly more of both in one small trial [carvalho2021]. No order of phases is proven best.
 
 ## What popular apps get wrong
 

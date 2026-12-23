@@ -1,6 +1,8 @@
 # Nutrition and training: what the evidence supports
 
-61 studies, 24 claims. Study ids in brackets refer to `../data/evidence.json`. Our own choices and calculations are marked.
+> Research notes. Where they propose app behaviour, [README.md](../README.md) and [regulatory.md](../regulatory.md) win.
+
+56 studies, 24 claims. Study ids in brackets refer to `../data/evidence.json`. Our own choices and calculations are marked.
 
 ## Protein
 
@@ -38,9 +40,11 @@ Caffeine helps from about 1 to 2 mg/kg [grgic2022]. The sleep cost depends on th
 
 Nitrate and beta-alanine help narrow tasks [poon2025, maughan2018]. Vitamin D [bislev2021], magnesium [wang2017-magnesium] and iron [smid2024] help only when something is missing. Omega-3 is unclear [uchida2024]. Daily high-dose vitamins C and E cut lean-mass gain in older men [bjornsen2016] but not in younger adults [paulsen2014].
 
+While dieting, more sets did not protect more muscle: 5 sets per exercise were no better than 3 [roth2023], and 30 weekly sets no better than 12 [naityahia2026].
+
 ## Water, alcohol and sleep
 
-Losing about 3% of body weight as water costs strength and repetitions [savoie2015]. After training, 0.5 g/kg of alcohol did no harm [barnes2011-alcohol], 1 g/kg slowed recovery after extreme exercise [barnes2010-alcohol], and 1.5 g/kg cut muscle protein synthesis [parr2014]. (8 to 11 men per trial.) One short night costs about 3% of strength and about 10% of repetitions [craven2022].
+Losing about 3% of body weight as water costs strength and repetitions [savoie2015]. After training, 0.5 g/kg of alcohol did no harm [barnes2011-alcohol], 1 g/kg slowed recovery after extreme exercise [barnes2010-alcohol], and 1.5 g/kg cut muscle protein synthesis [parr2014]. (8 to 11 men per trial.) After a short night maximal strength changes by about 3%, which is not certain, and repetitions may drop more [craven2022].
 
 ## Can the app link one person's food and training?
 

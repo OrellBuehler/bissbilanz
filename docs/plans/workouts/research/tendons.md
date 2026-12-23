@@ -1,6 +1,8 @@
 # Tendons
 
-55 studies, 25 claims in `../data/evidence.json`; exercise doses in `../data/tendon-protocols.json`.
+> Research notes. Where they propose app behaviour, [README.md](../README.md) and [regulatory.md](../regulatory.md) win.
+
+50 studies, 25 claims in `../data/evidence.json`; exercise doses in `../data/tendon-protocols.json`.
 
 ## Short answer
 
@@ -42,7 +44,7 @@ The app measures no tendon outcome, so a food-tendon correlation cannot be compu
 
 Prevention programmes for patellar tendinopathy show no reliable effect (OR 0.85, 0.67-1.08) [wang2023]. In footballers whose tendons already looked abnormal, preventive training raised injuries [fredberg2008]. Copenhagen adduction did lower groin problems (OR 0.59) [haroy2019]. Shoulder warm-ups in handball worked once [andersson2017] and failed once [achenbach2022]. In runners, a run more than 10% longer than the longest of the last 30 days went with more injuries (HRR 1.64) [frandsen2025].
 
-## Painful tendons
+## Painful tendons (background only, not for the app)
 
 Exercise for three months or longer is first choice, and no add-on is convincingly better [challoumas2023]. Heavy and moderate loads did equally well [agergaard2021], and so did heavy and light shoulder loading [ingwersen2017]. For heel pain, heavy calf raises added nothing to advice and a heel cup [riel2023]. After five years almost a quarter of athletes had not recovered [deng2025], while about 90% of untreated tennis elbows were better after one year [ikonen2022]. Isometric holds as a painkiller were not confirmed [holden2020].
 
@@ -54,10 +56,9 @@ This is a reading of the texts, not legal advice.
 
 - **EU guidance:** MDCG 2019-11 rev. 1 (June 2025) says wellness or fitness apps do not qualify as medical device software. It lists as medical device software a product that uses a patient's data on a specific musculoskeletal condition and recommends personalised rehabilitation exercises to ease the pain. https://health.ec.europa.eu/document/download/b45335c5-1679-4c71-a91c-fc7a4d37f12b_en
 - **Rule 11, Annex VIII, Regulation (EU) 2017/745:** software giving information for treatment decisions is class IIa or higher (wording read in the MDCG document). https://eur-lex.europa.eu/eli/reg/2017/745/oj
-- **Switzerland:** under Art. 3 of the Medical Devices Ordinance (MepV, SR 812.213), software meant to treat or ease diseases or injuries is a medical device. Read in the version of 26 May 2022. https://www.fedlex.admin.ch/eli/cc/2020/552/de
-- **Swissmedic** has a leaflet on medical device software (BW630_30_007). Its page did not open, so its content is unchecked. https://www.swissmedic.ch
+- **Switzerland:** under Art. 3 of the Medical Devices Ordinance (MepV, SR 812.213), software meant to treat or ease diseases or injuries is a medical device. Read in the version of 1 July 2026. https://www.fedlex.admin.ch/eli/cc/2020/552/de
 
-General conditioning, warning signs and general information stay on the fitness side. A programme chosen for "my patellar tendinopathy" very likely does not, whatever a disclaimer says, because the intended purpose decides.
+General conditioning and general information stay on the fitness side. The full review, with a verdict per feature, is in [regulatory.md](../regulatory.md). A programme chosen for "my patellar tendinopathy" very likely does not, whatever a disclaimer says, because the intended purpose decides.
 
 ## What popular apps get wrong
 

@@ -1,5 +1,7 @@
 # Energy: what a workout costs, what it adds to the day, and what the scale shows
 
+> Research notes. Where they propose app behaviour, [README.md](../README.md) and [regulatory.md](../regulatory.md) win.
+
 Forty studies, all read at least as abstracts; citations and quotes checked against Europe PMC. Thresholds marked "our judgement" are product choices, not findings.
 
 ## What a session burns

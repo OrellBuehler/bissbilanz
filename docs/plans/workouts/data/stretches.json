@@ -11,11 +11,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Pain at the heel bone (Achilles insertion)",
-		"flags": ["heel-tendon"],
 		"studies": ["medeiros2018-ankle"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your heel hurts."],
+		"notes_de": ["Lass das weg, wenn deine Ferse schmerzt."]
 	},
 	{
 		"id": "calf-wall-bent",
@@ -29,11 +29,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Pain at the heel bone (Achilles insertion)",
-		"flags": ["heel-tendon"],
 		"studies": ["medeiros2018-ankle"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your heel hurts."],
+		"notes_de": ["Lass das weg, wenn deine Ferse schmerzt."]
 	},
 	{
 		"id": "calf-step-loaded",
@@ -47,11 +47,11 @@
 		"default_dose": "2-3 x 8-10 reps, 2 s pause in the stretch per side",
 		"unilateral": true,
 		"counts_as": "set",
-		"contra": "Pain at the heel bone (Achilles insertion)",
-		"flags": ["heel-tendon"],
 		"studies": ["alizadeh2023"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your heel hurts."],
+		"notes_de": ["Lass das weg, wenn deine Ferse schmerzt."]
 	},
 	{
 		"id": "knee-to-wall-rocks",
@@ -65,11 +65,11 @@
 		"default_dose": "1-2 x 10 slow reps per side",
 		"unilateral": true,
 		"counts_as": "warm-up",
-		"contra": "Pain at the heel bone (Achilles insertion)",
-		"flags": ["heel-tendon"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your heel hurts."],
+		"notes_de": ["Lass das weg, wenn deine Ferse schmerzt."]
 	},
 	{
 		"id": "hamstring-strap",
@@ -83,11 +83,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Pain at the sit bone; tingling down the leg",
-		"flags": ["sit-bone-tendon"],
 		"studies": ["mendezrebolledo2026"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if it hurts at the sit bone."],
+		"notes_de": ["Lass das weg, wenn es am Sitzbein schmerzt."]
 	},
 	{
 		"id": "hamstring-stand",
@@ -101,11 +101,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Pain at the sit bone; tingling down the leg",
-		"flags": ["sit-bone-tendon"],
 		"studies": ["mendezrebolledo2026"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if it hurts at the sit bone."],
+		"notes_de": ["Lass das weg, wenn es am Sitzbein schmerzt."]
 	},
 	{
 		"id": "hamstring-pnf",
@@ -119,11 +119,11 @@
 		"default_dose": "3 x (6-10 s push, then 30 s stretch) per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Pain at the sit bone; tingling down the leg",
-		"flags": ["sit-bone-tendon"],
 		"studies": ["mendezrebolledo2026"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if it hurts at the sit bone."],
+		"notes_de": ["Lass das weg, wenn es am Sitzbein schmerzt."]
 	},
 	{
 		"id": "rdl-light",
@@ -137,11 +137,11 @@
 		"default_dose": "2-3 x 8-10 reps, 2 s pause in the stretch",
 		"unilateral": false,
 		"counts_as": "set",
-		"contra": "Pain at the sit bone; acute back pain",
-		"flags": ["sit-bone-tendon"],
 		"studies": ["alizadeh2023"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if it hurts at the sit bone."],
+		"notes_de": ["Lass das weg, wenn es am Sitzbein schmerzt."]
 	},
 	{
 		"id": "leg-swing-front",
@@ -155,11 +155,11 @@
 		"default_dose": "1-2 x 10 slow reps per side",
 		"unilateral": true,
 		"counts_as": "warm-up",
-		"contra": null,
-		"flags": [],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": [],
+		"notes_de": []
 	},
 	{
 		"id": "half-kneeling-hip-flexor",
@@ -173,11 +173,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Pain when kneeling",
-		"flags": ["knee-pressure"],
 		"studies": ["konrad2024-chronic"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your knee hurts."],
+		"notes_de": ["Lass das weg, wenn dein Knie schmerzt."]
 	},
 	{
 		"id": "lunge-reach",
@@ -191,11 +191,11 @@
 		"default_dose": "5 min a day in the study; 2 x 60 s, 3 days a week as a start",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": null,
-		"flags": [],
 		"studies": ["ehresman2025-hipflexor"],
 		"evidence": "position",
-		"basis": "study"
+		"basis": "study",
+		"notes_en": [],
+		"notes_de": []
 	},
 	{
 		"id": "couch-stretch",
@@ -209,11 +209,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Knee pain in deep bend or when kneeling",
-		"flags": ["knee-pressure"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your knee hurts."],
+		"notes_de": ["Lass das weg, wenn dein Knie schmerzt."]
 	},
 	{
 		"id": "quad-stand",
@@ -227,11 +227,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Knee pain in deep bend",
-		"flags": ["knee-pressure"],
 		"studies": ["ingram2025-dose"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your knee hurts."],
+		"notes_de": ["Lass das weg, wenn dein Knie schmerzt."]
 	},
 	{
 		"id": "piriformis-cross",
@@ -245,11 +245,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Groin pain in deep hip bend",
-		"flags": ["hip-groin"],
 		"studies": ["itsuda2024-piriformis"],
 		"evidence": "position",
-		"basis": "study"
+		"basis": "study",
+		"notes_en": ["Skip this if your hip or groin hurts."],
+		"notes_de": ["Lass das weg, wenn Hüfte oder Leiste schmerzen."]
 	},
 	{
 		"id": "figure-four",
@@ -263,11 +263,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Groin pain in deep hip bend",
-		"flags": ["hip-groin"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your hip or groin hurts."],
+		"notes_de": ["Lass das weg, wenn Hüfte oder Leiste schmerzen."]
 	},
 	{
 		"id": "pigeon",
@@ -281,11 +281,14 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Knee or groin pain",
-		"flags": ["knee-pressure", "hip-groin"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your knee hurts.", "Skip this if your hip or groin hurts."],
+		"notes_de": [
+			"Lass das weg, wenn dein Knie schmerzt.",
+			"Lass das weg, wenn Hüfte oder Leiste schmerzen."
+		]
 	},
 	{
 		"id": "adductor-straddle",
@@ -299,11 +302,11 @@
 		"default_dose": "2 x 60 s, 3 days a week",
 		"unilateral": false,
 		"counts_as": "stretch-minutes",
-		"contra": "Groin strain; pain at the sit bone",
-		"flags": ["sit-bone-tendon"],
 		"studies": ["ogawa2020-adductor"],
 		"evidence": "position",
-		"basis": "study"
+		"basis": "study",
+		"notes_en": ["Skip this if it hurts at the sit bone."],
+		"notes_de": ["Lass das weg, wenn es am Sitzbein schmerzt."]
 	},
 	{
 		"id": "adductor-frog",
@@ -317,11 +320,11 @@
 		"default_dose": "2 x 60 s, 3 days a week",
 		"unilateral": false,
 		"counts_as": "stretch-minutes",
-		"contra": "Groin pain in deep hip bend",
-		"flags": ["hip-groin"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your hip or groin hurts."],
+		"notes_de": ["Lass das weg, wenn Hüfte oder Leiste schmerzen."]
 	},
 	{
 		"id": "cossack-squat",
@@ -335,11 +338,11 @@
 		"default_dose": "2-3 x 8-10 reps, 2 s pause in the stretch per side",
 		"unilateral": true,
 		"counts_as": "set",
-		"contra": "Knee or groin pain",
-		"flags": ["knee-pressure"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your knee hurts."],
+		"notes_de": ["Lass das weg, wenn dein Knie schmerzt."]
 	},
 	{
 		"id": "deep-squat-hold",
@@ -353,11 +356,14 @@
 		"default_dose": "2 x 60 s, 3 days a week",
 		"unilateral": false,
 		"counts_as": "stretch-minutes",
-		"contra": "Knee pain in deep bend; pain at the heel bone",
-		"flags": ["knee-pressure", "heel-tendon"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your knee hurts.", "Skip this if your heel hurts."],
+		"notes_de": [
+			"Lass das weg, wenn dein Knie schmerzt.",
+			"Lass das weg, wenn deine Ferse schmerzt."
+		]
 	},
 	{
 		"id": "ninety-ninety",
@@ -371,11 +377,11 @@
 		"default_dose": "1-2 x 10 slow reps",
 		"unilateral": false,
 		"counts_as": "warm-up",
-		"contra": "Groin or knee pain",
-		"flags": ["hip-groin"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your hip or groin hurts."],
+		"notes_de": ["Lass das weg, wenn Hüfte oder Leiste schmerzen."]
 	},
 	{
 		"id": "pec-doorway",
@@ -389,11 +395,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Shoulder that has slipped out before",
-		"flags": ["shoulder-unstable"],
 		"studies": ["konrad2024-chronic"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your shoulder hurts."],
+		"notes_de": ["Lass das weg, wenn deine Schulter schmerzt."]
 	},
 	{
 		"id": "db-fly-deep",
@@ -407,11 +413,11 @@
 		"default_dose": "2-3 x 8-10 reps, 2 s pause in the stretch",
 		"unilateral": false,
 		"counts_as": "set",
-		"contra": "Shoulder that has slipped out before",
-		"flags": ["shoulder-unstable"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your shoulder hurts."],
+		"notes_de": ["Lass das weg, wenn deine Schulter schmerzt."]
 	},
 	{
 		"id": "lat-side-bend",
@@ -425,11 +431,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Shoulder pain overhead",
-		"flags": ["shoulder-unstable"],
 		"studies": ["asayama2021-lat"],
 		"evidence": "position",
-		"basis": "study"
+		"basis": "study",
+		"notes_en": ["Skip this if your shoulder hurts."],
+		"notes_de": ["Lass das weg, wenn deine Schulter schmerzt."]
 	},
 	{
 		"id": "dead-hang",
@@ -443,11 +449,11 @@
 		"default_dose": "2 x 60 s, 3 days a week",
 		"unilateral": false,
 		"counts_as": "stretch-minutes",
-		"contra": "Shoulder that has slipped out before",
-		"flags": ["shoulder-unstable"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your shoulder hurts."],
+		"notes_de": ["Lass das weg, wenn deine Schulter schmerzt."]
 	},
 	{
 		"id": "child-pose",
@@ -461,11 +467,11 @@
 		"default_dose": "2 x 60 s, 3 days a week",
 		"unilateral": false,
 		"counts_as": "stretch-minutes",
-		"contra": "Knee pain in deep bend",
-		"flags": ["knee-pressure"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your knee hurts."],
+		"notes_de": ["Lass das weg, wenn dein Knie schmerzt."]
 	},
 	{
 		"id": "cross-body",
@@ -479,11 +485,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": null,
-		"flags": [],
 		"studies": ["iida2026-shoulder"],
 		"evidence": "position",
-		"basis": "study"
+		"basis": "study",
+		"notes_en": [],
+		"notes_de": []
 	},
 	{
 		"id": "sleeper",
@@ -497,11 +503,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Pinching pain at the front of the shoulder",
-		"flags": ["shoulder-pinch"],
 		"studies": ["iida2026-shoulder"],
 		"evidence": "position",
-		"basis": "study"
+		"basis": "study",
+		"notes_en": ["Skip this if your shoulder hurts."],
+		"notes_de": ["Lass das weg, wenn deine Schulter schmerzt."]
 	},
 	{
 		"id": "triceps-overhead",
@@ -515,11 +521,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": null,
-		"flags": [],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": [],
+		"notes_de": []
 	},
 	{
 		"id": "biceps-wall",
@@ -533,11 +539,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Pain at the front of the shoulder",
-		"flags": ["shoulder-unstable"],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your shoulder hurts."],
+		"notes_de": ["Lass das weg, wenn deine Schulter schmerzt."]
 	},
 	{
 		"id": "wrist-flexor",
@@ -551,11 +557,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": null,
-		"flags": [],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": [],
+		"notes_de": []
 	},
 	{
 		"id": "neck-side",
@@ -569,11 +575,11 @@
 		"default_dose": "2 x 60 s, 3 days a week per side",
 		"unilateral": true,
 		"counts_as": "stretch-minutes",
-		"contra": "Tingling in the arm, dizziness",
-		"flags": ["neck-nerve"],
 		"studies": ["guo2026-neck"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": ["Skip this if your neck or arm hurts."],
+		"notes_de": ["Lass das weg, wenn Nacken oder Arm schmerzen."]
 	},
 	{
 		"id": "thoracic-rotation",
@@ -587,11 +593,11 @@
 		"default_dose": "1-2 x 10 slow reps per side",
 		"unilateral": true,
 		"counts_as": "warm-up",
-		"contra": null,
-		"flags": [],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": [],
+		"notes_de": []
 	},
 	{
 		"id": "cat-cow",
@@ -605,11 +611,11 @@
 		"default_dose": "1-2 x 10 slow reps",
 		"unilateral": false,
 		"counts_as": "warm-up",
-		"contra": null,
-		"flags": [],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": [],
+		"notes_de": []
 	},
 	{
 		"id": "knees-to-chest",
@@ -623,11 +629,11 @@
 		"default_dose": "2 x 60 s, 3 days a week",
 		"unilateral": false,
 		"counts_as": "stretch-minutes",
-		"contra": null,
-		"flags": [],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": [],
+		"notes_de": []
 	},
 	{
 		"id": "roll-quads",
@@ -641,11 +647,11 @@
 		"default_dose": "1-3 x 30-60 s, 2-4 s per pass per side",
 		"unilateral": true,
 		"counts_as": "rolling-minutes",
-		"contra": null,
-		"flags": [],
 		"studies": ["konrad2022-FR"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": [],
+		"notes_de": []
 	},
 	{
 		"id": "roll-hamstrings",
@@ -659,11 +665,11 @@
 		"default_dose": "1-3 x 30-60 s, 2-4 s per pass per side",
 		"unilateral": true,
 		"counts_as": "rolling-minutes",
-		"contra": null,
-		"flags": [],
 		"studies": ["konrad2022-FR"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": [],
+		"notes_de": []
 	},
 	{
 		"id": "roll-calves",
@@ -677,11 +683,11 @@
 		"default_dose": "1-3 x 30-60 s, 2-4 s per pass per side",
 		"unilateral": true,
 		"counts_as": "rolling-minutes",
-		"contra": null,
-		"flags": [],
 		"studies": ["konrad2022-FR"],
 		"evidence": "muscle",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": [],
+		"notes_de": []
 	},
 	{
 		"id": "roll-upper-back",
@@ -695,10 +701,10 @@
 		"default_dose": "1-3 x 30-60 s, 2-4 s per pass",
 		"unilateral": false,
 		"counts_as": "rolling-minutes",
-		"contra": null,
-		"flags": [],
 		"studies": [],
 		"evidence": "none",
-		"basis": "convention"
+		"basis": "convention",
+		"notes_en": [],
+		"notes_de": []
 	}
 ]
