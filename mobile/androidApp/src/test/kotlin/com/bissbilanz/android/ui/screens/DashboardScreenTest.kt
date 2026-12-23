@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.core.app.ApplicationProvider
 import com.bissbilanz.ErrorReporter
@@ -20,11 +21,14 @@ import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.Goals
+import com.bissbilanz.recap.RecapRepository
+import com.bissbilanz.recap.RecapYear
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +69,7 @@ class DashboardScreenTest {
     private lateinit var refreshManager: RefreshManager
     private lateinit var fastingManager: FastingManager
     private lateinit var appModeManager: AppModeManager
+    private lateinit var recapRepo: RecapRepository
     private lateinit var errorReporter: ErrorReporter
 
     @Before
@@ -96,6 +101,8 @@ class DashboardScreenTest {
             }
         errorReporter = mockk(relaxed = true)
 
+        recapRepo = mockk(relaxed = true) { every { announcedYear } returns null }
+
         startKoin {
             modules(
                 module {
@@ -111,6 +118,7 @@ class DashboardScreenTest {
                     single<AppModeManager> { appModeManager }
                     single<ErrorReporter> { errorReporter }
                     single { TipStore(ApplicationProvider.getApplicationContext()) }
+                    single<RecapRepository> { recapRepo }
                     single { ViewedDiaryDay() }
                     single<ChatDataRefresher> { mockk(relaxed = true) { every { refreshed } returns MutableSharedFlow() } }
                     viewModelOf(::DashboardViewModel)
@@ -155,6 +163,31 @@ class DashboardScreenTest {
     fun tearDown() {
         stopKoin()
         Dispatchers.resetMain()
+    }
+
+    private fun showTodayWithReviews(vararg years: RecapYear) {
+        every { recapRepo.announcedYear } returns 2026
+        coEvery { recapRepo.years() } returns years.toList()
+        composeTestRule.setContent {
+            BissbilanzTheme { DashboardScreen(TestNavHostController(ApplicationProvider.getApplicationContext())) }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun theNewReviewIsAnnouncedUntilItIsPutAway() {
+        showTodayWithReviews(RecapYear(2026, preview = false))
+
+        composeTestRule.onNodeWithText("Your 2026 is closed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Not now").performClick()
+        composeTestRule.onNodeWithText("Your 2026 is closed").assertDoesNotExist()
+    }
+
+    @Test
+    fun aPreviewIsNotAnnounced() {
+        showTodayWithReviews(RecapYear(2026, preview = true))
+
+        composeTestRule.onNodeWithText("Your 2026 is closed").assertDoesNotExist()
     }
 
     @Test
