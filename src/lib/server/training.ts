@@ -54,7 +54,7 @@ export const trainingKinds = {
 export type TrainingKind = keyof typeof trainingKinds;
 type Row<K extends TrainingKind> = Omit<
 	(typeof trainingKinds)[K]['table']['$inferSelect'],
-	'userId'
+	'userId' | 'planId'
 >;
 
 /**
@@ -66,7 +66,12 @@ export const trainingColumnsFor = (kindName: TrainingKind, data: unknown) => {
 	return (toColumns as (data: unknown) => typeof trainingSessions.$inferInsert)(data);
 };
 
-const withoutUser = <T extends { userId: string }>({ userId: _userId, ...row }: T) => row;
+/** A row as it is answered: `planId` is only a copy of the document's, for queries. */
+const publicRow = <T extends { userId: string; planId?: string | null }>({
+	userId: _userId,
+	planId: _planId,
+	...row
+}: T) => row;
 
 /** Creates or replaces a row by its client id; undefined when a newer edit is stored. */
 export const upsertTraining = <K extends TrainingKind>(
@@ -94,7 +99,7 @@ export const upsertTraining = <K extends TrainingKind>(
 				setWhere: lwwGuard(table.updatedAt, clientEditedAt)
 			})
 			.returning();
-		return row ? (withoutUser(row) as unknown as Row<K>) : undefined;
+		return row ? (publicRow(row) as unknown as Row<K>) : undefined;
 	});
 };
 
@@ -149,7 +154,7 @@ export const listTrainingSessions = async (userId: string, query: Record<string,
 	const page = rows.slice(0, limit);
 	const last = page.at(-1);
 	return {
-		sessions: page.map(withoutUser),
+		sessions: page.map(publicRow),
 		nextBefore: rows.length > limit && last ? `${last.startedAt.toISOString()}_${last.id}` : null
 	};
 };
@@ -161,7 +166,7 @@ export const listTrainingPlans = async (userId: string) =>
 			.from(trainingPlans)
 			.where(eq(trainingPlans.userId, userId))
 			.orderBy(asc(trainingPlans.name), asc(trainingPlans.id))
-	).map(withoutUser);
+	).map(publicRow);
 
 export const listTrainingGoals = async (userId: string) =>
 	(
@@ -170,7 +175,7 @@ export const listTrainingGoals = async (userId: string) =>
 			.from(trainingGoals)
 			.where(eq(trainingGoals.userId, userId))
 			.orderBy(desc(trainingGoals.startDate), desc(trainingGoals.updatedAt), desc(trainingGoals.id))
-	).map(withoutUser);
+	).map(publicRow);
 
 export const listTrainingExercises = async (userId: string) =>
 	(
@@ -179,7 +184,7 @@ export const listTrainingExercises = async (userId: string) =>
 			.from(trainingExercises)
 			.where(eq(trainingExercises.userId, userId))
 			.orderBy(asc(trainingExercises.name), asc(trainingExercises.id))
-	).map(withoutUser);
+	).map(publicRow);
 
 export const listTrainingMeasurements = async (userId: string) =>
 	(
@@ -188,4 +193,4 @@ export const listTrainingMeasurements = async (userId: string) =>
 			.from(trainingMeasurements)
 			.where(eq(trainingMeasurements.userId, userId))
 			.orderBy(desc(trainingMeasurements.date), desc(trainingMeasurements.id))
-	).map(withoutUser);
+	).map(publicRow);
