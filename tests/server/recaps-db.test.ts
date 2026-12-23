@@ -130,6 +130,21 @@ describe('gathering the diary', () => {
 		expect(input.sleep.map((night) => night.bedtime)).toEqual(['2026-02-28T22:00:00.000Z', null]);
 	});
 
+	test('keeps the entries of a deleted supplement apart from the food', async () => {
+		queueResults([
+			[row({ foodKind: 'supplement' }), row({ foodKind: 'food' })],
+			[],
+			[],
+			[],
+			[],
+			[],
+			[],
+			[]
+		]);
+		const input = await gatherRecapInput(user.id, 2026, 'UTC');
+		expect(input.entries.map((entry) => entry.supplement)).toEqual([true, false]);
+	});
+
 	test('falls back to the default water goal', async () => {
 		queueResults([[], [], [], [], [], [], [], []]);
 		expect(await gatherRecapInput(user.id, 2026, 'UTC')).toMatchObject({

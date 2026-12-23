@@ -6,6 +6,7 @@ import {
 	foodEntries,
 	foods,
 	sleepEntries,
+	supplementIngredients,
 	supplements,
 	userPreferences,
 	users,
@@ -25,6 +26,7 @@ const DB_NAME = 'test_recaps';
 let dbUrl: string;
 let db: ReturnType<typeof getTestDB>;
 let service: typeof import('$lib/server/recaps');
+let deleteSupplement: typeof import('$lib/server/supplements').deleteSupplement;
 let user: { id: string; isAdmin: boolean };
 let foodIds: string[];
 
@@ -69,6 +71,7 @@ beforeAll(async () => {
 	db = getTestDB(dbUrl);
 	vi.doMock('$lib/server/db', () => ({ getDB: () => db }));
 	service = await import('$lib/server/recaps');
+	({ deleteSupplement } = await import('$lib/server/supplements'));
 });
 
 afterAll(async () => {
@@ -187,6 +190,60 @@ describe('share choice', () => {
 	it('can be empty', async () => {
 		await service.getRecap(user, 2026);
 		expect(await service.updateRecapShare(user.id, 2026, [])).toEqual([]);
+	});
+});
+
+describe('a deleted supplement', () => {
+	const logSupplement = async (from: number, days: number, year = 2026) => {
+		const [vitamin] = await db
+			.insert(supplements)
+			.values({ userId: user.id, name: 'Vitamin D', scheduleType: 'daily' })
+			.returning();
+		const [backing] = await db
+			.insert(foods)
+			.values({
+				userId: user.id,
+				name: 'Vitamin D',
+				kind: 'supplement',
+				servingSize: 1,
+				servingUnit: 'g',
+				calories: 5,
+				protein: 0,
+				carbs: 0,
+				fat: 0,
+				fiber: 0
+			})
+			.returning();
+		await db
+			.insert(supplementIngredients)
+			.values({ supplementId: vitamin.id, foodId: backing.id, servings: 1, sortOrder: 0 });
+		await db.insert(foodEntries).values(
+			Array.from({ length: days }, (_, day) => ({
+				userId: user.id,
+				foodId: backing.id,
+				supplementId: vitamin.id,
+				date: isoDay(year, day + from),
+				mealType: 'Breakfast',
+				servings: 1
+			}))
+		);
+		await deleteSupplement(user.id, vitamin.id);
+	};
+
+	it('does not turn into a food of the review', async () => {
+		await logSupplement(0, 200);
+		const result = await service.getRecap(user, 2026);
+		expect(result?.recap.days.logged).toBe(100);
+		expect(result?.recap.foods?.items.map((item) => item.name)).not.toContain('Vitamin D');
+		expect(JSON.stringify(result?.recap)).not.toContain('Vitamin D');
+	});
+
+	it('does not count towards the logged days', async () => {
+		await db.delete(foodEntries);
+		await logSupplement(0, 100);
+		await logSupplement(0, 40, 2025);
+		expect(await service.listRecaps(user)).toEqual([]);
+		expect((await service.gatherRecapInput(user.id, 2026, 'UTC')).earlier.days).toBe(0);
 	});
 });
 
