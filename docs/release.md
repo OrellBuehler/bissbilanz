@@ -12,12 +12,10 @@ Before tagging, confirm `main` is actually green:
 gh run list --branch main --limit 10
 ```
 
-Look for: Quality, Security Scans, CodeQL, CodeQL (Mobile), CodeQL (Swift). CodeQL (Swift)
-is slow (a traced run takes 1-2.5h vs. ~2 min untraced) but is no longer flaky infra as of
-PR #668 — it moved off the macos-14/Xcode-16.2 pin that started rejecting Swift 6.2 code
-onto macos-15 + latest-stable Xcode, with the CodeQL bundle pinned to 2.26.3 to dodge a
-Swift-extractor regression in newer bundles. A red run there is a real signal now, not a
-release-blocker exception.
+Look for: Quality, Security Scans, CodeQL, CodeQL (Mobile). CodeQL (Swift) runs only once a
+week (Mondays, a traced run takes 1-2.5h), so a release does not wait for it. Look into its
+last run if that one is red: with steps that failed it is a real signal, with no steps at all
+GitHub had no macOS machine for it and it only needs a rerun.
 
 Then locally, from a clean `main`:
 

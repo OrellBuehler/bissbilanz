@@ -11,6 +11,11 @@ const noRows = (): Rows => ({ foods: [], recipes: [], recipeSteps: [], aiTasks: 
 let referenced: Rows = noRows();
 let uploadOwned = true;
 let chatAttached = false;
+let chatQueued = false;
+let queuedPhotos: string[] = [];
+let queuedPages = 0;
+let startsDuringScan = false;
+let messagesRead = false;
 let forgetCalls = 0;
 let dbError: Error | null = null;
 const pageQueries = { foods: 0, recipes: 0, recipeSteps: 0, aiTasks: 0 };
@@ -29,7 +34,27 @@ const fakeDB = {
 					return {
 						where: () => ({
 							limit: async () => (chatAttached ? [{ id: 'message-1' }] : []),
-							orderBy: () => ({ limit: async () => [] })
+							orderBy: () => ({
+								limit: async () => {
+									messagesRead = true;
+									return [];
+								}
+							})
+						})
+					};
+				if (table === schema.chatQueuedMessages)
+					return {
+						where: () => ({
+							limit: async () => (chatQueued ? [{ id: 'queued-1' }] : []),
+							orderBy: () => ({
+								limit: async () => {
+									const page = queuedPages++;
+									if (startsDuringScan && messagesRead) return [];
+									return page === 0 && queuedPhotos.length > 0
+										? [{ id: 'queued-1', imageUrls: queuedPhotos }]
+										: [];
+								}
+							})
 						})
 					};
 				const key =
@@ -104,6 +129,11 @@ beforeEach(async () => {
 	dbError = null;
 	uploadOwned = true;
 	chatAttached = false;
+	chatQueued = false;
+	queuedPhotos = [];
+	queuedPages = 0;
+	startsDuringScan = false;
+	messagesRead = false;
 	forgetCalls = 0;
 });
 
@@ -149,6 +179,14 @@ describe('unlinkUpload', () => {
 		expect(forgetCalls).toBe(0);
 	});
 
+	test('keeps a photo of a chat message that still waits for the assistant', async () => {
+		await write(NAMES[0]);
+		chatQueued = true;
+		await unlinkUpload(`/uploads/${NAMES[0]}`, 'owner');
+		expect(await listDir()).toEqual([NAMES[0]]);
+		expect(forgetCalls).toBe(0);
+	});
+
 	test('never unlinks a file named after an Open Food Facts URL', async () => {
 		await write(NAMES[0]);
 		await writeFile(join(UPLOAD_DIR, 'front.jpg'), 'x');
@@ -180,6 +218,25 @@ describe('cleanupOrphanedImages', () => {
 		expect(await listDir()).toEqual([NAMES[1]]);
 		// The ownership row authorizes /uploads/<file>, so it must not outlive it.
 		expect(forgetCalls).toBe(1);
+	});
+
+	test('keeps the photos of a chat message that still waits for the assistant', async () => {
+		await write(NAMES[0], ORPHAN_GRACE_MS + 60_000);
+		await write(NAMES[1], ORPHAN_GRACE_MS + 60_000);
+		queuedPhotos = [`/uploads/${NAMES[0]}`];
+
+		expect(await cleanupOrphanedImages()).toBe(1);
+		expect(await listDir()).toEqual([NAMES[0]]);
+	});
+
+	test('keeps the photos of a waiting message that starts while the scan runs', async () => {
+		await write(NAMES[0], ORPHAN_GRACE_MS + 60_000);
+		referenced.foods = [`/uploads/${NAMES[1]}`];
+		queuedPhotos = [`/uploads/${NAMES[0]}`];
+		startsDuringScan = true;
+
+		expect(await cleanupOrphanedImages()).toBe(0);
+		expect(await listDir()).toEqual([NAMES[0]]);
 	});
 
 	test('leaves the ownership rows alone when nothing is swept', async () => {

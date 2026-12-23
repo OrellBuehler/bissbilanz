@@ -100,6 +100,8 @@ const SCHEMA_NAMES: string[] = [
 	'ChatConversationResponse',
 	'ChatConversationDetailResponse',
 	'ChatMessageAcceptedResponse',
+	'ChatQueuedMessage',
+	'ChatMessageQueuedResponse',
 	'ChatEventsResponse',
 	'ChatEvent',
 	'ChatRunResponse',

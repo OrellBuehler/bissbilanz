@@ -46,7 +46,9 @@ and words the notice generically.
 `disabled` (admin kill switch), `no_access` (user not granted), `user_budget_exhausted`,
 `global_budget_exhausted`. Unknown value → treat as "not available right now". Chat needs more
 budget headroom than an AI-task call, so `claude.chat.available` can be false while
-`claude.available` is true. When unavailable, keep the screen and existing conversations
+`claude.available` is true. `queue: true` (optional, only while available) means the server takes
+messages while the assistant is still answering (§4.1); absent → the server is older and answers
+such a message with `409 run_active`. When unavailable, keep the screen and existing conversations
 readable (GET still works), show the reason (`blockedReason`), and disable the composer.
 
 ## 2. Authentication
@@ -56,7 +58,7 @@ token carrying the `account:manage` scope (the tokens the apps get today). Third
 tokens get `403 { "error": "This action is not available to this token" }` (no `code`). Send the
 usual `X-Client-Platform` / `X-Client-Version` headers.
 
-**Do not send `Idempotency-Key` on chat routes.** The message id is the idempotency key (§4);
+**Do not send `Idempotency-Key` on chat routes.** The message id is the idempotency key (§4, §4.1);
 the other routes are safe to retry as they are. (If a client sends one anyway, it is accepted:
 only an accepted message is stored for replay.)
 
@@ -70,6 +72,8 @@ only an accepted message is stored for replay.)
 | `PATCH /api/chat/conversations/{id}`         | Rename `{ title: string \| null }`              | 200                        |
 | `DELETE /api/chat/conversations/{id}`        | Delete with everything in it                    | 204                        |
 | `POST /api/chat/conversations/{id}/messages` | Send a message, start a run                     | 202                        |
+| `POST /api/chat/conversations/{id}/queue`    | Send a message, wait if the assistant is busy   | 202                        |
+| `DELETE …/{id}/queue/{messageId}`            | Remove a waiting message                        | 204                        |
 | `GET /api/chat/conversations/{id}/events`    | Events after `after` (SSE or JSON)              | 200                        |
 | `POST /api/chat/runs/{id}/cancel`            | Stop a run                                      | 200                        |
 | `POST /api/chat/actions/{id}`                | `{ decision: "approve" \| "reject" }`           | 200                        |
@@ -153,6 +157,57 @@ model is told the user did not confirm) and starts the new run. A message that i
 error above) leaves the pending confirmation untouched. Unknown `code` → show `error`
 generically.
 
+### 4.1 Sending while the assistant is busy (the queue)
+
+Only when the capability has `queue: true`. A client then sends **every** message to
+`POST /api/chat/conversations/{id}/queue` (same body, same `id` rules) instead of `…/messages`:
+
+- Nothing active and nothing waiting (or only a run waiting for a confirmation): the message starts
+  at once, exactly like `…/messages`: `202 { "queued": null, "message": {…}, "run": {…}, "seq": 12 }`.
+- A run is `queued` or `running`, or other messages already wait: the message waits on the server:
+  `202 { "queued": ChatQueuedMessage, "message": null, "run": null, "seq": 14 }`. `seq` is null when
+  the id was already waiting.
+
+The server starts waiting messages by itself, oldest first and one run at a time, whether or not
+any client is connected: the user can close the app once the 202 is there. A waiting message is not
+in `messages` yet; it becomes an ordinary user message with the same `id` when its run is created.
+
+`ChatQueuedMessage { id, conversationId, text, imageUrls[], holdReason, createdAt }`.
+`GET /api/chat/conversations/{id}` lists them in `queuedMessages`, oldest first (absent on older
+servers → none). Show them after the last message, with "Queued" and a way to remove them.
+
+`holdReason` null: the message goes on by itself. Otherwise it waits **for the user**, for good:
+
+| `holdReason`            | When                                                                | Client message idea                         |
+| ----------------------- | ------------------------------------------------------------------- | ------------------------------------------- |
+| `stopped`               | The user stopped the answer it waited behind (§8)                   | "Not sent: you stopped the assistant."      |
+| `chat_unavailable`      | Chat was off for the account when its turn came                     | "The assistant is not available right now." |
+| `budget_exhausted`      | The month's budget was used up when its turn came                   | "This month's assistant budget is used up." |
+| `conversation_too_long` | The conversation was full when its turn came (do not offer a retry) | "This chat is full. Start a new one."       |
+
+Unknown value → "Not sent". Offer "Send again" and "Remove". "Send again" is the same
+`POST …/queue` with the same `id` and `text` (photos are already on the server: leave
+`imageFilenames` out): the hold is lifted and the message starts, or waits for the active run.
+Holding always applies to every message that waits at that moment. A message sent later does not
+wait behind held ones.
+
+A run that fails, is interrupted, or whose confirmation expires does not stop the queue: the next
+message starts. While a run is `awaiting_confirmation` the queue waits too, and a message sent then
+joins it if others wait (without others it supersedes the run, as in `…/messages`).
+
+`DELETE /api/chat/conversations/{id}/queue/{messageId}` removes a waiting message and the copies of
+its photos: 204; `404 queued_message_not_found` (already removed: treat as success);
+`409 message_started` (it is a normal message by now: refresh).
+
+Errors of `POST …/queue` are those of `…/messages` without `run_active`, plus `409 queue_full`
+(10 messages wait in the conversation). Waiting messages count against the limits of the
+conversation and of the day (§11). As with `…/messages`, a request that did not reach the server is
+the client's to retry; the waiting starts with the 202.
+
+**Following the queue:** keep following the events while a message with `holdReason` null waits,
+even when no run is active: the next run starts moments after `run_finished`. Its user
+`message_created` event carries the `run`, so take that as the active run at once.
+
 ## 5. Receiving events
 
 Every change to a conversation is an event with a `seq` that increases with every event within
@@ -200,8 +255,8 @@ Any other `Accept` returns one page:
 ```
 
 - `limit`: 1–500 (default 500). If `hasMore`, request again at once with `after=nextAfter`.
-- Poll every 1–2 s while `activeRun` is `queued` or `running`, and stop (or slow to ≥ 30 s) when
-  it is null or `awaiting_confirmation`. Polling has its own rate limit (240 requests/min per
+- Poll every 1–2 s while `activeRun` is `queued` or `running` or a queued message waits (§4.1), and
+  stop (or slow to ≥ 30 s) when it is null or `awaiting_confirmation`. Polling has its own rate limit (240 requests/min per
   user, shared with SSE connects), separate from the write limit; 429 carries `Retry-After`.
 - A page is one consistent snapshot: `events`, `lastSeq` and `activeRun` are read together, so a
   page whose `activeRun` is null (and `hasMore` false) already contains the `message_completed`
@@ -378,7 +433,8 @@ finished on its own while the cancel was handled is returned as it finished (e.g
 the returned status. A run already finished before the request answers `409 run_not_active` (body
 has `run`), an unknown one `404 run_not_found`. The request waits up to 10 seconds for a tool call
 that is executing; that call finishes, nothing after it runs, and a write whose outcome is unknown
-is reported in `changed` without scope.
+is reported in `changed` without scope. Messages waiting in the queue (§4.1) are held with
+`holdReason: "stopped"`: stopping an answer never starts the next one.
 
 ## 9. Event types
 
@@ -386,7 +442,9 @@ All events have `seq`, `type`, `createdAt`. The fields per type (others are abse
 
 | `type`              | Fields                                                                                                              |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `message_created`   | `message` (the user message)                                                                                        |
+| `message_created`   | `message` (the user message), `run` (its queued run; absent on older servers)                                       |
+| `message_queued`    | `queued` (a waiting message; sent again when its `holdReason` changes)                                              |
+| `queue_removed`     | `messageId` (the waiting message that was removed)                                                                  |
 | `run_started`       | `runId`, `messageId` (the new assistant message), `run`                                                             |
 | `run_resumed`       | `runId`, `messageId`, `run` (after a confirmation decision)                                                         |
 | `text_delta`        | `runId`, `messageId`, `partIndex`, `text`                                                                           |
@@ -402,6 +460,9 @@ How to fold events into the assistant message (the server builds the stored mess
 way, so history looks exactly like the live stream):
 
 ```
+on message_queued:   upsert event.queued by id among the waiting messages (not when messages has the id)
+on queue_removed:    drop the waiting message
+on message_created:  add the message, drop the waiting message with its id, take event.run as active run
 on run_started:      create assistant message {id: messageId, status: in_progress, parts: []}
 on text_delta:       if parts[partIndex] is a text part: append text, else parts[partIndex] = {type: text, text}
 on tool_started:     parts[partIndex] = {type: tool, toolUseId, name, label, status: running}
@@ -484,7 +545,8 @@ touched, without scope, so `run_finished` always covers everything that may have
 | Context window of the model   | full                                                        | run `failed` / `conversation_too_long` |
 | Photo copies                  | count against the upload storage quota (5 GB)               | 409 `upload_quota_exceeded`            |
 | Confirmation card             | 200 detail lines, nothing shortened                         | the model splits the call              |
-| Active runs                   | 1 per conversation                                          | 409 `run_active`                       |
+| Active runs                   | 1 per conversation                                          | 409 `run_active`, or wait (§4.1)       |
+| Waiting messages              | 10 per conversation, counted in the two limits above        | 409 `queue_full`                       |
 | Model calls per run           | `CLAUDE_MAX_ITERATIONS` (default 20)                        | run `completed` / `iteration_limit`    |
 | Writes without confirmation   | 10 per run, then every write asks                           | confirmation card                      |
 | Confirmation lifetime         | 60 minutes                                                  | `action_expired`                       |
@@ -540,5 +602,6 @@ account's chat model: Anthropic for Claude, or OpenRouter, which forwards it to 
 chosen model that does not collect the data (`capability.provider` says which). An account with
 fallback models can use both (`capability.providers`): the next model gets the conversation when the
 one before it cannot answer. Conversations stay until the user deletes them (or the account), and
-are part of the account export (`chatConversations`, `chatMessages` in `bissbilanz.json`). The privacy
+are part of the account export (`chatConversations`, `chatMessages`, `chatQueuedMessages` in
+`bissbilanz.json`). The privacy
 policy says this; link to it from the chat's first-use screen.

@@ -6,6 +6,7 @@ import type {
 	ChatEvent,
 	ChatMessage,
 	ChatMessagePart,
+	ChatQueuedMessage,
 	ChatRun
 } from '$lib/chat/types';
 
@@ -16,6 +17,8 @@ const mocks = vi.hoisted(() => ({
 	renameConversation: vi.fn(),
 	deleteConversation: vi.fn(),
 	sendMessage: vi.fn(),
+	queueMessage: vi.fn(),
+	removeQueuedMessage: vi.fn(),
 	cancelRun: vi.fn(),
 	decideAction: vi.fn(),
 	stream: vi.fn(),
@@ -40,6 +43,8 @@ vi.mock('$lib/chat/api', () => ({
 		renameConversation: mocks.renameConversation,
 		deleteConversation: mocks.deleteConversation,
 		sendMessage: mocks.sendMessage,
+		queueMessage: mocks.queueMessage,
+		removeQueuedMessage: mocks.removeQueuedMessage,
 		cancelRun: mocks.cancelRun,
 		decideAction: mocks.decideAction
 	},
@@ -779,6 +784,219 @@ describe('sending', () => {
 		await vi.advanceTimersByTimeAsync(5000);
 		await vi.advanceTimersByTimeAsync(100);
 		expect(mocks.refreshChatChanges).toHaveBeenCalledOnce();
+	});
+});
+
+describe('the queue', () => {
+	const queuedOf = (id: string, overrides: Partial<ChatQueuedMessage> = {}): ChatQueuedMessage => ({
+		id,
+		conversationId: 'c1',
+		text: id,
+		imageUrls: [],
+		holdReason: null,
+		createdAt: NOW,
+		...overrides
+	});
+	const withQueue = (overrides: Partial<ChatConversationDetail> = {}) =>
+		detailOf({
+			messages: [user('u1', 'Hi'), messageOf('a1', 'assistant', 'in_progress', [text('Hm')])],
+			activeRun: runOf('running'),
+			lastSeq: 5,
+			capability: { available: true, queue: true },
+			...overrides
+		});
+	const openBusy = async (overrides: Partial<ChatConversationDetail> = {}) => {
+		mocks.getConversation.mockResolvedValue(withQueue(overrides));
+		await chatService.open('c1');
+	};
+	const waits = (id: string, seq: number | null = 6) => ({
+		queued: queuedOf(id),
+		message: null,
+		run: null,
+		seq
+	});
+	const queuedIds = () => chatService.queued.map((message) => message.id);
+
+	it('queues a message while the assistant answers', async () => {
+		await openBusy();
+		expect(chatService.canSend).toBe(true);
+		mocks.queueMessage.mockImplementation(async (_id: string, body: { id: string }) =>
+			waits(body.id)
+		);
+		chatService.setDraftText('And a coffee');
+		expect(await chatService.submit(CONTEXT)).toBe(true);
+		const [conversationId, body] = mocks.queueMessage.mock.calls[0];
+		expect(conversationId).toBe('c1');
+		expect(body).toMatchObject({ text: 'And a coffee', context: CONTEXT });
+		expect(mocks.sendMessage).not.toHaveBeenCalled();
+		expect(queuedIds()).toEqual([body.id]);
+		expect(chatService.pending).toEqual([]);
+		expect(chatService.canSend).toBe(true);
+	});
+
+	it('starts a message at once when nothing runs', async () => {
+		await openBusy({ messages: [], activeRun: null, lastSeq: 0 });
+		mocks.queueMessage.mockImplementation(
+			async (_id: string, body: { id: string; text: string }) => ({
+				...accepted(body.id, body.text),
+				queued: null
+			})
+		);
+		chatService.setDraftText('Hi');
+		await chatService.submit(CONTEXT);
+		expect(chatService.queued).toEqual([]);
+		expect(chatService.thread?.messages).toHaveLength(1);
+		expect(chatService.thread?.activeRun?.status).toBe('queued');
+	});
+
+	it('waits for the answer on a server without the queue', async () => {
+		await openBusy({ capability: { available: true } });
+		expect(chatService.canSend).toBe(false);
+		chatService.setDraftText('Hi');
+		expect(await chatService.submit(CONTEXT)).toBe(false);
+		expect(mocks.queueMessage).not.toHaveBeenCalled();
+	});
+
+	it('follows on from one run to the next queued message', async () => {
+		await openBusy({ queuedMessages: [queuedOf('q1')] });
+		live.push(...feed([ev(6, 'run_finished', { run: runOf('completed') })]));
+		await vi.waitFor(() => expect(chatService.thread?.activeRun).toBeNull());
+		expect(live.aborted).toBe(false);
+		const next = runOf('queued', { id: 'run-2', userMessageId: 'q1' });
+		live.push(
+			...feed([ev(7, 'message_created', { message: user('q1', 'q1', 'run-2'), run: next })])
+		);
+		await vi.waitFor(() => expect(chatService.thread?.activeRun?.id).toBe('run-2'));
+		expect(chatService.queued).toEqual([]);
+		live.push(
+			...feed([ev(8, 'run_finished', { run: { ...next, status: 'completed' }, runId: 'run-2' })])
+		);
+		await vi.waitFor(() => expect(live.aborted).toBe(true));
+	});
+
+	it('stops following when every waiting message is held', async () => {
+		await openBusy({ queuedMessages: [queuedOf('q1')] });
+		live.push(
+			...feed([
+				ev(6, 'message_queued', { queued: queuedOf('q1', { holdReason: 'stopped' }) }),
+				ev(7, 'run_finished', { run: runOf('cancelled') })
+			])
+		);
+		await vi.waitFor(() => expect(live.aborted).toBe(true));
+		expect(chatService.queued[0].holdReason).toBe('stopped');
+	});
+
+	it('sends a held message again with its own id and without its photos', async () => {
+		await openBusy({
+			activeRun: null,
+			queuedMessages: [queuedOf('q1', { holdReason: 'stopped', imageUrls: ['/uploads/a.webp'] })]
+		});
+		expect(mocks.stream).not.toHaveBeenCalled();
+		let release!: () => void;
+		mocks.queueMessage.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					release = () => resolve({ ...accepted('q1', 'q1'), queued: null, seq: 6 });
+				})
+		);
+		const resending = chatService.resendQueued('q1');
+		expect(chatService.resending.has('q1')).toBe(true);
+		await chatService.resendQueued('q1');
+		release();
+		await resending;
+		expect(mocks.queueMessage).toHaveBeenCalledExactlyOnceWith('c1', { id: 'q1', text: 'q1' });
+		expect(chatService.resending.has('q1')).toBe(false);
+		expect(chatService.queued).toEqual([]);
+		expect(chatService.thread?.activeRun?.id).toBe('run-1');
+		await vi.waitFor(() => expect(mocks.stream).toHaveBeenCalledOnce());
+	});
+
+	it('keeps a held message and says why when it cannot be sent again', async () => {
+		await openBusy({ queuedMessages: [queuedOf('q1', { holdReason: 'budget_exhausted' })] });
+		mocks.queueMessage.mockRejectedValue(rejection(409, 'queue_full'));
+		await chatService.resendQueued('q1');
+		expect(queuedIds()).toEqual(['q1']);
+		expect(chatService.notice?.kind).toBe('queue_full');
+		expect(chatService.resending.has('q1')).toBe(false);
+	});
+
+	it('removes a queued message, also one the server no longer has', async () => {
+		await openBusy({ queuedMessages: [queuedOf('q1'), queuedOf('q2')] });
+		mocks.removeQueuedMessage.mockResolvedValueOnce(undefined);
+		await chatService.removeQueued('q1');
+		expect(mocks.removeQueuedMessage).toHaveBeenCalledWith('c1', 'q1');
+		expect(queuedIds()).toEqual(['q2']);
+		mocks.removeQueuedMessage.mockRejectedValueOnce(rejection(404, 'queued_message_not_found'));
+		await chatService.removeQueued('q2');
+		expect(queuedIds()).toEqual([]);
+		expect(chatService.notice).toBeNull();
+	});
+
+	it('reloads when the message to remove has already started', async () => {
+		await openBusy({ queuedMessages: [queuedOf('q1')] });
+		mocks.removeQueuedMessage.mockRejectedValue(rejection(409, 'message_started'));
+		mocks.getConversation.mockResolvedValue(
+			withQueue({
+				messages: [user('u1', 'Hi'), user('q1', 'q1', 'run-2')],
+				activeRun: runOf('running', { id: 'run-2' }),
+				lastSeq: 9
+			})
+		);
+		await chatService.removeQueued('q1');
+		await vi.waitFor(() => expect(chatService.thread?.activeRun?.id).toBe('run-2'));
+		expect(chatService.queued).toEqual([]);
+		expect(chatService.notice).toBeNull();
+	});
+
+	it('takes no more than ten waiting messages', async () => {
+		await openBusy({
+			queuedMessages: Array.from({ length: 10 }, (_, index) => queuedOf(`q${index}`))
+		});
+		expect(chatService.canSend).toBe(false);
+		expect(chatService.notice?.kind).toBe('queue_full');
+	});
+
+	it('refreshes what each run changed after the chat was left', async () => {
+		await openBusy({ queuedMessages: [queuedOf('q1')] });
+		const did = (id: string, runId: string, domain: string) =>
+			messageOf(
+				id,
+				'assistant',
+				'completed',
+				[{ type: 'tool', toolUseId: id, status: 'ok', changed: [domain] }],
+				{ runId }
+			);
+		mocks.getConversation.mockResolvedValue(
+			withQueue({
+				messages: [user('u1', 'Hi'), did('a1', 'run-1', 'goals'), user('q1', 'q1', 'run-2')],
+				activeRun: runOf('running', { id: 'run-2' })
+			})
+		);
+		chatService.close();
+		await vi.advanceTimersByTimeAsync(5000);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(mocks.refreshChatChanges).toHaveBeenCalledTimes(1);
+		mocks.getConversation.mockResolvedValue(
+			withQueue({
+				messages: [
+					user('u1', 'Hi'),
+					did('a1', 'run-1', 'goals'),
+					user('q1', 'q1', 'run-2'),
+					did('a2', 'run-2', 'weight')
+				],
+				activeRun: null
+			})
+		);
+		await vi.advanceTimersByTimeAsync(5000);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(
+			mocks.refreshChatChanges.mock.calls.map(([plan]) => [
+				...(plan as Map<string, unknown>).keys()
+			])
+		).toEqual([['goals'], ['weight']]);
+		const reads = mocks.getConversation.mock.calls.length;
+		await vi.advanceTimersByTimeAsync(20_000);
+		expect(mocks.getConversation).toHaveBeenCalledTimes(reads);
 	});
 });
 

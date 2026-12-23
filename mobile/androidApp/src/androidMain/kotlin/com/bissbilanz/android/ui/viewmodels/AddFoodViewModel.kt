@@ -90,6 +90,7 @@ class AddFoodViewModel(
     val isSearching: StateFlow<Boolean> = search.isSearching
     val offResults: StateFlow<List<OpenFoodFactsProduct>> = search.offResults
     val isSearchingOff: StateFlow<Boolean> = search.isSearchingOff
+    val offUnavailable: StateFlow<Boolean> = search.offUnavailable
     val isResolvingOff: StateFlow<Boolean> = search.isResolvingOff
     val swissResults: StateFlow<List<SwissFoodProduct>> = search.swissResults
     val isSearchingSwiss: StateFlow<Boolean> = search.isSearchingSwiss
@@ -269,13 +270,14 @@ class AddFoodViewModel(
         _recipeResults.value = emptyList()
     }
 
-    /** [swiss] is false while the Recipes tab is on, which does not show the Swiss group. */
+    /** [external] is false while the Recipes tab is on, which shows neither the Swiss group nor Open Food Facts. */
     fun updateQuery(
         newQuery: String,
-        swiss: Boolean = true,
+        external: Boolean = true,
     ) = search.update(
         newQuery,
-        swiss = if (swiss) SwissSearch.ALWAYS else SwissSearch.NONE,
+        openFoodFacts = external,
+        swiss = if (external) SwissSearch.ALWAYS else SwissSearch.NONE,
         alsoSearch = { query ->
             _recipeResults.value =
                 try {
@@ -289,8 +291,8 @@ class AddFoodViewModel(
         clear = { _recipeResults.value = emptyList() },
     )
 
-    /** All foods shows the Swiss group: asks for it when the query was typed where it is not shown. */
-    fun showSwissGroup() {
+    /** All foods shows the external groups: asks for them when the query was typed where they are not shown. */
+    fun showExternalGroups() {
         val query = search.query.value
         if (query.trim().length >= 2 && !search.swissConsidered(query)) updateQuery(query)
     }

@@ -6,6 +6,8 @@ import com.bissbilanz.api.generated.model.ChatEvent
 import com.bissbilanz.api.generated.model.ChatMessage
 import com.bissbilanz.api.generated.model.ChatMessageAcceptedResponse
 import com.bissbilanz.api.generated.model.ChatMessagePart
+import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
+import com.bissbilanz.api.generated.model.ChatQueuedMessage
 import com.bissbilanz.api.generated.model.ChatRun
 
 /** How a run ended that never got an answer message (cancelled while queued, refused up front). */
@@ -26,7 +28,12 @@ data class ChatThread(
     val finishedRunIds: Set<String> = emptySet(),
     /** Ends of runs without an answer message, by run id (a user message carries its run's id). */
     val unansweredRuns: Map<String, ChatRunEnd> = emptyMap(),
-)
+    /** Messages waiting on the server for the assistant, oldest first; not in [messages] yet. */
+    val queued: List<ChatQueuedMessage> = emptyList(),
+) {
+    /** The queued messages the server starts by itself; the others wait for the user. */
+    val waiting: List<ChatQueuedMessage> get() = queued.filter { it.holdReason == null }
+}
 
 /**
  * Folds chat events into [ChatThread]s the way the server builds its stored messages
@@ -41,6 +48,7 @@ object ChatFolder {
             messages = detail.messages,
             lastSeq = detail.lastSeq,
             activeRun = detail.activeRun?.takeIf { ChatStatus.isActiveRun(it.status) },
+            queued = detail.queuedMessages.orEmpty(),
             finishedRunIds =
                 detail.messages
                     .filter { it.role != ChatRole.USER && it.status != ChatStatus.IN_PROGRESS }
@@ -78,6 +86,33 @@ object ChatFolder {
             .let { it.copy(seqFloor = maxOf(it.seqFloor, accepted.seq)) }
 
     /**
+     * The 202 of the queue endpoint: the message started, or it waits its turn. When the stream
+     * was faster, it may already know better (the message was held or removed since): it wins.
+     */
+    fun acceptQueued(
+        thread: ChatThread,
+        result: ChatMessageQueuedResponse,
+    ): ChatThread {
+        val message = result.message
+        val run = result.run
+        val seq = result.seq ?: 0
+        if (message != null && run != null) {
+            return accept(withoutQueued(thread, message.id), ChatMessageAcceptedResponse(message, run, seq))
+        }
+        val queued = result.queued ?: return thread
+        if (seq > 0 && seq <= thread.lastSeq) return thread
+        return thread.upsertingQueued(queued).let { it.copy(seqFloor = maxOf(it.seqFloor, seq)) }
+    }
+
+    /** Whether something still happens on its own: a run is active, or a message waits for one. */
+    fun isFollowed(thread: ChatThread): Boolean = thread.activeRun != null || thread.waiting.isNotEmpty()
+
+    fun withoutQueued(
+        thread: ChatThread,
+        id: String,
+    ): ChatThread = if (thread.queued.none { it.id == id }) thread else thread.copy(queued = thread.queued.filter { it.id != id })
+
+    /**
      * The run a poll reported. No active run in a page is not taken as the end of the run: the
      * page may have been read before its `run_finished` was written, so that event decides.
      */
@@ -93,7 +128,11 @@ object ChatFolder {
         if (event.seq <= thread.lastSeq) return thread
         val folded =
             when (event.type) {
-                ChatEventType.MESSAGE_CREATED, ChatEventType.MESSAGE_COMPLETED -> event.message?.let { thread.upserting(it) } ?: thread
+                ChatEventType.MESSAGE_CREATED ->
+                    event.message?.let { withoutQueued(thread, it.id).upserting(it).withActiveRun(event.run) } ?: thread
+                ChatEventType.MESSAGE_QUEUED -> event.queued?.let { thread.upsertingQueued(it) } ?: thread
+                ChatEventType.QUEUE_REMOVED -> event.messageId?.let { withoutQueued(thread, it) } ?: thread
+                ChatEventType.MESSAGE_COMPLETED -> event.message?.let { thread.upserting(it) } ?: thread
                 ChatEventType.RUN_STARTED, ChatEventType.RUN_RESUMED -> thread.withAssistantMessage(event).withActiveRun(event.run)
                 ChatEventType.TEXT_DELTA ->
                     thread.editPart(event) { part ->
@@ -174,6 +213,14 @@ object ChatFolder {
         val index = messages.indexOfFirst { it.id == message.id }
         val updated = if (index == -1) messages + message else messages.toMutableList().apply { set(index, message) }
         return copy(messages = updated)
+    }
+
+    /** A message that started meanwhile is in the messages: a late response does not queue it again. */
+    private fun ChatThread.upsertingQueued(message: ChatQueuedMessage): ChatThread {
+        if (messages.any { it.id == message.id }) return this
+        val index = queued.indexOfFirst { it.id == message.id }
+        val updated = if (index == -1) queued + message else queued.toMutableList().apply { set(index, message) }
+        return copy(queued = updated)
     }
 
     private fun ChatThread.withActiveRun(run: ChatRun?): ChatThread =

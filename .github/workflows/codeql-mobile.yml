@@ -1,10 +1,8 @@
 name: CodeQL (Mobile)
 
-# Kotlin only. The Swift analysis lives in codeql-swift.yml with its own path
-# filter: it traces the Swift compiler on a macOS runner for ~40-60 min, and
-# GitHub caps personal accounts at 5 concurrent macOS jobs. Firing it for every
-# mobile/** change (a Gradle bump, an Android-only fix) starved the queue for
-# every other iOS job. Both jobs still run on every push to main and weekly.
+# Kotlin only. The Swift analysis lives in codeql-swift.yml and runs once a week:
+# it traces the Swift compiler on a macOS runner for 1-2.5 h, and GitHub caps
+# personal accounts at 5 concurrent macOS jobs.
 #
 # `shared/` stays in scope here: androidApp:assembleDebug compiles the shared
 # module's commonMain + androidMain, which is where the shared Kotlin is
@@ -76,7 +74,7 @@ jobs:
             gradle-android-${{ runner.os }}-
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: java-kotlin
           build-mode: manual
@@ -91,6 +89,6 @@ jobs:
           androidApp:assembleDebug
 
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: '/language:java-kotlin'

@@ -99,6 +99,23 @@ extension BissbilanzAPI {
         )
     }
 
+    /// `sendChatMessage` for a server that queues (`ChatCapability.queue`):
+    /// while the assistant works, the message waits on the server instead of
+    /// being refused.
+    func queueChatMessage(conversationId: String, _ message: ChatMessageCreate) async throws
+        -> ChatMessageQueuedResponse
+    {
+        try await chatRequest(
+            jsonRequest("POST", "/api/chat/conversations/\(conversationId)/queue", body: message)
+        )
+    }
+
+    func removeQueuedChatMessage(conversationId: String, messageId: String) async throws {
+        var request = URLRequest(url: try chatURL("/api/chat/conversations/\(conversationId)/queue/\(messageId)"))
+        request.httpMethod = "DELETE"
+        let _: EmptyResponse = try await chatRequest(request)
+    }
+
     /// One page of events after `after`, the JSON fallback to the stream.
     func chatEvents(conversationId: String, after: Int, limit: Int = 500) async throws -> ChatEventsResponse {
         var request = URLRequest(url: try chatURL(

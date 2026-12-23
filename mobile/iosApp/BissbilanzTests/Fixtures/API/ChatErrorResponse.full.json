@@ -21,6 +21,7 @@
 		"blockedReason": "sample-blockedReason",
 		"provider": "sample-provider",
 		"providers": ["sample-providers"],
+		"queue": true,
 		"remainingBudgetUsd": 12.5
 	},
 	"code": "sample-code",

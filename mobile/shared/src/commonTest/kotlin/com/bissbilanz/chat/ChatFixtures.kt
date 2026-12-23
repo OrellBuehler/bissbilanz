@@ -9,6 +9,7 @@ import com.bissbilanz.api.generated.model.ChatConversationDetailResponse
 import com.bissbilanz.api.generated.model.ChatEvent
 import com.bissbilanz.api.generated.model.ChatMessage
 import com.bissbilanz.api.generated.model.ChatMessagePart
+import com.bissbilanz.api.generated.model.ChatQueuedMessage
 import com.bissbilanz.api.generated.model.ChatRun
 
 object ChatFixtures {
@@ -86,6 +87,19 @@ object ChatFixtures {
         createdAt = AT,
     )
 
+    fun queued(
+        id: String = "m-queued",
+        text: String = "And a coffee",
+        holdReason: String? = null,
+    ) = ChatQueuedMessage(
+        id = id,
+        conversationId = CONVERSATION,
+        text = text,
+        imageUrls = emptyList(),
+        holdReason = holdReason,
+        createdAt = AT,
+    )
+
     fun event(
         seq: Int,
         type: String,
@@ -103,12 +117,14 @@ object ChatFixtures {
         label: String? = null,
         toolUseId: String? = null,
         code: String? = null,
+        queued: ChatQueuedMessage? = null,
+        messageId: String? = if (type == ChatEventType.MESSAGE_CREATED) null else ASSISTANT_MESSAGE,
     ) = ChatEvent(
         seq = seq,
         type = type,
         createdAt = AT,
         runId = RUN,
-        messageId = if (type == ChatEventType.MESSAGE_CREATED) null else ASSISTANT_MESSAGE,
+        messageId = messageId,
         partIndex = partIndex,
         text = text,
         toolUseId = toolUseId,
@@ -121,6 +137,7 @@ object ChatFixtures {
         actionId = actionId,
         action = action,
         message = message,
+        queued = queued,
         run = run,
         capability = capability,
         code = code,
@@ -131,6 +148,7 @@ object ChatFixtures {
         lastSeq: Int,
         activeRun: ChatRun? = null,
         capability: ChatCapability = ChatCapability(available = true),
+        queued: List<ChatQueuedMessage>? = null,
     ) = ChatConversationDetailResponse(
         conversation =
             ChatConversation(
@@ -146,5 +164,6 @@ object ChatFixtures {
         activeRun = activeRun,
         lastSeq = lastSeq,
         capability = capability,
+        queuedMessages = queued,
     )
 }

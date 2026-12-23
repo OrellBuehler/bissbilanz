@@ -8,9 +8,9 @@ import {
 	offeredSwiss,
 	pickKey,
 	startExternalSearch,
-	type ExternalHits,
-	type OffProduct
+	type ExternalHits
 } from '$lib/components/recipes/ingredient-sources';
+import { OFF_SEARCH_PAUSE_MS, type OffProduct } from '$lib/services/off-search';
 import { foodService, type SwissFoodProduct } from '$lib/services/food-service.svelte';
 
 vi.mock('@sentry/sveltekit', () => ({ captureException: vi.fn() }));
@@ -106,21 +106,40 @@ describe('startExternalSearch', () => {
 
 	test('shows both sources loading at once and asks nothing before the debounce', () => {
 		const { updates } = run();
-		expect(updates).toEqual([{ swiss: [], off: [], swissLoading: true, offLoading: true }]);
+		expect(updates).toEqual([
+			{ swiss: [], off: [], swissLoading: true, offLoading: true, offUnavailable: false }
+		]);
 
 		vi.advanceTimersByTime(EXTERNAL_DEBOUNCE_MS - 1);
 		expect(searchSwiss).not.toHaveBeenCalled();
 		expect(searchOff).not.toHaveBeenCalled();
 	});
 
-	test('asks both sources with the term and language once the debounce is over', async () => {
+	test('asks the Swiss source after the debounce and Open Food Facts once typing has rested', async () => {
 		searchSwiss.mockResolvedValue(swissAnswer([]));
 		searchOff.mockResolvedValue(offAnswer([]));
-		run('milch');
+		const { last } = run('milch');
 
 		await vi.advanceTimersByTimeAsync(EXTERNAL_DEBOUNCE_MS);
 		expect(searchSwiss).toHaveBeenCalledExactlyOnceWith('milch', 'de');
+
+		await vi.advanceTimersByTimeAsync(OFF_SEARCH_PAUSE_MS - EXTERNAL_DEBOUNCE_MS - 1);
+		expect(searchOff).not.toHaveBeenCalled();
+		expect(last().offLoading).toBe(true);
+
+		await vi.advanceTimersByTimeAsync(1);
 		expect(searchOff).toHaveBeenCalledExactlyOnceWith('milch');
+		expect(last().offLoading).toBe(false);
+	});
+
+	test('never asks Open Food Facts for two characters', async () => {
+		searchSwiss.mockResolvedValue(swissAnswer([]));
+		const { updates } = run('mi');
+		expect(updates[0].offLoading).toBe(false);
+
+		await vi.advanceTimersByTimeAsync(OFF_SEARCH_PAUSE_MS);
+		expect(searchSwiss).toHaveBeenCalledOnce();
+		expect(searchOff).not.toHaveBeenCalled();
 	});
 
 	test('lets the Swiss answer arrive before Open Food Facts answers', async () => {
@@ -129,12 +148,13 @@ describe('startExternalSearch', () => {
 		searchOff.mockReturnValue(new Promise((resolve) => (answerOff = resolve)));
 		const { last } = run();
 
-		await vi.advanceTimersByTimeAsync(EXTERNAL_DEBOUNCE_MS);
+		await vi.advanceTimersByTimeAsync(OFF_SEARCH_PAUSE_MS);
 		expect(last()).toEqual({
 			swiss: [swiss('1', 'Vollmilch')],
 			off: [],
 			swissLoading: false,
-			offLoading: true
+			offLoading: true,
+			offUnavailable: false
 		});
 
 		answerOff(offAnswer([off('7610')]));
@@ -143,17 +163,24 @@ describe('startExternalSearch', () => {
 			swiss: [swiss('1', 'Vollmilch')],
 			off: [off('7610')],
 			swissLoading: false,
-			offLoading: false
+			offLoading: false,
+			offUnavailable: false
 		});
 	});
 
-	test('answers a source that has nothing to say (unavailable, rate limited) with no hits, quietly', async () => {
+	test('says that Open Food Facts gave no answer, without a report', async () => {
 		searchSwiss.mockResolvedValue(noAnswer);
 		searchOff.mockResolvedValue({ data: undefined } as Awaited<ReturnType<typeof searchOff>>);
 		const { last } = run();
 
-		await vi.advanceTimersByTimeAsync(EXTERNAL_DEBOUNCE_MS);
-		expect(last()).toEqual({ swiss: [], off: [], swissLoading: false, offLoading: false });
+		await vi.advanceTimersByTimeAsync(OFF_SEARCH_PAUSE_MS);
+		expect(last()).toEqual({
+			swiss: [],
+			off: [],
+			swissLoading: false,
+			offLoading: false,
+			offUnavailable: true
+		});
 		expect(captureException).not.toHaveBeenCalled();
 	});
 
@@ -163,12 +190,13 @@ describe('startExternalSearch', () => {
 		searchOff.mockResolvedValue(offAnswer([off('7610')]));
 		const { last } = run();
 
-		await vi.advanceTimersByTimeAsync(EXTERNAL_DEBOUNCE_MS);
+		await vi.advanceTimersByTimeAsync(OFF_SEARCH_PAUSE_MS);
 		expect(last()).toEqual({
 			swiss: [],
 			off: [off('7610')],
 			swissLoading: false,
-			offLoading: false
+			offLoading: false,
+			offUnavailable: false
 		});
 		expect(captureException).toHaveBeenCalledExactlyOnceWith(failure, {
 			extra: { context: 'ingredient-sources.swissSearch' }
@@ -180,7 +208,7 @@ describe('startExternalSearch', () => {
 		searchSwiss.mockResolvedValue(swissAnswer([]));
 		searchOff.mockRejectedValue(failure);
 		run();
-		await vi.advanceTimersByTimeAsync(EXTERNAL_DEBOUNCE_MS);
+		await vi.advanceTimersByTimeAsync(OFF_SEARCH_PAUSE_MS);
 		expect(captureException).toHaveBeenCalledExactlyOnceWith(failure, {
 			extra: { context: 'ingredient-sources.offSearch' }
 		});
@@ -188,7 +216,7 @@ describe('startExternalSearch', () => {
 		captureException.mockClear();
 		setOnline(false);
 		const { last } = run();
-		await vi.advanceTimersByTimeAsync(EXTERNAL_DEBOUNCE_MS);
+		await vi.advanceTimersByTimeAsync(OFF_SEARCH_PAUSE_MS);
 		expect(last().offLoading).toBe(false);
 		expect(captureException).not.toHaveBeenCalled();
 	});
@@ -197,7 +225,7 @@ describe('startExternalSearch', () => {
 		const { updates, cancel } = run();
 		cancel();
 
-		await vi.advanceTimersByTimeAsync(EXTERNAL_DEBOUNCE_MS * 2);
+		await vi.advanceTimersByTimeAsync(OFF_SEARCH_PAUSE_MS * 2);
 		expect(searchSwiss).not.toHaveBeenCalled();
 		expect(searchOff).not.toHaveBeenCalled();
 		expect(updates).toHaveLength(1);

@@ -3,6 +3,7 @@ import { ChatApiError } from '$lib/chat/errors';
 import {
 	noticeForCapability,
 	noticeForFailure,
+	noticeForHold,
 	noticeForMessage,
 	notice,
 	offersNewChat,
@@ -124,6 +125,24 @@ describe('noticeForFailure', () => {
 		expect(noticeForFailure(new TypeError('Failed to fetch')).kind).toBe('offline');
 		expect(noticeForFailure(new Error('boom')).kind).toBe('failed');
 		expect(noticeForFailure('text').kind).toBe('failed');
+	});
+});
+
+describe('noticeForHold', () => {
+	it.each([
+		[null, undefined],
+		['stopped', 'held_stopped'],
+		['chat_unavailable', 'unavailable'],
+		['budget_exhausted', 'budget_exhausted'],
+		['conversation_too_long', 'conversation_too_long'],
+		['something_new', 'held']
+	])('says why a queued message waits: %s', (reason, kind) => {
+		expect(noticeForHold(reason)?.kind).toBe(kind);
+	});
+
+	it('reads a full queue from the error code', () => {
+		const error = new ChatApiError(409, { error: 'x', code: 'queue_full' }, null);
+		expect(noticeForFailure(error).kind).toBe('queue_full');
 	});
 });
 

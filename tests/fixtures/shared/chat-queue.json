@@ -1,0 +1,2168 @@
+{
+	"implementations": {
+		"chatQueue": ["web", "kotlin", "swift"]
+	},
+	"cases": [
+		{
+			"fn": "chatQueue",
+			"name": "older_server_sends_no_queue",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					}
+				},
+				"steps": []
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [],
+				"activeRun": "d1000000-0000-4000-8000-000000000001",
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "reads_the_waiting_messages_of_the_conversation",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": [
+						{
+							"id": "b1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"text": "Second",
+							"imageUrls": [],
+							"holdReason": null,
+							"createdAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "b1000000-0000-4000-8000-000000000002",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"text": "Third",
+							"imageUrls": [],
+							"holdReason": null,
+							"createdAt": "2026-12-23T10:00:00.000Z"
+						}
+					]
+				},
+				"steps": []
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000001",
+						"holdReason": null
+					},
+					{
+						"id": "b1000000-0000-4000-8000-000000000002",
+						"holdReason": null
+					}
+				],
+				"activeRun": "d1000000-0000-4000-8000-000000000001",
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "held_messages_alone_are_not_followed",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": null,
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": [
+						{
+							"id": "b1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"text": "Second",
+							"imageUrls": [],
+							"holdReason": "stopped",
+							"createdAt": "2026-12-23T10:00:00.000Z"
+						}
+					]
+				},
+				"steps": []
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000001",
+						"holdReason": "stopped"
+					}
+				],
+				"activeRun": null,
+				"follows": false
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "messages_wait_behind_the_active_run",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": []
+				},
+				"steps": [
+					{
+						"event": {
+							"seq": 5,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 6,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000002",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Third",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000001",
+						"holdReason": null
+					},
+					{
+						"id": "b1000000-0000-4000-8000-000000000002",
+						"holdReason": null
+					}
+				],
+				"activeRun": "d1000000-0000-4000-8000-000000000001",
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "follows_on_between_two_runs",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": []
+				},
+				"steps": [
+					{
+						"event": {
+							"seq": 5,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 6,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000002",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Third",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 7,
+							"type": "run_finished",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"messageId": "a2000000-0000-4000-8000-000000000001",
+							"status": "completed",
+							"reason": null,
+							"changed": [],
+							"changes": [],
+							"run": {
+								"id": "d1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"userMessageId": "a1000000-0000-4000-8000-000000000001",
+								"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+								"status": "completed",
+								"reason": null,
+								"changed": [],
+								"changes": [],
+								"createdAt": "2026-12-23T10:00:00.000Z",
+								"startedAt": "2026-12-23T10:00:00.000Z",
+								"finishedAt": "2026-12-23T10:00:00.000Z"
+							},
+							"capability": {
+								"available": true,
+								"remainingBudgetUsd": 5,
+								"queue": true,
+								"provider": "anthropic"
+							}
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000001",
+						"holdReason": null
+					},
+					{
+						"id": "b1000000-0000-4000-8000-000000000002",
+						"holdReason": null
+					}
+				],
+				"activeRun": null,
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "a_waiting_message_starts_with_its_run",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": []
+				},
+				"steps": [
+					{
+						"event": {
+							"seq": 5,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 6,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000002",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Third",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 7,
+							"type": "run_finished",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"messageId": "a2000000-0000-4000-8000-000000000001",
+							"status": "completed",
+							"reason": null,
+							"changed": [],
+							"changes": [],
+							"run": {
+								"id": "d1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"userMessageId": "a1000000-0000-4000-8000-000000000001",
+								"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+								"status": "completed",
+								"reason": null,
+								"changed": [],
+								"changes": [],
+								"createdAt": "2026-12-23T10:00:00.000Z",
+								"startedAt": "2026-12-23T10:00:00.000Z",
+								"finishedAt": "2026-12-23T10:00:00.000Z"
+							},
+							"capability": {
+								"available": true,
+								"remainingBudgetUsd": 5,
+								"queue": true,
+								"provider": "anthropic"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 8,
+							"type": "message_created",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"message": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"role": "user",
+								"status": "completed",
+								"reason": null,
+								"runId": "d1000000-0000-4000-8000-000000000002",
+								"parts": [
+									{
+										"type": "text",
+										"text": "Second"
+									}
+								],
+								"createdAt": "2026-12-23T10:00:00.000Z",
+								"updatedAt": "2026-12-23T10:00:00.000Z"
+							},
+							"run": {
+								"id": "d1000000-0000-4000-8000-000000000002",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"userMessageId": "b1000000-0000-4000-8000-000000000001",
+								"assistantMessageId": null,
+								"status": "queued",
+								"reason": null,
+								"changed": [],
+								"changes": [],
+								"createdAt": "2026-12-23T10:00:00.000Z",
+								"startedAt": null,
+								"finishedAt": null
+							}
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001",
+					"b1000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000002",
+						"holdReason": null
+					}
+				],
+				"activeRun": "d1000000-0000-4000-8000-000000000002",
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "stopping_holds_every_waiting_message",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": []
+				},
+				"steps": [
+					{
+						"event": {
+							"seq": 5,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 6,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000002",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Third",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 7,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": "stopped",
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 8,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000002",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Third",
+								"imageUrls": [],
+								"holdReason": "stopped",
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 9,
+							"type": "run_finished",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"messageId": "a2000000-0000-4000-8000-000000000001",
+							"status": "cancelled",
+							"reason": "user_cancelled",
+							"changed": [],
+							"changes": [],
+							"run": {
+								"id": "d1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"userMessageId": "a1000000-0000-4000-8000-000000000001",
+								"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+								"status": "cancelled",
+								"reason": "user_cancelled",
+								"changed": [],
+								"changes": [],
+								"createdAt": "2026-12-23T10:00:00.000Z",
+								"startedAt": "2026-12-23T10:00:00.000Z",
+								"finishedAt": "2026-12-23T10:00:00.000Z"
+							},
+							"capability": {
+								"available": true,
+								"remainingBudgetUsd": 5,
+								"queue": true,
+								"provider": "anthropic"
+							}
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000001",
+						"holdReason": "stopped"
+					},
+					{
+						"id": "b1000000-0000-4000-8000-000000000002",
+						"holdReason": "stopped"
+					}
+				],
+				"activeRun": null,
+				"follows": false
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "an_unknown_hold_reason_waits_for_the_user",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": null,
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": [
+						{
+							"id": "b1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"text": "Second",
+							"imageUrls": [],
+							"holdReason": null,
+							"createdAt": "2026-12-23T10:00:00.000Z"
+						}
+					]
+				},
+				"steps": [
+					{
+						"event": {
+							"seq": 5,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": "something_new",
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000001",
+						"holdReason": "something_new"
+					}
+				],
+				"activeRun": null,
+				"follows": false
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "a_held_message_sent_again_goes_on",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": null,
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": [
+						{
+							"id": "b1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"text": "Second",
+							"imageUrls": [],
+							"holdReason": "stopped",
+							"createdAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "b1000000-0000-4000-8000-000000000002",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"text": "Third",
+							"imageUrls": [],
+							"holdReason": "stopped",
+							"createdAt": "2026-12-23T10:00:00.000Z"
+						}
+					]
+				},
+				"steps": [
+					{
+						"event": {
+							"seq": 5,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000002",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Third",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000001",
+						"holdReason": "stopped"
+					},
+					{
+						"id": "b1000000-0000-4000-8000-000000000002",
+						"holdReason": null
+					}
+				],
+				"activeRun": null,
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "a_removed_message_is_gone",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": [
+						{
+							"id": "b1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"text": "Second",
+							"imageUrls": [],
+							"holdReason": null,
+							"createdAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "b1000000-0000-4000-8000-000000000002",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"text": "Third",
+							"imageUrls": [],
+							"holdReason": null,
+							"createdAt": "2026-12-23T10:00:00.000Z"
+						}
+					]
+				},
+				"steps": [
+					{
+						"event": {
+							"seq": 5,
+							"type": "queue_removed",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"messageId": "b1000000-0000-4000-8000-000000000001"
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000002",
+						"holdReason": null
+					}
+				],
+				"activeRun": "d1000000-0000-4000-8000-000000000001",
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "replayed_events_change_nothing",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": [
+						{
+							"id": "b1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"text": "Second",
+							"imageUrls": [],
+							"holdReason": null,
+							"createdAt": "2026-12-23T10:00:00.000Z"
+						}
+					]
+				},
+				"steps": [
+					{
+						"event": {
+							"seq": 3,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000002",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Third",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 4,
+							"type": "queue_removed",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"messageId": "b1000000-0000-4000-8000-000000000001"
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000001",
+						"holdReason": null
+					}
+				],
+				"activeRun": "d1000000-0000-4000-8000-000000000001",
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "the_answer_to_a_send_queues_the_message",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": []
+				},
+				"steps": [
+					{
+						"response": {
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							},
+							"message": null,
+							"run": null,
+							"seq": 5
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000001",
+						"holdReason": null
+					}
+				],
+				"activeRun": "d1000000-0000-4000-8000-000000000001",
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "the_answer_to_a_send_and_its_event_queue_it_once",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": []
+				},
+				"steps": [
+					{
+						"response": {
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							},
+							"message": null,
+							"run": null,
+							"seq": 5
+						}
+					},
+					{
+						"event": {
+							"seq": 5,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000001",
+						"holdReason": null
+					}
+				],
+				"activeRun": "d1000000-0000-4000-8000-000000000001",
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "the_answer_to_a_send_starts_the_message",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": null,
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": []
+				},
+				"steps": [
+					{
+						"response": {
+							"queued": null,
+							"message": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"role": "user",
+								"status": "completed",
+								"reason": null,
+								"runId": "d1000000-0000-4000-8000-000000000002",
+								"parts": [
+									{
+										"type": "text",
+										"text": "Second"
+									}
+								],
+								"createdAt": "2026-12-23T10:00:00.000Z",
+								"updatedAt": "2026-12-23T10:00:00.000Z"
+							},
+							"run": {
+								"id": "d1000000-0000-4000-8000-000000000002",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"userMessageId": "b1000000-0000-4000-8000-000000000001",
+								"assistantMessageId": null,
+								"status": "queued",
+								"reason": null,
+								"changed": [],
+								"changes": [],
+								"createdAt": "2026-12-23T10:00:00.000Z",
+								"startedAt": null,
+								"finishedAt": null
+							},
+							"seq": 5
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001",
+					"b1000000-0000-4000-8000-000000000001"
+				],
+				"queued": [],
+				"activeRun": "d1000000-0000-4000-8000-000000000002",
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "a_late_answer_does_not_lift_a_hold",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": []
+				},
+				"steps": [
+					{
+						"event": {
+							"seq": 5,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 6,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": "stopped",
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 7,
+							"type": "run_finished",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"messageId": "a2000000-0000-4000-8000-000000000001",
+							"status": "cancelled",
+							"reason": "user_cancelled",
+							"changed": [],
+							"changes": [],
+							"run": {
+								"id": "d1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"userMessageId": "a1000000-0000-4000-8000-000000000001",
+								"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+								"status": "cancelled",
+								"reason": "user_cancelled",
+								"changed": [],
+								"changes": [],
+								"createdAt": "2026-12-23T10:00:00.000Z",
+								"startedAt": "2026-12-23T10:00:00.000Z",
+								"finishedAt": "2026-12-23T10:00:00.000Z"
+							},
+							"capability": {
+								"available": true,
+								"remainingBudgetUsd": 5,
+								"queue": true,
+								"provider": "anthropic"
+							}
+						}
+					},
+					{
+						"response": {
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							},
+							"message": null,
+							"run": null,
+							"seq": 5
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [
+					{
+						"id": "b1000000-0000-4000-8000-000000000001",
+						"holdReason": "stopped"
+					}
+				],
+				"activeRun": null,
+				"follows": false
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "a_late_answer_does_not_bring_back_a_removed_message",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": []
+				},
+				"steps": [
+					{
+						"event": {
+							"seq": 5,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 6,
+							"type": "queue_removed",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"messageId": "b1000000-0000-4000-8000-000000000001"
+						}
+					},
+					{
+						"response": {
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							},
+							"message": null,
+							"run": null,
+							"seq": 5
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001"
+				],
+				"queued": [],
+				"activeRun": "d1000000-0000-4000-8000-000000000001",
+				"follows": true
+			}
+		},
+		{
+			"fn": "chatQueue",
+			"name": "a_late_answer_does_not_queue_a_started_message_again",
+			"input": {
+				"detail": {
+					"conversation": {
+						"id": "c1000000-0000-4000-8000-000000000001",
+						"title": "Breakfast",
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"updatedAt": "2026-12-23T10:00:00.000Z",
+						"lastMessageAt": "2026-12-23T10:00:00.000Z",
+						"lastSeq": 4
+					},
+					"messages": [
+						{
+							"id": "a1000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "user",
+							"status": "completed",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "First"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						},
+						{
+							"id": "a2000000-0000-4000-8000-000000000001",
+							"conversationId": "c1000000-0000-4000-8000-000000000001",
+							"role": "assistant",
+							"status": "in_progress",
+							"reason": null,
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"parts": [
+								{
+									"type": "text",
+									"text": "Half"
+								}
+							],
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"updatedAt": "2026-12-23T10:00:00.000Z"
+						}
+					],
+					"pendingActions": [],
+					"activeRun": {
+						"id": "d1000000-0000-4000-8000-000000000001",
+						"conversationId": "c1000000-0000-4000-8000-000000000001",
+						"userMessageId": "a1000000-0000-4000-8000-000000000001",
+						"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+						"status": "running",
+						"reason": null,
+						"changed": [],
+						"changes": [],
+						"createdAt": "2026-12-23T10:00:00.000Z",
+						"startedAt": "2026-12-23T10:00:00.000Z",
+						"finishedAt": null
+					},
+					"lastSeq": 4,
+					"capability": {
+						"available": true,
+						"remainingBudgetUsd": 5,
+						"queue": true,
+						"provider": "anthropic"
+					},
+					"queuedMessages": []
+				},
+				"steps": [
+					{
+						"event": {
+							"seq": 5,
+							"type": "message_queued",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 6,
+							"type": "run_finished",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"runId": "d1000000-0000-4000-8000-000000000001",
+							"messageId": "a2000000-0000-4000-8000-000000000001",
+							"status": "completed",
+							"reason": null,
+							"changed": [],
+							"changes": [],
+							"run": {
+								"id": "d1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"userMessageId": "a1000000-0000-4000-8000-000000000001",
+								"assistantMessageId": "a2000000-0000-4000-8000-000000000001",
+								"status": "completed",
+								"reason": null,
+								"changed": [],
+								"changes": [],
+								"createdAt": "2026-12-23T10:00:00.000Z",
+								"startedAt": "2026-12-23T10:00:00.000Z",
+								"finishedAt": "2026-12-23T10:00:00.000Z"
+							},
+							"capability": {
+								"available": true,
+								"remainingBudgetUsd": 5,
+								"queue": true,
+								"provider": "anthropic"
+							}
+						}
+					},
+					{
+						"event": {
+							"seq": 7,
+							"type": "message_created",
+							"createdAt": "2026-12-23T10:00:00.000Z",
+							"message": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"role": "user",
+								"status": "completed",
+								"reason": null,
+								"runId": "d1000000-0000-4000-8000-000000000002",
+								"parts": [
+									{
+										"type": "text",
+										"text": "Second"
+									}
+								],
+								"createdAt": "2026-12-23T10:00:00.000Z",
+								"updatedAt": "2026-12-23T10:00:00.000Z"
+							},
+							"run": {
+								"id": "d1000000-0000-4000-8000-000000000002",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"userMessageId": "b1000000-0000-4000-8000-000000000001",
+								"assistantMessageId": null,
+								"status": "queued",
+								"reason": null,
+								"changed": [],
+								"changes": [],
+								"createdAt": "2026-12-23T10:00:00.000Z",
+								"startedAt": null,
+								"finishedAt": null
+							}
+						}
+					},
+					{
+						"response": {
+							"queued": {
+								"id": "b1000000-0000-4000-8000-000000000001",
+								"conversationId": "c1000000-0000-4000-8000-000000000001",
+								"text": "Second",
+								"imageUrls": [],
+								"holdReason": null,
+								"createdAt": "2026-12-23T10:00:00.000Z"
+							},
+							"message": null,
+							"run": null,
+							"seq": null
+						}
+					}
+				]
+			},
+			"expected": {
+				"messages": [
+					"a1000000-0000-4000-8000-000000000001",
+					"a2000000-0000-4000-8000-000000000001",
+					"b1000000-0000-4000-8000-000000000001"
+				],
+				"queued": [],
+				"activeRun": "d1000000-0000-4000-8000-000000000002",
+				"follows": true
+			}
+		}
+	]
+}

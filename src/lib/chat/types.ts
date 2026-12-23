@@ -16,6 +16,8 @@ export type ChatConversationListItem = Schemas['ChatConversationListItem'];
 export type ChatConversationDetail = Schemas['ChatConversationDetailResponse'];
 export type ChatEventsPage = Schemas['ChatEventsResponse'];
 export type ChatMessageAccepted = Schemas['ChatMessageAcceptedResponse'];
+export type ChatQueuedMessage = Schemas['ChatQueuedMessage'];
+export type ChatMessageQueued = Schemas['ChatMessageQueuedResponse'];
 export type ChatErrorBody = Schemas['ChatErrorResponse'];
 export type ChatMessageContext = Schemas['ChatMessageContext'];
 
@@ -31,7 +33,9 @@ export const ChatEventType = {
 	actionResolved: 'action_resolved',
 	messageCompleted: 'message_completed',
 	runFinished: 'run_finished',
-	error: 'error'
+	error: 'error',
+	messageQueued: 'message_queued',
+	queueRemoved: 'queue_removed'
 } as const;
 
 export const ChatPartType = {
@@ -68,6 +72,7 @@ export const ChatLimits = {
 	maxPhotosPerMessage: 5,
 	maxPhotosPerConversation: 20,
 	maxUserMessagesPerConversation: 40,
+	maxQueuedMessages: 10,
 	maxTitleLength: 120
 } as const;
 

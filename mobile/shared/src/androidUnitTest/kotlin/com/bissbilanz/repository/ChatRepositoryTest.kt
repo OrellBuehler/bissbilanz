@@ -1,5 +1,6 @@
 package com.bissbilanz.repository
 
+import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.ChatApi
 import com.bissbilanz.api.ChatEventPage
 import com.bissbilanz.api.ChatStreamItem
@@ -7,13 +8,21 @@ import com.bissbilanz.api.generated.model.ChatCapability
 import com.bissbilanz.api.generated.model.ChatConversationListItem
 import com.bissbilanz.api.generated.model.ChatConversationsResponse
 import com.bissbilanz.api.generated.model.ChatEvent
+import com.bissbilanz.api.generated.model.ChatMessage
+import com.bissbilanz.api.generated.model.ChatMessageAcceptedResponse
+import com.bissbilanz.api.generated.model.ChatMessageCreate
+import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
+import com.bissbilanz.api.generated.model.ChatRun
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class ChatRepositoryTest {
@@ -70,5 +79,67 @@ class ChatRepositoryTest {
             repository.pollRun("c1", 2)
 
             verify { prefsRepo.updateChatCapability(capability, 0) }
+        }
+
+    private val hello = ChatMessageCreate(id = "m1", text = "Hi")
+
+    private fun serverQueues(queue: Boolean?) {
+        every { prefsRepo.chatCapability } returns MutableStateFlow(ChatCapability(available = true, queue = queue))
+    }
+
+    @Test
+    fun aServerWithTheQueueGetsEveryMessageThere() =
+        runTest {
+            serverQueues(true)
+            val answer = ChatMessageQueuedResponse(queued = null, message = null, run = null, seq = null)
+            coEvery { api.queueChatMessage("c1", hello) } returns answer
+
+            assertEquals(answer, repository.send("c1", hello))
+
+            coVerify(exactly = 0) { api.sendChatMessage(any(), any()) }
+        }
+
+    @Test
+    fun anOlderServerKeepsItsMessagesRoute() =
+        runTest {
+            serverQueues(null)
+            val message = mockk<ChatMessage>()
+            val run = mockk<ChatRun>()
+            coEvery { api.sendChatMessage("c1", hello) } returns ChatMessageAcceptedResponse(message, run, 4)
+
+            assertEquals(ChatMessageQueuedResponse(queued = null, message = message, run = run, seq = 4), repository.send("c1", hello))
+
+            coVerify(exactly = 0) { api.queueChatMessage(any(), any()) }
+        }
+
+    @Test
+    fun aRefusedQueueAppliesTheCapabilityItCarries() =
+        runTest {
+            val body = """{"error":"Off","code":"chat_unavailable","capability":{"available":false}}"""
+            coEvery { api.queueChatMessage("c1", hello) } throws ApiException("off", 403, responseBody = body)
+
+            assertFailsWith<ApiException> { repository.queue("c1", hello) }
+
+            verify { prefsRepo.updateChatCapability(ChatCapability(available = false), 0) }
+        }
+
+    @Test
+    fun removingAMessageThatNoLongerWaitsCountsAsDone() =
+        runTest {
+            val body = """{"error":"Not found","code":"queued_message_not_found"}"""
+            coEvery { api.removeQueuedChatMessage("c1", "m1") } throws ApiException("gone", 404, responseBody = body)
+
+            repository.removeQueued("c1", "m1")
+
+            coVerify { api.removeQueuedChatMessage("c1", "m1") }
+        }
+
+    @Test
+    fun otherRefusalsToRemoveAreReported() =
+        runTest {
+            val body = """{"error":"Started","code":"message_started"}"""
+            coEvery { api.removeQueuedChatMessage("c1", "m1") } throws ApiException("started", 409, responseBody = body)
+
+            assertFailsWith<ApiException> { repository.removeQueued("c1", "m1") }
         }
 }

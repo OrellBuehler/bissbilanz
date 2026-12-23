@@ -118,7 +118,7 @@ describe('gates with an OpenRouter model', () => {
 		expect(capabilities).toEqual({
 			available: true,
 			remainingBudgetUsd: 0.5,
-			chat: { available: true, remainingBudgetUsd: 0.5, provider: 'openrouter' }
+			chat: { available: true, remainingBudgetUsd: 0.5, queue: true, provider: 'openrouter' }
 		});
 	});
 
@@ -169,6 +169,7 @@ describe('gates with an OpenRouter model', () => {
 		expect(await chatCapability.getChatCapability('user-1')).toEqual({
 			available: true,
 			remainingBudgetUsd: 0.5,
+			queue: true,
 			providers: ['openrouter', 'anthropic']
 		});
 	});
@@ -212,7 +213,7 @@ describe('gates with an OpenRouter model', () => {
 				model: 'claude-opus-5-5',
 				providers: ['anthropic']
 			})
-		).toEqual({ available: true, remainingBudgetUsd: 2.35, provider: 'anthropic' });
+		).toEqual({ available: true, remainingBudgetUsd: 2.35, queue: true, provider: 'anthropic' });
 		expect(
 			chatCapability.toChatCapability({
 				available: false,

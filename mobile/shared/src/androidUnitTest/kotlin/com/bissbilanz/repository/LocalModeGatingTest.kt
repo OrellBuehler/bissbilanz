@@ -2,6 +2,7 @@ package com.bissbilanz.repository
 
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.OpenFoodFactsClient
+import com.bissbilanz.api.OpenFoodFactsSearch
 import com.bissbilanz.api.generated.model.EntryCreate
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.cache.BissbilanzDatabase
@@ -17,8 +18,10 @@ import com.bissbilanz.test.inMemoryUserDataDatabase
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.decodeOrNull
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -62,7 +65,7 @@ class LocalModeGatingTest {
                 NoopErrorReporter(),
                 localMode,
                 openFoodFactsClient,
-                mockk<ConnectivityProvider>(relaxed = true),
+                mockk<ConnectivityProvider>(relaxed = true) { every { isOnline } returns MutableStateFlow(true) },
                 Dispatchers.Unconfined,
             )
     }
@@ -71,12 +74,12 @@ class LocalModeGatingTest {
     fun searchOpenFoodFactsQueriesPublicApiDirectly() =
         runTest {
             val hits = listOf(TestFixtures.offProduct())
-            coEvery { openFoodFactsClient.searchProducts("juice") } returns hits
+            coEvery { openFoodFactsClient.searchProducts("juice") } returns OpenFoodFactsSearch.Found(hits)
 
             // Strict api mock: routing through the server proxy would throw.
             val found = foodRepository.searchOpenFoodFacts("juice")
 
-            assertEquals(hits, found)
+            assertEquals(hits, found.results)
         }
 
     @Test

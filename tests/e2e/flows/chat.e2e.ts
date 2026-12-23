@@ -1,7 +1,7 @@
 import { devices, test, expect } from '@playwright/test';
 import { resetAndSeed } from '../utils/db';
 import { prepare, gotoReady } from '../utils/app';
-import { conversation, stubChat } from '../utils/chat';
+import { conversation, stubBusyChat, stubChat } from '../utils/chat';
 
 test.beforeEach(async () => {
 	await resetAndSeed();
@@ -95,4 +95,42 @@ test('on a desktop the list and the chat share the full width and sending moves 
 		0.02
 	);
 	await page.close();
+});
+
+test('messages sent while the assistant works wait, and wait for the user once it is stopped', async ({
+	page
+}) => {
+	await prepare(page);
+	const chat = await stubBusyChat(page, 'plan my week', 'Added the espresso.');
+	await page.goto(`/chat/${chat.id}`);
+	const composer = page.locator('#chat-composer-input');
+	const stop = page.getByRole('button', { name: 'Stop the answer', exact: true });
+	const send = page.getByRole('button', { name: 'Send', exact: true });
+	await expect(stop).toBeVisible();
+	await expect(send).toHaveCount(0);
+
+	await composer.fill('and an espresso');
+	await expect(stop).toBeVisible();
+	await send.click();
+	await expect(page.getByText('Queued', { exact: true })).toHaveCount(1);
+	await expect(composer).toHaveValue('');
+	await composer.fill('and some water');
+	await send.click();
+	await expect(page.getByText('Queued', { exact: true })).toHaveCount(2);
+
+	await page.getByRole('button', { name: 'Remove', exact: true }).last().click();
+	await expect(page.getByText('and some water')).toHaveCount(0);
+
+	await stop.click();
+	await expect(page.getByText('Not sent, because you stopped the assistant.')).toBeVisible();
+	await expect(page.getByText('Queued', { exact: true })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Send again', exact: true }).click();
+	await expect(page.getByText('Added the espresso.')).toBeVisible();
+	await expect(page.getByText('and an espresso')).toHaveCount(1);
+	expect(chat.bodies.map((body) => body.text)).toEqual([
+		'and an espresso',
+		'and some water',
+		'and an espresso'
+	]);
+	expect(chat.bodies[2]).toEqual({ id: chat.bodies[0].id, text: 'and an espresso' });
 });
