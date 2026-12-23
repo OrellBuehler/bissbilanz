@@ -361,6 +361,11 @@ export async function queueMessage(
 
 async function releaseQueued(row: ChatQueuedMessage): Promise<void> {
 	await getDB().transaction(async (tx) => {
+		await tx
+			.select({ id: chatConversations.id })
+			.from(chatConversations)
+			.where(eq(chatConversations.id, row.conversationId))
+			.for('update');
 		const [released] = await tx
 			.update(chatQueuedMessages)
 			.set({ holdReason: null })
@@ -487,6 +492,9 @@ async function acceptMessage(
 					.select()
 					.from(chatQueuedMessages)
 					.where(eq(chatQueuedMessages.id, input.id));
+				if (waiting && (waiting.userId !== userId || waiting.conversationId !== conversationId)) {
+					throw new ChatRequestError('message_id_conflict');
+				}
 				if (waiting) return { queued: serializeQueued(waiting), seq: null };
 			}
 

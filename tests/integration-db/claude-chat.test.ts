@@ -1671,6 +1671,50 @@ describe('queued messages', () => {
 		expect(await queuedOf(conversation.id)).toEqual([]);
 	});
 
+	it('refuses the queue of another user, also through the id of a waiting message', async () => {
+		const { user, conversation, release, queueText } = await busyChat([
+			message([textBlock('Second answer')], 'end_turn')
+		]);
+		const { queued } = await queueText('Private');
+		const intruder = await seedUser(db);
+		const own = await newConversation(intruder.id);
+		const text = 'Mine';
+		await expect(
+			service.queueMessage(intruder.id, conversation.id, { id: randomUUID(), text })
+		).rejects.toMatchObject({ status: 404, code: 'conversation_not_found' });
+		await expect(
+			service.queueMessage(intruder.id, own.id, { id: queued!.id, text })
+		).rejects.toMatchObject({ status: 409, code: 'message_id_conflict' });
+		await expect(
+			service.removeQueuedMessage(intruder.id, own.id, queued!.id)
+		).rejects.toMatchObject({ status: 404, code: 'queued_message_not_found' });
+		const detail = await service.getConversationDetail(user.id, conversation.id);
+		expect(detail.queuedMessages.map((waiting) => waiting.text)).toEqual(['Private']);
+		release();
+		await executor.settleChatRunsForTests();
+	});
+
+	it('takes a stop, a resend and a removal at the same moment', async () => {
+		const { user, conversation, first, queueText } = await busyChat([
+			message([textBlock('Second answer')], 'end_turn')
+		]);
+		const { queued: second } = await queueText('Second');
+		const { queued: third } = await queueText('Third');
+		await db
+			.update(chatQueuedMessages)
+			.set({ holdReason: 'stopped' })
+			.where(eq(chatQueuedMessages.id, second!.id));
+		await Promise.all([
+			service.cancelRun(user.id, first.run.id),
+			queueText('Second', second!.id),
+			service.removeQueuedMessage(user.id, conversation.id, third!.id)
+		]);
+		await executor.settleChatRunsForTests();
+		expect((await runOf(first.run.id)).status).toBe('cancelled');
+		const left = (await queuedOf(conversation.id)).map((row) => row.text);
+		expect([...(await userTexts(conversation.id)), ...left]).toEqual(['First', 'Second']);
+	});
+
 	it('says so when the message to remove already started', async () => {
 		const { user, conversation, first, release } = await busyChat();
 		await expect(

@@ -14,6 +14,8 @@ let chatAttached = false;
 let chatQueued = false;
 let queuedPhotos: string[] = [];
 let queuedPages = 0;
+let startsDuringScan = false;
+let messagesRead = false;
 let forgetCalls = 0;
 let dbError: Error | null = null;
 const pageQueries = { foods: 0, recipes: 0, recipeSteps: 0, aiTasks: 0 };
@@ -32,7 +34,12 @@ const fakeDB = {
 					return {
 						where: () => ({
 							limit: async () => (chatAttached ? [{ id: 'message-1' }] : []),
-							orderBy: () => ({ limit: async () => [] })
+							orderBy: () => ({
+								limit: async () => {
+									messagesRead = true;
+									return [];
+								}
+							})
 						})
 					};
 				if (table === schema.chatQueuedMessages)
@@ -42,6 +49,7 @@ const fakeDB = {
 							orderBy: () => ({
 								limit: async () => {
 									const page = queuedPages++;
+									if (startsDuringScan && messagesRead) return [];
 									return page === 0 && queuedPhotos.length > 0
 										? [{ id: 'queued-1', imageUrls: queuedPhotos }]
 										: [];
@@ -124,6 +132,8 @@ beforeEach(async () => {
 	chatQueued = false;
 	queuedPhotos = [];
 	queuedPages = 0;
+	startsDuringScan = false;
+	messagesRead = false;
 	forgetCalls = 0;
 });
 
@@ -216,6 +226,16 @@ describe('cleanupOrphanedImages', () => {
 		queuedPhotos = [`/uploads/${NAMES[0]}`];
 
 		expect(await cleanupOrphanedImages()).toBe(1);
+		expect(await listDir()).toEqual([NAMES[0]]);
+	});
+
+	test('keeps the photos of a waiting message that starts while the scan runs', async () => {
+		await write(NAMES[0], ORPHAN_GRACE_MS + 60_000);
+		referenced.foods = [`/uploads/${NAMES[1]}`];
+		queuedPhotos = [`/uploads/${NAMES[0]}`];
+		startsDuringScan = true;
+
+		expect(await cleanupOrphanedImages()).toBe(0);
 		expect(await listDir()).toEqual([NAMES[0]]);
 	});
 

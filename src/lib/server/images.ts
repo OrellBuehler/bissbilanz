@@ -135,12 +135,7 @@ export const ownsUpload = async (userId: string, filename: string): Promise<bool
 // food or recipe was later pointed at the same file: replacing that photo must
 // not delete it. The orphan sweep removes it once no message refers to it.
 const attachedInChat = async (userId: string, imageUrl: string): Promise<boolean> => {
-	const [row] = await getDB()
-		.select({ id: chatMessages.id })
-		.from(chatMessages)
-		.where(and(eq(chatMessages.userId, userId), sql`${imageUrl} = ANY(${chatMessages.imageUrls})`))
-		.limit(1);
-	if (row) return true;
+	// The queue first: a queued message can become a chat message between the two reads.
 	const [queued] = await getDB()
 		.select({ id: chatQueuedMessages.id })
 		.from(chatQueuedMessages)
@@ -151,7 +146,13 @@ const attachedInChat = async (userId: string, imageUrl: string): Promise<boolean
 			)
 		)
 		.limit(1);
-	return !!queued;
+	if (queued) return true;
+	const [row] = await getDB()
+		.select({ id: chatMessages.id })
+		.from(chatMessages)
+		.where(and(eq(chatMessages.userId, userId), sql`${imageUrl} = ANY(${chatMessages.imageUrls})`))
+		.limit(1);
+	return !!row;
 };
 
 export const unlinkUpload = async (
