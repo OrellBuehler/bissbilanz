@@ -304,14 +304,11 @@ interface FoodsApi : ApiTransport {
     suspend fun searchOpenFoodFacts(
         query: String,
         limit: Int = 10,
-    ): List<OpenFoodFactsProduct> {
-        val response: OpenFoodFactsSearchResponse =
-            get("/api/openfoodfacts/search") {
-                parameter("q", query)
-                parameter("limit", limit)
-            }
-        return response.results
-    }
+    ): OpenFoodFactsSearchResponse =
+        get("/api/openfoodfacts/search") {
+            parameter("q", query)
+            parameter("limit", limit)
+        }
 
     suspend fun searchSwissFoods(
         query: String,

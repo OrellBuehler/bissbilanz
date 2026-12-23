@@ -6,6 +6,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
@@ -14,20 +18,37 @@ import kotlin.math.roundToInt
 /**
  * Open Food Facts fallback rows appended below the user's own search results.
  * Hits are copy-on-use: tapping one creates the food in the user's database
- * before the caller gets a [com.bissbilanz.api.generated.model.Food].
+ * before the caller gets a [com.bissbilanz.api.generated.model.Food]. When it
+ * could not be asked and there is nothing to show, one line says so.
  */
 fun LazyListScope.openFoodFactsSection(
     products: List<OpenFoodFactsProduct>,
     isLoading: Boolean,
+    unavailable: Boolean,
     enabled: Boolean,
     onSelect: (OpenFoodFactsProduct) -> Unit,
 ) {
-    if (!isLoading && products.isEmpty()) return
+    if (!isLoading && !unavailable && products.isEmpty()) return
     item(key = "off-header") {
         SectionHeader(stringResource(R.string.food_search_off_section), modifier = Modifier.padding(top = 18.dp))
     }
     if (isLoading) {
-        item(key = "off-loading") { LedgerLoadingRow() }
+        item(key = "off-loading") {
+            val searching = stringResource(R.string.food_search_off_searching)
+            LedgerLoadingRow(
+                modifier =
+                    Modifier.semantics {
+                        contentDescription = searching
+                        liveRegion = LiveRegionMode.Polite
+                    },
+            )
+        }
+        return
+    }
+    if (products.isEmpty()) {
+        item(key = "off-unavailable") {
+            FormNote(stringResource(R.string.food_search_off_unavailable), modifier = Modifier.padding(vertical = 12.dp))
+        }
         return
     }
     items(products, key = { "off-${it.barcode}" }) { product ->
