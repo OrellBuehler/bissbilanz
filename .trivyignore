@@ -17,3 +17,14 @@
 # user-supplied glob patterns. Remove both lines once a patched picomatch ships.
 CVE-2026-112366
 GHSA-fc5q-39xc-vjpf
+#
+# domutils 3.2.2 in crawler/ only: memory use in getFeed() and quadratic time in
+# removeSubsets() on hostile documents. The fix is in 4.1.0, but cheerio 1.2.0 (the
+# latest) needs domutils 3 and fails on its first selector with 4. cheerio comes with
+# migros-api-wrapper, which parses recipe and receipt pages with it; the crawler
+# calls only the product API. It is run by hand and is not part of the app. Remove
+# these lines once cheerio supports domutils 4.
+CVE-2026-145164
+GHSA-67qx-9g9r-35qr
+CVE-2026-145165
+GHSA-42h4-gpjh-8xhf

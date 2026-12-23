@@ -18,6 +18,7 @@
 		"@types/yazl": "^3.3.1"
 	},
 	"overrides": {
+		"axios": "^1.21.0",
 		"parse5": "^8.1.1",
 		"unzipper": "^0.12.4"
 	}
