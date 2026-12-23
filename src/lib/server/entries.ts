@@ -25,7 +25,7 @@ export const validateMealType = async (
 	return !!found;
 };
 
-const entryMacroColumns = (rm: RecipeMacrosCte) => ({
+export const entryMacroColumns = (rm: RecipeMacrosCte) => ({
 	foodName: sql<
 		string | null
 	>`COALESCE(${foodEntries.quickName}, ${foods.name}, ${recipes.name})`.as('food_name'),
