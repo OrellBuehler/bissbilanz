@@ -67,7 +67,7 @@
 				<span>{band.label}</span>
 				<span
 					class="font-mono font-medium tracking-[-0.06em] {i === 3
-						? 'text-[calc(5.4*var(--u))]'
+						? 'text-[calc(4.8*var(--u))]'
 						: 'text-[calc(7.4*var(--u))]'}"
 				>
 					<span aria-hidden="true">{band.figure} kg</span>
