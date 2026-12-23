@@ -1556,7 +1556,7 @@
     <!-- Settings: workout goal adjustment -->
     <string name="settings_activity_goal_adjustment_title">Workout calories</string>
     <string name="settings_activity_goal_adjustment">Increase goals by workout calories</string>
-    <string name="settings_activity_goal_adjustment_desc">Raises a day\'s calorie budget, and the macro goals in proportion, by a share of the calories burned that day: read from Health Connect or entered on the day.</string>
+    <string name="settings_activity_goal_adjustment_desc">Raises a day\'s calorie budget, and the macro goals in proportion, by a share of the calories burned that day: read from Health Connect or entered on the day. If your goal comes from your maintenance calories, your usual training is already in it, so a lower share fits better.</string>
     <string name="settings_activity_credit_percent">Credit: %1$d%%</string>
     <string name="settings_ai_task_processor_title">AI task processing</string>
     <string name="settings_ai_task_processor_desc">Choose who processes the meal-logging tasks you queue.</string>

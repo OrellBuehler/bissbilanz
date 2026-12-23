@@ -617,6 +617,13 @@
       "when": 1797987641194,
       "tag": "0087_wild_azazel",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798045089914,
+      "tag": "0088_yielding_hedge_knight",
+      "breakpoints": true
     }
   ]
 }

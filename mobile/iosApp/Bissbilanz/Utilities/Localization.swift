@@ -5404,8 +5404,8 @@ enum L10n {
     static var goalsActivityAdjustmentFooter: String {
         localized(
             "goals_activity_adjustment_footer",
-            en: "Raises a day's calorie budget, and the macro goals in proportion, by a share of the calories burned that day: read from Apple Health or entered on the day.",
-            de: "Erhöht das Kalorienbudget eines Tages, und die Makroziele im gleichen Verhältnis, um einen Anteil der an diesem Tag verbrannten Kalorien: aus Apple Health übernommen oder am Tag erfasst."
+            en: "Raises a day's calorie budget, and the macro goals in proportion, by a share of the calories burned that day: read from Apple Health or entered on the day. If your goal comes from your maintenance calories, your usual training is already in it, so a lower share fits better.",
+            de: "Erhöht das Kalorienbudget eines Tages, und die Makroziele im gleichen Verhältnis, um einen Anteil der an diesem Tag verbrannten Kalorien: aus Apple Health übernommen oder am Tag erfasst. Wenn dein Ziel aus deinem Erhaltungsbedarf stammt, ist dein übliches Training schon drin. Dann passt ein kleinerer Anteil besser."
         )
     }
 

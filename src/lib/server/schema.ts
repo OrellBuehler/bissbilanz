@@ -535,7 +535,7 @@ export const userPreferences = pgTable(
 		// day's macro goals — see $lib/utils/activity-goals.ts for the formula.
 		activityGoalAdjustment: boolean('activity_goal_adjustment').notNull().default(false),
 		// Percentage of activityCalories credited back to the goal (0-100).
-		activityCreditPercent: integer('activity_credit_percent').notNull().default(100),
+		activityCreditPercent: integer('activity_credit_percent').notNull().default(50),
 		// Who resolves queued AI tasks — the MCP assistant or the user's iPhone.
 		aiTaskProcessor: text('ai_task_processor').notNull().default('assistant'),
 		// When the device processor is picked, whether it logs estimates straight

@@ -62,7 +62,7 @@ const REAL_DEFAULT_PREFERENCES = {
 	biologicalSex: null,
 	waterGoalMl: 2000,
 	activityGoalAdjustment: false,
-	activityCreditPercent: 100,
+	activityCreditPercent: 50,
 	todayHeroFigure: 'remaining',
 	nutrientReferenceSet: 'us',
 	customNutrientReferences: null,

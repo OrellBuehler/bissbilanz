@@ -1554,7 +1554,7 @@
     <!-- Settings: workout goal adjustment -->
     <string name="settings_activity_goal_adjustment_title">Workout-Kalorien</string>
     <string name="settings_activity_goal_adjustment">Ziele durch Workout-Kalorien erhöhen</string>
-    <string name="settings_activity_goal_adjustment_desc">Erhöht das Kalorienbudget eines Tages, und die Makroziele im gleichen Verhältnis, um einen Anteil der an diesem Tag verbrannten Kalorien: aus Health Connect übernommen oder am Tag erfasst.</string>
+    <string name="settings_activity_goal_adjustment_desc">Erhöht das Kalorienbudget eines Tages, und die Makroziele im gleichen Verhältnis, um einen Anteil der an diesem Tag verbrannten Kalorien: aus Health Connect übernommen oder am Tag erfasst. Wenn dein Ziel aus deinem Erhaltungsbedarf stammt, ist dein übliches Training schon drin. Dann passt ein kleinerer Anteil besser.</string>
     <string name="settings_activity_credit_percent">Anrechnung: %1$d%%</string>
     <string name="settings_ai_task_processor_title">KI-Aufgabenverarbeitung</string>
     <string name="settings_ai_task_processor_desc">Wähle, wer die von dir erfassten Mahlzeiten-Aufgaben verarbeitet.</string>

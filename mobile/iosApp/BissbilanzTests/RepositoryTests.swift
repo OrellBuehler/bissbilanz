@@ -2088,6 +2088,24 @@ struct RepositoryTests {
         #expect(harness.recordedRequests.isEmpty)
     }
 
+    @Test("A fresh device credits half of the workout calories, a stored 100 stays")
+    func preferencesActivityCreditDefault() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let repo = harness.preferencesRepository
+
+        var update = PreferencesUpdate()
+        update.activityGoalAdjustment = true
+        let fresh = try await repo.update(update)
+        #expect(fresh.activityCreditPercent == 50)
+
+        update.activityCreditPercent = 100
+        _ = try await repo.update(update)
+        var other = PreferencesUpdate()
+        other.timeZone = "Europe/Zurich"
+        let kept = try await repo.update(other)
+        #expect(kept.activityCreditPercent == 100)
+    }
+
     @Test("Only a patch of today's big number leaves the widgets alone")
     func preferencesTodayHeroFigureSkipsWidgets() {
         #expect(PreferencesRepository.affectsWidgets(["todayHeroFigure": "eaten"]) == false)
