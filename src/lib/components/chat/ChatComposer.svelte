@@ -37,9 +37,7 @@
 	const running = $derived(chatService.isRunning);
 	const ready = $derived(chatService.status === 'ready');
 	const room = $derived(chatService.photoRoom);
-	const canSubmit = $derived(
-		chatService.canSend && draft.text.trim() !== '' && !tooLong && !running
-	);
+	const canSubmit = $derived(chatService.canSend && draft.text.trim() !== '' && !tooLong);
 	const notice = $derived(chatService.notice);
 	const photoHint = $derived(
 		room > 0
@@ -179,6 +177,7 @@
 				</div>
 				{#if running}
 					<Button
+						variant={canSubmit ? 'ghost' : 'default'}
 						size="icon"
 						class="shrink-0 rounded-full"
 						aria-label={chatService.isCancelling ? m.chat_web_stopping() : m.chat_web_stop()}
@@ -191,7 +190,8 @@
 							<Square class="size-4" fill="currentColor" />
 						{/if}
 					</Button>
-				{:else}
+				{/if}
+				{#if !running || canSubmit}
 					<Button
 						size="icon"
 						class="shrink-0 rounded-full"

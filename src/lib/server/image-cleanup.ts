@@ -3,7 +3,14 @@ import { readdir, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { and, asc, gt, isNotNull } from 'drizzle-orm';
 import { getDB } from '$lib/server/db';
-import { foods, recipes, recipeSteps, aiTasks, chatMessages } from '$lib/server/schema';
+import {
+	foods,
+	recipes,
+	recipeSteps,
+	aiTasks,
+	chatMessages,
+	chatQueuedMessages
+} from '$lib/server/schema';
 import {
 	UPLOAD_DIR,
 	UPLOAD_FILENAME_PATTERN,
@@ -77,6 +84,23 @@ export const cleanupOrphanedImages = async (now = Date.now()): Promise<number> =
 	// Deliberately unguarded: a DB failure must propagate, never be read as
 	// "nothing is referenced". Read page by page (keyset on the primary key) so
 	// an account with 100k foods never materialises every row at once.
+	// Before the messages, not beside them: a queued message can become a chat message between the
+	// two reads, and read the other way round its photos would be in neither.
+	await forEachPage(
+		(after) =>
+			db
+				.select({ id: chatQueuedMessages.id, imageUrls: chatQueuedMessages.imageUrls })
+				.from(chatQueuedMessages)
+				.where(
+					and(
+						isNotNull(chatQueuedMessages.imageUrls),
+						after ? gt(chatQueuedMessages.id, after) : undefined
+					)
+				)
+				.orderBy(asc(chatQueuedMessages.id))
+				.limit(PAGE_SIZE),
+		(row) => note(row.imageUrls ?? [])
+	);
 	await Promise.all([
 		forEachPage(
 			(after) =>
@@ -133,7 +157,6 @@ export const cleanupOrphanedImages = async (now = Date.now()): Promise<number> =
 			(row) => note(row.imageUrls ?? [])
 		)
 	]);
-
 	// An empty referenced set alongside upload files is the shape of a wrong
 	// UPLOAD_DIR or an empty mount, not of a genuinely image-free database.
 	if (!anyReferenced) {

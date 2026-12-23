@@ -14,6 +14,9 @@ import {
 const h = vi.hoisted(() => ({
 	executeChatRun: vi.fn(),
 	finalizeRun: vi.fn(),
+	setChatRunFinishedListener: vi.fn(),
+	startNextQueued: vi.fn(),
+	conversationsWithWaitingMessages: vi.fn(),
 	pruneTextDeltas: vi.fn(),
 	assertClaudeGates: vi.fn(),
 	onClaudeAccessChanged: vi.fn(),
@@ -29,7 +32,14 @@ vi.mock('@sentry/sveltekit', () => ({
 }));
 vi.mock('$lib/server/db', () => ({ getDB: () => db }));
 vi.mock('$lib/server/claude/chat/runner', () => ({ executeChatRun: h.executeChatRun }));
-vi.mock('$lib/server/claude/chat/finalize', () => ({ finalizeRun: h.finalizeRun }));
+vi.mock('$lib/server/claude/chat/finalize', () => ({
+	finalizeRun: h.finalizeRun,
+	setChatRunFinishedListener: h.setChatRunFinishedListener
+}));
+vi.mock('$lib/server/claude/chat/queue', () => ({
+	startNextQueued: h.startNextQueued,
+	conversationsWithWaitingMessages: h.conversationsWithWaitingMessages
+}));
 vi.mock('$lib/server/claude/chat/events', () => ({ pruneTextDeltas: h.pruneTextDeltas }));
 vi.mock('$lib/server/claude/capability', () => ({ assertClaudeGates: h.assertClaudeGates }));
 vi.mock('$lib/server/claude/events', () => ({ onClaudeAccessChanged: h.onClaudeAccessChanged }));
@@ -72,6 +82,8 @@ beforeEach(() => {
 	});
 	h.finalizeRun.mockResolvedValue(null);
 	h.pruneTextDeltas.mockResolvedValue(0);
+	h.startNextQueued.mockResolvedValue(null);
+	h.conversationsWithWaitingMessages.mockResolvedValue([]);
 	h.assertClaudeGates.mockResolvedValue(undefined);
 });
 
@@ -443,11 +455,45 @@ describe('sweepChatRuns', () => {
 		]);
 	});
 
+	test('starts the next message of every conversation whose queue waits', async () => {
+		h.conversationsWithWaitingMessages.mockResolvedValue(['conv-1', 'conv-2']);
+		h.startNextQueued.mockImplementation(async (id: string) =>
+			id === 'conv-2' ? { runId: 'run-next', userId: 'user-1' } : null
+		);
+		await executor.sweepChatRuns();
+		expect(h.startNextQueued.mock.calls).toEqual([['conv-1'], ['conv-2']]);
+		expect(startedRuns()).toEqual(['run-next']);
+	});
+
 	test('does nothing but prune when there is nothing to sweep', async () => {
 		await executor.sweepChatRuns();
 		expect(h.finalizeRun).not.toHaveBeenCalled();
 		expect(h.executeChatRun).not.toHaveBeenCalled();
 		expect(h.pruneTextDeltas).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('continueQueue', () => {
+	test('reports a failure and leaves the message to the sweep', async () => {
+		const failure = new Error('db down');
+		h.startNextQueued.mockRejectedValue(failure);
+		await expect(executor.continueQueue('conv-1')).resolves.toBeUndefined();
+		expect(h.captureException).toHaveBeenCalledWith(failure, {
+			tags: { job: 'chat-queue' },
+			extra: { conversationId: 'conv-1' }
+		});
+		expect(startedRuns()).toEqual([]);
+	});
+
+	test('follows every run that ends', async () => {
+		executor.followChatQueues();
+		const listener = h.setChatRunFinishedListener.mock.calls[0]![0] as (run: {
+			conversationId: string;
+		}) => Promise<void>;
+		h.startNextQueued.mockResolvedValue({ runId: 'run-next', userId: 'user-1' });
+		await listener({ conversationId: 'conv-1' });
+		expect(h.startNextQueued).toHaveBeenCalledWith('conv-1');
+		expect(startedRuns()).toEqual(['run-next']);
 	});
 });
 
@@ -555,6 +601,7 @@ describe('startChatWorker', () => {
 		executor.startChatWorker();
 		await tick();
 		expect(h.onClaudeAccessChanged).toHaveBeenCalledTimes(1);
+		expect(h.setChatRunFinishedListener).toHaveBeenCalledTimes(1);
 		expect(h.pruneTextDeltas).toHaveBeenCalledTimes(1);
 		expect(startedRuns()).toEqual(['queued-1']);
 

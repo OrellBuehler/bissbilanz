@@ -10,6 +10,8 @@ import {
 	type ChatMessage,
 	type ChatMessageAccepted,
 	type ChatMessagePart,
+	type ChatMessageQueued,
+	type ChatQueuedMessage,
 	type ChatRun
 } from './types';
 
@@ -21,6 +23,8 @@ export type ChatThread = {
 	messages: ChatMessage[];
 	lastSeq: number;
 	activeRun: ChatRun | null;
+	/** Messages waiting on the server for the assistant, oldest first; not in `messages` yet. */
+	queued: ChatQueuedMessage[];
 	/** The seq of the newest accepted send: a reload older than this would drop that message. */
 	seqFloor: number;
 	/** Runs whose end is known here; a late response never makes one of them active again. */
@@ -34,6 +38,7 @@ export const emptyThread = (conversationId: string): ChatThread => ({
 	messages: [],
 	lastSeq: 0,
 	activeRun: null,
+	queued: [],
 	seqFloor: 0,
 	finishedRunIds: new Set(),
 	unansweredRuns: {}
@@ -56,6 +61,7 @@ export function seedThread(detail: ChatConversationDetail): ChatThread {
 		messages: detail.messages,
 		lastSeq: detail.lastSeq,
 		activeRun: detail.activeRun && isActiveRun(detail.activeRun.status) ? detail.activeRun : null,
+		queued: detail.queuedMessages ?? [],
 		finishedRunIds: new Set(
 			detail.messages
 				.filter(
@@ -100,6 +106,43 @@ export function acceptSend(thread: ChatThread, accepted: ChatMessageAccepted): C
 }
 
 /**
+ * The 202 of the queue endpoint: the message started, or it waits its turn. When the stream was
+ * faster, it may already know better (the message was held or removed since): it wins.
+ */
+export function acceptQueued(thread: ChatThread, result: ChatMessageQueued): ChatThread {
+	const seq = result.seq ?? 0;
+	if (result.message && result.run) {
+		return acceptSend(withoutQueued(thread, result.message.id), {
+			message: result.message,
+			run: result.run,
+			seq
+		});
+	}
+	if (!result.queued || (seq > 0 && seq <= thread.lastSeq)) return thread;
+	const next = upsertQueued(thread, result.queued);
+	return { ...next, seqFloor: Math.max(next.seqFloor, seq) };
+}
+
+/** Whether something still happens on its own: a run is active, or a message waits for one. */
+export const isFollowed = (thread: ChatThread): boolean =>
+	thread.activeRun !== null || thread.queued.some((message) => message.holdReason === null);
+
+/** A message that started meanwhile is in `messages`: a late response does not queue it again. */
+function upsertQueued(thread: ChatThread, queued: ChatQueuedMessage): ChatThread {
+	if (thread.messages.some((message) => message.id === queued.id)) return thread;
+	const index = thread.queued.findIndex((existing) => existing.id === queued.id);
+	return {
+		...thread,
+		queued: index === -1 ? [...thread.queued, queued] : thread.queued.with(index, queued)
+	};
+}
+
+export const withoutQueued = (thread: ChatThread, id: string): ChatThread =>
+	thread.queued.some((message) => message.id === id)
+		? { ...thread, queued: thread.queued.filter((message) => message.id !== id) }
+		: thread;
+
+/**
  * The run a poll reported. No active run in a page is not taken as the end of the run: the page
  * may have been read before its `run_finished` was written, so that event decides.
  */
@@ -124,6 +167,16 @@ export function applyEvent(thread: ChatThread, event: ChatEvent): ChatThread {
 function foldEvent(thread: ChatThread, event: ChatEvent): ChatThread {
 	switch (event.type) {
 		case ChatEventType.messageCreated:
+			return event.message
+				? withActiveRun(
+						upsertMessage(withoutQueued(thread, event.message.id), event.message),
+						event.run ?? null
+					)
+				: thread;
+		case ChatEventType.messageQueued:
+			return event.queued ? upsertQueued(thread, event.queued) : thread;
+		case ChatEventType.queueRemoved:
+			return event.messageId ? withoutQueued(thread, event.messageId) : thread;
 		case ChatEventType.messageCompleted:
 			return event.message ? upsertMessage(thread, event.message) : thread;
 		case ChatEventType.runStarted:

@@ -1641,6 +1641,40 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/chat/conversations/{id}/queue': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Send a message whether or not the assistant is busy. With no active run and nothing waiting it starts at once, exactly like POST …/messages (a run waiting for a confirmation is superseded). Otherwise the message waits: the server starts it on its own once the messages before it are answered, also when no client is connected. While a run waits for a confirmation, so does the queue. Stopping a run (POST /api/chat/runs/{id}/cancel) makes the waiting messages wait for the user (holdReason `stopped`), as do a closed gate and a full conversation; sending the same id again lets that one go on. The message `id` is the idempotency key, as for POST …/messages. Queued messages count against the limits of the conversation and of the day. Offer this only when the chat capability has `queue: true`. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
+		post: operations['queueChatMessage'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/chat/conversations/{id}/queue/{messageId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Remove a message that still waits, with the copies of its photos. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
+		delete: operations['removeQueuedChatMessage'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/chat/conversations/{id}/events': {
 		parameters: {
 			query?: never;
@@ -3682,6 +3716,8 @@ export interface components {
 			blockedReason?: string;
 			/** @description USD left this month (2 decimals), only when available. */
 			remainingBudgetUsd?: number;
+			/** @description true when messages can be sent while the assistant is still answering (POST …/queue). Absent on older servers and while chat is unavailable. */
+			queue?: boolean;
 			/** @description Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access) and when it is more than one (see providers). Clients must accept values not listed here. */
 			provider?: string;
 			/** @description Set instead of provider when the user's chat has fallback models of another provider: every one that may receive the chat data, the first choice first. Same values as provider. Clients must accept values not listed here. */
@@ -4443,6 +4479,8 @@ export interface components {
 			/** @description Oldest first. The assistant message of an active run already contains every event up to lastSeq. */
 			messages: components['schemas']['ChatMessage'][];
 			pendingActions: components['schemas']['ChatAction'][];
+			/** @description Messages waiting for the assistant, oldest first; they are not in messages yet. Absent on older servers. */
+			queuedMessages?: components['schemas']['ChatQueuedMessage'][];
 			activeRun: components['schemas']['ChatRun'] | null;
 			/** @description Continue with GET …/events?after=lastSeq. */
 			lastSeq: number;
@@ -4496,11 +4534,35 @@ export interface components {
 			/** @description action parts: when the action expires (ISO 8601). Omitted when the action has none, never an empty string. */
 			expiresAt?: string;
 		};
+		/** @description A message sent while the assistant was still busy, waiting for its turn. */
+		ChatQueuedMessage: {
+			/**
+			 * Format: uuid
+			 * @description The id the message keeps when the assistant starts on it.
+			 */
+			id: string;
+			/** Format: uuid */
+			conversationId: string;
+			text: string;
+			/** @description Its photos: /uploads/<uuid>.webp. */
+			imageUrls: string[];
+			/** @description null: the server starts the message on its own when the messages before it are answered. Otherwise it waits for the user, who sends it again or removes it: stopped (they stopped the answer it waited behind), chat_unavailable, budget_exhausted, conversation_too_long. Clients must accept values not listed here. */
+			holdReason: string | null;
+			createdAt: string;
+		};
 		ChatMessageAcceptedResponse: {
 			message: components['schemas']['ChatMessage'];
 			run: components['schemas']['ChatRun'];
 			/** @description Seq of this message’s message_created event. */
 			seq: number;
+		};
+		ChatMessageQueuedResponse: {
+			/** @description Set when the message waits; null when its run started (message and run). */
+			queued: components['schemas']['ChatQueuedMessage'] | null;
+			message: components['schemas']['ChatMessage'] | null;
+			run: components['schemas']['ChatRun'] | null;
+			/** @description Seq of the message’s message_queued or message_created event; null when the id was already waiting. */
+			seq: number | null;
 		};
 		ChatEventsResponse: {
 			events: components['schemas']['ChatEvent'][];
@@ -4541,6 +4603,9 @@ export interface components {
 			action?: components['schemas']['ChatAction'];
 			/** @description message_created and message_completed: the full message. */
 			message?: components['schemas']['ChatMessage'];
+			/** @description message_queued: the waiting message, sent again when its holdReason changes (upsert by id). */
+			queued?: components['schemas']['ChatQueuedMessage'];
+			/** @description run_started, run_resumed and run_finished; also message_created, where it is the queued run that will answer the message (absent on older servers). */
 			run?: components['schemas']['ChatRun'];
 			/** @description run_finished: chat availability after the run. */
 			capability?: components['schemas']['ChatCapability'];
@@ -8416,6 +8481,123 @@ export interface operations {
 					'application/json': components['schemas']['ChatErrorResponse'];
 				};
 			};
+		};
+	};
+	queueChatMessage: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['ChatMessageCreate'];
+			};
+		};
+		responses: {
+			/** @description Accepted: the message waits (`queued`) or its run started (`message`, `run`) */
+			202: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatMessageQueuedResponse'];
+				};
+			};
+			/** @description Validation error (with `details`, no `code`), an image that is not one of the user's uploads (`invalid_image`), or photos while the account's chat model cannot read them (`images_unsupported`). */
+			400: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			401: components['responses']['UnauthorizedResponse'];
+			/** @description The bearer token lacks the account:manage scope (no `code`), or chat is not available (`chat_unavailable`, `budget_exhausted`, with `capability`). */
+			403: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			/** @description No conversation with this id for this user (`conversation_not_found`). */
+			404: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			/** @description 10 messages already wait (`queue_full`), or one of `conversation_too_long`, `message_id_conflict` and `upload_quota_exceeded` as for POST …/messages. */
+			409: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			/** @description The daily message limit (`daily_limit_reached`, waiting messages included) or the write rate limit, with Retry-After */
+			429: {
+				headers: {
+					/** @description Seconds until the rate limit window resets; clients should not retry before then. */
+					'Retry-After'?: number;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+		};
+	};
+	removeQueuedChatMessage: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+				messageId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Removed */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			403: components['responses']['ForbiddenResponse'];
+			/** @description No conversation (`conversation_not_found`) or no waiting message (`queued_message_not_found`) with this id. */
+			404: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			/** @description The assistant already started on the message (`message_started`). */
+			409: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			429: components['responses']['RateLimitedResponse'];
 		};
 	};
 	listChatEvents: {

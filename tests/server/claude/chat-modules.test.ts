@@ -463,7 +463,8 @@ describe('chat capability', () => {
 		h.gateStateFor.mockResolvedValueOnce({ available: true, remainingUsd: 3.456, blockedBy: null });
 		expect(await capability.getChatCapability('u')).toEqual({
 			available: true,
-			remainingBudgetUsd: 3.46
+			remainingBudgetUsd: 3.46,
+			queue: true
 		});
 		expect(h.gateStateFor).toHaveBeenCalledWith('u', capability.minChatCallUsd);
 		h.gateStateFor.mockResolvedValueOnce({
@@ -484,7 +485,8 @@ describe('chat capability', () => {
 			capability.toChatCapability({ available: true, remainingUsd: -1, blockedBy: null })
 		).toEqual({
 			available: true,
-			remainingBudgetUsd: 0
+			remainingBudgetUsd: 0,
+			queue: true
 		});
 		h.gateStateFor.mockRejectedValueOnce(new Error('db down'));
 		expect(await capability.getChatCapabilitySafe('u')).toEqual({ available: false });

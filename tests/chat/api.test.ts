@@ -104,6 +104,23 @@ describe('chatApi requests', () => {
 		expect(headers.has('Idempotency-Key')).toBe(false);
 	});
 
+	it('queues a message under the same body as a sent one', async () => {
+		answer(() => json({ queued: {}, message: null, run: null, seq: 2 }, { status: 202 }));
+		await chatApi.queueMessage('c', { id: 'm', text: 'hi' });
+		const { path, init, headers } = lastCall();
+		expect(path).toBe('/api/chat/conversations/c/queue');
+		expect(init.method).toBe('POST');
+		expect(JSON.parse(init.body as string)).toEqual({ id: 'm', text: 'hi' });
+		expect(headers.has('Idempotency-Key')).toBe(false);
+	});
+
+	it('removes a queued message', async () => {
+		answer(() => new Response(null, { status: 204 }));
+		await expect(chatApi.removeQueuedMessage('c', 'm')).resolves.toBeUndefined();
+		expect(lastCall().path).toBe('/api/chat/conversations/c/queue/m');
+		expect(lastCall().init.method).toBe('DELETE');
+	});
+
 	it('cancels a run and decides an action', async () => {
 		answer(() => json({ run: {} }));
 		await chatApi.cancelRun('r');

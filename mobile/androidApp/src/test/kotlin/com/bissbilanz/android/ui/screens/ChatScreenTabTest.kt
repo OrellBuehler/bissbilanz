@@ -4,9 +4,11 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
@@ -28,6 +30,10 @@ import com.bissbilanz.android.ui.components.CHAT_SHARE_PICKER_TAG
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.detail
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.listItem
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.message
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.queued
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.run
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.text
 import com.bissbilanz.android.ui.viewmodels.ChatViewModel
 import com.bissbilanz.api.generated.model.ChatCapability
 import com.bissbilanz.mode.AppModeManager
@@ -35,6 +41,7 @@ import com.bissbilanz.repository.ChatRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.sync.ConnectivityProvider
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -59,7 +67,8 @@ import kotlin.test.assertNull
 /**
  * A tap on the chat's own tab goes back to the conversation list as back does: the screen hears
  * the tap through its back stack entry ([tabReselections]) and closes the open conversation,
- * keeping what was typed into it.
+ * keeping what was typed into it. Also what the screen wires up around it: shared images, and
+ * the messages that wait on a server with the queue.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [31], application = ChatScreenTabTest.TestApp::class)
@@ -74,11 +83,13 @@ class ChatScreenTabTest {
     private lateinit var scope: CoroutineScope
     private lateinit var chat: ChatViewModel
     private lateinit var navController: NavHostController
+    private lateinit var chatRepo: ChatRepository
+    private val capability = MutableStateFlow<ChatCapability?>(null)
 
     @Before
     fun setUp() {
         val app = compose.activity.application
-        val chatRepo: ChatRepository =
+        chatRepo =
             mockk(relaxed = true) {
                 every { conversations } returns this@ChatScreenTabTest.conversations
             }
@@ -91,7 +102,7 @@ class ChatScreenTabTest {
         chat =
             ChatViewModel(
                 chatRepo,
-                mockk<PreferencesRepository> { every { chatCapability } returns MutableStateFlow<ChatCapability?>(null) },
+                mockk<PreferencesRepository> { every { chatCapability } returns capability },
                 ChatOutbox(chatRepo, mockk(relaxed = true), refresher, errorReporter, scope),
                 watcher,
                 refresher,
@@ -183,5 +194,36 @@ class ChatScreenTabTest {
         assertEquals("c2", chat.state.value.openId)
         assertEquals(1, chat.attachments.value.size)
         compose.onNodeWithText("Add photos to chat").assertDoesNotExist()
+    }
+
+    @Test
+    fun aQueuingServerShowsWhatWaitsAndKeepsSendBesideStop() {
+        capability.value = ChatCapability(available = true, queue = true)
+        every { chatRepo.follow(any(), any(), any()) } returns emptyFlow()
+        coEvery { chatRepo.conversation("c1") } returns
+            detail(
+                "c1",
+                listOf(message("u1", "c1", "user", listOf(text("Log my lunch")))),
+                lastSeq = 1,
+                activeRun = run("running", "c1"),
+                queued = listOf(queued("q1", "c1")),
+            )
+        showChatTab()
+        compose.runOnUiThread { chat.open("c1") }
+        compose.waitForIdle()
+
+        compose.onNode(hasText("And a coffee") and hasText("Queued")).assertExists()
+        compose.onNodeWithContentDescription("Stop the answer").assertExists()
+        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
+
+        compose.runOnUiThread { chat.setDraft("And a tea") }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Send").assertExists()
+
+        compose.onNode(hasText("Remove") and hasClickAction()).performClick()
+        compose.waitForIdle()
+
+        coVerify { chatRepo.removeQueued("c1", "q1") }
+        compose.onNodeWithText("And a coffee").assertDoesNotExist()
     }
 }

@@ -38,7 +38,9 @@
 	const eyebrow = $derived(
 		(lastMessageAt && conversationDay(lastMessageAt)) || m.chat_web_eyebrow()
 	);
-	const isEmpty = $derived(messages.length === 0 && chatService.pending.length === 0);
+	const isEmpty = $derived(
+		messages.length === 0 && chatService.pending.length === 0 && chatService.queued.length === 0
+	);
 
 	let following = true;
 	let showJump = $state(false);

@@ -55,6 +55,7 @@ struct ChatNoticeTests {
             (Self.rejection(409, code: "conversation_too_long"), .conversationTooLong),
             (Self.rejection(429, code: "daily_limit_reached", retryAfter: 3600), .dailyLimit(retryAfter: 3600)),
             (Self.rejection(409, code: "run_active"), .runActive),
+            (Self.rejection(409, code: "queue_full"), .queueFull),
             (Self.rejection(400, code: "invalid_image"), .invalidImage),
             (Self.rejection(409, code: "upload_quota_exceeded"), .uploadQuotaExceeded),
             (Self.rejection(404, code: "conversation_not_found"), .conversationMissing),
@@ -100,13 +101,23 @@ struct ChatNoticeTests {
         #expect(ChatNotice.forCapability(ChatCapability(available: false, blockedReason: "new_reason")) == .unavailable)
     }
 
+    @Test("A waiting message says why it waits for the user")
+    func holdReasons() {
+        #expect(ChatNotice.forHold(reason: nil) == nil)
+        #expect(ChatNotice.forHold(reason: "stopped") == .heldStopped)
+        #expect(ChatNotice.forHold(reason: "chat_unavailable") == .unavailable)
+        #expect(ChatNotice.forHold(reason: "budget_exhausted") == .budgetExhausted)
+        #expect(ChatNotice.forHold(reason: "conversation_too_long") == .conversationTooLong)
+        #expect(ChatNotice.forHold(reason: "something_new") == .notSent)
+    }
+
     @Test("Every notice has text")
     func messages() {
         let notices: [ChatNotice] = [
             .cutOff, .iterationLimit, .incomplete, .unavailable, .noAccess, .budgetExhausted, .refusal,
             .conversationTooLong, .failed, .stopped, .actionExpired, .actionNotPending, .interrupted,
             .dailyLimit(retryAfter: nil), .dailyLimit(retryAfter: 120), .rateLimited, .runActive, .invalidImage,
-            .uploadQuotaExceeded,
+            .queueFull, .heldStopped, .notSent, .uploadQuotaExceeded,
             .conversationMissing, .offline, .signedOut, .server("Server says no")
         ]
         for notice in notices {

@@ -25,6 +25,7 @@ import kotlinx.serialization.encoding.*
  * @param available
  * @param blockedReason Why chat is unavailable: not_configured, disabled, no_access, user_budget_exhausted, global_budget_exhausted. Absent when available. Clients must accept values not listed here.
  * @param remainingBudgetUsd USD left this month (2 decimals), only when available.
+ * @param queue true when messages can be sent while the assistant is still answering (POST …/queue). Absent on older servers and while chat is unavailable.
  * @param provider Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access) and when it is more than one (see providers). Clients must accept values not listed here.
  * @param providers Set instead of provider when the user's chat has fallback models of another provider: every one that may receive the chat data, the first choice first. Same values as provider. Clients must accept values not listed here.
  */
@@ -35,6 +36,8 @@ data class ChatCapability(
     @SerialName(value = "blockedReason") val blockedReason: kotlin.String? = null,
     // USD left this month (2 decimals), only when available.
     @SerialName(value = "remainingBudgetUsd") val remainingBudgetUsd: kotlin.Double? = null,
+    // true when messages can be sent while the assistant is still answering (POST …/queue). Absent on older servers and while chat is unavailable.
+    @SerialName(value = "queue") val queue: kotlin.Boolean? = null,
     // Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access) and when it is more than one (see providers). Clients must accept values not listed here.
     @SerialName(value = "provider") val provider: kotlin.String? = null,
     // Set instead of provider when the user's chat has fallback models of another provider: every one that may receive the chat data, the first choice first. Same values as provider. Clients must accept values not listed here.

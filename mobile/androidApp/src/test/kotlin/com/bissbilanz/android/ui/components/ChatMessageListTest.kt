@@ -13,6 +13,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -29,14 +31,19 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import com.bissbilanz.android.R
+import com.bissbilanz.android.chat.OutgoingChatMessage
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.message
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.queued
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.run
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.text
 import com.bissbilanz.api.generated.model.ChatMessage
+import com.bissbilanz.api.generated.model.ChatMessageContext
 import com.bissbilanz.api.generated.model.ChatMessagePart
+import com.bissbilanz.api.generated.model.ChatQueuedMessage
 import com.bissbilanz.api.generated.model.ChatRun
 import com.bissbilanz.chat.ChatRetry
+import com.bissbilanz.chat.ChatSendProblem
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +85,10 @@ class ChatMessageListTest {
     private var shown by mutableStateOf(emptyList<ChatMessage>())
     private var shownRun by mutableStateOf<ChatRun?>(null)
     private var shownRetry by mutableStateOf<String?>(null)
+    private var shownQueued by mutableStateOf(emptyList<ChatQueuedMessage>())
+    private var shownOutbox by mutableStateOf(emptyList<OutgoingChatMessage>())
+    private var resending by mutableStateOf(emptySet<String>())
+    private val queueActions = mutableListOf<String>()
 
     private fun show(
         vararg messages: ChatMessage,
@@ -91,7 +102,7 @@ class ChatMessageListTest {
         val content: @Composable () -> Unit = {
             BissbilanzTheme {
                 ChatMessageList(
-                    rows = chatRows(shown, emptyList(), shownRun),
+                    rows = chatRows(shown, shownOutbox, shownRun, queued = shownQueued),
                     listState = rememberLazyListState(),
                     activeRun = shownRun,
                     deciding = emptySet(),
@@ -106,6 +117,10 @@ class ChatMessageListTest {
                     onCopiedFromMenu = { copiedFromMenu++ },
                     retryMessageId = shownRetry,
                     onRetryTurn = { retried++ },
+                    resending = resending,
+                    onResendQueued = { queueActions += "resend $it" },
+                    onRemoveQueued = { queueActions += "remove $it" },
+                    onNewChatFromQueued = { queueActions += "new chat $it" },
                 )
             }
         }
@@ -443,5 +458,117 @@ class ChatMessageListTest {
 
         assertEquals("Bitte versuch es noch einmal.", german)
         assertTrue(ChatRetry.isPrompt(german))
+    }
+
+    private fun outgoing(
+        id: String,
+        problem: ChatSendProblem? = null,
+    ) = OutgoingChatMessage(
+        id = id,
+        conversationId = "c1",
+        text = "And a tea",
+        photos = emptyList(),
+        context = ChatMessageContext(date = "2026-12-23", timezone = "Europe/Zurich"),
+        createsConversation = false,
+        sending = problem == null,
+        problem = problem,
+    )
+
+    private fun showQueued(vararg messages: ChatQueuedMessage) {
+        shownQueued = messages.toList()
+        show(message("u1", "c1", "user", listOf(text("Log my lunch"))))
+    }
+
+    private fun button(label: String) = compose.onNode(hasText(label) and hasClickAction())
+
+    private fun assertTouchTarget(label: String) {
+        val bounds = button(label).getUnclippedBoundsInRoot()
+        assertTrue(bounds.height >= 48.dp && bounds.width >= 48.dp, "$label is ${bounds.width} by ${bounds.height}")
+    }
+
+    @Test
+    fun aWaitingMessageReadsItsTextWithQueuedAndCanOnlyBeRemoved() {
+        showQueued(queued("q1", "c1"))
+
+        compose.onNode(hasText("And a coffee") and hasText("Queued")).assertExists()
+        button("Send again").assertDoesNotExist()
+        assertTouchTarget("Remove")
+
+        button("Remove").performClick()
+
+        assertEquals(listOf("remove q1"), queueActions)
+    }
+
+    @Test
+    fun aHeldMessageSaysWhyAndCanBeSentAgainOrRemoved() {
+        showQueued(queued("q1", "c1", holdReason = "stopped"))
+
+        compose.onNode(hasText("And a coffee") and hasText("Not sent, because you stopped the assistant.")).assertExists()
+        compose.onNodeWithText("Queued").assertDoesNotExist()
+        assertTouchTarget("Send again")
+        assertTouchTarget("Remove")
+
+        button("Send again").assertIsEnabled().performClick()
+        resending = setOf("q1")
+        compose.waitForIdle()
+
+        button("Send again").assertIsNotEnabled()
+        button("Remove").assertIsEnabled()
+        assertEquals(listOf("resend q1"), queueActions)
+    }
+
+    @Test
+    fun everyHoldReasonHasItsNotice() {
+        showQueued(
+            queued("q1", "c1", "One", holdReason = "chat_unavailable"),
+            queued("q2", "c1", "Two", holdReason = "budget_exhausted"),
+            queued("q3", "c1", "Three", holdReason = "something_new"),
+        )
+
+        compose.onNode(hasText("One") and hasText("The assistant is not available right now.")).assertExists()
+        compose.onNode(hasText("Two") and hasText("This month's assistant budget is used up.")).assertExists()
+        compose.onNode(hasText("Three") and hasText("Not sent")).assertExists()
+    }
+
+    @Test
+    fun aMessageHeldByAFullChatOffersANewChatInsteadOfSendingAgain() {
+        showQueued(queued("q1", "c1", holdReason = "conversation_too_long"))
+
+        compose.onNodeWithText("This chat is full. Start a new one.").assertExists()
+        button("Send again").assertDoesNotExist()
+        assertTouchTarget("New chat")
+
+        button("New chat").performClick()
+
+        assertEquals(listOf("new chat q1"), queueActions)
+    }
+
+    @Test
+    fun queuedMessagesComeAfterTheThinkingRowAndBeforeThoseStillBeingSent() {
+        val asked = message("u1", "c1", "user", listOf(text("Log my lunch")))
+
+        val rows =
+            chatRows(
+                listOf(asked),
+                listOf(outgoing("s1"), outgoing("q1"), outgoing("u1")),
+                run("running", "c1"),
+                queued = listOf(queued("q1", "c1"), queued("u1", "c1")),
+            )
+
+        assertEquals(listOf("o-s1", "q-q1", "waiting", "m-u1"), rows.map { it.key })
+    }
+
+    @Test
+    fun aChatWithOnlyWaitingMessagesShowsNoIntro() {
+        assertEquals(listOf("q-q1"), chatRows(emptyList(), emptyList(), null, queued = listOf(queued("q1", "c1"))).map { it.key })
+    }
+
+    @Test
+    fun aMessageTheFullQueueRefusedSaysHowManyWaitAndCanBeTriedAgain() {
+        shownOutbox = listOf(outgoing("s1", ChatSendProblem.QUEUE_FULL))
+        show()
+
+        compose.onNodeWithText("10 messages are already waiting. Wait for the assistant first.").assertExists()
+        button("Retry").assertExists()
     }
 }
