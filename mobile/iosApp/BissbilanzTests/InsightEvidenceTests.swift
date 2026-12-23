@@ -8,17 +8,17 @@ import Testing
 struct InsightEvidenceTests {
     // MARK: - Maintenance range
 
-    private static func maintenance(weighInDays: [Int]) throws -> MaintenanceResponse {
+    private static func maintenance(weighInDays: [Int]) throws -> Bissbilanz.MaintenanceResponse {
         let harness = try RepositoryHarness(mode: .local)
         for day in weighInDays {
             let date = String(format: "2026-02-%02d", day)
-            let entry = try JSONPatch.decode(WeightEntry.self, from: [
+            let entry = try JSONPatch.decode(Bissbilanz.WeightEntry.self, from: [
                 "id": "w-\(date)", "userId": "u1", "weightKg": 80, "entryDate": date,
             ])
             harness.context.insert(LocalWeightEntry(entry: entry))
         }
         let meal = try JSONPatch.merged(
-            Entry.self,
+            Bissbilanz.Entry.self,
             base: harness.entry(id: "e1", date: "2026-02-01"),
             patch: ["calories": 2400]
         )
@@ -57,7 +57,7 @@ struct InsightEvidenceTests {
             "id": "s1", "userId": "u1", "entryDate": "2026-06-01", "durationMinutes": 450, "quality": 7.5,
         ]
         if let bedtime { night["bedtime"] = bedtime }
-        try harness.context.insert(LocalSleepEntry(entry: JSONPatch.decode(SleepEntry.self, from: night)))
+        try harness.context.insert(LocalSleepEntry(entry: JSONPatch.decode(Bissbilanz.SleepEntry.self, from: night)))
         try harness.context.save()
         let bundle = try #require(LocalInsights.compute(
             context: harness.context,
