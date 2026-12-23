@@ -1130,7 +1130,7 @@ export function createMcpServer(userId: string): McpServer {
 		{
 			title: 'Get Maintenance Calories',
 			description:
-				'Estimate maintenance calories (TDEE) from the weight trend and logged intake over a date range. Needs at least two weight entries and some food entries in the range; 4+ weeks of consistent logging gives a usable estimate; rangeLow to rangeHigh is its likely range (null with too few weigh-ins). Defaults to the last 28 days.',
+				'Estimate maintenance calories (TDEE) from the weight trend and logged intake over a date range. Needs at least two weight entries and some food entries in the range; 4+ weeks of consistent logging gives a usable estimate; rangeLow to rangeHigh is its likely range. Defaults to the last 28 days.',
 			inputSchema: {
 				startDate: z
 					.string()
@@ -1366,10 +1366,9 @@ export function createMcpServer(userId: string): McpServer {
 			outputSchema: TOOL_OUTPUT.get_eating_patterns,
 			description:
 				'How the user actually eats: meal timing and eating window, meal regularity, calorie front-loading and ' +
-				'day-to-day cycling, weekday versus weekend, protein per day and per kg of body weight (proteinPerDay; ' +
-				'the daily total matters more than the split) and its distribution across meals, food variety, and a ' +
-				'per-meal-slot breakdown of calories, protein and typical clock time. Use it to fit a plan to existing ' +
-				'habits rather than inventing a schedule. Per-day series are omitted to keep the payload small.',
+				'day-to-day cycling, weekday versus weekend, protein per day (matters more than the split) and across meals, ' +
+				'food variety, and a per-meal-slot breakdown of calories, protein and typical clock time. Use it to fit a plan ' +
+				'to existing habits rather than inventing a schedule. Per-day series are omitted to keep the payload small.',
 			inputSchema: {
 				startDate: dateStr
 					.optional()
