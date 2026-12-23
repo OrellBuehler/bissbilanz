@@ -10,6 +10,20 @@
 	let online = $state(browser ? navigator.onLine : true);
 	const sync = getSyncState();
 
+	// Most passes find nothing to send or finish at once; a strip that comes and goes for them
+	// would push the page down and back.
+	const SHOW_SYNC_AFTER_MS = 1000;
+	const sending = $derived(sync.isSyncing && sync.pendingCount > 0);
+	let slowSync = $state(false);
+	$effect(() => {
+		if (!sending) return;
+		const timer = setTimeout(() => (slowSync = true), SHOW_SYNC_AFTER_MS);
+		return () => {
+			clearTimeout(timer);
+			slowSync = false;
+		};
+	});
+
 	onMount(() => {
 		const goOnline = () => (online = true);
 		const goOffline = () => (online = false);
@@ -29,7 +43,7 @@
 			<span class="num text-ink-secondary">({sync.pendingCount})</span>
 		{/if}
 	</StatusStrip>
-{:else if sync.isSyncing}
+{:else if slowSync}
 	<StatusStrip icon={Loader2} tone="secondary" spin>
 		<span class="text-ink-secondary">{m.pwa_syncing()}</span>
 	</StatusStrip>
