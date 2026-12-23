@@ -1,6 +1,6 @@
 import * as m from '$lib/paraglide/messages';
 import { shiftDate } from '$lib/utils/dates';
-import { appLocale, shortDayLabel, timeLabel } from '$lib/utils/ledger-dates';
+import { appLocale, dayLabel, shortDayLabel, timeLabel } from '$lib/utils/ledger-dates';
 import type { ChatNotice, ChatNoticeKind } from './notices';
 
 const SECONDS_PER_MINUTE = 60;
@@ -85,6 +85,12 @@ export function providerName(
 
 const localIso = (date: Date): string =>
 	`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+/** The day a chat last had a message: "Today", "Yesterday", otherwise "Mon 30 Nov". */
+export function conversationDay(instant: string): string {
+	const when = new Date(instant);
+	return Number.isNaN(when.getTime()) ? '' : dayLabel(localIso(when));
+}
 
 /** When a chat last had a message: the time today, "Yesterday", otherwise the day. */
 export function conversationStamp(instant: string, now: Date = new Date()): string {

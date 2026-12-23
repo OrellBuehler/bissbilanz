@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as m from '$lib/paraglide/messages';
 
 let locale = 'en';
@@ -12,7 +12,13 @@ const setLocale = (value: string) => {
 };
 
 import { notice, type ChatNoticeKind } from '$lib/chat/notices';
-import { conversationStamp, noticeText, providerName, relativeRetry } from '$lib/chat/texts';
+import {
+	conversationDay,
+	conversationStamp,
+	noticeText,
+	providerName,
+	relativeRetry
+} from '$lib/chat/texts';
 
 const KINDS: ChatNoticeKind[] = [
 	'cut_off',
@@ -133,5 +139,31 @@ describe('conversationStamp', () => {
 
 	it('shows nothing for a date it cannot read', () => {
 		expect(conversationStamp('soon', now)).toBe('');
+	});
+});
+
+describe('conversationDay', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 19, 15, 30));
+		setLocale('en');
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('names today and yesterday', () => {
+		expect(conversationDay(new Date(2026, 11, 19, 7, 5).toISOString())).toBe(m.dashboard_today());
+		expect(conversationDay(new Date(2026, 11, 18, 23, 59).toISOString())).toBe(
+			m.dashboard_yesterday()
+		);
+	});
+
+	it('shows the day for older chats', () => {
+		expect(conversationDay(new Date(2026, 10, 30, 12, 0).toISOString())).toBe('Mon 30 Nov');
+	});
+
+	it('shows nothing for a date it cannot read', () => {
+		expect(conversationDay('soon')).toBe('');
 	});
 });

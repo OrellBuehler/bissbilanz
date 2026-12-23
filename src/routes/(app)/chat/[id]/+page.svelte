@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Info from '@lucide/svelte/icons/info';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
@@ -12,6 +12,7 @@
 	import ChatComposer from '$lib/components/chat/ChatComposer.svelte';
 	import ChatConversationMenu from '$lib/components/chat/ChatConversationMenu.svelte';
 	import ChatEmpty from '$lib/components/chat/ChatEmpty.svelte';
+	import ChatPrivacyNotice from '$lib/components/chat/ChatPrivacyNotice.svelte';
 	import ChatTranscript from '$lib/components/chat/ChatTranscript.svelte';
 	import { chatService } from '$lib/services/chat-service.svelte';
 	import { chatDialogs } from '$lib/stores/chat-dialogs.svelte';
@@ -20,7 +21,7 @@
 	import { openNewChat } from '$lib/chat/new-chat';
 	import { questionOf } from '$lib/chat/retry';
 	import { isNearBottom } from '$lib/chat/scroll';
-	import { noticeText } from '$lib/chat/texts';
+	import { conversationDay, noticeText } from '$lib/chat/texts';
 	import { isValidIsoDate, today } from '$lib/utils/dates';
 	import * as m from '$lib/paraglide/messages';
 
@@ -33,6 +34,10 @@
 	});
 	const messages = $derived(chatService.thread?.messages ?? []);
 	const title = $derived(chatService.conversation?.title || m.chat_web_untitled());
+	const lastMessageAt = $derived(chatService.conversation?.lastMessageAt);
+	const eyebrow = $derived(
+		(lastMessageAt && conversationDay(lastMessageAt)) || m.chat_web_eyebrow()
+	);
 	const isEmpty = $derived(messages.length === 0 && chatService.pending.length === 0);
 
 	let following = true;
@@ -107,21 +112,30 @@
 		if (await chatService.retryAnswer(chatContext(diaryDate ?? today()))) sent();
 	};
 
+	const focusComposer = () => document.getElementById(INPUT_ID)?.focus();
+
 	const pick = (text: string) => {
 		chatService.setDraftText(text);
-		void tick().then(() => document.getElementById(INPUT_ID)?.focus());
+		void tick().then(focusComposer);
 	};
+
+	// On a phone the keyboard would cover the suggestions.
+	afterNavigate(() => {
+		if (isEmpty && window.matchMedia('(pointer: fine)').matches) focusComposer();
+	});
 </script>
 
 <svelte:window {onscroll} />
 
-<div class="flex min-h-[calc(100dvh-4rem)] flex-col">
-	<div class="sticky top-0 z-10 bg-ground py-2">
-		<ScreenHeader level="page" eyebrow={m.chat_web_eyebrow()} {title}>
+<div class="flex min-h-[calc(100dvh-4rem)] flex-col lg:min-h-dvh">
+	<div
+		class="sticky top-0 z-10 bg-ground py-2 lg:h-20 lg:border-b lg:border-hairline lg:px-10 lg:py-0"
+	>
+		<ScreenHeader level="page" {eyebrow} {title} class="lg:h-full lg:justify-center">
 			{#snippet leading()}
 				<HeaderAction
 					href="/chat"
-					class="-ml-3 md:hidden"
+					class="-ml-3 lg:hidden"
 					label={m.chat_web_all_chats()}
 					icon={ChevronLeft}
 				/>
@@ -144,7 +158,10 @@
 		</ScreenHeader>
 	</div>
 
-	<div class="flex flex-1 flex-col gap-6 pt-3 pb-6">
+	<div
+		class="flex flex-1 flex-col gap-6 pt-3 pb-6 lg:mx-auto lg:w-full lg:max-w-[66rem] lg:px-10 lg:pt-8 lg:pb-10"
+	>
+		<ChatPrivacyNotice />
 		{#if chatService.status === 'missing'}
 			<EmptyState title={noticeText(notice('conversation_missing'))}>
 				{#snippet actions()}

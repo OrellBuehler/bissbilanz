@@ -70,7 +70,7 @@
 	};
 </script>
 
-<section class="flex min-w-0 flex-col" aria-label={m.chat_web_action_needs()}>
+<section class="flex min-w-0 flex-col md:max-w-[40rem]" aria-label={m.chat_web_action_needs()}>
 	<SectionHeader
 		level={3}
 		title={part.label || m.chat_web_action_needs()}

@@ -4,6 +4,7 @@ import type { components } from '../../../src/lib/api/generated/schema';
 type Schemas = components['schemas'];
 type Conversation = Schemas['ChatConversationListItem'];
 type Message = Schemas['ChatMessage'];
+type Part = Schemas['ChatMessagePart'];
 
 const NOW = '2026-03-15T10:00:00.000Z';
 
@@ -12,7 +13,7 @@ const messageOf = (
 	runId: string,
 	id: string,
 	role: 'user' | 'assistant',
-	text: string
+	content: string | Part[]
 ): Message => ({
 	id,
 	conversationId,
@@ -20,7 +21,7 @@ const messageOf = (
 	status: 'completed',
 	reason: null,
 	runId,
-	parts: [{ type: 'text', text }],
+	parts: typeof content === 'string' ? [{ type: 'text', text: content }] : content,
 	createdAt: NOW,
 	updatedAt: NOW
 });
@@ -41,7 +42,11 @@ export const conversation = (title: string | null, lastMessageAt = NOW): Convers
  */
 export async function stubChat(
 	page: Page,
-	options: { answer?: string; conversations?: Conversation[]; exchanges?: [string, string][] } = {}
+	options: {
+		answer?: string;
+		conversations?: Conversation[];
+		exchanges?: [string, string | Part[]][];
+	} = {}
 ) {
 	const answer = options.answer ?? 'Logged.';
 	const conversations = [...(options.conversations ?? [])];

@@ -50,7 +50,7 @@
 	};
 </script>
 
-<ol class="flex flex-col gap-6" aria-label={m.chat_web_conversation_label()}>
+<ol class="flex flex-col gap-6 md:gap-8" aria-label={m.chat_web_conversation_label()}>
 	{#each messages as message, index (message.id)}
 		<li class="flex min-w-0 flex-col">
 			<ChatMessage
@@ -66,7 +66,7 @@
 			<ChatPhotos urls={message.previews} class="justify-end" />
 			{#if message.text}
 				<p
-					class="type-body max-w-full rounded-xl bg-raised px-3.5 py-2.5 break-words whitespace-pre-wrap text-ink"
+					class="type-body max-w-full rounded-xl bg-raised px-3.5 py-2.5 break-words whitespace-pre-wrap text-ink md:max-w-[40rem] md:px-4 md:py-3"
 				>
 					<span class="sr-only">{m.chat_web_you()}: </span>{message.text}
 				</p>
