@@ -5,7 +5,16 @@ import { toFoodInsert } from '$lib/server/foods';
 import { and, eq, desc, inArray, gte, lte, sql } from 'drizzle-orm';
 import { todayInTimeZone } from '$lib/utils/dates';
 import { getUserTimeZone } from '$lib/server/preferences';
-import { isSupplementDue } from '$lib/utils/supplements';
+import {
+	formatScheduleRule,
+	isSupplementScheduledOn,
+	legacyScheduleFromRule,
+	parseScheduleRule,
+	resolvedScheduleRule,
+	scheduleRuleFromLegacy,
+	type ScheduledSupplement
+} from '$lib/utils/supplement-schedule';
+import type { ScheduleType } from '$lib/supplement-units';
 import type { Result } from '$lib/server/types';
 import { ApiError, withValidation } from '$lib/server/errors';
 import { lwwGuard, lwwStamp } from '$lib/server/sync/conflict';
@@ -25,6 +34,75 @@ export type IngredientWithFood = {
 export type SupplementWithIngredients = SupplementRow & {
 	ingredients: IngredientWithFood[];
 };
+
+export type ScheduleColumns = {
+	scheduleRule: string | null;
+	scheduleType: ScheduleType;
+	scheduleDays: number[] | null;
+};
+
+export type ScheduleWriteInput = {
+	scheduleRule?: string | null;
+	scheduleType?: ScheduleType;
+	scheduleDays?: number[] | null;
+};
+
+/**
+ * The schedule columns a write stores, or null when a PATCH (`stored` given) names no schedule.
+ * A rule decides: it is stored canonical and scheduleType/scheduleDays become its legacy
+ * approximation, whatever legacy fields come with it. Without a rule the legacy fields (a lone
+ * one merged with the stored other) are stored as sent, with the rule they describe; except that
+ * an app which never sent a rule and only resaves the schedule it was shown keeps the stored rule
+ * (an old build resaving its form must not flatten "every 2 weeks" to "every week"). An explicit
+ * null rule always re-derives from the legacy fields.
+ */
+export function resolveScheduleWrite(input: ScheduleWriteInput): ScheduleColumns;
+export function resolveScheduleWrite(
+	input: ScheduleWriteInput,
+	stored: ScheduleColumns
+): ScheduleColumns | null;
+export function resolveScheduleWrite(
+	input: ScheduleWriteInput,
+	stored?: ScheduleColumns
+): ScheduleColumns | null {
+	if (input.scheduleRule != null) {
+		const rule = parseScheduleRule(input.scheduleRule);
+		if (!rule) throw new ApiError(400, 'scheduleRule is not a supported recurrence rule');
+		return { scheduleRule: formatScheduleRule(rule), ...legacyScheduleFromRule(rule) };
+	}
+
+	if (input.scheduleType === undefined && input.scheduleDays === undefined) {
+		if (stored) return null;
+		throw new ApiError(400, 'scheduleRule or scheduleType is required');
+	}
+
+	const scheduleType = input.scheduleType ?? stored?.scheduleType;
+	const scheduleDays =
+		input.scheduleDays === undefined ? (stored?.scheduleDays ?? null) : input.scheduleDays;
+	if (scheduleType === undefined) {
+		throw new ApiError(400, 'scheduleRule or scheduleType is required');
+	}
+	const derived = scheduleRuleFromLegacy(scheduleType, scheduleDays);
+	if (!derived) {
+		throw new ApiError(400, 'scheduleDays required for weekly/specific_days schedules');
+	}
+	const derivedRule = formatScheduleRule(derived);
+
+	if (input.scheduleRule === undefined && stored?.scheduleRule) {
+		const storedRule = parseScheduleRule(stored.scheduleRule);
+		const storedLegacy = scheduleRuleFromLegacy(stored.scheduleType, stored.scheduleDays);
+		if (storedRule && storedLegacy && formatScheduleRule(storedLegacy) === derivedRule) {
+			return { scheduleRule: formatScheduleRule(storedRule), scheduleType, scheduleDays };
+		}
+	}
+	return { scheduleRule: derivedRule, scheduleType, scheduleDays };
+}
+
+/** A row with the rule the server reports for it: the stored one, else the one its legacy fields describe. */
+const withScheduleRule = <T extends ScheduledSupplement>(row: T): T => ({
+	...row,
+	scheduleRule: resolvedScheduleRule(row)
+});
 
 type IngredientInput = {
 	foodId?: string;
@@ -187,7 +265,7 @@ export const listSupplements = async (
 
 	const ingredientsMap = await loadIngredientsForSupplements(rows.map((r) => r.id));
 	return rows.map((r) => ({
-		...r,
+		...withScheduleRule(r),
 		scheduleDays: r.scheduleDays ?? null,
 		scheduleStartDate: r.scheduleStartDate ?? null,
 		reminderTimes: r.reminderTimes ?? null,
@@ -207,7 +285,7 @@ export const getSupplementById = async (
 	if (!supplement) return null;
 
 	const ingredients = await loadIngredientsForSupplement(db, id);
-	return { ...supplement, ingredients };
+	return { ...withScheduleRule(supplement), ingredients };
 };
 
 export const createSupplement = (
@@ -218,6 +296,7 @@ export const createSupplement = (
 	withValidation(supplementCreateSchema, payload, async (parsed) => {
 		const db = getDB();
 		const { ingredients: ingredientsData, ...data } = parsed;
+		const schedule = resolveScheduleWrite(data);
 
 		return db.transaction(async (tx) => {
 			const [created] = await tx
@@ -225,8 +304,7 @@ export const createSupplement = (
 				.values({
 					userId,
 					name: data.name,
-					scheduleType: data.scheduleType,
-					scheduleDays: data.scheduleDays ?? null,
+					...schedule,
 					scheduleStartDate:
 						data.scheduleStartDate ?? todayInTimeZone(await getUserTimeZone(userId)),
 					isActive: data.isActive ?? true,
@@ -244,7 +322,7 @@ export const createSupplement = (
 			await insertIngredients(tx, userId, created.id, ingredientsData);
 			const ingredients = await loadIngredientsForSupplement(tx, created.id);
 
-			return { ...created, ingredients };
+			return { ...withScheduleRule(created), ingredients };
 		});
 	});
 
@@ -259,9 +337,28 @@ export const updateSupplement = (
 		const { ingredients: ingredientsData, ...data } = parsed;
 
 		return db.transaction(async (tx) => {
+			const scheduleGiven =
+				(data.scheduleRule ?? null) !== null ||
+				data.scheduleType !== undefined ||
+				data.scheduleDays !== undefined;
+			let schedule: ScheduleColumns | null = null;
+			if (scheduleGiven) {
+				const [stored] = await tx
+					.select({
+						scheduleRule: supplements.scheduleRule,
+						scheduleType: supplements.scheduleType,
+						scheduleDays: supplements.scheduleDays
+					})
+					.from(supplements)
+					.where(and(eq(supplements.id, id), eq(supplements.userId, userId)));
+				if (!stored) return undefined;
+				schedule = resolveScheduleWrite(data, stored);
+			}
+
+			const { scheduleRule: _rule, scheduleType: _type, scheduleDays: _days, ...rest } = data;
 			const [updated] = await tx
 				.update(supplements)
-				.set({ ...data, updatedAt: lwwStamp(clientEditedAt) })
+				.set({ ...rest, ...schedule, updatedAt: lwwStamp(clientEditedAt) })
 				.where(
 					and(
 						eq(supplements.id, id),
@@ -293,7 +390,7 @@ export const updateSupplement = (
 			}
 
 			const ingredients = await loadIngredientsForSupplement(tx, id);
-			return { ...updated, ingredients };
+			return { ...withScheduleRule(updated), ingredients };
 		});
 	});
 
@@ -460,8 +557,6 @@ export const getLogsForRange = async (userId: string, from: string, to: string) 
 };
 
 export const getSupplementChecklist = async (userId: string, date: string) => {
-	const dateObj = new Date(date + 'T00:00:00');
-
 	const [allSupplements, logs] = await withDbRetry(() =>
 		Promise.all([listSupplements(userId, true), getLogsForDate(userId, date)])
 	);
@@ -473,7 +568,7 @@ export const getSupplementChecklist = async (userId: string, date: string) => {
 	);
 
 	return allSupplements
-		.filter((s) => isSupplementDue(s.scheduleType, s.scheduleDays, s.scheduleStartDate, dateObj))
+		.filter((s) => isSupplementScheduledOn(s, date))
 		.map((s) => ({
 			supplement: s,
 			taken: logMap.has(s.id),

@@ -14,14 +14,23 @@
 	import * as m from '$lib/paraglide/messages';
 	import {
 		fetchClaudeOverview,
+		AdminRequestError,
 		isUnexpectedFailure,
+		patchDefaultModels,
 		patchKillSwitch,
 		runOptimistic,
 		type AdminClaudeOverview
 	} from './admin-api';
-	import { formatUsd } from './format';
+	import ModelListEditor from './ModelListEditor.svelte';
+	import { formatUsd, modelProviderLabel } from './format';
 
-	let { onLoad }: { onLoad?: (overview: AdminClaudeOverview) => void } = $props();
+	type Props = {
+		onLoad?: (overview: AdminClaudeOverview) => void;
+		/** The default list was saved: the catalog marks its models. */
+		onDefaultsChange?: () => void;
+	};
+
+	let { onLoad, onDefaultsChange }: Props = $props();
 
 	let overview = $state<AdminClaudeOverview | null>(null);
 	let failed = $state(false);
@@ -36,6 +45,34 @@
 		} catch (error) {
 			failed = true;
 			if (isUnexpectedFailure(error)) Sentry.captureException(error);
+		}
+	}
+
+	/** Reloads without a loading state, after the model catalog changed; a failure keeps what is shown. */
+	export async function refresh() {
+		if (!overview) return;
+		try {
+			overview = await fetchClaudeOverview();
+			onLoad?.(overview);
+		} catch (error) {
+			if (isUnexpectedFailure(error)) Sentry.captureException(error);
+		}
+	}
+
+	async function saveDefaultModels(models: string[]) {
+		if (!overview || saving) return;
+		saving = true;
+		try {
+			overview.defaultModels = await patchDefaultModels(models);
+			toast.success(m.admin_saved(), { duration: 1500 });
+			onDefaultsChange?.();
+			void refresh();
+		} catch (error) {
+			if (isUnexpectedFailure(error)) Sentry.captureException(error);
+			const reason = error instanceof AdminRequestError ? error.message : null;
+			toast.error(reason ? m.admin_models_failed({ reason }) : m.admin_save_failed());
+		} finally {
+			saving = false;
 		}
 	}
 
@@ -130,6 +167,14 @@
 				{/snippet}
 			</HeroNumber>
 		</div>
+		{#each overview.spendByProvider ?? [] as entry (entry.provider)}
+			<LedgerRow label={modelProviderLabel(entry.provider)}>
+				{#snippet valueContent()}
+					{@render spendText(entry.spendUsd, entry.calls)}
+				{/snippet}
+			</LedgerRow>
+		{/each}
+		<p class="type-label py-3 text-ink-secondary">{m.admin_claude_spend_note()}</p>
 
 		<LedgerRow labelSize="body" class="min-h-14">
 			{#snippet labelContent()}
@@ -145,13 +190,20 @@
 				/>
 			{/snippet}
 		</LedgerRow>
-		<LedgerRow label={m.admin_claude_model()}>
-			{#snippet valueContent()}
-				<span class="type-meta truncate text-ink-secondary" data-testid="admin-claude-model">
-					{overview?.model}
-				</span>
-			{/snippet}
-		</LedgerRow>
+
+		<SectionHeader title={m.admin_claude_default_models()} level={3} class="mt-7" />
+		<p class="type-label pt-3 pb-1 text-ink-secondary">
+			{m.admin_claude_default_models_hint()}
+			{m.admin_model_list_hint()}
+		</p>
+		<ModelListEditor
+			label={m.admin_claude_default_models()}
+			value={overview.defaultModels ?? [overview.model]}
+			models={overview.models ?? []}
+			disabled={saving}
+			testid="admin-claude-default-models"
+			onSave={saveDefaultModels}
+		/>
 
 		<SectionHeader title={m.admin_claude_runs_title()} level={3} class="mt-7" />
 		<dl class="grid grid-cols-3 gap-x-3.5 gap-y-4 pt-3 sm:grid-cols-6">
@@ -173,18 +225,22 @@
 					href={user.userId ? `/admin/users/${user.userId}` : undefined}
 				>
 					{#snippet valueContent()}
-						<span class="type-row-value text-right text-ink">
-							{formatUsd(user.spendUsd)}
-							<span class="text-ink-secondary"
-								>· <NumText text={m.admin_users_calls({ count: user.calls })} /></span
-							>
-						</span>
+						{@render spendText(user.spendUsd, user.calls)}
 					{/snippet}
 				</LedgerRow>
 			{/each}
 		{/if}
 	{/if}
 </section>
+
+{#snippet spendText(spendUsd: number, calls: number)}
+	<span class="type-row-value text-right text-ink">
+		{formatUsd(spendUsd)}
+		<span class="text-ink-secondary"
+			>· <NumText text={m.admin_users_calls({ count: calls })} /></span
+		>
+	</span>
+{/snippet}
 
 {#snippet callsCaption()}
 	{#if overview}<NumText text={m.admin_users_calls({ count: overview.monthCalls })} />{/if}

@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
 	getClaudeEnabled: vi.fn(),
 	getMonthSpend: vi.fn(),
 	loadModelCatalog: vi.fn(async () => {}),
+	defaults: undefined as string[] | undefined,
 	openrouter: { apiKey: 'sk-or-test' as string | undefined },
 	config: {
 		model: 'claude-opus-5-5',
@@ -26,6 +27,9 @@ vi.mock('@sentry/sveltekit', async (importOriginal) => ({
 }));
 vi.mock('$lib/server/db', () => ({ getDB: () => db }));
 vi.mock('$lib/server/claude/config', () => ({ claudeConfig: () => h.config }));
+vi.mock('$lib/server/claude/default-models', () => ({
+	getDefaultModels: async () => h.defaults ?? [h.config.model]
+}));
 vi.mock('$lib/server/claude/settings', () => ({ getClaudeEnabled: h.getClaudeEnabled }));
 vi.mock('$lib/server/claude/catalog', () => ({ loadModelCatalog: h.loadModelCatalog }));
 vi.mock('$lib/server/claude/usage', () => ({
@@ -78,6 +82,7 @@ beforeEach(() => {
 	h.loadModelCatalog.mockClear();
 	h.openrouter = { apiKey: 'sk-or-test' };
 	h.config.configured = true;
+	h.defaults = undefined;
 	h.config.model = 'claude-opus-5-5';
 	cache.replaceCatalog([entry()]);
 });
@@ -93,13 +98,15 @@ describe('gates with an OpenRouter model', () => {
 			available: true,
 			remainingUsd: 0.5,
 			blockedBy: null,
-			model: CHEAP
+			model: CHEAP,
+			providers: ['openrouter']
 		});
 		expect(chat).toEqual({
 			available: false,
 			remainingUsd: 0.5,
 			blockedBy: 'user_budget_exhausted',
-			model: 'claude-opus-5-5'
+			model: 'claude-opus-5-5',
+			providers: ['anthropic']
 		});
 		expect(capability.minTaskCallUsd(CHEAP)).toBeLessThan(0.01);
 		expect(h.loadModelCatalog).toHaveBeenCalled();
@@ -111,7 +118,7 @@ describe('gates with an OpenRouter model', () => {
 		expect(capabilities).toEqual({
 			available: true,
 			remainingBudgetUsd: 0.5,
-			chat: { available: true, remainingBudgetUsd: 0.5, provider: 'openrouter' }
+			chat: { available: true, remainingBudgetUsd: 0.5, queue: true, provider: 'openrouter' }
 		});
 	});
 
@@ -147,12 +154,44 @@ describe('gates with an OpenRouter model', () => {
 		expect(h.getClaudeEnabled).not.toHaveBeenCalled();
 	});
 
-	test('a disabled model falls back to the server default', async () => {
+	test('a disabled model without a fallback is not configured, never the default model', async () => {
 		cache.replaceCatalog([entry({ enabled: false })]);
 		access({ model: CHEAP });
-		expect(await chatCapability.getChatGateState('user-1')).toMatchObject({
-			model: 'claude-opus-5-5'
+		expect(await chatCapability.getChatCapability('user-1')).toEqual({
+			available: false,
+			blockedReason: 'not_configured',
+			provider: 'openrouter'
 		});
+	});
+
+	test('names every provider of a list that can use both, the first choice first', async () => {
+		access({ model: CHEAP, fallbackModels: ['claude-haiku-5-5'] });
+		expect(await chatCapability.getChatCapability('user-1')).toEqual({
+			available: true,
+			remainingBudgetUsd: 0.5,
+			queue: true,
+			providers: ['openrouter', 'anthropic']
+		});
+	});
+
+	test('prices and names only what can run: without its key a provider gets nothing', async () => {
+		h.openrouter = { apiKey: undefined };
+		access({ model: CHEAP, fallbackModels: ['claude-haiku-5-5'] });
+		expect(await chatCapability.getChatGateState('user-1')).toMatchObject({
+			model: 'claude-haiku-5-5',
+			providers: ['anthropic']
+		});
+	});
+
+	test('a user without a list of their own gets the default list', async () => {
+		h.defaults = [CHEAP, 'claude-haiku-5-5'];
+		access({});
+		const [task, chat] = await capability.gateStatesFor('user-1', [
+			capability.minTaskCallUsd,
+			chatCapability.minChatCallUsd
+		]);
+		expect(task).toMatchObject({ model: CHEAP, providers: ['openrouter', 'anthropic'] });
+		expect(chat).toMatchObject({ model: CHEAP, providers: ['openrouter', 'anthropic'] });
 	});
 
 	test('an OpenRouter server default missing from the catalog is not configured', async () => {
@@ -171,15 +210,17 @@ describe('gates with an OpenRouter model', () => {
 				available: true,
 				remainingUsd: 2.345,
 				blockedBy: null,
-				model: 'claude-opus-5-5'
+				model: 'claude-opus-5-5',
+				providers: ['anthropic']
 			})
-		).toEqual({ available: true, remainingBudgetUsd: 2.35, provider: 'anthropic' });
+		).toEqual({ available: true, remainingBudgetUsd: 2.35, queue: true, provider: 'anthropic' });
 		expect(
 			chatCapability.toChatCapability({
 				available: false,
 				remainingUsd: 0,
 				blockedBy: null,
-				model: CHEAP
+				model: CHEAP,
+				providers: ['openrouter']
 			})
 		).toEqual({ available: false, provider: 'openrouter' });
 	});

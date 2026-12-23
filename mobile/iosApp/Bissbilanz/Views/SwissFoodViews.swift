@@ -107,9 +107,10 @@ struct SwissFoodPickerRow: View {
     }
 }
 
-/// The Swiss group while it loads, or when the database could not answer: a
-/// quiet line, never an alert, that leaves the rest of the search alone.
-struct SwissFoodStatusRow: View {
+/// The Swiss group while it loads, or a source of a food search (Swiss
+/// database, Open Food Facts) that could not answer: a quiet line, never an
+/// alert, that leaves the rest of the search alone.
+struct FoodSourceStatusRow: View {
     let text: String
 
     var body: some View {

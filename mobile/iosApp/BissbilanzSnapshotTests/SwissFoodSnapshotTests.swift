@@ -51,7 +51,13 @@ extension SnapshotTests {
             for style in styles {
                 let app = try SnapshotApp(locale: locale, mode: mode, urlProtocol: SwissFoodURLProtocol.self)
                 let isWhole = whole && style == .light
-                let image = try await SnapshotRenderer.screen(app.host(content()), style: style, whole: isWhole)
+                // Log food asks Open Food Facts a second after the query is set.
+                let image = try await SnapshotRenderer.screen(
+                    app.host(content()),
+                    style: style,
+                    whole: isWhole,
+                    after: .seconds(2)
+                )
                 assertImageSnapshot(
                     image,
                     named: isWhole ? "\(style.snapshotName)-full" : style.snapshotName,
@@ -86,7 +92,8 @@ private struct SwissLogFoodHost: View {
 
 /// The server of a signed-in snapshot: it answers the Swiss Food Composition
 /// Database search with four foods per 100 g, in the language asked for, and
-/// fails every other request at once, as `OfflineURLProtocol` does.
+/// the Open Food Facts search with nothing, and fails every other request at
+/// once, as `OfflineURLProtocol` does.
 final class SwissFoodURLProtocol: URLProtocol {
     override class func canInit(with _: URLRequest) -> Bool {
         true
@@ -97,7 +104,8 @@ final class SwissFoodURLProtocol: URLProtocol {
     }
 
     override func startLoading() {
-        guard let url = request.url, url.path == "/api/swiss-foods/search",
+        guard let url = request.url,
+              ["/api/swiss-foods/search", "/api/openfoodfacts/search"].contains(url.path),
               let response = HTTPURLResponse(
                   url: url,
                   statusCode: 200,
@@ -112,8 +120,11 @@ final class SwissFoodURLProtocol: URLProtocol {
             .queryItems?
             .first { $0.name == "lang" }?
             .value
+        let json = url.path == "/api/swiss-foods/search"
+            ? Self.searchJSON(german: language == "de")
+            : #"{"results": [], "unavailable": false}"#
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(Self.searchJSON(german: language == "de").utf8))
+        client?.urlProtocol(self, didLoad: Data(json.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 

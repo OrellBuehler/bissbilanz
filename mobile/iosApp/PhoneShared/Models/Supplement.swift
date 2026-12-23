@@ -87,6 +87,10 @@ struct Supplement: Codable, Identifiable {
     let scheduleType: ScheduleType
     let scheduleDays: [Int]?
     let scheduleStartDate: String?
+    /// The schedule as a recurrence rule (`ScheduleRule`), canonical from the server. Optional so
+    /// cached JSON and older servers, which only know `scheduleType` and `scheduleDays`, still
+    /// decode; `SupplementSchedule.rule(for:)` reads this first and the legacy fields second.
+    var scheduleRule: String? = nil
     let isActive: Bool
     let sortOrder: Int
     let timeOfDay: String?
@@ -145,6 +149,7 @@ struct SupplementCreate: Codable {
     let scheduleType: ScheduleType
     var scheduleDays: [Int]?
     var scheduleStartDate: String?
+    var scheduleRule: String?
     var isActive: Bool?
     var sortOrder: Int?
     var timeOfDay: String?
@@ -157,6 +162,7 @@ struct SupplementUpdate: Codable {
     var scheduleType: ScheduleType?
     var scheduleDays: [Int]?
     var scheduleStartDate: String?
+    var scheduleRule: String?
     var isActive: Bool?
     var sortOrder: Int?
     var timeOfDay: String?

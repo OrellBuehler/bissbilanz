@@ -118,6 +118,34 @@ describe('api/supplements', () => {
 			expect(data.supplements[0].name).toBe('Vitamin D3');
 		});
 
+		test('returns the schedule rule next to the legacy schedule fields', async () => {
+			mockListResult = [
+				{ ...TEST_SUPPLEMENT, scheduleRule: 'FREQ=DAILY' },
+				{
+					...TEST_SUPPLEMENT,
+					id: '10000000-0000-4000-8000-000000000061',
+					scheduleType: 'specific_days' as const,
+					scheduleDays: [1, 4],
+					scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH'
+				},
+				{
+					...TEST_SUPPLEMENT,
+					id: '10000000-0000-4000-8000-000000000063',
+					scheduleRule: null
+				}
+			];
+			const event = createMockEvent({ user: TEST_USER });
+			const response = await supplementsModule.GET(event);
+			await expectResponseContract('GET', '/api/supplements', response);
+			const data = await response.json();
+			expect(data.supplements.map((s: any) => s.scheduleRule)).toEqual([
+				'FREQ=DAILY',
+				'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH',
+				null
+			]);
+			expect(data.supplements[1].scheduleDays).toEqual([1, 4]);
+		});
+
 		test('returns empty array when no supplements', async () => {
 			const event = createMockEvent({ user: TEST_USER });
 			const response = await supplementsModule.GET(event);
@@ -152,6 +180,25 @@ describe('api/supplements', () => {
 			const data = await response.json();
 			expect(response.status).toBe(201);
 			expect(data.supplement.name).toBe('Vitamin D3');
+		});
+
+		test('creates supplement with a schedule rule and no scheduleType', async () => {
+			mockCreateResult = {
+				...TEST_SUPPLEMENT,
+				scheduleType: 'specific_days',
+				scheduleDays: [1, 4],
+				scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH'
+			};
+			const { scheduleType: _scheduleType, ...withoutType } = VALID_SUPPLEMENT_PAYLOAD;
+			const event = createMockEvent({
+				user: TEST_USER,
+				body: { ...withoutType, scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TH,MO' }
+			});
+			const response = await supplementsModule.POST(event);
+			await expectResponseContract('POST', '/api/supplements', response);
+			const data = await response.json();
+			expect(response.status).toBe(201);
+			expect(data.supplement.scheduleRule).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH');
 		});
 
 		test('returns 400 for invalid payload', async () => {
@@ -219,6 +266,25 @@ describe('api/supplements', () => {
 			const data = await response.json();
 			expect(response.status).toBe(200);
 			expect(data.supplement.name).toBe('Updated D3');
+		});
+
+		test('updates the schedule rule', async () => {
+			mockUpdateResult = {
+				...TEST_SUPPLEMENT,
+				scheduleType: 'specific_days',
+				scheduleDays: [5],
+				scheduleRule: 'FREQ=MONTHLY;BYMONTHDAY=1,-1'
+			};
+			const event = createMockEvent({
+				user: TEST_USER,
+				params: { id: TEST_SUPPLEMENT.id },
+				body: { scheduleRule: 'FREQ=MONTHLY;BYMONTHDAY=1,-1' }
+			});
+			const response = await supplementIdModule.PATCH(event);
+			await expectResponseContract('PATCH', '/api/supplements/{id}', response);
+			const data = await response.json();
+			expect(response.status).toBe(200);
+			expect(data.supplement.scheduleRule).toBe('FREQ=MONTHLY;BYMONTHDAY=1,-1');
 		});
 
 		test('returns 404 when supplement not found', async () => {
@@ -440,6 +506,19 @@ describe('api/supplements', () => {
 			const data = await response.json();
 			expect(response.status).toBe(200);
 			expect(data.date).toBe('2026-02-27');
+		});
+
+		test('returns the schedule rule of each listed supplement', async () => {
+			mockListResult = [
+				{ ...TEST_SUPPLEMENT, scheduleRule: 'FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=-1' }
+			];
+			const event = createMockEvent({ user: TEST_USER, params: { date: '2026-02-27' } });
+			const response = await supplementChecklistModule.GET(event);
+			await expectResponseContract('GET', '/api/supplements/{date}/checklist', response);
+			const data = await response.json();
+			expect(data.checklist[0].supplement.scheduleRule).toBe(
+				'FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=-1'
+			);
 		});
 	});
 });

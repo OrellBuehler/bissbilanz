@@ -93,6 +93,14 @@ export async function patchKillSwitch(enabled: boolean): Promise<boolean> {
 	return data.enabled;
 }
 
+export async function patchDefaultModels(defaultModels: string[]): Promise<string[]> {
+	const { data, error, response } = await client.PATCH('/api/admin/claude', {
+		body: { defaultModels }
+	});
+	if (!data) failure(response, error);
+	return data.defaultModels ?? defaultModels;
+}
+
 export async function fetchAiModels(): Promise<AdminAiModels> {
 	const { data, error, response } = await client.GET('/api/admin/ai-models');
 	if (!data) failure(response, error);

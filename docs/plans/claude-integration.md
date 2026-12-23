@@ -215,7 +215,7 @@ Default user budget $10: a task costs roughly $0.08–0.15 on Opus 5.5 (cached ~
 1–3 photos at ~1.4k tokens each, 3–4 loop calls, adaptive thinking at `effort: 'low'`), so $10 covers
 ~70–120 meals a month, i.e. 2–4 a day; nine users at full default spend reach the $90 global cap,
 which fits the user base. The admin raises individual budgets; the admin UI shows real per-call cost
-to recalibrate after the first week. `CLAUDE_MODEL` is display-only in the admin UI.
+to recalibrate after the first week. `CLAUDE_MODEL` is only the start value of the default models (§6.6).
 
 ## 4. Admin guard and admin flag
 
@@ -466,12 +466,32 @@ prompt, completion } }` with the catalog's base prices (USD per 1M tokens, a hai
 - Web search and fetch are Anthropic server tools: OpenRouter models never get them, and the prompts,
   built from the declared tools, do not mention them. A model without image input fails a call with
   photos before any reservation (`images_unsupported`), and the chat refuses a message to a
-  conversation that holds photos.
+  conversation that holds photos, unless another model of the user's list (§6.6) reads them.
 - A model is only added when it supports tools, is served on the Messages API, has a fixed per-token
   price and a context window of at least `CHAT_FIRST_CALL_INPUT_TOKENS + CHAT_MAX_TOKENS` tokens.
-  The server default (`CLAUDE_MODEL`) can be neither disabled nor deleted.
-  `claude_access.task_model` optionally gives AI tasks (and replies) their own model; null uses
-  `claude_access.model`.
+  A model of the default list (§6.6) can be neither disabled nor deleted.
+
+### 6.6 Model lists and fallback (added 2026-12)
+
+A user has an ordered list of up to five models for the chat and optionally another for AI tasks and
+replies. The list is both the permission and the order: a call never uses a model outside it.
+
+- Storage: `claude_access.model` + `fallback_models` (chat), `task_model` + `task_fallback_models`
+  (tasks). No `task_model` means the chat list, no `model` the default list: `app_settings`
+  `claude_default_models`, set in /admin, or `CLAUDE_MODEL` until one is saved. `loadModelList`
+  resolves it; models that are no longer offered or whose provider has no key are skipped.
+- `claude/fallback.ts` holds the rules. `ModelRoute` moves to the next model when the current one
+  cannot answer: no credit, rate limit, 5xx, timeout, connection error, rejected key, unknown model,
+  no OpenRouter provider, or photos it cannot read. No credit and a 401 skip the provider's other
+  models too. The user's own budget being used up, the kill switch, missing access, a refusal and a
+  stopped run end the run as before. A fallback that does not fit the request (its budget reservation
+  or a request error) is passed over. When no model is left, the first retryable error counts.
+- A failed model is tried last for one minute (or as long as its `retry-after` asks, at most ten), a
+  provider without credit for ten minutes. In memory only.
+- A run never goes back to an earlier model, and text that was already streamed is not continued by
+  another one. Thinking blocks stay behind on a switch (`historyForSwitch` for tasks).
+- A list with photos in the request uses only the models that read them, if there are any.
+- `ChatCapability.providers` names every provider of the chat list for the privacy notice.
 
 ## 7. AI task processing (phase 2b)
 

@@ -1492,7 +1492,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Text search Open Food Facts products. Online fallback used by the food picker when local + catalog results are sparse. */
+		/** @description Text search Open Food Facts products. Online fallback used by the food picker when local + catalog results are sparse. Open Food Facts allows few searches a minute and no search-as-you-type: wait until typing has stopped for a second. Answers are cached for a day. */
 		get: operations['searchOpenFoodFacts'];
 		put?: never;
 		post?: never;
@@ -1636,6 +1636,40 @@ export interface paths {
 		/** @description Send a message and start the run that answers it. Answers 202 at once; the run continues on the server whether or not the client stays connected, and its progress arrives through the events endpoint. The message `id` is the idempotency key: sending the same id again returns the stored message and its run (202) and never starts a second run, so retry with the same id after a network error; no Idempotency-Key header is needed. A run waiting for a confirmation is cancelled by a new message that is accepted (reason `superseded`, its action `cancelled`). Photos are copied into the chat. Online only: never queue it offline for a later replay. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
 		post: operations['sendChatMessage'];
 		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/chat/conversations/{id}/queue': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Send a message whether or not the assistant is busy. With no active run and nothing waiting it starts at once, exactly like POST …/messages (a run waiting for a confirmation is superseded). Otherwise the message waits: the server starts it on its own once the messages before it are answered, also when no client is connected. While a run waits for a confirmation, so does the queue. Stopping a run (POST /api/chat/runs/{id}/cancel) makes the waiting messages wait for the user (holdReason `stopped`), as do a closed gate and a full conversation; sending the same id again lets that one go on. The message `id` is the idempotency key, as for POST …/messages. Queued messages count against the limits of the conversation and of the day. Offer this only when the chat capability has `queue: true`. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
+		post: operations['queueChatMessage'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/chat/conversations/{id}/queue/{messageId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Remove a message that still waits, with the copies of its photos. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
+		delete: operations['removeQueuedChatMessage'];
 		options?: never;
 		head?: never;
 		patch?: never;
@@ -2254,10 +2288,15 @@ export interface components {
 		};
 		SupplementCreate: {
 			name: string;
-			/** @enum {string} */
-			scheduleType: 'daily' | 'every_other_day' | 'weekly' | 'specific_days';
+			/**
+			 * @description Legacy schedule. Required unless scheduleRule is given; ignored when it is (the server then derives it from the rule).
+			 * @enum {string}
+			 */
+			scheduleType?: 'daily' | 'every_other_day' | 'weekly' | 'specific_days';
 			scheduleDays?: number[] | null;
 			scheduleStartDate?: string | null;
+			/** @description Recurrence rule, a subset of the iCalendar RRULE (RFC 5545), anchored at scheduleStartDate: FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1. A month without the chosen day (the 31st in April) is skipped. COUNT, UNTIL, WKST, BYMONTH and every other part are refused. Read leniently (case, an RRULE: prefix, part order) and stored and returned in canonical form. When given, it decides the schedule, and scheduleType and scheduleDays are set to the nearest legacy approximation whatever is sent alongside; prefer it over scheduleType. */
+			scheduleRule?: string | null;
 			isActive?: boolean;
 			sortOrder?: number;
 			timeOfDay?: ('morning' | 'noon' | 'evening' | 'anytime') | null;
@@ -2270,6 +2309,8 @@ export interface components {
 			scheduleType?: 'daily' | 'every_other_day' | 'weekly' | 'specific_days';
 			scheduleDays?: number[] | null;
 			scheduleStartDate?: string | null;
+			/** @description Recurrence rule, a subset of the iCalendar RRULE (RFC 5545), anchored at scheduleStartDate: FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1. A month without the chosen day (the 31st in April) is skipped. COUNT, UNTIL, WKST, BYMONTH and every other part are refused. Read leniently (case, an RRULE: prefix, part order) and stored and returned in canonical form. When given, it decides the schedule, and scheduleType and scheduleDays are set to the nearest legacy approximation whatever is sent alongside; prefer it over scheduleType. */
+			scheduleRule?: string | null;
 			isActive?: boolean;
 			sortOrder?: number;
 			timeOfDay?: ('morning' | 'noon' | 'evening' | 'anytime') | null;
@@ -2541,13 +2582,19 @@ export interface components {
 			enabled?: boolean;
 			monthlyBudgetUsd?: number | null;
 			note?: string | null;
-			/** @description The model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. null uses the server default. */
+			/** @description The first model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. The user runs on this model and `fallbackModels` only. null uses the default list. */
 			model?: string | null;
-			/** @description The model of AI tasks and replies to them, from the same `models` list. null uses `model`. */
+			/** @description The models tried in this order after `model`, when it or its provider cannot answer (no credit, a rate limit, an outage), from the same `models` list. It replaces the stored list; a repeated id and `model` itself are dropped. Needs a `model`: setting that to null clears it. */
+			fallbackModels?: string[];
+			/** @description The first model of AI tasks and replies to them, from the same `models` list. null uses `model` and `fallbackModels`. */
 			taskModel?: string | null;
+			/** @description The models tried in this order after `taskModel`, when it or its provider cannot answer (no credit, a rate limit, an outage), from the same `models` list. It replaces the stored list; a repeated id and `taskModel` itself are dropped. Needs a `taskModel`: setting that to null clears it. */
+			taskFallbackModels?: string[];
 		};
 		AdminClaudeSettingsUpdate: {
-			enabled: boolean;
+			enabled?: boolean;
+			/** @description The models of every user without a list of their own, tried in this order: ids from the `models` list of GET /api/admin/claude. Until it is set, the CLAUDE_MODEL setting of the server. */
+			defaultModels?: string[];
 		};
 		AdminAiModelCreate: {
 			/** @description The OpenRouter model id (author/model, optionally :variant; never :online). The server reads its name, prices and capabilities from OpenRouter. */
@@ -3297,6 +3344,8 @@ export interface components {
 			scheduleType: 'daily' | 'every_other_day' | 'weekly' | 'specific_days';
 			scheduleDays: number[] | null;
 			scheduleStartDate: string | null;
+			/** @description The schedule as a recurrence rule, a subset of the iCalendar RRULE (RFC 5545) anchored at scheduleStartDate: FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1. Always filled in canonical form by the server (the stored rule, or the one scheduleType and scheduleDays describe), so a client reads it first and falls back to scheduleType and scheduleDays only when it is absent or unreadable. scheduleType and scheduleDays carry the nearest legacy approximation (due at least as often) for builds that do not know the rule. */
+			scheduleRule?: string | null;
 			/** @default true */
 			isActive: boolean;
 			sortOrder: number;
@@ -3667,8 +3716,12 @@ export interface components {
 			blockedReason?: string;
 			/** @description USD left this month (2 decimals), only when available. */
 			remainingBudgetUsd?: number;
-			/** @description Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access). Clients must accept values not listed here. */
+			/** @description true when messages can be sent while the assistant is still answering (POST …/queue). Absent on older servers and while chat is unavailable. */
+			queue?: boolean;
+			/** @description Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access) and when it is more than one (see providers). Clients must accept values not listed here. */
 			provider?: string;
+			/** @description Set instead of provider when the user's chat has fallback models of another provider: every one that may receive the chat data, the first choice first. Same values as provider. Clients must accept values not listed here. */
+			providers?: string[];
 		};
 		MealTypesListResponse: {
 			mealTypes: components['schemas']['MealType'][];
@@ -4175,6 +4228,8 @@ export interface components {
 		};
 		OpenFoodFactsSearchResponse: {
 			results: components['schemas']['OpenFoodFactsProduct'][];
+			/** @description True when Open Food Facts could not be asked (it refused, timed out, or this server reached its limit of searches a minute), so empty `results` do not mean that nothing matches. Say so; never an error. Absent on servers before 2.6.0. */
+			unavailable?: boolean;
 		};
 		OpenFoodFactsProduct: {
 			id: string;
@@ -4424,6 +4479,8 @@ export interface components {
 			/** @description Oldest first. The assistant message of an active run already contains every event up to lastSeq. */
 			messages: components['schemas']['ChatMessage'][];
 			pendingActions: components['schemas']['ChatAction'][];
+			/** @description Messages waiting for the assistant, oldest first; they are not in messages yet. Absent on older servers. */
+			queuedMessages?: components['schemas']['ChatQueuedMessage'][];
 			activeRun: components['schemas']['ChatRun'] | null;
 			/** @description Continue with GET …/events?after=lastSeq. */
 			lastSeq: number;
@@ -4477,11 +4534,35 @@ export interface components {
 			/** @description action parts: when the action expires (ISO 8601). Omitted when the action has none, never an empty string. */
 			expiresAt?: string;
 		};
+		/** @description A message sent while the assistant was still busy, waiting for its turn. */
+		ChatQueuedMessage: {
+			/**
+			 * Format: uuid
+			 * @description The id the message keeps when the assistant starts on it.
+			 */
+			id: string;
+			/** Format: uuid */
+			conversationId: string;
+			text: string;
+			/** @description Its photos: /uploads/<uuid>.webp. */
+			imageUrls: string[];
+			/** @description null: the server starts the message on its own when the messages before it are answered. Otherwise it waits for the user, who sends it again or removes it: stopped (they stopped the answer it waited behind), chat_unavailable, budget_exhausted, conversation_too_long. Clients must accept values not listed here. */
+			holdReason: string | null;
+			createdAt: string;
+		};
 		ChatMessageAcceptedResponse: {
 			message: components['schemas']['ChatMessage'];
 			run: components['schemas']['ChatRun'];
 			/** @description Seq of this message’s message_created event. */
 			seq: number;
+		};
+		ChatMessageQueuedResponse: {
+			/** @description Set when the message waits; null when its run started (message and run). */
+			queued: components['schemas']['ChatQueuedMessage'] | null;
+			message: components['schemas']['ChatMessage'] | null;
+			run: components['schemas']['ChatRun'] | null;
+			/** @description Seq of the message’s message_queued or message_created event; null when the id was already waiting. */
+			seq: number | null;
 		};
 		ChatEventsResponse: {
 			events: components['schemas']['ChatEvent'][];
@@ -4522,6 +4603,9 @@ export interface components {
 			action?: components['schemas']['ChatAction'];
 			/** @description message_created and message_completed: the full message. */
 			message?: components['schemas']['ChatMessage'];
+			/** @description message_queued: the waiting message, sent again when its holdReason changes (upsert by id). */
+			queued?: components['schemas']['ChatQueuedMessage'];
+			/** @description run_started, run_resumed and run_finished; also message_created, where it is the queued run that will answer the message (absent on older servers). */
 			run?: components['schemas']['ChatRun'];
 			/** @description run_finished: chat availability after the run. */
 			capability?: components['schemas']['ChatCapability'];
@@ -4564,9 +4648,13 @@ export interface components {
 			note: string | null;
 			model: string | null;
 			effectiveModel: string;
-			/** @description The model of AI tasks; null (or absent) uses `model`. */
+			/** @description The models tried after `model`, in this order; empty without a `model`. */
+			fallbackModels?: string[];
+			/** @description The first model of AI tasks; null (or absent) uses `model` and `fallbackModels`. */
 			taskModel?: string | null;
-			/** @description The model AI tasks run with now: taskModel, model or the server default. */
+			/** @description The models tried after `taskModel`, in this order; empty without a `taskModel`. */
+			taskFallbackModels?: string[];
+			/** @description The model AI tasks start with now: the first usable one of their list, the chat list or the default list. */
 			effectiveTaskModel?: string;
 		};
 		AdminUserDetailResponse: {
@@ -4575,6 +4663,9 @@ export interface components {
 			recentCalls: components['schemas']['AdminRecentCall'][];
 			auditLog: components['schemas']['AdminAuditEntry'][];
 			models: components['schemas']['AdminClaudeModel'][];
+			/** @description The models of a user without a `model`, in the order they are tried. */
+			defaultModels?: string[];
+			/** @description The first usable one of defaultModels. */
 			defaultModel: string;
 			defaultModelLabel: string;
 		};
@@ -4621,6 +4712,8 @@ export interface components {
 			provider?: string;
 			/** @description Whether the model reads photos; AI tasks and chats with photos fail on one that does not. */
 			supportsImages?: boolean;
+			/** @description Whether the key of its provider is set; without it the model is skipped. */
+			available?: boolean;
 		};
 		AdminClaudeAccessResponse: {
 			access: components['schemas']['AdminClaudeAccess'];
@@ -4632,9 +4725,13 @@ export interface components {
 			note: string | null;
 			model: string | null;
 			effectiveModel: string;
-			/** @description The model of AI tasks; null (or absent) uses `model`. */
+			/** @description The models tried after `model`, in this order; empty without a `model`. */
+			fallbackModels?: string[];
+			/** @description The first model of AI tasks; null (or absent) uses `model` and `fallbackModels`. */
 			taskModel?: string | null;
-			/** @description The model AI tasks run with now: taskModel, model or the server default. */
+			/** @description The models tried after `taskModel`, in this order; empty without a `taskModel`. */
+			taskFallbackModels?: string[];
+			/** @description The model AI tasks start with now: the first usable one of their list, the chat list or the default list. */
 			effectiveTaskModel?: string;
 			grantedAt: string | null;
 			updatedAt: string;
@@ -4644,15 +4741,28 @@ export interface components {
 			/** @description Whether OPENROUTER_API_KEY is set; without it the catalog models cannot run. */
 			openRouterConfigured?: boolean;
 			enabled: boolean;
+			/** @description The first usable one of defaultModels. */
 			model: string;
+			/** @description The models of every user without a list of their own, in the order they are tried. */
+			defaultModels?: string[];
+			/** @description Every model that can be put in a list. */
+			models?: components['schemas']['AdminClaudeModel'][];
 			monthStart: string;
 			globalBudgetUsd: number;
 			defaultUserBudgetUsd: number;
 			monthSpendUsd: number;
 			monthCalls: number;
+			/** @description This month's spend of each provider that was called. Only calls of this server count, not other use of the same provider account. */
+			spendByProvider?: components['schemas']['AdminProviderSpend'][];
 			openReservations: number;
 			topUsers: components['schemas']['AdminTopUser'][];
 			runs: components['schemas']['AdminClaudeRuns'];
+		};
+		AdminProviderSpend: {
+			/** @description Who was called. Values: anthropic, openrouter; more can be added, so accept unknown values. */
+			provider: string;
+			spendUsd: number;
+			calls: number;
 		};
 		AdminTopUser: {
 			userId: string | null;
@@ -4671,6 +4781,7 @@ export interface components {
 		};
 		AdminClaudeSettingsResponse: {
 			enabled: boolean;
+			defaultModels?: string[];
 		};
 		AdminAiModelsResponse: {
 			models: components['schemas']['AdminAiModel'][];
@@ -4706,9 +4817,9 @@ export interface components {
 			enabled: boolean;
 			/** @description The prices were typed by an admin; a refresh from the provider replaces them. */
 			pricesOverridden: boolean;
-			/** @description Users whose model or task model this is. */
+			/** @description Users with this model in one of their lists. */
 			usedBy: number;
-			/** @description The server default model (CLAUDE_MODEL). */
+			/** @description Whether the default list holds this model. */
 			isDefault: boolean;
 			pricesUpdatedAt: string;
 			createdAt: string;
@@ -8370,6 +8481,123 @@ export interface operations {
 					'application/json': components['schemas']['ChatErrorResponse'];
 				};
 			};
+		};
+	};
+	queueChatMessage: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['ChatMessageCreate'];
+			};
+		};
+		responses: {
+			/** @description Accepted: the message waits (`queued`) or its run started (`message`, `run`) */
+			202: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatMessageQueuedResponse'];
+				};
+			};
+			/** @description Validation error (with `details`, no `code`), an image that is not one of the user's uploads (`invalid_image`), or photos while the account's chat model cannot read them (`images_unsupported`). */
+			400: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			401: components['responses']['UnauthorizedResponse'];
+			/** @description The bearer token lacks the account:manage scope (no `code`), or chat is not available (`chat_unavailable`, `budget_exhausted`, with `capability`). */
+			403: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			/** @description No conversation with this id for this user (`conversation_not_found`). */
+			404: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			/** @description 10 messages already wait (`queue_full`), or one of `conversation_too_long`, `message_id_conflict` and `upload_quota_exceeded` as for POST …/messages. */
+			409: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			/** @description The daily message limit (`daily_limit_reached`, waiting messages included) or the write rate limit, with Retry-After */
+			429: {
+				headers: {
+					/** @description Seconds until the rate limit window resets; clients should not retry before then. */
+					'Retry-After'?: number;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+		};
+	};
+	removeQueuedChatMessage: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+				messageId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Removed */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			403: components['responses']['ForbiddenResponse'];
+			/** @description No conversation (`conversation_not_found`) or no waiting message (`queued_message_not_found`) with this id. */
+			404: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			/** @description The assistant already started on the message (`message_started`). */
+			409: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ChatErrorResponse'];
+				};
+			};
+			429: components['responses']['RateLimitedResponse'];
 		};
 	};
 	listChatEvents: {

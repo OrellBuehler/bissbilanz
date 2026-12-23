@@ -8,8 +8,9 @@ extension SnapshotTests {
     /// lookups with its steps folded into one row (closed and opened) and the
     /// copy button under it, a one-step answer, an answer still looking things
     /// up, one stopped during a step, two failed answers of which only the last
-    /// offers Try again, and the closed row in German, where a long step label
-    /// gives way to "11 Schritte".
+    /// offers Try again, the closed row in German, where a long step label
+    /// gives way to "11 Schritte", and two messages waiting behind a running
+    /// answer.
     @MainActor
     @Suite
     struct Chat {
@@ -42,6 +43,20 @@ extension SnapshotTests {
                 Self.user("chat-try-again", "Please try again."),
                 Self.failedAnswer("chat-failed-last"),
             ])
+        }
+
+        /// One message the user has to send again, one that goes out by itself.
+        @Test func queuedAndHeld() async throws {
+            try await snapshotTranscript(
+                [Self.question, Self.runningAnswer],
+                streaming: Self.runningAnswer.id,
+                queued: [
+                    ChatQueuedMessage(
+                        id: "chat-held", text: "And the week before?", imageUrls: [], holdReason: "stopped"
+                    ),
+                    ChatQueuedMessage(id: "chat-waiting", text: "Log 150 g skyr for breakfast", imageUrls: [])
+                ]
+            )
         }
 
         private static var finishedTurns: [ChatMessage] {
@@ -204,6 +219,7 @@ extension SnapshotTests {
             _ messages: [ChatMessage],
             expanded: Set<String> = [],
             streaming: String? = nil,
+            queued: [ChatQueuedMessage] = [],
             locale: AppLocale = .en,
             styles: [UIUserInterfaceStyle] = [.light, .dark],
             fileID: StaticString = #fileID,
@@ -224,6 +240,15 @@ extension SnapshotTests {
                             expandedSteps: .constant(expanded),
                             onNewChat: {},
                             onRetry: Self.retry(message, in: messages)
+                        )
+                    }
+                    ForEach(queued) { message in
+                        ChatQueuedMessageView(
+                            message: message,
+                            isResending: false,
+                            onResend: {},
+                            onRemove: {},
+                            onNewChat: {}
                         )
                     }
                 }

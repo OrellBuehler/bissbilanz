@@ -596,6 +596,27 @@
       "when": 1796745838461,
       "tag": "0084_tricky_serpent_society",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797845355570,
+      "tag": "0085_bouncy_maverick",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797924804012,
+      "tag": "0086_nice_wilson_fisk",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797987641194,
+      "tag": "0087_wild_azazel",
+      "breakpoints": true
     }
   ]
 }

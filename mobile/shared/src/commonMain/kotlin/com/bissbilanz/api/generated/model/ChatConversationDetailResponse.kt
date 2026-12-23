@@ -19,6 +19,7 @@ import com.bissbilanz.api.generated.model.ChatAction
 import com.bissbilanz.api.generated.model.ChatCapability
 import com.bissbilanz.api.generated.model.ChatConversation
 import com.bissbilanz.api.generated.model.ChatMessage
+import com.bissbilanz.api.generated.model.ChatQueuedMessage
 import com.bissbilanz.api.generated.model.ChatRun
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -33,6 +34,7 @@ import kotlinx.serialization.encoding.*
  * @param activeRun
  * @param lastSeq Continue with GET …/events?after=lastSeq.
  * @param capability
+ * @param queuedMessages Messages waiting for the assistant, oldest first; they are not in messages yet. Absent on older servers.
  */
 @Serializable
 data class ChatConversationDetailResponse(
@@ -44,4 +46,6 @@ data class ChatConversationDetailResponse(
     // Continue with GET …/events?after=lastSeq.
     @SerialName(value = "lastSeq") @Required val lastSeq: kotlin.Int,
     @SerialName(value = "capability") @Required val capability: ChatCapability,
+    // Messages waiting for the assistant, oldest first; they are not in messages yet. Absent on older servers.
+    @SerialName(value = "queuedMessages") val queuedMessages: kotlin.collections.List<ChatQueuedMessage>? = null,
 )

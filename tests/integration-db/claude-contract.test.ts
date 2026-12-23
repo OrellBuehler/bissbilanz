@@ -12,7 +12,6 @@ import {
 } from '$lib/server/schema';
 import { closeTestDB, createTestDatabase, dropTestDatabase, runTestMigrations } from './helpers';
 import {
-	claudeConfigMock,
 	createFakeClaude,
 	message,
 	openPool,
@@ -32,6 +31,10 @@ vi.mock('@sentry/sveltekit', async (importOriginal) => ({
 	captureException: vi.fn(),
 	addBreadcrumb: vi.fn()
 }));
+// Hoisted: the API schemas imported above already load the model list, which reads the config.
+vi.mock('$lib/server/claude/config', async () =>
+	(await import('./claude-helpers')).claudeConfigMock()
+);
 
 const DB_NAME = `test_claude_contract_${randomUUID().replaceAll('-', '')}`;
 let dbUrl: string;
@@ -57,7 +60,6 @@ beforeAll(async () => {
 		await pool.client.end();
 	};
 	vi.doMock('$lib/server/db', () => ({ getDB: () => db }));
-	vi.doMock('$lib/server/claude/config', claudeConfigMock);
 	callModule = await import('$lib/server/claude/call');
 	runs = await import('$lib/server/claude/tasks/runs');
 	processor = await import('$lib/server/claude/tasks/processor');

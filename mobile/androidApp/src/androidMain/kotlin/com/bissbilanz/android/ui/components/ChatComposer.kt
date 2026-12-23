@@ -74,8 +74,9 @@ import org.koin.compose.koinInject
 /**
  * The message field of the assistant chat on a hairline-topped bar: an add-photo action, the
  * outlined field, and a solid ink send button that turns into an outlined stop while the
- * assistant is answering. Photos (camera or gallery) are encoded like an AI task's. Insets
- * are the nav host's: it already pads for the keyboard.
+ * assistant is answering. A [queueable] chat shows send beside stop once there is text, to let
+ * a message wait. Photos (camera or gallery) are encoded like an AI task's. Insets are the nav
+ * host's: it already pads for the keyboard.
  */
 @Composable
 fun ChatComposer(
@@ -93,6 +94,8 @@ fun ChatComposer(
     onStop: () -> Unit,
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
+    queueable: Boolean = false,
+    queueFull: Boolean = false,
 ) {
     val context = LocalContext.current
     val errorReporter: ErrorReporter = koinInject()
@@ -229,7 +232,8 @@ fun ChatComposer(
                     solid = false,
                     busy = stopping,
                 )
-            } else {
+            }
+            if (!working || (queueable && text.text.isNotBlank())) {
                 ComposerButton(
                     icon = Icons.Default.ArrowUpward,
                     description = stringResource(R.string.chat_send),
@@ -238,6 +242,17 @@ fun ChatComposer(
                     solid = true,
                 )
             }
+        }
+        if (queueFull) {
+            Text(
+                stringResource(R.string.chat_problem_queue_full, ChatViewModel.MAX_QUEUED_MESSAGES),
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
+                modifier =
+                    Modifier
+                        .padding(start = Dimens.ScreenPadding, end = Dimens.ScreenPadding, bottom = 10.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
         if (tooLong) {
             Text(

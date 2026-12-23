@@ -17,7 +17,20 @@ import {
 import { recipeScaleFactor, scaleIngredients } from '$lib/utils/recipe-scaling';
 import { isVolumeBasis, parseDecimal, parseRows } from '$lib/label-parser';
 import { todayHero } from '$lib/utils/today-hero';
+import {
+	formatScheduleRule,
+	isScheduleDue,
+	legacyScheduleFromRule,
+	nextScheduleDay,
+	normalizeScheduleRule,
+	parseScheduleRule,
+	scheduleRuleFromLegacy,
+	supplementScheduleRule
+} from '$lib/utils/supplement-schedule';
 import { boundAppleNonce } from '$lib/server/apple-nonce';
+import { acceptQueued, applyEvent, isFollowed, seedThread } from '$lib/chat/folder';
+import { chatTurn, type ChatTurnItem } from '$lib/chat/turn';
+import type { ChatConversationDetail, ChatEvent, ChatMessageQueued } from '$lib/chat/types';
 import { referenceIntake } from '$lib/analytics/niacin-equivalents';
 import { assessAdequacy } from '$lib/analytics/nutrient-reference';
 import {
@@ -39,8 +52,8 @@ import { runRecipeMacros } from './runners';
 
 /**
  * Cross-platform consistency for goal rules, recipe math, label parsing,
- * budget suggestions, Today's big number, the nutrient reference sets and the
- * server-bound Sign in with Apple nonce. The same JSON fixtures (tests/fixtures/shared/) are
+ * budget suggestions, Today's big number, the nutrient reference sets, the assistant chat's
+ * tool step rows and the server-bound Sign in with Apple nonce. The same JSON fixtures (tests/fixtures/shared/) are
  * asserted by the Kotlin shared module (SharedFixturesTest) and the iOS app
  * (SharedFixtureTests), so the three implementations cannot drift apart
  * unnoticed.
@@ -57,6 +70,44 @@ const labelKeys = [
 	'salt',
 	'sodium'
 ] as const;
+
+type ChatQueueInput = {
+	detail: ChatConversationDetail;
+	steps: ({ event: ChatEvent } | { response: ChatMessageQueued })[];
+};
+
+const chatQueue = (input: ChatQueueInput) => {
+	const thread = input.steps.reduce(
+		(current, step) =>
+			'event' in step ? applyEvent(current, step.event) : acceptQueued(current, step.response),
+		seedThread(input.detail)
+	);
+	return {
+		messages: thread.messages.map((message) => message.id),
+		queued: thread.queued.map(({ id, holdReason }) => ({ id, holdReason })),
+		activeRun: thread.activeRun?.id ?? null,
+		follows: isFollowed(thread)
+	};
+};
+
+const chatTurnItem = (item: ChatTurnItem) =>
+	item.kind === 'steps'
+		? {
+				key: item.key,
+				kind: item.kind,
+				state: item.state,
+				headline: item.headline.label,
+				steps: item.steps.length,
+				failed: item.failed,
+				failure: item.failure,
+				lines: item.lines.map((line) => ({
+					label: line.step.label,
+					state: line.step.state,
+					count: line.count,
+					failure: line.step.summary
+				}))
+			}
+		: { key: item.key, kind: item.kind };
 
 function run(c: FixtureCase): unknown {
 	const i = c.input;
@@ -139,9 +190,44 @@ function run(c: FixtureCase): unknown {
 			return referenceIntake(i.nutrientKey, i.amount, i.protein);
 		case 'appleBoundNonce':
 			return boundAppleNonce(i.rawNonce, i.serverOrigin);
+		case 'chatQueue':
+			return chatQueue(i as ChatQueueInput);
+		case 'chatTurn':
+			return {
+				items: chatTurn(
+					{
+						id: 'm',
+						conversationId: 'c',
+						role: 'assistant',
+						status: i.status,
+						reason: i.reason ?? null,
+						runId: null,
+						parts: i.parts,
+						createdAt: '',
+						updatedAt: ''
+					},
+					i.working
+				).map(chatTurnItem)
+			};
+		case 'normalizeScheduleRule':
+			return normalizeScheduleRule(i.rule);
+		case 'isScheduleDue':
+			return isScheduleDue(parseScheduleRule(i.rule), i.startDate, i.day);
+		case 'scheduleRuleFromLegacy':
+			return ruleText(scheduleRuleFromLegacy(i.scheduleType, i.scheduleDays));
+		case 'legacyScheduleFromRule':
+			return legacyScheduleFromRule(parseScheduleRule(i.rule)!);
+		case 'supplementScheduleRule':
+			return ruleText(supplementScheduleRule(i as Parameters<typeof supplementScheduleRule>[0]));
+		case 'nextScheduleDay':
+			return nextScheduleDay(parseScheduleRule(i.rule), i.startDate, i.from);
 		default:
 			throw new Error(`no web harness for fn ${c.fn}`);
 	}
+}
+
+function ruleText(rule: ReturnType<typeof parseScheduleRule>) {
+	return rule ? formatScheduleRule(rule) : null;
 }
 
 function suite(file: string, fixture: FixtureFile) {
@@ -162,7 +248,10 @@ for (const file of [
 	'budget-suggestions.json',
 	'today-hero.json',
 	'nutrient-references.json',
-	'apple-nonce.json'
+	'apple-nonce.json',
+	'chat-steps.json',
+	'chat-queue.json',
+	'supplement-schedule.json'
 ]) {
 	suite(file, loadFixture(file));
 }

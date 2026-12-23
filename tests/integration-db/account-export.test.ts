@@ -14,7 +14,8 @@ import {
 	recipes,
 	recipeIngredients,
 	weightEntries,
-	userGoals
+	userGoals,
+	supplements
 } from '$lib/server/schema';
 
 const DB_NAME = 'test_account_export';
@@ -122,6 +123,21 @@ beforeAll(async () => {
 			fiber: 2
 		})
 		.returning();
+	await db.insert(supplements).values([
+		{
+			userId: userAId,
+			name: 'Magnesium',
+			scheduleType: 'specific_days',
+			scheduleDays: [1, 4]
+		},
+		{
+			userId: userAId,
+			name: 'Zinc',
+			scheduleType: 'daily',
+			scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH',
+			scheduleStartDate: '2026-12-07'
+		}
+	]);
 	await db.insert(foodEntries).values({
 		userId: userB.id,
 		foodId: secret.id,
@@ -190,6 +206,15 @@ describe('buildAccountExport (integration)', () => {
 		expect(recipeRow).toContain(',recipe,1,380,13,67,7,10,');
 		const quickRow = lines.find((line) => line.includes('Street food'))!;
 		expect(quickRow).toContain(',quick,1,500,20,50,25,5,');
+
+		const byName = Object.fromEntries(json.supplements.map((s: any) => [s.name, s]));
+		expect(byName['Magnesium'].scheduleRule).toBe('FREQ=WEEKLY;BYDAY=MO,TH');
+		expect(byName['Zinc'].scheduleRule).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH');
+		const supplementsCsv = strFromU8(entries['csv/supplements.csv']).replace(/^﻿/, '');
+		expect(supplementsCsv.split('\r\n')[0]).toContain(
+			'schedule_start_date,schedule_rule,time_of_day'
+		);
+		expect(supplementsCsv).toContain('FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH');
 
 		const weightCsv = strFromU8(entries['csv/weight.csv']);
 		expect(weightCsv).toContain('2026-08-01,80.4,2026-08-01T06:30:00.000Z,');

@@ -181,6 +181,18 @@
 			"minimal": "ChatMessageAcceptedResponse.minimal.json",
 			"operations": []
 		},
+		"ChatMessageQueuedResponse": {
+			"enumVariants": [],
+			"full": "ChatMessageQueuedResponse.full.json",
+			"minimal": "ChatMessageQueuedResponse.minimal.json",
+			"operations": []
+		},
+		"ChatQueuedMessage": {
+			"enumVariants": [],
+			"full": "ChatQueuedMessage.full.json",
+			"minimal": "ChatQueuedMessage.minimal.json",
+			"operations": []
+		},
 		"ChatRunResponse": {
 			"enumVariants": [],
 			"full": "ChatRunResponse.full.json",

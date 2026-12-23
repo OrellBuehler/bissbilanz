@@ -111,6 +111,7 @@ fun FoodSearchScreen(
     val isSearching by viewModel.isSearching.collectAsStateWithLifecycle()
     val offResults by viewModel.offResults.collectAsStateWithLifecycle()
     val isSearchingOff by viewModel.isSearchingOff.collectAsStateWithLifecycle()
+    val offUnavailable by viewModel.offUnavailable.collectAsStateWithLifecycle()
     val isResolvingOff by viewModel.isResolvingOff.collectAsStateWithLifecycle()
     val swissResults by viewModel.swissResults.collectAsStateWithLifecycle()
     val isSearchingSwiss by viewModel.isSearchingSwiss.collectAsStateWithLifecycle()
@@ -353,7 +354,9 @@ fun FoodSearchScreen(
                     val external = swissResults.isNotEmpty() || offResults.isNotEmpty()
                     if (isSearching && searchResults.isEmpty() && !external) {
                         LedgerLoadingRow()
-                    } else if (!isSearching && searchResults.isEmpty() && !external && !isSearchingOff && !isSearchingSwiss) {
+                    } else if (
+                        !isSearching && searchResults.isEmpty() && !external && !offUnavailable && !isSearchingOff && !isSearchingSwiss
+                    ) {
                         PullableEmptyState(stringResource(R.string.food_search_no_results, query))
                     } else {
                         Box(modifier = Modifier.fillMaxWidth().height(2.dp)) {
@@ -369,6 +372,7 @@ fun FoodSearchScreen(
                             openFoodFactsSection(
                                 products = offResults,
                                 isLoading = isSearchingOff,
+                                unavailable = offUnavailable,
                                 enabled = !isResolvingOff,
                                 onSelect = { product ->
                                     viewModel.selectOffProduct(product) { food ->

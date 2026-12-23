@@ -1,10 +1,12 @@
 package com.bissbilanz.repository
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.bissbilanz.ErrorReporter
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.OpenFoodFactsClient
 import com.bissbilanz.api.OpenFoodFactsLookup
+import com.bissbilanz.api.OpenFoodFactsSearch
 import com.bissbilanz.api.generated.model.EntryCreate
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.FoodCreate
@@ -13,6 +15,7 @@ import com.bissbilanz.api.generated.model.FoodEnrichmentJob
 import com.bissbilanz.api.generated.model.FoodEnrichmentStatusResponse
 import com.bissbilanz.api.generated.model.FoodsListResponse
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.api.generated.model.OpenFoodFactsSearchResponse
 import com.bissbilanz.api.generated.model.ServingUnit
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppMode
@@ -36,8 +39,10 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.test.BeforeTest
@@ -48,6 +53,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class FoodRepositoryTest {
     private lateinit var api: BissbilanzApi
@@ -394,21 +402,151 @@ class FoodRepositoryTest {
     fun searchOpenFoodFactsUsesServerProxyWhenSynced() =
         runTest {
             val hits = listOf(TestFixtures.offProduct())
-            coEvery { api.searchOpenFoodFacts("juice") } returns hits
+            coEvery { api.searchOpenFoodFacts("juice") } returns OpenFoodFactsSearchResponse(hits)
 
             val found = repository.searchOpenFoodFacts("juice")
 
-            assertEquals(hits, found)
+            assertEquals(hits, found.results)
+            // A server from before 2.6.0 sends no `unavailable`.
+            assertNull(found.unavailable)
         }
 
     @Test
-    fun searchOpenFoodFactsSwallowsProxyFailure() =
+    fun searchOpenFoodFactsKeepsTheOlderAnswerOfAServerThatCannotAsk() =
         runTest {
-            coEvery { api.searchOpenFoodFacts(any()) } throws RuntimeException("OFF down")
+            val hits = listOf(TestFixtures.offProduct())
+            coEvery { api.searchOpenFoodFacts("juice") } returns OpenFoodFactsSearchResponse(hits, unavailable = true)
 
             val found = repository.searchOpenFoodFacts("juice")
 
-            assertEquals(emptyList(), found)
+            assertEquals(hits, found.results)
+            assertEquals(true, found.unavailable)
+        }
+
+    private val reporter = mockk<ErrorReporter>(relaxed = true)
+    private var now = Instant.parse("2026-11-30T12:00:00Z")
+    private val movingClock =
+        object : Clock {
+            override fun now() = now
+        }
+
+    private fun searching(
+        mode: AppMode? = null,
+        online: Boolean = true,
+    ) = repositoryWith(mode, online, reporter, movingClock)
+
+    @Test
+    fun aFailedProxySearchIsUnavailableAndReported() =
+        runTest {
+            coEvery { api.searchOpenFoodFacts(any()) } throws RuntimeException("boom")
+
+            val found = searching().searchOpenFoodFacts("juice")
+
+            assertEquals(emptyList(), found.results)
+            assertEquals(true, found.unavailable)
+            verify { reporter.captureException(match { it.message == "boom" }) }
+        }
+
+    @Test
+    fun anUnreachableServerOnlyLeavesABreadcrumb() =
+        runTest {
+            val repository = searching()
+            for (failure in listOf(IOException("timed out"), ApiException("gateway", statusCode = 503))) {
+                coEvery { api.searchOpenFoodFacts(any()) } throws failure
+
+                assertEquals(true, repository.searchOpenFoodFacts("juice").unavailable)
+            }
+
+            verify(exactly = 2) { reporter.addBreadcrumb(any(), "openfoodfacts") }
+            verify(exactly = 0) { reporter.captureException(any()) }
+        }
+
+    @Test
+    fun aRateLimitOfTheServerHoldsSearchesBackUntilItsRetryAfterHasPassed() =
+        runTest {
+            val repository = searching()
+            coEvery { api.searchOpenFoodFacts("juice") } throws ApiException("slow down", statusCode = 429, retryAfterSeconds = 30)
+            assertEquals(true, repository.searchOpenFoodFacts("juice").unavailable)
+            coEvery { api.searchOpenFoodFacts(any()) } returns OpenFoodFactsSearchResponse(listOf(TestFixtures.offProduct()))
+
+            now += 29.seconds
+            assertEquals(true, repository.searchOpenFoodFacts("milk").unavailable)
+            coVerify(exactly = 1) { api.searchOpenFoodFacts(any()) }
+
+            now += 1.seconds
+            assertEquals(1, repository.searchOpenFoodFacts("milk").results.size)
+            coVerify(exactly = 2) { api.searchOpenFoodFacts(any()) }
+            verify(exactly = 0) { reporter.captureException(any()) }
+        }
+
+    @Test
+    fun aRateLimitWithoutRetryAfterHoldsSearchesBackForAMinute() =
+        runTest {
+            val repository = searching()
+            coEvery { api.searchOpenFoodFacts(any()) } throws ApiException("slow down", statusCode = 429)
+            repository.searchOpenFoodFacts("juice")
+
+            now += 59.seconds
+            repository.searchOpenFoodFacts("juice")
+            coVerify(exactly = 1) { api.searchOpenFoodFacts(any()) }
+
+            now += 1.seconds
+            repository.searchOpenFoodFacts("juice")
+            coVerify(exactly = 2) { api.searchOpenFoodFacts(any()) }
+        }
+
+    @Test
+    fun nothingIsAskedOfOpenFoodFactsOffline() =
+        runTest {
+            for (mode in listOf(null, AppMode.LOCAL)) {
+                val found = searching(mode, online = false).searchOpenFoodFacts("juice")
+
+                assertEquals(OpenFoodFactsSearchResponse(emptyList()), found)
+            }
+
+            coVerify(exactly = 0) { api.searchOpenFoodFacts(any()) }
+            coVerify(exactly = 0) { offClient.searchProducts(any()) }
+        }
+
+    @Test
+    fun aRefusalOnDeviceIsABreadcrumbAndASearchNotSentLeavesNothing() =
+        runTest {
+            val repository = searching(AppMode.LOCAL)
+            coEvery { offClient.searchProducts("juice") } returns OpenFoodFactsSearch.Unavailable(429)
+            coEvery { offClient.searchProducts("milk") } returns OpenFoodFactsSearch.Unavailable()
+
+            assertEquals(true, repository.searchOpenFoodFacts("juice").unavailable)
+            assertEquals(true, repository.searchOpenFoodFacts("milk").unavailable)
+
+            verify(exactly = 1) { reporter.addBreadcrumb(any(), "openfoodfacts") }
+            verify(exactly = 0) { reporter.captureException(any()) }
+        }
+
+    @Test
+    fun anUnreadableOrUnexpectedAnswerOnDeviceIsReported() =
+        runTest {
+            val repository = searching(AppMode.LOCAL)
+            val unreadable = IllegalStateException("unreadable")
+            coEvery { offClient.searchProducts("juice") } returns OpenFoodFactsSearch.Unavailable(200, unreadable)
+            coEvery { offClient.searchProducts("milk") } returns OpenFoodFactsSearch.Unavailable(400)
+
+            assertEquals(true, repository.searchOpenFoodFacts("juice").unavailable)
+            assertEquals(true, repository.searchOpenFoodFacts("milk").unavailable)
+
+            verify { reporter.captureException(unreadable) }
+            verify(exactly = 2) { reporter.captureException(any()) }
+        }
+
+    @Test
+    fun aTimeoutOnDeviceOnlyLeavesABreadcrumb() =
+        runTest {
+            coEvery { offClient.searchProducts(any()) } throws IOException("timed out")
+
+            val found = searching(AppMode.LOCAL).searchOpenFoodFacts("juice")
+
+            assertEquals(true, found.unavailable)
+            verify { reporter.addBreadcrumb(any(), "openfoodfacts") }
+            verify(exactly = 0) { reporter.captureException(any()) }
         }
 
     @Test
@@ -881,17 +1019,20 @@ class FoodRepositoryTest {
     private fun repositoryWith(
         mode: AppMode? = null,
         online: Boolean = true,
+        errorReporter: ErrorReporter = NoopErrorReporter(),
+        clock: Clock = Clock.System,
     ) = FoodRepository(
         api,
         db,
         cacheDb,
         syncQueue,
         json,
-        NoopErrorReporter(),
+        errorReporter,
         appModeManager(mode),
         offClient,
         mockk<ConnectivityProvider>(relaxed = true) { every { isOnline } returns MutableStateFlow(online) },
         kotlinx.coroutines.Dispatchers.Unconfined,
+        clock,
     )
 
     private fun barcodeFood(

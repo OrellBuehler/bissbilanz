@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/sveltekit';
 import { callClaude } from '../call';
 import { claudeConfig } from '../config';
 import { ClaudeAbortedError, ClaudeApiError } from '../errors';
+import type { ModelRoute } from '../fallback';
 import { acceptWebFetch, isWebFetchAccepted, isWebFetchTool, rejectWebFetch } from '../models';
 
 export const MAX_TOOL_CALLS_PER_RESPONSE = 20;
@@ -13,11 +14,14 @@ export type ToolLoop = {
 	userId: string;
 	taskId: string;
 	feature: string;
-	model: string;
-	system: Anthropic.TextBlockParam[];
+	route: ModelRoute;
+	// The prompt and tools of a model: only a Claude model has web tools.
+	prepare: (model: string) => {
+		system: Anthropic.TextBlockParam[];
+		tools: Anthropic.ToolUnion[];
+	};
 	content: Anthropic.ContentBlockParam[];
 	imageCount: number;
-	tools: Anthropic.ToolUnion[];
 	signal: AbortSignal;
 	nudge: string;
 	nudgeNoTerminal: string;
@@ -37,6 +41,10 @@ const hasUnansweredServerTool = (content: Anthropic.ContentBlock[]): boolean => 
 	);
 	return content.some((block) => block.type === 'server_tool_use' && !answered.has(block.id));
 };
+
+// A strict tool call that broke its schema: the reply is discarded, none of its calls run.
+const isSchemaFailure = (response: Anthropic.Message): boolean =>
+	(response.stop_reason as string | null) === 'schema_enforcement_failed';
 
 const isInvalidRequest = (error: unknown): error is ClaudeApiError =>
 	error instanceof ClaudeApiError && error.kind === 'invalid_request' && error.status === 400;
@@ -60,10 +68,31 @@ function withCacheBreakpoint(messages: Anthropic.MessageParam[]): Anthropic.Mess
 }
 
 /**
+ * The conversation so far for another model: the calls and their results, without what only the
+ * model that wrote it can read back (its thinking, its web tools). A paused turn starts again.
+ */
+export function historyForSwitch(messages: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
+	let end = messages.length;
+	while (end > 0 && messages[end - 1]!.role === 'assistant') end--;
+	return messages.slice(0, end).flatMap((message): Anthropic.MessageParam[] => {
+		if (message.role !== 'assistant' || typeof message.content === 'string') return [message];
+		const content = message.content.flatMap((block): Anthropic.ContentBlockParam[] =>
+			block.type === 'text'
+				? [{ type: 'text', text: block.text }]
+				: block.type === 'tool_use'
+					? [{ type: 'tool_use', id: block.id, name: block.name, input: block.input }]
+					: []
+		);
+		return content.length > 0 ? [{ role: 'assistant', content }] : [];
+	});
+}
+
+/**
  * The tool-use loop shared by a task's first run and its corrections: calls the
  * API until a terminal tool succeeds, answers every tool call of a response in
  * one message, continues paused server tools, drops web fetch once if the API
- * rejects it, and nudges once when the model stops without finishing.
+ * rejects it, moves to the next model of the user's list when the current one
+ * cannot answer, and nudges once when the model stops without finishing.
  */
 export async function runToolLoop(loop: ToolLoop): Promise<void> {
 	const used: Record<string, number> = {};
@@ -79,15 +108,15 @@ export async function runToolLoop(loop: ToolLoop): Promise<void> {
 }
 
 async function driveToolLoop(loop: ToolLoop, used: Record<string, number>): Promise<void> {
-	const { signal } = loop;
-	const messages: Anthropic.MessageParam[] = [{ role: 'user', content: loop.content }];
+	const { signal, route } = loop;
+	let messages: Anthropic.MessageParam[] = [{ role: 'user', content: loop.content }];
 	let nudged = false;
 
 	const { maxIterations } = claudeConfig();
-	let tools = loop.tools;
+	let { system, tools } = loop.prepare(route.model);
 	let container: string | undefined;
 	let continuation = false;
-	let cutOffRetried = false;
+	let resent = false;
 	const call = (
 		requestTools: Anthropic.ToolUnion[],
 		expectedRejection?: (error: ClaudeApiError) => boolean
@@ -95,10 +124,10 @@ async function driveToolLoop(loop: ToolLoop, used: Record<string, number>): Prom
 		callClaude({
 			userId: loop.userId,
 			feature: loop.feature,
-			model: loop.model,
+			model: route.model,
 			aiTaskId: loop.taskId,
 			params: {
-				system: loop.system,
+				system,
 				tools: requestTools,
 				messages: withCacheBreakpoint(messages),
 				...(container ? { container } : {})
@@ -108,31 +137,46 @@ async function driveToolLoop(loop: ToolLoop, used: Record<string, number>): Prom
 			expectedRejection
 		});
 
+	const callDroppingFetch = async () => {
+		const declaresFetch = tools.some(isWebFetchTool);
+		const mayDropFetch = declaresFetch && !continuation && !isWebFetchAccepted();
+		try {
+			const response = await call(tools, mayDropFetch ? isInvalidRequest : undefined);
+			if (declaresFetch) acceptWebFetch();
+			return response;
+		} catch (error) {
+			if (!mayDropFetch || !isInvalidRequest(error) || isRefusal(error)) throw error;
+			const dropped = tools.filter(isWebFetchTool);
+			const withoutFetch = tools.filter((tool) => !isWebFetchTool(tool));
+			const response = await call(withoutFetch);
+			tools = withoutFetch;
+			if (rejectWebFetch()) {
+				Sentry.captureMessage(
+					`The API rejected a request with ${dropped.map((tool) => ('type' in tool ? tool.type : tool.name)).join(', ')}; web fetch is off until the next restart`,
+					{ level: 'warning', tags: { job: 'claude-task' }, extra: { model: route.model } }
+				);
+			}
+			return response;
+		}
+	};
+
 	for (let iteration = 0; iteration < maxIterations; iteration++) {
 		if (!(await loop.regate())) return;
 
-		const declaresFetch = tools.some(isWebFetchTool);
-		const mayDropFetch = declaresFetch && !continuation && !isWebFetchAccepted();
 		let response: Anthropic.Message;
 		try {
-			response = await call(tools, mayDropFetch ? isInvalidRequest : undefined);
-			if (declaresFetch) acceptWebFetch();
+			response = await callDroppingFetch();
+			route.succeeded();
 		} catch (error) {
 			if (isRefusal(error)) {
 				await loop.onRefusal();
 				return;
 			}
-			if (!mayDropFetch || !isInvalidRequest(error)) throw error;
-			const dropped = tools.filter(isWebFetchTool);
-			const withoutFetch = tools.filter((tool) => !isWebFetchTool(tool));
-			response = await call(withoutFetch);
-			tools = withoutFetch;
-			if (rejectWebFetch()) {
-				Sentry.captureMessage(
-					`The API rejected a request with ${dropped.map((tool) => ('type' in tool ? tool.type : tool.name)).join(', ')}; web fetch is off until the next restart`,
-					{ level: 'warning', tags: { job: 'claude-task' }, extra: { model: loop.model } }
-				);
-			}
+			({ system, tools } = loop.prepare(route.next(error)));
+			messages = historyForSwitch(messages);
+			container = undefined;
+			continuation = false;
+			continue;
 		}
 		container = response.container?.id ?? container;
 		for (const block of response.content) {
@@ -146,9 +190,12 @@ async function driveToolLoop(loop: ToolLoop, used: Record<string, number>): Prom
 			return;
 		}
 
-		if (response.stop_reason === 'max_tokens' && hasUnansweredServerTool(response.content)) {
-			if (cutOffRetried) break;
-			cutOffRetried = true;
+		if (
+			isSchemaFailure(response) ||
+			(response.stop_reason === 'max_tokens' && hasUnansweredServerTool(response.content))
+		) {
+			if (resent) break;
+			resent = true;
 			continue;
 		}
 		continuation =

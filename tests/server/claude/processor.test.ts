@@ -23,7 +23,13 @@ const h = vi.hoisted(() => ({
 	captureException: vi.fn(),
 	captureMessage: vi.fn(),
 	loggerInfo: vi.fn(),
-	config: { model: 'claude-sonnet-5-5', maxIterations: 5, maxWebSearches: 3, maxWebFetches: 3 },
+	config: {
+		model: 'claude-sonnet-5-5',
+		maxIterations: 5,
+		maxWebSearches: 3,
+		maxWebFetches: 3,
+		configured: true
+	},
 	fdc: { configured: false }
 }));
 
@@ -72,9 +78,11 @@ vi.mock('$lib/server/claude/tasks/photos', () => ({ loadTaskPhotos: h.loadTaskPh
 vi.mock('$lib/server/fooddata-central', () => ({ isFdcConfigured: () => h.fdc.configured }));
 
 const { processTask } = await import('$lib/server/claude/tasks/processor');
+const { resetPausesForTests } = await import('$lib/server/claude/fallback');
 const errors = await import('$lib/server/claude/errors');
 const { CLAUDE_MODELS, isWebFetchAccepted, isWebFetchRejected, resetWebFetchForTests } =
 	await import('$lib/server/claude/models');
+const { historyForSwitch } = await import('$lib/server/claude/tasks/loop');
 const { claudeAccess } = await import('$lib/server/schema');
 
 const TASK_ID = 'task-1';
@@ -117,6 +125,7 @@ beforeEach(() => {
 	h.config.maxWebFetches = 3;
 	h.fdc.configured = false;
 	resetWebFetchForTests();
+	resetPausesForTests();
 	for (const fn of Object.values(h)) if (typeof fn === 'function') fn.mockReset();
 	queueResults([[{ locale: 'de' }], [{ autoLog: true }]]);
 	h.claimRun.mockResolvedValue(run());
@@ -530,6 +539,31 @@ describe('limits', () => {
 		h.callClaude.mockResolvedValue(response('max_tokens', cutOff));
 		await processTask(TASK_ID, options());
 		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(h.dismissRun).toHaveBeenCalledWith(expect.anything(), 'claude_incomplete');
+	});
+
+	test('discards a reply that broke a tool schema and re-sends the request', async () => {
+		h.callClaude
+			.mockResolvedValueOnce(
+				response('schema_enforcement_failed', [toolUse('toolu_x', 'complete_ai_task')])
+			)
+			.mockResolvedValueOnce(response('tool_use', [toolUse('toolu_c', 'complete_ai_task')]));
+		h.runTaskTool.mockResolvedValue({ content: '{}', isError: false, outcome: 'completed' });
+		await processTask(TASK_ID, options());
+		const [first, second] = h.callClaude.mock.calls.map((call) => call[0].params.messages);
+		expect(second).toEqual(first);
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(h.runTaskTool).toHaveBeenCalledTimes(1);
+		expect(h.dismissRun).not.toHaveBeenCalled();
+	});
+
+	test('gives up when the re-sent request breaks the schema again', async () => {
+		h.callClaude.mockResolvedValue(
+			response('schema_enforcement_failed', [toolUse('toolu_x', 'complete_ai_task')])
+		);
+		await processTask(TASK_ID, options());
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(h.runTaskTool).not.toHaveBeenCalled();
 		expect(h.dismissRun).toHaveBeenCalledWith(expect.anything(), 'claude_incomplete');
 	});
 
@@ -1074,6 +1108,107 @@ describe('task model', () => {
 		);
 		expect(h.dismissRun).not.toHaveBeenCalled();
 		expect(h.captureException).not.toHaveBeenCalled();
+	});
+});
+
+describe('fallback models', () => {
+	const failure = (
+		kind: ConstructorParameters<typeof errors.ClaudeApiError>[0]['kind'],
+		extra: Partial<ConstructorParameters<typeof errors.ClaudeApiError>[0]> = {}
+	) => new errors.ClaudeApiError({ kind, retryable: kind === 'server', ...extra });
+	const withModels = (access: Record<string, unknown>) =>
+		queueResults([[{ locale: 'de' }], [{ autoLog: true }], [access]]);
+	const requests = () => h.callClaude.mock.calls.map((call) => call[0]);
+	const finish = () => response('tool_use', [toolUse('toolu_c', 'complete_ai_task')]);
+
+	test('the task list is used in its order until one model answers', async () => {
+		withModels({
+			model: 'claude-opus-5-5',
+			fallbackModels: ['claude-fable-5-2'],
+			taskModel: 'claude-sonnet-5-5',
+			taskFallbackModels: ['claude-haiku-5-5', 'claude-opus-5-5']
+		});
+		h.callClaude
+			.mockRejectedValueOnce(failure('server', { status: 529 }))
+			.mockRejectedValueOnce(failure('rate_limited', { status: 429 }))
+			.mockResolvedValueOnce(finish());
+		h.runTaskTool.mockResolvedValue({ content: '{}', isError: false, outcome: 'completed' });
+		await processTask(TASK_ID, options());
+		expect(requests().map((request) => request.model)).toEqual([
+			'claude-sonnet-5-5',
+			'claude-haiku-5-5',
+			'claude-opus-5-5'
+		]);
+		expect(h.retryOrDismissRun).not.toHaveBeenCalled();
+		expect(h.dismissRun).not.toHaveBeenCalled();
+	});
+
+	test('a switch in the middle keeps the calls and results, not the thinking and web tools', async () => {
+		withModels({ model: 'claude-sonnet-5-5', fallbackModels: ['claude-haiku-5-5'] });
+		h.callClaude
+			.mockResolvedValueOnce({
+				...response('tool_use', [
+					{ type: 'thinking', thinking: 'hm', signature: 'sig' },
+					{ type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query: 'x' } },
+					{ type: 'web_search_tool_result', tool_use_id: 'srv_1', content: [] },
+					{ type: 'text', text: 'Found it', citations: [{ type: 'web_search_result_location' }] },
+					toolUse('toolu_a')
+				]),
+				container: { id: 'cont_1' }
+			})
+			.mockRejectedValueOnce(failure('server', { status: 529 }))
+			.mockResolvedValueOnce(finish());
+		h.runTaskTool
+			.mockResolvedValueOnce({ content: 'one', isError: false })
+			.mockResolvedValueOnce({ content: '{}', isError: false, outcome: 'completed' });
+		await processTask(TASK_ID, options());
+		const [, failed, switched] = requests();
+		expect(failed!.params.container).toBe('cont_1');
+		expect(switched!.model).toBe('claude-haiku-5-5');
+		expect(switched!.params).not.toHaveProperty('container');
+		expect(switched!.params.messages[1]).toEqual({
+			role: 'assistant',
+			content: [{ type: 'text', text: 'Found it' }, toolUse('toolu_a')]
+		});
+		expect(switched!.params.messages[2].content[0]).toMatchObject({
+			type: 'tool_result',
+			tool_use_id: 'toolu_a',
+			content: 'one'
+		});
+		expect(h.runTaskTool).toHaveBeenCalledTimes(2);
+	});
+
+	test('fails like before when every model failed', async () => {
+		withModels({ model: 'claude-sonnet-5-5', fallbackModels: ['claude-haiku-5-5'] });
+		h.callClaude.mockRejectedValue(failure('server', { status: 529 }));
+		await processTask(TASK_ID, options());
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(h.retryOrDismissRun).toHaveBeenCalledTimes(1);
+	});
+
+	test('checks the gates before the next model is asked', async () => {
+		withModels({ model: 'claude-sonnet-5-5', fallbackModels: ['claude-haiku-5-5'] });
+		h.callClaude.mockImplementationOnce(async () => {
+			h.assertClaudeAllowed.mockRejectedValue(new errors.ClaudeGateError('disabled'));
+			throw failure('server', { status: 529 });
+		});
+		await processTask(TASK_ID, options());
+		expect(h.callClaude).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('historyForSwitch', () => {
+	const user = (text: string) => ({ role: 'user' as const, content: text });
+
+	test('drops a paused turn at the end and turns that held nothing else', () => {
+		const paused = {
+			role: 'assistant' as const,
+			content: [
+				{ type: 'server_tool_use' as const, id: 's', name: 'web_search' as const, input: {} }
+			]
+		};
+		expect(historyForSwitch([user('a'), paused])).toEqual([user('a')]);
+		expect(historyForSwitch([user('a'), paused, user('b')])).toEqual([user('a'), user('b')]);
 	});
 });
 

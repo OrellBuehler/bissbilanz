@@ -16,6 +16,8 @@ object ChatEventType {
     const val MESSAGE_COMPLETED = "message_completed"
     const val RUN_FINISHED = "run_finished"
     const val ERROR = "error"
+    const val MESSAGE_QUEUED = "message_queued"
+    const val QUEUE_REMOVED = "queue_removed"
 }
 
 object ChatPartType {

@@ -693,8 +693,8 @@ fun LedgerSlider(
  * Several of a few options picked at once (a reminder's or a supplement's weekdays): one
  * outlined row of segments, radius 10 at its ends, a picked option solid ink with on-ink text
  * and a ground-coloured edge between neighbouring picked ones, so a run of them reads as
- * separate days rather than one solid bar. Labels are words, set in Geist. Material's
- * multi-choice segmented row.
+ * separate days rather than one solid bar. Labels are words, set in Geist, or figures
+ * ([numeric], the days of a month) set in mono 13. Material's multi-choice segmented row.
  */
 @Composable
 fun LedgerWeekdayPicker(
@@ -703,6 +703,7 @@ fun LedgerWeekdayPicker(
     onToggle: (Int) -> Unit,
     modifier: Modifier = Modifier,
     descriptions: List<String>? = null,
+    numeric: Boolean = false,
 ) {
     val ink = Ledger.colors.ink
     MultiChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
@@ -734,7 +735,13 @@ fun LedgerWeekdayPicker(
                 contentPadding = PaddingValues(horizontal = 2.dp),
                 icon = {},
             ) {
-                Text(label, style = if (checked) Ledger.type.labelStrong else Ledger.type.labelMedium, maxLines = 1)
+                val style =
+                    if (numeric) {
+                        Ledger.type.segment.let { if (checked) it.copy(fontWeight = FontWeight.SemiBold) else it }
+                    } else {
+                        if (checked) Ledger.type.labelStrong else Ledger.type.labelMedium
+                    }
+                Text(label, style = style, maxLines = 1)
             }
         }
     }

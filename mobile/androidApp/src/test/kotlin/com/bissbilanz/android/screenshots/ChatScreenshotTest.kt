@@ -15,10 +15,12 @@ import com.bissbilanz.android.ui.components.chatRows
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.message
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.queued
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.run
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.text
 import com.bissbilanz.api.generated.model.ChatMessage
 import com.bissbilanz.api.generated.model.ChatMessagePart
+import com.bissbilanz.api.generated.model.ChatQueuedMessage
 import com.bissbilanz.api.generated.model.ChatRun
 import org.junit.Rule
 import org.junit.Test
@@ -30,8 +32,9 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The chat's conversation on fixed messages: tool steps folded into one row per run of steps
  * (folded, unfolded and while the answer is still working), the copy button under each
- * finished answer, also right after a tap, and "Try again" under the newest answer that failed. The
- * running shot stops the clock so its spinner holds still.
+ * finished answer, also right after a tap, "Try again" under the newest answer that failed, and
+ * messages that wait on the server, one held and one queued. The running shot stops the clock so
+ * its spinner holds still.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -114,13 +117,14 @@ class ChatScreenshotTest {
         stoppedAt: Long? = null,
         copy: Boolean = false,
         retry: String? = null,
+        queued: List<ChatQueuedMessage> = emptyList(),
     ) {
         if (stoppedAt != null) compose.mainClock.autoAdvance = false
         compose.setContent {
             BissbilanzTheme {
                 Box(modifier = Modifier.fillMaxSize().background(Ledger.colors.ground)) {
                     ChatMessageList(
-                        rows = chatRows(messages, emptyList(), activeRun),
+                        rows = chatRows(messages, emptyList(), activeRun, queued = queued),
                         listState = rememberLazyListState(),
                         activeRun = activeRun,
                         deciding = emptySet(),
@@ -195,6 +199,29 @@ class ChatScreenshotTest {
             message("u2", "c1", "user", listOf(text(labels.retry))),
             message("a2", "c1", "assistant", listOf(tool(labels.foods)), status = "failed").copy(reason = "api_error"),
         )
+
+    private fun queue(name: String) =
+        shot(
+            name,
+            listOf(
+                message("u1", "c1", "user", listOf(text(english.question))),
+                message("a1", "c1", "assistant", listOf(text(english.answer))),
+            ),
+            "Remove",
+            "Send again",
+            queued =
+                listOf(
+                    queued("q1", "c1", english.logQuestion, holdReason = "stopped"),
+                    queued("q2", "c1", "And a coffee with milk"),
+                ),
+        )
+
+    @Test
+    fun queuedMessages() = queue("chat_queue_light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun queuedMessagesDark() = queue("chat_queue_dark")
 
     @Test
     fun retry() = shot("chat_retry_light", failed(english), "3 steps", english.retry, "Try again", retry = "a2")

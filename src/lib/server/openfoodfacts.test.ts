@@ -1,5 +1,10 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fetchProduct, searchProducts } from './openfoodfacts';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { fetchProduct, resetProductSearch, searchProductsResult } from './openfoodfacts';
+
+const searchProducts = async (query: string, limit?: number) =>
+	(await searchProductsResult(query, limit)).products;
+
+beforeEach(() => resetProductSearch());
 
 const okResponse = (body: unknown) =>
 	new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });

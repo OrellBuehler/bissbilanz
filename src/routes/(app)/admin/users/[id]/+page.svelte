@@ -13,7 +13,7 @@
 	import NumText from '$lib/components/ledger/NumText.svelte';
 	import LoadFailed from '$lib/components/admin/LoadFailed.svelte';
 	import AccessDialog from '$lib/components/admin/AccessDialog.svelte';
-	import ModelSelect from '$lib/components/admin/ModelSelect.svelte';
+	import ModelListEditor from '$lib/components/admin/ModelListEditor.svelte';
 	import AccessHistory from '$lib/components/admin/AccessHistory.svelte';
 	import BudgetInput from '$lib/components/admin/BudgetInput.svelte';
 	import RecentCallsTable from '$lib/components/admin/RecentCallsTable.svelte';
@@ -31,15 +31,13 @@
 		formatDate,
 		formatUsd,
 		initialOf,
-		modelLabel,
-		modelLabels,
+		listOf,
+		modelListText,
 		providerLabel
 	} from '$lib/components/admin/format';
 	import * as m from '$lib/paraglide/messages';
 
 	const RANGES = [7, 30, 90];
-	const DEFAULT_MODEL = 'default';
-	const SAME_AS_CHAT = 'same';
 
 	const id = $derived(page.params.id ?? '');
 
@@ -107,8 +105,10 @@
 			detail.user.claude.effectiveBudgetUsd = access.effectiveBudgetUsd;
 			detail.user.claude.note = access.note;
 			detail.user.claude.model = access.model;
+			detail.user.claude.fallbackModels = access.fallbackModels;
 			detail.user.claude.effectiveModel = access.effectiveModel;
 			detail.user.claude.taskModel = access.taskModel;
+			detail.user.claude.taskFallbackModels = access.taskFallbackModels;
 			detail.user.claude.effectiveTaskModel = access.effectiveTaskModel;
 			learnDefaultBudget(detail.user.claude);
 			toast.success(m.admin_saved(), { duration: 1500 });
@@ -144,31 +144,20 @@
 		);
 	}
 
-	async function saveModel(value: string) {
-		if (!detail) return;
-		const claude = detail.user.claude;
-		const model = value === DEFAULT_MODEL ? null : value;
-		if (model === claude.model) return;
-		const previous = claude.model;
-		await save(
-			{ model },
-			() => (claude.model = model),
-			() => (claude.model = previous)
+	// The editor holds the draft, so a refused list stays there to be corrected.
+	const saveModels = ([model = null, ...fallbackModels]: (string | null)[]) =>
+		save(
+			{ model, fallbackModels: fallbackModels as string[] },
+			() => {},
+			() => {}
 		);
-	}
 
-	async function saveTaskModel(value: string) {
-		if (!detail) return;
-		const claude = detail.user.claude;
-		const taskModel = value === SAME_AS_CHAT ? null : value;
-		if (taskModel === (claude.taskModel ?? null)) return;
-		const previous = claude.taskModel ?? null;
-		await save(
-			{ taskModel },
-			() => (claude.taskModel = taskModel),
-			() => (claude.taskModel = previous)
+	const saveTaskModels = ([taskModel = null, ...taskFallbackModels]: (string | null)[]) =>
+		save(
+			{ taskModel, taskFallbackModels: taskFallbackModels as string[] },
+			() => {},
+			() => {}
 		);
-	}
 
 	// 7d / 30d / 90d, as on Insights; the spoken label keeps "Last 30 days".
 	const rangeShort: Record<number, () => string> = {
@@ -187,7 +176,7 @@
 
 <!--
 	One user as Ledger groups: the account and Claude access side by side from
-	lg up, then daily usage with a range control, recent calls and the history.
+	lg up, then the model lists of the chat and of AI tasks, daily usage with a range control, recent calls and the history.
 -->
 <div class="flex flex-col gap-[22px]">
 	{#if failed}
@@ -201,20 +190,10 @@
 		<p class="type-label py-6 text-ink-secondary" role="status">{m.favorites_loading()}</p>
 	{:else}
 		{@const user = detail.user}
-		{@const { models, defaultModel } = detail}
-		{@const labels = modelLabels(detail)}
-		{@const selectedModel =
-			models.find((model) => model.id === user.claude.model)?.id ?? DEFAULT_MODEL}
-		{@const selectedTaskModel =
-			models.find((model) => model.id === user.claude.taskModel)?.id ?? SAME_AS_CHAT}
-		{@const defaultOption = models.find((model) => model.id === defaultModel)}
-		{@const chatModel = models.find((model) => model.id === user.claude.effectiveModel)}
-		{@const defaultModelText = m.admin_user_model_default({
-			model: modelLabel(labels, defaultModel)
-		})}
-		{@const sameAsChatText = m.admin_user_task_model_same({
-			model: modelLabel(labels, user.claude.effectiveModel)
-		})}
+		{@const { models } = detail}
+		{@const defaultModels = detail.defaultModels ?? [detail.defaultModel]}
+		{@const chatModels = listOf(user.claude.model, user.claude.fallbackModels)}
+		{@const taskModels = listOf(user.claude.taskModel, user.claude.taskFallbackModels)}
 		<ScreenHeader
 			backHref="/admin"
 			backLabel={m.admin_title()}
@@ -307,42 +286,48 @@
 						/>
 					{/snippet}
 				</LedgerRow>
-				<div class="flex flex-col gap-2 border-b border-hairline py-3">
-					<p class="type-body-dense text-ink">{m.admin_user_model()}</p>
-					<ModelSelect
-						value={selectedModel}
-						fallbackValue={DEFAULT_MODEL}
-						fallbackText={defaultModelText}
-						fallbackModel={defaultOption}
-						{models}
-						{labels}
-						label={m.admin_user_model()}
-						disabled={saving}
-						testid="admin-user-model"
-						onValueChange={saveModel}
-					/>
-				</div>
-				<div class="flex flex-col gap-2 border-b border-hairline py-3">
-					<p class="type-body-dense text-ink">{m.admin_user_task_model()}</p>
-					<ModelSelect
-						value={selectedTaskModel}
-						fallbackValue={SAME_AS_CHAT}
-						fallbackText={sameAsChatText}
-						fallbackModel={chatModel}
-						{models}
-						{labels}
-						label={m.admin_user_task_model()}
-						disabled={saving}
-						testid="admin-user-task-model"
-						onValueChange={saveTaskModel}
-					/>
-				</div>
 				<div class="flex flex-col gap-1 border-b border-hairline py-3">
 					<p class="type-body-dense text-ink">{m.admin_user_note()}</p>
 					<p class="type-label break-words text-ink-secondary">{user.claude.note || '—'}</p>
 				</div>
 			</LedgerSection>
 		</div>
+
+		<section class="mt-2 flex flex-col" aria-label={m.admin_claude_models()}>
+			<p class="type-label pb-4 text-ink-secondary">{m.admin_model_list_hint()}</p>
+			<div class="grid items-start gap-x-14 gap-y-[22px] lg:grid-cols-2">
+				<LedgerSection id="admin-user-models" title={m.admin_user_model()}>
+					<ModelListEditor
+						label={m.admin_user_model()}
+						value={chatModels}
+						inherited={{
+							text: m.admin_model_list_default({ models: modelListText(models, defaultModels) }),
+							resetLabel: m.admin_model_list_use_default()
+						}}
+						{models}
+						disabled={saving}
+						testid="admin-user-model"
+						onSave={saveModels}
+					/>
+				</LedgerSection>
+				<LedgerSection id="admin-user-task-models" title={m.admin_user_task_model()}>
+					<ModelListEditor
+						label={m.admin_user_task_model()}
+						value={taskModels}
+						inherited={{
+							text: m.admin_model_list_same({
+								models: modelListText(models, chatModels.length > 0 ? chatModels : defaultModels)
+							}),
+							resetLabel: m.admin_model_list_use_chat()
+						}}
+						{models}
+						disabled={saving}
+						testid="admin-user-task-model"
+						onSave={saveTaskModels}
+					/>
+				</LedgerSection>
+			</div>
+		</section>
 
 		<section class="mt-2 flex flex-col gap-4" aria-labelledby="admin-user-usage-heading">
 			<SectionHeader id="admin-user-usage-heading" title={m.admin_user_usage_title()}>
@@ -364,7 +349,7 @@
 		</LedgerSection>
 
 		<LedgerSection id="admin-user-history" title={m.admin_user_history_title()} class="mt-2">
-			<AccessHistory entries={detail.auditLog} {defaultBudget} models={labels} {defaultModel} />
+			<AccessHistory entries={detail.auditLog} {defaultBudget} {models} />
 		</LedgerSection>
 
 		<AccessDialog

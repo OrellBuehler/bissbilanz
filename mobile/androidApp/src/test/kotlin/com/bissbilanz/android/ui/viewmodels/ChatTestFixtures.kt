@@ -9,9 +9,10 @@ import com.bissbilanz.api.generated.model.ChatConversationDetailResponse
 import com.bissbilanz.api.generated.model.ChatConversationListItem
 import com.bissbilanz.api.generated.model.ChatEvent
 import com.bissbilanz.api.generated.model.ChatMessage
-import com.bissbilanz.api.generated.model.ChatMessageAcceptedResponse
 import com.bissbilanz.api.generated.model.ChatMessageCreate
 import com.bissbilanz.api.generated.model.ChatMessagePart
+import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
+import com.bissbilanz.api.generated.model.ChatQueuedMessage
 import com.bissbilanz.api.generated.model.ChatRun
 
 object ChatTestFixtures {
@@ -61,10 +62,37 @@ object ChatTestFixtures {
     fun accepted(
         conversationId: String,
         request: ChatMessageCreate,
-    ) = ChatMessageAcceptedResponse(
+    ) = ChatMessageQueuedResponse(
+        queued = null,
         message = message(request.id, conversationId, "user", listOf(text(request.text))),
         run = run("queued", conversationId),
         seq = 1,
+    )
+
+    fun queued(
+        id: String,
+        conversationId: String,
+        text: String = "And a coffee",
+        holdReason: String? = null,
+        imageUrls: List<String> = emptyList(),
+    ) = ChatQueuedMessage(
+        id = id,
+        conversationId = conversationId,
+        text = text,
+        imageUrls = imageUrls,
+        holdReason = holdReason,
+        createdAt = AT,
+    )
+
+    fun waiting(
+        conversationId: String,
+        request: ChatMessageCreate,
+        seq: Int? = 8,
+    ) = ChatMessageQueuedResponse(
+        queued = queued(request.id, conversationId, request.text),
+        message = null,
+        run = null,
+        seq = seq,
     )
 
     fun action(
@@ -107,12 +135,14 @@ object ChatTestFixtures {
         changes: List<ChatChange>? = null,
         capability: ChatCapability? = null,
         message: ChatMessage? = null,
+        queued: ChatQueuedMessage? = null,
+        messageId: String? = if (type == "message_created") null else ASSISTANT,
     ) = ChatEvent(
         seq = seq,
         type = type,
         createdAt = AT,
         runId = RUN,
-        messageId = if (type == "message_created") null else ASSISTANT,
+        messageId = messageId,
         partIndex = partIndex,
         text = text,
         status = status,
@@ -121,6 +151,7 @@ object ChatTestFixtures {
         run = run,
         capability = capability,
         message = message,
+        queued = queued,
     )
 
     fun detail(
@@ -128,6 +159,7 @@ object ChatTestFixtures {
         messages: List<ChatMessage>,
         lastSeq: Int,
         activeRun: ChatRun? = null,
+        queued: List<ChatQueuedMessage>? = null,
     ) = ChatConversationDetailResponse(
         conversation =
             ChatConversation(
@@ -143,6 +175,7 @@ object ChatTestFixtures {
         activeRun = activeRun,
         lastSeq = lastSeq,
         capability = ChatCapability(available = true),
+        queuedMessages = queued,
     )
 
     fun listItem(id: String) =

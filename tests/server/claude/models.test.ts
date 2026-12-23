@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const config = vi.hoisted(() => ({
 	model: 'claude-sonnet-5-5',
 	maxWebSearches: 3,
-	maxWebFetches: 3
+	maxWebFetches: 3,
+	configured: true
 }));
 
 vi.mock('$lib/server/claude/config', () => ({ claudeConfig: () => config }));
@@ -14,11 +15,13 @@ const {
 	isSelectableModel,
 	isWebFetchRejected,
 	isWebFetchTool,
+	leadingModel,
+	modelList,
 	rejectWebFetch,
 	resetWebFetchForTests,
-	resolveClaudeModel,
 	serverTools,
 	taskServerTools,
+	usableModels,
 	webFetchTool,
 	webSearchTool
 } = await import('$lib/server/claude/models');
@@ -28,6 +31,7 @@ beforeEach(() => {
 	config.model = 'claude-sonnet-5-5';
 	config.maxWebSearches = 3;
 	config.maxWebFetches = 3;
+	config.configured = true;
 	resetWebFetchForTests();
 });
 
@@ -40,7 +44,14 @@ describe('CLAUDE_MODELS', () => {
 				inputUsdPerMtok: 8,
 				outputUsdPerMtok: 40
 			},
+			{ id: 'claude-opus-5-6', label: 'Claude Opus 5.6', inputUsdPerMtok: 4, outputUsdPerMtok: 20 },
 			{ id: 'claude-opus-5-5', label: 'Claude Opus 5.5', inputUsdPerMtok: 4, outputUsdPerMtok: 20 },
+			{
+				id: 'claude-sonnet-5-6',
+				label: 'Claude Sonnet 5.6',
+				inputUsdPerMtok: 2,
+				outputUsdPerMtok: 10
+			},
 			{
 				id: 'claude-sonnet-5-5',
 				label: 'Claude Sonnet 5.5',
@@ -81,35 +92,70 @@ describe('claudeModelLabel', () => {
 	});
 });
 
-describe('resolveClaudeModel', () => {
-	test('null or missing falls back to the server default', () => {
-		expect(resolveClaudeModel(null)).toBe('claude-sonnet-5-5');
-		expect(resolveClaudeModel(undefined)).toBe('claude-sonnet-5-5');
-		expect(resolveClaudeModel('')).toBe('claude-sonnet-5-5');
+describe('modelList', () => {
+	const DEFAULTS = ['claude-sonnet-5-5', 'openrouter:openai/gpt-5-mini'];
+	const own = {
+		model: 'claude-opus-5-6',
+		fallbackModels: ['openrouter:openai/gpt-5-mini'],
+		taskModel: null,
+		taskFallbackModels: []
+	};
+
+	test('a user without a list of their own gets the default list for both features', () => {
+		for (const access of [null, undefined, { model: null }]) {
+			expect(modelList(access, 'chat', DEFAULTS)).toEqual(DEFAULTS);
+			expect(modelList(access, 'task', DEFAULTS)).toEqual(DEFAULTS);
+		}
 	});
 
-	test('a stored model in the list wins over the default', () => {
-		expect(resolveClaudeModel('claude-haiku-5-5')).toBe('claude-haiku-5-5');
-		expect(resolveClaudeModel('claude-fable-5-2')).toBe('claude-fable-5-2');
+	test('an own list replaces the default list, and tasks use it until they have their own', () => {
+		const chat = ['claude-opus-5-6', 'openrouter:openai/gpt-5-mini'];
+		expect(modelList(own, 'chat', DEFAULTS)).toEqual(chat);
+		expect(modelList(own, 'task', DEFAULTS)).toEqual(chat);
+		const both = { ...own, taskModel: 'claude-haiku-5-5', taskFallbackModels: ['claude-opus-5-6'] };
+		expect(modelList(both, 'chat', DEFAULTS)).toEqual(chat);
+		expect(modelList(both, 'task', DEFAULTS)).toEqual(['claude-haiku-5-5', 'claude-opus-5-6']);
 	});
 
-	test('a stored model no longer in the list falls back to the default', () => {
-		expect(resolveClaudeModel('claude-fable-5-1')).toBe('claude-sonnet-5-5');
-		expect(resolveClaudeModel('claude-retired-9')).toBe('claude-sonnet-5-5');
+	test('a retired Claude model runs as the server default, once', () => {
+		expect(modelList({ model: 'claude-fable-5-1' }, 'chat', [])).toEqual(['claude-sonnet-5-5']);
+		expect(
+			modelList(
+				{ model: 'claude-retired-9', fallbackModels: ['claude-haiku-5-5', 'claude-sonnet-5-5'] },
+				'chat',
+				[]
+			)
+		).toEqual(['claude-sonnet-5-5', 'claude-haiku-5-5']);
 	});
 
-	test('an env default outside the list keeps working', () => {
+	test('a retired Claude model never becomes a model of another provider', () => {
+		config.model = 'openrouter:openai/gpt-5-mini';
+		const list = modelList({ model: 'claude-retired-9' }, 'chat', []);
+		expect(list).toEqual(['claude-retired-9']);
+		expect(usableModels(list)).toEqual([]);
+	});
+
+	test('an env default outside the offered models keeps working', () => {
 		config.model = 'claude-opus-4-8';
-		expect(resolveClaudeModel(null)).toBe('claude-opus-4-8');
-		expect(resolveClaudeModel('claude-retired-9')).toBe('claude-opus-4-8');
-		expect(resolveClaudeModel('claude-opus-5-5')).toBe('claude-opus-5-5');
+		expect(usableModels(modelList(null, 'chat', ['claude-opus-4-8']))).toEqual(['claude-opus-4-8']);
+	});
+
+	test('nothing outside the list stands in for a model that cannot run', () => {
+		const list = modelList({ model: 'openrouter:openai/gpt-5-mini' }, 'chat', DEFAULTS);
+		expect(usableModels(list)).toEqual([]);
+		expect(leadingModel(list)).toBe('openrouter:openai/gpt-5-mini');
+		expect(leadingModel([...list, 'claude-haiku-5-5'])).toBe('claude-haiku-5-5');
+		config.configured = false;
+		expect(usableModels(['claude-haiku-5-5'])).toEqual([]);
 	});
 });
 
 describe('webSearchTool', () => {
 	test.each([
 		['claude-fable-5-2', 'web_search_20260209'],
+		['claude-opus-5-6', 'web_search_20260209'],
 		['claude-opus-5-5', 'web_search_20260209'],
+		['claude-sonnet-5-6', 'web_search_20260209'],
 		['claude-sonnet-5-5', 'web_search_20260209'],
 		['claude-haiku-5-5', 'web_search_20250305'],
 		['claude-fable-5-1', 'web_search_20260209'],
@@ -122,7 +168,9 @@ describe('webSearchTool', () => {
 describe('webFetchTool', () => {
 	test.each([
 		['claude-fable-5-2'],
+		['claude-opus-5-6'],
 		['claude-opus-5-5'],
+		['claude-sonnet-5-6'],
 		['claude-sonnet-5-5'],
 		['claude-fable-5-1'],
 		['claude-opus-4-8']

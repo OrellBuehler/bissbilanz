@@ -6,6 +6,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.swissProduct
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.api.generated.model.OpenFoodFactsSearchResponse
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.Goals
 import com.bissbilanz.repository.EntryRepository
@@ -155,24 +156,40 @@ class AddFoodViewModelTest {
     fun sparseLocalResultsFallBackToOpenFoodFacts() =
         runTest {
             val hits = listOf(offProduct())
-            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood())
-            coEvery { foodRepo.searchOpenFoodFacts("ap") } returns hits
+            coEvery { foodRepo.searchFoods("app") } returns listOf(testFood())
+            coEvery { foodRepo.searchOpenFoodFacts("app") } returns OpenFoodFactsSearchResponse(hits)
 
             val vm = viewModel()
-            vm.updateQuery("ap")
+            vm.updateQuery("app")
             advanceUntilIdle()
 
             assertEquals(hits, vm.offResults.value)
             assertEquals(false, vm.isSearchingOff.value)
+            assertEquals(false, vm.offUnavailable.value)
+        }
+
+    @Test
+    fun anUnavailableOpenFoodFactsIsShownAsSuch() =
+        runTest {
+            coEvery { foodRepo.searchOpenFoodFacts("app") } returns OpenFoodFactsSearchResponse(emptyList(), unavailable = true)
+
+            val vm = viewModel()
+            vm.updateQuery("app")
+            advanceUntilIdle()
+            assertEquals(true, vm.offUnavailable.value)
+
+            vm.reset()
+
+            assertEquals(false, vm.offUnavailable.value)
         }
 
     @Test
     fun enoughLocalResultsSkipOpenFoodFacts() =
         runTest {
-            coEvery { foodRepo.searchFoods("ap") } returns (1..5).map { testFood("food-$it") }
+            coEvery { foodRepo.searchFoods("app") } returns (1..5).map { testFood("food-$it") }
 
             val vm = viewModel()
-            vm.updateQuery("ap")
+            vm.updateQuery("app")
             advanceUntilIdle()
 
             coVerify(exactly = 0) { foodRepo.searchOpenFoodFacts(any()) }
@@ -230,22 +247,24 @@ class AddFoodViewModelTest {
         }
 
     @Test
-    fun aQueryTypedOnTheRecipesTabAsksTheSwissDatabaseOnlyOnceAllFoodsShows() =
+    fun aQueryTypedOnTheRecipesTabAsksTheExternalSourcesOnlyOnceAllFoodsShows() =
         runTest {
             coEvery { foodRepo.searchSwissFoods("rice", "en") } returns listOf(swissProduct())
 
             val vm = viewModel()
-            vm.updateQuery("rice", swiss = false)
+            vm.updateQuery("rice", external = false)
             advanceUntilIdle()
             coVerify(exactly = 0) { foodRepo.searchSwissFoods(any(), any()) }
+            coVerify(exactly = 0) { foodRepo.searchOpenFoodFacts(any()) }
 
-            vm.showSwissGroup()
+            vm.showExternalGroups()
             advanceUntilIdle()
-            vm.showSwissGroup()
+            vm.showExternalGroups()
             advanceUntilIdle()
 
             assertEquals(listOf("290"), vm.swissResults.value.map { it.id })
             coVerify(exactly = 1) { foodRepo.searchSwissFoods("rice", "en") }
+            coVerify(exactly = 1) { foodRepo.searchOpenFoodFacts("rice") }
         }
 
     @Test
@@ -266,7 +285,7 @@ class AddFoodViewModelTest {
         runTest {
             val results = listOf(testFood())
             coEvery { foodRepo.searchFoods(any()) } returns results
-            coEvery { foodRepo.searchOpenFoodFacts(any()) } returns listOf(offProduct())
+            coEvery { foodRepo.searchOpenFoodFacts(any()) } returns OpenFoodFactsSearchResponse(listOf(offProduct()))
 
             val vm = viewModel()
             vm.updateQuery("apple")

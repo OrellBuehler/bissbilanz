@@ -210,11 +210,17 @@ describe('claude config', () => {
 
 	test('a CLAUDE_MODEL outside the selectable list stays the default', async () => {
 		expect(validateEnv({ ...validEnv, CLAUDE_MODEL: 'claude-opus-4-8' })).toEqual([]);
-		const { claudeConfig } = await load({ CLAUDE_MODEL: 'claude-opus-4-8' });
-		const { isSelectableModel, resolveClaudeModel } = await import('$lib/server/claude/models');
+		const { claudeConfig } = await load({
+			CLAUDE_MODEL: 'claude-opus-4-8',
+			ANTHROPIC_API_KEY: 'sk-ant-test'
+		});
+		const { isSelectableModel, modelList, usableModels } =
+			await import('$lib/server/claude/models');
 		expect(claudeConfig().model).toBe('claude-opus-4-8');
 		expect(isSelectableModel('claude-opus-4-8')).toBe(false);
-		expect(resolveClaudeModel(null)).toBe('claude-opus-4-8');
-		expect(resolveClaudeModel('claude-haiku-5-5')).toBe('claude-haiku-5-5');
+		const list = modelList(null, 'chat', [claudeConfig().model]);
+		expect(list).toEqual(['claude-opus-4-8']);
+		expect(usableModels(list)).toEqual(['claude-opus-4-8']);
+		expect(modelList({ model: 'claude-haiku-5-5' }, 'chat', [])).toEqual(['claude-haiku-5-5']);
 	});
 });

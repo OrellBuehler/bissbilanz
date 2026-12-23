@@ -322,11 +322,15 @@ struct ChatCapability: Codable, Equatable, Sendable {
     var available: Bool
     var blockedReason: String?
     var remainingBudgetUsd: Double?
+    /// Messages can be sent while the assistant is still answering. Absent on
+    /// older servers and while chat is unavailable.
+    var queue: Bool?
 
-    init(available: Bool, blockedReason: String? = nil, remainingBudgetUsd: Double? = nil) {
+    init(available: Bool, blockedReason: String? = nil, remainingBudgetUsd: Double? = nil, queue: Bool? = nil) {
         self.available = available
         self.blockedReason = blockedReason
         self.remainingBudgetUsd = remainingBudgetUsd
+        self.queue = queue
     }
 
     init(from decoder: Decoder) throws {
@@ -334,6 +338,7 @@ struct ChatCapability: Codable, Equatable, Sendable {
         available = try container.decodeIfPresent(Bool.self, forKey: .available) ?? false
         blockedReason = try container.decodeIfPresent(String.self, forKey: .blockedReason)
         remainingBudgetUsd = try container.decodeIfPresent(Double.self, forKey: .remainingBudgetUsd)
+        queue = try container.decodeIfPresent(Bool.self, forKey: .queue)
     }
 }
 

@@ -91,6 +91,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -103,11 +104,14 @@ import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.Motion
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.theme.rememberReduceMotion
+import com.bissbilanz.android.ui.viewmodels.ChatViewModel
 import com.bissbilanz.android.util.formatIsoDateTime
 import com.bissbilanz.api.generated.model.ChatMessage
 import com.bissbilanz.api.generated.model.ChatMessagePart
+import com.bissbilanz.api.generated.model.ChatQueuedMessage
 import com.bissbilanz.api.generated.model.ChatRun
 import com.bissbilanz.chat.ChatBlock
+import com.bissbilanz.chat.ChatHold
 import com.bissbilanz.chat.ChatPartType
 import com.bissbilanz.chat.ChatProblems
 import com.bissbilanz.chat.ChatRole
@@ -143,6 +147,13 @@ sealed interface ChatRow {
         override val key = "o-${message.id}"
     }
 
+    /** Waiting on the server for the assistant, or held there for the user. */
+    data class Queued(
+        val message: ChatQueuedMessage,
+    ) : ChatRow {
+        override val key = "q-${message.id}"
+    }
+
     /** The run is working but its answer has no message yet. */
     data object Waiting : ChatRow {
         override val key = "waiting"
@@ -153,23 +164,31 @@ sealed interface ChatRow {
     }
 }
 
-/** What a conversation shows, newest first; outgoing messages already in the thread are left out. */
+/**
+ * What a conversation shows, newest first: the thread, then the queued messages, then the ones
+ * still being sent; a message the server already has is left out of the later ones.
+ */
 fun chatRows(
     messages: List<ChatMessage>,
     outbox: List<OutgoingChatMessage>,
     activeRun: ChatRun?,
     unansweredRuns: Map<String, ChatRunEnd> = emptyMap(),
+    queued: List<ChatQueuedMessage> = emptyList(),
 ): List<ChatRow> {
     val known = messages.mapTo(mutableSetOf()) { it.id }
     val rows = mutableListOf<ChatRow>()
-    if (messages.isEmpty() && outbox.isEmpty()) rows += ChatRow.Intro
+    if (messages.isEmpty() && queued.isEmpty() && outbox.isEmpty()) rows += ChatRow.Intro
     messages.forEach { message ->
         val unanswered = if (message.role == ChatRole.USER) message.runId?.let { unansweredRuns[it] } else null
         rows += ChatRow.Message(message, unanswered)
     }
-    outbox.filter { it.id !in known }.forEach { rows += ChatRow.Outgoing(it) }
     val answering = messages.any { it.role != ChatRole.USER && it.status == ChatStatus.IN_PROGRESS }
     if (ChatStatus.isWorking(activeRun?.status) && !answering) rows += ChatRow.Waiting
+    queued.filter { it.id !in known }.forEach {
+        rows += ChatRow.Queued(it)
+        known += it.id
+    }
+    outbox.filter { it.id !in known }.forEach { rows += ChatRow.Outgoing(it) }
     return rows.asReversed()
 }
 
@@ -199,6 +218,10 @@ fun ChatMessageList(
     onCopiedFromMenu: () -> Unit = {},
     retryMessageId: String? = null,
     onRetryTurn: () -> Unit = {},
+    resending: Set<String> = emptySet(),
+    onResendQueued: (String) -> Unit = {},
+    onRemoveQueued: (String) -> Unit = {},
+    onNewChatFromQueued: (String) -> Unit = {},
 ) {
     // Ticks so a confirmation card turns to "expired" while it is on screen.
     val now by produceState(Clock.System.now()) {
@@ -249,6 +272,10 @@ fun ChatMessageList(
                     }
                 }
                 is ChatRow.Outgoing -> OutgoingMessage(row.message, copy, onRetry, onDiscard) { onNewChatWith(row.message.id) }
+                is ChatRow.Queued ->
+                    QueuedMessage(row.message, row.message.id in resending, copy, onOpenPhoto, onResendQueued, onRemoveQueued) {
+                        onNewChatFromQueued(row.message.id)
+                    }
                 ChatRow.Waiting -> AssistantBlock { ThinkingRow() }
                 ChatRow.Intro -> ChatIntro(onSuggestion)
             }
@@ -277,17 +304,20 @@ private fun UserBlock(
     content: @Composable () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxWidth().padding(start = 48.dp), contentAlignment = Alignment.CenterEnd) {
-        MessageMenu(copyText, copy, selectable = selectable, onSelectText = onSelectText) {
-            Column(
-                modifier =
-                    Modifier
-                        .background(Ledger.colors.raised, RoundedCornerShape(Dimens.LargeRadius))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CompositionLocalProvider(LocalContentColor provides Ledger.colors.ink) { content() }
-            }
-        }
+        MessageMenu(copyText, copy, selectable = selectable, onSelectText = onSelectText) { Bubble(content) }
+    }
+}
+
+@Composable
+private fun Bubble(content: @Composable () -> Unit) {
+    Column(
+        modifier =
+            Modifier
+                .background(Ledger.colors.raised, RoundedCornerShape(Dimens.LargeRadius))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides Ledger.colors.ink) { content() }
     }
 }
 
@@ -310,7 +340,6 @@ private fun UserMessage(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UserMessageBlock(
     message: ChatMessage,
@@ -321,22 +350,7 @@ private fun UserMessageBlock(
     var selectable by rememberSaveable { mutableStateOf(false) }
     val copyText = if (remember(message) { ChatCopyText.canCopy(message) }) ({ ChatCopyText.of(message) }) else null
     UserBlock(copyText, copy, selectable, onSelectText = { selectable = true }) {
-        if (photos.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                photos.forEachIndexed { index, url ->
-                    FoodImage(
-                        imageUrl = url,
-                        contentDescription = stringResource(R.string.ai_tasks_photo_index, index + 1, photos.size),
-                        modifier =
-                            Modifier
-                                .size(72.dp)
-                                .clip(RoundedCornerShape(Dimens.ControlRadius))
-                                .clickable { onOpenPhoto(photos, index) },
-                        contentScale = ContentScale.Crop,
-                    )
-                }
-            }
-        }
+        SentPhotos(photos, onOpenPhoto)
         val text =
             message.parts
                 .filter { it.type == ChatPartType.TEXT }
@@ -344,6 +358,82 @@ private fun UserMessageBlock(
                 .joinToString("\n\n")
         if (text.isNotBlank()) {
             Selectable(selectable) { Text(text, style = Ledger.type.bodyDense, color = Ledger.colors.ink) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SentPhotos(
+    photos: List<String>,
+    onOpenPhoto: (List<String>, Int) -> Unit,
+) {
+    if (photos.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        photos.forEachIndexed { index, url ->
+            FoodImage(
+                imageUrl = url,
+                contentDescription = stringResource(R.string.ai_tasks_photo_index, index + 1, photos.size),
+                modifier =
+                    Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(Dimens.ControlRadius))
+                        .clickable { onOpenPhoto(photos, index) },
+                contentScale = ContentScale.Crop,
+            )
+        }
+    }
+}
+
+/**
+ * A message waiting on the server: the user's block with "Queued", or why it waits for the
+ * user. The line is inside the message menu's node, so a screen reader reads it with the text.
+ */
+@Composable
+private fun QueuedMessage(
+    message: ChatQueuedMessage,
+    resending: Boolean,
+    copy: (String, Boolean) -> Unit,
+    onOpenPhoto: (List<String>, Int) -> Unit,
+    onResend: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onNewChat: () -> Unit,
+) {
+    val hold = ChatProblems.hold(message.holdReason)
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 48.dp), horizontalAlignment = Alignment.End) {
+        MessageMenu({ message.text }, copy) {
+            Column(horizontalAlignment = Alignment.End) {
+                Bubble {
+                    SentPhotos(message.imageUrls, onOpenPhoto)
+                    Text(message.text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
+                }
+                Text(
+                    stringResource(hold?.message() ?: R.string.chat_queued),
+                    style = Ledger.type.label,
+                    color = if (hold == null || hold == ChatHold.STOPPED) Ledger.colors.secondary else Ledger.colors.destructive,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (hold == ChatHold.CONVERSATION_TOO_LONG) {
+                NewChatButton(onNewChat, Modifier.heightIn(min = RetryTouchTarget).widthIn(min = RetryTouchTarget))
+            }
+            TertiaryButton(
+                stringResource(R.string.chat_queue_remove),
+                onClick = { onRemove(message.id) },
+                modifier = Modifier.heightIn(min = RetryTouchTarget),
+                color = Ledger.colors.secondary,
+            )
+            if (hold != null && hold != ChatHold.CONVERSATION_TOO_LONG) {
+                TertiaryButton(
+                    stringResource(R.string.chat_send_again),
+                    onClick = { onResend(message.id) },
+                    modifier = Modifier.heightIn(min = RetryTouchTarget),
+                    enabled = !resending,
+                )
+            }
         }
     }
 }
@@ -844,8 +934,11 @@ private fun OutcomeHint(
 private val RetryTouchTarget = 48.dp
 
 @Composable
-private fun NewChatButton(onNewChat: () -> Unit) {
-    LinkAction(stringResource(R.string.chat_new), onNewChat)
+private fun NewChatButton(
+    onNewChat: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LinkAction(stringResource(R.string.chat_new), onNewChat, modifier = modifier)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -885,7 +978,15 @@ private fun OutgoingMessage(
                             LiveRegionMode.Polite
                     },
             ) {
-                Text(stringResource(problem.message()), style = Ledger.type.label, color = Ledger.colors.destructive)
+                Text(
+                    if (problem == ChatSendProblem.QUEUE_FULL) {
+                        stringResource(problem.message(), ChatViewModel.MAX_QUEUED_MESSAGES)
+                    } else {
+                        stringResource(problem.message())
+                    },
+                    style = Ledger.type.label,
+                    color = Ledger.colors.destructive,
+                )
                 message.retryAfterSeconds?.let { seconds ->
                     if (problem == ChatSendProblem.DAILY_LIMIT || problem == ChatSendProblem.RATE_LIMITED) {
                         Text(retryAfterText(seconds), style = Ledger.type.label, color = Ledger.colors.secondary)
@@ -1003,12 +1104,23 @@ fun ChatSendProblem.message(): Int =
         ChatSendProblem.RATE_LIMITED -> R.string.chat_problem_rate_limited
         ChatSendProblem.CONVERSATION_TOO_LONG -> R.string.chat_problem_too_long
         ChatSendProblem.RUN_ACTIVE -> R.string.chat_problem_run_active
+        ChatSendProblem.QUEUE_FULL -> R.string.chat_problem_queue_full
         ChatSendProblem.MESSAGE_ID_CONFLICT -> R.string.chat_problem_unknown
         ChatSendProblem.UPLOAD_QUOTA -> R.string.chat_problem_upload_quota
         ChatSendProblem.INVALID_IMAGE -> R.string.chat_problem_invalid_image
         ChatSendProblem.INVALID -> R.string.chat_problem_invalid
         ChatSendProblem.CONVERSATION_GONE -> R.string.chat_problem_gone
         ChatSendProblem.UNKNOWN -> R.string.chat_problem_unknown
+    }
+
+@StringRes
+fun ChatHold.message(): Int =
+    when (this) {
+        ChatHold.STOPPED -> R.string.chat_held_stopped
+        ChatHold.UNAVAILABLE -> R.string.chat_problem_unavailable
+        ChatHold.BUDGET_EXHAUSTED -> R.string.chat_problem_budget
+        ChatHold.CONVERSATION_TOO_LONG -> R.string.chat_problem_too_long
+        ChatHold.OTHER -> R.string.chat_not_sent
     }
 
 @StringRes

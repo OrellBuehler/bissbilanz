@@ -9,8 +9,8 @@ import com.bissbilanz.api.generated.model.ChatActionDecisionResponse
 import com.bissbilanz.api.generated.model.ChatConversation
 import com.bissbilanz.api.generated.model.ChatConversationDetailResponse
 import com.bissbilanz.api.generated.model.ChatConversationListItem
-import com.bissbilanz.api.generated.model.ChatMessageAcceptedResponse
 import com.bissbilanz.api.generated.model.ChatMessageCreate
+import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
 import com.bissbilanz.api.generated.model.ChatRun
 import com.bissbilanz.chat.ChatEventFollower
 import com.bissbilanz.chat.ChatEventSource
@@ -109,14 +109,42 @@ class ChatRepository(
         _conversations.update { list -> list?.filter { it.id != id } }
     }
 
-    /** A refusal that carries the capability (403) updates it before the error is rethrown. */
+    /**
+     * Sends a new message: to the queue when the server takes messages while the assistant
+     * answers (`docs/ai-chat.md` §4.1), else to the messages route of older servers.
+     */
     suspend fun send(
         conversationId: String,
         message: ChatMessageCreate,
-    ): ChatMessageAcceptedResponse {
+    ): ChatMessageQueuedResponse {
+        if (prefsRepo.chatCapability.value?.queue == true) return queue(conversationId, message)
+        val accepted = applyingRefusal { api.sendChatMessage(conversationId, message) }
+        return ChatMessageQueuedResponse(queued = null, message = accepted.message, run = accepted.run, seq = accepted.seq)
+    }
+
+    /** The queue route itself: also how a held message is sent again, with its own id. */
+    suspend fun queue(
+        conversationId: String,
+        message: ChatMessageCreate,
+    ): ChatMessageQueuedResponse = applyingRefusal { api.queueChatMessage(conversationId, message) }
+
+    /** A message that no longer waits (removed on another device) counts as removed. */
+    suspend fun removeQueued(
+        conversationId: String,
+        messageId: String,
+    ) {
+        try {
+            api.removeQueuedChatMessage(conversationId, messageId)
+        } catch (e: ApiException) {
+            if (e.chatError()?.code != "queued_message_not_found") throw e
+        }
+    }
+
+    /** A refusal that carries the capability (403) updates it before the error is rethrown. */
+    private suspend fun <T> applyingRefusal(request: suspend () -> T): T {
         val generation = prefsRepo.accountGeneration
         return try {
-            api.sendChatMessage(conversationId, message)
+            request()
         } catch (e: ApiException) {
             if (e.statusCode == 403) e.chatError()?.capability?.let { prefsRepo.updateChatCapability(it, generation) }
             throw e
@@ -134,11 +162,12 @@ class ChatRepository(
     fun follow(
         conversationId: String,
         after: () -> Int,
+        queueWaits: () -> Boolean,
     ): Flow<ChatFeedItem> =
         flow {
             val generation = prefsRepo.accountGeneration
             emitAll(
-                follower.follow(conversationId, after).onEach { item ->
+                follower.follow(conversationId, after, queueWaits).onEach { item ->
                     val event = (item as? ChatFeedItem.Event)?.event
                     if (event?.type == ChatEventType.RUN_FINISHED) event.capability?.let { prefsRepo.updateChatCapability(it, generation) }
                 },

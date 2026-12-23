@@ -4,6 +4,7 @@ import {
 	importFoodSchema,
 	importEntrySchema,
 	importSleepEntrySchema,
+	importSupplementSchema,
 	importWeightEntrySchema
 } from '../../src/lib/server/validation/import';
 import { zonedTimeToInstant } from '../../src/lib/import/time';
@@ -98,6 +99,37 @@ describe('import row validators', () => {
 		expect(parsed.foods).toHaveLength(1);
 		expect(parsed.weightEntries).toHaveLength(1);
 		expect('aiTasks' in parsed).toBe(false);
+	});
+});
+
+describe('importSupplementSchema', () => {
+	const supplement = {
+		id: '10000000-0000-4000-8000-000000000060',
+		name: 'Zinc',
+		scheduleType: 'daily'
+	};
+
+	test('an older export without a rule still imports', () => {
+		const parsed = importSupplementSchema.parse(supplement);
+		expect(parsed.scheduleRule).toBeUndefined();
+	});
+
+	test('reads a rule leniently and keeps it in canonical form', () => {
+		expect(
+			importSupplementSchema.parse({
+				...supplement,
+				scheduleRule: 'rrule:freq=weekly;interval=2;byday=th,mo'
+			}).scheduleRule
+		).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH');
+		expect(importSupplementSchema.parse({ ...supplement, scheduleRule: null }).scheduleRule).toBe(
+			null
+		);
+	});
+
+	test('refuses a rule it cannot read', () => {
+		expect(
+			importSupplementSchema.safeParse({ ...supplement, scheduleRule: 'FREQ=YEARLY' }).success
+		).toBe(false);
 	});
 });
 

@@ -26,7 +26,8 @@
 
 <!--
 	Ledger shell. Phone: content column + the tab bar with the round "+".
-	Desktop (md+): a text-only rail on the left, content in a readable column.
+	Desktop (md+): a text-only rail on the left, content in a readable column; a screen
+	marked data-page-wide (the chat) gets everything beside the rail, without padding, from lg on.
 	`children` renders once for both widths so page effects run once.
 -->
 <a
@@ -45,7 +46,7 @@
 		<main
 			id="main"
 			tabindex="-1"
-			class="mx-auto w-full max-w-[1120px] flex-1 px-6 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:px-10 md:pt-8 md:pb-16 [body:has([data-page-action-bar])_&]:pb-0 md:[body:has([data-page-action-bar])_&]:pb-0 [body:has([data-page-header])_&]:pt-7"
+			class="mx-auto w-full max-w-[1120px] flex-1 px-6 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:px-10 md:pt-8 md:pb-16 [body:has([data-page-action-bar])_&]:pb-0 md:[body:has([data-page-action-bar])_&]:pb-0 [body:has([data-page-header])_&]:pt-7 lg:[body:has([data-page-wide])_&]:max-w-none lg:[body:has([data-page-wide])_&]:p-0"
 		>
 			{@render children()}
 		</main>

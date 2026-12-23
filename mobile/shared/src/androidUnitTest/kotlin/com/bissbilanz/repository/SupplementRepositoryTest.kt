@@ -25,6 +25,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -198,6 +199,111 @@ class SupplementRepositoryTest {
                 decoded.ingredients.map { it.food.name },
             )
         }
+
+    private fun schedule(
+        type: SupplementCreate.ScheduleType? = null,
+        days: List<Int>? = null,
+        rule: String? = null,
+        start: String? = null,
+    ) = SupplementCreate(
+        name = "Scheduled",
+        scheduleType = type,
+        scheduleDays = days,
+        scheduleStartDate = start,
+        scheduleRule = rule,
+        ingredients = emptyList(),
+    )
+
+    @Test
+    fun aRuleWithoutALegacyTypeGetsTheLegacyApproximationOfTheRule() =
+        runTest {
+            val weekly = repository.createSupplement(schedule(rule = "freq=weekly;interval=2;byday=th,mo", start = "2026-12-07"))
+            assertEquals("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH", weekly.scheduleRule)
+            assertEquals(Supplement.ScheduleType.specific_days, weekly.scheduleType)
+            assertEquals(listOf(1, 4), weekly.scheduleDays)
+            assertEquals("2026-12-07", weekly.scheduleStartDate)
+
+            val everyOther = repository.createSupplement(schedule(rule = "FREQ=DAILY;INTERVAL=2"))
+            assertEquals(Supplement.ScheduleType.every_other_day, everyOther.scheduleType)
+            assertNull(everyOther.scheduleDays)
+
+            val monthly = repository.createSupplement(schedule(rule = "FREQ=MONTHLY;BYMONTHDAY=-1"))
+            assertEquals(Supplement.ScheduleType.daily, monthly.scheduleType)
+            assertNull(monthly.scheduleDays)
+        }
+
+    @Test
+    fun theRuleDecidesOverContradictingLegacyFields() =
+        runTest {
+            val created =
+                repository.createSupplement(
+                    schedule(SupplementCreate.ScheduleType.daily, days = listOf(3), rule = "FREQ=WEEKLY;BYDAY=SU"),
+                )
+
+            assertEquals(Supplement.ScheduleType.specific_days, created.scheduleType)
+            assertEquals(listOf(0), created.scheduleDays)
+            assertEquals("FREQ=WEEKLY;BYDAY=SU", created.scheduleRule)
+        }
+
+    @Test
+    fun anUnreadableRuleFallsBackToTheLegacyFields() =
+        runTest {
+            val created =
+                repository.createSupplement(
+                    schedule(SupplementCreate.ScheduleType.specific_days, days = listOf(2, 5), rule = "FREQ=YEARLY"),
+                )
+
+            assertEquals(Supplement.ScheduleType.specific_days, created.scheduleType)
+            assertEquals(listOf(2, 5), created.scheduleDays)
+            assertEquals("FREQ=WEEKLY;BYDAY=TU,FR", created.scheduleRule)
+        }
+
+    @Test
+    fun aLegacyOnlyCreateCachesTheRuleItMeans() =
+        runTest {
+            val daily = repository.createSupplement(schedule(SupplementCreate.ScheduleType.daily))
+            assertEquals("FREQ=DAILY", daily.scheduleRule)
+
+            val neither = repository.createSupplement(schedule())
+            assertEquals(Supplement.ScheduleType.daily, neither.scheduleType)
+            assertEquals("FREQ=DAILY", neither.scheduleRule)
+        }
+
+    @Test
+    fun anEditOfTheLegacyFieldsReplacesAStaleCachedRule() =
+        runTest {
+            val created = repository.createSupplement(schedule(rule = "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", start = "2026-12-07"))
+
+            repository.updateSupplement(
+                created.id,
+                schedule(SupplementCreate.ScheduleType.every_other_day, start = "2026-12-08"),
+            )
+
+            val decoded = decodeSupplement(created.id)
+            assertEquals(Supplement.ScheduleType.every_other_day, decoded.scheduleType)
+            assertEquals("FREQ=DAILY;INTERVAL=2", decoded.scheduleRule)
+            assertEquals("2026-12-08", decoded.scheduleStartDate)
+        }
+
+    @Test
+    fun anEditedRuleIsWhatTheCacheKeeps() =
+        runTest {
+            val created = repository.createSupplement(schedule(rule = "FREQ=DAILY"))
+
+            repository.updateSupplement(created.id, schedule(rule = "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1,-1", start = "2026-12-01"))
+
+            val decoded = decodeSupplement(created.id)
+            assertEquals("FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1,-1", decoded.scheduleRule)
+            assertEquals("2026-12-01", decoded.scheduleStartDate)
+        }
+
+    private fun decodeSupplement(id: String) =
+        json.decodeFromString<Supplement>(
+            db.userDataDatabaseQueries
+                .selectSupplementById(id)
+                .executeAsOneOrNull()!!
+                .jsonData,
+        )
 
     private fun serverSupplement(
         id: String,

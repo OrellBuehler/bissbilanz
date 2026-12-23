@@ -24,8 +24,11 @@ import kotlinx.serialization.encoding.*
  *
  *
  * @param results
+ * @param unavailable True when Open Food Facts could not be asked (it refused, timed out, or this server reached its limit of searches a minute), so empty `results` do not mean that nothing matches. Say so; never an error. Absent on servers before 2.6.0.
  */
 @Serializable
 data class OpenFoodFactsSearchResponse(
     @SerialName(value = "results") @Required val results: kotlin.collections.List<OpenFoodFactsProduct>,
+    // True when Open Food Facts could not be asked (it refused, timed out, or this server reached its limit of searches a minute), so empty `results` do not mean that nothing matches. Say so; never an error. Absent on servers before 2.6.0.
+    @SerialName(value = "unavailable") val unavailable: kotlin.Boolean? = null,
 )

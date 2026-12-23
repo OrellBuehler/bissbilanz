@@ -163,6 +163,18 @@ extension L10n {
         localized("chat_not_sent", en: "Not sent", de: "Nicht gesendet")
     }
 
+    static var chatMessageQueued: String {
+        localized("chat_message_queued", en: "Queued", de: "In der Warteschlange")
+    }
+
+    static var chatRemoveQueued: String {
+        localized("chat_remove_queued", en: "Remove", de: "Entfernen")
+    }
+
+    static var chatSendAgain: String {
+        localized("chat_send_again", en: "Send again", de: "Erneut senden")
+    }
+
     static var chatTryAgain: String {
         localized("chat_try_again", en: "Try again", de: "Noch einmal versuchen")
     }
@@ -378,6 +390,27 @@ extension L10n {
             chatStateNotice(notice)
         case .dailyLimit, .rateLimited, .offline, .signedOut, .failed, .server:
             chatRequestNotice(notice)
+        case .queueFull, .heldStopped, .notSent:
+            chatQueueNotice(notice)
+        }
+    }
+
+    private static func chatQueueNotice(_ notice: ChatNotice) -> String {
+        switch notice {
+        case .queueFull:
+            localized(
+                "chat_notice_queue_full",
+                en: "\(ChatLimits.maxQueuedMessages) messages are already waiting. Wait for the assistant first.",
+                de: "Es warten schon \(ChatLimits.maxQueuedMessages) Nachrichten. Warte zuerst auf den Assistenten."
+            )
+        case .heldStopped:
+            localized(
+                "chat_notice_held_stopped",
+                en: "Not sent, because you stopped the assistant.",
+                de: "Nicht gesendet, weil du den Assistenten gestoppt hast."
+            )
+        default:
+            chatNotSent
         }
     }
 
@@ -538,9 +571,11 @@ extension L10n {
         localized(
             "chat_privacy_body",
             en: "Your messages, the photos you attach and the diary data the assistant looks up to answer are sent "
-                + "to Anthropic to be processed by Claude. Chats stay until you delete them.",
+                + "to the provider of the AI model set up for your account to be processed: Anthropic for Claude, or "
+                + "OpenRouter and the provider of the chosen model. Chats stay until you delete them.",
             de: "Deine Nachrichten, angehängte Fotos und die Tagebuchdaten, die der Assistent für eine Antwort "
-                + "abruft, werden zur Verarbeitung durch Claude an Anthropic gesendet. Chats bleiben gespeichert, "
+                + "abruft, werden zur Verarbeitung an den Anbieter des KI-Modells deines Kontos gesendet: Anthropic "
+                + "für Claude, oder OpenRouter und der Anbieter des gewählten Modells. Chats bleiben gespeichert, "
                 + "bis du sie löschst."
         )
     }

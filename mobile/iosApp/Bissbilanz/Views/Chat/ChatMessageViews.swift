@@ -32,7 +32,6 @@ struct ChatMessageView: View {
 
 private struct ChatUserMessage: View {
     let message: ChatMessage
-    @State private var galleryIndex: Int?
 
     private var text: String {
         message.parts.filter { $0.type == ChatMessagePart.textType }.compactMap(\.text).joined(separator: "\n")
@@ -45,17 +44,7 @@ private struct ChatUserMessage: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
             if !imageUrls.isEmpty {
-                ChatPhotoStrip(count: imageUrls.count) { index in
-                    Button {
-                        galleryIndex = index
-                    } label: {
-                        FoodImageView(imageUrl: imageUrls[index])
-                            .frame(width: 88, height: 88)
-                            .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
-                    }
-                    .buttonStyle(.ledgerPress)
-                    .accessibilityLabel(L10n.chatPhoto(index + 1))
-                }
+                ChatUserPhotos(imageUrls: imageUrls)
             }
             if !text.isEmpty {
                 ChatUserBubble(text: text, copyText: ChatCopyText.text(for: message))
@@ -63,6 +52,26 @@ private struct ChatUserMessage: View {
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 48)
+    }
+}
+
+/// The photos of a message the server has, each opening the full screen viewer.
+private struct ChatUserPhotos: View {
+    let imageUrls: [String]
+    @State private var galleryIndex: Int?
+
+    var body: some View {
+        ChatPhotoStrip(count: imageUrls.count) { index in
+            Button {
+                galleryIndex = index
+            } label: {
+                FoodImageView(imageUrl: imageUrls[index])
+                    .frame(width: 88, height: 88)
+                    .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityLabel(L10n.chatPhoto(index + 1))
+        }
         .fullScreenCover(isPresented: Binding(
             get: { galleryIndex != nil },
             set: { if !$0 { galleryIndex = nil } }
@@ -81,6 +90,12 @@ private struct ChatUserMessage: View {
 struct ChatUserBubble: View {
     let text: String
     var copyText: String?
+    /// Read after the text ("Queued", or why the message was not sent).
+    var spokenStatus: String?
+
+    private var spokenLabel: String {
+        [L10n.chatYou + ": " + text, spokenStatus].compactMap { $0 }.joined(separator: ", ")
+    }
 
     var body: some View {
         Text(text)
@@ -94,7 +109,7 @@ struct ChatUserBubble: View {
                 RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous)
             )
             .chatCopyMenu { copyText ?? text }
-            .accessibilityLabel(L10n.chatYou + ": " + text)
+            .accessibilityLabel(spokenLabel)
             .accessibilityAction(named: L10n.chatCopy) {
                 UIPasteboard.general.string = copyText ?? text
             }
@@ -320,6 +335,82 @@ private struct ChatPendingFailure: View {
             .buttonStyle(.ledgerSecondary)
             .controlSize(.small)
             .lineLimit(1)
+        }
+    }
+}
+
+/// A message waiting for the assistant: the user's bubble and photos, then
+/// "Queued", or why it does not go out by itself, and Remove.
+struct ChatQueuedMessageView: View {
+    let message: ChatQueuedMessage
+    let isResending: Bool
+    let onResend: () -> Void
+    let onRemove: () -> Void
+    let onNewChat: () -> Void
+
+    var body: some View {
+        let hold = ChatNotice.forHold(reason: message.holdReason)
+        VStack(alignment: .trailing, spacing: 6) {
+            if !message.imageUrls.isEmpty {
+                ChatUserPhotos(imageUrls: message.imageUrls)
+            }
+            ChatUserBubble(text: message.text, spokenStatus: hold?.message ?? L10n.chatMessageQueued)
+            if let hold {
+                ChatHeldStatus(
+                    notice: hold, isResending: isResending,
+                    onResend: onResend, onRemove: onRemove, onNewChat: onNewChat
+                )
+            } else {
+                ChatWaitingStatus(onRemove: onRemove)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.leading, 48)
+    }
+}
+
+private struct ChatWaitingStatus: View {
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(L10n.chatMessageQueued)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
+                .accessibilityHidden(true)
+            Button(L10n.chatRemoveQueued, action: onRemove)
+                .buttonStyle(.ledgerQuiet)
+        }
+    }
+}
+
+private struct ChatHeldStatus: View {
+    let notice: ChatNotice
+    let isResending: Bool
+    let onResend: () -> Void
+    let onRemove: () -> Void
+    let onNewChat: () -> Void
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            Text(notice.message)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.warning)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+            HStack(spacing: 8) {
+                if notice.offersNewChat {
+                    Button(L10n.chatNewChat, action: onNewChat)
+                        .buttonStyle(.ledgerSecondary)
+                } else {
+                    Button(L10n.chatSendAgain, action: onResend)
+                        .buttonStyle(.ledgerSecondary)
+                        .disabled(isResending)
+                }
+                Button(L10n.chatRemoveQueued, action: onRemove)
+                    .buttonStyle(.ledgerQuiet)
+            }
         }
     }
 }

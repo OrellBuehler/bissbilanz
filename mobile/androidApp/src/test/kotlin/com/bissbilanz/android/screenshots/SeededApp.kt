@@ -11,6 +11,7 @@ import com.bissbilanz.android.appModule
 import com.bissbilanz.android.fasting.FastingNotifier
 import com.bissbilanz.android.navigation.PendingNavigation
 import com.bissbilanz.api.OpenFoodFactsClient
+import com.bissbilanz.api.OpenFoodFactsSearch
 import com.bissbilanz.auth.SecureStorage
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.cache.DatabaseDriverFactory
@@ -101,7 +102,9 @@ class SeededApp(
                 sharedModule,
                 module {
                     single<SecureStorage> { mockk(relaxed = true) { every { load(any()) } returns null } }
-                    single<OpenFoodFactsClient> { mockk { coEvery { searchProducts(any(), any()) } returns emptyList() } }
+                    single<OpenFoodFactsClient> {
+                        mockk { coEvery { searchProducts(any()) } returns OpenFoodFactsSearch.Found(emptyList()) }
+                    }
                     single<ErrorReporter> { reporter }
                     single { BissbilanzDatabase(get<DatabaseDriverFactory>().createDriver().also(drivers::add)) }
                     single { UserDataDatabase(get<DatabaseDriverFactory>().createUserDataDriver().also(drivers::add)) }

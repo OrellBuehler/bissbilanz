@@ -5,6 +5,8 @@
 			"available": true,
 			"blockedReason": "sample-blockedReason",
 			"provider": "sample-provider",
+			"providers": ["sample-providers"],
+			"queue": true,
 			"remainingBudgetUsd": 12.5
 		},
 		"remainingBudgetUsd": 12.5

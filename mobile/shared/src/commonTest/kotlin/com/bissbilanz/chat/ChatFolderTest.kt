@@ -4,18 +4,22 @@ import com.bissbilanz.api.generated.model.ChatChange
 import com.bissbilanz.api.generated.model.ChatEvent
 import com.bissbilanz.api.generated.model.ChatMessageAcceptedResponse
 import com.bissbilanz.api.generated.model.ChatMessagePart
+import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
 import com.bissbilanz.chat.ChatFixtures.ASSISTANT_MESSAGE
 import com.bissbilanz.chat.ChatFixtures.CONVERSATION
 import com.bissbilanz.chat.ChatFixtures.action
 import com.bissbilanz.chat.ChatFixtures.assistantMessage
 import com.bissbilanz.chat.ChatFixtures.detail
 import com.bissbilanz.chat.ChatFixtures.event
+import com.bissbilanz.chat.ChatFixtures.queued
 import com.bissbilanz.chat.ChatFixtures.run
 import com.bissbilanz.chat.ChatFixtures.userMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class ChatFolderTest {
     private val entries = listOf(ChatChange(domain = ChatDomain.ENTRIES, dates = listOf("2026-11-18")))
@@ -328,5 +332,94 @@ class ChatFolderTest {
         val answered = fold(confirmedRun.take(3) + event(4, ChatEventType.ERROR, code = "api_error"))
 
         assertEquals(emptyMap(), answered.unansweredRuns)
+    }
+
+    private fun queuedAnswer(
+        seq: Int?,
+        holdReason: String? = null,
+    ) = ChatMessageQueuedResponse(queued = queued(holdReason = holdReason), message = null, run = null, seq = seq)
+
+    private val busy = ChatThread(CONVERSATION, listOf(userMessage()), lastSeq = 2, activeRun = run())
+
+    @Test
+    fun aConversationsWaitingMessagesAreReadWithItAndAnOlderServerHasNone() {
+        val held = queued("m-held", holdReason = "stopped")
+
+        val thread = ChatFolder.seed(detail(listOf(userMessage()), 4, queued = listOf(held, queued())))
+
+        assertEquals(listOf(held, queued()), thread.queued)
+        assertEquals(listOf(queued()), thread.waiting)
+        assertEquals(emptyList(), ChatFolder.seed(detail(listOf(userMessage()), 4)).queued)
+    }
+
+    @Test
+    fun aWaitingMessageIsUpsertedByItsIdAndRemoved() {
+        val waiting = ChatFolder.apply(busy, event(3, ChatEventType.MESSAGE_QUEUED, queued = queued()))
+        val held = ChatFolder.apply(waiting, event(4, ChatEventType.MESSAGE_QUEUED, queued = queued(holdReason = "stopped")))
+
+        assertEquals(listOf(queued(holdReason = "stopped")), held.queued)
+        val removed = ChatFolder.apply(held, event(5, ChatEventType.QUEUE_REMOVED, messageId = "m-queued"))
+        assertTrue(removed.queued.isEmpty())
+        assertEquals(5, removed.lastSeq)
+    }
+
+    @Test
+    fun aWaitingMessageThatStartsBringsItsRun() {
+        val between = ChatThread(CONVERSATION, listOf(userMessage()), lastSeq = 2, queued = listOf(queued()))
+        val started = userMessage("And a coffee", "m-queued").copy(runId = "r2")
+
+        val thread = ChatFolder.apply(between, event(3, ChatEventType.MESSAGE_CREATED, message = started, run = run(id = "r2")))
+
+        assertTrue(thread.queued.isEmpty())
+        assertEquals(started, thread.messages.last())
+        assertEquals("r2", thread.activeRun?.id)
+    }
+
+    @Test
+    fun aThreadIsFollowedWhileARunIsActiveOrAMessageWaitsByItself() {
+        assertTrue(ChatFolder.isFollowed(busy))
+        assertTrue(ChatFolder.isFollowed(ChatThread(CONVERSATION, queued = listOf(queued()))))
+        assertFalse(ChatFolder.isFollowed(ChatThread(CONVERSATION, queued = listOf(queued(holdReason = "stopped")))))
+        assertFalse(ChatFolder.isFollowed(ChatThread(CONVERSATION)))
+    }
+
+    @Test
+    fun theAnswerToASendThatHasToWaitShowsItAndKeepsOlderReloadsAway() {
+        val thread = ChatFolder.acceptQueued(busy, queuedAnswer(seq = 3))
+
+        assertEquals(listOf(queued()), thread.queued)
+        assertEquals(run(), thread.activeRun)
+        assertSame(thread, ChatFolder.reseed(thread, detail(listOf(userMessage()), 2, run())))
+    }
+
+    @Test
+    fun theAnswerForAMessageThatAlreadyWaitsHasNoSeqAndStillCounts() {
+        val held = busy.copy(queued = listOf(queued(holdReason = "stopped")))
+
+        assertEquals(listOf(queued()), ChatFolder.acceptQueued(held, queuedAnswer(seq = null)).queued)
+    }
+
+    @Test
+    fun aLateAnswerDoesNotOverwriteWhatTheStreamAlreadySaid() {
+        val held = ChatFolder.apply(busy, event(4, ChatEventType.MESSAGE_QUEUED, queued = queued(holdReason = "stopped")))
+
+        assertSame(held, ChatFolder.acceptQueued(held, queuedAnswer(seq = 3)))
+    }
+
+    @Test
+    fun theAnswerToASendThatStartedTakesItsMessageAndRun() {
+        val message = userMessage("And a coffee", "m-queued").copy(runId = "r2")
+        val idle = ChatThread(CONVERSATION, queued = listOf(queued(holdReason = "stopped")))
+
+        val thread =
+            ChatFolder.acceptQueued(
+                idle,
+                ChatMessageQueuedResponse(queued = null, message = message, run = run(ChatStatus.QUEUED, id = "r2"), seq = 7),
+            )
+
+        assertTrue(thread.queued.isEmpty())
+        assertEquals(listOf(message), thread.messages)
+        assertEquals("r2", thread.activeRun?.id)
+        assertEquals(7, thread.seqFloor)
     }
 }

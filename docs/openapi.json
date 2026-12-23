@@ -4850,7 +4850,7 @@
 			"get": {
 				"operationId": "searchOpenFoodFacts",
 				"tags": ["OpenFoodFacts"],
-				"description": "Text search Open Food Facts products. Online fallback used by the food picker when local + catalog results are sparse.",
+				"description": "Text search Open Food Facts products. Online fallback used by the food picker when local + catalog results are sparse. Open Food Facts allows few searches a minute and no search-as-you-type: wait until typing has stopped for a second. Answers are cached for a day.",
 				"parameters": [
 					{
 						"in": "query",
@@ -5549,6 +5549,175 @@
 								}
 							}
 						}
+					}
+				}
+			}
+		},
+		"/api/chat/conversations/{id}/queue": {
+			"post": {
+				"operationId": "queueChatMessage",
+				"tags": ["Chat"],
+				"description": "Send a message whether or not the assistant is busy. With no active run and nothing waiting it starts at once, exactly like POST …/messages (a run waiting for a confirmation is superseded). Otherwise the message waits: the server starts it on its own once the messages before it are answered, also when no client is connected. While a run waits for a confirmation, so does the queue. Stopping a run (POST /api/chat/runs/{id}/cancel) makes the waiting messages wait for the user (holdReason `stopped`), as do a closed gate and a full conversation; sending the same id again lets that one go on. The message `id` is the idempotency key, as for POST …/messages. Queued messages count against the limits of the conversation and of the day. Offer this only when the chat capability has `queue: true`. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ChatMessageCreate"
+							}
+						}
+					}
+				},
+				"responses": {
+					"202": {
+						"description": "Accepted: the message waits (`queued`) or its run started (`message`, `run`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChatMessageQueuedResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Validation error (with `details`, no `code`), an image that is not one of the user's uploads (`invalid_image`), or photos while the account's chat model cannot read them (`images_unsupported`).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChatErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"403": {
+						"description": "The bearer token lacks the account:manage scope (no `code`), or chat is not available (`chat_unavailable`, `budget_exhausted`, with `capability`).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChatErrorResponse"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No conversation with this id for this user (`conversation_not_found`).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChatErrorResponse"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "10 messages already wait (`queue_full`), or one of `conversation_too_long`, `message_id_conflict` and `upload_quota_exceeded` as for POST …/messages.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChatErrorResponse"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "The daily message limit (`daily_limit_reached`, waiting messages included) or the write rate limit, with Retry-After",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds until the rate limit window resets; clients should not retry before then.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChatErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/chat/conversations/{id}/queue/{messageId}": {
+			"delete": {
+				"operationId": "removeQueuedChatMessage",
+				"tags": ["Chat"],
+				"description": "Remove a message that still waits, with the copies of its photos. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					},
+					{
+						"in": "path",
+						"name": "messageId",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "Removed"
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenResponse"
+					},
+					"404": {
+						"description": "No conversation (`conversation_not_found`) or no waiting message (`queued_message_not_found`) with this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChatErrorResponse"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The assistant already started on the message (`message_started`).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChatErrorResponse"
+								}
+							}
+						}
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitedResponse"
 					}
 				}
 			}
@@ -9593,6 +9762,7 @@
 						"maxLength": 200
 					},
 					"scheduleType": {
+						"description": "Legacy schedule. Required unless scheduleRule is given; ignored when it is (the server then derives it from the rule).",
 						"type": "string",
 						"enum": ["daily", "every_other_day", "weekly", "specific_days"]
 					},
@@ -9616,6 +9786,18 @@
 							{
 								"type": "string",
 								"pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"scheduleRule": {
+						"description": "Recurrence rule, a subset of the iCalendar RRULE (RFC 5545), anchored at scheduleStartDate: FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1. A month without the chosen day (the 31st in April) is skipped. COUNT, UNTIL, WKST, BYMONTH and every other part are refused. Read leniently (case, an RRULE: prefix, part order) and stored and returned in canonical form. When given, it decides the schedule, and scheduleType and scheduleDays are set to the nearest legacy approximation whatever is sent alongside; prefer it over scheduleType.",
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 120
 							},
 							{
 								"type": "null"
@@ -9665,7 +9847,7 @@
 						}
 					}
 				},
-				"required": ["name", "scheduleType", "ingredients"]
+				"required": ["name", "ingredients"]
 			},
 			"SupplementUpdate": {
 				"type": "object",
@@ -9699,6 +9881,18 @@
 							{
 								"type": "string",
 								"pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"scheduleRule": {
+						"description": "Recurrence rule, a subset of the iCalendar RRULE (RFC 5545), anchored at scheduleStartDate: FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1. A month without the chosen day (the 31st in April) is skipped. COUNT, UNTIL, WKST, BYMONTH and every other part are refused. Read leniently (case, an RRULE: prefix, part order) and stored and returned in canonical form. When given, it decides the schedule, and scheduleType and scheduleDays are set to the nearest legacy approximation whatever is sent alongside; prefer it over scheduleType.",
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 120
 							},
 							{
 								"type": "null"
@@ -10802,12 +10996,28 @@
 						]
 					},
 					"model": {
-						"description": "The model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. null uses the server default.",
+						"description": "The first model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. The user runs on this model and `fallbackModels` only. null uses the default list.",
 						"type": ["string", "null"]
 					},
+					"fallbackModels": {
+						"description": "The models tried in this order after `model`, when it or its provider cannot answer (no credit, a rate limit, an outage), from the same `models` list. It replaces the stored list; a repeated id and `model` itself are dropped. Needs a `model`: setting that to null clears it.",
+						"maxItems": 4,
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"taskModel": {
-						"description": "The model of AI tasks and replies to them, from the same `models` list. null uses `model`.",
+						"description": "The first model of AI tasks and replies to them, from the same `models` list. null uses `model` and `fallbackModels`.",
 						"type": ["string", "null"]
+					},
+					"taskFallbackModels": {
+						"description": "The models tried in this order after `taskModel`, when it or its provider cannot answer (no credit, a rate limit, an outage), from the same `models` list. It replaces the stored list; a repeated id and `taskModel` itself are dropped. Needs a `taskModel`: setting that to null clears it.",
+						"maxItems": 4,
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
 					}
 				}
 			},
@@ -10816,9 +11026,17 @@
 				"properties": {
 					"enabled": {
 						"type": "boolean"
+					},
+					"defaultModels": {
+						"description": "The models of every user without a list of their own, tried in this order: ids from the `models` list of GET /api/admin/claude. Until it is set, the CLAUDE_MODEL setting of the server.",
+						"minItems": 1,
+						"maxItems": 5,
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
 					}
-				},
-				"required": ["enabled"]
+				}
 			},
 			"AdminAiModelCreate": {
 				"type": "object",
@@ -13750,6 +13968,10 @@
 					"scheduleStartDate": {
 						"type": ["string", "null"]
 					},
+					"scheduleRule": {
+						"description": "The schedule as a recurrence rule, a subset of the iCalendar RRULE (RFC 5545) anchored at scheduleStartDate: FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1. Always filled in canonical form by the server (the stored rule, or the one scheduleType and scheduleDays describe), so a client reads it first and falls back to scheduleType and scheduleDays only when it is absent or unreadable. scheduleType and scheduleDays carry the nearest legacy approximation (due at least as often) for builds that do not know the rule.",
+						"type": ["string", "null"]
+					},
 					"isActive": {
 						"default": true,
 						"type": "boolean"
@@ -15161,10 +15383,21 @@
 						"description": "USD left this month (2 decimals), only when available.",
 						"type": "number"
 					},
+					"queue": {
+						"description": "true when messages can be sent while the assistant is still answering (POST …/queue). Absent on older servers and while chat is unavailable.",
+						"type": "boolean"
+					},
 					"provider": {
-						"description": "Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access). Clients must accept values not listed here.",
+						"description": "Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access) and when it is more than one (see providers). Clients must accept values not listed here.",
 						"x-extensible-enum": ["anthropic", "openrouter"],
 						"type": "string"
+					},
+					"providers": {
+						"description": "Set instead of provider when the user's chat has fallback models of another provider: every one that may receive the chat data, the first choice first. Same values as provider. Clients must accept values not listed here.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
 					}
 				},
 				"required": ["available"],
@@ -17160,6 +17393,10 @@
 						"items": {
 							"$ref": "#/components/schemas/OpenFoodFactsProduct"
 						}
+					},
+					"unavailable": {
+						"description": "True when Open Food Facts could not be asked (it refused, timed out, or this server reached its limit of searches a minute), so empty `results` do not mean that nothing matches. Say so; never an error. Absent on servers before 2.6.0.",
+						"type": "boolean"
 					}
 				},
 				"required": ["results"],
@@ -17946,7 +18183,10 @@
 							"action_not_found",
 							"action_not_pending",
 							"action_expired",
-							"images_unsupported"
+							"images_unsupported",
+							"queue_full",
+							"queued_message_not_found",
+							"message_started"
 						],
 						"type": "string"
 					},
@@ -18074,6 +18314,13 @@
 						"type": "array",
 						"items": {
 							"$ref": "#/components/schemas/ChatAction"
+						}
+					},
+					"queuedMessages": {
+						"description": "Messages waiting for the assistant, oldest first; they are not in messages yet. Absent on older servers.",
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ChatQueuedMessage"
 						}
 					},
 					"activeRun": {
@@ -18284,6 +18531,48 @@
 				"additionalProperties": false,
 				"description": "One block of a message, in display order. Which fields are set depends on type; see docs/ai-chat.md."
 			},
+			"ChatQueuedMessage": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+						"description": "The id the message keeps when the assistant starts on it."
+					},
+					"conversationId": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"text": {
+						"type": "string"
+					},
+					"imageUrls": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Its photos: /uploads/<uuid>.webp."
+					},
+					"holdReason": {
+						"description": "null: the server starts the message on its own when the messages before it are answered. Otherwise it waits for the user, who sends it again or removes it: stopped (they stopped the answer it waited behind), chat_unavailable, budget_exhausted, conversation_too_long. Clients must accept values not listed here.",
+						"x-extensible-enum": [
+							"stopped",
+							"chat_unavailable",
+							"budget_exhausted",
+							"conversation_too_long"
+						],
+						"type": ["string", "null"]
+					},
+					"createdAt": {
+						"type": "string"
+					}
+				},
+				"required": ["id", "conversationId", "text", "imageUrls", "holdReason", "createdAt"],
+				"additionalProperties": false,
+				"description": "A message sent while the assistant was still busy, waiting for its turn."
+			},
 			"ChatMessageAcceptedResponse": {
 				"type": "object",
 				"properties": {
@@ -18301,6 +18590,57 @@
 					}
 				},
 				"required": ["message", "run", "seq"],
+				"additionalProperties": false
+			},
+			"ChatMessageQueuedResponse": {
+				"type": "object",
+				"properties": {
+					"queued": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/ChatQueuedMessage"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Set when the message waits; null when its run started (message and run)."
+					},
+					"message": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/ChatMessage"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"run": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/ChatRun"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"seq": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Seq of the message’s message_queued or message_created event; null when the id was already waiting."
+					}
+				},
+				"required": ["queued", "message", "run", "seq"],
 				"additionalProperties": false
 			},
 			"ChatEventsResponse": {
@@ -18365,7 +18705,9 @@
 							"action_resolved",
 							"message_completed",
 							"run_finished",
-							"error"
+							"error",
+							"message_queued",
+							"queue_removed"
 						]
 					},
 					"createdAt": {
@@ -18458,7 +18800,12 @@
 						"description": "message_created and message_completed: the full message.",
 						"$ref": "#/components/schemas/ChatMessage"
 					},
+					"queued": {
+						"description": "message_queued: the waiting message, sent again when its holdReason changes (upsert by id).",
+						"$ref": "#/components/schemas/ChatQueuedMessage"
+					},
 					"run": {
+						"description": "run_started, run_resumed and run_finished; also message_created, where it is the queued run that will answer the message (absent on older servers).",
 						"$ref": "#/components/schemas/ChatRun"
 					},
 					"capability": {
@@ -18609,12 +18956,26 @@
 					"effectiveModel": {
 						"type": "string"
 					},
+					"fallbackModels": {
+						"description": "The models tried after `model`, in this order; empty without a `model`.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"taskModel": {
-						"description": "The model of AI tasks; null (or absent) uses `model`.",
+						"description": "The first model of AI tasks; null (or absent) uses `model` and `fallbackModels`.",
 						"type": ["string", "null"]
 					},
+					"taskFallbackModels": {
+						"description": "The models tried after `taskModel`, in this order; empty without a `taskModel`.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"effectiveTaskModel": {
-						"description": "The model AI tasks run with now: taskModel, model or the server default.",
+						"description": "The model AI tasks start with now: the first usable one of their list, the chat list or the default list.",
 						"type": "string"
 					}
 				},
@@ -18660,8 +19021,16 @@
 							"$ref": "#/components/schemas/AdminClaudeModel"
 						}
 					},
+					"defaultModels": {
+						"description": "The models of a user without a `model`, in the order they are tried.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"defaultModel": {
-						"type": "string"
+						"type": "string",
+						"description": "The first usable one of defaultModels."
 					},
 					"defaultModelLabel": {
 						"type": "string"
@@ -18847,6 +19216,10 @@
 					"supportsImages": {
 						"description": "Whether the model reads photos; AI tasks and chats with photos fail on one that does not.",
 						"type": "boolean"
+					},
+					"available": {
+						"description": "Whether the key of its provider is set; without it the model is skipped.",
+						"type": "boolean"
 					}
 				},
 				"required": ["id", "label", "inputUsdPerMtok", "outputUsdPerMtok"],
@@ -18883,12 +19256,26 @@
 					"effectiveModel": {
 						"type": "string"
 					},
+					"fallbackModels": {
+						"description": "The models tried after `model`, in this order; empty without a `model`.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"taskModel": {
-						"description": "The model of AI tasks; null (or absent) uses `model`.",
+						"description": "The first model of AI tasks; null (or absent) uses `model` and `fallbackModels`.",
 						"type": ["string", "null"]
 					},
+					"taskFallbackModels": {
+						"description": "The models tried after `taskModel`, in this order; empty without a `taskModel`.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"effectiveTaskModel": {
-						"description": "The model AI tasks run with now: taskModel, model or the server default.",
+						"description": "The model AI tasks start with now: the first usable one of their list, the chat list or the default list.",
 						"type": "string"
 					},
 					"grantedAt": {
@@ -18924,7 +19311,22 @@
 						"type": "boolean"
 					},
 					"model": {
-						"type": "string"
+						"type": "string",
+						"description": "The first usable one of defaultModels."
+					},
+					"defaultModels": {
+						"description": "The models of every user without a list of their own, in the order they are tried.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"models": {
+						"description": "Every model that can be put in a list.",
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/AdminClaudeModel"
+						}
 					},
 					"monthStart": {
 						"type": "string"
@@ -18942,6 +19344,13 @@
 						"type": "integer",
 						"minimum": -9007199254740991,
 						"maximum": 9007199254740991
+					},
+					"spendByProvider": {
+						"description": "This month's spend of each provider that was called. Only calls of this server count, not other use of the same provider account.",
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/AdminProviderSpend"
+						}
 					},
 					"openReservations": {
 						"type": "integer",
@@ -18971,6 +19380,26 @@
 					"topUsers",
 					"runs"
 				],
+				"additionalProperties": false
+			},
+			"AdminProviderSpend": {
+				"type": "object",
+				"properties": {
+					"provider": {
+						"type": "string",
+						"description": "Who was called. Values: anthropic, openrouter; more can be added, so accept unknown values.",
+						"x-extensible-enum": ["anthropic", "openrouter"]
+					},
+					"spendUsd": {
+						"type": "number"
+					},
+					"calls": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					}
+				},
+				"required": ["provider", "spendUsd", "calls"],
 				"additionalProperties": false
 			},
 			"AdminTopUser": {
@@ -19048,6 +19477,12 @@
 				"properties": {
 					"enabled": {
 						"type": "boolean"
+					},
+					"defaultModels": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
 					}
 				},
 				"required": ["enabled"],
@@ -19181,11 +19616,11 @@
 						"type": "integer",
 						"minimum": -9007199254740991,
 						"maximum": 9007199254740991,
-						"description": "Users whose model or task model this is."
+						"description": "Users with this model in one of their lists."
 					},
 					"isDefault": {
 						"type": "boolean",
-						"description": "The server default model (CLAUDE_MODEL)."
+						"description": "Whether the default list holds this model."
 					},
 					"pricesUpdatedAt": {
 						"type": "string"

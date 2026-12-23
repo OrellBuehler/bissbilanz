@@ -3,6 +3,7 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { claudeUsage } from '../schema';
 import type { AdminDbOrTx } from '../admin/audit';
 import { claudeConfig } from './config';
+import { OPENROUTER_MODEL_PREFIX, modelProviderValues, type ModelProvider } from './model-ids';
 
 // Drizzle drops the table prefix of columns in single-table selects, which would
 // silently break correlated subqueries; these fragments always qualify explicitly,
@@ -45,6 +46,24 @@ export async function getMonthSpend(
 			)
 		);
 	return { spendUsd: row?.spendUsd ?? 0, calls: row?.calls ?? 0 };
+}
+
+const PROVIDER_SQL = sql<ModelProvider>`CASE WHEN starts_with(${usageCol('model')}, ${sql.raw(`'${OPENROUTER_MODEL_PREFIX}'`)}) THEN 'openrouter' ELSE 'anthropic' END`;
+
+export type ProviderSpend = { provider: ModelProvider; spendUsd: number; calls: number };
+
+/** The month's spend of every provider that was called, in the order of modelProviderValues. */
+export async function getMonthSpendByProvider(db: AdminDbOrTx): Promise<ProviderSpend[]> {
+	const rows = await db
+		.select({
+			provider: PROVIDER_SQL,
+			spendUsd: sql<number>`${SPENT_USD_SQL}`.mapWith(Number),
+			calls: sql<number>`count(*)`.mapWith(Number)
+		})
+		.from(claudeUsage)
+		.where(gte(claudeUsage.createdAt, MONTH_START_SQL))
+		.groupBy(PROVIDER_SQL);
+	return modelProviderValues.flatMap((provider) => rows.filter((row) => row.provider === provider));
 }
 
 export function effectiveUserBudgetUsd(

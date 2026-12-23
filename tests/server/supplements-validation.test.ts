@@ -114,3 +114,95 @@ describe('supplementUpdateSchema reminderTimes', () => {
 		).toBe(false);
 	});
 });
+
+describe('scheduleRule', () => {
+	const withRule = (scheduleRule: unknown, extra: Record<string, unknown> = {}) => ({
+		name: 'Vitamin D',
+		ingredients: baseSupplement.ingredients,
+		scheduleRule,
+		...extra
+	});
+
+	test('create accepts a rule on its own and stores it canonical', () => {
+		const result = supplementCreateSchema.safeParse(
+			withRule(' rrule:freq=weekly;byday=th,mo,mo;interval=2 ')
+		);
+		expect(result.success).toBe(true);
+		expect(result.success && result.data.scheduleRule).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH');
+		expect(result.success && result.data.scheduleType).toBeUndefined();
+	});
+
+	test('create still accepts the legacy schedule alone', () => {
+		const result = supplementCreateSchema.safeParse(baseSupplement);
+		expect(result.success).toBe(true);
+		expect(result.success && result.data.scheduleRule).toBeUndefined();
+	});
+
+	test('create needs a rule or a scheduleType', () => {
+		const none = supplementCreateSchema.safeParse({
+			name: 'Vitamin D',
+			ingredients: baseSupplement.ingredients
+		});
+		expect(none.success).toBe(false);
+		expect(!none.success && none.error.issues[0].message).toBe(
+			'scheduleRule or scheduleType is required'
+		);
+		expect(supplementCreateSchema.safeParse(withRule(null)).success).toBe(false);
+	});
+
+	test('a null rule beside a legacy schedule is the legacy schedule', () => {
+		const result = supplementCreateSchema.safeParse({ ...baseSupplement, scheduleRule: null });
+		expect(result.success).toBe(true);
+		expect(result.success && result.data.scheduleRule).toBeNull();
+	});
+
+	test('the days a weekly legacy schedule needs are not asked for when a rule decides', () => {
+		const legacy = { ...baseSupplement, scheduleType: 'weekly' as const };
+		expect(supplementCreateSchema.safeParse(legacy).success).toBe(false);
+		expect(
+			supplementCreateSchema.safeParse({ ...legacy, scheduleRule: 'FREQ=WEEKLY;BYDAY=MO' }).success
+		).toBe(true);
+		expect(supplementCreateSchema.safeParse({ ...legacy, scheduleRule: null }).success).toBe(false);
+	});
+
+	test.each([
+		['FREQ=YEARLY'],
+		['FREQ=WEEKLY'],
+		['FREQ=MONTHLY'],
+		['FREQ=DAILY;COUNT=3'],
+		['FREQ=DAILY;INTERVAL=0'],
+		['FREQ=WEEKLY;INTERVAL=53;BYDAY=MO'],
+		['FREQ=MONTHLY;INTERVAL=13;BYMONTHDAY=1'],
+		['FREQ=WEEKLY;BYDAY=1MO'],
+		['FREQ=MONTHLY;BYMONTHDAY=32'],
+		['every second week'],
+		[''],
+		['FREQ=DAILY;'.repeat(20)]
+	])('refuses %j, and the message names the grammar', (rule) => {
+		for (const result of [
+			supplementCreateSchema.safeParse(withRule(rule)),
+			supplementUpdateSchema.safeParse({ scheduleRule: rule })
+		]) {
+			expect(result.success).toBe(false);
+			const message = !result.success ? result.error.issues[0].message : '';
+			expect(message).toMatch(
+				/FREQ=DAILY.*FREQ=WEEKLY.*FREQ=MONTHLY.*INTERVAL.*BYDAY.*BYMONTHDAY/s
+			);
+			expect(message).toContain('FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH');
+		}
+	});
+
+	test('refuses a rule that is not text', () => {
+		expect(supplementCreateSchema.safeParse(withRule(7)).success).toBe(false);
+		expect(supplementUpdateSchema.safeParse({ scheduleRule: ['FREQ=DAILY'] }).success).toBe(false);
+	});
+
+	test('update accepts a rule, clears it with null and leaves it undefined when omitted', () => {
+		const set = supplementUpdateSchema.safeParse({ scheduleRule: 'FREQ=MONTHLY;BYMONTHDAY=-1,1' });
+		expect(set.success && set.data.scheduleRule).toBe('FREQ=MONTHLY;BYMONTHDAY=1,-1');
+		const cleared = supplementUpdateSchema.safeParse({ scheduleRule: null });
+		expect(cleared.success && cleared.data.scheduleRule).toBeNull();
+		const omitted = supplementUpdateSchema.safeParse({ name: 'Renamed' });
+		expect(omitted.success && omitted.data.scheduleRule).toBeUndefined();
+	});
+});

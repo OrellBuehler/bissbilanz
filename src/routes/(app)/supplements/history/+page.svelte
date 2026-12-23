@@ -14,8 +14,7 @@
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import { isSupplementDue } from '$lib/utils/supplements';
-	import type { ScheduleType } from '$lib/supplement-units';
+	import { isSupplementScheduledOn } from '$lib/utils/supplement-schedule';
 	import { api } from '$lib/api/client';
 	import { supplementService } from '$lib/services/supplement-service.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
@@ -100,12 +99,7 @@
 		for (let d = new Date(toDate); d >= fromDate; d.setUTCDate(d.getUTCDate() - 1)) {
 			const dateStr = d.toISOString().slice(0, 10);
 			const due = activeSupplements.filter((s: DexieSupplement) =>
-				isSupplementDue(
-					s.scheduleType as ScheduleType,
-					s.scheduleDays,
-					s.scheduleStartDate,
-					new Date(dateStr + 'T00:00:00')
-				)
+				isSupplementScheduledOn(s, dateStr)
 			);
 			if (due.length === 0) continue;
 

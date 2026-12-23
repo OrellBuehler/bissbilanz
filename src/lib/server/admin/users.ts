@@ -11,18 +11,21 @@ import {
 	users
 } from '../schema';
 import { claudeConfig } from '../claude/config';
+import { getDefaultModels } from '../claude/default-models';
 import {
 	CLAUDE_MODELS,
 	claudeModelLabel,
-	prepareModels,
-	resolveClaudeModel,
-	resolvePreparedTaskModel
+	leadingModel,
+	listedIds,
+	modelList,
+	prepareModels
 } from '../claude/models';
 import { isOpenRouterConfigured, type ModelProvider } from '../claude/providers';
 import { getClaudeEnabled } from '../claude/settings';
 import {
 	effectiveUserBudgetUsd,
 	getMonthSpend,
+	getMonthSpendByProvider,
 	MONTH_START_SQL,
 	monthCallsSql,
 	monthSpendUsdSql,
@@ -59,8 +62,10 @@ export type AdminUserRowData = {
 		monthCalls: number;
 		note: string | null;
 		model: string | null;
+		fallbackModels: string[];
 		effectiveModel: string;
 		taskModel: string | null;
+		taskFallbackModels: string[];
 		effectiveTaskModel: string;
 	};
 };
@@ -72,6 +77,7 @@ export type AdminModelOption = {
 	outputUsdPerMtok: number;
 	provider: ModelProvider;
 	supportsImages: boolean;
+	available: boolean;
 };
 
 const toDate = (value: unknown) =>
@@ -113,7 +119,9 @@ const rowSelect = {
 	accessBudget: claudeAccess.monthlyBudgetUsd,
 	accessNote: claudeAccess.note,
 	accessModel: claudeAccess.model,
+	accessFallbackModels: claudeAccess.fallbackModels,
 	accessTaskModel: claudeAccess.taskModel,
+	accessTaskFallbackModels: claudeAccess.taskFallbackModels,
 	monthSpendUsd: monthSpend,
 	monthCalls
 };
@@ -158,13 +166,26 @@ type RowSelection = {
 	accessBudget: number | null;
 	accessNote: string | null;
 	accessModel: string | null;
+	accessFallbackModels: string[] | null;
 	accessTaskModel: string | null;
+	accessTaskFallbackModels: string[] | null;
 	monthSpendUsd: number;
 	monthCalls: number;
 };
 
-const prepareRows = (rows: RowSelection[]) =>
-	prepareModels(rows.flatMap((row) => [row.accessModel, row.accessTaskModel]));
+const choiceOf = (row: RowSelection) => ({
+	model: row.accessModel,
+	fallbackModels: row.accessFallbackModels ?? [],
+	taskModel: row.accessTaskModel,
+	taskFallbackModels: row.accessTaskFallbackModels ?? []
+});
+
+/** The default list, with the catalog loaded for it and the lists of these users. */
+async function prepareRows(db: AdminDb, rows: RowSelection[]): Promise<string[]> {
+	const defaults = await getDefaultModels(db);
+	await prepareModels([...defaults, ...rows.flatMap((row) => listedIds(choiceOf(row)))]);
+	return defaults;
+}
 
 async function providersByUser(db: AdminDb, rows: RowSelection[]) {
 	const ids = rows.map((row) => row.id);
@@ -189,7 +210,12 @@ async function providersByUser(db: AdminDb, rows: RowSelection[]) {
 	return byUser;
 }
 
-function toRow(row: RowSelection, providers: Set<string> | undefined): AdminUserRowData {
+function toRow(
+	row: RowSelection,
+	providers: Set<string> | undefined,
+	defaults: string[]
+): AdminUserRowData {
+	const choice = choiceOf(row);
 	return {
 		id: row.id,
 		name: row.name,
@@ -208,13 +234,9 @@ function toRow(row: RowSelection, providers: Set<string> | undefined): AdminUser
 			monthSpendUsd: row.monthSpendUsd,
 			monthCalls: row.monthCalls,
 			note: row.accessNote,
-			model: row.accessModel,
-			effectiveModel: resolveClaudeModel(row.accessModel),
-			taskModel: row.accessTaskModel,
-			effectiveTaskModel: resolvePreparedTaskModel({
-				model: row.accessModel,
-				taskModel: row.accessTaskModel
-			})
+			...choice,
+			effectiveModel: leadingModel(modelList(choice, 'chat', defaults)),
+			effectiveTaskModel: leadingModel(modelList(choice, 'task', defaults))
 		}
 	};
 }
@@ -226,11 +248,14 @@ export async function assignableModels(db: AdminDb): Promise<AdminModelOption[]>
 		.from(aiModels)
 		.where(eq(aiModels.enabled, true))
 		.orderBy(asc(aiModels.provider), asc(aiModels.label));
+	const { configured } = claudeConfig();
+	const openRouter = isOpenRouterConfigured();
 	return [
 		...CLAUDE_MODELS.map((model) => ({
 			...model,
 			provider: 'anthropic' as const,
-			supportsImages: true
+			supportsImages: true,
+			available: configured
 		})),
 		...catalog.map((row) => ({
 			id: row.id,
@@ -238,7 +263,8 @@ export async function assignableModels(db: AdminDb): Promise<AdminModelOption[]>
 			inputUsdPerMtok: row.inputUsdPerMtok,
 			outputUsdPerMtok: row.outputUsdPerMtok,
 			provider: 'openrouter' as const,
-			supportsImages: row.supportsImages
+			supportsImages: row.supportsImages,
+			available: openRouter
 		}))
 	];
 }
@@ -266,9 +292,12 @@ export async function listAdminUsers(
 			.where(where)
 	]);
 
-	const [providers] = await Promise.all([providersByUser(db, rows), prepareRows(rows)]);
+	const [providers, defaults] = await Promise.all([
+		providersByUser(db, rows),
+		prepareRows(db, rows)
+	]);
 	return {
-		users: rows.map((row) => toRow(row, providers.get(row.id))),
+		users: rows.map((row) => toRow(row, providers.get(row.id), defaults)),
 		total: totalRow?.total ?? 0
 	};
 }
@@ -280,8 +309,11 @@ export async function getAdminUser(db: AdminDb, id: string): Promise<AdminUserRo
 		.leftJoin(claudeAccess, eq(claudeAccess.userId, users.id))
 		.where(eq(users.id, id));
 	if (!row) return null;
-	const [providers] = await Promise.all([providersByUser(db, [row]), prepareRows([row])]);
-	return toRow(row, providers.get(row.id));
+	const [providers, defaults] = await Promise.all([
+		providersByUser(db, [row]),
+		prepareRows(db, [row])
+	]);
+	return toRow(row, providers.get(row.id), defaults);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -296,7 +328,7 @@ export async function getAdminUserDetail(db: AdminDb, id: string, days: number) 
 	const rangeStart = new Date(startOfToday - (days - 1) * DAY_MS);
 
 	const dayCol = sql<string>`to_char(${claudeUsage.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`;
-	const [usageRows, calls, audit, models] = await Promise.all([
+	const [usageRows, calls, audit, models, defaultModels] = await Promise.all([
 		db
 			.select({
 				date: dayCol,
@@ -343,8 +375,10 @@ export async function getAdminUserDetail(db: AdminDb, id: string, days: number) 
 			.where(eq(adminAuditLog.targetUserId, id))
 			.orderBy(desc(adminAuditLog.createdAt), desc(adminAuditLog.id))
 			.limit(50),
-		assignableModels(db)
+		assignableModels(db),
+		getDefaultModels(db)
 	]);
+	const defaultModel = leadingModel(modelList(null, 'chat', defaultModels));
 
 	const usageByDay = new Map(usageRows.map((row) => [row.date, row]));
 	const dailyUsage = Array.from({ length: days }, (_, index) => {
@@ -380,8 +414,9 @@ export async function getAdminUserDetail(db: AdminDb, id: string, days: number) 
 			after: asPayload(entry.after)
 		})),
 		models,
-		defaultModel: claudeConfig().model,
-		defaultModelLabel: claudeModelLabel(claudeConfig().model)
+		defaultModels,
+		defaultModel,
+		defaultModelLabel: claudeModelLabel(defaultModel)
 	};
 }
 
@@ -394,9 +429,22 @@ function asPayload(value: unknown): Record<string, unknown> | null {
 export async function getClaudeOverview(db: AdminDb) {
 	const config = claudeConfig();
 
-	const [enabled, spend, [monthRow], [reservations], topRows, [runs]] = await Promise.all([
+	const [
+		enabled,
+		spend,
+		spendByProvider,
+		models,
+		defaultModels,
+		[monthRow],
+		[reservations],
+		topRows,
+		[runs]
+	] = await Promise.all([
 		getClaudeEnabled(db),
 		getMonthSpend(db),
+		getMonthSpendByProvider(db),
+		assignableModels(db),
+		getDefaultModels(db),
 		db.execute<{ ms: string }>(sql`SELECT extract(epoch FROM ${MONTH_START_SQL}) * 1000 AS ms`),
 		db.select({ open: count() }).from(claudeUsage).where(eq(claudeUsage.status, 'reserved')),
 		db
@@ -439,16 +487,21 @@ export async function getClaudeOverview(db: AdminDb) {
 			.from(claudeTaskRuns)
 	]);
 
+	await prepareModels(defaultModels);
+
 	return {
 		configured: config.configured,
 		openRouterConfigured: isOpenRouterConfigured(),
 		enabled,
-		model: config.model,
+		model: leadingModel(modelList(null, 'chat', defaultModels)),
+		defaultModels,
+		models,
 		monthStart: new Date(Number(monthRow.ms)).toISOString(),
 		globalBudgetUsd: config.globalMonthlyBudgetUsd,
 		defaultUserBudgetUsd: config.defaultUserBudgetUsd,
 		monthSpendUsd: spend.spendUsd,
 		monthCalls: spend.calls,
+		spendByProvider,
 		openReservations: reservations?.open ?? 0,
 		topUsers: topRows
 			.filter((row) => row.spendUsd > 0)

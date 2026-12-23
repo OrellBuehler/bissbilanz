@@ -62,6 +62,15 @@ export type ChatRunView = {
 	finishedAt: string | null;
 };
 
+export type ChatQueuedMessageView = {
+	id: string;
+	conversationId: string;
+	text: string;
+	imageUrls: string[];
+	holdReason: string | null;
+	createdAt: string;
+};
+
 export type ChatActionView = {
 	id: string;
 	conversationId: string;
@@ -78,7 +87,7 @@ export type ChatActionView = {
 };
 
 export type ChatEvent =
-	| { type: 'message_created'; message: ChatMessageView }
+	| { type: 'message_created'; message: ChatMessageView; run?: ChatRunView }
 	| { type: 'run_started'; runId: string; messageId: string; run: ChatRunView }
 	| { type: 'run_resumed'; runId: string; messageId: string; run: ChatRunView }
 	| { type: 'text_delta'; runId: string; messageId: string; partIndex: number; text: string }
@@ -130,7 +139,9 @@ export type ChatEvent =
 			run: ChatRunView;
 			capability: ChatCapability;
 	  }
-	| { type: 'error'; runId: string; code: string; error: string };
+	| { type: 'error'; runId: string; code: string; error: string }
+	| { type: 'message_queued'; queued: ChatQueuedMessageView }
+	| { type: 'queue_removed'; messageId: string };
 
 export type ChatEventRecord = ChatEvent & { seq: number; createdAt: string };
 

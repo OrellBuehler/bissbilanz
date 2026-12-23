@@ -6,6 +6,11 @@ import type { DexieFood, DexieSupplement, DexieSupplementLog } from '$lib/db/typ
 import { api } from '$lib/api/client';
 import { withOfflineFallback } from './base';
 import { isSupplementDueOnDay } from '$lib/utils/supplements';
+import {
+	formatScheduleRule,
+	legacyScheduleFromRule,
+	parseScheduleRule
+} from '$lib/utils/supplement-schedule';
 import { entryService } from './entry-service.svelte';
 import type { paths } from '$lib/api/generated/schema';
 
@@ -19,6 +24,24 @@ type SupplementCreate =
 	paths['/api/supplements']['post']['requestBody']['content']['application/json'];
 type SupplementUpdate =
 	paths['/api/supplements/{id}']['patch']['requestBody']['content']['application/json'];
+
+/**
+ * The schedule fields a write changes on the device before the server answers, the way the
+ * server stores them: a rule decides and sets the legacy fields; legacy fields alone leave the
+ * rule empty, which readers resolve from them.
+ */
+function optimisticSchedule(
+	input: Pick<SupplementUpdate, 'scheduleRule' | 'scheduleType' | 'scheduleDays'>
+): Partial<Pick<DexieSupplement, 'scheduleRule' | 'scheduleType' | 'scheduleDays'>> {
+	const rule = parseScheduleRule(input.scheduleRule);
+	if (rule) return { scheduleRule: formatScheduleRule(rule), ...legacyScheduleFromRule(rule) };
+	if (input.scheduleType === undefined && input.scheduleDays === undefined) return {};
+	return {
+		scheduleRule: null,
+		...(input.scheduleType !== undefined ? { scheduleType: input.scheduleType } : {}),
+		...(input.scheduleDays !== undefined ? { scheduleDays: input.scheduleDays } : {})
+	};
+}
 
 type ChecklistItem = {
 	supplement: DexieSupplement;
@@ -150,8 +173,10 @@ async function create(supplement: SupplementCreate) {
 		id,
 		userId: '',
 		name: supplement.name,
-		scheduleType: supplement.scheduleType,
-		scheduleDays: supplement.scheduleDays ?? null,
+		scheduleRule: null,
+		scheduleType: 'daily',
+		scheduleDays: null,
+		...optimisticSchedule(supplement),
 		scheduleStartDate: supplement.scheduleStartDate ?? null,
 		isActive: supplement.isActive ?? true,
 		sortOrder: supplement.sortOrder ?? 0,
@@ -179,8 +204,18 @@ async function create(supplement: SupplementCreate) {
 
 async function update(id: string, supplement: SupplementUpdate) {
 	const now = new Date().toISOString();
-	const { ingredients: _ingredients, ...updates } = supplement;
-	await db.supplements.update(id, { ...updates, updatedAt: now });
+	const {
+		ingredients: _ingredients,
+		scheduleRule: _rule,
+		scheduleType: _type,
+		scheduleDays: _days,
+		...updates
+	} = supplement;
+	await db.supplements.update(id, {
+		...updates,
+		...optimisticSchedule(supplement),
+		updatedAt: now
+	});
 
 	await withOfflineFallback(
 		() =>

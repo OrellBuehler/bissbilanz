@@ -86,6 +86,10 @@ first sign-in:
 docker compose exec db psql -U bissbilanz -c "UPDATE users SET is_admin = true WHERE email = 'me@example.com';"
 ```
 
+It also sets which models answer and in which order, for everyone and per user. With both an
+Anthropic and an OpenRouter key, put models of both in the list: the next one answers when the one
+before it cannot (no credit left, rate limit, provider down).
+
 ## Optional features
 
 Everything below stays off until its variables are set; see the repository's

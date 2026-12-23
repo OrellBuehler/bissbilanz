@@ -106,6 +106,7 @@ export const adminAuditActionValues = [
 	'claude_access.revoke',
 	'claude_access.update',
 	'settings.claude_enabled',
+	'settings.claude_models',
 	'ai_model.create',
 	'ai_model.update',
 	'ai_model.delete'
@@ -718,6 +719,11 @@ export const supplements = pgTable(
 		scheduleType: scheduleTypeEnum('schedule_type').notNull(),
 		scheduleDays: integer('schedule_days').array(),
 		scheduleStartDate: date('schedule_start_date'),
+		// Recurrence rule (a subset of iCalendar RRULE, see `$lib/utils/supplement-schedule`)
+		// anchored at scheduleStartDate. NULL means "derive it from scheduleType and
+		// scheduleDays"; those two keep carrying the nearest legacy approximation for
+		// app builds that do not know the rule.
+		scheduleRule: text('schedule_rule'),
 		isActive: boolean('is_active').notNull().default(true),
 		sortOrder: integer('sort_order').notNull().default(0),
 		timeOfDay: text('time_of_day'),
@@ -987,9 +993,19 @@ export const claudeAccess = pgTable(
 		enabled: boolean('enabled').notNull().default(false),
 		// Null falls back to the default user budget from the environment.
 		monthlyBudgetUsd: numeric('monthly_budget_usd', { precision: 10, scale: 2, mode: 'number' }),
+		// The models the user may use, tried in this order: model, then fallbackModels. Null uses the
+		// admin's default list (app_settings) for both.
 		model: text('model'),
-		// The model of AI tasks and their replies; null uses model.
+		fallbackModels: text('fallback_models')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		// The same for AI tasks and their replies; null uses the chat list above.
 		taskModel: text('task_model'),
+		taskFallbackModels: text('task_fallback_models')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
 		grantedBy: uuid('granted_by').references(() => users.id, { onDelete: 'set null' }),
 		grantedAt: timestamp('granted_at', { withTimezone: true }),
 		note: text('note'),
@@ -1580,6 +1596,35 @@ export const chatToolCalls = pgTable(
 );
 
 export type ChatToolCall = typeof chatToolCalls.$inferSelect;
+
+// Messages sent while a run of their conversation was active. Each becomes a
+// chat message with a run of its own, oldest first, once no run is active; the
+// row goes then. With a holdReason a row waits for the user instead.
+export const chatQueuedMessages = pgTable(
+	'chat_queued_messages',
+	{
+		id: uuid('id').primaryKey(),
+		conversationId: uuid('conversation_id')
+			.notNull()
+			.references(() => chatConversations.id, { onDelete: 'cascade' }),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		text: text('text').notNull(),
+		imageUrls: text('image_urls').array(),
+		// Base64 size of the photos, as in chat_raw_messages.
+		imageBytes: integer('image_bytes').notNull().default(0),
+		context: jsonb('context').notNull(),
+		holdReason: text('hold_reason'),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index('idx_chat_queued_messages_conversation').on(table.conversationId, table.createdAt),
+		index('idx_chat_queued_messages_user').on(table.userId)
+	]
+);
+
+export type ChatQueuedMessage = typeof chatQueuedMessages.$inferSelect;
 
 // One row per accepted chat message, for the daily limit. Unlike
 // chat_messages it survives deleting the conversation; old rows are pruned.

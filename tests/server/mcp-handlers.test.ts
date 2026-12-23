@@ -58,6 +58,7 @@ let mockLogSupplementResult: any = null;
 let mockSupplementById: any = null;
 let mockCreateSupplementResult: any = null;
 let mockUpdateSupplementResult: any = null;
+let mockSupplementWrite: any[] = [];
 let mockCreateFoodError: any = null;
 let mockListFoodsArgs: any = null;
 let mockListRecipesArgs: any = null;
@@ -215,14 +216,18 @@ const mockDeps = {
 			? { success: true, data: mockLogSupplementResult }
 			: { success: false, error: new Error('Supplement not found') },
 	getSupplementById: async () => mockSupplementById,
-	createSupplement: async () =>
-		mockCreateSupplementResult
+	createSupplement: async (...args: unknown[]) => {
+		mockSupplementWrite = args;
+		return mockCreateSupplementResult
 			? { success: true, data: mockCreateSupplementResult }
-			: { success: false, error: new Error('Validation failed') },
-	updateSupplement: async () =>
-		mockUpdateSupplementResult
+			: { success: false, error: new Error('Validation failed') };
+	},
+	updateSupplement: async (...args: unknown[]) => {
+		mockSupplementWrite = args;
+		return mockUpdateSupplementResult
 			? { success: true, data: mockUpdateSupplementResult }
-			: { success: false, error: new Error('Validation failed') },
+			: { success: false, error: new Error('Validation failed') };
+	},
 	deleteSupplement: async () => {},
 	unlogSupplement: async () => {},
 	formatDailyStatus: ({ entries, goals }: { entries: unknown[]; goals: unknown }) => ({
@@ -474,6 +479,7 @@ describe('MCP handlers', () => {
 		mockSupplementById = null;
 		mockCreateSupplementResult = null;
 		mockUpdateSupplementResult = null;
+		mockSupplementWrite = [];
 		mockOFFProduct = null;
 		mockOFFSearchResults = [];
 		mockOFFSearchUnavailable = false;
@@ -1239,6 +1245,12 @@ describe('MCP handlers', () => {
 			expect(result.supplements[0].taken).toBe(true);
 		});
 
+		test('names the schedule rule of each supplement', async () => {
+			mockSupplements = [{ ...TEST_SUPPLEMENT, scheduleRule: 'FREQ=WEEKLY;BYDAY=MO' }];
+			const result = await handleGetSupplementStatus(TEST_USER.id);
+			expect(result.supplements[0].scheduleRule).toBe('FREQ=WEEKLY;BYDAY=MO');
+		});
+
 		test('returns pending supplements', async () => {
 			mockSupplements = [TEST_SUPPLEMENT];
 			mockSupplementLogs = [];
@@ -1398,6 +1410,22 @@ describe('MCP handlers', () => {
 			expect(result.supplementId).toBe('new-supp');
 		});
 
+		test('passes the schedule rule on to the create', async () => {
+			mockCreateSupplementResult = { ...TEST_SUPPLEMENT, id: 'new-supp' };
+			const result: any = await handleCreateSupplement(TEST_USER.id, {
+				name: 'Zinc',
+				scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH',
+				scheduleStartDate: '2026-12-07',
+				ingredients: [{ foodId: '10000000-0000-4000-8000-000000000099' }]
+			});
+			expect(result.success).toBe(true);
+			expect(mockSupplementWrite[1]).toMatchObject({
+				scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH',
+				scheduleStartDate: '2026-12-07'
+			});
+			expect(mockSupplementWrite[1]).not.toHaveProperty('scheduleType');
+		});
+
 		test('returns error on failure', async () => {
 			mockCreateSupplementResult = null;
 			const result: any = await handleCreateSupplement(TEST_USER.id, {});
@@ -1410,6 +1438,12 @@ describe('MCP handlers', () => {
 			mockSupplements = [TEST_SUPPLEMENT];
 			const result = await handleListSupplements(TEST_USER.id, {});
 			expect(result.supplements).toHaveLength(1);
+		});
+
+		test('returns each supplement with its schedule rule', async () => {
+			mockSupplements = [{ ...TEST_SUPPLEMENT, scheduleRule: 'FREQ=MONTHLY;BYMONTHDAY=1,-1' }];
+			const result = await handleListSupplements(TEST_USER.id, {});
+			expect(result.supplements[0].scheduleRule).toBe('FREQ=MONTHLY;BYMONTHDAY=1,-1');
 		});
 
 		test('returns empty array when no supplements', async () => {
@@ -1428,6 +1462,19 @@ describe('MCP handlers', () => {
 			});
 			expect(result.success).toBe(true);
 			expect(result.supplementId).toBe(TEST_SUPPLEMENT.id);
+		});
+
+		test('passes a schedule rule on to the update', async () => {
+			mockUpdateSupplementResult = { ...TEST_SUPPLEMENT };
+			const result: any = await handleUpdateSupplement(TEST_USER.id, {
+				supplementId: TEST_SUPPLEMENT.id,
+				scheduleRule: 'FREQ=DAILY;INTERVAL=3'
+			});
+			expect(result.success).toBe(true);
+			expect(mockSupplementWrite.slice(1)).toEqual([
+				TEST_SUPPLEMENT.id,
+				{ scheduleRule: 'FREQ=DAILY;INTERVAL=3' }
+			]);
 		});
 
 		test('returns error on failure', async () => {

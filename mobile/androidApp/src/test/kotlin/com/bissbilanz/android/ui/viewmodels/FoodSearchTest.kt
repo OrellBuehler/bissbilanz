@@ -5,6 +5,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.swissProduct
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.api.generated.model.OpenFoodFactsSearchResponse
 import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.repository.FoodRepository
 import io.mockk.coEvery
@@ -87,7 +88,7 @@ class FoodSearchTest {
             val swiss = CompletableDeferred<List<SwissFoodProduct>>()
             coEvery { foodRepo.searchFoods("apple") } returns listOf(food("a"))
             coEvery { foodRepo.searchSwissFoods("apple", "en") } coAnswers { swiss.await() }
-            coEvery { foodRepo.searchOpenFoodFacts("apple") } returns listOf(offProduct())
+            coEvery { foodRepo.searchOpenFoodFacts("apple") } returns OpenFoodFactsSearchResponse(listOf(offProduct()))
             val search = search()
 
             search.update("apple")

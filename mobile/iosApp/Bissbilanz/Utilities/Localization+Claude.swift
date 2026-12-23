@@ -28,9 +28,12 @@ extension L10n {
     static var aiTaskProcessorClaudePrivacy: String {
         localized(
             "settings_ai_task_processor_claude_privacy",
-            en: "Meal descriptions, photos and your replies to Claude are sent to Anthropic to be processed by Claude.",
-            de: "Mahlzeitbeschreibungen, Fotos und deine Antworten an Claude werden zur Verarbeitung durch Claude " +
-                "an Anthropic gesendet."
+            en: "Meal descriptions, photos and your replies are sent to the provider of the AI model set up for " +
+                "your account to be processed: Anthropic for Claude, or OpenRouter and the provider of the chosen " +
+                "model.",
+            de: "Mahlzeitbeschreibungen, Fotos und deine Antworten werden zur Verarbeitung an den Anbieter des " +
+                "KI-Modells deines Kontos gesendet: Anthropic für Claude, oder OpenRouter und der Anbieter des " +
+                "gewählten Modells."
         )
     }
 

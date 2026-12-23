@@ -36,7 +36,12 @@ object ChatRetry {
         thread: ChatThread,
         pending: Boolean,
         blocked: Boolean,
-    ): String? = if (thread.activeRun != null || pending || blocked) null else failedTurn(thread.messages, thread.unansweredRuns)
+    ): String? =
+        if (thread.activeRun != null || thread.queued.isNotEmpty() || pending || blocked) {
+            null
+        } else {
+            failedTurn(thread.messages, thread.unansweredRuns)
+        }
 
     fun isPrompt(text: String): Boolean = text.trim() in PROMPTS
 

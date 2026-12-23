@@ -9,6 +9,7 @@ import {
 	claudeTaskMessages,
 	chatConversations,
 	chatMessages,
+	chatQueuedMessages,
 	customMealTypes,
 	dayProperties,
 	fastingSessions,
@@ -31,6 +32,7 @@ import {
 import { buildRecipeMacrosCte } from './recipe-macros';
 import { UPLOAD_DIR } from './images';
 import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
+import { resolvedScheduleRule } from '$lib/utils/supplement-schedule';
 
 export const EXPORT_FORMAT_VERSION = 1;
 
@@ -89,7 +91,8 @@ async function gatherData(userId: string) {
 		aiTaskRows,
 		aiTaskMessageRows,
 		chatConversationRows,
-		chatMessageRows
+		chatMessageRows,
+		chatQueuedRows
 	] = await Promise.all([
 		db
 			.select({
@@ -273,7 +276,19 @@ async function gatherData(userId: string) {
 			})
 			.from(chatMessages)
 			.where(eq(chatMessages.userId, userId))
-			.orderBy(asc(chatMessages.createdAt), asc(chatMessages.id))
+			.orderBy(asc(chatMessages.createdAt), asc(chatMessages.id)),
+		db
+			.select({
+				id: chatQueuedMessages.id,
+				conversationId: chatQueuedMessages.conversationId,
+				text: chatQueuedMessages.text,
+				imageUrls: chatQueuedMessages.imageUrls,
+				holdReason: chatQueuedMessages.holdReason,
+				createdAt: chatQueuedMessages.createdAt
+			})
+			.from(chatQueuedMessages)
+			.where(eq(chatQueuedMessages.userId, userId))
+			.orderBy(asc(chatQueuedMessages.createdAt), asc(chatQueuedMessages.id))
 	]);
 
 	return {
@@ -284,7 +299,10 @@ async function gatherData(userId: string) {
 		recipeIngredients: recipeIngredientRows,
 		recipeSteps: recipeStepRows,
 		entries: entryRows,
-		supplements: stripUserId(supplementRows),
+		supplements: stripUserId(supplementRows).map((row) => ({
+			...row,
+			scheduleRule: resolvedScheduleRule(row)
+		})),
 		supplementIngredients: supplementIngredientRows,
 		weightEntries: stripUserId(weightRows),
 		sleepEntries: stripUserId(sleepRows),
@@ -300,7 +318,9 @@ async function gatherData(userId: string) {
 		aiTaskMessages: aiTaskMessageRows,
 		// Assistant chat: conversations and their messages in display form.
 		chatConversations: chatConversationRows,
-		chatMessages: chatMessageRows
+		chatMessages: chatMessageRows,
+		// Messages still waiting for the assistant's turn.
+		chatQueuedMessages: chatQueuedRows
 	};
 }
 
@@ -426,6 +446,7 @@ function buildCsvFiles(data: ExportData): Record<string, string> {
 				'schedule_type',
 				'schedule_days',
 				'schedule_start_date',
+				'schedule_rule',
 				'time_of_day',
 				'reminder_times',
 				'is_active'
@@ -435,6 +456,7 @@ function buildCsvFiles(data: ExportData): Record<string, string> {
 				supplement.scheduleType,
 				supplement.scheduleDays?.join(';'),
 				supplement.scheduleStartDate,
+				supplement.scheduleRule,
 				supplement.timeOfDay,
 				supplement.reminderTimes?.join(';'),
 				supplement.isActive
@@ -566,7 +588,7 @@ async function gatherImages(data: ExportData): Promise<Record<string, Uint8Array
 			if (photoUrl.startsWith('/uploads/')) urls.add(photoUrl);
 		}
 	}
-	for (const message of data.chatMessages) {
+	for (const message of [...data.chatMessages, ...data.chatQueuedMessages]) {
 		for (const imageUrl of message.imageUrls ?? []) {
 			if (imageUrl.startsWith('/uploads/')) urls.add(imageUrl);
 		}

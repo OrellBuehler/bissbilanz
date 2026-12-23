@@ -12,6 +12,8 @@ enum ChatEventType {
     static let messageCompleted = "message_completed"
     static let runFinished = "run_finished"
     static let error = "error"
+    static let messageQueued = "message_queued"
+    static let queueRemoved = "queue_removed"
 }
 
 /// What applying one event did to a transcript.
@@ -48,6 +50,9 @@ struct ChatTranscript: Equatable, Sendable {
     /// a final status for a moment after a cancel answered first.
     private(set) var activeRun: ChatRun?
     private(set) var pendingActions: [ChatAction]
+    /// Messages waiting on the server for the assistant, oldest first; not in
+    /// `messages` yet.
+    private(set) var queued: [ChatQueuedMessage]
     /// Runs whose `run_finished` was applied, so a late response cannot make
     /// one active again.
     private(set) var finishedRunIds: Set<String> = []
@@ -56,12 +61,14 @@ struct ChatTranscript: Equatable, Sendable {
         messages: [ChatMessage] = [],
         lastSeq: Int = 0,
         activeRun: ChatRun? = nil,
-        pendingActions: [ChatAction] = []
+        pendingActions: [ChatAction] = [],
+        queued: [ChatQueuedMessage] = []
     ) {
         self.messages = messages
         self.lastSeq = lastSeq
         self.activeRun = activeRun
         self.pendingActions = pendingActions
+        self.queued = queued
     }
 
     init(detail: ChatConversationDetailResponse) {
@@ -69,7 +76,8 @@ struct ChatTranscript: Equatable, Sendable {
             messages: detail.messages,
             lastSeq: detail.lastSeq,
             activeRun: detail.activeRun,
-            pendingActions: detail.pendingActions.filter { $0.status == ChatActionStatus.pending }
+            pendingActions: detail.pendingActions.filter { $0.status == ChatActionStatus.pending },
+            queued: detail.queuedMessages ?? []
         )
     }
 
@@ -77,16 +85,30 @@ struct ChatTranscript: Equatable, Sendable {
         activeRun?.isActive == true
     }
 
-    /// Messages the user sent in this conversation, against its 40-message cap.
-    var userMessageCount: Int {
-        messages.filter(\.isFromUser).count
+    /// The waiting messages that go on by themselves, without the user.
+    var waitingIds: Set<String> {
+        Set(queued.filter { $0.holdReason == nil }.map(\.id))
     }
 
-    /// Photos the user sent in this conversation, against its 20-photo cap.
+    /// Something still happens on its own: a run is followed, or a message
+    /// waits for one.
+    var isFollowed: Bool {
+        activeRun != nil || !waitingIds.isEmpty
+    }
+
+    /// Messages the user sent in this conversation, waiting ones included,
+    /// against its 40-message cap.
+    var userMessageCount: Int {
+        messages.filter(\.isFromUser).count + queued.count
+    }
+
+    /// Photos the user sent in this conversation, waiting ones included,
+    /// against its 20-photo cap.
     var userPhotoCount: Int {
-        messages.filter(\.isFromUser).reduce(0) { count, message in
+        let sent = messages.filter(\.isFromUser).reduce(0) { count, message in
             count + message.parts.filter { $0.type == ChatMessagePart.imageType }.count
         }
+        return queued.reduce(sent) { $0 + $1.imageUrls.count }
     }
 
     // MARK: - Events
@@ -98,9 +120,19 @@ struct ChatTranscript: Equatable, Sendable {
         lastSeq = event.seq
         var effect = ChatEventEffect(outcome: .applied)
         switch event.type {
-        case ChatEventType.messageCreated, ChatEventType.messageCompleted:
+        case ChatEventType.messageCreated:
+            createMessage(event)
+        case ChatEventType.messageCompleted:
             if let message = event.message {
                 upsert(message)
+            }
+        case ChatEventType.messageQueued:
+            if let waiting = event.queued {
+                upsertQueued(waiting)
+            }
+        case ChatEventType.queueRemoved:
+            if let messageId = event.messageId {
+                removeQueued(id: messageId)
             }
         case ChatEventType.runStarted, ChatEventType.runResumed:
             startRun(event)
@@ -140,6 +172,26 @@ struct ChatTranscript: Equatable, Sendable {
         } else {
             messages.append(message)
         }
+    }
+
+    /// The 202 of `POST …/queue`: the message started, or it waits its turn.
+    /// The stream may have been faster and know better (the message was held or
+    /// removed since): an answer that is not newer than it changes nothing.
+    mutating func accept(_ response: ChatMessageQueuedResponse) {
+        if let message = response.message, let run = response.run {
+            removeQueued(id: message.id)
+            upsert(message)
+            if run.isActive {
+                adopt(run)
+            }
+            return
+        }
+        guard let waiting = response.queued, response.seq.map({ $0 > lastSeq }) ?? true else { return }
+        upsertQueued(waiting)
+    }
+
+    mutating func removeQueued(id: String) {
+        queued.removeAll { $0.id == id }
     }
 
     /// Follows `run` unless its `run_finished` was already applied. A response
@@ -182,6 +234,27 @@ struct ChatTranscript: Equatable, Sendable {
     }
 
     // MARK: - Folding
+
+    /// A message the server took, on its own run: it waits no more.
+    private mutating func createMessage(_ event: ChatEvent) {
+        guard let message = event.message else { return }
+        removeQueued(id: message.id)
+        upsert(message)
+        if let run = event.run, run.isActive {
+            adopt(run)
+        }
+    }
+
+    /// A message that started meanwhile is in `messages`: a late answer does
+    /// not queue it again.
+    private mutating func upsertQueued(_ waiting: ChatQueuedMessage) {
+        guard !messages.contains(where: { $0.id == waiting.id }) else { return }
+        if let index = queued.firstIndex(where: { $0.id == waiting.id }) {
+            queued[index] = waiting
+        } else {
+            queued.append(waiting)
+        }
+    }
 
     private mutating func startRun(_ event: ChatEvent) {
         if let run = event.run {

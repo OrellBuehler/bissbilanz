@@ -10,7 +10,9 @@ import {
 	fetchProduct,
 	lookupProduct,
 	parseRetryAfter,
-	searchProducts,
+	OFF_SEARCHES_PER_MINUTE,
+	createProductSearch,
+	resetProductSearch,
 	searchProductsResult
 } from '../../src/lib/server/openfoodfacts';
 
@@ -43,6 +45,7 @@ const fullOFFResponse = {
 let fetchSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
+	resetProductSearch();
 	fetchSpy = vi.spyOn(globalThis, 'fetch');
 });
 
@@ -385,7 +388,10 @@ describe('fetchProduct', () => {
 	});
 });
 
-describe('searchProducts', () => {
+const searchProducts = async (query: string, limit?: number) =>
+	(await searchProductsResult(query, limit)).products;
+
+describe('searchProductsResult', () => {
 	test('returns mapped products for valid search response', async () => {
 		const searchResponse = {
 			products: [
@@ -508,7 +514,7 @@ describe('searchProducts', () => {
 		expect(await searchProductsResult('banana')).toEqual({ products: [], unavailable: false });
 
 		fetchSpy.mockResolvedValueOnce(new Response('Error', { status: 503 }));
-		expect(await searchProductsResult('banana')).toEqual({ products: [], unavailable: true });
+		expect(await searchProductsResult('apple')).toEqual({ products: [], unavailable: true });
 	});
 
 	test('a timeout is unavailable and leaves a breadcrumb instead of an event', async () => {
@@ -549,22 +555,20 @@ describe('searchProducts', () => {
 		expect(sentry.captureException).toHaveBeenCalledWith(failure, { extra: { query: 'banana' } });
 	});
 
-	test('caps page_size at 20 regardless of limit parameter', async () => {
-		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ products: [] })));
+	test('asks for one full page and returns as many products as wanted', async () => {
+		const products = Array.from({ length: 20 }, (_, i) => ({
+			code: String(i),
+			product_name: `Milk ${i}`
+		}));
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ products })));
 
-		await searchProducts('test', 100);
+		expect(await searchProducts('milk')).toHaveLength(5);
+		expect(await searchProducts('milk', 12)).toHaveLength(12);
+		expect(await searchProducts('milk', 100)).toHaveLength(20);
 
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
 		const [url] = fetchSpy.mock.calls[0] as [string];
 		expect(url).toContain('page_size=20');
-	});
-
-	test('defaults page_size to 5 when limit is not provided', async () => {
-		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ products: [] })));
-
-		await searchProducts('test');
-
-		const [url] = fetchSpy.mock.calls[0] as [string];
-		expect(url).toContain('page_size=5');
 	});
 
 	test('includes code field in search request fields', async () => {
@@ -611,6 +615,126 @@ describe('searchProducts', () => {
 
 		const results = await searchProducts('nothing');
 		expect(results).toEqual([]);
+	});
+});
+
+describe('createProductSearch', () => {
+	const HOUR = 60 * 60_000;
+	let time = 0;
+	let search: ReturnType<typeof createProductSearch>;
+
+	const answer = (...names: string[]) =>
+		new Response(
+			JSON.stringify({ products: names.map((name) => ({ code: '1', product_name: name })) })
+		);
+	const names = async (query: string) =>
+		(await search(query)).products.map((product) => product.name);
+
+	beforeEach(() => {
+		time = 1_000_000;
+		search = createProductSearch(() => time);
+		fetchSpy.mockImplementation(async () => answer('Milk'));
+	});
+
+	test('answers the same search from the cache for a day, whatever its case and spaces', async () => {
+		expect(await names('Whole  milk')).toEqual(['Milk']);
+		time += 23 * HOUR;
+		expect(await names(' whole MILK ')).toEqual(['Milk']);
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+		time += 2 * HOUR;
+		await names('whole milk');
+		expect(fetchSpy).toHaveBeenCalledTimes(2);
+	});
+
+	test('remembers that nothing matched', async () => {
+		fetchSpy.mockImplementation(async () => answer());
+		expect(await search('zzz')).toEqual({ products: [], unavailable: false });
+		expect(await search('zzz')).toEqual({ products: [], unavailable: false });
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
+	});
+
+	test('two searches for the same text at once send one request', async () => {
+		await Promise.all([search('milk'), search('milk')]);
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
+	});
+
+	test('sends no more searches a minute than Open Food Facts allows', async () => {
+		for (let i = 0; i < OFF_SEARCHES_PER_MINUTE; i++) await search(`query ${i}`);
+		expect(await search('one more')).toEqual({ products: [], unavailable: true });
+		expect(await names('query 0')).toEqual(['Milk']);
+		expect(fetchSpy).toHaveBeenCalledTimes(OFF_SEARCHES_PER_MINUTE);
+
+		time += 60_000;
+		expect(await names('one more')).toEqual(['Milk']);
+	});
+
+	test.each([429, 403, 503])(
+		'asks nothing for a while after a %i, longer each time',
+		async (status) => {
+			const refuse = async () => new Response('Error', { status });
+			fetchSpy.mockImplementation(refuse);
+			expect((await search('a1')).unavailable).toBe(true);
+			time += 29_000;
+			expect((await search('a2')).unavailable).toBe(true);
+			expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+			time += 1_000;
+			await search('a3');
+			expect(fetchSpy).toHaveBeenCalledTimes(2);
+			time += 59_000;
+			await search('a4');
+			expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+			time += 1_000;
+			fetchSpy.mockImplementation(async () => answer('Milk'));
+			expect(await names('a5')).toEqual(['Milk']);
+			fetchSpy.mockImplementation(refuse);
+			await search('a6');
+			time += 30_000;
+			await search('a7');
+			expect(fetchSpy).toHaveBeenCalledTimes(5);
+		}
+	);
+
+	test('waits as long as Retry-After asks', async () => {
+		fetchSpy.mockImplementation(
+			async () => new Response('Error', { status: 429, headers: { 'Retry-After': '300' } })
+		);
+		await search('a1');
+		time += 299_000;
+		await search('a2');
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
+		time += 1_000;
+		await search('a3');
+		expect(fetchSpy).toHaveBeenCalledTimes(2);
+	});
+
+	test('a slow answer or a request it cannot read starts no cooldown', async () => {
+		fetchSpy.mockRejectedValueOnce(new DOMException('The operation timed out.', 'TimeoutError'));
+		expect((await search('a1')).unavailable).toBe(true);
+		fetchSpy.mockResolvedValueOnce(new Response('Error', { status: 400 }));
+		expect((await search('a2')).unavailable).toBe(true);
+		expect(await names('a3')).toEqual(['Milk']);
+	});
+
+	test('serves an answer older than a day while Open Food Facts does not answer', async () => {
+		await search('milk');
+		time += 25 * HOUR;
+		fetchSpy.mockImplementation(async () => new Response('Error', { status: 503 }));
+		expect(await names('milk')).toEqual(['Milk']);
+		expect(await names('milk')).toEqual(['Milk']);
+		expect(fetchSpy).toHaveBeenCalledTimes(2);
+	});
+
+	test('reports a refused server once', async () => {
+		sentry.captureMessage.mockClear();
+		fetchSpy.mockImplementation(async () => new Response('Error', { status: 403 }));
+		await search('a1');
+		time += HOUR;
+		await search('a2');
+		expect(fetchSpy).toHaveBeenCalledTimes(2);
+		expect(sentry.captureMessage).toHaveBeenCalledTimes(1);
 	});
 });
 

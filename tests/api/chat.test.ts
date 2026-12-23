@@ -19,6 +19,8 @@ const m = vi.hoisted(() => ({
 	getConversationDetail: vi.fn(),
 	deleteConversation: vi.fn(),
 	postMessage: vi.fn(),
+	queueMessage: vi.fn(),
+	removeQueuedMessage: vi.fn(),
 	cancelRun: vi.fn(),
 	decideAction: vi.fn(),
 	listEvents: vi.fn(),
@@ -43,6 +45,8 @@ vi.mock('$lib/server/claude/chat/service', async (importOriginal) => ({
 	getConversationDetail: m.getConversationDetail,
 	deleteConversation: m.deleteConversation,
 	postMessage: m.postMessage,
+	queueMessage: m.queueMessage,
+	removeQueuedMessage: m.removeQueuedMessage,
 	cancelRun: m.cancelRun,
 	decideAction: m.decideAction
 }));
@@ -75,6 +79,9 @@ const {
 } = await import('../../src/routes/api/chat/conversations/[id]/+server');
 const { POST: SEND } =
 	await import('../../src/routes/api/chat/conversations/[id]/messages/+server');
+const { POST: QUEUE } = await import('../../src/routes/api/chat/conversations/[id]/queue/+server');
+const { DELETE: UNQUEUE } =
+	await import('../../src/routes/api/chat/conversations/[id]/queue/[messageId]/+server');
 const { GET: EVENTS } = await import('../../src/routes/api/chat/conversations/[id]/events/+server');
 const { POST: CANCEL } = await import('../../src/routes/api/chat/runs/[id]/cancel/+server');
 const { POST: DECIDE } = await import('../../src/routes/api/chat/actions/[id]/+server');
@@ -172,6 +179,16 @@ const actionView = (overrides: Record<string, unknown> = {}) => ({
 	...overrides
 });
 
+const queuedView = (overrides: Record<string, unknown> = {}) => ({
+	id: MSG_ID,
+	conversationId: CONV_ID,
+	text: 'How much protein did I eat today?',
+	imageUrls: [`/uploads/${IMAGE_ID}.webp`],
+	holdReason: null,
+	createdAt: NOW,
+	...overrides
+});
+
 const capability = (overrides: Record<string, unknown> = {}) => ({
 	available: true,
 	remainingBudgetUsd: 4.2,
@@ -214,13 +231,14 @@ const detailPayload = () => ({
 		})
 	],
 	pendingActions: [actionView()],
+	queuedMessages: [queuedView({ id: uuid(8), holdReason: 'stopped' })],
 	activeRun: runView({ status: 'awaiting_confirmation', assistantMessageId: ASSISTANT_MSG_ID }),
 	lastSeq: 7,
 	capability: capability()
 });
 
 const eventRecords = () => [
-	{ seq: 3, type: 'message_created', createdAt: NOW, message: messageView() },
+	{ seq: 3, type: 'message_created', createdAt: NOW, message: messageView(), run: runView() },
 	{
 		seq: 4,
 		type: 'run_started',
@@ -273,7 +291,9 @@ const eventRecords = () => [
 		changes: [{ domain: 'entries', dates: ['2026-11-19'] }],
 		run: runView({ status: 'completed', finishedAt: NOW }),
 		capability: capability()
-	}
+	},
+	{ seq: 9, type: 'message_queued', createdAt: NOW, queued: queuedView() },
+	{ seq: 10, type: 'queue_removed', createdAt: NOW, messageId: uuid(8) }
 ];
 
 const messageBody = (overrides: Record<string, unknown> = {}) => ({
@@ -294,6 +314,7 @@ type CallOptions = {
 	user?: typeof TEST_USER | null;
 	tokenScopes?: string[];
 	id?: string;
+	messageId?: string;
 	body?: unknown;
 	raw?: string;
 	headers?: Record<string, string>;
@@ -305,7 +326,10 @@ const makeEvent = (method: string, options: CallOptions = {}) => {
 	const event = createMockEvent({
 		user,
 		method,
-		params: options.id === undefined ? {} : { id: options.id },
+		params: {
+			...(options.id === undefined ? {} : { id: options.id }),
+			...(options.messageId === undefined ? {} : { messageId: options.messageId })
+		},
 		searchParams: options.searchParams,
 		headers: options.headers
 	});
@@ -328,6 +352,10 @@ const deleteCall = (options: CallOptions = {}) =>
 	REMOVE(makeEvent('DELETE', { id: CONV_ID, ...options }));
 const sendCall = (options: CallOptions = {}) =>
 	SEND(makeEvent('POST', { id: CONV_ID, body: messageBody(), ...options }));
+const queueCall = (options: CallOptions = {}) =>
+	QUEUE(makeEvent('POST', { id: CONV_ID, body: messageBody(), ...options }));
+const unqueueCall = (options: CallOptions = {}) =>
+	UNQUEUE(makeEvent('DELETE', { id: CONV_ID, messageId: MSG_ID, ...options }));
 const eventsCall = (options: CallOptions = {}) =>
 	EVENTS(makeEvent('GET', { id: CONV_ID, ...options }));
 const cancelCall = (options: CallOptions = {}) =>
@@ -401,6 +429,24 @@ const GUARDED: GuardedRoute[] = [
 		fail: (error) => void m.postMessage.mockRejectedValue(error)
 	},
 	{
+		name: 'POST /api/chat/conversations/{id}/queue',
+		call: queueCall,
+		contract: (response) =>
+			expectResponseContract('POST', '/api/chat/conversations/{id}/queue', response),
+		hasId: true,
+		documents429: true,
+		fail: (error) => void m.queueMessage.mockRejectedValue(error)
+	},
+	{
+		name: 'DELETE /api/chat/conversations/{id}/queue/{messageId}',
+		call: unqueueCall,
+		contract: (response) =>
+			expectResponseContract('DELETE', '/api/chat/conversations/{id}/queue/{messageId}', response),
+		hasId: true,
+		documents429: true,
+		fail: (error) => void m.removeQueuedMessage.mockRejectedValue(error)
+	},
+	{
 		name: 'GET /api/chat/conversations/{id}/events',
 		call: eventsCall,
 		contract: (response) =>
@@ -450,6 +496,8 @@ beforeEach(() => {
 		seq: 4,
 		created: true
 	});
+	m.queueMessage.mockResolvedValue({ queued: queuedView(), message: null, run: null, seq: 4 });
+	m.removeQueuedMessage.mockResolvedValue(undefined);
 	m.cancelRun.mockResolvedValue({
 		run: runView({ status: 'cancelled', reason: 'user_cancelled', finishedAt: NOW })
 	});
@@ -992,6 +1040,89 @@ describe('POST /api/chat/conversations/{id}/messages', () => {
 	});
 });
 
+describe('POST /api/chat/conversations/{id}/queue', () => {
+	const contract = (response: Response) =>
+		expectResponseContract('POST', '/api/chat/conversations/{id}/queue', response);
+
+	test('answers 202 with the waiting message, never stored for replay', async () => {
+		const response = await queueCall();
+		await contract(response);
+		expect(response.status).toBe(202);
+		expect(response.headers.get(NOT_REPLAYABLE_HEADER)).toBe('1');
+		expect(m.queueMessage).toHaveBeenCalledWith(TEST_USER.id, CONV_ID, messageBody());
+		expect(await response.json()).toEqual({
+			queued: queuedView(),
+			message: null,
+			run: null,
+			seq: 4
+		});
+	});
+
+	test('answers 202 with the message and its run when it starts at once', async () => {
+		m.queueMessage.mockResolvedValue({
+			queued: null,
+			message: messageView(),
+			run: runView(),
+			seq: 4,
+			created: true
+		});
+		const response = await queueCall();
+		await contract(response);
+		expect(await response.json()).toEqual({
+			queued: null,
+			message: messageView(),
+			run: runView(),
+			seq: 4
+		});
+	});
+
+	test('answers 400 to a message without text', async () => {
+		const response = await queueCall({ body: messageBody({ text: '  ' }) });
+		await contract(response);
+		expect(response.status).toBe(400);
+		expect(m.queueMessage).not.toHaveBeenCalled();
+	});
+
+	test.each(['queue_full', 'conversation_too_long'] as const)('answers 409 %s', async (code) => {
+		m.queueMessage.mockRejectedValue(new ChatRequestError(code));
+		const response = await queueCall();
+		await contract(response);
+		expect(response.status).toBe(409);
+		expect((await response.json()).code).toBe(code);
+	});
+});
+
+describe('DELETE /api/chat/conversations/{id}/queue/{messageId}', () => {
+	const contract = (response: Response) =>
+		expectResponseContract('DELETE', '/api/chat/conversations/{id}/queue/{messageId}', response);
+
+	test('removes the waiting message and answers 204 without a body', async () => {
+		const response = await unqueueCall();
+		await contract(response);
+		expect(response.status).toBe(204);
+		expect(await response.text()).toBe('');
+		expect(m.removeQueuedMessage).toHaveBeenCalledWith(TEST_USER.id, CONV_ID, MSG_ID);
+	});
+
+	test('answers 400 to a message id that is not a uuid', async () => {
+		const response = await unqueueCall({ messageId: 'nope' });
+		await contract(response);
+		expect(response.status).toBe(400);
+		expect(m.removeQueuedMessage).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		['queued_message_not_found', 404],
+		['message_started', 409]
+	] as const)('answers %s with %i', async (code, status) => {
+		m.removeQueuedMessage.mockRejectedValue(new ChatRequestError(code));
+		const response = await unqueueCall();
+		await contract(response);
+		expect(response.status).toBe(status);
+		expect((await response.json()).code).toBe(code);
+	});
+});
+
 describe('GET /api/chat/conversations/{id}/events', () => {
 	test('answers one JSON page of events with the cursor, lastSeq and no active run', async () => {
 		const events = eventRecords();
@@ -1003,7 +1134,7 @@ describe('GET /api/chat/conversations/{id}/events', () => {
 		expect(m.listEvents).toHaveBeenCalledWith(CONV_ID, 2, 501, TX);
 		expect(await response.json()).toEqual({
 			events,
-			nextAfter: 8,
+			nextAfter: 10,
 			lastSeq: 7,
 			hasMore: false,
 			activeRun: null

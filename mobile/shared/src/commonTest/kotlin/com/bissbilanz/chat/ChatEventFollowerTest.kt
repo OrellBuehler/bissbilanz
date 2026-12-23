@@ -49,10 +49,11 @@ class ChatEventFollowerTest {
     private var clock = 0L
     private val follower = ChatEventFollower(source, wait = { waits += it }, now = { clock })
     private var lastSeq = 0
+    private var queueWaits = false
 
     private suspend fun follow(count: Int): List<ChatFeedItem> =
         follower
-            .follow("c1") { lastSeq }
+            .follow("c1", after = { lastSeq }, queueWaits = { queueWaits })
             .onEach { if (it is ChatFeedItem.Event) lastSeq = it.event.seq }
             .take(count)
             .toList()
@@ -129,6 +130,20 @@ class ChatEventFollowerTest {
             source.polls += { page(1, activeRun = run(ChatStatus.RUNNING)) }
             source.polls += { page(activeRun = run(ChatStatus.AWAITING_CONFIRMATION)) }
             source.polls += { page() }
+
+            follow(7)
+
+            assertEquals(listOf(ChatEventFollower.POLL_WORKING_MS, ChatEventFollower.POLL_IDLE_MS), waits.drop(3))
+        }
+
+    @Test
+    fun pollingStaysShortBetweenTwoRunsWhileAQueuedMessageWaits() =
+        runTest {
+            repeat(3) { source.streams += failingStream() }
+            source.polls += { page(1) }
+            source.polls += { page(activeRun = run(ChatStatus.AWAITING_CONFIRMATION)) }
+            source.polls += { page() }
+            queueWaits = true
 
             follow(7)
 

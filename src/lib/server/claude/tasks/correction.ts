@@ -22,7 +22,8 @@ import {
 	resolveAssistantOptions,
 	type AssistantOptions
 } from '../assistant-options';
-import { resolveTaskModel, taskServerTools } from '../models';
+import { ModelRoute } from '../fallback';
+import { loadModelList, taskServerTools } from '../models';
 import { buildCorrectionUserContent, correctionSystem } from './correction-prompt';
 import {
 	ENTRY_TOOLS,
@@ -74,7 +75,7 @@ type Loaded = {
 	tools: CorrectionToolContext;
 	content: Anthropic.ContentBlockParam[];
 	imageCount: number;
-	model: string;
+	models: string[];
 	options: AssistantOptions;
 };
 
@@ -93,7 +94,12 @@ async function loadInputs(
 		listMealTypes(userId),
 		loadTaskPhotos(userId, task.photoUrls),
 		db
-			.select({ model: claudeAccess.model, taskModel: claudeAccess.taskModel })
+			.select({
+				model: claudeAccess.model,
+				fallbackModels: claudeAccess.fallbackModels,
+				taskModel: claudeAccess.taskModel,
+				taskFallbackModels: claudeAccess.taskFallbackModels
+			})
 			.from(claudeAccess)
 			.where(eq(claudeAccess.userId, userId)),
 		db
@@ -150,7 +156,7 @@ async function loadInputs(
 		tools,
 		content,
 		imageCount: content.filter((block) => block.type === 'image').length,
-		model: await resolveTaskModel(access),
+		models: await loadModelList(db, access, 'task'),
 		options
 	};
 }
@@ -167,16 +173,20 @@ async function runCorrection(
 	signal: AbortSignal
 ): Promise<void> {
 	const { tools } = loaded;
-	const requestTools = correctionRunTools(loaded.model, isFdcConfigured(), loaded.options);
 	await runToolLoop({
 		userId: correction.userId,
 		taskId: correction.taskId,
 		feature: AI_TASK_REPLY_FEATURE,
-		model: loaded.model,
-		system: correctionSystem(loaded.options, requestTools),
+		route: new ModelRoute(loaded.models, {
+			feature: AI_TASK_REPLY_FEATURE,
+			photos: loaded.imageCount > 0
+		}),
+		prepare: (model) => {
+			const requestTools = correctionRunTools(model, isFdcConfigured(), loaded.options);
+			return { system: correctionSystem(loaded.options, requestTools), tools: requestTools };
+		},
 		content: loaded.content,
 		imageCount: loaded.imageCount,
-		tools: requestTools,
 		signal,
 		nudge: NUDGE,
 		nudgeNoTerminal: NUDGE_NO_TERMINAL,

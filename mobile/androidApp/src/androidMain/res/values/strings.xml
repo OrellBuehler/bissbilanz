@@ -868,6 +868,7 @@
     <string name="food_search_no_results">No foods found for \"%1$s\"</string>
     <string name="food_search_off_section">Open Food Facts</string>
     <string name="food_search_off_searching">Searching Open Food Facts…</string>
+    <string name="food_search_off_unavailable">Open Food Facts can\'t be reached right now.</string>
     <string name="content_language">en</string>
     <string name="food_search_swiss_source_name">Swiss Food Composition Database, FSVO</string>
     <string name="food_search_swiss_section">Swiss Food Composition Database</string>
@@ -1066,9 +1067,7 @@
     <string name="supplement_edit_add_title">Add Supplement</string>
     <string name="supplement_edit_active">Active</string>
     <string name="supplement_edit_schedule">Schedule</string>
-    <string name="supplement_edit_frequency">Frequency</string>
     <string name="supplement_edit_daily">Daily</string>
-    <string name="supplement_edit_every_2_days">Every 2d</string>
     <string name="supplement_edit_time_of_day">Time of day</string>
     <string name="supplement_edit_ingredient_number">Ingredient %1$d</string>
     <string name="supplement_edit_ingredient_name">Name</string>
@@ -1477,8 +1476,6 @@
     <string name="fasting_discard_description">The fast is dropped completely — no history entry, no fasting day, nothing synced.</string>
 
     <!-- Supplements: weekly and custom-day schedules -->
-    <string name="supplement_edit_weekly">Weekly</string>
-    <string name="supplement_edit_specific_days">Custom days</string>
     <string name="supplement_edit_days">Days</string>
     <string name="supplement_edit_days_required">Pick at least one day.</string>
     <string name="supplement_schedule_every_other_day">Every other day</string>
@@ -1490,6 +1487,37 @@
     <string name="supplement_day_thu">Thu</string>
     <string name="supplement_day_fri">Fri</string>
     <string name="supplement_day_sat">Sat</string>
+
+    <!-- Supplements: recurrence rule (every N days, weeks or months) -->
+    <string name="supplement_schedule_repeats">Repeats</string>
+    <string name="supplement_schedule_frequency_daily">Days</string>
+    <string name="supplement_schedule_frequency_weekly">Weeks</string>
+    <string name="supplement_schedule_frequency_monthly">Months</string>
+    <string name="supplement_schedule_every">Every</string>
+    <string name="supplement_schedule_unit_day">day</string>
+    <string name="supplement_schedule_unit_days">days</string>
+    <string name="supplement_schedule_unit_week">week</string>
+    <string name="supplement_schedule_unit_weeks">weeks</string>
+    <string name="supplement_schedule_unit_month">month</string>
+    <string name="supplement_schedule_unit_months">months</string>
+    <string name="supplement_schedule_month_days">Days of the month</string>
+    <string name="supplement_schedule_last_day">Last day</string>
+    <string name="supplement_schedule_short_months">Months without this day are skipped.</string>
+    <string name="supplement_schedule_starting">Starting</string>
+    <string name="supplement_schedule_start_hint">Counting starts from this date.</string>
+    <string name="supplement_schedule_next">Next dose: %1$s</string>
+    <string name="supplement_schedule_no_next">Not due in the next 400 days</string>
+    <string name="supplement_schedule_every_n_days">Every %1$d days</string>
+    <string name="supplement_schedule_every_other_week">Every other week: %1$s</string>
+    <string name="supplement_schedule_every_n_weeks">Every %1$d weeks: %2$s</string>
+    <string name="supplement_schedule_monthly">Monthly on day %1$s</string>
+    <string name="supplement_schedule_monthly_last">Monthly on the last day</string>
+    <string name="supplement_schedule_every_other_month">Every other month on day %1$s</string>
+    <string name="supplement_schedule_every_other_month_last">Every other month on the last day</string>
+    <string name="supplement_schedule_every_n_months">Every %1$d months on day %2$s</string>
+    <string name="supplement_schedule_every_n_months_last">Every %1$d months on the last day</string>
+    <string name="supplement_schedule_month_day">%1$d</string>
+    <string name="supplement_schedule_month_day_last">last day</string>
 
     <!-- Settings: in-app language -->
     <string name="settings_language">Language</string>
@@ -1540,7 +1568,7 @@
     <string name="settings_ai_task_auto_log_hint_claude">When off, Claude suggests entries for you to review before anything is logged.</string>
     <string name="settings_ai_task_processor_claude">Claude (automatic)</string>
     <string name="settings_ai_task_processor_claude_unavailable">Claude (unavailable)</string>
-    <string name="settings_ai_task_processor_claude_privacy">Meal descriptions and photos are sent to Anthropic to be processed by Claude.</string>
+    <string name="settings_ai_task_processor_claude_privacy">Meal descriptions, photos and your replies are sent to the provider of the AI model set up for your account to be processed: Anthropic for Claude, or OpenRouter and the provider of the chosen model.</string>
     <string name="settings_ai_task_processor_claude_unavailable_hint">Claude is not available for your account right now. Queued meals wait until it is back or for your AI assistant.</string>
     <string name="settings_ai_task_processor_claude_remaining">%1$s left this month</string>
     <!-- Settings: water goal -->
@@ -1773,7 +1801,7 @@
     <string name="chat_suggestion_dinner">Suggest a dinner that fits my goals</string>
     <string name="chat_suggestion_log">I had a banana for breakfast</string>
     <string name="chat_privacy_title">Before you start</string>
-    <string name="chat_privacy_text">Your messages, the photos you attach, the conversation so far and whatever diary data the assistant looks up to answer (that can be any of your data) are sent to Anthropic to be processed by Claude. Chats stay until you delete them.</string>
+    <string name="chat_privacy_text">Your messages, the photos you attach, the conversation so far and whatever diary data the assistant looks up to answer (that can be any of your data) are sent to the provider of the AI model set up for your account to be processed: Anthropic for Claude, or OpenRouter and the provider of the chosen model. Chats stay until you delete them.</string>
     <string name="chat_privacy_ok">Got it</string>
     <string name="chat_action_needs_confirmation">Needs your confirmation</string>
     <string name="chat_action_approve">Approve</string>
@@ -1830,6 +1858,12 @@
     <string name="chat_try_again">Try again</string>
     <string name="chat_try_again_action">Send a message asking to try again</string>
     <string name="chat_retry_prompt">Please try again.</string>
+    <string name="chat_queued">Queued</string>
+    <string name="chat_queue_remove">Remove</string>
+    <string name="chat_send_again">Send again</string>
+    <string name="chat_not_sent">Not sent</string>
+    <string name="chat_held_stopped">Not sent, because you stopped the assistant.</string>
+    <string name="chat_problem_queue_full">%1$d messages are already waiting. Wait for the assistant first.</string>
     <!-- Ledger redesign -->
     <string name="ledger_tab_today">Today</string>
     <string name="ledger_tab_more">More</string>

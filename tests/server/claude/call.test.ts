@@ -179,6 +179,53 @@ describe('mapSdkError', () => {
 		expect(mapSdkError(new TypeError('boom'))).toBeNull();
 	});
 
+	test.each([
+		['a 402', 402, 'billing_error', 'Payment required', undefined],
+		['the enforced spend limit', 429, 'rate_limit_error', 'limit', 'enforced_spend_limit_reached'],
+		['the contract spend limit', 429, 'rate_limit_error', 'limit', 'contract_spend_limit_reached'],
+		[
+			'the limit set in the console',
+			400,
+			'invalid_request_error',
+			'You have reached your specified API usage limits. You will regain access on 2027-01-01.',
+			undefined
+		],
+		[
+			'the limit of the workspace',
+			400,
+			'invalid_request_error',
+			'You have reached your specified workspace API usage limits.',
+			undefined
+		],
+		[
+			'used up credit',
+			400,
+			'invalid_request_error',
+			'Your credit balance is too low to access the API.',
+			undefined
+		]
+	])('%s is out of credit, not worth a retry', async (_name, status, type, text, code) => {
+		const { mapSdkError } = await load();
+		const body = {
+			type: 'error',
+			error: { type, message: text, ...(code ? { details: { error_code: code } } : {}) }
+		};
+		expect(
+			mapSdkError(Anthropic.APIError.generate(status, body, undefined, new Headers()))
+		).toMatchObject({ kind: 'credits_exhausted', status, retryable: false });
+	});
+
+	test.each([
+		[429, 'Your credit balance is too low', 'rate_limited'],
+		[400, 'messages.0: Your credit balance is too low', 'invalid_request']
+	])('a %s that only mentions credit keeps its kind', async (status, text, kind) => {
+		const { mapSdkError } = await load();
+		const body = { type: 'error', error: { type: 'invalid_request_error', message: text } };
+		expect(
+			mapSdkError(Anthropic.APIError.generate(status, body, undefined, new Headers()))
+		).toMatchObject({ kind });
+	});
+
 	test('mapped messages never carry request details', async () => {
 		const { mapSdkError } = await load();
 		const error = new Anthropic.BadRequestError(

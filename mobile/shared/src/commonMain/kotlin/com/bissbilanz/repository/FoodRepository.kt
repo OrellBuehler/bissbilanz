@@ -7,6 +7,7 @@ import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.OpenFoodFactsClient
 import com.bissbilanz.api.OpenFoodFactsLookup
+import com.bissbilanz.api.OpenFoodFactsSearch
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.FoodBrandStat
 import com.bissbilanz.api.generated.model.FoodCreate
@@ -16,6 +17,7 @@ import com.bissbilanz.api.generated.model.FoodEnrichmentStatusResponse
 import com.bissbilanz.api.generated.model.FoodLabelStat
 import com.bissbilanz.api.generated.model.FoodsListResponse
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.api.generated.model.OpenFoodFactsSearchResponse
 import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.api.generated.model.Supplement
 import com.bissbilanz.api.generated.model.SwissFoodProduct
@@ -63,6 +65,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
@@ -98,6 +101,7 @@ class FoodRepository(
     private val openFoodFactsClient: OpenFoodFactsClient,
     private val connectivityProvider: ConnectivityProvider,
     private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
+    private val clock: Clock = Clock.System,
 ) {
     var onFoodChanged: (suspend () -> Unit)? = null
 
@@ -113,6 +117,10 @@ class FoodRepository(
      * Connect and the day widgets follow them as they follow an entry edit.
      */
     var onEntriesRewritten: (suspend (dates: Set<String>) -> Unit)? = null
+
+    /** Set by a 429 of our own server: it is not asked for Open Food Facts hits before then. */
+    private var offSearchPausedUntil = Instant.DISTANT_PAST
+
     private val _recentFoods = MutableStateFlow<List<Food>>(emptyList())
     val recentFoods: StateFlow<List<Food>> = _recentFoods.asStateFlow()
 
@@ -896,23 +904,68 @@ class FoodRepository(
                 }
         }
 
+    /** Nothing but the device's own copy answers, so a search need not wait for any other source. */
+    val isOffline: Boolean get() = !connectivityProvider.isOnline.value
+
     /**
      * Free-text Open Food Facts search, used as a fallback when the user's own
      * database has few matches. Never throws: OFF being down must not break the
-     * local search that already succeeded.
+     * local search that already succeeded. `unavailable` tells a search nothing answered apart
+     * from one that matches nothing. Offline nothing is asked.
      */
-    suspend fun searchOpenFoodFacts(query: String): List<OpenFoodFactsProduct> =
-        try {
-            if (appModeManager.isLocal) {
-                openFoodFactsClient.searchProducts(query)
-            } else {
-                api.searchOpenFoodFacts(query)
-            }
+    suspend fun searchOpenFoodFacts(query: String): OpenFoodFactsSearchResponse {
+        if (isOffline) return OpenFoodFactsSearchResponse(emptyList())
+        return try {
+            if (appModeManager.isLocal) searchOpenFoodFactsOnDevice(query) else searchOpenFoodFactsOnServer(query)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            errorReporter.captureException(e)
-            emptyList()
+            noteFailedOffSearch(e)
+            unansweredOffSearch()
         }
+    }
+
+    private suspend fun searchOpenFoodFactsOnDevice(query: String): OpenFoodFactsSearchResponse =
+        when (val search = openFoodFactsClient.searchProducts(query)) {
+            is OpenFoodFactsSearch.Found -> {
+                OpenFoodFactsSearchResponse(search.products)
+            }
+
+            is OpenFoodFactsSearch.Unavailable -> {
+                noteUnansweredOffSearch(search)
+                unansweredOffSearch()
+            }
+        }
+
+    private suspend fun searchOpenFoodFactsOnServer(query: String): OpenFoodFactsSearchResponse =
+        if (clock.now() < offSearchPausedUntil) unansweredOffSearch() else api.searchOpenFoodFacts(query)
+
+    private fun unansweredOffSearch() = OpenFoodFactsSearchResponse(emptyList(), unavailable = true)
+
+    private fun noteUnansweredOffSearch(search: OpenFoodFactsSearch.Unavailable) {
+        val status = search.httpStatus
+        when {
+            search.cause != null -> errorReporter.captureException(search.cause)
+
+            // Nothing was sent: a pause, or the searches of the last minute.
+            status == null -> Unit
+
+            search.isRefusal -> errorReporter.addBreadcrumb("Open Food Facts refused a search ($status)", OFF_BREADCRUMBS)
+
+            else -> errorReporter.captureException(IllegalStateException("Open Food Facts answered a search with $status"))
+        }
+    }
+
+    private fun noteFailedOffSearch(e: Exception) {
+        val limit = (e as? ApiException)?.takeIf { it.statusCode == HTTP_TOO_MANY_REQUESTS }
+        if (limit != null) {
+            offSearchPausedUntil = clock.now() + (limit.retryAfterSeconds ?: DEFAULT_RETRY_AFTER_SECONDS).seconds
+        }
+        if (limit != null || e.isConnectivityFailure()) {
+            errorReporter.addBreadcrumb("Open Food Facts search failed: ${e.message.orEmpty().take(120)}", OFF_BREADCRUMBS)
+        } else {
+            errorReporter.captureException(e)
+        }
+    }
 
     /**
      * Generic foods of the Swiss Food Composition Database matching [query], per 100 g, once each
@@ -1387,6 +1440,9 @@ class FoodRepository(
 
         private const val HTTP_NOT_FOUND = 404
         private const val HTTP_TOO_MANY_REQUESTS = 429
+
+        private const val DEFAULT_RETRY_AFTER_SECONDS = 60L
+        private const val OFF_BREADCRUMBS = "openfoodfacts"
 
         // SQLite caps the parameters of one statement.
         private const val FOOD_ID_CHUNK = 500

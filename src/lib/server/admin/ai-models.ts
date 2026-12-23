@@ -1,8 +1,8 @@
-import { asc, count, eq, or, sql } from 'drizzle-orm';
+import { arrayContains, asc, count, eq, or, sql } from 'drizzle-orm';
 import { ApiError } from '../errors';
 import { aiModels, claudeAccess, type AiModel } from '../schema';
 import { invalidateModelCatalog } from '../claude/catalog';
-import { claudeConfig } from '../claude/config';
+import { getDefaultModels } from '../claude/default-models';
 import {
 	MIN_CONTEXT_TOKENS,
 	fetchOpenRouterModel,
@@ -69,7 +69,9 @@ const auditSnapshot = (row: AiModel) => ({
 	pricesOverridden: row.pricesOverridden
 });
 
-function toView(row: AiModel, usedBy: number): AdminAiModelView {
+type ModelUse = { usedBy: number; isDefault: boolean };
+
+function toView(row: AiModel, { usedBy, isDefault }: ModelUse): AdminAiModelView {
 	return {
 		id: row.id,
 		provider: row.provider,
@@ -101,34 +103,50 @@ function toView(row: AiModel, usedBy: number): AdminAiModelView {
 		enabled: row.enabled,
 		pricesOverridden: row.pricesOverridden,
 		usedBy,
-		isDefault: claudeConfig().model === row.id,
+		isDefault,
 		pricesUpdatedAt: row.pricesUpdatedAt.toISOString(),
 		createdAt: row.createdAt.toISOString(),
 		updatedAt: row.updatedAt.toISOString()
 	};
 }
 
-const referencing = (id: string) => or(eq(claudeAccess.model, id), eq(claudeAccess.taskModel, id));
+const referencing = (id: string) =>
+	or(
+		eq(claudeAccess.model, id),
+		eq(claudeAccess.taskModel, id),
+		arrayContains(claudeAccess.fallbackModels, [id]),
+		arrayContains(claudeAccess.taskFallbackModels, [id])
+	);
 
-async function usageCount(db: AdminDbOrTx, id: string): Promise<number> {
+async function modelUse(db: AdminDbOrTx, id: string): Promise<ModelUse> {
 	const [row] = await db.select({ count: count() }).from(claudeAccess).where(referencing(id));
-	return Number(row?.count ?? 0);
+	return {
+		usedBy: Number(row?.count ?? 0),
+		isDefault: (await getDefaultModels(db)).includes(id)
+	};
 }
 
+const IN_DEFAULT_LIST = 'This model is in the default list';
+
 export async function listAiModels(db: AdminDb) {
-	const [rows, uses] = await Promise.all([
+	const [rows, uses, defaults] = await Promise.all([
 		db.select().from(aiModels).orderBy(asc(aiModels.provider), asc(aiModels.label)),
 		db.execute<{ model: string; count: string }>(sql`
 			SELECT model, count(*) AS count FROM (
 				SELECT ${claudeAccess.id} AS id, ${claudeAccess.model} AS model FROM ${claudeAccess} WHERE ${claudeAccess.model} IS NOT NULL
 				UNION
 				SELECT ${claudeAccess.id} AS id, ${claudeAccess.taskModel} AS model FROM ${claudeAccess} WHERE ${claudeAccess.taskModel} IS NOT NULL
+				UNION
+				SELECT ${claudeAccess.id} AS id, unnest(${claudeAccess.fallbackModels} || ${claudeAccess.taskFallbackModels}) AS model FROM ${claudeAccess}
 			) refs GROUP BY model
-		`)
+		`),
+		getDefaultModels(db)
 	]);
 	const usedBy = new Map([...uses].map((row) => [row.model, Number(row.count)]));
 	return {
-		models: rows.map((row) => toView(row, usedBy.get(row.id) ?? 0)),
+		models: rows.map((row) =>
+			toView(row, { usedBy: usedBy.get(row.id) ?? 0, isDefault: defaults.includes(row.id) })
+		),
 		openRouterConfigured: isOpenRouterConfigured(),
 		minContextTokens: MIN_CONTEXT_TOKENS
 	};
@@ -186,7 +204,7 @@ export async function addOpenRouterModel(
 		return created;
 	});
 	invalidateModelCatalog();
-	return toView(row, 0);
+	return toView(row, { usedBy: 0, isDefault: false });
 }
 
 async function lockModel(tx: AdminDbOrTx, id: string): Promise<AiModel> {
@@ -202,7 +220,7 @@ export async function updateAiModel(
 	id: string,
 	patch: AiModelPatch
 ): Promise<AdminAiModelView> {
-	const { row, usedBy, changed } = await db.transaction(async (tx) => {
+	const { row, use, changed } = await db.transaction(async (tx) => {
 		const current = await lockModel(tx, id);
 		const repriced = PRICE_FIELDS.some(
 			(field) => patch[field] !== undefined && patch[field] !== current[field]
@@ -215,12 +233,12 @@ export async function updateAiModel(
 			cacheReadUsdPerMtok: patch.cacheReadUsdPerMtok ?? current.cacheReadUsdPerMtok,
 			cacheWriteUsdPerMtok: patch.cacheWriteUsdPerMtok ?? current.cacheWriteUsdPerMtok
 		};
-		if (!next.enabled && current.enabled && claudeConfig().model === id) {
-			throw new ApiError(409, 'This model is the server default (CLAUDE_MODEL)');
+		const use = await modelUse(tx, id);
+		if (!next.enabled && current.enabled && use.isDefault) {
+			throw new ApiError(409, IN_DEFAULT_LIST);
 		}
-		const usedBy = await usageCount(tx, id);
 		if (!repriced && next.enabled === current.enabled && next.label === current.label) {
-			return { row: current, usedBy, changed: false };
+			return { row: current, use, changed: false };
 		}
 		const [updated] = await tx
 			.update(aiModels)
@@ -239,10 +257,10 @@ export async function updateAiModel(
 			before: auditSnapshot(current),
 			after: auditSnapshot(updated!)
 		});
-		return { row: updated!, usedBy, changed: true };
+		return { row: updated!, use, changed: true };
 	});
 	if (changed) invalidateModelCatalog();
-	return toView(row, usedBy);
+	return toView(row, use);
 }
 
 /** Reloads label, prices and capabilities from OpenRouter; refused when the model no longer qualifies. */
@@ -263,7 +281,7 @@ export async function refreshAiModel(
 		}
 		throw error;
 	}
-	const { row, usedBy } = await db.transaction(async (tx) => {
+	const { row, use } = await db.transaction(async (tx) => {
 		const current = await lockModel(tx, id);
 		const [updated] = await tx
 			.update(aiModels)
@@ -283,19 +301,17 @@ export async function refreshAiModel(
 			before: auditSnapshot(current),
 			after: auditSnapshot(updated!)
 		});
-		return { row: updated!, usedBy: await usageCount(tx, id) };
+		return { row: updated!, use: await modelUse(tx, id) };
 	});
 	invalidateModelCatalog();
-	return toView(row, usedBy);
+	return toView(row, use);
 }
 
-/** Deletes a model nobody uses; the server default (CLAUDE_MODEL) counts as a use. */
+/** Deletes a model nobody uses, as a first choice or a fallback; the default list counts as a use. */
 export async function deleteAiModel(db: AdminDb, actor: AdminActor, id: string): Promise<void> {
 	await db.transaction(async (tx) => {
 		const current = await lockModel(tx, id);
-		if (claudeConfig().model === id) {
-			throw new ApiError(409, 'This model is the server default (CLAUDE_MODEL)');
-		}
+		if ((await getDefaultModels(tx)).includes(id)) throw new ApiError(409, IN_DEFAULT_LIST);
 		const users = await tx
 			.select({ id: claudeAccess.id })
 			.from(claudeAccess)

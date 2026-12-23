@@ -866,6 +866,7 @@
     <string name="food_search_no_results">Keine Lebensmittel für \"%1$s\" gefunden</string>
     <string name="food_search_off_section">Open Food Facts</string>
     <string name="food_search_off_searching">Open Food Facts wird durchsucht…</string>
+    <string name="food_search_off_unavailable">Open Food Facts ist gerade nicht erreichbar.</string>
     <string name="content_language">de</string>
     <string name="food_search_swiss_source_name">Schweizer Nährwertdatenbank, BLV</string>
     <string name="food_search_swiss_section">Schweizer Nährwertdatenbank</string>
@@ -1064,9 +1065,7 @@
     <string name="supplement_edit_add_title">Nahrungsergänzungsmittel hinzufügen</string>
     <string name="supplement_edit_active">Aktiv</string>
     <string name="supplement_edit_schedule">Zeitplan</string>
-    <string name="supplement_edit_frequency">Häufigkeit</string>
     <string name="supplement_edit_daily">Täglich</string>
-    <string name="supplement_edit_every_2_days">Alle 2 Tage</string>
     <string name="supplement_edit_time_of_day">Tageszeit</string>
     <string name="supplement_edit_ingredient_number">Inhaltsstoff %1$d</string>
     <string name="supplement_edit_ingredient_name">Name</string>
@@ -1475,8 +1474,6 @@
     <string name="fasting_discard_description">Das Fasten wird vollständig verworfen — kein Verlaufseintrag, kein Fastentag, nichts wird synchronisiert.</string>
 
     <!-- Supplements: weekly and custom-day schedules -->
-    <string name="supplement_edit_weekly">Wöchentlich</string>
-    <string name="supplement_edit_specific_days">Eigene Tage</string>
     <string name="supplement_edit_days">Tage</string>
     <string name="supplement_edit_days_required">Mindestens einen Tag auswählen.</string>
     <string name="supplement_schedule_every_other_day">Jeden zweiten Tag</string>
@@ -1488,6 +1485,37 @@
     <string name="supplement_day_thu">Do</string>
     <string name="supplement_day_fri">Fr</string>
     <string name="supplement_day_sat">Sa</string>
+
+    <!-- Supplements: recurrence rule (every N days, weeks or months) -->
+    <string name="supplement_schedule_repeats">Wiederholung</string>
+    <string name="supplement_schedule_frequency_daily">Tage</string>
+    <string name="supplement_schedule_frequency_weekly">Wochen</string>
+    <string name="supplement_schedule_frequency_monthly">Monate</string>
+    <string name="supplement_schedule_every">Alle</string>
+    <string name="supplement_schedule_unit_day">Tag</string>
+    <string name="supplement_schedule_unit_days">Tage</string>
+    <string name="supplement_schedule_unit_week">Woche</string>
+    <string name="supplement_schedule_unit_weeks">Wochen</string>
+    <string name="supplement_schedule_unit_month">Monat</string>
+    <string name="supplement_schedule_unit_months">Monate</string>
+    <string name="supplement_schedule_month_days">Tage des Monats</string>
+    <string name="supplement_schedule_last_day">Letzter Tag</string>
+    <string name="supplement_schedule_short_months">Monate ohne diesen Tag werden übersprungen.</string>
+    <string name="supplement_schedule_starting">Ab</string>
+    <string name="supplement_schedule_start_hint">Die Zählung beginnt ab diesem Datum.</string>
+    <string name="supplement_schedule_next">Nächste Einnahme: %1$s</string>
+    <string name="supplement_schedule_no_next">In den nächsten 400 Tagen nicht fällig</string>
+    <string name="supplement_schedule_every_n_days">Alle %1$d Tage</string>
+    <string name="supplement_schedule_every_other_week">Jede zweite Woche: %1$s</string>
+    <string name="supplement_schedule_every_n_weeks">Alle %1$d Wochen: %2$s</string>
+    <string name="supplement_schedule_monthly">Monatlich am %1$s</string>
+    <string name="supplement_schedule_monthly_last">Monatlich am letzten Tag</string>
+    <string name="supplement_schedule_every_other_month">Jeden zweiten Monat am %1$s</string>
+    <string name="supplement_schedule_every_other_month_last">Jeden zweiten Monat am letzten Tag</string>
+    <string name="supplement_schedule_every_n_months">Alle %1$d Monate am %2$s</string>
+    <string name="supplement_schedule_every_n_months_last">Alle %1$d Monate am letzten Tag</string>
+    <string name="supplement_schedule_month_day">%1$d.</string>
+    <string name="supplement_schedule_month_day_last">letzten Tag</string>
 
     <!-- Settings: in-app language -->
     <string name="settings_language">Sprache</string>
@@ -1538,7 +1566,7 @@
     <string name="settings_ai_task_auto_log_hint_claude">Ist dies deaktiviert, schlägt Claude dir Einträge zur Prüfung vor, bevor etwas eingetragen wird.</string>
     <string name="settings_ai_task_processor_claude">Claude (automatisch)</string>
     <string name="settings_ai_task_processor_claude_unavailable">Claude (nicht verfügbar)</string>
-    <string name="settings_ai_task_processor_claude_privacy">Mahlzeitbeschreibungen und Fotos werden zur Verarbeitung durch Claude an Anthropic gesendet.</string>
+    <string name="settings_ai_task_processor_claude_privacy">Mahlzeitbeschreibungen, Fotos und deine Antworten werden zur Verarbeitung an den Anbieter des KI-Modells deines Kontos gesendet: Anthropic für Claude, oder OpenRouter und der Anbieter des gewählten Modells.</string>
     <string name="settings_ai_task_processor_claude_unavailable_hint">Claude ist für dein Konto gerade nicht verfügbar. Erfasste Mahlzeiten warten, bis es wieder verfügbar ist, oder auf deinen KI-Assistenten.</string>
     <string name="settings_ai_task_processor_claude_remaining">Diesen Monat noch %1$s</string>
     <!-- Settings: water goal -->
@@ -1771,7 +1799,7 @@
     <string name="chat_suggestion_dinner">Schlag ein Abendessen vor, das zu meinen Zielen passt</string>
     <string name="chat_suggestion_log">Ich hatte eine Banane zum Frühstück</string>
     <string name="chat_privacy_title">Bevor du loslegst</string>
-    <string name="chat_privacy_text">Deine Nachrichten, angehängte Fotos, das bisherige Gespräch und alle Tagebuchdaten, die der Assistent für die Antwort nachschlägt (das können alle deine Daten sein), werden zur Verarbeitung durch Claude an Anthropic gesendet. Chats bleiben gespeichert, bis du sie löschst.</string>
+    <string name="chat_privacy_text">Deine Nachrichten, angehängte Fotos, das bisherige Gespräch und alle Tagebuchdaten, die der Assistent für die Antwort nachschlägt (das können alle deine Daten sein), werden zur Verarbeitung an den Anbieter des KI-Modells deines Kontos gesendet: Anthropic für Claude, oder OpenRouter und der Anbieter des gewählten Modells. Chats bleiben gespeichert, bis du sie löschst.</string>
     <string name="chat_privacy_ok">Verstanden</string>
     <string name="chat_action_needs_confirmation">Braucht deine Bestätigung</string>
     <string name="chat_action_approve">Bestätigen</string>
@@ -1828,6 +1856,12 @@
     <string name="chat_try_again">Noch einmal versuchen</string>
     <string name="chat_try_again_action">Eine Nachricht senden, die um einen neuen Versuch bittet</string>
     <string name="chat_retry_prompt">Bitte versuch es noch einmal.</string>
+    <string name="chat_queued">In der Warteschlange</string>
+    <string name="chat_queue_remove">Entfernen</string>
+    <string name="chat_send_again">Erneut senden</string>
+    <string name="chat_not_sent">Nicht gesendet</string>
+    <string name="chat_held_stopped">Nicht gesendet, weil du den Assistenten gestoppt hast.</string>
+    <string name="chat_problem_queue_full">Es warten schon %1$d Nachrichten. Warte zuerst auf den Assistenten.</string>
     <!-- Ledger redesign -->
     <string name="ledger_tab_today">Heute</string>
     <string name="ledger_tab_more">Mehr</string>

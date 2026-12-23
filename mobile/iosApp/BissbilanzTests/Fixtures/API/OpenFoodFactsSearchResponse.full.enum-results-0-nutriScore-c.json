@@ -64,5 +64,6 @@
 			"water": 12.5,
 			"zinc": 12.5
 		}
-	]
+	],
+	"unavailable": true
 }

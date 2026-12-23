@@ -3,8 +3,21 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import { createMockDB } from '../../helpers/mock-db';
 import { join } from 'node:path';
-import { chatEvents, chatMessageLog, chatMessages, chatRuns, uploads } from '$lib/server/schema';
-import type { ChatConversation, ChatMessageRow, ChatRun, ChatToolCall } from '$lib/server/schema';
+import {
+	chatEvents,
+	chatMessageLog,
+	chatMessages,
+	chatQueuedMessages,
+	chatRuns,
+	uploads
+} from '$lib/server/schema';
+import type {
+	ChatConversation,
+	ChatMessageRow,
+	ChatQueuedMessage,
+	ChatRun,
+	ChatToolCall
+} from '$lib/server/schema';
 
 const h = vi.hoisted(() => ({
 	addBreadcrumb: vi.fn(),
@@ -18,6 +31,10 @@ const h = vi.hoisted(() => ({
 	isChatRunActiveHere: vi.fn(),
 	reconcileConversation: vi.fn(),
 	stopChatRun: vi.fn(),
+	continueQueue: vi.fn(),
+	listQueued: vi.fn(),
+	queueSize: vi.fn(),
+	queuedByUser: vi.fn(),
 	finalizeRun: vi.fn(),
 	finalizeRunInTx: vi.fn(),
 	getConversation: vi.fn(),
@@ -31,6 +48,7 @@ const h = vi.hoisted(() => ({
 	readFile: vi.fn(),
 	writeUploadFile: vi.fn(),
 	dropUploadFiles: vi.fn(),
+	unlinkUploads: vi.fn(),
 	ownsUpload: vi.fn(),
 	usedUploadBytes: vi.fn(),
 	uploadQuotaBytes: vi.fn(),
@@ -59,7 +77,14 @@ vi.mock('$lib/server/claude/chat/executor', () => ({
 	enqueueChatRun: h.enqueueChatRun,
 	isChatRunActiveHere: h.isChatRunActiveHere,
 	reconcileConversation: h.reconcileConversation,
-	stopChatRun: h.stopChatRun
+	stopChatRun: h.stopChatRun,
+	continueQueue: h.continueQueue
+}));
+vi.mock('$lib/server/claude/chat/queue', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/claude/chat/queue')>()),
+	listQueued: h.listQueued,
+	queueSize: h.queueSize,
+	queuedByUser: h.queuedByUser
 }));
 vi.mock('$lib/server/claude/chat/finalize', () => ({
 	finalizeRun: h.finalizeRun,
@@ -82,6 +107,7 @@ vi.mock('$lib/server/images', () => ({
 	ownsUpload: h.ownsUpload,
 	writeUploadFile: h.writeUploadFile,
 	dropUploadFiles: h.dropUploadFiles,
+	unlinkUploads: h.unlinkUploads,
 	UPLOAD_DIR: '/uploads-dir',
 	UPLOAD_FILENAME_PATTERN: /^[a-f0-9-]+\.webp$/
 }));
@@ -224,6 +250,9 @@ beforeEach(() => {
 	h.writeUploadFile.mockImplementation(async () => `copy-${++copies}.webp`);
 	h.dropUploadFiles.mockResolvedValue([]);
 	h.appendEvents.mockResolvedValue([{ seq: 7 }]);
+	h.listQueued.mockResolvedValue([]);
+	h.queueSize.mockResolvedValue({ messages: 0, waiting: 0, images: 0, imageBytes: 0 });
+	h.queuedByUser.mockResolvedValue(0);
 });
 
 describe('ChatRequestError and chatErrorResponse', () => {
@@ -242,7 +271,10 @@ describe('ChatRequestError and chatErrorResponse', () => {
 		['run_not_active', 409],
 		['action_not_found', 404],
 		['action_not_pending', 409],
-		['action_expired', 409]
+		['action_expired', 409],
+		['queue_full', 409],
+		['queued_message_not_found', 404],
+		['message_started', 409]
 	] as const)('%s maps to HTTP %i with a message', (code, status) => {
 		const error = new service.ChatRequestError(code);
 		expect(error).toBeInstanceOf(ApiError);
@@ -479,6 +511,20 @@ describe('deleteConversation', () => {
 		expect(h.stopChatRun).toHaveBeenCalledWith('run-1', 'deleted');
 		expect(h.deleteConversationRow).toHaveBeenCalledWith(UID, CID);
 		expect(order(h.stopChatRun)).toBeLessThan(order(h.deleteConversationRow));
+	});
+
+	test('empties the queue before the run stops, so its end starts nothing', async () => {
+		h.getActiveRun.mockResolvedValue(runRow({ status: 'running' }));
+		h.isChatRunActiveHere.mockReturnValue(true);
+		let emptied = false;
+		h.stopChatRun.mockImplementation(async () => {
+			emptied = getCalls().some(
+				(call) => call.method === 'delete' && call.args[0] === chatQueuedMessages
+			);
+			return true;
+		});
+		await service.deleteConversation(UID, CID);
+		expect(emptied).toBe(true);
 	});
 
 	test('leaves a run owned by another process alone', async () => {
@@ -1155,7 +1201,8 @@ describe('postMessage: storing the message', () => {
 		expect(events).toEqual([
 			{
 				type: 'message_created',
-				message: expect.objectContaining({ id: 'msg-1', runId: 'run-7', role: 'user' })
+				message: expect.objectContaining({ id: 'msg-1', runId: 'run-7', role: 'user' }),
+				run: expect.objectContaining({ id: 'run-7', status: 'queued' })
 			}
 		]);
 
@@ -1702,5 +1749,285 @@ describe('postMessage: photos and the chat model', () => {
 				'The assistant model of this account cannot read photos; start a new chat without photos',
 			code: 'images_unsupported'
 		});
+	});
+});
+
+const queuedRow = (overrides: Partial<ChatQueuedMessage> = {}): ChatQueuedMessage => ({
+	id: 'msg-1',
+	conversationId: CID,
+	userId: UID,
+	text: 'Hello there',
+	imageUrls: null,
+	imageBytes: 0,
+	context: { date: null, timezone: null, locale: 'en' },
+	holdReason: null,
+	createdAt: T,
+	...overrides
+});
+
+const queuedView = (overrides: Record<string, unknown> = {}) => ({
+	id: 'msg-1',
+	conversationId: CID,
+	text: 'Hello there',
+	imageUrls: [],
+	holdReason: null,
+	createdAt: T.toISOString(),
+	...overrides
+});
+
+describe('queueMessage: a new message', () => {
+	const before = [[], [], [{ count: 0, oldest: null }], [{ locale: 'en' }], [conversationRow()]];
+	const waits = (row = queuedRow()) => [
+		...before,
+		[],
+		[],
+		[{ messages: 1, images: 0 }],
+		...((row.imageUrls?.length ?? 0) > 0 ? [[]] : []),
+		[row]
+	];
+
+	test('starts at once when nothing is going on', async () => {
+		queueResults([
+			...before,
+			[],
+			[],
+			[{ messages: 0, images: 0 }],
+			[],
+			[messageRow()],
+			[runRow()],
+			[],
+			[],
+			[],
+			[]
+		]);
+		await expect(service.queueMessage(UID, CID, input())).resolves.toMatchObject({
+			message: { id: 'msg-1' },
+			run: { id: 'run-1' },
+			queued: null
+		});
+		expect(h.enqueueChatRun).toHaveBeenCalledWith('run-1', UID);
+		expect(h.continueQueue).not.toHaveBeenCalled();
+	});
+
+	test.each(['queued', 'running'])('waits while a %s run is answering', async (status) => {
+		h.getActiveRun.mockResolvedValue(runRow({ id: 'busy', status }));
+		queueResults(waits());
+		await expect(service.queueMessage(UID, CID, input())).resolves.toEqual({
+			queued: queuedView(),
+			message: null,
+			run: null,
+			seq: 7
+		});
+		expect(h.appendEvents.mock.calls[0]![2]).toEqual([
+			{ type: 'message_queued', queued: queuedView() }
+		]);
+		expect(h.finalizeRunInTx).not.toHaveBeenCalled();
+		expect(h.enqueueChatRun).not.toHaveBeenCalled();
+		expect(h.notifyConversation).toHaveBeenCalledWith(CID);
+		// The run may have ended while the message was stored.
+		expect(h.continueQueue).toHaveBeenCalledWith(CID);
+	});
+
+	test('joins the queue behind a message that already waits', async () => {
+		h.queueSize.mockResolvedValue({ messages: 1, waiting: 1, images: 0, imageBytes: 0 });
+		queueResults(waits());
+		await expect(service.queueMessage(UID, CID, input())).resolves.toMatchObject({
+			queued: { id: 'msg-1' },
+			run: null
+		});
+	});
+
+	test('does not wait behind messages held for the user', async () => {
+		h.queueSize.mockResolvedValue({ messages: 2, waiting: 0, images: 0, imageBytes: 0 });
+		queueResults([
+			...before,
+			[],
+			[],
+			[{ messages: 0, images: 0 }],
+			[],
+			[messageRow()],
+			[runRow()],
+			[],
+			[],
+			[],
+			[]
+		]);
+		await expect(service.queueMessage(UID, CID, input())).resolves.toMatchObject({
+			run: { id: 'run-1' },
+			queued: null
+		});
+	});
+
+	test('stores its photos as uploads of the user and on the row', async () => {
+		h.getActiveRun.mockResolvedValue(runRow({ id: 'busy', status: 'running' }));
+		queueResults(waits(queuedRow({ imageUrls: ['/uploads/copy-1.webp'] })));
+		await service.queueMessage(UID, CID, input({ imageFilenames: ['aa-11.webp'] }));
+		const [upload, row] = callsOf('values').map((call) => call.args[0]);
+		expect(upload).toEqual([{ filename: 'copy-1.webp', userId: UID, sizeBytes: 1000 }]);
+		expect(row).toEqual({
+			id: 'msg-1',
+			conversationId: CID,
+			userId: UID,
+			text: 'Hello there',
+			imageUrls: ['/uploads/copy-1.webp'],
+			imageBytes: 1336,
+			context: { date: '2026-11-18', timezone: 'Europe/Zurich', locale: 'en' }
+		});
+		expect(h.dropUploadFiles).not.toHaveBeenCalled();
+	});
+
+	test('answers queue_full at 10 messages and takes the tenth', async () => {
+		h.getActiveRun.mockResolvedValue(runRow({ id: 'busy', status: 'running' }));
+		h.queueSize.mockResolvedValue({ messages: 10, waiting: 10, images: 0, imageBytes: 0 });
+		queueResults([...before, [], []]);
+		await expect(service.queueMessage(UID, CID, input())).rejects.toMatchObject({
+			status: 409,
+			code: 'queue_full'
+		});
+		expect(callsOf('insert')).toHaveLength(0);
+
+		h.queueSize.mockResolvedValue({ messages: 9, waiting: 9, images: 0, imageBytes: 0 });
+		queueResults(waits());
+		await expect(service.queueMessage(UID, CID, input())).resolves.toMatchObject({
+			queued: { id: 'msg-1' }
+		});
+	});
+
+	test('counts the queue against the room of the chat', async () => {
+		h.getActiveRun.mockResolvedValue(runRow({ id: 'busy', status: 'running' }));
+		h.queueSize.mockResolvedValue({ messages: 5, waiting: 5, images: 0, imageBytes: 0 });
+		queueResults([...before, [], [], [{ messages: 35, images: 0 }]]);
+		await expect(service.queueMessage(UID, CID, input())).rejects.toMatchObject({
+			code: 'conversation_too_long'
+		});
+	});
+
+	test('counts the queue against the daily limit', async () => {
+		h.queuedByUser.mockResolvedValue(10);
+		queueResults([[], [], [{ count: 50, oldest: new Date() }]]);
+		await expect(service.queueMessage(UID, CID, input())).rejects.toMatchObject({
+			status: 429,
+			code: 'daily_limit_reached'
+		});
+		expect(h.queuedByUser).toHaveBeenCalledWith(UID);
+	});
+
+	test('a second copy that arrived meanwhile answers the waiting row and drops its photos', async () => {
+		queueResults([...before, [], [queuedRow()]]);
+		await expect(
+			service.queueMessage(UID, CID, input({ imageFilenames: ['aa-11.webp'] }))
+		).resolves.toMatchObject({ queued: { id: 'msg-1' }, seq: null });
+		expect(h.dropUploadFiles).toHaveBeenCalledWith(['copy-1.webp']);
+		expect(callsOf('insert')).toHaveLength(0);
+		expect(h.notifyConversation).not.toHaveBeenCalled();
+	});
+
+	test('refuses an id that another user queued meanwhile', async () => {
+		queueResults([...before, [], [queuedRow({ userId: 'someone-else' })]]);
+		await expect(service.queueMessage(UID, CID, input())).rejects.toMatchObject({
+			code: 'message_id_conflict'
+		});
+	});
+});
+
+describe('queueMessage: a message the server already has', () => {
+	test('replays one that started', async () => {
+		queueResults([[messageRow({ createdSeq: 4 })], [runRow({ status: 'running' })]]);
+		await expect(service.queueMessage(UID, CID, input())).resolves.toMatchObject({
+			message: { id: 'msg-1' },
+			run: { status: 'running' },
+			queued: null,
+			created: false
+		});
+		expect(h.getChatGateState).not.toHaveBeenCalled();
+	});
+
+	test('leaves one that waits by itself where it is', async () => {
+		queueResults([[], [queuedRow()], [], [queuedRow()]]);
+		await expect(service.queueMessage(UID, CID, input())).resolves.toEqual({
+			queued: queuedView(),
+			message: null,
+			run: null,
+			seq: null
+		});
+		expect(callsOf('update')).toHaveLength(0);
+		expect(h.continueQueue).toHaveBeenCalledWith(CID);
+	});
+
+	test('lets a held one go on, and answers its run once it started', async () => {
+		queueResults([
+			[],
+			[queuedRow({ holdReason: 'stopped' })],
+			[{ id: CID }],
+			[queuedRow()],
+			[messageRow()],
+			[runRow()]
+		]);
+		await expect(service.queueMessage(UID, CID, input())).resolves.toMatchObject({
+			message: { id: 'msg-1' },
+			run: { id: 'run-1' },
+			queued: null
+		});
+		expect(setCalls()).toEqual([{ holdReason: null }]);
+		expect(h.appendEvents.mock.calls[0]![2]).toEqual([
+			{ type: 'message_queued', queued: queuedView() }
+		]);
+		expect(order(h.appendEvents)).toBeLessThan(order(h.continueQueue));
+	});
+
+	test('answers 404 when a held one was removed at the same moment', async () => {
+		queueResults([[], [queuedRow({ holdReason: 'stopped' })], [{ id: CID }], [], [], []]);
+		await expect(service.queueMessage(UID, CID, input())).rejects.toMatchObject({
+			status: 404,
+			code: 'queued_message_not_found'
+		});
+		expect(h.appendEvents).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		['another user', { userId: 'someone-else' }],
+		['another conversation', { conversationId: 'other-conv' }]
+	])('refuses an id queued by %s', async (_name, overrides) => {
+		queueResults([[], [queuedRow(overrides)]]);
+		await expect(service.queueMessage(UID, CID, input())).rejects.toMatchObject({
+			status: 409,
+			code: 'message_id_conflict'
+		});
+		expect(h.continueQueue).not.toHaveBeenCalled();
+	});
+});
+
+describe('removeQueuedMessage', () => {
+	test('throws 404 for a foreign conversation before touching the queue', async () => {
+		h.getConversation.mockResolvedValue(null);
+		await expect(service.removeQueuedMessage(UID, CID, 'msg-1')).rejects.toMatchObject({
+			code: 'conversation_not_found'
+		});
+		expect(callsOf('delete')).toHaveLength(0);
+	});
+
+	test('deletes the row under the lock, announces it and drops its photos', async () => {
+		queueResults([[{ id: CID }], [queuedRow({ imageUrls: ['/uploads/a.webp'] })]]);
+		await service.removeQueuedMessage(UID, CID, 'msg-1');
+		expect(callsOf('for').map((call) => call.args[0])).toEqual(['update']);
+		expect(callsOf('delete')[0]!.args[0]).toBe(chatQueuedMessages);
+		expect(h.appendEvents.mock.calls[0]![2]).toEqual([
+			{ type: 'queue_removed', messageId: 'msg-1' }
+		]);
+		expect(h.notifyConversation).toHaveBeenCalledWith(CID);
+		expect(h.unlinkUploads).toHaveBeenCalledWith(['/uploads/a.webp'], UID);
+	});
+
+	test.each([
+		['message_started', 409, [{ id: 'msg-1' }]],
+		['queued_message_not_found', 404, []]
+	])('answers %s when no row was there', async (code, status, message) => {
+		queueResults([[{ id: CID }], [], message]);
+		await expect(service.removeQueuedMessage(UID, CID, 'msg-1')).rejects.toMatchObject({
+			status,
+			code
+		});
+		expect(h.appendEvents).not.toHaveBeenCalled();
+		expect(h.unlinkUploads).not.toHaveBeenCalled();
 	});
 });

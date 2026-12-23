@@ -48,6 +48,10 @@ export const openfoodfactsResponseSchema = z
 
 export const openfoodfactsSearchResponseSchema = z
 	.object({
-		results: z.array(productSchema)
+		results: z.array(productSchema),
+		unavailable: z.boolean().optional().meta({
+			description:
+				'True when Open Food Facts could not be asked (it refused, timed out, or this server reached its limit of searches a minute), so empty `results` do not mean that nothing matches. Say so; never an error. Absent on servers before 2.6.0.'
+		})
 	})
 	.meta({ id: 'OpenFoodFactsSearchResponse' });

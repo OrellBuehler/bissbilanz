@@ -43,6 +43,7 @@ import com.bissbilanz.android.ui.components.SettingNavRow
 import com.bissbilanz.android.ui.components.SettingsSection
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
 import com.bissbilanz.android.ui.components.rememberExactAlarmsAllowed
+import com.bissbilanz.android.ui.components.scheduleDisplayName
 import com.bissbilanz.android.ui.components.weekdayLabels
 import com.bissbilanz.android.ui.openNotificationSettings
 import com.bissbilanz.android.ui.theme.Dimens
@@ -202,6 +203,7 @@ fun RemindersScreen(navController: NavController) {
                         supplementReminders.forEachIndexed { index, supplement ->
                             SettingNavRow(
                                 label = supplement.name,
+                                supportingText = scheduleDisplayName(supplement),
                                 value = supplement.reminderTimes.orEmpty().joinToString(", "),
                                 onClick = {
                                     navController.openDestination("supplements", barRoutes)

@@ -83,6 +83,27 @@ test('a Swiss food prefills the new-food form and is saved only with it', async 
 	expect(saves).toEqual([]);
 });
 
+test('the Foods search asks Open Food Facts once typing rests and says when it gives no answer', async ({
+	page
+}) => {
+	const asked: (string | null)[] = [];
+	await page.route(
+		(url) => url.pathname === '/api/openfoodfacts/search',
+		(route) => {
+			asked.push(new URL(route.request().url()).searchParams.get('q'));
+			return route.fulfill({ json: { results: [], unavailable: true } });
+		}
+	);
+	await gotoReady(page, '/foods');
+	const search = page.getByPlaceholder('Search foods');
+	await search.pressSequentially('zzzzz', { delay: 400 });
+	await expect(page.getByText("Open Food Facts can't be reached right now.")).toBeVisible();
+	expect(asked).toEqual(['zzzzz']);
+
+	await search.fill('');
+	await expect(page.getByText("Open Food Facts can't be reached right now.")).toHaveCount(0);
+});
+
 test('a food row opens the food and its "+" opens Log food for it', async ({ page }) => {
 	await gotoReady(page, '/foods');
 	await page.getByRole('button', { name: 'Log Apple' }).click();
