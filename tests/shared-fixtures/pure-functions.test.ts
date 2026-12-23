@@ -28,7 +28,9 @@ import {
 	supplementScheduleRule
 } from '$lib/utils/supplement-schedule';
 import { boundAppleNonce } from '$lib/server/apple-nonce';
+import { acceptQueued, applyEvent, isFollowed, seedThread } from '$lib/chat/folder';
 import { chatTurn, type ChatTurnItem } from '$lib/chat/turn';
+import type { ChatConversationDetail, ChatEvent, ChatMessageQueued } from '$lib/chat/types';
 import { referenceIntake } from '$lib/analytics/niacin-equivalents';
 import { assessAdequacy } from '$lib/analytics/nutrient-reference';
 import {
@@ -68,6 +70,25 @@ const labelKeys = [
 	'salt',
 	'sodium'
 ] as const;
+
+type ChatQueueInput = {
+	detail: ChatConversationDetail;
+	steps: ({ event: ChatEvent } | { response: ChatMessageQueued })[];
+};
+
+const chatQueue = (input: ChatQueueInput) => {
+	const thread = input.steps.reduce(
+		(current, step) =>
+			'event' in step ? applyEvent(current, step.event) : acceptQueued(current, step.response),
+		seedThread(input.detail)
+	);
+	return {
+		messages: thread.messages.map((message) => message.id),
+		queued: thread.queued.map(({ id, holdReason }) => ({ id, holdReason })),
+		activeRun: thread.activeRun?.id ?? null,
+		follows: isFollowed(thread)
+	};
+};
 
 const chatTurnItem = (item: ChatTurnItem) =>
 	item.kind === 'steps'
@@ -169,6 +190,8 @@ function run(c: FixtureCase): unknown {
 			return referenceIntake(i.nutrientKey, i.amount, i.protein);
 		case 'appleBoundNonce':
 			return boundAppleNonce(i.rawNonce, i.serverOrigin);
+		case 'chatQueue':
+			return chatQueue(i as ChatQueueInput);
 		case 'chatTurn':
 			return {
 				items: chatTurn(
@@ -227,6 +250,7 @@ for (const file of [
 	'nutrient-references.json',
 	'apple-nonce.json',
 	'chat-steps.json',
+	'chat-queue.json',
 	'supplement-schedule.json'
 ]) {
 	suite(file, loadFixture(file));
