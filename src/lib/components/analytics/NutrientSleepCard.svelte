@@ -76,7 +76,8 @@
 			) as Record<string, number | null>
 		}));
 
-		return computeNutrientOutcomeCorrelations(dailyNutrients, sleepOutcomes, 0).slice(0, 8);
+		// A night carries the date of the morning it ends: day D pairs with D + 1.
+		return computeNutrientOutcomeCorrelations(dailyNutrients, sleepOutcomes, 1).slice(0, 8);
 	});
 
 	const sampleSize = $derived.by(() => sleepFoodData.filter((d) => d.sleepQuality !== null).length);

@@ -3,6 +3,7 @@ import { pearsonCorrelation, getConfidenceLevel } from '../correlation';
 import { computeCaloricLag } from '../caloric-lag';
 import { computeNutrientOutcomeCorrelations } from '../nutrient-correlation';
 import { detectFoodSleepPatterns } from '../food-sleep';
+import { shiftDate } from '../date-utils';
 
 function makeDates(n: number, startDate: string = '2024-01-01'): string[] {
 	return Array.from({ length: n }, (_, i) => {
@@ -142,14 +143,19 @@ describe('analytics integration', () => {
 		const chamomile = sleepData
 			.filter((_, i) => i % 4 === 0)
 			.map((s) => ({
-				date: s.date,
+				date: shiftDate(s.date, -1),
 				foodId: 'chamomile',
 				foodName: 'Chamomile Tea',
 				nutrients: {}
 			}));
 		const coffee = sleepData
 			.filter((_, i) => i % 4 === 2)
-			.map((s) => ({ date: s.date, foodId: 'coffee', foodName: 'Coffee', nutrients: {} }));
+			.map((s) => ({
+				date: shiftDate(s.date, -1),
+				foodId: 'coffee',
+				foodName: 'Coffee',
+				nutrients: {}
+			}));
 
 		it('detects positive and negative food impacts from realistic data', () => {
 			const { foodImpacts, overallAvgQuality, comparisons } = detectFoodSleepPatterns(

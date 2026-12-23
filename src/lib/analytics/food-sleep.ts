@@ -1,3 +1,4 @@
+import { shiftDate } from './date-utils';
 import { welchTTest, benjaminiHochberg, mean } from './stats';
 
 export type FoodSleepImpact = {
@@ -26,7 +27,10 @@ const MIN_EFFECT = 0.5;
 const FDR_LEVEL = 0.1;
 
 /**
- * Screens every evening food for a difference in next-night sleep quality.
+ * Screens every evening food for a difference in next-night sleep quality. A
+ * night carries the date of the morning it ends, so the evening of day D pairs
+ * with the night dated D + 1. Nights whose evening lies before the first evening
+ * food are left out: what was eaten then is unknown, not "without".
  * With fifty foods over thirty nights, ranking raw deltas guarantees the user
  * sees the largest of many chance differences, so each food's Welch t-test is
  * adjusted for the number of foods screened and only foods clearing both the
@@ -53,15 +57,20 @@ export function detectFoodSleepPatterns(
 
 	const overallAvgQuality = mean(sleepData.map((e) => e.quality));
 
+	const firstEvening = eveningFoods.reduce(
+		(first, f) => (f.date < first ? f.date : first),
+		eveningFoods[0]?.date ?? ''
+	);
 	const foodsByIdName = new Map<string, { name: string; dates: Set<string> }>();
 
 	for (const food of eveningFoods) {
-		if (!sleepMap.has(food.date)) continue;
+		const night = shiftDate(food.date, 1);
+		if (!sleepMap.has(night)) continue;
 
 		if (!foodsByIdName.has(food.foodId)) {
 			foodsByIdName.set(food.foodId, { name: food.foodName, dates: new Set() });
 		}
-		foodsByIdName.get(food.foodId)!.dates.add(food.date);
+		foodsByIdName.get(food.foodId)!.dates.add(night);
 	}
 
 	const candidates: Omit<FoodSleepImpact, 'qValue'>[] = [];
@@ -72,8 +81,9 @@ export function detectFoodSleepPatterns(
 		const withQuality: number[] = [];
 		const withoutQuality: number[] = [];
 
-		for (const [date, quality] of sleepMap) {
-			if (dates.has(date)) {
+		for (const [night, quality] of sleepMap) {
+			if (night <= firstEvening) continue;
+			if (dates.has(night)) {
 				withQuality.push(quality);
 			} else {
 				withoutQuality.push(quality);
