@@ -225,6 +225,10 @@ To also scan the Docker image:
 
 `mobile/` is a Kotlin Multiplatform project (Android, Wear OS, iOS, Apple Watch). Rules live next to the code: `mobile/CLAUDE.md` for shared/Android/Wear, `mobile/iosApp/CLAUDE.md` for iOS (no local Swift compile on Linux, CI is the compile gate; Swift 6 concurrency rules; release signing).
 
+### App Store screenshots
+
+The App Store screenshots (iPhone and Apple Watch, English and German) come from the `Store Screenshots (iOS)` workflow, which runs only when started by hand (about 35 minutes on a macOS runner). When new store assets are needed, because a screen the store shows looks different or the set changes, dispatch it with `gh workflow run "Store Screenshots (iOS)"` (`--ref <branch>` for a branch, `-f review=true` for the design-review screens too) and go on with `store/promo/README.md`. Do not start it for other changes; no pull request runs the capture any more, so a break in its scripts or demo data shows up in the next run.
+
 ## Git Workflow
 
 - **IMPORTANT:** Always commit changes when work is complete
