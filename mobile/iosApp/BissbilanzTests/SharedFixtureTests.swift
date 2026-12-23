@@ -792,6 +792,39 @@ struct SharedFixtureTests {
         #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
     }
 
+    @Test("Waiting chat messages match the shared fixtures")
+    func chatQueue() throws {
+        let failures = try SharedFixtures.check("chat-queue") { fixtureCase in
+            let input = fixtureCase.input
+            guard fixtureCase.fn == "chatQueue" else {
+                throw SharedFixtureError.malformed("unknown fn \(fixtureCase.fn)")
+            }
+            var transcript = try ChatTranscript(detail: SharedFixtures.decode(
+                ChatConversationDetailResponse.self, from: input["detail"] ?? [String: Any]()
+            ))
+            for step in input["steps"] as? [[String: Any]] ?? [] {
+                if let event = step["event"] {
+                    _ = try transcript.apply(SharedFixtures.decode(ChatEvent.self, from: event))
+                } else {
+                    try transcript.accept(SharedFixtures.decode(
+                        ChatMessageQueuedResponse.self, from: step["response"] ?? [String: Any]()
+                    ))
+                }
+            }
+            let queued = transcript.queued.map { message -> [String: Any] in
+                ["id": message.id, "holdReason": (message.holdReason as Any?) ?? NSNull()]
+            }
+            let result: [String: Any] = [
+                "messages": transcript.messages.map(\.id),
+                "queued": queued,
+                "activeRun": (transcript.activeRun?.id as Any?) ?? NSNull(),
+                "follows": transcript.isFollowed
+            ]
+            return result
+        }
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
     private static func chatStepsItem(_ item: ChatMessageItem) -> [String: Any] {
         switch item {
         case .text:

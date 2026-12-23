@@ -21,6 +21,9 @@ enum ChatNotice: Equatable, Sendable {
     case dailyLimit(retryAfter: TimeInterval?)
     case rateLimited
     case runActive
+    case queueFull
+    case heldStopped
+    case notSent
     case invalidImage
     case uploadQuotaExceeded
     case conversationMissing
@@ -90,6 +93,18 @@ enum ChatNotice: Equatable, Sendable {
         }
     }
 
+    /// Why a waiting message waits for the user; nil while it goes on by itself.
+    static func forHold(reason: String?) -> ChatNotice? {
+        switch reason {
+        case nil: nil
+        case "stopped"?: .heldStopped
+        case "chat_unavailable"?: .unavailable
+        case "budget_exhausted"?: .budgetExhausted
+        case "conversation_too_long"?: .conversationTooLong
+        default: .notSent
+        }
+    }
+
     /// Why the composer is off, from a capability that says unavailable.
     static func forCapability(_ capability: ChatCapability) -> ChatNotice? {
         guard !capability.available else { return nil }
@@ -145,6 +160,7 @@ enum ChatNotice: Equatable, Sendable {
         case "conversation_too_long": .conversationTooLong
         case "daily_limit_reached": .dailyLimit(retryAfter: retryAfter)
         case "run_active": .runActive
+        case "queue_full": .queueFull
         case "invalid_image": .invalidImage
         case "upload_quota_exceeded": .uploadQuotaExceeded
         case "conversation_not_found", "run_not_found": .conversationMissing
