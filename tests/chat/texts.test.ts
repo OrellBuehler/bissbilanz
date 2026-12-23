@@ -48,6 +48,9 @@ const KINDS: ChatNoticeKind[] = [
 	'rate_limited',
 	'offline',
 	'signed_out',
+	'queue_full',
+	'held_stopped',
+	'held',
 	'server'
 ];
 

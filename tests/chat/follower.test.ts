@@ -327,6 +327,21 @@ describe('ChatEventFollower polling', () => {
 		expect(waits.at(-1)).toBe(30_000);
 	});
 
+	it('polls fast without a run while a queued message waits for its turn', async () => {
+		const { follower, waits, abort } = pollingFollower(async () => page());
+		await take(
+			follower.follow(
+				'c',
+				() => 0,
+				abort.signal,
+				() => true
+			),
+			4,
+			abort
+		);
+		expect(waits.at(-1)).toBe(1500);
+	});
+
 	it('polls again soon when events newer than the page exist, at most three times', async () => {
 		const { follower, waits, abort } = pollingFollower(async () =>
 			page({ nextAfter: 1, lastSeq: 9, events: [event(1)] })
