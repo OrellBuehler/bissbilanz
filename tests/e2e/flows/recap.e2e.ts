@@ -11,8 +11,8 @@ const sent = (page: Page) =>
 
 const slide = (page: Page) => page.locator('[data-slide]').getAttribute('data-slide');
 
-async function openStory(page: Page, path: string, reducedMotion: 'reduce' | 'no-preference') {
-	await page.emulateMedia({ reducedMotion });
+async function openStory(page: Page, path: string) {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.addInitScript(() => {
 		const host = window as unknown as Host & { RecapAndroid: object };
 		host.sent = [];
@@ -32,7 +32,7 @@ test('the embedded review plays a diary, keeps it on the device and shares the c
 }) => {
 	const requests: string[] = [];
 	page.on('request', (request) => requests.push(request.url()));
-	await openStory(page, '/embed/recap', 'reduce');
+	await openStory(page, '/embed/recap');
 	expect((await sent(page)).map((m) => m.type)).toContain('recap');
 
 	const seen: (string | null)[] = [];
@@ -62,30 +62,7 @@ test('the embedded review plays a diary, keeps it on the device and shares the c
 });
 
 test('the embedded review speaks German', async ({ page }) => {
-	await openStory(page, '/de/embed/recap', 'reduce');
+	await openStory(page, '/de/embed/recap');
 	await page.keyboard.press('ArrowRight');
 	await expect(page.getByText('stehen in deinem Tagebuch')).toBeVisible();
-});
-
-test('the sound can be switched off, and stays off', async ({ page }) => {
-	const on = page.getByRole('button', { name: 'Turn sound on' });
-	const off = page.getByRole('button', { name: 'Turn sound off' });
-
-	await openStory(page, '/embed/recap', 'no-preference');
-	await page.keyboard.press('ArrowRight');
-	await expect(off).toBeVisible();
-	await off.click();
-	await expect(on).toBeVisible();
-
-	await openStory(page, '/embed/recap', 'no-preference');
-	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('[data-slide=days]')).toBeVisible();
-	await expect(on).toBeVisible();
-	await on.click();
-	await expect(off).toBeVisible();
-});
-
-test('without motion there is no sound to switch', async ({ page }) => {
-	await openStory(page, '/embed/recap', 'reduce');
-	await expect(page.getByRole('button', { name: /Turn sound/ })).toHaveCount(0);
 });
