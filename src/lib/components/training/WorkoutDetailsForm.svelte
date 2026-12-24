@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
 	import DeleteButton from '$lib/components/ui/delete-button.svelte';
@@ -31,12 +32,16 @@
 	let notes = $state('');
 	let saving = $state(false);
 
-	$effect(() => {
-		if (!open) return;
+	const fill = () => {
 		name = session.doc.name ?? '';
 		notes = session.doc.notes ?? '';
 		start = toDateTimeInput(Date.parse(session.startedAt));
 		end = toDateTimeInput(Date.parse(session.endedAt ?? suggestedEndOf(session)));
+	};
+
+	// Only when it opens: a refresh of the row must not take back what is being typed.
+	$effect(() => {
+		if (open) untrack(fill);
 	});
 
 	const startMs = $derived(fromDateTimeInput(start));
@@ -58,7 +63,8 @@
 				: new Date(Math.max(endMs, Date.parse(startedAt))).toISOString();
 			const row: TrainingSession = {
 				...session,
-				date: localDateOf(startMs, deviceTimeZone()),
+				date:
+					startedAt === session.startedAt ? session.date : localDateOf(startMs, deviceTimeZone()),
 				startedAt,
 				endedAt,
 				doc: {

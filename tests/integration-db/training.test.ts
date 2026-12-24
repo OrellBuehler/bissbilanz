@@ -370,6 +370,8 @@ describe('training in the account', () => {
 		expect(lines).toHaveLength(5);
 		expect(lines[2]).toContain('Barbell back squat,2,work,done,80,8,,,,1.5');
 		expect(lines[2]).toContain('2,Left knee,Low bar');
+		expect(lines[0]).toContain('net_kcal,workout_notes,exercise');
+		expect(csv).toContain(',140,"Gut geschlafen\nZeile 2",Barbell back squat,2,');
 
 		const parsed = await parseImportFile(new File([archive], 'export.zip'), 'UTC');
 		expect(parsed.issues).toEqual([]);

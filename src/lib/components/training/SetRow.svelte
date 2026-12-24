@@ -68,6 +68,18 @@
 				: `${m.training_reps_left()}: ${effortLabel(set.effort, scale)}`
 	);
 
+	/** The field that was just emptied: it stays empty to be typed anew, the set keeps its value. */
+	let emptied = $state<keyof SetActual | null>(null);
+	$effect(() => {
+		if (!open) emptied = null;
+	});
+	const shown = (field: keyof SetActual, stored: number | null | undefined) =>
+		emptied === field ? null : (stored ?? null);
+	const enter = (field: keyof SetActual, typed: number | null, factor = 1) => {
+		emptied = typed === null ? field : null;
+		if (typed !== null) onEdit({ [field]: Math.round(typedNumber(typed) * factor) });
+	};
+
 	const minutes = $derived(
 		set.actual?.seconds == null ? null : Math.round((set.actual.seconds / 60) * 10) / 10
 	);
@@ -95,6 +107,7 @@
 					label={extraWeight ? m.training_extra_weight() : m.training_weight()}
 					unit="kg"
 					hint={extraWeight ? m.training_extra_weight_hint() : undefined}
+					inputmode={extraWeight ? 'text' : 'decimal'}
 					bind:value={
 						() => set.actual?.kg ?? null,
 						(kg) => onEdit({ kg: typedNumber(kg, { signed: extraWeight }) })
@@ -105,10 +118,7 @@
 				<FieldRow
 					id="{id}-reps"
 					label={perSide ? m.training_reps_per_side() : m.training_reps_label()}
-					bind:value={
-						() => set.actual?.reps ?? null,
-						(reps) => reps !== null && onEdit({ reps: Math.round(typedNumber(reps)) })
-					}
+					bind:value={() => shown('reps', set.actual?.reps), (reps) => enter('reps', reps)}
 				/>
 			{:else if mode === 'seconds'}
 				<FieldRow
@@ -116,8 +126,7 @@
 					label={perSide ? m.training_left() : m.training_time()}
 					unit={m.training_seconds_unit()}
 					bind:value={
-						() => set.actual?.seconds ?? null,
-						(seconds) => seconds !== null && onEdit({ seconds: Math.round(typedNumber(seconds)) })
+						() => shown('seconds', set.actual?.seconds), (seconds) => enter('seconds', seconds)
 					}
 				/>
 				{#if perSide && set.status === 'done'}
@@ -126,8 +135,8 @@
 						label={m.training_right()}
 						unit={m.training_seconds_unit()}
 						bind:value={
-							() => set.actual?.secondsRight ?? null,
-							(right) => right !== null && onEdit({ secondsRight: Math.round(typedNumber(right)) })
+							() => shown('secondsRight', set.actual?.secondsRight),
+							(right) => enter('secondsRight', right)
 						}
 					/>
 				{/if}
@@ -136,10 +145,7 @@
 					id="{id}-minutes"
 					label={m.training_time()}
 					unit={m.training_minutes_unit()}
-					bind:value={
-						() => minutes,
-						(min) => min !== null && onEdit({ seconds: Math.round(typedNumber(min) * 60) })
-					}
+					bind:value={() => shown('seconds', minutes), (min) => enter('seconds', min, 60)}
 				/>
 				<FieldRow
 					id="{id}-km"

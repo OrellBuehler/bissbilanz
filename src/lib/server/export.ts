@@ -458,6 +458,7 @@ function buildTrainingSetsCsv(data: ExportData): string {
 		'distance_m',
 		'workout_effort',
 		'net_kcal',
+		'workout_notes',
 		'exercise',
 		'set',
 		'kind',
@@ -484,7 +485,8 @@ function buildTrainingSetsCsv(data: ExportData): string {
 			doc.activity,
 			doc.distanceM,
 			doc.workoutEffort,
-			session.netKcal
+			session.netKcal,
+			doc.notes
 		];
 		const sets = doc.items.flatMap((item) =>
 			item.sets.map((set, index) => [
@@ -507,13 +509,7 @@ function buildTrainingSetsCsv(data: ExportData): string {
 		);
 		return sets.length > 0
 			? sets
-			: [
-					[
-						...workout,
-						...Array<CsvValue>(headers.length - workout.length - 1).fill(null),
-						doc.notes
-					]
-				];
+			: [[...workout, ...Array<CsvValue>(headers.length - workout.length).fill(null)]];
 	});
 	return toCsv(headers, rows);
 }

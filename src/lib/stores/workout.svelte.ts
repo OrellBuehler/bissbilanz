@@ -118,7 +118,7 @@ export function settleWorkout(now = Date.now()): boolean {
 /** Sends a copy of the running workout, e.g. when its screen is left. */
 export async function uploadWorkout({ force = false } = {}): Promise<void> {
 	const running = current();
-	if (!running || running.state.doc.items.length === 0) return;
+	if (!running || (running.state.doc.items.length === 0 && !running.uploadedAt)) return;
 	if (!force && running.uploadedAt && Date.now() - running.uploadedAt < UPLOAD_EVERY_MS) return;
 	store({ ...running, uploadedAt: Date.now() });
 	await trainingService.saveSession(sessionRow(running.state, null));

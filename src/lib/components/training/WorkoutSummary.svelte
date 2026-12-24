@@ -4,7 +4,9 @@
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
 	import FormField from '$lib/components/ledger/FormField.svelte';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import EffortPicker from './EffortPicker.svelte';
+	import SetRow from './SetRow.svelte';
 	import { clockText, setCount, setsText } from '$lib/training/format';
 	import type { Library } from '$lib/training/library.svelte';
 	import type { EffortPrompt, EffortScale } from '$lib/training/preferences';
@@ -14,6 +16,7 @@
 		type WorkoutEvent,
 		type WorkoutState
 	} from '$lib/training/workout-session';
+	import type { TrainingItem, TrainingSet } from '$lib/training/types';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
@@ -22,13 +25,15 @@
 		now: number;
 		prompt: EffortPrompt;
 		scale: EffortScale;
+		setLabel: (item: TrainingItem, set: TrainingSet) => string;
 		onEvent: (event: WorkoutEvent) => void;
 		onNotes: (notes: string | null) => void;
 		onAdd: () => void;
 		onPick: (itemId: string) => void;
 	};
 
-	let { workout, library, now, prompt, scale, onEvent, onNotes, onAdd, onPick }: Props = $props();
+	let { workout, library, now, prompt, scale, setLabel, onEvent, onNotes, onAdd, onPick }: Props =
+		$props();
 
 	const id = $props.id();
 	const sets = $derived(workout.doc.items.flatMap((item) => item.sets));
@@ -42,6 +47,10 @@
 		const missing = unansweredEffort(workout, prompt).filter((setId) => !asked.includes(setId));
 		if (missing.length > 0) asked = [...asked, ...missing];
 	});
+	/** An exercise without open sets unfolds here, so its last set can be corrected too. */
+	let unfolded = $state<string | null>(null);
+	let openRow = $state<string | null>(null);
+
 	const questions = $derived(
 		asked.flatMap((setId) => {
 			const found = findSet(workout, setId);
@@ -103,9 +112,50 @@
 					: m.training_status_open()}
 				wrap
 				density="comfortable"
-				onclick={item.sets.some((s) => s.status === 'open') ? () => onPick(item.id) : undefined}
+				onclick={() => {
+					if (item.sets.some((s) => s.status === 'open')) onPick(item.id);
+					else unfolded = unfolded === item.id ? null : item.id;
+				}}
 				value="{closed.length} / {item.sets.length}"
 			/>
+			{#if unfolded === item.id}
+				<div class="pb-3 pl-4">
+					{#each item.sets as set (set.id)}
+						<SetRow
+							{set}
+							label={setLabel(item, set)}
+							mode={item.mode}
+							perSide={item.perSide}
+							extraWeight={info ? !info.needsWeight : false}
+							{scale}
+							open={openRow === set.id}
+							onToggle={() => (openRow = openRow === set.id ? null : set.id)}
+							onEdit={(patch) => onEvent({ type: 'edit', setId: set.id, patch })}
+							onEffort={(value) => onEvent({ type: 'effort', setId: set.id, value })}
+						>
+							{#snippet actions()}
+								<Button
+									variant="outline"
+									size="sm"
+									onclick={() => onEvent({ type: 'undo', setId: set.id })}
+									>{m.training_not_done()}</Button
+								>
+							{/snippet}
+						</SetRow>
+					{/each}
+					<Button
+						variant="link"
+						class="h-11!"
+						onclick={() =>
+							onEvent({
+								type: 'addSet',
+								itemId: item.id,
+								setId: crypto.randomUUID(),
+								kind: 'work'
+							})}>{m.training_add_set()}</Button
+					>
+				</div>
+			{/if}
 		{/each}
 		<LedgerRow
 			label={m.training_add_exercise()}

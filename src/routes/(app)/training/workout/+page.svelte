@@ -43,7 +43,7 @@
 	import { effortLabel } from '$lib/training/effort';
 	import { clockText, setCount, setsText } from '$lib/training/format';
 	import { useLibrary } from '$lib/training/library.svelte';
-	import { closeSound, playEndSound, unlockSound } from '$lib/training/rest-sound';
+	import { closeSound, endedWatched, playEndSound, unlockSound } from '$lib/training/rest-sound';
 	import { newItem, ownInfo, type ExerciseInfo, type LastTime } from '$lib/training/session';
 	import type { SetField, WorkoutEvent } from '$lib/training/workout-session';
 	import { findSet, nextSetId, phaseOf } from '$lib/training/workout-session';
@@ -62,6 +62,7 @@
 	let listOpen = $state(false);
 	let pickerOpen = $state(false);
 	let detailsOpen = $state(false);
+	let detailsFor = $state<string | null>(null);
 	let discardOpen = $state(false);
 	let ownFormOpen = $state(false);
 	let ownName = $state('');
@@ -69,9 +70,11 @@
 	let openRow = $state<string | null>(null);
 	let effortOpen = $state(false);
 	let extraWeightFor = $state<string | null>(null);
-	let weightMissing = $state(false);
+	let weightMissingFor = $state<string | null>(null);
 	let weightInput = $state<HTMLInputElement | null>(null);
 	let finishing = $state(false);
+	/** Finished or discarded: the page is about to go, without "not on this device". */
+	let leaving = $state(false);
 	let last = $state<{ exerciseId: string; time: LastTime | null } | null>(null);
 
 	const workout = $derived(getWorkout());
@@ -86,6 +89,11 @@
 	const set = $derived(current?.set ?? null);
 	const info = $derived(item ? (library.get(item.exerciseId)?.info ?? null) : null);
 	const extraWeight = $derived(info ? !info.needsWeight : false);
+	const weightMissing = $derived(
+		set !== null && weightMissingFor === set.id && set.actual?.kg == null
+	);
+	/** Stays the exercise it was opened for, though a hold may end and the next one begin. */
+	const details = $derived(workout?.doc.items.find((it) => it.id === detailsFor) ?? null);
 	const showWeight = $derived(
 		item?.mode === 'reps' &&
 			(!extraWeight ||
@@ -150,11 +158,10 @@
 	const beat = () => {
 		const before = now;
 		now = Date.now();
-		const restEnd = workout?.rest ? Date.parse(workout.rest.endsAt) : null;
-		const completed = settleWorkout(now);
+		const ends = [workout?.rest?.endsAt, workout?.hold?.endsAt];
+		settleWorkout(now);
 		// Only an end that was watched makes a sound, not one that passed while the page slept.
-		const passed = restEnd !== null && restEnd > before && restEnd <= now;
-		if ((passed && now - restEnd < 3000) || completed) playEndSound();
+		if (ends.some((end) => end && endedWatched(Date.parse(end), before, now))) playEndSound();
 	};
 
 	onMount(() => {
@@ -186,7 +193,7 @@
 	const done = async () => {
 		if (!set || !item) return;
 		if (info?.needsWeight && set.actual?.kg == null) {
-			weightMissing = true;
+			weightMissingFor = set.id;
 			await tick();
 			weightInput?.focus();
 			return;
@@ -199,7 +206,6 @@
 				effortPrompt: training.effortPrompt
 			})
 		) {
-			weightMissing = false;
 			effortOpen = false;
 			openRow = null;
 			navigator.vibrate?.(15);
@@ -208,14 +214,22 @@
 	const startHold = () => {
 		if (set) send({ type: 'startHold', setId: set.id });
 	};
+	const openDetails = () => {
+		detailsFor = item?.id ?? null;
+		detailsOpen = true;
+	};
+	/** Its field stays while it is changed, also when it is empty or 0 on the way. */
+	const keepExtraWeight = () => {
+		if (extraWeight && item) extraWeightFor = item.id;
+	};
 	const adjust = (field: SetField, delta: number) => {
 		if (!set) return;
-		if (field === 'kg') weightMissing = false;
+		if (field === 'kg') keepExtraWeight();
 		send({ type: 'adjust', setId: set.id, field, delta, signed: field === 'kg' && extraWeight });
 	};
 	const type = (field: SetField, value: number | null) => {
 		if (!set) return;
-		if (field === 'kg') weightMissing = false;
+		if (field === 'kg') keepExtraWeight();
 		send({ type: 'edit', setId: set.id, patch: { [field]: value } });
 	};
 
@@ -239,11 +253,13 @@
 	const finish = async () => {
 		if (finishing) return;
 		finishing = true;
+		leaving = true;
 		try {
 			const row = await finishWorkout();
 			toast.success(m.training_saved());
 			await goto(row ? `/training/${row.id}` : '/training', { replace: true });
 		} catch (err) {
+			leaving = false;
 			Sentry.captureException(err);
 			toast.error(m.error_generic());
 		} finally {
@@ -252,8 +268,15 @@
 	};
 	const discard = async () => {
 		discardOpen = false;
-		await discardWorkout();
-		await goto('/training', { replace: true });
+		leaving = true;
+		try {
+			await discardWorkout();
+			await goto('/training', { replace: true });
+		} catch (err) {
+			leaving = false;
+			Sentry.captureException(err);
+			toast.error(m.error_generic());
+		}
 	};
 	const anyDone = $derived(
 		workout?.doc.items.some((it) => it.sets.some((s) => s.status === 'done')) ?? false
@@ -269,7 +292,9 @@
 	<title>{m.training_workout()} — {m.app_title()}</title>
 </svelte:head>
 
-{#if !workout}
+{#if !workout && leaving}
+	<div></div>
+{:else if !workout}
 	<div class="flex flex-col gap-4">
 		<ScreenHeader title={m.training_workout()} backHref="/training" />
 		<EmptyState title={m.training_not_found()}>
@@ -343,7 +368,7 @@
 				<button
 					type="button"
 					class="type-title-large -mx-1 rounded-md px-1 text-left break-words text-ink hover:bg-raised"
-					onclick={() => (detailsOpen = true)}>{item ? nameOf(item) : ''}</button
+					onclick={openDetails}>{item ? nameOf(item) : ''}</button
 				>
 			</h1>
 		{/snippet}
@@ -359,6 +384,7 @@
 				{now}
 				prompt={training.effortPrompt}
 				scale={training.effortScale}
+				{setLabel}
 				onEvent={send}
 				onNotes={updateWorkoutNote}
 				onAdd={() => openPicker()}
@@ -477,7 +503,7 @@
 						value={lastText}
 						valueFont="text"
 						valueTone="secondary"
-						onclick={() => (detailsOpen = true)}
+						onclick={openDetails}
 					/>
 				{/if}
 				{#if item.mode === 'reps' && extraWeight && !showWeight}
@@ -641,22 +667,22 @@
 		onSwap={openPicker}
 	/>
 
-	{#if item}
-		<ResponsiveModal bind:open={detailsOpen} title={nameOf(item)} width="narrow">
+	{#if details}
+		<ResponsiveModal bind:open={detailsOpen} title={nameOf(details)} width="narrow">
 			<div class="flex flex-col gap-6">
 				<div class="flex flex-col gap-4">
-					{#if item.mode !== 'cardio'}
+					{#if details.mode !== 'cardio'}
 						<ChoiceRow
 							label={m.training_rest_between()}
-							value={String(item.restSec)}
+							value={String(details.restSec)}
 							mono
-							valueLabel={item.restSec === 0 ? m.training_no_rest() : clockText(item.restSec)}
+							valueLabel={details.restSec === 0 ? m.training_no_rest() : clockText(details.restSec)}
 							options={REST_CHOICES.map((seconds) => ({
 								value: String(seconds),
 								label: seconds === 0 ? m.training_no_rest() : clockText(seconds)
 							}))}
 							onChange={(value) =>
-								send({ type: 'configureItem', itemId: item.id, restSec: Number(value) })}
+								send({ type: 'configureItem', itemId: details.id, restSec: Number(value) })}
 						/>
 					{/if}
 					<FormField id="training-item-note" label={m.training_note()}>
@@ -664,17 +690,17 @@
 							id="training-item-note"
 							maxlength={1000}
 							placeholder={m.training_note_placeholder()}
-							value={item.note ?? ''}
+							value={details.note ?? ''}
 							onchange={(e) =>
 								send({
 									type: 'configureItem',
-									itemId: item.id,
+									itemId: details.id,
 									note: e.currentTarget.value.trim() || null
 								})}
 						/>
 					</FormField>
 				</div>
-				<ExerciseDetails exerciseId={item.exerciseId} {library} />
+				<ExerciseDetails exerciseId={details.exerciseId} {library} />
 			</div>
 		</ResponsiveModal>
 	{/if}

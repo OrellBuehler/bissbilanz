@@ -11,6 +11,7 @@ import {
 	remapQueuedIds,
 	rewriteIds,
 	backoffDelay,
+	forgetRefreshOf,
 	isStillQueued,
 	isTransientStatus,
 	releaseStrandedDependents,
@@ -123,6 +124,7 @@ export async function syncQueue(): Promise<number> {
 					// Last-write-wins: this offline edit lost to a newer change. Drop it,
 					// surface the loss, and let the table refresh adopt server state.
 					await removeFromQueue(req.id!);
+					await forgetRefreshOf(req);
 					trackAffected(req, day);
 					addSyncConflict(m.sync_conflict_superseded());
 					synced++;

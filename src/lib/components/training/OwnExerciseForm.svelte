@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
@@ -43,8 +44,7 @@
 	let nameMissing = $state(false);
 	let saving = $state(false);
 
-	$effect(() => {
-		if (!open) return;
+	const fill = () => {
 		name = exercise?.name ?? initialName;
 		equipment = exercise?.doc.equipment ?? 'barbell';
 		mode = exercise?.doc.mode === 'seconds' ? 'seconds' : 'reps';
@@ -52,6 +52,11 @@
 		weightStep = exercise?.doc.weightStepKg ?? null;
 		shares = { ...exercise?.doc.contributions };
 		nameMissing = false;
+	};
+
+	// Only when it opens: a refresh of the row must not take back what is being typed.
+	$effect(() => {
+		if (open) untrack(fill);
 	});
 
 	const muscles = $derived((library.catalog?.muscles ?? []).filter((muscle) => !muscle.parent));
@@ -78,7 +83,7 @@
 		const row: TrainingExercise = {
 			id: exercise?.id ?? crypto.randomUUID(),
 			name: name.trim().slice(0, 100),
-			archived: false,
+			archived: exercise?.archived ?? false,
 			doc: {
 				schemaVersion: TRAINING_SCHEMA_VERSION,
 				equipment,
@@ -163,7 +168,7 @@
 						type="button"
 						aria-pressed={share !== undefined}
 						class={cn(
-							'flex min-h-9 items-center gap-1.5 rounded-[10px] border-[1.5px] px-3 text-sm transition-colors',
+							'flex min-h-11 items-center gap-1.5 rounded-[10px] border-[1.5px] px-3 text-sm transition-colors',
 							share === 1
 								? 'border-ink bg-ink text-on-ink'
 								: share === 0.5

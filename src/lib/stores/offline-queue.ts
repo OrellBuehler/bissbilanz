@@ -315,7 +315,22 @@ export async function retryFailed(): Promise<void> {
 
 export async function discardFailed(): Promise<void> {
 	if (!browser) return;
-	await db.syncQueue.where('failedAt').above(0).delete();
+	await db.transaction('rw', db.syncQueue, db.syncMeta, async () => {
+		const failed = db.syncQueue.where('failedAt').above(0);
+		for (const item of await failed.toArray()) await forgetRefreshOf(item);
+		await failed.delete();
+	});
+}
+
+/** Marked in `syncMeta` once all workouts were read. */
+export const TRAINING_HISTORY_KEY = 'trainingHistory';
+
+/**
+ * After the first refresh, workouts are read for the last 90 days only. A change that was
+ * given up may be to an older one, so the next refresh reads all of them again.
+ */
+export async function forgetRefreshOf(item: QueuedRequest): Promise<void> {
+	if (item.affectedTable === 'trainingSessions') await db.syncMeta.delete(TRAINING_HISTORY_KEY);
 }
 
 export async function removeFromQueue(id: number): Promise<void> {

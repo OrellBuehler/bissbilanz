@@ -15,6 +15,10 @@ export function unlockSound(): void {
 	}
 }
 
+/** Whether a rest or a hold ended just now, with somebody looking at the clock. */
+export const endedWatched = (end: number, before: number, now: number): boolean =>
+	end > before && end <= now && now - end < 3000;
+
 export function playEndSound(): void {
 	navigator.vibrate?.([120, 80, 120]);
 	if (!context || context.state !== 'running') return;

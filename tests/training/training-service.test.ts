@@ -29,7 +29,7 @@ vi.mock('$lib/api/client', () => ({
 }));
 
 const { db } = await import('$lib/db');
-const { countFailed, retryFailed } = await import('$lib/stores/offline-queue');
+const { countFailed, discardFailed, retryFailed } = await import('$lib/stores/offline-queue');
 const { syncQueue } = await import('$lib/stores/sync');
 const { trainingService } = await import('$lib/services/training-service.svelte');
 
@@ -159,6 +159,58 @@ describe('reading workouts', () => {
 		expect(await db.trainingSessions.get('old')).toBeDefined();
 	});
 
+	test('an upload before the first refresh does not hide the older workouts', async () => {
+		answer = () => json(200, { success: true });
+		await trainingService.saveSession(row('s1'));
+		await syncQueue();
+		calls = [];
+		answer = () => json(200, { sessions: [row('s1')], nextBefore: null });
+		await trainingService.refreshSessions();
+		expect(calls[0].path).not.toContain('from=');
+	});
+
+	test('what is written and sent while the server is asked survives its older answer', async () => {
+		await db.trainingSessions.put(row('deleted') as never);
+		answer = async (call) => {
+			if (call.method !== 'GET') return json(200, { success: true });
+			await trainingService.saveSession(row('finished'));
+			await trainingService.deleteSession('deleted');
+			await db.syncQueue.clear();
+			return json(200, { sessions: [row('deleted')], nextBefore: null });
+		};
+		await trainingService.refreshSessions();
+		expect(await db.trainingSessions.toCollection().primaryKeys()).toEqual(['finished']);
+	});
+
+	test('a write sent before the answer arrives is not taken back', async () => {
+		await trainingService.saveSession(row('queued'));
+		answer = async () => {
+			await db.syncQueue.clear();
+			return json(200, { sessions: [], nextBefore: null });
+		};
+		await trainingService.refreshSessions();
+		expect(await db.trainingSessions.get('queued')).toBeDefined();
+	});
+
+	test.each([
+		['the server refused and the user gave up', 400, {}],
+		['that lost to a newer one', 409, { 'x-sync-conflict': 'server-newer' }]
+	])('a change %s brings the copy of the server back, however old', async (_, status, headers) => {
+		const old = { date: '2020-01-01', startedAt: '2020-01-01T17:00:00.000Z' };
+		const theirs = row('s1', { ...old, doc: sessionDoc({ notes: 'theirs' }) });
+		await db.syncMeta.put({ tableName: 'trainingHistory', lastSyncedAt: 1 });
+		await trainingService.saveSession({ ...note('s1', 'mine'), ...old });
+		answer = (call) =>
+			call.method === 'GET'
+				? json(200, { sessions: call.path.includes('from=') ? [] : [theirs], nextBefore: null })
+				: new Response('{}', { status, headers });
+		await syncQueue();
+		await discardFailed();
+		expect(await countFailed()).toBe(0);
+		await trainingService.refreshSessions();
+		expect((await db.trainingSessions.get('s1'))?.doc.notes).toBe('theirs');
+	});
+
 	test('last time is the newest finished workout with a done set of the exercise', async () => {
 		const squat = (kg: number) =>
 			sessionDoc({ items: [trainingItem('i', [trainingSet('a', { actual: { kg, reps: 5 } })])] });
@@ -220,7 +272,7 @@ describe('own exercises', () => {
 		await trainingService.refresh();
 		expect(await db.trainingExercises.count()).toBe(1);
 		expect(await db.trainingSessions.count()).toBe(1);
-		expect(await db.syncMeta.get('trainingSessions')).toBeUndefined();
+		expect(await db.syncMeta.get('trainingHistory')).toBeUndefined();
 	});
 });
 

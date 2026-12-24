@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { liveQuery } from 'dexie';
 	import { toast } from 'svelte-sonner';
@@ -11,6 +12,7 @@
 	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
 	import DeleteButton from '$lib/components/ui/delete-button.svelte';
 	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select/index.js';
+	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import { db } from '$lib/db';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { trainingService } from '$lib/services/training-service.svelte';
@@ -20,6 +22,7 @@
 	import { LONGEST_KM, typedNumber } from '$lib/training/typed-number';
 	import type { Intensity, TrainingSession } from '$lib/training/types';
 	import { currentTime24h, shiftDate, today } from '$lib/utils/dates';
+	import { localDateOf } from '$lib/utils/fasting';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import * as m from '$lib/paraglide/messages';
 
@@ -63,8 +66,7 @@
 		time = session ? clock(session.startedAt) : '';
 	};
 
-	$effect(() => {
-		if (!open || !library.catalog) return;
+	const start = () => {
 		if (session) {
 			void fill(session);
 			return;
@@ -76,6 +78,12 @@
 			.filter((row) => !!row.endedAt && row.doc.activity !== 'strength')
 			.first()
 			.then((last) => fill(last ?? null));
+	};
+
+	const ready = $derived(open && !!library.catalog);
+	// Only when it opens: a refresh of the row must not take back what is being typed.
+	$effect(() => {
+		if (ready) untrack(start);
 	});
 
 	const weightOfDay = useLiveQuery(() => {
@@ -104,6 +112,12 @@
 		if (date === today()) return new Date(Date.now() - minutes * 60_000);
 		return new Date(`${date}T12:00`);
 	});
+	const day = $derived(
+		// Ended just now, it may have started before midnight.
+		!time && startedAt && date === today()
+			? localDateOf(startedAt.getTime(), deviceTimeZone())
+			: date
+	);
 	const row = $derived.by(() => {
 		const catalog = library.catalog;
 		if (!catalog || !minutes || !startedAt || Number.isNaN(startedAt.getTime())) return null;
@@ -115,7 +129,7 @@
 			{
 				id: session?.id ?? '',
 				activity,
-				date,
+				date: day,
 				startedAt: startedAt.toISOString(),
 				minutes,
 				distanceM: hasDistance && km ? Math.round(km * 1000) : null,

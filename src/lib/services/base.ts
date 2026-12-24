@@ -21,6 +21,10 @@ type RefreshTableOpts<T extends { id: string }> = {
 	keepLocalRow?: (row: T) => boolean;
 	/** Rows whose write the server refused stay as they are too, until it is retried or discarded. */
 	keepParked?: boolean;
+	/** Ids that must stay as they are because they were written while the server was asked. */
+	writtenMeanwhile?: () => Iterable<string>;
+	/** Also marked in `syncMeta`: any upload marks `syncTableName`, only a refresh marks this. */
+	refreshedKey?: string;
 	extraTables?: Table[];
 	cascadeDelete?: (staleIds: string[]) => Promise<void>;
 };
@@ -38,6 +42,7 @@ export async function refreshTable<T extends { id: string }>(
 		const pendingIds = await pendingIdsFor(opts.syncTableName, {
 			includeFailed: opts.keepParked
 		});
+		for (const id of opts.writtenMeanwhile?.() ?? []) pendingIds.add(id);
 
 		const localIds = opts.keepLocalRow
 			? (await opts.table.toArray()).filter(opts.keepLocalRow).map((r) => r.id)
@@ -58,7 +63,8 @@ export async function refreshTable<T extends { id: string }>(
 				await opts.table.bulkDelete(staleIds as never[]);
 			}
 			await opts.table.bulkPut(rowsToPut);
-			await db.syncMeta.put({ tableName: opts.syncTableName, lastSyncedAt: Date.now() });
+			for (const tableName of [opts.syncTableName, opts.refreshedKey])
+				if (tableName) await db.syncMeta.put({ tableName, lastSyncedAt: Date.now() });
 		});
 	} catch (err) {
 		// fire-and-forget — offline or network error is fine

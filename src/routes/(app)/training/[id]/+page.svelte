@@ -19,7 +19,13 @@
 	import { useTrainingPreferences } from '$lib/training/access.svelte';
 	import { distanceText, sessionTitle } from '$lib/training/format';
 	import { useLibrary } from '$lib/training/library.svelte';
-	import { doneSets, durationMinutes, editSession, repeatItems } from '$lib/training/session';
+	import {
+		canBeDone,
+		doneSets,
+		durationMinutes,
+		editSession,
+		repeatItems
+	} from '$lib/training/session';
 	import type { TrainingItem, TrainingSession, TrainingSet } from '$lib/training/types';
 	import type { WorkoutEvent } from '$lib/training/workout-session';
 	import { headerDayLabel, timeLabel } from '$lib/utils/ledger-dates';
@@ -223,6 +229,7 @@
 								<Button
 									variant="outline"
 									size="sm"
+									disabled={!canBeDone(item, set)}
 									onclick={() =>
 										change(
 											...(set.status === 'skipped'

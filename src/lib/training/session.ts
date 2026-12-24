@@ -276,7 +276,10 @@ const reopened = (session: TrainingSession): WorkoutState => ({
 /** The end of a workout that never got one, its device went quiet: its last set. */
 export const suggestedEndOf = (session: TrainingSession): string => suggestedEnd(reopened(session));
 
-/** Applies changes to a workout of the past. Its end stays where it is. */
+/**
+ * Applies changes to a workout of the past. Its end stays where it is, and so do the values
+ * of sets that are not done: they can still be counted.
+ */
 export function editSession(
 	session: TrainingSession,
 	events: WorkoutEvent[],
@@ -288,11 +291,12 @@ export function editSession(
 		(current, event) => applyEvent(current, event, at),
 		reopened(session)
 	);
-	return withResults(
-		{ ...session, endedAt, doc: applyEvent(state, { type: 'finish' }, at).doc },
-		data
-	);
+	return withResults({ ...session, endedAt, doc: state.doc }, data);
 }
+
+/** A set needs its repetitions or its seconds before it can count as done. */
+export const canBeDone = (item: TrainingItem, set: TrainingSet): boolean =>
+	item.mode === 'reps' ? set.actual?.reps != null : !!set.actual?.seconds;
 
 export const doneSets = (session: TrainingSession): TrainingSet[] =>
 	session.doc.items.flatMap((item) => item.sets).filter((s) => s.status === 'done');

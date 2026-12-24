@@ -36,6 +36,13 @@ class FakeAudio {
 const vibrate = vi.fn();
 const sound = await import('$lib/training/rest-sound');
 
+test('only an end that was watched counts', () => {
+	expect(sound.endedWatched(1000, 900, 1100)).toBe(true);
+	expect(sound.endedWatched(1000, 900, 999)).toBe(false);
+	expect(sound.endedWatched(1000, 1000, 1100)).toBe(false);
+	expect(sound.endedWatched(1000, 900, 60_000)).toBe(false);
+});
+
 beforeEach(() => {
 	FakeAudio.made = [];
 	FakeAudio.state = 'suspended';

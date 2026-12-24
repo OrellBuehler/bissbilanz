@@ -225,10 +225,17 @@ describe('ending a workout', () => {
 		expect(JSON.parse(rows[0].body).endedAt).toBeNull();
 	});
 
-	test('an empty workout is never sent', async () => {
+	test('an empty workout is not sent, unless the server has a fuller copy', async () => {
 		await store.startWorkout();
 		await store.uploadWorkout({ force: true });
 		expect(await db.syncQueue.count()).toBe(0);
+
+		store.dispatchWorkout({ type: 'addItem', item: squat() });
+		await store.uploadWorkout({ force: true });
+		store.dispatchWorkout({ type: 'removeItem', itemId: squat().id });
+		await store.uploadWorkout({ force: true });
+		const [sent] = await db.syncQueue.toArray();
+		expect(JSON.parse(sent.body).doc.items).toEqual([]);
 	});
 
 	test('discarding deletes the copy on the server if there is one', async () => {

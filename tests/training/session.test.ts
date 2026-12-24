@@ -212,6 +212,31 @@ describe('results of a workout', () => {
 		expect(edited.doc.rev).toBeGreaterThan(benchDay.doc.rev);
 	});
 
+	test('a set taken back in a past workout keeps its values and can be counted again', () => {
+		const skipped = editSession(
+			benchDay,
+			[
+				{ type: 'undo', setId: 'a2' },
+				{ type: 'skipSet', setId: 'a2' }
+			],
+			catalog
+		);
+		expect(doneSets(skipped).map((s) => s.actual?.reps)).toEqual([10, 8]);
+		const again = [
+			{ type: 'undo', setId: 'a2' },
+			{ type: 'edit', setId: 'a2', patch: { reps: 6 } },
+			{ type: 'done', setId: 'a2', needsWeight: true }
+		] as const;
+		const counted = again.reduce(
+			(session, event) => editSession(session, [event], catalog),
+			skipped
+		);
+		expect(doneSets(counted).map((s) => s.actual)).toEqual([
+			...doneSets(skipped).map((s) => s.actual),
+			{ ...doneSets(benchDay)[2].actual, reps: 6 }
+		]);
+	});
+
 	test('calories typed by hand survive an edit', () => {
 		const manual: TrainingSession = {
 			...benchDay,
