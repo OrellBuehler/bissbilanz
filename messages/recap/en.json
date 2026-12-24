@@ -5,6 +5,7 @@
 	"recap_slide_label": "{index} of {total}",
 	"recap_pause": "Pause",
 	"recap_play": "Play",
+	"recap_motion_off": "Animations are off in your device settings, so the story stands still.",
 	"recap_sound_on": "Turn sound on",
 	"recap_sound_off": "Turn sound off",
 	"recap_next": "Next",

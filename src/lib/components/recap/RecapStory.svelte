@@ -23,6 +23,7 @@
 		shareItems: string[] | null;
 		unfinished: boolean;
 		saveOnly?: boolean;
+		explainStill?: boolean;
 		onclose: () => void;
 		onshare: (image: Blob, name: string) => Promise<void>;
 		onshareitems: (items: ShareItem[]) => void;
@@ -32,6 +33,7 @@
 		shareItems,
 		unfinished,
 		saveOnly = false,
+		explainStill = false,
 		onclose,
 		onshare,
 		onshareitems
@@ -73,6 +75,9 @@
 		get open() {
 			return unfinished;
 		},
+		get motionOff() {
+			return explainStill && still;
+		},
 		get items() {
 			return items;
 		},
@@ -94,8 +99,11 @@
 		share: () => (sheetOpen = true)
 	};
 
+	$effect(() => {
+		if (!still) untrack(() => recapSound.unlock());
+	});
+
 	onMount(() => {
-		recapSound.unlock();
 		let frame = 0;
 		let last = performance.now();
 		const tick = (now: number) => {

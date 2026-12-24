@@ -36,8 +36,9 @@ test('the sound can be switched off, and stays off', async ({ page }) => {
 	await expect(off).toBeVisible();
 });
 
-test('without motion there is no sound to switch', async ({ page }) => {
+test('without motion there is no sound to switch, and in the apps no hint', async ({ page }) => {
 	await openStory(page, 'reduce');
 	await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: /Turn sound/ })).toHaveCount(0);
+	await expect(page.getByText('Animations are off')).toHaveCount(0);
 });
