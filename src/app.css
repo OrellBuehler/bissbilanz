@@ -68,6 +68,34 @@ html {
 	--on-nova-3: #0e1116;
 	--on-nova-4: #ffffff;
 
+	/* The year in review: full-screen colours, the same in both appearances. */
+	--recap-ink: #0e1116;
+	--recap-paper: #ffffff;
+	--recap-secondary: #5b6470;
+	--recap-hairline: #e6e9ed;
+	--recap-blue: #1d4ed8;
+	--recap-orange: #fb923c;
+	--recap-yellow: #facc15;
+	--recap-green: #16a34a;
+	--recap-red: #dc2626;
+	--recap-maroon: #8f1414;
+	--recap-cyan: #67e8f9;
+	--recap-deep: #0e7490;
+	--recap-lime: #bef264;
+	--recap-pink: #f9a8d4;
+	--recap-night: #1e1b4b;
+	--recap-lavender: #a5b4fc;
+	--recap-sky: #7ca8ff;
+	--recap-amber: #ea580c;
+	--recap-gold: #eab308;
+	--recap-peak-haze: #f97316;
+	--recap-peak-snow: #fff1e3;
+	--recap-peak-light: #fdba74;
+	--recap-peak-rock: #b93f08;
+	--recap-peak-shade: #8f2d04;
+	--recap-peak-hill: #5f1d05;
+	--recap-peak-ground: #3a1103;
+
 	--radius: 10px;
 
 	/* shadcn-svelte roles, mapped onto Ledger. */
@@ -206,6 +234,32 @@ html {
 	--color-on-nova-2: var(--on-nova-2);
 	--color-on-nova-3: var(--on-nova-3);
 	--color-on-nova-4: var(--on-nova-4);
+	--color-recap-ink: var(--recap-ink);
+	--color-recap-paper: var(--recap-paper);
+	--color-recap-secondary: var(--recap-secondary);
+	--color-recap-hairline: var(--recap-hairline);
+	--color-recap-blue: var(--recap-blue);
+	--color-recap-orange: var(--recap-orange);
+	--color-recap-yellow: var(--recap-yellow);
+	--color-recap-green: var(--recap-green);
+	--color-recap-red: var(--recap-red);
+	--color-recap-maroon: var(--recap-maroon);
+	--color-recap-cyan: var(--recap-cyan);
+	--color-recap-deep: var(--recap-deep);
+	--color-recap-lime: var(--recap-lime);
+	--color-recap-pink: var(--recap-pink);
+	--color-recap-night: var(--recap-night);
+	--color-recap-lavender: var(--recap-lavender);
+	--color-recap-sky: var(--recap-sky);
+	--color-recap-amber: var(--recap-amber);
+	--color-recap-gold: var(--recap-gold);
+	--color-recap-peak-haze: var(--recap-peak-haze);
+	--color-recap-peak-snow: var(--recap-peak-snow);
+	--color-recap-peak-light: var(--recap-peak-light);
+	--color-recap-peak-rock: var(--recap-peak-rock);
+	--color-recap-peak-shade: var(--recap-peak-shade);
+	--color-recap-peak-hill: var(--recap-peak-hill);
+	--color-recap-peak-ground: var(--recap-peak-ground);
 	--color-positive: var(--positive);
 	--color-positive-band: var(--positive-band);
 	--color-warning: var(--warning);

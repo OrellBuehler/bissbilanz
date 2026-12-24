@@ -31,6 +31,7 @@ import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.api.generated.model.RecipeIngredient
 import com.bissbilanz.api.generated.model.Supplement
 import com.bissbilanz.label.NutritionLabelParser
+import com.bissbilanz.recap.RecapCalendar
 import com.bissbilanz.server.ServerUrl
 import com.bissbilanz.server.ServerUrlResult
 import com.bissbilanz.server.serverVersionSupported
@@ -69,7 +70,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 
 /**
- * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions,today-hero,nutrient-references,supplement-schedule,server-url}.json and the
+ * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions,today-hero,nutrient-references,supplement-schedule,recap-dates,server-url}.json and the
  * generated-*.json grids (scripts/shared-fixtures) against the shared Kotlin
  * implementation. The web and iOS suites assert the same files.
  */
@@ -94,6 +95,9 @@ class SharedFixturesTest {
 
     @Test
     fun supplementScheduleFixture() = runFixture("supplement-schedule.json", ::runSupplementSchedule)
+
+    @Test
+    fun recapDatesFixture() = runFixture("recap-dates.json", ::runRecapDates)
 
     @Test
     fun serverUrlFixture() = runFixture("server-url.json", ::runServerUrl)
@@ -281,6 +285,19 @@ class SharedFixturesTest {
 
     /** The legacy `scheduleType` a fixture names; one this build does not know describes no rule. */
     private fun scheduleType(value: String): Supplement.ScheduleType? = Supplement.ScheduleType.entries.firstOrNull { it.value == value }
+
+    private fun runRecapDates(case: FixtureCase): JsonElement {
+        val year =
+            case.input
+                .getValue("year")
+                .jsonPrimitive.int
+        val today = case.input.string("today")
+        return buildJsonObject {
+            put("unlocked", RecapCalendar.isUnlocked(year, today))
+            put("settled", RecapCalendar.isSettled(year, today))
+            put("announced", RecapCalendar.announcedYear(today))
+        }
+    }
 
     private fun runServerUrl(case: FixtureCase): JsonElement {
         val i = case.input

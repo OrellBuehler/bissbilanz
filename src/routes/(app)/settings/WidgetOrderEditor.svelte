@@ -20,6 +20,7 @@
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
 	import { SortableList, sortItems } from '@rodrigodagostino/svelte-sortable-list';
+	import { autoScroll } from '@rodrigodagostino/svelte-sortable-list/modules';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import * as m from '$lib/paraglide/messages';
 
@@ -128,9 +129,13 @@
 		widgetOrder.filter((w) => !TOGGLES[w.key] || visibility[TOGGLES[w.key].key]).length
 	);
 
-	const handleSort = (event: any) => {
-		const { draggedItemIndex, targetItemIndex } = event;
-		if (draggedItemIndex == null || targetItemIndex == null) return;
+	// While a section is dragged the bottom sheet must not follow the pointer.
+	let sorting = $state(false);
+
+	const handleSort = (event: SortableList.RootEvents['ondragend']) => {
+		sorting = false;
+		const { draggedItemIndex, targetItemIndex, isCanceled } = event;
+		if (isCanceled || targetItemIndex === null || targetItemIndex === draggedItemIndex) return;
 		widgetOrder = sortItems(widgetOrder, draggedItemIndex, targetItemIndex);
 		const visible = widgetOrder.map((w) => w.key).values();
 		const newOrder = order.map((key) => (HIDDEN_KEYS.has(key) ? key : visible.next().value!));
@@ -153,35 +158,42 @@
 	title={m.ledger_settings_dashboard_layout()}
 	description={m.ledger_settings_dashboard_layout_desc()}
 >
-	<SortableList.Root gap={0} ondrop={handleSort}>
-		{#each widgetOrder as widget, index (widget.id)}
-			{@const toggle = TOGGLES[widget.key]}
-			<SortableList.Item id={widget.id} {index}>
-				<div class="flex min-h-15 items-center gap-2 border-b border-hairline bg-ground">
-					<SortableList.ItemHandle>
-						<span
-							class="-ml-2 flex size-9 cursor-grab items-center justify-center text-ink-tertiary"
-						>
-							<GripVertical class="size-[18px]" />
-						</span>
-					</SortableList.ItemHandle>
-					<div class="flex min-w-0 flex-1 flex-col gap-0.5 py-2.5">
+	<div data-vaul-no-drag={sorting ? '' : undefined}>
+		<SortableList.Root
+			gap={0}
+			modules={[autoScroll()]}
+			ondragstart={() => (sorting = true)}
+			ondragend={handleSort}
+		>
+			{#each widgetOrder as widget, index (widget.id)}
+				{@const toggle = TOGGLES[widget.key]}
+				<SortableList.Item id={widget.id} {index}>
+					<div class="flex min-h-15 items-center gap-2 border-b border-hairline bg-ground">
+						<SortableList.Handle>
+							<span
+								class="-ml-2 flex size-9 cursor-grab items-center justify-center text-ink-tertiary"
+							>
+								<GripVertical class="size-[18px]" />
+							</span>
+						</SortableList.Handle>
+						<div class="flex min-w-0 flex-1 flex-col gap-0.5 py-2.5">
+							{#if toggle}
+								<label for="widget-{widget.key}" class="type-body text-ink">{widget.name()}</label>
+							{:else}
+								<span class="type-body text-ink">{widget.name()}</span>
+							{/if}
+							<span class="type-label text-ink-secondary">{widget.desc()}</span>
+						</div>
 						{#if toggle}
-							<label for="widget-{widget.key}" class="type-body text-ink">{widget.name()}</label>
-						{:else}
-							<span class="type-body text-ink">{widget.name()}</span>
+							<Switch
+								id="widget-{widget.key}"
+								checked={visibility[toggle.key]}
+								onCheckedChange={(v) => onSavePreference(toggle.pref, v)}
+							/>
 						{/if}
-						<span class="type-label text-ink-secondary">{widget.desc()}</span>
 					</div>
-					{#if toggle}
-						<Switch
-							id="widget-{widget.key}"
-							checked={visibility[toggle.key]}
-							onCheckedChange={(v) => onSavePreference(toggle.pref, v)}
-						/>
-					{/if}
-				</div>
-			</SortableList.Item>
-		{/each}
-	</SortableList.Root>
+				</SortableList.Item>
+			{/each}
+		</SortableList.Root>
+	</div>
 </ResponsiveModal>

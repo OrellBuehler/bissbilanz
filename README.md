@@ -166,7 +166,6 @@ mobile/
   wearApp/         Wear OS app
   iosApp/          SwiftUI app + widgets + Apple Watch app
 drizzle/           SQL migrations and snapshots
-crawler/           base food catalog importer
 tests/             unit, integration (Testcontainers) and Playwright e2e suites
 analytics-parity/  golden vectors keeping the TS and Kotlin analytics in step
 scripts/           codegen, security scans, release helpers

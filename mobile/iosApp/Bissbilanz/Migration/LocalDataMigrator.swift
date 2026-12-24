@@ -196,6 +196,7 @@ final class LocalDataMigrator {
         // deletes above — a sign-out that left them behind would carry one
         // account's photos into the next.
         LocalImageStore.clear()
+        RecapArchive.standard.clear()
         defaults.removeObject(forKey: Self.normalizedMarkerKey)
         MovedFromServer.forget(in: defaults)
         defaults.removeObject(forKey: PreferencesRepository.claudeCapabilityKey)

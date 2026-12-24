@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recap_missing_title">No review for this year</string>
+    <string name="recap_missing_body">A review needs at least %1$d logged days and opens on 31 December.</string>
+    <string name="recap_failed_title">The review did not load</string>
+    <string name="recap_failed_body">Check your connection and try again.</string>
+    <string name="recap_retry">Try again</string>
+    <string name="recap_banner_title">Your %1$d is closed</string>
+    <string name="recap_banner_body">See your year in review: what you ate, when, and what it added up to.</string>
+    <string name="recap_banner_action">Watch it</string>
+    <string name="recap_banner_dismiss">Not now</string>
+    <string name="recap_section_title">Year in review</string>
+    <string name="recap_section_preview">Preview</string>
+</resources>
