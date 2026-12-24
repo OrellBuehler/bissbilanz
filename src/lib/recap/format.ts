@@ -43,3 +43,11 @@ export const typeName = (key: RecapTypeKey): string =>
 		cook: m.recap_type_cook,
 		weekender: m.recap_type_weekender
 	})[key]();
+
+export function shortName(name: string, max: number): string {
+	const letters = [...name];
+	if (letters.length <= max) return name;
+	const cut = letters.slice(0, max - 1).join('');
+	const word = letters[max - 1] === ' ' ? -1 : cut.lastIndexOf(' ');
+	return `${cut.slice(0, word > max / 2 ? word : undefined).replace(/[\s,;:–-]+$/, '')}…`;
+}
