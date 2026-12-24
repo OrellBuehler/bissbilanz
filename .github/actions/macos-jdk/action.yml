@@ -1,0 +1,18 @@
+name: macOS JDK 17
+description: Use the JDK 17 that GitHub's macOS arm64 images ship, without downloading one
+runs:
+  using: composite
+  steps:
+    # setup-java does not find this JDK in the tool cache on macOS and asks api.adoptium.net
+    # for it, so an outage there stops every Mac job.
+    - name: Select the image's JDK 17
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ ! -x "${JAVA_HOME_17_arm64:-}/bin/java" ]; then
+          echo "::error::This macOS image has no JDK 17 (JAVA_HOME_17_arm64). See its readme in actions/runner-images."
+          exit 1
+        fi
+        "$JAVA_HOME_17_arm64/bin/java" -version
+        echo "JAVA_HOME=$JAVA_HOME_17_arm64" >> "$GITHUB_ENV"
+        echo "$JAVA_HOME_17_arm64/bin" >> "$GITHUB_PATH"
