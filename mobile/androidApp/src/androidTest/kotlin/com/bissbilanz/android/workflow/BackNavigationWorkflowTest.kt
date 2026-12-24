@@ -111,6 +111,8 @@ class BackNavigationWorkflowTest : WorkflowTest() {
         awaitToday()
         openFromMore(R.string.recipe_list_title)
         typeInto(search, name)
+        // A keyboard that opens late shrinks the recipe under it, and the tap on its button misses.
+        Espresso.closeSoftKeyboard()
         click(pickRow(name))
         click(startCooking, scroll = true)
         compose.waitForNode(closeCooking)
