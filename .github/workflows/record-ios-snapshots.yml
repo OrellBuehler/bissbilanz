@@ -30,10 +30,9 @@ permissions:
 jobs:
   record:
     runs-on: xcode-27
-    # About 70 minutes with 32 tests: setup 5, the test build 25, the recording
-    # run 4, the comparing run over 30 (erasing, booting and starting on the
-    # fresh simulator 8 to 10, then three runs of about 7). At 60 the job
-    # stopped in the comparing run and never committed the images.
+    # The comparing run alone takes over 30 minutes (erasing, booting and
+    # starting on the fresh simulator 8 to 10, then three runs of about 7). At
+    # 60 the job stopped in it and never committed the images.
     timeout-minutes: 120
     permissions:
       contents: write
@@ -75,11 +74,33 @@ jobs:
         if: inputs.mode == 'all'
         run: rm -rf iosApp/BissbilanzSnapshotTests/__Snapshots__
 
+      - name: Pick the test simulator
+        working-directory: mobile/iosApp
+        run: |
+          DEVICE_ID=$(../../scripts/ios/snapshot-tests.sh device)
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+
+      # Before the simulator boots, as in mobile-ios.yml: booted beside the
+      # build it slowed it down until the recording never started.
+      - name: Build iOS tests
+        working-directory: mobile/iosApp
+        run: |
+          xcodebuild build-for-testing \
+            -project Bissbilanz.xcodeproj \
+            -scheme Bissbilanz \
+            -destination "id=$DEVICE_ID" \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64
+
       # Fails whenever it recorded an image, by design: the next step decides.
       - name: Record snapshots
         continue-on-error: true
+        timeout-minutes: 30
         env:
           MODE: ${{ inputs.mode }}
+          SNAPSHOT_BUILD: '0'
+          SNAPSHOT_ERASE: '0'
           SNAPSHOT_ARTIFACTS: ${{ runner.temp }}/snapshot-record
           SNAPSHOT_RESULT: ${{ runner.temp }}/RecordResults.xcresult
         run: ../scripts/ios/snapshot-tests.sh "$MODE"
