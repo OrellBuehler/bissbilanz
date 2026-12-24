@@ -72,6 +72,21 @@ class NavTabPrefsTest {
     }
 
     @Test
+    fun switchingTrainingOnAgainRemembersTheTabItReplaced() {
+        val prefs = NavTabPrefs(context)
+        prefs.setTabs(listOf("foods", "favorites", "insights"))
+        prefs.setTraining(true)
+        prefs.addTraining(replaced = "favorites")
+        prefs.setTraining(false)
+
+        prefs.setTraining(true)
+        prefs.addTraining()
+        prefs.removeTraining()
+
+        assertEquals(listOf("foods", "favorites", "insights"), prefs.tabs())
+    }
+
+    @Test
     fun switchingTrainingOffGivesTheReplacedTabItsPlaceBack() {
         val prefs = NavTabPrefs(context)
         prefs.setTraining(true)

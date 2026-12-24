@@ -64,6 +64,7 @@ import com.bissbilanz.training.EffortScale
 import com.bissbilanz.training.SetStatus
 import com.bissbilanz.training.TrainingLibrary
 import com.bissbilanz.training.WorkoutEvent
+import com.bissbilanz.training.canBeDone
 import com.bissbilanz.training.doneSets
 import com.bissbilanz.training.durationMinutes
 import com.bissbilanz.training.isStrength
@@ -313,6 +314,7 @@ private fun Exercises(
                                 val done = WorkoutEvent.Done(set.id)
                                 onEdit(if (set.status == SetStatus.SKIPPED) arrayOf(WorkoutEvent.Undo(set.id), done) else arrayOf(done))
                             },
+                            enabled = item.canBeDone(set),
                         )
                         DestructiveButton(stringResource(R.string.training_remove_set), { onEdit(arrayOf(WorkoutEvent.RemoveSet(set.id))) })
                     }

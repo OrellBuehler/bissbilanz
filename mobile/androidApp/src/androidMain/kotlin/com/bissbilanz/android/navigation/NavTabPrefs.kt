@@ -45,9 +45,11 @@ class NavTabPrefs(
 
     /** Puts Training on the bar, in the place of [replaced] when it is full. */
     fun addTraining(replaced: String? = null) {
+        val tabs = tabs()
+        if (NavTabs.TRAINING in tabs) return
         prefs
             .edit()
-            .putString(KEY_TABS, NavTabs.serialize(NavTabs.withTraining(tabs(), replaced)))
+            .putString(KEY_TABS, NavTabs.serialize(NavTabs.withTraining(tabs, replaced)))
             .putString(KEY_TRAINING_REPLACED, replaced)
             .apply()
     }

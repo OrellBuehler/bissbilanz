@@ -19,7 +19,9 @@ import com.bissbilanz.util.decodeOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.TimeZone
@@ -43,6 +45,9 @@ class TrainingRepository(
     private val appModeManager: AppModeManager,
 ) {
     private val queries get() = db.userDataDatabaseQueries
+
+    /** The number of the last write of every row changed since the app was started. */
+    private val writes = MutableStateFlow(emptyMap<String, Int>())
 
     /** Newest first, a running workout included. */
     fun sessions(): Flow<List<TrainingSession>> =
@@ -80,14 +85,16 @@ class TrainingRepository(
                     .minus(DatePeriod(days = REFRESH_DAYS))
                     .toString()
                     .takeIf { known }
+            val changed = changedFromNow()
             val sessions = api.getTrainingSessions(from)
             val exercises = api.getTrainingExercises()
             replaceRows(
                 TrainingKind.SESSION,
                 sessions.associate { it.id to it },
+                changed,
                 inWindow = { from == null || (it ?: "") >= from },
             ) { cache(it) }
-            replaceRows(TrainingKind.EXERCISE, exercises.associate { it.id to it }) { cache(it) }
+            replaceRows(TrainingKind.EXERCISE, exercises.associate { it.id to it }, changed) { cache(it) }
             withContext(Dispatchers.IO) {
                 cacheDb.bissbilanzDatabaseQueries.upsertSyncMeta(SYNC_META, Clock.System.now().toString())
             }
@@ -101,17 +108,20 @@ class TrainingRepository(
     suspend fun saveSession(session: TrainingSession) {
         val stored = session.copy(updatedAt = Clock.System.now().toString())
         withContext(Dispatchers.IO) { cache(stored) }
+        noteWrite(session.id)
         syncQueue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.SESSION, session.id, json.requestBody(session)))
     }
 
     suspend fun deleteSession(id: String) {
         withContext(Dispatchers.IO) { queries.deleteTraining(TrainingKind.SESSION.key, id) }
+        noteWrite(id)
         syncQueue.enqueueDocument(SyncOperation.DeleteTraining(TrainingKind.SESSION, id))
     }
 
     suspend fun saveExercise(exercise: TrainingExercise) {
         val stored = exercise.copy(updatedAt = Clock.System.now().toString())
         withContext(Dispatchers.IO) { cache(stored) }
+        noteWrite(exercise.id)
         syncQueue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.EXERCISE, exercise.id, json.requestBody(exercise)))
     }
 
@@ -149,6 +159,18 @@ class TrainingRepository(
         queries.insertTraining(TrainingKind.EXERCISE.key, exercise.id, null, null, json.encodeToString(exercise))
     }
 
+    private fun noteWrite(id: String) = writes.update { it + (id to (it.values.maxOrNull() ?: 0) + 1) }
+
+    /**
+     * The rows a refresh that starts now may not touch: a write that was sent while the server
+     * was asked has left the queue, but its answer does not have it yet.
+     */
+    private suspend fun changedFromNow(): () -> Set<String> {
+        val since = writes.value
+        val queued = syncQueue.all().filter { it.failedAt == null }.mapNotNull { it.operation.affectedId }
+        return { writes.value.filter { (id, write) -> write != since[id] }.keys + queued }
+    }
+
     /**
      * Rows with a change that was not uploaded survive, the ones the server refused included:
      * the copy on this device may be the only one.
@@ -156,6 +178,7 @@ class TrainingRepository(
     private suspend fun <T> replaceRows(
         kind: TrainingKind,
         server: Map<String, T>,
+        changed: () -> Set<String>,
         inWindow: (date: String?) -> Boolean = { true },
         store: (T) -> Unit,
     ) {
@@ -164,7 +187,7 @@ class TrainingRepository(
                 .all()
                 .filter { it.operation.affectedTable == kind.queueTable }
                 .mapNotNull { it.operation.affectedId }
-                .toSet()
+                .toSet() + changed()
         withContext(Dispatchers.IO) {
             queries.transaction {
                 queries
@@ -177,10 +200,11 @@ class TrainingRepository(
         }
     }
 
-    private companion object {
+    companion object {
+        /** Marked once all workouts were read. */
         const val SYNC_META = "training"
 
         /** Every refresh after the first one covers this many days. */
-        const val REFRESH_DAYS = 90
+        private const val REFRESH_DAYS = 90
     }
 }

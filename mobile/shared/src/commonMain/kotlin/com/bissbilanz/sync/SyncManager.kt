@@ -358,6 +358,7 @@ class SyncManager(
                         // 409 with X-Sync-Conflict: server-newer → LWW lost; surface notice
                         e.statusCode == 409 && conflictHeader == "server-newer" -> {
                             syncQueue.remove(req.id)
+                            if (isDocumentWrite(req.operation)) syncQueue.forgetTrainingRefresh()
                             synced++
                             addConflict(
                                 "Offline change to ${req.operation.description} was superseded by a newer change from another device.",
@@ -1344,6 +1345,7 @@ class SyncManager(
         // A discarded create never reaches the server, so its optimistic `temp_` row would
         // otherwise linger: refreshes deliberately keep every temp-id row.
         for (req in parked) removeOptimisticRow(req.operation)
+        if (parked.any { isDocumentWrite(it.operation) }) syncQueue.forgetTrainingRefresh()
         _state.value = _state.value.copy(failedCount = syncQueue.failedCount())
         // Pull server state back so an optimistic local row for the discarded change goes away.
         try {

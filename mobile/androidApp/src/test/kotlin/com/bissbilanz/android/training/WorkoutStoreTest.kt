@@ -220,6 +220,19 @@ class WorkoutStoreTest {
         }
 
     @Test
+    fun anEmptiedWorkoutReplacesItsFullerCopyOnTheServer() =
+        runTest {
+            file().write(WorkoutDraft(abandoned(ago = 1.hours).let { it.copy(doc = it.doc.copy(items = emptyList())) }, uploadedAt = 1))
+            val store = store()
+            store.load()
+
+            store.upload()
+            runCurrent()
+
+            coVerify(exactly = 1) { repository.saveSession(match { it.doc.items.isEmpty() }) }
+        }
+
+    @Test
     fun discardingAnUploadedWorkoutDeletesTheCopy() =
         runTest {
             val store = store()

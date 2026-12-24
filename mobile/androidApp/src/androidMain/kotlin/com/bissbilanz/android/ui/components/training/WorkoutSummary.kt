@@ -20,18 +20,23 @@ import com.bissbilanz.android.ui.components.FormNote
 import com.bissbilanz.android.ui.components.HeroFigure
 import com.bissbilanz.android.ui.components.LedgerDetailRow
 import com.bissbilanz.android.ui.components.LedgerTextArea
+import com.bissbilanz.android.ui.components.LinkAction
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.SettingActionRow
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.EffortSettings
+import com.bissbilanz.api.generated.model.TrainingItem
 import com.bissbilanz.training.EffortScale
+import com.bissbilanz.training.SetKind
 import com.bissbilanz.training.SetStatus
 import com.bissbilanz.training.TrainingLibrary
 import com.bissbilanz.training.WorkoutEvent
 import com.bissbilanz.training.WorkoutState
 import com.bissbilanz.training.findSet
 import com.bissbilanz.training.unansweredEffort
+import java.util.UUID
 
 private const val MAX_NOTES = 4000
 
@@ -57,6 +62,9 @@ fun WorkoutSummary(
     LaunchedEffect(missing) { if (missing.isNotEmpty()) asked = asked + missing }
     val questions = asked.mapNotNull { workout.findSet(it) }.filter { (_, set) -> set.status == SetStatus.DONE }
     var notes by rememberSaveable { mutableStateOf(workout.doc.notes.orEmpty()) }
+
+    // An exercise without open sets unfolds here, so its last set can be corrected too.
+    var unfolded by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.CardGap)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -94,6 +102,7 @@ fun WorkoutSummary(
             SectionHeader(stringResource(R.string.training_exercises))
             workout.doc.items.forEach { item ->
                 val closed = item.sets.filter { it.status == SetStatus.DONE && it.actual != null }
+                val hasOpen = item.sets.any { it.status == SetStatus.OPEN }
                 LedgerDetailRow(
                     title = library.nameOf(item),
                     subtitle =
@@ -103,8 +112,15 @@ fun WorkoutSummary(
                             setsText(item.mode, closed.mapNotNull { it.actual }, library.hasExtraWeight(item))
                         },
                     value = "${closed.size} / ${item.sets.size}",
-                    onClick = if (item.sets.any { it.status == SetStatus.OPEN }) ({ onPick(item.id) }) else null,
+                    onClick = {
+                        if (hasOpen) {
+                            onPick(item.id)
+                        } else {
+                            unfolded = if (unfolded == item.id) null else item.id
+                        }
+                    },
                 )
+                if (unfolded == item.id && !hasOpen) ClosedSets(item, library.hasExtraWeight(item), effort.scale, onEvent)
             }
             SettingActionRow(stringResource(R.string.training_add_exercise), onAdd, color = Ledger.colors.accent, divider = false)
         }
@@ -118,6 +134,38 @@ fun WorkoutSummary(
             label = stringResource(R.string.training_notes),
             minLines = 2,
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun ClosedSets(
+    item: TrainingItem,
+    extraWeight: Boolean,
+    scale: EffortScale,
+    onEvent: (WorkoutEvent) -> Unit,
+) {
+    var openSet by rememberSaveable { mutableStateOf<String?>(null) }
+    Column(modifier = Modifier.padding(start = 16.dp, bottom = 12.dp)) {
+        item.sets.forEach { set ->
+            SetRow(
+                set = set,
+                label = setLabel(item, set),
+                mode = item.mode,
+                perSide = item.perSide,
+                extraWeight = extraWeight,
+                scale = scale,
+                open = openSet == set.id,
+                onToggle = { openSet = if (openSet == set.id) null else set.id },
+                onEdit = { field, value -> onEvent(WorkoutEvent.Edit(set.id, mapOf(field to value))) },
+                onEffort = { onEvent(WorkoutEvent.Effort(set.id, it)) },
+            ) {
+                SecondaryButton(stringResource(R.string.training_not_done), { onEvent(WorkoutEvent.Undo(set.id)) })
+            }
+        }
+        LinkAction(
+            stringResource(R.string.training_add_set),
+            { onEvent(WorkoutEvent.AddSet(item.id, UUID.randomUUID().toString(), SetKind.WORK)) },
         )
     }
 }

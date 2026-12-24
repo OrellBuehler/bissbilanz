@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -188,6 +189,31 @@ class TrainingSessionsTest {
         assertEquals(listOf(10, 8, 9), edited.doneSets.map { it.actual?.reps })
         assertEquals(321, edited.netKcal)
         assertEquals("2026-03-02T17:05:00.000Z", benchDay.copy(endedAt = null).edited(emptyList(), catalog).endedAt)
+    }
+
+    @Test
+    fun aSetTakenBackInAPastWorkoutKeepsItsValuesAndCanBeCountedAgain() {
+        val skipped = benchDay.edited(listOf(WorkoutEvent.Undo("a2"), WorkoutEvent.SkipSet("a2")), catalog)
+        assertEquals(listOf(10, 8), skipped.doneSets.map { it.actual?.reps })
+
+        val counted =
+            listOf(
+                WorkoutEvent.Undo("a2"),
+                WorkoutEvent.Edit("a2", mapOf(SetField.REPS to 6.0)),
+                WorkoutEvent.Done("a2", needsWeight = true),
+            ).fold(skipped) { session, event -> session.edited(listOf(event), catalog) }
+
+        assertEquals(listOf(10, 8, 6), counted.doneSets.map { it.actual?.reps })
+        assertEquals(benchDay.doneSets.map { it.actual?.kg }, counted.doneSets.map { it.actual?.kg })
+    }
+
+    @Test
+    fun aSetCountsOnlyWithItsRepetitions() {
+        val item = benchDay.doc.items.first()
+        val set = item.sets.last()
+        assertTrue(item.canBeDone(set))
+        assertFalse(item.canBeDone(set.copy(actual = set.actual?.copy(reps = null))))
+        assertFalse(item.canBeDone(set.copy(actual = null)))
     }
 
     @Test

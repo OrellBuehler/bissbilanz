@@ -174,6 +174,34 @@ class TrainingRepositoryTest {
         }
 
     @Test
+    fun whatIsWrittenAndSentWhileTheServerIsAskedSurvivesItsOlderAnswer() =
+        runTest {
+            serverHas(workout("deleted"))
+            repository.refresh()
+            repository.saveSession(workout("sent"))
+            coEvery { api.getTrainingSessions(any()) } coAnswers {
+                repository.saveSession(workout("finished"))
+                repository.deleteSession("deleted")
+                queue.all().forEach { queue.remove(it.id) }
+                listOf(workout("deleted"))
+            }
+            repository.refresh()
+
+            assertEquals(setOf("sent", "finished"), ids().toSet())
+        }
+
+    @Test
+    fun afterAChangeWasGivenUpTheWholeHistoryIsReadAgain() =
+        runTest {
+            serverHas(workout("old", today.minusDays(200)))
+            repository.refresh()
+            queue.forgetTrainingRefresh()
+            repository.refresh()
+
+            coVerify(exactly = 2) { api.getTrainingSessions(null) }
+        }
+
+    @Test
     fun lastTimeIsTheNewestFinishedWorkoutWithTheExercise() =
         runTest {
             repository.saveSession(workout("older", today.minusDays(7), kg = 70.0))

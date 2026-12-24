@@ -166,6 +166,9 @@ fun WorkoutScreen(navController: NavController) {
     var now by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
     var over by rememberSaveable { mutableStateOf<Over?>(null) }
     var swapping by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Stays the exercise they were opened for, though a hold may end and the next one begin.
+    var detailsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var ownName by rememberSaveable { mutableStateOf("") }
     var summaryOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -305,7 +308,10 @@ fun WorkoutScreen(navController: NavController) {
                     library = library,
                     effort = effort,
                     viewModel = viewModel,
-                    onDetails = { over = Over.DETAILS },
+                    onDetails = {
+                        detailsFor = current.first.id
+                        over = Over.DETAILS
+                    },
                     onList = { over = Over.LIST },
                 )
             }
@@ -357,7 +363,7 @@ fun WorkoutScreen(navController: NavController) {
         }
 
         Over.DETAILS -> {
-            current?.first?.let { item ->
+            state.doc.items.find { it.id == detailsFor }?.let { item ->
                 ItemSheet(
                     item = item,
                     library = library,
@@ -429,14 +435,11 @@ private fun WorkoutTicker(
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             var before = Clock.System.now().toEpochMilliseconds()
             while (true) {
-                val restEnd =
-                    viewModel.workout.value
-                        ?.rest
-                        ?.let { millis(it.endsAt) }
-                val holdEnded = viewModel.settle()
+                val workout = viewModel.workout.value
+                val ends = listOfNotNull(workout?.rest?.endsAt, workout?.hold?.endsAt).map(::millis)
+                viewModel.settle()
                 val now = Clock.System.now().toEpochMilliseconds()
-                val restEnded = restEnd != null && restEnd > before && restEnd <= now && now - restEnd < WATCHED_MS
-                if (holdEnded || restEnded) {
+                if (ends.any { it > before && it <= now && now - it < WATCHED_MS }) {
                     haptic(HapticFeedbackType.LongPress)
                     playEndTone(errorReporter)
                 }
@@ -510,7 +513,11 @@ private fun CurrentSet(
         library.nameOf(item),
         style = Ledger.type.titleLarge,
         color = Ledger.colors.ink,
-        modifier = Modifier.padding(top = 2.dp).clickable(onClick = onDetails).semantics { heading() },
+        modifier =
+            Modifier
+                .clickable(onClick = onDetails)
+                .padding(top = 2.dp, bottom = 10.dp)
+                .semantics { heading() },
     )
     SetPosition(item, set)
     if (phase == WorkoutPhase.HOLDING) {
@@ -538,7 +545,7 @@ private fun SetPosition(
             sameKind.indexOf(set) + 1,
             sameKind.size,
         )
-    Column(modifier = Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row {
             Text(position, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
             if (item.group != null) {
@@ -625,8 +632,14 @@ private fun SetValues(
                     signed = extraWeight,
                     isError = missing,
                     focusRequester = weightFocus,
-                    onStep = { adjust(SetField.KG, it) },
-                    onType = { type(SetField.KG, it) },
+                    onStep = {
+                        extraWeightFor = item.id
+                        adjust(SetField.KG, it)
+                    },
+                    onType = {
+                        extraWeightFor = item.id
+                        type(SetField.KG, it)
+                    },
                 )
             }
             ValueStepper(

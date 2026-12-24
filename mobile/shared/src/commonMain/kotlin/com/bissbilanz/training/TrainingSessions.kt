@@ -200,7 +200,10 @@ private fun TrainingSession.reopened() = WorkoutState(id = id, date = date, star
 /** The end of a workout that never got one, because its device went quiet: its last set. */
 fun TrainingSession.suggestedEnd(): String = reopened().suggestedEnd()
 
-/** Applies changes to a workout of the past. Its end stays where it is. */
+/**
+ * Applies changes to a workout of the past. Its end stays where it is, and so do the values of
+ * sets that are not done: they can still be counted.
+ */
 fun TrainingSession.edited(
     events: List<WorkoutEvent>,
     catalog: TrainingCatalog,
@@ -208,10 +211,14 @@ fun TrainingSession.edited(
     val end = endedAt ?: suggestedEnd()
     val at = instantMillis(end)
     val state = events.fold(reopened()) { state, event -> state.applyEvent(event, at) }
-    return copy(endedAt = end, doc = state.applyEvent(WorkoutEvent.Finish(), at).doc).withResults(catalog)
+    return copy(endedAt = end, doc = state.doc).withResults(catalog)
 }
 
 val TrainingSession.isStrength: Boolean get() = doc.activity == ACTIVITY_STRENGTH
+
+/** A set needs its repetitions or its seconds before it can count as done. */
+fun TrainingItem.canBeDone(set: TrainingSet): Boolean =
+    if (mode == ItemMode.REPS) set.actual?.reps != null else (set.actual?.seconds ?: 0) > 0
 
 val TrainingSession.doneSets: List<TrainingSet> get() = doc.items.flatMap { it.sets }.filter { it.status == SetStatus.DONE }
 

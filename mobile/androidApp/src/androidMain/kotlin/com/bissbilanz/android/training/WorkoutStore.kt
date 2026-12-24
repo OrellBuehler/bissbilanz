@@ -147,11 +147,10 @@ class WorkoutStore(
 
     private suspend fun uploadCopy() {
         val running = draft.value ?: return
-        if (running.state.doc.items
+        val empty =
+            running.state.doc.items
                 .isEmpty()
-        ) {
-            return
-        }
+        if (empty && running.uploadedAt == null) return
         val sentAgo = running.uploadedAt?.let { now() - it }
         if (sentAgo != null && sentAgo < UPLOAD_EVERY.inWholeMilliseconds) return
         store(running.copy(uploadedAt = now()))

@@ -130,7 +130,14 @@ fun ExercisePicker(
     val removed = if (withRemoved && !filtered) library.exercises.filter { it.archived } else emptyList()
 
     val listState = rememberLazyListState()
-    LaunchedEffect(query, equipment, muscle, tab) { listState.scrollToItem(0) }
+    val filters = listOf(query, equipment, muscle, tab).joinToString()
+
+    // Coming back from an exercise, the list is where it was left.
+    var shownFor by rememberSaveable { mutableStateOf(filters) }
+    LaunchedEffect(filters) {
+        if (shownFor != filters) listState.scrollToItem(0)
+        shownFor = filters
+    }
 
     val recentTitle = stringResource(R.string.training_recent)
     val ownTitle = stringResource(R.string.training_own_exercises)
@@ -189,7 +196,7 @@ fun ExercisePicker(
             if (others.isEmpty()) {
                 item(key = "none") { FormNote(stringResource(R.string.training_search_empty), Modifier.padding(vertical = 14.dp)) }
             }
-            if (removed.isNotEmpty()) item(key = "removed-gap") { Spacer(Modifier.height(Dimens.CardGap)) }
+            if (removed.isNotEmpty()) item(key = "removed-lead") { Spacer(Modifier.height(Dimens.CardGap)) }
             group("removed", removedTitle, removed, library, filtered, onPick)
             if (!cardio) {
                 item(key = "new") {

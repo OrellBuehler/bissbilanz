@@ -2,12 +2,15 @@ package com.bissbilanz.android.training
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.navigation.compose.NavHost
@@ -18,6 +21,8 @@ import com.bissbilanz.android.screenshots.ScreenshotApp
 import com.bissbilanz.android.screenshots.SeededApp
 import com.bissbilanz.android.screenshots.settle
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
+import com.bissbilanz.api.generated.model.TrainingExercise
+import com.bissbilanz.api.generated.model.TrainingExerciseDoc
 import com.bissbilanz.api.generated.model.TrainingSession
 import com.bissbilanz.repository.TrainingRepository
 import com.bissbilanz.training.doneSets
@@ -46,25 +51,40 @@ class TrainingFlowTest {
     @get:Rule(order = 1)
     val compose = createComposeRule()
 
-    private fun open() {
+    private fun open(route: String = "training") {
         compose.setContent {
             BissbilanzTheme {
                 val navController = rememberNavController()
-                NavHost(navController, startDestination = "training") { bissbilanzDestinations(navController) { emptyList() } }
+                NavHost(navController, startDestination = route) { bissbilanzDestinations(navController) { emptyList() } }
             }
         }
     }
 
     private fun tap(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).performClick()
 
-    private fun sessions(): List<TrainingSession> =
-        runBlocking {
-            GlobalContext
-                .get()
-                .get<TrainingRepository>()
-                .sessions()
-                .first()
-        }
+    private fun repository(): TrainingRepository = GlobalContext.get().get()
+
+    private fun sessions(): List<TrainingSession> = runBlocking { repository().sessions().first() }
+
+    private fun ownExercise(
+        id: String,
+        name: String,
+        archived: Boolean,
+    ) = TrainingExercise(
+        id = id,
+        name = name,
+        archived = archived,
+        doc =
+            TrainingExerciseDoc(
+                schemaVersion = 1,
+                equipment = "other",
+                mode = "reps",
+                perSide = false,
+                contributions = mapOf("lats" to 1.0),
+                alsoInvolved = emptyList(),
+                weightStepKg = null,
+            ),
+    )
 
     @Test
     fun aWorkoutFromTheFirstTapToTheHistory() {
@@ -122,5 +142,43 @@ class TrainingFlowTest {
         // Nobody has logged a body weight, so there is nothing to work the calories out from.
         assertNull(run.netKcal)
         compose.onNodeWithText("Running Today").assertIsDisplayed()
+    }
+
+    @Test
+    fun theLastSetIsTakenBackFromTheSummary() {
+        open()
+        compose.settle("No workouts yet")
+        tap("Start workout")
+        compose.settle("No exercise yet")
+        tap("Add exercise")
+        compose.settle("Search exercises")
+        compose.onNode(hasSetTextAction()).performTextInput("push-up")
+        compose.settle("Push-up")
+        tap("Push-up")
+        compose.settle("Set 1 of 3")
+        for (set in 1..3) {
+            compose.settle("Set $set of 3")
+            tap("Done")
+        }
+        compose.settle("All sets done")
+
+        tap("Push-up")
+        compose.settle("Set 3")
+        tap("Set 3")
+        compose.settle("Not done")
+        compose.onNodeWithText("Not done").performScrollTo().performClick()
+        compose.settle("Set 3 of 3", "Done")
+    }
+
+    @Test
+    fun theListShowsTheExercisesTakenOffIt() {
+        runBlocking {
+            repository().saveExercise(ownExercise("00000000-0000-4000-8000-000000000001", "Ring row", archived = false))
+            repository().saveExercise(ownExercise("00000000-0000-4000-8000-000000000002", "Rope climb", archived = true))
+        }
+        open("training/exercises")
+        compose.settle("Ring row")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Rope climb"))
+        compose.onNodeWithText("Rope climb").assertIsDisplayed()
     }
 }

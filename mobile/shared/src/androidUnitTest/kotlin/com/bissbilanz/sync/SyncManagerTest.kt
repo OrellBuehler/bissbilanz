@@ -24,6 +24,7 @@ import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.model.Entry
 import com.bissbilanz.repository.EntryRepository
+import com.bissbilanz.repository.TrainingRepository
 import com.bissbilanz.test.NoopErrorReporter
 import com.bissbilanz.test.TestFixtures
 import com.bissbilanz.test.appModeManager
@@ -55,6 +56,7 @@ import java.io.IOException
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -149,6 +151,26 @@ class SyncManagerTest {
 
             assertEquals(ParkReason.NOT_SUPPORTED, syncQueue.all().single().failureReason)
             assertEquals(1L, userDb.userDataDatabaseQueries.countTraining().executeAsOne())
+        }
+
+    @Test
+    fun aGivenUpChangeOfAWorkoutLetsTheWholeHistoryBeReadAgain() =
+        runTest {
+            fun loaded() = db.bissbilanzDatabaseQueries.selectSyncMeta(TrainingRepository.SYNC_META).executeAsOneOrNull() != null
+            db.bissbilanzDatabaseQueries.upsertSyncMeta(TrainingRepository.SYNC_META, "2026-03-02T17:00:00.000Z")
+            syncQueue.enqueueDocument(SyncOperation.DeleteTraining(TrainingKind.SESSION, "w1"))
+            coEvery { api.deleteTraining(any(), any(), any(), any()) } throws ApiException("refused", 400)
+            manager.syncPendingQueue()
+            assertTrue(loaded())
+
+            manager.discardParked()
+            assertFalse(loaded())
+
+            db.bissbilanzDatabaseQueries.upsertSyncMeta(TrainingRepository.SYNC_META, "2026-03-02T17:00:00.000Z")
+            syncQueue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.SESSION, "w1", "{}"))
+            coEvery { api.putTraining(any(), any(), any(), any(), any()) } throws serverNewerConflict()
+            manager.syncPendingQueue()
+            assertFalse(loaded())
         }
 
     @Test

@@ -2,6 +2,7 @@ package com.bissbilanz.sync
 
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.repository.TrainingRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -417,6 +418,14 @@ class SyncQueue(
                 db.bissbilanzDatabaseQueries.deleteFailedSyncQueueItem(id)
             }
         }
+    }
+
+    /**
+     * After the first refresh, workouts are read for the last 90 days only. A change that was
+     * given up may be to an older one, so the next refresh reads all of them again.
+     */
+    suspend fun forgetTrainingRefresh() {
+        mutex.withLock { db.bissbilanzDatabaseQueries.deleteSyncMeta(TrainingRepository.SYNC_META) }
     }
 
     suspend fun clear() =

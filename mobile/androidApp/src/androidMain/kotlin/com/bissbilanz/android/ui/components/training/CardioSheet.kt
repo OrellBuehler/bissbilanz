@@ -129,7 +129,8 @@ fun CardioSheet(
         return CardioEntry(
             id = session?.id ?: UUID.randomUUID().toString(),
             activity = activity,
-            date = day,
+            // Ended just now, it may have started before midnight.
+            date = if (chosenTime == null && date == today) startedAt.toLocalDateTime(zone).date.toString() else day,
             startedAt = isoInstant(startedAt.toEpochMilliseconds()),
             minutes = duration,
             distanceM = km?.takeIf { hasDistance && it > 0 }?.let { (it * 1000).roundToInt().toDouble() },
