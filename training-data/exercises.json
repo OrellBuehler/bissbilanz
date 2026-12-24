@@ -5,7 +5,7 @@
 			"en": "Barbell back squat",
 			"de": "Langhantel-Kniebeuge"
 		},
-		"aka": ["squat", "Kniebeuge"],
+		"aka": ["squat", "Kniebeuge", "Kniebeugen"],
 		"equipment": "barbell",
 		"pattern": "squat",
 		"mode": "reps",
@@ -29,6 +29,7 @@
 			"en": "Front squat",
 			"de": "Frontkniebeuge"
 		},
+		"aka": ["Kniebeugen"],
 		"equipment": "barbell",
 		"pattern": "squat",
 		"mode": "reps",
@@ -52,6 +53,7 @@
 			"en": "Goblet squat",
 			"de": "Goblet-Kniebeuge"
 		},
+		"aka": ["Kniebeugen"],
 		"equipment": "dumbbell",
 		"pattern": "squat",
 		"mode": "reps",
@@ -75,7 +77,7 @@
 			"en": "Bodyweight squat",
 			"de": "Kniebeuge ohne Gewicht"
 		},
-		"aka": ["air squat"],
+		"aka": ["air squat", "Kniebeugen"],
 		"equipment": "bodyweight",
 		"pattern": "squat",
 		"mode": "reps",
@@ -122,6 +124,7 @@
 			"en": "Hack squat",
 			"de": "Hackenschmidt-Kniebeuge"
 		},
+		"aka": ["Kniebeugen"],
 		"equipment": "machine",
 		"pattern": "squat",
 		"mode": "reps",
@@ -143,8 +146,9 @@
 		"id": "box-squat",
 		"name": {
 			"en": "Box squat",
-			"de": "Box-Kniebeuge"
+			"de": "Box Squat"
 		},
+		"aka": ["Box-Kniebeuge", "Kniebeugen"],
 		"equipment": "barbell",
 		"pattern": "squat",
 		"mode": "reps",
@@ -168,6 +172,7 @@
 			"en": "Paused squat",
 			"de": "Kniebeuge mit Pause"
 		},
+		"aka": ["Kniebeugen"],
 		"equipment": "barbell",
 		"pattern": "squat",
 		"mode": "reps",
@@ -191,6 +196,7 @@
 			"en": "Safety bar squat",
 			"de": "Kniebeuge mit Safety-Bar"
 		},
+		"aka": ["Kniebeugen"],
 		"equipment": "barbell",
 		"pattern": "squat",
 		"mode": "reps",
@@ -214,6 +220,7 @@
 			"en": "Zercher squat",
 			"de": "Zercher-Kniebeuge"
 		},
+		"aka": ["Kniebeugen"],
 		"equipment": "barbell",
 		"pattern": "squat",
 		"mode": "reps",
@@ -237,6 +244,7 @@
 			"en": "Smith machine squat",
 			"de": "Kniebeuge an der Multipresse"
 		},
+		"aka": ["Kniebeugen"],
 		"equipment": "machine",
 		"pattern": "squat",
 		"mode": "reps",
@@ -260,6 +268,7 @@
 			"en": "Dumbbell squat",
 			"de": "Kniebeuge mit Kurzhanteln"
 		},
+		"aka": ["Kniebeugen"],
 		"equipment": "dumbbell",
 		"pattern": "squat",
 		"mode": "reps",
@@ -283,6 +292,7 @@
 			"en": "Sumo squat",
 			"de": "Sumo-Kniebeuge"
 		},
+		"aka": ["Kniebeugen"],
 		"equipment": "dumbbell",
 		"pattern": "squat",
 		"mode": "reps",
@@ -304,8 +314,9 @@
 		"id": "belt-squat",
 		"name": {
 			"en": "Belt squat",
-			"de": "Gürtelkniebeuge"
+			"de": "Belt Squat"
 		},
+		"aka": ["Gürtelkniebeuge", "Kniebeugen"],
 		"equipment": "machine",
 		"pattern": "squat",
 		"mode": "reps",
@@ -327,8 +338,9 @@
 		"id": "pendulum-squat",
 		"name": {
 			"en": "Pendulum squat",
-			"de": "Pendelkniebeuge"
+			"de": "Pendulum Squat"
 		},
+		"aka": ["Pendelkniebeuge", "Kniebeugen"],
 		"equipment": "machine",
 		"pattern": "squat",
 		"mode": "reps",
@@ -375,7 +387,7 @@
 			"en": "Pistol squat",
 			"de": "Einbeinige Kniebeuge"
 		},
-		"aka": ["pistol"],
+		"aka": ["pistol", "Kniebeugen"],
 		"equipment": "bodyweight",
 		"pattern": "squat",
 		"mode": "reps",
@@ -418,8 +430,9 @@
 		"id": "bulgarian-split-squat",
 		"name": {
 			"en": "Bulgarian split squat",
-			"de": "Bulgarische Kniebeuge"
+			"de": "Bulgarian Split Squat"
 		},
+		"aka": ["Bulgarische Kniebeuge", "Kniebeugen"],
 		"equipment": "dumbbell",
 		"pattern": "lunge",
 		"mode": "reps",
@@ -443,6 +456,7 @@
 			"en": "Walking lunge",
 			"de": "Ausfallschritt im Gehen"
 		},
+		"aka": ["Ausfallschritte"],
 		"equipment": "dumbbell",
 		"pattern": "lunge",
 		"mode": "reps",
@@ -486,8 +500,9 @@
 		"id": "split-squat",
 		"name": {
 			"en": "Split squat",
-			"de": "Ausfallschritt im Stand"
+			"de": "Split Squat"
 		},
+		"aka": ["Ausfallschritt im Stand", "Ausfallschritte"],
 		"equipment": "dumbbell",
 		"pattern": "lunge",
 		"mode": "reps",
@@ -511,6 +526,7 @@
 			"en": "Reverse lunge",
 			"de": "Ausfallschritt rückwärts"
 		},
+		"aka": ["Ausfallschritte"],
 		"equipment": "dumbbell",
 		"pattern": "lunge",
 		"mode": "reps",
@@ -534,6 +550,7 @@
 			"en": "Forward lunge",
 			"de": "Ausfallschritt vorwärts"
 		},
+		"aka": ["Ausfallschritte"],
 		"equipment": "dumbbell",
 		"pattern": "lunge",
 		"mode": "reps",
@@ -557,6 +574,7 @@
 			"en": "Barbell lunge",
 			"de": "Ausfallschritt mit Langhantel"
 		},
+		"aka": ["Ausfallschritte"],
 		"equipment": "barbell",
 		"pattern": "lunge",
 		"mode": "reps",
@@ -580,7 +598,7 @@
 			"en": "Lateral lunge",
 			"de": "Seitlicher Ausfallschritt"
 		},
-		"aka": ["side lunge"],
+		"aka": ["side lunge", "Ausfallschritte"],
 		"equipment": "dumbbell",
 		"pattern": "lunge",
 		"mode": "reps",
@@ -691,6 +709,7 @@
 			"en": "Glute bridge",
 			"de": "Beckenheben"
 		},
+		"aka": ["Hüftbrücke"],
 		"equipment": "bodyweight",
 		"pattern": "hip-extension",
 		"mode": "reps",
@@ -710,9 +729,9 @@
 		"id": "cable-hip-extension",
 		"name": {
 			"en": "Cable hip extension (kickback)",
-			"de": "Hüftstrecken am Kabelzug"
+			"de": "Po-Kickback am Kabelzug"
 		},
-		"aka": ["kickback"],
+		"aka": ["kickback", "Hüftstrecken", "Glute Kickback"],
 		"equipment": "cable",
 		"pattern": "hip-extension",
 		"mode": "reps",
@@ -795,7 +814,7 @@
 		"id": "glute-kickback-machine",
 		"name": {
 			"en": "Glute kickback machine",
-			"de": "Glute-Kickback-Maschine"
+			"de": "Po-Kickback an der Maschine"
 		},
 		"equipment": "machine",
 		"pattern": "hip-extension",
@@ -934,9 +953,9 @@
 		"id": "trap-bar-deadlift",
 		"name": {
 			"en": "Trap-bar deadlift",
-			"de": "Kreuzheben mit Hex-Stange"
+			"de": "Kreuzheben mit Trap Bar"
 		},
-		"aka": ["hex bar"],
+		"aka": ["hex bar", "Hex-Stange"],
 		"equipment": "barbell",
 		"pattern": "hinge",
 		"mode": "reps",
@@ -980,8 +999,9 @@
 		"id": "kettlebell-swing",
 		"name": {
 			"en": "Kettlebell swing",
-			"de": "Kettlebell-Schwung"
+			"de": "Kettlebell Swing"
 		},
+		"aka": ["Kettlebell-Schwung"],
 		"equipment": "kettlebell",
 		"pattern": "hinge",
 		"mode": "reps",
@@ -1002,9 +1022,9 @@
 		"id": "back-extension",
 		"name": {
 			"en": "Back extension (45 degrees)",
-			"de": "Rückenstrecker an der Bank"
+			"de": "Hyperextension"
 		},
-		"aka": ["hyperextension"],
+		"aka": ["hyperextension", "Rückenstrecken"],
 		"equipment": "bodyweight",
 		"pattern": "hinge",
 		"mode": "reps",
@@ -1071,9 +1091,9 @@
 		"id": "deficit-deadlift",
 		"name": {
 			"en": "Deficit deadlift",
-			"de": "Kreuzheben auf Erhöhung"
+			"de": "Defizit-Kreuzheben"
 		},
-		"aka": ["deficit"],
+		"aka": ["deficit", "Kreuzheben auf Erhöhung"],
 		"equipment": "barbell",
 		"pattern": "hinge",
 		"mode": "reps",
@@ -1096,9 +1116,9 @@
 		"id": "rack-pull",
 		"name": {
 			"en": "Rack pull",
-			"de": "Kreuzheben ab Ablage"
+			"de": "Rack Pull"
 		},
-		"aka": ["rack pull"],
+		"aka": ["rack pull", "Kreuzheben ab Ablage"],
 		"equipment": "barbell",
 		"pattern": "hinge",
 		"mode": "reps",
@@ -1212,6 +1232,7 @@
 			"en": "Seated leg curl",
 			"de": "Beinbeuger sitzend"
 		},
+		"aka": ["Beinbeugen", "Beincurl"],
 		"equipment": "machine",
 		"pattern": "knee-flexion",
 		"mode": "reps",
@@ -1233,6 +1254,7 @@
 			"en": "Lying leg curl",
 			"de": "Beinbeuger liegend"
 		},
+		"aka": ["Beinbeugen", "Beincurl"],
 		"equipment": "machine",
 		"pattern": "knee-flexion",
 		"mode": "reps",
@@ -1276,6 +1298,7 @@
 			"en": "Standing leg curl",
 			"de": "Beinbeuger stehend"
 		},
+		"aka": ["Beinbeugen", "Beincurl"],
 		"equipment": "machine",
 		"pattern": "knee-flexion",
 		"mode": "reps",
@@ -1408,7 +1431,7 @@
 			"en": "Lateral band walk",
 			"de": "Seitgang mit Band"
 		},
-		"aka": ["monster walk"],
+		"aka": ["monster walk", "Theraband"],
 		"equipment": "band",
 		"pattern": "hip-abduction",
 		"mode": "reps",
@@ -1428,8 +1451,9 @@
 		"id": "clamshell",
 		"name": {
 			"en": "Clamshell",
-			"de": "Muschelübung"
+			"de": "Clamshell"
 		},
+		"aka": ["Muschel"],
 		"equipment": "band",
 		"pattern": "hip-abduction",
 		"mode": "reps",
@@ -1493,6 +1517,7 @@
 			"en": "Copenhagen adduction",
 			"de": "Copenhagen-Adduktion"
 		},
+		"aka": ["Copenhagen Plank"],
 		"equipment": "bodyweight",
 		"pattern": "hip-adduction",
 		"mode": "reps",
@@ -1578,6 +1603,7 @@
 			"en": "Standing knee raise with band",
 			"de": "Knieheben im Stand mit Band"
 		},
+		"aka": ["Theraband"],
 		"equipment": "band",
 		"pattern": "hip-flexion",
 		"mode": "reps",
@@ -1922,6 +1948,7 @@
 			"en": "Push-up",
 			"de": "Liegestütz"
 		},
+		"aka": ["Liegestützen"],
 		"equipment": "bodyweight",
 		"pattern": "horizontal-push",
 		"mode": "reps",
@@ -2040,6 +2067,7 @@
 			"en": "Incline chest press machine",
 			"de": "Schräge Brustpresse"
 		},
+		"aka": ["Schrägbankpresse"],
 		"equipment": "machine",
 		"pattern": "horizontal-push",
 		"mode": "reps",
@@ -2086,9 +2114,9 @@
 		"id": "floor-press",
 		"name": {
 			"en": "Floor press",
-			"de": "Bankdrücken am Boden"
+			"de": "Floor Press"
 		},
-		"aka": ["floor press"],
+		"aka": ["floor press", "Bodendrücken", "Bankdrücken am Boden"],
 		"equipment": "dumbbell",
 		"pattern": "horizontal-push",
 		"mode": "reps",
@@ -2135,6 +2163,7 @@
 			"en": "Incline push-up",
 			"de": "Liegestütz mit erhöhten Händen"
 		},
+		"aka": ["Liegestützen"],
 		"equipment": "bodyweight",
 		"pattern": "horizontal-push",
 		"mode": "reps",
@@ -2158,6 +2187,7 @@
 			"en": "Knee push-up",
 			"de": "Liegestütz auf den Knien"
 		},
+		"aka": ["Liegestützen"],
 		"equipment": "bodyweight",
 		"pattern": "horizontal-push",
 		"mode": "reps",
@@ -2181,6 +2211,7 @@
 			"en": "Decline push-up",
 			"de": "Liegestütz mit erhöhten Füssen"
 		},
+		"aka": ["Negativ-Liegestütz", "Liegestützen"],
 		"equipment": "bodyweight",
 		"pattern": "horizontal-push",
 		"mode": "reps",
@@ -2205,6 +2236,7 @@
 			"en": "Diamond push-up",
 			"de": "Enger Liegestütz"
 		},
+		"aka": ["Liegestützen"],
 		"equipment": "bodyweight",
 		"pattern": "horizontal-push",
 		"mode": "reps",
@@ -2226,8 +2258,9 @@
 		"id": "dip",
 		"name": {
 			"en": "Dip",
-			"de": "Barrenstütz"
+			"de": "Dip"
 		},
+		"aka": ["Dips", "Barrenstütz"],
 		"equipment": "bodyweight",
 		"pattern": "vertical-push",
 		"mode": "reps",
@@ -2344,6 +2377,7 @@
 			"en": "Assisted dip machine",
 			"de": "Dip-Maschine mit Unterstützung"
 		},
+		"aka": ["Klimmzugmaschine", "Klimmzüge", "Dips"],
 		"equipment": "machine",
 		"pattern": "vertical-push",
 		"mode": "reps",
@@ -2367,6 +2401,7 @@
 			"en": "Bench dip",
 			"de": "Dip an der Bank"
 		},
+		"aka": ["Dips"],
 		"equipment": "bodyweight",
 		"pattern": "vertical-push",
 		"mode": "reps",
@@ -2506,6 +2541,7 @@
 			"en": "Pike push-up",
 			"de": "Pike-Liegestütz"
 		},
+		"aka": ["Liegestützen"],
 		"equipment": "bodyweight",
 		"pattern": "vertical-push",
 		"mode": "reps",
@@ -2529,6 +2565,7 @@
 			"en": "Handstand push-up",
 			"de": "Handstand-Liegestütz"
 		},
+		"aka": ["Liegestützen"],
 		"equipment": "bodyweight",
 		"pattern": "vertical-push",
 		"mode": "reps",
@@ -2552,6 +2589,7 @@
 			"en": "Cable fly",
 			"de": "Fliegende am Kabelzug"
 		},
+		"aka": ["Cable Crossover", "Kabelcross"],
 		"equipment": "cable",
 		"pattern": "chest-fly",
 		"mode": "reps",
@@ -2573,7 +2611,7 @@
 			"en": "Pec deck",
 			"de": "Butterfly-Maschine"
 		},
-		"aka": ["butterfly"],
+		"aka": ["butterfly", "Butterflymaschine"],
 		"equipment": "machine",
 		"pattern": "chest-fly",
 		"mode": "reps",
@@ -2851,6 +2889,7 @@
 			"en": "Machine row",
 			"de": "Rudern an der Maschine"
 		},
+		"aka": ["Rudermaschine"],
 		"equipment": "machine",
 		"pattern": "horizontal-pull",
 		"mode": "reps",
@@ -2948,6 +2987,7 @@
 			"en": "Band row",
 			"de": "Rudern mit Band"
 		},
+		"aka": ["Theraband"],
 		"equipment": "band",
 		"pattern": "horizontal-pull",
 		"mode": "reps",
@@ -3018,6 +3058,7 @@
 			"en": "Pull-up",
 			"de": "Klimmzug"
 		},
+		"aka": ["Klimmzüge"],
 		"equipment": "bodyweight",
 		"pattern": "vertical-pull",
 		"mode": "reps",
@@ -3041,6 +3082,7 @@
 			"en": "Chin-up",
 			"de": "Klimmzug im Untergriff"
 		},
+		"aka": ["Klimmzüge"],
 		"equipment": "bodyweight",
 		"pattern": "vertical-pull",
 		"mode": "reps",
@@ -3064,6 +3106,7 @@
 			"en": "Lat pulldown",
 			"de": "Latzug"
 		},
+		"aka": ["Latziehen", "Latzugmaschine"],
 		"equipment": "cable",
 		"pattern": "vertical-pull",
 		"mode": "reps",
@@ -3087,6 +3130,7 @@
 			"en": "Assisted pull-up machine",
 			"de": "Klimmzug-Maschine mit Unterstützung"
 		},
+		"aka": ["Klimmzugmaschine", "Klimmzüge"],
 		"equipment": "machine",
 		"pattern": "vertical-pull",
 		"mode": "reps",
@@ -3110,6 +3154,7 @@
 			"en": "Band-assisted pull-up",
 			"de": "Klimmzug mit Band"
 		},
+		"aka": ["Theraband", "Klimmzüge"],
 		"equipment": "band",
 		"pattern": "vertical-pull",
 		"mode": "reps",
@@ -3133,6 +3178,7 @@
 			"en": "Neutral-grip pull-up",
 			"de": "Klimmzug im Parallelgriff"
 		},
+		"aka": ["Klimmzüge"],
 		"equipment": "bodyweight",
 		"pattern": "vertical-pull",
 		"mode": "reps",
@@ -3248,6 +3294,7 @@
 			"en": "Band pulldown",
 			"de": "Latzug mit Band"
 		},
+		"aka": ["Theraband"],
 		"equipment": "band",
 		"pattern": "vertical-pull",
 		"mode": "reps",
@@ -3296,6 +3343,7 @@
 			"en": "Straight-arm pulldown",
 			"de": "Latzug mit gestreckten Armen"
 		},
+		"aka": ["Überzüge am Kabelzug"],
 		"equipment": "cable",
 		"pattern": "shoulder-extension",
 		"mode": "reps",
@@ -3402,6 +3450,7 @@
 			"en": "Band lateral raise",
 			"de": "Seitheben mit Band"
 		},
+		"aka": ["Theraband"],
 		"equipment": "band",
 		"pattern": "shoulder-abduction",
 		"mode": "reps",
@@ -3465,6 +3514,7 @@
 			"en": "Rear delt fly",
 			"de": "Reverse Fly"
 		},
+		"aka": ["Vorgebeugtes Seitheben"],
 		"equipment": "dumbbell",
 		"pattern": "horizontal-abduction",
 		"mode": "reps",
@@ -3485,8 +3535,9 @@
 		"id": "band-pull-apart",
 		"name": {
 			"en": "Band pull-apart",
-			"de": "Band auseinanderziehen"
+			"de": "Band Pull-Apart"
 		},
+		"aka": ["Band auseinanderziehen", "Theraband"],
 		"equipment": "band",
 		"pattern": "horizontal-abduction",
 		"mode": "reps",
@@ -3575,8 +3626,9 @@
 		"id": "barbell-shrug",
 		"name": {
 			"en": "Shrug",
-			"de": "Schulterheben"
+			"de": "Shrugs"
 		},
+		"aka": ["Schulterheben"],
 		"equipment": "barbell",
 		"pattern": "scapular-elevation",
 		"mode": "reps",
@@ -3596,8 +3648,9 @@
 		"id": "dumbbell-shrug",
 		"name": {
 			"en": "Dumbbell shrug",
-			"de": "Schulterheben mit Kurzhanteln"
+			"de": "Shrugs mit Kurzhanteln"
 		},
+		"aka": ["Schulterheben"],
 		"equipment": "dumbbell",
 		"pattern": "scapular-elevation",
 		"mode": "reps",
@@ -3641,7 +3694,7 @@
 			"en": "Scapular pull-up",
 			"de": "Schulterblatt-Klimmzug"
 		},
-		"aka": ["scap pull-up"],
+		"aka": ["scap pull-up", "Klimmzüge"],
 		"equipment": "bodyweight",
 		"pattern": "scapular",
 		"mode": "reps",
@@ -3684,6 +3737,7 @@
 			"en": "Band external rotation",
 			"de": "Aussenrotation mit Band"
 		},
+		"aka": ["Theraband"],
 		"equipment": "band",
 		"pattern": "shoulder-rotation",
 		"mode": "reps",
@@ -3831,6 +3885,7 @@
 			"en": "Hammer curl",
 			"de": "Hammer-Curl"
 		},
+		"aka": ["Hammercurl"],
 		"equipment": "dumbbell",
 		"pattern": "elbow-flexion",
 		"mode": "reps",
@@ -3875,6 +3930,7 @@
 			"en": "Cable curl",
 			"de": "Curl am Kabelzug"
 		},
+		"aka": ["Kabelcurl"],
 		"equipment": "cable",
 		"pattern": "elbow-flexion",
 		"mode": "reps",
@@ -3896,6 +3952,7 @@
 			"en": "Rope hammer curl",
 			"de": "Hammer-Curl am Seil"
 		},
+		"aka": ["Hammercurl"],
 		"equipment": "cable",
 		"pattern": "elbow-flexion",
 		"mode": "reps",
@@ -4001,9 +4058,9 @@
 		"id": "reverse-curl",
 		"name": {
 			"en": "Reverse curl",
-			"de": "Curl im Obergriff"
+			"de": "Reverse Curl"
 		},
-		"aka": ["reverse curl"],
+		"aka": ["reverse curl", "Curl im Obergriff"],
 		"equipment": "barbell",
 		"pattern": "elbow-flexion",
 		"mode": "reps",
@@ -4026,6 +4083,7 @@
 			"en": "Band curl",
 			"de": "Curl mit Band"
 		},
+		"aka": ["Theraband"],
 		"equipment": "band",
 		"pattern": "elbow-flexion",
 		"mode": "reps",
@@ -4089,9 +4147,9 @@
 		"id": "lying-triceps-press",
 		"name": {
 			"en": "Lying triceps press (skull crusher)",
-			"de": "Trizepsdrücken liegend"
+			"de": "Stirndrücken"
 		},
-		"aka": ["skull crusher"],
+		"aka": ["skull crusher", "French Press", "Trizepsdrücken liegend"],
 		"equipment": "barbell",
 		"pattern": "elbow-extension",
 		"mode": "reps",
@@ -4178,9 +4236,9 @@
 		"id": "dumbbell-skull-crusher",
 		"name": {
 			"en": "Lying dumbbell triceps extension",
-			"de": "Trizepsstrecken liegend mit Kurzhanteln"
+			"de": "Stirndrücken mit Kurzhanteln"
 		},
-		"aka": ["skull crusher"],
+		"aka": ["skull crusher", "French Press"],
 		"equipment": "dumbbell",
 		"pattern": "elbow-extension",
 		"mode": "reps",
@@ -4247,6 +4305,7 @@
 			"en": "Band pushdown",
 			"de": "Trizepsdrücken mit Band"
 		},
+		"aka": ["Theraband"],
 		"equipment": "band",
 		"pattern": "elbow-extension",
 		"mode": "reps",
@@ -4269,6 +4328,7 @@
 			"en": "Wrist curl",
 			"de": "Handgelenk-Curl"
 		},
+		"aka": ["Unterarm-Curl"],
 		"equipment": "dumbbell",
 		"pattern": "wrist",
 		"mode": "reps",
@@ -4309,8 +4369,9 @@
 		"id": "wrist-roller",
 		"name": {
 			"en": "Wrist roller",
-			"de": "Handgelenkroller"
+			"de": "Wrist Roller"
 		},
+		"aka": ["Handgelenkroller", "Unterarmroller"],
 		"equipment": "other",
 		"pattern": "wrist",
 		"mode": "reps",
@@ -4332,6 +4393,7 @@
 			"en": "Hand gripper",
 			"de": "Handtrainer"
 		},
+		"aka": ["Fingerhantel"],
 		"equipment": "other",
 		"pattern": "wrist",
 		"mode": "reps",
@@ -4372,8 +4434,9 @@
 		"id": "dead-hang",
 		"name": {
 			"en": "Dead hang",
-			"de": "Aushängen an der Stange"
+			"de": "Dead Hang"
 		},
+		"aka": ["Aushängen", "Passives Hängen"],
 		"equipment": "bodyweight",
 		"pattern": "wrist",
 		"mode": "seconds",
@@ -4395,7 +4458,7 @@
 			"en": "Hanging knee or leg raise",
 			"de": "Beinheben im Hang"
 		},
-		"aka": ["leg raise"],
+		"aka": ["leg raise", "Hängendes Beinheben"],
 		"equipment": "bodyweight",
 		"pattern": "core-flexion",
 		"mode": "reps",
@@ -4418,6 +4481,7 @@
 			"en": "Crunch",
 			"de": "Crunch"
 		},
+		"aka": ["Crunches"],
 		"equipment": "bodyweight",
 		"pattern": "core-flexion",
 		"mode": "reps",
@@ -4439,6 +4503,7 @@
 			"en": "Cable crunch",
 			"de": "Crunch am Kabelzug"
 		},
+		"aka": ["Crunches"],
 		"equipment": "cable",
 		"pattern": "core-flexion",
 		"mode": "reps",
@@ -4482,6 +4547,7 @@
 			"en": "Decline crunch",
 			"de": "Crunch auf der Schrägbank"
 		},
+		"aka": ["Crunches"],
 		"equipment": "bodyweight",
 		"pattern": "core-flexion",
 		"mode": "reps",
@@ -4503,6 +4569,7 @@
 			"en": "Ab crunch machine",
 			"de": "Bauchmaschine"
 		},
+		"aka": ["Crunch-Maschine"],
 		"equipment": "machine",
 		"pattern": "core-flexion",
 		"mode": "reps",
@@ -4524,6 +4591,7 @@
 			"en": "Reverse crunch",
 			"de": "Reverse Crunch"
 		},
+		"aka": ["Crunches"],
 		"equipment": "bodyweight",
 		"pattern": "core-flexion",
 		"mode": "reps",
@@ -4543,8 +4611,9 @@
 		"id": "bicycle-crunch",
 		"name": {
 			"en": "Bicycle crunch",
-			"de": "Fahrrad-Crunch"
+			"de": "Bicycle Crunch"
 		},
+		"aka": ["Fahrrad-Crunch", "Käfer", "Crunches"],
 		"equipment": "bodyweight",
 		"pattern": "core-flexion",
 		"mode": "reps",
@@ -4609,8 +4678,9 @@
 		"id": "toes-to-bar",
 		"name": {
 			"en": "Toes to bar",
-			"de": "Zehen zur Stange"
+			"de": "Toes to Bar"
 		},
+		"aka": ["Zehen zur Stange"],
 		"equipment": "bodyweight",
 		"pattern": "core-flexion",
 		"mode": "reps",
@@ -4653,8 +4723,9 @@
 		"id": "l-sit",
 		"name": {
 			"en": "L-sit",
-			"de": "L-Sitz"
+			"de": "L-Sit"
 		},
+		"aka": ["Barrensitz", "L-Sitz"],
 		"equipment": "bodyweight",
 		"pattern": "core-flexion",
 		"mode": "seconds",
@@ -4744,6 +4815,7 @@
 			"en": "Dead bug",
 			"de": "Dead Bug"
 		},
+		"aka": ["Toter Käfer"],
 		"equipment": "bodyweight",
 		"pattern": "core-anti-extension",
 		"mode": "reps",
@@ -4830,6 +4902,7 @@
 			"en": "Rotary torso machine",
 			"de": "Rumpfdreh-Maschine"
 		},
+		"aka": ["Rotationsmaschine", "Twist-Maschine"],
 		"equipment": "machine",
 		"pattern": "core-rotation",
 		"mode": "reps",
@@ -4872,6 +4945,7 @@
 			"en": "Side plank",
 			"de": "Seitstütz"
 		},
+		"aka": ["Seitplanke"],
 		"equipment": "bodyweight",
 		"pattern": "core-anti-lateral",
 		"mode": "seconds",
@@ -4893,6 +4967,7 @@
 			"en": "Dumbbell side bend",
 			"de": "Seitbeugen mit Kurzhantel"
 		},
+		"aka": ["Seitneigung"],
 		"equipment": "dumbbell",
 		"pattern": "core-anti-lateral",
 		"mode": "reps",
@@ -4912,8 +4987,9 @@
 		"id": "bird-dog",
 		"name": {
 			"en": "Bird dog",
-			"de": "Vierfüsslerstand diagonal"
+			"de": "Bird Dog"
 		},
+		"aka": ["Vierfüsslerstand diagonal"],
 		"equipment": "bodyweight",
 		"pattern": "core-stability",
 		"mode": "reps",
@@ -4933,7 +5009,7 @@
 			"en": "Farmer's carry",
 			"de": "Farmer's Walk"
 		},
-		"aka": ["farmer walk"],
+		"aka": ["farmer walk", "Farmers Walk"],
 		"equipment": "dumbbell",
 		"pattern": "carry",
 		"mode": "seconds",
@@ -4956,6 +5032,7 @@
 			"en": "Suitcase carry",
 			"de": "Einseitiges Tragen"
 		},
+		"aka": ["Koffertragen"],
 		"equipment": "dumbbell",
 		"pattern": "carry",
 		"mode": "seconds",
@@ -5207,8 +5284,9 @@
 		"id": "jump-squat",
 		"name": {
 			"en": "Jump squat",
-			"de": "Sprungkniebeuge"
+			"de": "Jump Squat"
 		},
+		"aka": ["Sprungkniebeuge", "Kniebeugen"],
 		"equipment": "bodyweight",
 		"pattern": "plyometric",
 		"mode": "reps",
@@ -5229,8 +5307,9 @@
 		"id": "box-jump",
 		"name": {
 			"en": "Box jump",
-			"de": "Sprung auf die Box"
+			"de": "Box Jump"
 		},
+		"aka": ["Kastensprung", "Boxsprung"],
 		"equipment": "bodyweight",
 		"pattern": "plyometric",
 		"mode": "reps",
@@ -5251,9 +5330,9 @@
 		"id": "pogo-jumps",
 		"name": {
 			"en": "Pogo jumps",
-			"de": "Federnde Sprünge"
+			"de": "Pogo Jumps"
 		},
-		"aka": ["pogos"],
+		"aka": ["pogos", "Pogo-Sprünge", "Federnde Sprünge"],
 		"equipment": "bodyweight",
 		"pattern": "plyometric",
 		"mode": "reps",
@@ -5273,8 +5352,9 @@
 		"id": "mountain-climber",
 		"name": {
 			"en": "Mountain climber",
-			"de": "Bergsteiger"
+			"de": "Mountain Climber"
 		},
+		"aka": ["Bergsteiger"],
 		"equipment": "bodyweight",
 		"pattern": "conditioning",
 		"mode": "seconds",

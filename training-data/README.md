@@ -20,3 +20,4 @@ After a change run `bun run training:generate` and commit `dist/`. CI runs `bun 
 - `perSide`: one set covers both sides and the repetitions or seconds are per side.
 - `metByEffort` and `met` (no effort given) come from the 2024 Adult Compendium of Physical Activities; `compendium` names the three codes.
 - Both languages are filled, in the spelling without ß.
+- The German name is the one German-speaking gyms use, also when it is English (Shrugs, Rack Pull). Other common names, plurals included, go into `aka`: the search finds them, the apps never show them.

@@ -40,7 +40,7 @@
 			"en": "Walking",
 			"de": "Gehen"
 		},
-		"aka": ["Spazieren", "Walken"],
+		"aka": ["Spazieren", "Walken", "Nordic Walking"],
 		"appleHealth": "walking",
 		"healthConnect": "WALKING",
 		"distance": true,
@@ -129,7 +129,7 @@
 			"en": "Rowing machine",
 			"de": "Rudergerät"
 		},
-		"aka": ["rowing", "Rudern", "erg"],
+		"aka": ["rowing", "Rudern", "erg", "Rudermaschine"],
 		"appleHealth": "rowing",
 		"healthConnect": "ROWING_MACHINE",
 		"distance": true,
@@ -165,7 +165,7 @@
 			"en": "Stair climber",
 			"de": "Treppensteiger"
 		},
-		"aka": ["stairs", "Stepper"],
+		"aka": ["stairs", "Stepper", "Stairmaster"],
 		"appleHealth": "stairClimbing",
 		"healthConnect": "STAIR_CLIMBING_MACHINE",
 		"distance": false,
@@ -255,6 +255,7 @@
 			"en": "Cross-country skiing",
 			"de": "Langlauf"
 		},
+		"aka": ["Skilanglauf"],
 		"appleHealth": "crossCountrySkiing",
 		"healthConnect": "SKIING",
 		"distance": true,
@@ -289,7 +290,7 @@
 			"en": "Skating",
 			"de": "Skaten"
 		},
-		"aka": ["inline", "Inlineskaten", "Eislaufen", "Schlittschuh"],
+		"aka": ["inline", "Inlineskaten", "Eislaufen", "Schlittschuh", "Rollschuh"],
 		"appleHealth": "skatingSports",
 		"healthConnect": "SKATING",
 		"distance": true,
@@ -415,7 +416,7 @@
 			"en": "Climbing",
 			"de": "Klettern"
 		},
-		"aka": ["bouldering", "Bouldern"],
+		"aka": ["bouldering", "Bouldern", "Bergsteigen"],
 		"appleHealth": "climbing",
 		"healthConnect": "ROCK_CLIMBING",
 		"distance": false,
