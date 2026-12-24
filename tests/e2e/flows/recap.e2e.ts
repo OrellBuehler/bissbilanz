@@ -11,7 +11,7 @@ const sent = (page: Page) =>
 
 const slide = (page: Page) => page.locator('[data-slide]').getAttribute('data-slide');
 
-async function openStory(page: Page, path: string) {
+async function openStory(page: Page, path: string, input = fullDiary()) {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.addInitScript(() => {
 		const host = window as unknown as Host & { RecapAndroid: object };
@@ -22,7 +22,7 @@ async function openStory(page: Page, path: string) {
 	await expect.poll(async () => (await sent(page)).map((m) => m.type)).toContain('ready');
 	await page.evaluate(
 		(payload) => (window as unknown as Host).recapHost.load(payload),
-		JSON.stringify({ input: fullDiary() })
+		JSON.stringify({ input })
 	);
 	await expect(page.locator('[data-slide=cover]')).toBeVisible();
 }
@@ -65,4 +65,33 @@ test('the embedded review speaks German', async ({ page }) => {
 	await openStory(page, '/de/embed/recap');
 	await page.keyboard.press('ArrowRight');
 	await expect(page.getByText('stehen in deinem Tagebuch')).toBeVisible();
+});
+
+test('long food names and the edge of the phone cover no text', async ({ page }) => {
+	const SAFE = 34;
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: SAFE } });
+	const input = fullDiary();
+	for (const entry of input.entries)
+		if (entry.name) entry.name = `${entry.name} from the mountains, organic, 330 ml`;
+	await openStory(page, '/embed/recap', input);
+
+	const goTo = async (id: string) => {
+		for (let i = 0; i < 20 && (await slide(page)) !== id; i++)
+			await page.keyboard.press('ArrowRight');
+		await expect(page.locator(`[data-slide=${id}]`)).toBeVisible();
+	};
+	await goTo('foods');
+	await expect(page.getByRole('heading', { name: /…, \d+ times$/ })).toBeVisible();
+	const bars = page.locator('[data-slide=foods] [data-bar]');
+	const lead = (await page.locator('[data-slide=foods] .recap-lead').boundingBox())!;
+	for (const bar of await bars.all()) {
+		if ((await bar.evaluate((element) => getComputedStyle(element).opacity)) === '0') continue;
+		const box = (await bar.boundingBox())!;
+		expect(box.y + box.height).toBeLessThan(lead.y);
+	}
+
+	await goTo('macros');
+	const fiber = (await page.getByText('Fiber', { exact: true }).boundingBox())!;
+	expect(fiber.y + fiber.height).toBeLessThan(page.viewportSize()!.height - SAFE);
 });
