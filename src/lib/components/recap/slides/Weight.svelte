@@ -2,6 +2,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import AppMark from '$lib/components/ledger/AppMark.svelte';
 	import { bigNumber, monthName, monthOf } from '$lib/recap/format';
+	import { labelSpot, type Point } from '$lib/recap/layout';
 	import { easeInOut, easeOut, enter, enterTitle, span } from '$lib/recap/motion';
 	import Count from '../Count.svelte';
 	import type { SlideProps } from '../story';
@@ -25,9 +26,10 @@
 			: m.recap_weight_heavier({ kg, month });
 	});
 
+	const GLYPH = 7.8;
 	let width = $state(0);
 	let height = $state(0);
-	const line = $derived.by(() => {
+	const chart = $derived.by(() => {
 		if (!weight || width < 40 || height < 40) return null;
 		const { points } = weight;
 		const kilos = points.map(([, kg]) => kg);
@@ -37,6 +39,31 @@
 		const lastDay = points[points.length - 1][0];
 		const x = (day: number) => 6 + ((day - first) / Math.max(1, lastDay - first)) * (width - 12);
 		const y = (kg: number) => 26 + (height - 54) * (1 - (kg - low) / (high - low));
+		const curve = points.map(([day, kg]): Point => [x(day), y(kg)]);
+		const label = (kg: number, side: 'start' | 'end') => {
+			const text = `${bigNumber(kg, 1)} kg`;
+			const spot = labelSpot(
+				curve,
+				{ side, width: text.length * GLYPH },
+				{ width, bottom: height - 22 }
+			);
+			return { text, x: spot[0], y: spot[1] };
+		};
+		return {
+			points,
+			x,
+			y,
+			first,
+			lastDay,
+			from: label(weight.fromKg, 'start'),
+			to: label(weight.toKg, 'end'),
+			firstMonth: monthName(monthOf(recap.year, first)),
+			lastMonth: monthName(monthOf(recap.year, lastDay))
+		};
+	});
+	const line = $derived.by(() => {
+		if (!chart) return null;
+		const { points, x, y, first, lastDay } = chart;
 		const reached = first + easeInOut(span(t, 1.6, 2)) * (lastDay - first);
 		const shown = points.filter(([day]) => day <= reached);
 		const next = points[shown.length];
@@ -50,11 +77,7 @@
 		return {
 			path: `M${[...shown, tip].map(([day, kg]) => `${x(day)} ${y(kg)}`).join('L')}`,
 			x: x(tip[0]),
-			y: y(tip[1]),
-			startY: Math.max(12, Math.min(...points.slice(0, 6).map(([, kg]) => y(kg))) - 12),
-			endY: Math.max(12, Math.min(...points.slice(-6).map(([, kg]) => y(kg))) - 12),
-			first: monthName(monthOf(recap.year, first)),
-			last: monthName(monthOf(recap.year, lastDay))
+			y: y(tip[1])
 		};
 	});
 	const eatenIn = $derived(easeOut(span(t, 0.4, 1)));
@@ -112,7 +135,7 @@
 		bind:clientHeight={height}
 		aria-hidden="true"
 	>
-		{#if line}
+		{#if chart && line}
 			<svg
 				class="absolute inset-0 size-full overflow-visible font-mono"
 				font-size="13"
@@ -127,16 +150,18 @@
 					stroke-linejoin="round"
 				/>
 				<circle class="fill-recap-blue" cx={line.x} cy={line.y} r="5" />
-				<text class="fill-recap-ink" x="0" y={line.startY}>{bigNumber(weight.fromKg, 1)} kg</text>
+				<text class="weight-label" x={chart.from.x} y={chart.from.y}>{chart.from.text}</text>
 				<text
-					class="fill-recap-ink"
-					x={width}
-					y={line.endY}
+					class="weight-label"
+					x={chart.to.x}
+					y={chart.to.y}
 					text-anchor="end"
-					opacity={span(t, 3.4, 0.4)}>{bigNumber(weight.toKg, 1)} kg</text
+					opacity={span(t, 3.4, 0.4)}>{chart.to.text}</text
 				>
-				<text class="fill-recap-secondary" x="0" y={height}>{line.first}</text>
-				<text class="fill-recap-secondary" x={width} y={height} text-anchor="end">{line.last}</text>
+				<text class="fill-recap-secondary" x="0" y={height}>{chart.firstMonth}</text>
+				<text class="fill-recap-secondary" x={width} y={height} text-anchor="end"
+					>{chart.lastMonth}</text
+				>
 			</svg>
 		{/if}
 	</div>
@@ -154,6 +179,14 @@
 		gap: calc(1.6 * var(--u));
 		padding-inline: calc(6 * var(--u));
 		color: var(--recap-paper);
+	}
+
+	.weight-label {
+		fill: var(--recap-ink);
+		stroke: var(--recap-paper);
+		stroke-width: 5px;
+		stroke-linejoin: round;
+		paint-order: stroke;
 	}
 
 	.weight-figure {
