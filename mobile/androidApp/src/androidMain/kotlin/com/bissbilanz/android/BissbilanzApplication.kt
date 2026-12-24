@@ -46,6 +46,7 @@ import com.bissbilanz.foodpackage.BulkFoodUploader
 import com.bissbilanz.foodpackage.BulkUploadStore
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.recap.RecapArchive
 import com.bissbilanz.repository.*
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.server.ServerConfig
@@ -194,6 +195,7 @@ class BissbilanzApplication :
             // The fasts live in their own store; a running one left behind would come back
             // as a notification after the next boot and upload to whoever signs in next.
             koin.get<FastingManager>().wipe()
+            koin.get<RecapArchive>().clear()
         }
         // A diary entry that points at a food still waiting for its bulk upload sends that food first.
         koin.get<SyncManager>().bulkFoodGate = koin.get<BulkFoodUploader>()

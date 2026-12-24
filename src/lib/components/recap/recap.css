@@ -1,0 +1,87 @@
+.recap-stage {
+	container-type: size;
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.recap-slide {
+	--u: min(1cqw, 0.54cqh);
+	--recap-mono: var(--font-mono);
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	padding: calc(20 * var(--u) + env(safe-area-inset-top)) calc(6 * var(--u))
+		calc(8 * var(--u) + env(safe-area-inset-bottom));
+	font-size: calc(4.3 * var(--u));
+	line-height: 1.35;
+}
+
+.recap-slide p,
+.recap-slide h2 {
+	position: relative;
+	text-wrap: pretty;
+}
+
+.recap-title {
+	font-size: calc(8.6 * var(--u));
+	font-weight: 600;
+	line-height: 1.06;
+	letter-spacing: -0.035em;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+
+.recap-big {
+	position: relative;
+	font-family: var(--font-mono);
+	font-size: calc(19 * var(--u));
+	font-weight: 500;
+	line-height: 0.92;
+	letter-spacing: -0.075em;
+	white-space: nowrap;
+}
+
+.recap-lead {
+	font-size: calc(5.2 * var(--u));
+	font-weight: 500;
+	line-height: 1.28;
+	letter-spacing: -0.012em;
+}
+
+.recap-num {
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.03em;
+}
+
+.recap-gap {
+	margin-top: calc(3.5 * var(--u));
+}
+
+.recap-gap-sm {
+	margin-top: calc(1.6 * var(--u));
+}
+
+.recap-canvas {
+	position: relative;
+	min-height: 0;
+	width: 100%;
+	flex: 1;
+}
+
+.recap-button {
+	position: relative;
+	z-index: 6;
+	min-height: 48px;
+	flex: 1;
+	border: 1.5px solid currentColor;
+	border-radius: 10px;
+	padding-inline: 16px;
+	font-size: 16px;
+	font-weight: 600;
+}

@@ -225,3 +225,11 @@ object Ledger {
         @ReadOnlyComposable
         get() = LocalLedgerTypography.current
 }
+
+/** The year in review's own colours, the same in both themes (`--recap-*` in the web's `app.css`). */
+object RecapColors {
+    val ink = Color(0xFF0E1116)
+    val paper = Color(0xFFFFFFFF)
+    val blue = Color(0xFF1D4ED8)
+    val sky = Color(0xFF7CA8FF)
+}

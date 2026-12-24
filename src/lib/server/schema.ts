@@ -16,6 +16,7 @@ import {
 	check,
 	numeric
 } from 'drizzle-orm/pg-core';
+import type { Recap } from '../recap/types';
 import { sql } from 'drizzle-orm';
 
 import { servingUnitValues } from '../units';
@@ -861,6 +862,23 @@ export const fastingSessions = pgTable(
 			sql`${table.targetHours} >= 1 AND ${table.targetHours} <= 168`
 		)
 	]
+);
+
+export const yearRecaps = pgTable(
+	'year_recaps',
+	{
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		year: integer('year').notNull(),
+		version: integer('version').notNull(),
+		data: jsonb('data').$type<Recap>().notNull(),
+		shareItems: text('share_items').array(),
+		finalizedAt: timestamp('finalized_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.year] })]
 );
 
 // Weight Entries

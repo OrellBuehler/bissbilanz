@@ -103,7 +103,7 @@ final class FastingTimerManager {
     func refreshFromServer() async {
         guard !syncManager.hasPending(table: "fasts") else { return }
         do {
-            let remote = try await api.listFastingSessions(limit: FastingSessionStore.historyLimit)
+            let remote = try await api.listFastingSessions(limit: FastingSessionStore.refreshLimit)
             FastingSessionStore.mergeFromServer(remote.compactMap(\.asFastingSession))
             history = FastingSessionStore.loadHistory()
         } catch {

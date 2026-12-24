@@ -17,6 +17,7 @@ struct DashboardView: View {
     /// The tab bar's "+" (see `ContentView`); optional so the dashboard also
     /// works where no launcher is installed.
     @Environment(LogFoodLauncher.self) private var logLauncher: LogFoodLauncher?
+    @Environment(RecapStore.self) private var recaps: RecapStore?
     @AppStorage(TabBarLayout.storageKey) private var selectedTabsRaw: String = TabBarLayout.defaultRaw
 
     @State var entries: [Entry] = []
@@ -72,6 +73,7 @@ struct DashboardView: View {
     private let dashboardLayoutTip = DashboardLayoutTip()
     @State var tipHelpSlug: HelpSlug = .mobileExtras
     @State var showTipHelp = false
+    @State private var openRecap: RecapYear?
 
     /// Days the trend chart and the top-foods card look back over, ending on
     /// the selected day.
@@ -163,6 +165,15 @@ struct DashboardView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     header
+                        .recapAnnouncement($openRecap)
+
+                    if selectedDate.isToday, let year = recaps?.announcedYear {
+                        RecapBanner(
+                            year: year,
+                            onOpen: { openRecap = RecapYear(year: year, preview: false) },
+                            onDismiss: { recaps?.markSeen(year) }
+                        )
+                    }
 
                     // Widgets/watch-app discovery — TipGroup shows at most one
                     // at a time (`.ordered`: the watch tip only once the

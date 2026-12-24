@@ -103,6 +103,6 @@ class FastingSessionStore(
         private const val PREFS_NAME = "fasting"
         private const val KEY_CURRENT = "fasting_session_v1"
         private const val KEY_HISTORY = "fasting_history_v1"
-        private const val HISTORY_LIMIT = 60
+        private const val HISTORY_LIMIT = 800
     }
 }

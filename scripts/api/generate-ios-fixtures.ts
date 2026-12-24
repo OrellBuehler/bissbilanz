@@ -96,6 +96,7 @@ const SCHEMA_NAMES: string[] = [
 	'SwissFoodSearchResponse',
 	'FoodUsageResponse',
 	'RecipeUsageResponse',
+	'RecapsResponse',
 	'ChatConversationsResponse',
 	'ChatConversationResponse',
 	'ChatConversationDetailResponse',

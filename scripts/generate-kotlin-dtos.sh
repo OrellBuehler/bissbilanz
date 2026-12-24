@@ -52,6 +52,10 @@ rm -f "$OUTPUT_DIR"/CatalogByBarcode200Response.kt \
 # Inline schemas are named after the admin* operationId, so the glob catches them.
 rm -f "$OUTPUT_DIR"/Admin*.kt
 
+# The stored year in review is free-form JSON the apps pass to the story page
+# untouched (`RecapApi` reads it as a JsonObject).
+rm -f "$OUTPUT_DIR"/RecapResponse*.kt
+
 # Fix duplicate @Serializable annotation (openapi-generator multiplatform bug)
 # and strip JVM-only imports. Use `sed -i.bak` (portable across GNU + BSD/macOS),
 # then remove the backups.
