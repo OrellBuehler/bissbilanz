@@ -97,6 +97,7 @@ val sharedModule =
         single { ReminderRepository(get(), get(), get(), get(), get(), get(), get()) }
         single { StatsRepository(get(), get(), get(), get(), get()) }
         single { SleepRepository(get(), get(), get(), get(), get(), get(), get()) }
+        single { TrainingRepository(get(), get(), get(), get(), get(), get(), get()) }
         single { PreferencesRepository(get(), get(), get(), get(), get(), get()) }
         single { LocalAnalytics(get(), get()) }
         single { AnalyticsRepository(get(), get()) }

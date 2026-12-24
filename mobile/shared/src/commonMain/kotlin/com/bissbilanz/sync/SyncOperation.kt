@@ -1,5 +1,6 @@
 package com.bissbilanz.sync
 
+import com.bissbilanz.training.TrainingKind
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -253,6 +254,33 @@ sealed class SyncOperation {
         override val affectedTable = "fasts"
         override val affectedId get() = id
         override val description get() = "delete fast $id"
+    }
+
+    /**
+     * The whole document of the training module under the id the client chose. Queued with
+     * [SyncQueue.enqueueDocument], which keeps only the newest write of each document.
+     */
+    @Serializable
+    @SerialName("upsert_training")
+    data class UpsertTraining(
+        val kind: TrainingKind,
+        val id: String,
+        val body: String,
+    ) : SyncOperation() {
+        override val affectedTable get() = kind.queueTable
+        override val affectedId get() = id
+        override val description get() = "save ${kind.key} $id"
+    }
+
+    @Serializable
+    @SerialName("delete_training")
+    data class DeleteTraining(
+        val kind: TrainingKind,
+        val id: String,
+    ) : SyncOperation() {
+        override val affectedTable get() = kind.queueTable
+        override val affectedId get() = id
+        override val description get() = "delete ${kind.key} $id"
     }
 
     @Serializable

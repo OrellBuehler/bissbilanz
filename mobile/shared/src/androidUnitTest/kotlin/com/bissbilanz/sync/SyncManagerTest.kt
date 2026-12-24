@@ -28,6 +28,7 @@ import com.bissbilanz.test.NoopErrorReporter
 import com.bissbilanz.test.TestFixtures
 import com.bissbilanz.test.appModeManager
 import com.bissbilanz.test.inMemoryUserDataDatabase
+import com.bissbilanz.training.TrainingKind
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.EntryField
 import io.ktor.client.statement.HttpResponse
@@ -117,6 +118,37 @@ class SyncManagerTest {
             assertEquals(60, synced)
             assertEquals(0, syncQueue.pendingCount())
             coVerify(exactly = 60) { api.deleteEntry(any(), any(), any()) }
+        }
+
+    @Test
+    fun aWorkoutReplacedWhileItsOldVersionWasOnTheWayIsSentAgain() =
+        runTest {
+            syncQueue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.SESSION, "w1", "old"))
+            coEvery { api.putTraining(any(), any(), any(), any(), any()) } coAnswers {
+                if (thirdArg<String>() == "old") {
+                    syncQueue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.SESSION, "w1", "new"))
+                }
+            }
+
+            manager.syncPendingQueue()
+            manager.syncPendingQueue()
+
+            coVerify(exactly = 1) { api.putTraining(TrainingKind.SESSION, "w1", "old", any(), any()) }
+            coVerify(exactly = 1) { api.putTraining(TrainingKind.SESSION, "w1", "new", any(), any()) }
+            assertEquals(0, syncQueue.pendingCount())
+        }
+
+    @Test
+    fun aWorkoutTheServerHasNoRouteForIsKept() =
+        runTest {
+            userDb.userDataDatabaseQueries.insertTraining("session", "w1", "2026-03-02", "2026-03-02T17:00:00.000Z", "{}")
+            syncQueue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.SESSION, "w1", "{}"))
+            coEvery { api.putTraining(any(), any(), any(), any(), any()) } throws ApiException("no route", 404)
+
+            manager.syncPendingQueue()
+
+            assertEquals(ParkReason.NOT_SUPPORTED, syncQueue.all().single().failureReason)
+            assertEquals(1L, userDb.userDataDatabaseQueries.countTraining().executeAsOne())
         }
 
     @Test

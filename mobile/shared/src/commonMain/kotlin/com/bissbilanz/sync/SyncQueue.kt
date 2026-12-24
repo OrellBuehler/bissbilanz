@@ -51,6 +51,31 @@ class SyncQueue(
         }
     }
 
+    /**
+     * Queues a write that carries a whole document. Older writes of the same document, a parked
+     * one included, are dropped: the new one says everything they said. It gets a key of its
+     * own, since the server would answer the old one from its idempotency store.
+     */
+    suspend fun enqueueDocument(operation: SyncOperation) {
+        if (appModeManager.isLocal) return
+        val table = operation.affectedTable
+        val id = operation.affectedId
+        require(table != null && id != null) { "A document write needs the row it replaces" }
+        mutex.withLock {
+            db.bissbilanzDatabaseQueries.transaction {
+                db.bissbilanzDatabaseQueries.deleteSyncQueueByAffected(table, id)
+                insertLocked(operation)
+            }
+            _enqueueSignal.tryEmit(Unit)
+        }
+    }
+
+    /** False once a drained change was replaced, removed or wiped while it waited its turn. */
+    suspend fun contains(id: Long): Boolean =
+        mutex.withLock {
+            db.bissbilanzDatabaseQueries.selectSyncQueueItem(id).executeAsOneOrNull() != null
+        }
+
     @OptIn(ExperimentalUuidApi::class)
     private fun insertLocked(operation: SyncOperation) {
         // Same rule as [enqueue]: nothing is ever queued in Local mode.

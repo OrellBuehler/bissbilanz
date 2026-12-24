@@ -49,6 +49,7 @@ class BissbilanzApi(
     DayPropertiesApi,
     SleepApi,
     RemindersApi,
+    TrainingApi,
     AiTasksApi,
     ImagesApi,
     FoodPackageApi,

@@ -41,6 +41,7 @@ class LocalDataWiperTest {
         runTest {
             seedEverything()
             queries.insertBulkJob("f1", "user-1")
+            queries.insertTraining("session", "w1", "2024-01-15", "2024-01-15T17:00:00.000Z", "{}")
 
             assertEquals(1L, queries.countFoodLabels().executeAsOne())
             assertEquals(1L, queries.countRecipeLabels().executeAsOne())
@@ -59,6 +60,7 @@ class LocalDataWiperTest {
             assertTrue(queries.selectAllSleepEntries().executeAsList().isEmpty())
             assertNull(queries.selectPreferences().executeAsOneOrNull())
             assertTrue(queries.selectAllDayProperties().executeAsList().isEmpty())
+            assertEquals(0L, queries.countTraining().executeAsOne())
             assertEquals(0L, queries.countBulkJobs().executeAsOne().total)
             assertEquals(0L, syncQueue.pendingCount())
             assertTrue(cacheQueries.selectAllMealTypes().executeAsList().isEmpty())

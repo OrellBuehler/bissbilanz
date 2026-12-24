@@ -1,5 +1,6 @@
 package com.bissbilanz.migration
 
+import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.EntryRangeItem
 import com.bissbilanz.auth.AuthManager
@@ -9,6 +10,7 @@ import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Entry
 import com.bissbilanz.repository.loggedAtMillis
 import com.bissbilanz.sync.SyncQueue
+import com.bissbilanz.training.TrainingKind
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.Failures
 import com.bissbilanz.util.serverTotalsToPerServing
@@ -25,6 +27,8 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.todayIn
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
 
 /**
@@ -93,6 +97,8 @@ class AccountDowngrader(
             downloadDatedCollections(floor, ceiling)
             onProgress(DownloadStep.MEASUREMENTS)
             downloadWeight()
+            onProgress(DownloadStep.TRAINING)
+            downloadTraining()
             onProgress(DownloadStep.SETTINGS)
             downloadGoals()
             downloadPreferences()
@@ -156,7 +162,7 @@ class AccountDowngrader(
         appModeManager.setMode(AppMode.LOCAL)
     }
 
-    enum class DownloadStep { FOODS, RECIPES, SUPPLEMENTS, ENTRIES, MEASUREMENTS, SETTINGS }
+    enum class DownloadStep { FOODS, RECIPES, SUPPLEMENTS, ENTRIES, MEASUREMENTS, TRAINING, SETTINGS }
 
     private suspend fun localizedImageUrl(imageUrl: String?): String? {
         if (imageUrl == null || !imageUrl.startsWith("/uploads/")) return imageUrl
@@ -334,6 +340,32 @@ class AccountDowngrader(
         }
     }
 
+    /** Every document as the server sent it, the ones this app has no screens for included. */
+    private suspend fun downloadTraining() {
+        val queries = db.userDataDatabaseQueries
+        for (kind in TrainingKind.entries) {
+            val rows =
+                try {
+                    api.getTrainingRows(kind)
+                } catch (e: ApiException) {
+                    // A server without the routes has nothing to rescue.
+                    if (e.statusCode != HTTP_STATUS_NOT_FOUND) throw e
+                    return
+                }
+            queries.transaction {
+                for (row in rows) {
+                    queries.insertTraining(
+                        kind = kind.key,
+                        id = row.getValue("id").jsonPrimitive.content,
+                        date = row["date"]?.jsonPrimitive?.contentOrNull,
+                        startedAt = row["startedAt"]?.jsonPrimitive?.contentOrNull,
+                        jsonData = row.toString(),
+                    )
+                }
+            }
+        }
+    }
+
     private suspend fun downloadGoals() {
         val goals = api.getGoals() ?: return
         db.userDataDatabaseQueries.insertGoals(
@@ -401,6 +433,7 @@ class AccountDowngrader(
         private const val PAGE_SIZE = 200
         private const val WINDOW_DAYS = 360
         private const val DETAIL_CONCURRENCY = 6
+        private const val HTTP_STATUS_NOT_FOUND = 404
 
         /** Only reached when the server reports neither a creation date nor any dated row. */
         private const val FALLBACK_FLOOR = "2024-01-01"

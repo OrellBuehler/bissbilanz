@@ -1,0 +1,186 @@
+package com.bissbilanz.repository
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import com.bissbilanz.ErrorReporter
+import com.bissbilanz.api.BissbilanzApi
+import com.bissbilanz.api.generated.model.TrainingExercise
+import com.bissbilanz.api.generated.model.TrainingSession
+import com.bissbilanz.cache.BissbilanzDatabase
+import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.sync.SyncOperation
+import com.bissbilanz.sync.SyncQueue
+import com.bissbilanz.training.LastTime
+import com.bissbilanz.training.TrainingKind
+import com.bissbilanz.training.lastSetsOf
+import com.bissbilanz.training.requestBody
+import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.decodeOrNull
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.todayIn
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlin.time.Clock
+
+/**
+ * Workouts and own exercises. A document is replaced as a whole under an id the client chose,
+ * so there are no temp ids; the queue keeps only the newest write of each document.
+ */
+class TrainingRepository(
+    private val api: BissbilanzApi,
+    private val db: UserDataDatabase,
+    private val cacheDb: BissbilanzDatabase,
+    private val syncQueue: SyncQueue,
+    private val json: Json,
+    private val errorReporter: ErrorReporter,
+    private val appModeManager: AppModeManager,
+) {
+    private val queries get() = db.userDataDatabaseQueries
+
+    /** Newest first, a running workout included. */
+    fun sessions(): Flow<List<TrainingSession>> =
+        queries
+            .selectTrainingSessions()
+            .asFlow()
+            .mapToList(Dispatchers.IO)
+            .map { rows -> rows.mapNotNull { json.decodeOrNull<TrainingSession>(it.jsonData) } }
+
+    suspend fun session(id: String): TrainingSession? =
+        withContext(Dispatchers.IO) {
+            queries
+                .selectTraining(
+                    TrainingKind.SESSION.key,
+                    id,
+                ).executeAsOneOrNull()
+                ?.let { json.decodeOrNull<TrainingSession>(it.jsonData) }
+        }
+
+    fun exercises(): Flow<List<TrainingExercise>> =
+        queries
+            .selectTrainingByKind(TrainingKind.EXERCISE.key)
+            .asFlow()
+            .mapToList(Dispatchers.IO)
+            .map { rows -> rows.mapNotNull { json.decodeOrNull<TrainingExercise>(it.jsonData) } }
+
+    /** All workouts the first time, the last [REFRESH_DAYS] days after that, and the own exercises. */
+    suspend fun refresh() {
+        if (appModeManager.isLocal) return
+        try {
+            val known = cacheDb.bissbilanzDatabaseQueries.selectSyncMeta(SYNC_META).executeAsOneOrNull() != null
+            val from =
+                Clock.System
+                    .todayIn(TimeZone.currentSystemDefault())
+                    .minus(DatePeriod(days = REFRESH_DAYS))
+                    .toString()
+                    .takeIf { known }
+            val sessions = api.getTrainingSessions(from)
+            val exercises = api.getTrainingExercises()
+            replaceRows(
+                TrainingKind.SESSION,
+                sessions.associate { it.id to it },
+                inWindow = { from == null || (it ?: "") >= from },
+            ) { cache(it) }
+            replaceRows(TrainingKind.EXERCISE, exercises.associate { it.id to it }) { cache(it) }
+            withContext(Dispatchers.IO) {
+                cacheDb.bissbilanzDatabaseQueries.upsertSyncMeta(SYNC_META, Clock.System.now().toString())
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            errorReporter.captureException(e)
+        }
+    }
+
+    /** Stores a workout and queues it as a whole; an older write of it still waiting is dropped. */
+    suspend fun saveSession(session: TrainingSession) {
+        val stored = session.copy(updatedAt = Clock.System.now().toString())
+        withContext(Dispatchers.IO) { cache(stored) }
+        syncQueue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.SESSION, session.id, json.requestBody(session)))
+    }
+
+    suspend fun deleteSession(id: String) {
+        withContext(Dispatchers.IO) { queries.deleteTraining(TrainingKind.SESSION.key, id) }
+        syncQueue.enqueueDocument(SyncOperation.DeleteTraining(TrainingKind.SESSION, id))
+    }
+
+    suspend fun saveExercise(exercise: TrainingExercise) {
+        val stored = exercise.copy(updatedAt = Clock.System.now().toString())
+        withContext(Dispatchers.IO) { cache(stored) }
+        syncQueue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.EXERCISE, exercise.id, json.requestBody(exercise)))
+    }
+
+    /** The done sets of the newest finished workout with this exercise. */
+    suspend fun lastTime(
+        exerciseId: String,
+        exceptSessionId: String? = null,
+    ): LastTime? =
+        withContext(Dispatchers.IO) {
+            queries
+                .selectTrainingSessions()
+                .executeAsList()
+                .asSequence()
+                .filter { it.id != exceptSessionId }
+                .mapNotNull { json.decodeOrNull<TrainingSession>(it.jsonData)?.lastSetsOf(exerciseId) }
+                .firstOrNull()
+        }
+
+    /** The body weight on a day: the newest entry up to it. */
+    suspend fun bodyWeightOn(date: String): Double? =
+        withContext(Dispatchers.IO) {
+            queries
+                .selectAllWeightEntries()
+                .executeAsList()
+                .filter { it.entryDate <= date }
+                .maxWithOrNull(compareBy({ it.entryDate }, { it.loggedAt ?: "" }))
+                ?.weightKg
+        }
+
+    private fun cache(session: TrainingSession) {
+        queries.insertTraining(TrainingKind.SESSION.key, session.id, session.date, session.startedAt, json.encodeToString(session))
+    }
+
+    private fun cache(exercise: TrainingExercise) {
+        queries.insertTraining(TrainingKind.EXERCISE.key, exercise.id, null, null, json.encodeToString(exercise))
+    }
+
+    /**
+     * Rows with a change that was not uploaded survive, the ones the server refused included:
+     * the copy on this device may be the only one.
+     */
+    private suspend fun <T> replaceRows(
+        kind: TrainingKind,
+        server: Map<String, T>,
+        inWindow: (date: String?) -> Boolean = { true },
+        store: (T) -> Unit,
+    ) {
+        val queued =
+            syncQueue
+                .all()
+                .filter { it.operation.affectedTable == kind.queueTable }
+                .mapNotNull { it.operation.affectedId }
+                .toSet()
+        withContext(Dispatchers.IO) {
+            queries.transaction {
+                queries
+                    .selectTrainingByKind(kind.key)
+                    .executeAsList()
+                    .filter { it.id !in queued && it.id !in server && inWindow(it.date) }
+                    .forEach { queries.deleteTraining(kind.key, it.id) }
+                server.filterKeys { it !in queued }.values.forEach(store)
+            }
+        }
+    }
+
+    private companion object {
+        const val SYNC_META = "training"
+
+        /** Every refresh after the first one covers this many days. */
+        const val REFRESH_DAYS = 90
+    }
+}

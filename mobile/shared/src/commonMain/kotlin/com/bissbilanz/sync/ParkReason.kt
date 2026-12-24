@@ -19,6 +19,9 @@ object ParkReason {
     /** A 409 whose body says nothing readable. */
     const val CONFLICT = "conflict"
 
+    /** The server has no such route: it is older than the app. */
+    const val NOT_SUPPORTED = "not_supported"
+
     private const val DUPLICATE_BARCODE_CODE = "duplicate_barcode"
     private const val BARCODE_MESSAGE_PREFIX = "A food with barcode"
     private const val BARCODE_MESSAGE_MARKER = "already exists"
@@ -68,6 +71,7 @@ object ParkReason {
             reason.startsWith(
                 BARCODE_IN_USE_BY_PREFIX,
             ) -> "this barcode is already used by \"${reason.removePrefix(BARCODE_IN_USE_BY_PREFIX)}\""
+            reason == NOT_SUPPORTED -> "this server is too old for it"
             reason == CONFLICT -> "the server found a conflict with existing data"
             else -> reason
         }
