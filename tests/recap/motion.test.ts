@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { easeInOut, easeOut, enter, enterTitle, span } from '$lib/recap/motion';
+import { easeInOut, easeInOutTime, easeOut, enter, enterTitle, span } from '$lib/recap/motion';
 
 describe('motion', () => {
 	test('a span runs from 0 to 1 and stays there', () => {
@@ -13,6 +13,11 @@ describe('motion', () => {
 			expect([...values].sort((a, b) => a - b)).toEqual(values);
 		}
 		expect(easeInOut(0.5)).toBe(0.5);
+	});
+
+	test('the time of a point is where the curve reaches it', () => {
+		for (const p of [0, 0.1, 0.5, 0.73, 1]) expect(easeInOut(easeInOutTime(p))).toBeCloseTo(p);
+		expect([easeInOutTime(-1), easeInOutTime(2)]).toEqual([0, 1]);
 	});
 
 	test('an entrance starts hidden and leaves no style behind', () => {

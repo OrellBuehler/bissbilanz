@@ -5,6 +5,8 @@
 	"recap_slide_label": "{index} of {total}",
 	"recap_pause": "Pause",
 	"recap_play": "Play",
+	"recap_sound_on": "Turn sound on",
+	"recap_sound_off": "Turn sound off",
 	"recap_next": "Next",
 	"recap_previous": "Previous",
 	"recap_loading": "Adding up your year …",

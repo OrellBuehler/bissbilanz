@@ -5,6 +5,8 @@
 	"recap_slide_label": "{index} von {total}",
 	"recap_pause": "Anhalten",
 	"recap_play": "Abspielen",
+	"recap_sound_on": "Ton einschalten",
+	"recap_sound_off": "Ton ausschalten",
 	"recap_next": "Weiter",
 	"recap_previous": "Zurück",
 	"recap_loading": "Dein Jahr wird zusammengezählt …",
