@@ -49,12 +49,13 @@ final class SnapshotApp {
     private let recipeRepository: RecipeRepository
     private let weightRepository: WeightRepository
     private let sleepRepository: SleepRepository
-    private let trainingRepository: TrainingRepository
+    let trainingRepository: TrainingRepository
+    let workoutFile: WorkoutDraftFile
     let workoutStore: WorkoutStore
     private let supplementRepository: SupplementRepository
     private let reminderRepository: ReminderRepository
     private let goalsRepository: GoalsRepository
-    private let preferencesRepository: PreferencesRepository
+    let preferencesRepository: PreferencesRepository
     private let deepLinkRouter = DeepLinkRouter()
     private let foodPackageInbox = FoodPackageInbox()
     private let mealEstimator: MealEstimator
@@ -149,7 +150,8 @@ final class SnapshotApp {
             weightRepository: weightRepository, defaults: defaults
         )
         let drafts = FileManager.default.temporaryDirectory.appendingPathComponent("workout-\(UUID().uuidString)")
-        workoutStore = WorkoutStore(repository: trainingRepository, file: WorkoutDraftFile(directory: drafts))
+        workoutFile = WorkoutDraftFile(directory: drafts)
+        workoutStore = WorkoutStore(repository: trainingRepository, file: workoutFile)
         supplementRepository = SupplementRepository(
             context: context, api: api, appMode: appMode, syncManager: syncManager
         )

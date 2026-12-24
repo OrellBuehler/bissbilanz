@@ -59,15 +59,17 @@ enum UITestLaunch {
         return ProcessInfo.processInfo.environment[scannedBarcodeKey]
     }
 
-    /// Forgets whatever an earlier launch left in the app's and the App Group's defaults, so every
-    /// test starts from a new install's settings. The launch arguments (`-ui_test_mode`,
-    /// `-app_locale`) live in a domain of their own and stay. Runs first thing in the app's init.
+    /// Forgets whatever an earlier launch left in the app's and the App Group's defaults and its
+    /// running workout, so every test starts from a new install's settings. The launch arguments
+    /// (`-ui_test_mode`, `-app_locale`) live in a domain of their own and stay. Runs first thing in
+    /// the app's init.
     static func resetDefaults() {
         guard isRequested else { return }
         if let domain = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: domain)
         }
         UserDefaults(suiteName: WidgetSnapshotStore.appGroupId)?.removePersistentDomain(forName: WidgetSnapshotStore.appGroupId)
+        WorkoutDraftFile.standard().wipe()
     }
 
     /// Runs right after the mode manager is built, before the screens read the mode.
