@@ -300,9 +300,8 @@ class WorkflowUITestCase: XCTestCase {
         saveFoodForm()
     }
 
-    /// Saves the open food form. The number pad of its last field rises over the lower half of
-    /// Save and its Done button floats over the rest, so a tap on Save's centre lands on the
-    /// keyboard until it is closed.
+    /// Saves the open food form. The number pad of its last field stays up and can cover the lower
+    /// half of Save, so it is closed first.
     func saveFoodForm() {
         dismissKeyboard()
         tap(button(labeled: "Save"), "Save on the food form")
