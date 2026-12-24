@@ -92,6 +92,8 @@ test('long food names and the edge of the phone cover no text', async ({ page })
 	}
 
 	await goTo('macros');
-	const fiber = (await page.getByText('Fiber', { exact: true }).boundingBox())!;
-	expect(fiber.y + fiber.height).toBeLessThan(page.viewportSize()!.height - SAFE);
+	const labels = page.locator('[data-slide=macros]').getByText(/^(Protein|Carbs|Fat|Fiber)$/);
+	await expect(labels).toHaveText(['Fiber', 'Fat', 'Protein', 'Carbs']);
+	const lowest = (await labels.last().boundingBox())!;
+	expect(lowest.y + lowest.height).toBeLessThan(page.viewportSize()!.height - SAFE);
 });

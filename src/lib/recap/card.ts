@@ -1,11 +1,19 @@
 import * as m from '$lib/paraglide/messages';
 import { bigNumber, hoursMinutes, typeName } from './format';
+import { macrosAscending, type MacroKey } from './macros';
 import type { ShareItem } from './share';
 import type { Recap } from './types';
 
 export type CardRow = { label: string; figure: string; before?: string; after?: string };
 
 const kilos = (grams: number) => bigNumber(grams / 1000, grams < 20_000 ? 1 : 0);
+
+const MACRO_LABELS: Record<MacroKey, () => string> = {
+	protein: m.recap_protein,
+	carbs: m.recap_carbs,
+	fat: m.recap_fat,
+	fiber: m.recap_fiber
+};
 
 const signed = (value: number) =>
 	value === 0 ? bigNumber(0, 1) : `${value > 0 ? '+' : '−'}${bigNumber(Math.abs(value), 1)}`;
@@ -44,12 +52,11 @@ export function cardRows(recap: Recap, item: ShareItem): CardRow[] {
 				: [];
 		}
 		case 'macros':
-			return [
-				{ label: m.recap_protein(), figure: kilos(recap.macros.protein), after: 'kg' },
-				{ label: m.recap_carbs(), figure: kilos(recap.macros.carbs), after: 'kg' },
-				{ label: m.recap_fat(), figure: kilos(recap.macros.fat), after: 'kg' },
-				{ label: m.recap_fiber(), figure: kilos(recap.macros.fiber), after: 'kg' }
-			];
+			return macrosAscending(recap.macros).map((key) => ({
+				label: MACRO_LABELS[key](),
+				figure: kilos(recap.macros[key]),
+				after: 'kg'
+			}));
 		case 'type':
 			return [{ label: m.recap_row_type(), before: typeName(recap.type.key), figure: '' }];
 		case 'water':
