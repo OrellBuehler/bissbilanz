@@ -7,6 +7,7 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import * as m from '$lib/paraglide/messages';
 	import AppMark from '$lib/components/ledger/AppMark.svelte';
+	import { storedDesign, storeDesign, type DesignKey } from '$lib/recap/designs';
 	import { clamp, easeInOut, span } from '$lib/recap/motion';
 	import { activeShareItems, type ShareItem } from '$lib/recap/share';
 	import type { Recap } from '$lib/recap/types';
@@ -47,6 +48,7 @@
 	let sheetOpen = $state(false);
 	let items = $state<ShareItem[]>(untrack(() => activeShareItems(recap, shareItems)));
 	let savedItems = untrack(() => items.join());
+	let design = $state<DesignKey>(storedDesign());
 
 	const still = $derived(prefersReducedMotion.current);
 	const slide = $derived(slides[index]);
@@ -63,6 +65,11 @@
 		t = 0;
 	}
 
+	function choose(next: DesignKey) {
+		design = next;
+		storeDesign(next);
+	}
+
 	const story: Story = {
 		get open() {
 			return unfinished;
@@ -70,6 +77,10 @@
 		get items() {
 			return items;
 		},
+		get design() {
+			return design;
+		},
+		choose,
 		get weightShown() {
 			return weightShown;
 		},
@@ -245,4 +256,13 @@
 	</section>
 </div>
 
-<ShareSheet bind:open={sheetOpen} bind:items {recap} {unfinished} {saveOnly} onshare={shareCard} />
+<ShareSheet
+	bind:open={sheetOpen}
+	bind:items
+	{recap}
+	{design}
+	{unfinished}
+	{saveOnly}
+	onshare={shareCard}
+	ondesign={choose}
+/>

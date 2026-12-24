@@ -183,7 +183,7 @@ A yearly story ("Jahresbilanz") that opens on 31 December in the user's time zon
 - Relevance (`$lib/recap/relevance.ts`): a review needs 60 logged days. Water, sleep, supplements, fasting and weight get a slide only as a habit: enough days (`HABITS`) spread over at least 8 weeks and a quarter of the weeks with a diary. A feature tried for a week never shows.
 - Dates (`$lib/recap/availability.ts`): unlocked, settled and announced on Today (31 December to 31 January, until opened or put away); ports are `recap/RecapCalendar.kt` and `Recap/RecapCalendar.swift`, pinned by `tests/fixtures/shared/recap-dates.json`. The input the apps build is pinned by `recap-input.json`.
 - The apps show the web's story: `/embed/recap` (`$lib/embed.ts`) needs no sign-in, gets its data from the app through the bridge in `$lib/recap/host.ts`, sends no analytics or error reports and may only talk to its own server. The bridge messages and `RecapInput` are a contract with released apps: add only.
-- Share card (`$lib/recap/share.ts`, drawn by `card.ts`): the user picks the figures; sleep, weight, supplements and fasting are off until switched on.
+- Share card (`$lib/recap/share.ts`): the user picks the figures; sleep, weight, supplements and fasting are off until switched on. They also pick one of the designs in `$lib/recap/designs/` (one drawing function each, `DESIGNS` in its `index.ts`; the choice stays on the device). A design draws only the chosen lines (`sheetLines`), decoration included: the calendar marks the logged days only when "Days logged" is on the card.
 - The story's colours are the `--recap-*` tokens, the same in light and dark: the one place where full-screen colour is intended.
 
 ### Remaining budget suggestions
