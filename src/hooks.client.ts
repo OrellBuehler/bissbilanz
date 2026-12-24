@@ -1,11 +1,12 @@
 import * as Sentry from '@sentry/sveltekit';
 import type { HandleClientError } from '@sveltejs/kit/hooks';
 import { PUBLIC_SENTRY_DSN, PUBLIC_SENTRY_ENVIRONMENT } from '$app/env/public';
+import { isEmbedPath } from '$lib/embed';
 import { sentryRelease } from '$lib/sentry-release';
 import { installServerFailureReporting } from '$lib/utils/server-failure';
 import { isClientNoise, scrubBreadcrumb, THIRD_PARTY_SCRIPTS } from '$lib/utils/sentry-scrub';
 
-if (PUBLIC_SENTRY_DSN && PUBLIC_SENTRY_ENVIRONMENT) {
+if (PUBLIC_SENTRY_DSN && PUBLIC_SENTRY_ENVIRONMENT && !isEmbedPath(location.pathname)) {
 	Sentry.init({
 		dsn: PUBLIC_SENTRY_DSN,
 		environment: PUBLIC_SENTRY_ENVIRONMENT,

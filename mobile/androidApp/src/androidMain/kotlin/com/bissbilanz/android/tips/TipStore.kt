@@ -15,6 +15,9 @@ object TipIds {
     const val HEALTH_CONNECT_SLEEP = "health_connect_sleep"
 }
 
+/** The Today banner of a year's review. */
+fun recapTipId(year: Int): String = "recap-$year"
+
 /**
  * Tracks which contextual tips (see `AnchoredTip`/`HintCard`) the user has already
  * dismissed, plus a running count of successful food logs that gates the tips tied to

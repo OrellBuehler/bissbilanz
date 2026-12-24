@@ -1206,6 +1206,33 @@ const resources: Resource[] = [
 		]
 	},
 	{
+		name: 'recaps',
+		seed: seeders.recaps,
+		probes: [
+			{
+				name: 'list',
+				attack: () => ({ route: 'api/recaps', method: 'GET' }),
+				expect: [200],
+				emptyLike: true
+			},
+			{
+				name: 'GET by year',
+				attack: () => ({ route: 'api/recaps/[year]', method: 'GET', params: { year: '2026' } }),
+				expect: [404]
+			},
+			{
+				name: 'PATCH by year',
+				attack: () => ({
+					route: 'api/recaps/[year]',
+					method: 'PATCH',
+					params: { year: '2026' },
+					body: { shareItems: ['sleep'] }
+				}),
+				expect: [404]
+			}
+		]
+	},
+	{
 		name: 'day properties',
 		seed: seeders.dayProperties,
 		probes: [

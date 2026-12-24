@@ -1,0 +1,88 @@
+{
+	"year": 2026,
+	"timeZone": "Europe/Zurich",
+	"waterGoalMl": 2500,
+	"earlier": {
+		"days": 41,
+		"foods": ["food:oats", "recipe:curry"]
+	},
+	"entries": [
+		{
+			"date": "2026-03-01",
+			"meal": "Breakfast",
+			"food": "food:oats",
+			"name": "Oats",
+			"calories": 370.5,
+			"protein": 13.5,
+			"carbs": 60,
+			"fat": 7,
+			"fiber": 10,
+			"eatenAt": "2026-03-01T06:30:00Z",
+			"supplement": false
+		},
+		{
+			"date": "2026-03-01",
+			"meal": "Lunch",
+			"food": "recipe:curry",
+			"name": "Curry",
+			"calories": 640,
+			"protein": 32,
+			"carbs": 70,
+			"fat": 22,
+			"fiber": 8,
+			"eatenAt": null,
+			"supplement": false
+		},
+		{
+			"date": "2026-03-01",
+			"meal": "Dinner",
+			"food": "quick:pizza at gino's",
+			"name": "Pizza at Gino's",
+			"calories": 900,
+			"protein": 35,
+			"carbs": 110,
+			"fat": 32,
+			"fiber": 6,
+			"eatenAt": "2026-03-01T18:15:00Z",
+			"supplement": false
+		},
+		{
+			"date": "2026-03-01",
+			"meal": "Snacks",
+			"food": null,
+			"name": null,
+			"calories": 120,
+			"protein": 0,
+			"carbs": 0,
+			"fat": 0,
+			"fiber": 0,
+			"eatenAt": null,
+			"supplement": false
+		},
+		{
+			"date": "2026-03-01",
+			"meal": "Breakfast",
+			"food": "food:vitamin-d",
+			"name": "Vitamin D3",
+			"calories": 5,
+			"protein": 0,
+			"carbs": 0,
+			"fat": 0.5,
+			"fiber": 0,
+			"eatenAt": "2026-03-01T06:30:00Z",
+			"supplement": true
+		}
+	],
+	"weights": [{ "date": "2026-03-01", "kg": 75.5 }],
+	"sleep": [
+		{
+			"date": "2026-03-01",
+			"minutes": 450,
+			"bedtime": "2026-02-28T22:00:00Z",
+			"wakeTime": null
+		}
+	],
+	"supplements": [{ "date": "2026-03-01", "name": "Vitamin D" }],
+	"water": [{ "date": "2026-03-01", "ml": 1800 }],
+	"fasts": [{ "startedAt": "2026-03-01T19:00:00Z", "endedAt": "2026-03-02T11:00:00Z" }]
+}

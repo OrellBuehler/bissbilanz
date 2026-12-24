@@ -528,6 +528,27 @@ struct SharedFixtureTests {
         }
     }
 
+    // MARK: - Yearly review
+
+    @Test("The dates of the yearly review match the shared fixtures")
+    func recapDates() throws {
+        let failures = try SharedFixtures.check("recap-dates") { fixtureCase in
+            guard fixtureCase.fn == "recapDates" else {
+                throw SharedFixtureError.malformed("no Swift harness for fn \(fixtureCase.fn)")
+            }
+            let year = fixtureCase.input["year"] as? Int ?? 0
+            let today = fixtureCase.input["today"] as? String ?? ""
+            return [
+                "unlocked": RecapCalendar.isUnlocked(year, today: today),
+                "settled": RecapCalendar.isSettled(year, today: today),
+                "announced": Self.orNull(RecapCalendar.announcedYear(today: today)),
+            ] as [String: Any]
+        }
+        let fixture = try SharedFixtures.load("recap-dates")
+        #expect(!fixture.cases.isEmpty, "swift is missing from the fixture's implementations")
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
     // MARK: - Sign in with Apple
 
     @Test("The server-bound Apple nonce matches the shared fixtures")
