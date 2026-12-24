@@ -41,6 +41,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import RecapBanner from '$lib/components/recap/RecapBanner.svelte';
 	import HintCard from '$lib/components/help/HintCard.svelte';
 	import { isDismissed } from '$lib/stores/hints.svelte';
 
@@ -296,6 +297,10 @@
 				</Popover.Root>
 			{/snippet}
 		</ScreenHeader>
+
+		{#if isToday}
+			<RecapBanner />
+		{/if}
 
 		{#if !isDismissed('getting-started')}
 			<HintCard

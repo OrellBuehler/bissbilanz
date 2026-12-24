@@ -89,7 +89,7 @@ enum BulkPackageFixtures {
         return try JSONSerialization.data(withJSONObject: root)
     }
 
-    /// Writes a package to a temporary file: the manifest deflated, photos stored, like the crawler.
+    /// Writes a package to a temporary file: the manifest deflated, photos stored.
     static func writePackage(manifest: Data, images: [String: Data] = [:]) throws -> URL {
         var writer = ZipWriter(date: Date(timeIntervalSince1970: 1_790_000_000))
         try writer.add(name: "README.txt", data: Data("readme".utf8), compress: true)

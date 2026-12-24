@@ -1,0 +1,112 @@
+{
+	"description": "When a yearly review unlocks (31 December), settles (after 7 January, frozen from then on) and is announced on Today (31 December to 31 January).",
+	"implementations": {
+		"recapDates": ["typescript", "kotlin", "swift"]
+	},
+	"cases": [
+		{
+			"fn": "recapDates",
+			"name": "the day before",
+			"input": {
+				"year": 2026,
+				"today": "2026-12-30"
+			},
+			"expected": {
+				"unlocked": false,
+				"settled": false,
+				"announced": null
+			}
+		},
+		{
+			"fn": "recapDates",
+			"name": "31 December",
+			"input": {
+				"year": 2026,
+				"today": "2026-12-31"
+			},
+			"expected": {
+				"unlocked": true,
+				"settled": false,
+				"announced": 2026
+			}
+		},
+		{
+			"fn": "recapDates",
+			"name": "last open day",
+			"input": {
+				"year": 2026,
+				"today": "2027-01-07"
+			},
+			"expected": {
+				"unlocked": true,
+				"settled": false,
+				"announced": 2026
+			}
+		},
+		{
+			"fn": "recapDates",
+			"name": "first settled day",
+			"input": {
+				"year": 2026,
+				"today": "2027-01-08"
+			},
+			"expected": {
+				"unlocked": true,
+				"settled": true,
+				"announced": 2026
+			}
+		},
+		{
+			"fn": "recapDates",
+			"name": "last announced day",
+			"input": {
+				"year": 2026,
+				"today": "2027-01-31"
+			},
+			"expected": {
+				"unlocked": true,
+				"settled": true,
+				"announced": 2026
+			}
+		},
+		{
+			"fn": "recapDates",
+			"name": "February",
+			"input": {
+				"year": 2026,
+				"today": "2027-02-01"
+			},
+			"expected": {
+				"unlocked": true,
+				"settled": true,
+				"announced": null
+			}
+		},
+		{
+			"fn": "recapDates",
+			"name": "the next year begins closed",
+			"input": {
+				"year": 2027,
+				"today": "2027-01-15"
+			},
+			"expected": {
+				"unlocked": false,
+				"settled": false,
+				"announced": 2026
+			}
+		},
+		{
+			"fn": "recapDates",
+			"name": "a year before the first review",
+			"input": {
+				"year": 2025,
+				"today": "2026-01-10"
+			},
+			"expected": {
+				"unlocked": false,
+				"settled": true,
+				"announced": null
+			}
+		}
+	]
+}

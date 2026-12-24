@@ -83,6 +83,7 @@ import com.bissbilanz.android.ui.components.MealBreakdownWidget
 import com.bissbilanz.android.ui.components.MealLedger
 import com.bissbilanz.android.ui.components.NotesCard
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.RecapBanner
 import com.bissbilanz.android.ui.components.RecipeSuggestionsWidget
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SleepWidget
@@ -317,6 +318,9 @@ fun DashboardScreen(navController: NavController) {
                         .padding(horizontal = Dimens.ScreenPadding)
                         .padding(bottom = Dimens.ScreenPadding),
             ) {
+                if (selectedDate == today) {
+                    RecapBanner(koinInject(), tipStore, onOpen = { navController.navigate("recap/$it") { launchSingleTop = true } })
+                }
                 TodayHeadline(
                     hero =
                         todayHero(

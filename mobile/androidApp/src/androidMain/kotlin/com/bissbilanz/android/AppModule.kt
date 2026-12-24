@@ -28,6 +28,7 @@ import com.bissbilanz.android.images.AndroidPackageImageStore
 import com.bissbilanz.android.images.FoodImageResolver
 import com.bissbilanz.android.images.FoodImageUploader
 import com.bissbilanz.android.images.LocalImageSweeper
+import com.bissbilanz.android.recap.FileRecapArchive
 import com.bissbilanz.android.reminders.ReminderPreferences
 import com.bissbilanz.android.reminders.SupplementReminderPreferences
 import com.bissbilanz.android.sync.AccountDowngradeController
@@ -50,6 +51,7 @@ import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
 import com.bissbilanz.android.ui.viewmodels.FoodSearchViewModel
 import com.bissbilanz.android.ui.viewmodels.InsightsViewModel
 import com.bissbilanz.android.ui.viewmodels.MigrationViewModel
+import com.bissbilanz.android.ui.viewmodels.RecapViewModel
 import com.bissbilanz.android.ui.viewmodels.RecipeSuggestionsViewModel
 import com.bissbilanz.android.ui.viewmodels.RemindersViewModel
 import com.bissbilanz.android.ui.viewmodels.ServerViewModel
@@ -80,6 +82,9 @@ import com.bissbilanz.foodpackage.PackageImageStore
 import com.bissbilanz.migration.AccountDowngrader
 import com.bissbilanz.migration.LocalDataMigrator
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.recap.RecapArchive
+import com.bissbilanz.recap.RecapFast
+import com.bissbilanz.recap.RecapFasts
 import com.bissbilanz.repository.*
 import com.bissbilanz.server.ServerConfig
 import com.bissbilanz.storage.PlainStorage
@@ -92,6 +97,7 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import java.io.File
 
 /** The app's own singletons and view models, started next to `sharedModule`; the JVM screenshot tests start the same graph. */
 internal val appModule =
@@ -168,6 +174,15 @@ internal val appModule =
         }
         single { FastingSessionStore(androidContext(), get()) }
         single { FastingManager(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
+        single<RecapFasts> {
+            val store: FastingSessionStore = get()
+            RecapFasts {
+                store.loadHistory().mapNotNull { fast ->
+                    fast.endedAt?.let { RecapFast(fast.startedAt.toString(), it.toString()) }
+                }
+            }
+        }
+        single<RecapArchive> { FileRecapArchive(File(androidContext().filesDir, "recaps"), get()) }
         single { HealthConnectService(androidContext()) }
         single { HealthSyncPreferences(androidContext()) }
         single { TipStore(androidContext()) }
@@ -254,5 +269,6 @@ internal val appModule =
         viewModelOf(::SettingsViewModel)
         viewModelOf(::ServerViewModel)
         viewModel { AddFoodViewModel(get(), get(), get(), get(), get(), get(), get()) }
+        viewModelOf(::RecapViewModel)
         viewModelOf(::MigrationViewModel)
     }

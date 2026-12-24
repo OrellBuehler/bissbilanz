@@ -44,6 +44,7 @@ struct InsightsView: View {
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(AppModeManager.self) private var appModeManager
     @Environment(PreferencesRepository.self) private var preferencesRepository
+    @Environment(RecapStore.self) private var recaps: RecapStore?
     /// Pushed (from Settings) rather than a tab root: the native bar stays
     /// then, with its back button and title.
     @Environment(\.isPresented) private var isPresented
@@ -62,6 +63,7 @@ struct InsightsView: View {
     @State private var selectedTab: Tab = InsightsView.initialTab
     @State private var analytics = InsightsAnalyticsModel()
     @State private var macroSources: MacroKind?
+    @State private var openRecap: RecapYear?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -126,7 +128,14 @@ struct InsightsView: View {
     @ViewBuilder
     private var tabContent: some View {
         switch selectedTab {
-        case .overview: overviewContent
+        case .overview:
+            VStack(alignment: .leading, spacing: 30) {
+                if let recaps, !recaps.years.isEmpty {
+                    RecapSection(years: recaps.years) { openRecap = $0 }
+                }
+                overviewContent
+            }
+            .recapCover($openRecap)
         case .nutrition:
             analyticsTab {
                 NutritionInsightsTab(bundle: $0, rangeDays: analytics.range.days, references: analytics.references)
@@ -211,17 +220,23 @@ struct InsightsView: View {
         async let m = try? api.getMonthlyStats()
         async let s = try? api.getStreaks()
         async let g = try? api.getGoals()
+        async let recapYears: Void = refreshRecaps()
 
         if let w = await w { weeklyStats = w }
         if let m = await m { monthlyStats = m }
         if let s = await s { streaks = s }
         if let g = await g { goals = g }
+        await recapYears
 
         // `topFoods` is not fetched here: `loadChartData` below requests the
         // same endpoint with the same argument and assigns the same property,
         // so doing it twice sent a ninth request per load for nothing.
         await loadChartData()
         await loadCalendar()
+    }
+
+    private func refreshRecaps() async {
+        await recaps?.refresh()
     }
 
     private func loadChartData() async {
