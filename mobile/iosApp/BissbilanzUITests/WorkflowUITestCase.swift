@@ -145,6 +145,11 @@ class WorkflowUITestCase: XCTestCase {
         dismissKeyboard()
         reveal(field)
         field.coordinate(withNormalizedOffset: offset).tap()
+        awaitFocus(field, description, file: file, line: line)
+    }
+
+    /// Waits until [field] has the keyboard focus.
+    func awaitFocus(_ field: XCUIElement, _ description: String, file: StaticString = #filePath, line: UInt = #line) {
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
         if XCTWaiter().wait(for: [focused], timeout: Self.timeout) != .completed {
             fail("\(description) to take the keyboard focus", timeout: Self.timeout, file: file, line: line)
