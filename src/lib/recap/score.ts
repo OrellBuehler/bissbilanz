@@ -187,7 +187,7 @@ const SCORES: Record<string, (recap: Recap, weightShown: boolean) => Cue[]> = {
 	},
 
 	macros: ({ macros }) => {
-		const grams = [macros.fiber, macros.fat, macros.carbs, macros.protein];
+		const grams = [macros.protein, macros.carbs, macros.fat, macros.fiber].sort((a, b) => b - a);
 		const most = Math.max(...grams, 1);
 		const notes = [43, 47, 50, 55];
 		return [
