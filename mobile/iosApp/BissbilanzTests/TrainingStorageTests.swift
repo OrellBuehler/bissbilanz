@@ -1,0 +1,269 @@
+@testable import Bissbilanz
+import Foundation
+import SwiftData
+import Testing
+
+/// Workouts and own exercises between the store, the queue and the server.
+@Suite("Training storage and sync")
+@MainActor
+struct TrainingStorageTests {
+    private static let sessionsPath = "/api/training/sessions"
+    private static let exercisesPath = "/api/training/exercises"
+
+    private func stubServer(_ harness: RepositoryHarness, sessions: [TrainingSession]) throws {
+        let page = try TrainingSamples.page(sessions)
+        harness.stub("GET", Self.sessionsPath, json: page)
+        harness.stub("GET", Self.exercisesPath, json: #"{"exercises": []}"#)
+    }
+
+    private func sentRevisions(_ harness: RepositoryHarness, _ id: String) throws -> [Int] {
+        try harness.recordedBodies("PUT", "\(Self.sessionsPath)/\(id)").map {
+            try JSONDecoder().decode(TrainingSessionBody.self, from: $0).doc.rev
+        }
+    }
+
+    private func waitUntilSent(_ request: String, by harness: RepositoryHarness) async throws {
+        var waited = 0
+        while !harness.recordedRequests.contains(request), waited < 2000 {
+            try await Task.sleep(for: .milliseconds(10))
+            waited += 10
+        }
+        try #require(harness.recordedRequests.contains(request))
+    }
+
+    // MARK: - Repository
+
+    @Test("The whole history is read once, the last 90 days after that")
+    func refreshWindows() async throws {
+        let harness = try RepositoryHarness()
+        let repository = harness.trainingRepository
+        try stubServer(harness, sessions: [TrainingSamples.session(id: "old", date: "2020-01-01")])
+
+        try await repository.refresh()
+        #expect(repository.sessions?.map(\.id) == ["old"])
+        try stubServer(harness, sessions: [])
+        try await repository.refresh()
+
+        #expect(repository.sessions?.map(\.id) == ["old"], "a workout before the window is not missing")
+        let queries = harness.recordedQueries("GET", Self.sessionsPath)
+        #expect(queries.count == 2)
+        #expect(queries.first?.contains("from=") == false)
+        let from = DateFormatting.isoDay(daysBefore: TrainingStore.refreshDays)
+        #expect(queries.last?.contains("from=\(from)") == true)
+    }
+
+    @Test("Every page is read")
+    func pages() async throws {
+        let harness = try RepositoryHarness()
+        let first = try TrainingSamples.page([TrainingSamples.session(id: "w2", date: "2026-03-04")], next: "cursor")
+        let second = try TrainingSamples.page([TrainingSamples.session(id: "w1")])
+        harness.stubSequence("GET", Self.sessionsPath, [(200, first, [:]), (200, second, [:])])
+        harness.stub("GET", Self.exercisesPath, json: #"{"exercises": []}"#)
+        let repository = harness.trainingRepository
+
+        try await repository.refresh()
+
+        #expect(repository.sessions?.map(\.id) == ["w2", "w1"])
+        #expect(harness.recordedQueries("GET", Self.sessionsPath).last?.contains("before=cursor") == true)
+    }
+
+    @Test("A refresh drops what the server no longer has and keeps what it never got")
+    func refreshKeepsUnsynced() async throws {
+        let harness = try RepositoryHarness()
+        let repository = harness.trainingRepository
+        try stubServer(harness, sessions: [TrainingSamples.session(id: "gone"), TrainingSamples.session(id: "edited")])
+        try await repository.refresh()
+
+        repository.save(TrainingSamples.session(id: "edited", rev: 7))
+        repository.save(TrainingSamples.session(id: "new", date: "2026-03-05"))
+        harness.defaults.removeObject(forKey: TrainingStore.loadedKey)
+        try stubServer(harness, sessions: [TrainingSamples.session(id: "edited", rev: 2)])
+        try await repository.refresh()
+
+        #expect(repository.sessions?.map(\.id) == ["new", "edited"])
+        #expect(repository.session(id: "edited")?.doc.rev == 7)
+    }
+
+    @Test("Last time and the body weight come from the device")
+    func deviceReads() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let repository = harness.trainingRepository
+        try harness.context.insert(LocalWeightEntry(entry: harness.weight(id: "w", date: "2026-03-01", kg: 74)))
+        try harness.context.save()
+        repository.save(TrainingSamples.session(id: "w1"))
+        repository.save(TrainingSamples.session(id: "w2", date: "2026-03-04"))
+        await repository.loadIfNeeded()
+
+        #expect(repository.lastTime("barbell-back-squat")?.date == "2026-03-04")
+        #expect(repository.lastTime("barbell-back-squat", except: "w2")?.date == "2026-03-02")
+        #expect(repository.lastTime("running") == nil)
+        #expect(repository.bodyWeight(on: "2026-03-02") == 74)
+        #expect(repository.bodyWeight(on: "2026-02-01") == nil)
+        #expect(harness.syncManager.queuedRows().isEmpty, "Local mode queues nothing")
+    }
+
+    @Test("A document of a kind without screens keeps every field")
+    func unknownKindsKeepTheirFields() throws {
+        let json: [String: Any] = ["id": "p1", "updatedAt": "2026-03-02T17:00:00.000Z", "doc": ["zz": 1], "name": "A"]
+        let row = try #require(TrainingRow(kind: .plan, json: json))
+        let body = try JSONSerialization.jsonObject(with: TrainingRow.requestBody(of: row.jsonData)) as? [String: Any]
+        #expect(body.map { Set($0.keys) } == ["doc", "name"])
+        #expect((body?["doc"] as? [String: Int]) == ["zz": 1])
+    }
+
+    // MARK: - Queue
+
+    @Test("Only the newest write of a workout is sent")
+    func newestWriteWins() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("PUT", "\(Self.sessionsPath)/w1")
+        let repository = harness.trainingRepository
+
+        for rev in 1 ... 3 {
+            repository.save(TrainingSamples.session(id: "w1", rev: rev))
+        }
+        #expect(harness.syncManager.queuedRows().count == 1)
+        await harness.syncManager.drainPendingQueue()
+
+        #expect(try sentRevisions(harness, "w1") == [3])
+        #expect(harness.syncManager.queuedRows().isEmpty)
+        let headers = try #require(harness.recordedHeaders("PUT", "\(Self.sessionsPath)/w1").first)
+        #expect(headers["Idempotency-Key"] != nil)
+        #expect(headers["X-Client-Edited-At"] != nil)
+    }
+
+    @Test("A set finished while the workout uploads goes out after it")
+    func writeDuringUpload() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("PUT", "\(Self.sessionsPath)/w1", delayMs: 300)
+        let repository = harness.trainingRepository
+        repository.save(TrainingSamples.session(id: "w1", rev: 1))
+
+        let drain = Task { await harness.syncManager.drainPendingQueue() }
+        try await waitUntilSent("PUT \(Self.sessionsPath)/w1", by: harness)
+        repository.save(TrainingSamples.session(id: "w1", rev: 2))
+        _ = await drain.value
+        await harness.syncManager.drainPendingQueue()
+
+        #expect(try sentRevisions(harness, "w1") == [1, 2])
+        #expect(harness.syncManager.queuedRows().isEmpty)
+        let keys = harness.recordedHeaders("PUT", "\(Self.sessionsPath)/w1").compactMap { $0["Idempotency-Key"] }
+        #expect(Set(keys).count == 2)
+    }
+
+    @Test("A server without the routes parks the workout, and a refresh keeps it")
+    func olderServer() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("PUT", "\(Self.sessionsPath)/w1", status: 404)
+        let repository = harness.trainingRepository
+        repository.save(TrainingSamples.session(id: "w1"))
+
+        await harness.syncManager.drainPendingQueue()
+
+        let parked = try #require(harness.syncManager.parkedRows().first)
+        #expect(parked.failureReason == L10n.syncServerTooOld)
+        try stubServer(harness, sessions: [])
+        try await repository.refresh()
+        #expect(repository.sessions?.map(\.id) == ["w1"])
+
+        repository.save(TrainingSamples.session(id: "w1", rev: 2))
+        #expect(harness.syncManager.parkedRows().isEmpty, "a newer write takes the refused one's place")
+        #expect(harness.syncManager.queuedRows().count == 1)
+    }
+
+    @Test("Dropping a refused workout removes it from the device")
+    func discardParked() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("PUT", "\(Self.sessionsPath)/w1", status: 400, json: #"{"error": "invalid"}"#)
+        let repository = harness.trainingRepository
+        repository.save(TrainingSamples.session(id: "w1"))
+        await harness.syncManager.drainPendingQueue()
+
+        try harness.syncManager.discardParked(#require(harness.syncManager.parkedRows().first))
+        await repository.load()
+
+        #expect(harness.syncManager.queuedRows().isEmpty)
+        #expect(repository.sessions?.isEmpty == true)
+    }
+
+    @Test("Deleting a workout replaces its queued write, and one already gone is fine")
+    func deletes() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("DELETE", "\(Self.sessionsPath)/w1", status: 404)
+        let repository = harness.trainingRepository
+        repository.save(TrainingSamples.session(id: "w1"))
+        repository.deleteSession(id: "w1")
+
+        await harness.syncManager.drainPendingQueue()
+
+        #expect(harness.recordedRequests == ["DELETE \(Self.sessionsPath)/w1"])
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("An own exercise is stored and queued as a whole")
+    func ownExercises() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("PUT", "\(Self.exercisesPath)/own-1")
+        let repository = harness.trainingRepository
+        await repository.loadIfNeeded()
+        repository.save(TrainingSamples.exercise)
+        var archived = TrainingSamples.exercise
+        archived.archived = true
+        repository.save(archived)
+
+        #expect(repository.exercises?.map(\.archived) == [true])
+        await harness.syncManager.drainPendingQueue()
+        let bodies = harness.recordedBodies("PUT", "\(Self.exercisesPath)/own-1")
+        #expect(try bodies.map { try JSONDecoder().decode(TrainingExerciseBody.self, from: $0).archived } == [true])
+    }
+
+    // MARK: - Moving between the device and an account
+
+    @Test("A first sign-in uploads the workouts under their own ids")
+    func signInUploads() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        harness.trainingRepository.save(TrainingSamples.session(id: "w1"))
+        harness.trainingRepository.save(TrainingSamples.exercise)
+        harness.stub("PUT", "\(Self.sessionsPath)/w1")
+        harness.stub("PUT", "\(Self.exercisesPath)/own-1")
+        let migrator = harness.migrator
+        #expect(migrator.plan().total == 2)
+
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        #expect(harness.appMode.mode == .synced)
+        #expect(try sentRevisions(harness, "w1") == [1])
+        #expect(harness.recordedBodies("PUT", "\(Self.exercisesPath)/own-1").count == 1)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+        #expect(harness.trainingRepository.session(id: "w1") != nil)
+    }
+
+    @Test("A server without the routes keeps the workouts in the queue instead of failing the move")
+    func signInAtAnOlderServer() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        harness.trainingRepository.save(TrainingSamples.session(id: "w1"))
+        let migrator = harness.migrator
+
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        #expect(harness.syncManager.queuedRows().map(\.type) == ["upsert_training"])
+        #expect(harness.trainingRepository.session(id: "w1") != nil)
+    }
+
+    @Test("Signing out leaves no workout behind")
+    func signOut() throws {
+        let harness = try RepositoryHarness()
+        harness.trainingRepository.save(TrainingSamples.session(id: "w1"))
+        let migrator = harness.migrator
+        var wiped = false
+        migrator.onLocalDataWiped = { wiped = true }
+
+        migrator.wipeLocalData()
+
+        #expect(wiped)
+        #expect(TrainingStore.rows(.session, in: harness.context).isEmpty)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+}

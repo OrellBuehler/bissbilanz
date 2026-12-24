@@ -196,7 +196,7 @@ enum PendingChangeDescriber {
             fields += genericFields(of: patch)
             return simple(.update, title: title, subject: nil, fields: fields, extras: [dateText(date)])
         case let .deleteWeight(id), let .deleteSleep(id), let .deleteSupplement(id),
-             let .deleteReminder(id), let .deleteFast(id):
+             let .deleteReminder(id), let .deleteFast(id), let .deleteTraining(_, id):
             return deletion(title: title, subject: nil, label: nil, id: id, notes: [])
         case let .createWeight(body, _):
             return generic(
@@ -219,7 +219,25 @@ enum PendingChangeDescriber {
         case let .createReminder(body, _): return generic(kind: .create, title: title, value: body)
         case let .updateReminder(_, body): return generic(kind: .update, title: title, value: body)
         case let .upsertFast(_, body): return generic(kind: .update, title: title, value: body)
+        case let .upsertTraining(kind, _, body): return training(kind, body, title: title)
         }
+    }
+
+    /// The day and size of a workout; its document would list every set.
+    private static func training(_ kind: TrainingKind, _ body: Data, title: String) -> PendingChangeDetails {
+        let content = LocalStoreCoding.decode(TrainingSessionBody.self, from: body)
+        let name = content?.doc.name ?? LocalStoreCoding.decode(TrainingExerciseBody.self, from: body)?.name
+        guard kind == .session, let content else {
+            return simple(.update, title: title, subject: nonEmpty(name), fields: [])
+        }
+        return simple(
+            .update, title: title, subject: nonEmpty(name),
+            fields: [
+                field(L10n.date, dateText(content.date)),
+                field(L10n.trainingExercises, "\(content.doc.items.count)"),
+            ],
+            extras: [dateText(content.date)]
+        )
     }
 
     /// Kind of change a stored `typeName` stands for.
@@ -246,6 +264,7 @@ enum PendingChangeDescriber {
              "log_supplement", "unlog_supplement": "pills"
         case "set_day_properties", "delete_day_properties": "calendar"
         case "upsert_fast", "delete_fast": "timer"
+        case "upsert_training", "delete_training": "dumbbell"
         case "update_preferences": "gearshape"
         default: "arrow.triangle.2.circlepath"
         }

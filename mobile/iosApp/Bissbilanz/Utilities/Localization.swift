@@ -2120,6 +2120,14 @@ enum L10n {
         )
     }
 
+    static var syncServerTooOld: String {
+        localized(
+            "sync_server_too_old",
+            en: "This server is too old for it. It uploads once the server is updated and you retry.",
+            de: "Dieser Server ist zu alt dafür. Nach einem Update des Servers kannst du es nochmals versuchen."
+        )
+    }
+
     static var syncConflictGeneric: String {
         localized(
             "sync_conflict_generic",
@@ -2425,6 +2433,16 @@ enum L10n {
                 "sync_delete_fast",
                 en: "Deleted fast",
                 de: "Fasten gelöscht"
+            )
+        case "upsert_training": localized(
+                "sync_save_training",
+                en: "Saved training",
+                de: "Training gespeichert"
+            )
+        case "delete_training": localized(
+                "sync_delete_training",
+                en: "Deleted workout",
+                de: "Workout gelöscht"
             )
         case "update_preferences": localized(
                 "sync_update_preferences",
@@ -3215,6 +3233,8 @@ enum L10n {
             )
         case .reminders:
             localized("migration_step_reminders", en: "Uploading reminders", de: "Erinnerungen hochladen")
+        case .training:
+            localized("migration_step_training", en: "Uploading workouts", de: "Workouts hochladen")
         }
     }
 

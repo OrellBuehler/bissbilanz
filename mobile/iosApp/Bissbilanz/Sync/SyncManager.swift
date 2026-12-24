@@ -150,6 +150,24 @@ final class SyncManager {
         scheduleDrain()
     }
 
+    /// Persists the write of a document that is replaced as a whole. Every older write of it
+    /// goes, one the server refused included: the newest holds everything they did.
+    func enqueueDocument(_ operation: SyncOperation) {
+        guard !appMode.isLocal, let table = operation.affectedTable, let id = operation.affectedId else { return }
+        for row in queuedOperations(table: table, affectedId: id) {
+            PendingChangeSnapshots.forget(rowId: row.id)
+            context.delete(row)
+        }
+        enqueue(operation)
+    }
+
+    /// Ids with a change that is not on the server, parked ones included: the local copy of
+    /// a document may be the only one, so a refresh has to leave it alone.
+    func unsyncedDocumentIds(table: String) -> Set<String> {
+        let descriptor = FetchDescriptor<PendingSyncOperation>(predicate: #Predicate { $0.affectedTable == table })
+        return Set(((try? context.fetch(descriptor)) ?? []).compactMap(\.affectedId))
+    }
+
     /// Affected ids that still have an un-uploaded queued write for `table`. A
     /// refresh uses this to avoid overwriting optimistic local rows with stale
     /// server state while their edit is still waiting in the queue. Parked rows
@@ -437,14 +455,15 @@ final class SyncManager {
                 row.sentPayload = row.payload
                 save()
             }
+            let rowId = row.id
             do {
                 let createdId = try await execute(
                     operation,
-                    queuedRowId: row.id,
+                    queuedRowId: rowId,
                     idempotencyKey: row.idempotencyKey,
                     clientEditedAt: row.clientEditedAt
                 )
-                if !row.isDeleted {
+                if !row.isDeleted, isQueued(rowId) {
                     if let createdId {
                         queueEditsMadeDuringUpload(of: row, sent: operation, serverId: createdId)
                     }
@@ -453,6 +472,9 @@ final class SyncManager {
                 forgetEntrySnapshot(operation)
                 processed += 1
             } catch {
+                // A newer write of the same document took this one's place during the upload,
+                // or the user dropped it: what the server said about it no longer matters.
+                if row.isDeleted || !isQueued(rowId) { continue }
                 let kind = Self.classify(error, isOnline: connectivity.isOnline)
                 var conflictBody: Data?
                 if let apiError = error as? APIError, case let .conflict(_, body) = apiError {
@@ -495,6 +517,15 @@ final class SyncManager {
                 case .notFound where isDelete:
                     remove(row)
                     processed += 1
+
+                // A document is created by the same request that replaces it, so nothing can
+                // be missing but the route: the server is older than the app.
+                case .notFound where isDocumentWrite(operation):
+                    parkFailed(row, operation, reason: L10n.syncServerTooOld)
+                    ErrorReporter.captureWarning(
+                        "Sync op parked: not supported by the server",
+                        context: dropContext(operation, row, outcome: "parked_not_supported", status: 404)
+                    )
 
                 // A create has no prior record of its own that could have been
                 // "deleted on another device" — its only 404 comes from a
@@ -1529,6 +1560,16 @@ final class SyncManager {
                 clientEditedAt: clientEditedAt
             )
 
+        case let .upsertTraining(kind, id, body):
+            try await api.putTraining(
+                kind, id: id, body: body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt
+            )
+
+        case let .deleteTraining(kind, id):
+            try await api.deleteTraining(
+                kind, id: id, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt
+            )
+
         case let .updatePreferences(body):
             _ = try await api.updatePreferences(body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
 
@@ -1650,11 +1691,20 @@ final class SyncManager {
         switch operation {
         case .deleteFood, .deleteEntry, .deleteRecipe, .deleteWeight,
              .deleteSupplement, .deleteSleep, .deleteDayProperties,
-             .deleteFast, .unlogSupplement, .deleteReminder:
+             .deleteFast, .deleteTraining, .unlogSupplement, .deleteReminder:
             true
         default:
             false
         }
+    }
+
+    private func isDocumentWrite(_ operation: SyncOperation) -> Bool {
+        if case .upsertTraining = operation { true } else { false }
+    }
+
+    private func isQueued(_ rowId: UUID) -> Bool {
+        let descriptor = FetchDescriptor<PendingSyncOperation>(predicate: #Predicate { $0.id == rowId })
+        return ((try? context.fetchCount(descriptor)) ?? 1) > 0
     }
 
     /// Ops that insert a brand-new server row. These have no prior record of
@@ -1888,6 +1938,7 @@ final class SyncManager {
         if let operation {
             dates.formUnion(releaseDependents(of: row, operation: operation))
             forgetEntrySnapshot(operation)
+            forgetDocument(operation)
         }
         PendingChangeSnapshots.forget(rowId: row.id)
         context.delete(row)
@@ -1897,6 +1948,14 @@ final class SyncManager {
         Task { [weak self] in
             await self?.onConflictResolved?(dates)
         }
+    }
+
+    /// A refused document may exist on this device only, and a refresh keeps every row it
+    /// knows a change for; the server's copy, if there is one, comes back with the next one.
+    private func forgetDocument(_ operation: SyncOperation) {
+        guard case let .upsertTraining(kind, id, _) = operation else { return }
+        TrainingStore.delete(kind, id: id, in: context)
+        TrainingStore.forgetRefresh()
     }
 
     /// All queued rows in FIFO order.
@@ -2018,6 +2077,9 @@ final class SyncManager {
 
         case let .upsertFast(id, _), let .deleteFast(id):
             ids["sync.fast_id"] = id
+
+        case let .upsertTraining(_, id, _), let .deleteTraining(_, id):
+            ids["sync.training_id"] = id
 
         case .updatePreferences:
             break

@@ -107,6 +107,8 @@ const SCHEMA_NAMES: string[] = [
 	'ChatRunResponse',
 	'ChatActionDecisionResponse',
 	'ChatErrorResponse',
+	'TrainingSessionsResponse',
+	'TrainingExercisesResponse',
 	'WidgetInstallationResponse',
 	'WidgetSummaryResponse'
 ];

@@ -7,13 +7,16 @@ import Testing
 struct LocalSchemaTests {
     @Test("Every version lists every persisted model, including the sync queue")
     func versionedSchemaCoversAllModels() {
-        #expect(LocalSchemaV1.models.count == LocalStore.dataModels.count + 1)
-        #expect(LocalSchemaV2.models.count == LocalStore.dataModels.count + 1)
-        #expect(LocalSchemaV3.models.count == LocalStore.dataModels.count + 2)
-        #expect(LocalSchemaV4.models.count == LocalStore.dataModels.count + 2)
-        #expect(LocalSchemaV5.models.count == LocalStore.dataModels.count + 2)
-        #expect(LocalMigrationPlan.schemas.count == 5)
-        #expect(LocalMigrationPlan.stages.count == 4)
+        // The training documents came with V6; the versions before it keep their own lists.
+        let before = LocalStore.dataModels.count - 1
+        #expect(LocalSchemaV1.models.count == before + 1)
+        #expect(LocalSchemaV2.models.count == before + 1)
+        #expect(LocalSchemaV3.models.count == before + 2)
+        #expect(LocalSchemaV4.models.count == before + 2)
+        #expect(LocalSchemaV5.models.count == before + 2)
+        #expect(LocalSchemaV6.models.count == LocalStore.dataModels.count + 2)
+        #expect(LocalMigrationPlan.schemas.count == 6)
+        #expect(LocalMigrationPlan.stages.count == 5)
     }
 
     @Test("A store written by v1.52.0 migrates to the current schema with its rows intact")
@@ -114,6 +117,43 @@ struct LocalSchemaTests {
         #expect(rows.count == 1)
         #expect(rows.first?.name == "Tomato Soup")
         #expect(rows.first?.labels == [])
+    }
+
+    @Test("A store written before the training documents opens with its rows and queue intact and takes a workout")
+    func storesWithoutTrainingUpgrade() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LocalSchemaTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Bissbilanz.store")
+
+        let legacySchema = Schema(versionedSchema: LocalSchemaV5.self)
+        do {
+            let legacy = try ModelContainer(
+                for: legacySchema,
+                configurations: [ModelConfiguration(schema: legacySchema, url: url, cloudKitDatabase: .none)]
+            )
+            let row = PendingSyncOperation()
+            row.type = "create_food"
+            legacy.mainContext.insert(LocalGoals(goals: .defaults))
+            legacy.mainContext.insert(row)
+            try legacy.mainContext.save()
+        }
+
+        let schema = LocalStore.schema
+        let container = try ModelContainer(
+            for: schema,
+            migrationPlan: LocalMigrationPlan.self,
+            configurations: [ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)]
+        )
+        let context = container.mainContext
+        #expect(try context.fetchCount(FetchDescriptor<LocalGoals>()) == 1)
+        #expect(try context.fetch(FetchDescriptor<PendingSyncOperation>()).map(\.type) == ["create_food"])
+        #expect(TrainingStore.rows(.session, in: context).isEmpty)
+
+        TrainingStore.upsert(TrainingSamples.session(id: "w1"), in: context)
+        try context.save()
+        #expect(TrainingStore.row(.session, id: "w1", in: context)?.toSession() == TrainingSamples.session(id: "w1"))
     }
 
     @Test("Version hashes are cut to four bytes of hex")

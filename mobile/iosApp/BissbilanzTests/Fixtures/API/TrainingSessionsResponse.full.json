@@ -1,0 +1,106 @@
+{
+	"nextBefore": "sample-nextBefore",
+	"sessions": [
+		{
+			"createdAt": "sample-createdAt",
+			"date": "sample-date",
+			"doc": {
+				"activity": "sample-activity",
+				"bodyWeightKg": 12.5,
+				"cardio": {
+					"easyMin": 12.5,
+					"hardMin": 12.5,
+					"moderateMin": 12.5,
+					"source": "sample-source"
+				},
+				"distanceM": 12.5,
+				"energy": {
+					"met": 12.5,
+					"source": "sample-source"
+				},
+				"exported": [
+					{
+						"externalId": "sample-externalId",
+						"source": "sample-source"
+					}
+				],
+				"heart": {
+					"avg": 12.5,
+					"curve": [12.5],
+					"curveStepSec": 3,
+					"peak": 12.5,
+					"source": "sample-source",
+					"zoneSeconds": [12.5]
+				},
+				"items": [
+					{
+						"exerciseId": "sample-exerciseId",
+						"group": "sample-group",
+						"id": "090b1ede-7ad7-48bf-8e79-4b8c48f202d5",
+						"mode": "sample-mode",
+						"name": "sample-name",
+						"note": "sample-note",
+						"pain": {
+							"note": "sample-note",
+							"score": 3
+						},
+						"perSide": true,
+						"restSec": 3,
+						"sets": [
+							{
+								"actual": {
+									"kg": 12.5,
+									"meters": 12.5,
+									"reps": 3,
+									"seconds": 3,
+									"secondsRight": 3
+								},
+								"doneAt": "sample-doneAt",
+								"effort": 12.5,
+								"heart": {
+									"after60": 12.5,
+									"before": 12.5,
+									"peak": 12.5,
+									"samples": 3
+								},
+								"id": "f86fb0e1-be79-4e06-8a74-fcc731be72f4",
+								"kind": "sample-kind",
+								"startedAt": "sample-startedAt",
+								"status": "sample-status",
+								"target": {
+									"intensity": "sample-intensity",
+									"kg": 12.5,
+									"meters": 12.5,
+									"reps": [3],
+									"seconds": 3
+								}
+							}
+						]
+					}
+				],
+				"linkedWorkout": {
+					"endedAt": "sample-endedAt",
+					"externalId": "sample-externalId",
+					"kcal": 12.5,
+					"source": "sample-source",
+					"startedAt": "sample-startedAt"
+				},
+				"name": "sample-name",
+				"notes": "sample-notes",
+				"origin": "sample-origin",
+				"planDayId": "3c75aa2f-274d-483c-883d-29c56822ff1a",
+				"planId": "50d9889b-b720-4438-8158-5c11c4d29176",
+				"readiness": 3,
+				"recordedBy": "sample-recordedBy",
+				"rev": 3,
+				"schemaVersion": 3,
+				"workoutEffort": 12.5
+			},
+			"endedAt": "sample-endedAt",
+			"id": "6edd75f6-6080-4df7-8753-7464455736cd",
+			"netKcal": 3,
+			"startedAt": "sample-startedAt",
+			"updatedAt": "sample-updatedAt"
+		}
+	]
+}

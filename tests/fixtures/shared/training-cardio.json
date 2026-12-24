@@ -1,8 +1,8 @@
 {
 	"$comment": "Minutes by effort and calories above resting of one workout, against training-data/dist. A workout is `minutes` long (null: still running); the cardio sets of a strength workout are listed as they are stored, flattened.",
 	"implementations": {
-		"cardioMinutes": ["web", "kotlin"],
-		"sessionEnergy": ["web", "kotlin"]
+		"cardioMinutes": ["web", "kotlin", "swift"],
+		"sessionEnergy": ["web", "kotlin", "swift"]
 	},
 	"cases": [
 		{

@@ -49,6 +49,8 @@ struct BissbilanzApp: App {
     @State private var recipeRepository: RecipeRepository
     @State private var weightRepository: WeightRepository
     @State private var sleepRepository: SleepRepository
+    @State private var trainingRepository: TrainingRepository
+    @State private var workoutStore: WorkoutStore
     @State private var supplementRepository: SupplementRepository
     @State private var reminderRepository: ReminderRepository
     @State private var goalsRepository: GoalsRepository
@@ -223,12 +225,8 @@ struct BissbilanzApp: App {
         _connectivityMonitor = State(wrappedValue: connectivity)
         _syncManager = State(wrappedValue: sync)
         _bulkUploadManager = State(wrappedValue: bulkUploads)
-        _migrator = State(wrappedValue: LocalDataMigrator(
-            context: context,
-            api: api,
-            appMode: appMode,
-            syncManager: sync
-        ))
+        let localMigrator = LocalDataMigrator(context: context, api: api, appMode: appMode, syncManager: sync)
+        _migrator = State(wrappedValue: localMigrator)
         // Constructed before the repositories below so they can hold a direct
         // reference and cancel today's reminder on a log, the same way
         // `SupplementRepository.logSupplement` calls `cancelToday` itself.
@@ -261,6 +259,16 @@ struct BissbilanzApp: App {
         _recipeRepository = State(wrappedValue: recipeRepo)
         _weightRepository = State(wrappedValue: weightRepo)
         _sleepRepository = State(wrappedValue: sleepRepo)
+        let trainingRepo = TrainingRepository(
+            context: context, api: api, appMode: appMode, syncManager: sync, weightRepository: weightRepo
+        )
+        let workouts = WorkoutStore(repository: trainingRepo)
+        _trainingRepository = State(wrappedValue: trainingRepo)
+        _workoutStore = State(wrappedValue: workouts)
+        localMigrator.onLocalDataWiped = {
+            workouts.wipe()
+            trainingRepo.reset()
+        }
         let supplementRepo = SupplementRepository(
             context: context, api: api, appMode: appMode, syncManager: sync
         )
@@ -493,6 +501,11 @@ struct BissbilanzApp: App {
             try? await sleepRepo.refresh()
             try? await foodRepo.refreshFavorites()
             try? await reminderRepo.refresh()
+            if trainingRepo.sessions != nil {
+                // Without a connection the store alone says what a dropped change leaves.
+                await trainingRepo.load()
+                try? await trainingRepo.refresh()
+            }
         }
 
         // A dropped createEntry named a foodId the server no longer has (see
@@ -592,6 +605,8 @@ struct BissbilanzApp: App {
             .environment(recipeRepository)
             .environment(weightRepository)
             .environment(sleepRepository)
+            .environment(trainingRepository)
+            .environment(workoutStore)
             .environment(supplementRepository)
             .environment(reminderRepository)
             .environment(goalsRepository)
@@ -641,6 +656,7 @@ struct BissbilanzApp: App {
                 }
             }
             .onChange(of: appModeManager.mode) { _, _ in
+                trainingRepository.reset()
                 foodEnrichment.reset()
                 foodLabelSweep.reset()
                 aiTaskStore.resetAccountState()
@@ -663,6 +679,8 @@ struct BissbilanzApp: App {
                     // the Live Activity if the system expired it mid-fast
                     // (~8h cap) while the fast is still running.
                     fastingManager.refresh()
+                    workoutStore.reload()
+                    workoutStore.closeForgotten()
                     // A Control Center tap (e.g. "Scan Barcode") that
                     // foregrounded the app records its destination here
                     // rather than through `DeepLinkRouter` directly — that
@@ -680,6 +698,7 @@ struct BissbilanzApp: App {
                     Task { await deliverPendingChatShare() }
                     Task { await runDeferredActivationWork() }
                 } else if phase == .background {
+                    workoutStore.upload()
                     // Re-arm the background pull chain for the time away.
                     BackgroundRefresher.schedule()
                     BulkUploadScheduler.schedule()
@@ -778,6 +797,9 @@ struct BissbilanzApp: App {
         let landingTab = TabBarLayout.storedLandingTab(defaults: .standard, signedIn: !appModeManager.isLocal)
         if landingTab != TabBarLayout.homeId {
             await refreshToday()
+        }
+        if preferencesRepository.preferences()?.trainingEnabled == true {
+            await refreshStep("training") { try await trainingRepository.refresh() }
         }
         // Pull the current reminders so the refill below sees edits made on
         // another device, mirroring the supplement pull that already happens
