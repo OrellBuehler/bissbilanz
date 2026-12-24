@@ -169,6 +169,14 @@ extension L10n {
         localized("training_first_time", en: "First time", de: "Zum ersten Mal")
     }
 
+    static var trainingHideKeyboard: String {
+        localized("training_hide_keyboard", en: "Hide keyboard", de: "Tastatur ausblenden")
+    }
+
+    static var trainingBack: String {
+        localized("training_back", en: "Back", de: "Zurück")
+    }
+
     static var trainingNotStored: String {
         localized(
             "training_not_stored",

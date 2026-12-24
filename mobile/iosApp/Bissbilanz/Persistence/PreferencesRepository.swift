@@ -19,6 +19,9 @@ final class PreferencesRepository {
     /// offline; nil means unknown, which every caller treats as unavailable.
     private(set) var claudeCapability: ClaudeCapability?
 
+    /// Whether the training screens are on, for the tab bar and the lists of screens.
+    private(set) var isTrainingEnabled = false
+
     nonisolated static let claudeCapabilityKey = "claudeCapability"
 
     init(
@@ -34,6 +37,12 @@ final class PreferencesRepository {
         self.syncManager = syncManager
         self.defaults = defaults
         claudeCapability = Self.decodeCapability(defaults.data(forKey: Self.claudeCapabilityKey))
+        reloadTraining()
+    }
+
+    /// Reads the switch from the store again, after something else changed or removed the row.
+    func reloadTraining() {
+        isTrainingEnabled = preferences()?.trainingEnabled == true
     }
 
     nonisolated static func encodeCapability(_ capability: ClaudeCapability?) -> Data? {
@@ -165,6 +174,7 @@ final class PreferencesRepository {
         } else {
             context.insert(LocalPreferences(preferences: preferences))
         }
+        isTrainingEnabled = preferences.trainingEnabled == true
     }
 
     private func save(refreshingWidgets: Bool = true) {

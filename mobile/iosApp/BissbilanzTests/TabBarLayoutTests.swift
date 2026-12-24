@@ -8,7 +8,7 @@ struct TabBarLayoutTests {
     func rawIds() {
         #expect(NavigableTab.allCases.map(\.rawValue) == [
             "foods", "favorites", "recipes", "recipe-suggestions", "insights", "calendar",
-            "weight", "sleep", "fasting", "supplements", "ai-tasks", "chat",
+            "weight", "sleep", "fasting", "supplements", "ai-tasks", "chat", "training",
         ])
     }
 
@@ -77,6 +77,40 @@ struct TabBarLayoutTests {
         #expect(layout.visibleTabs(signedIn: true) == [.chat, .foods])
         #expect(layout.landingTab("chat", signedIn: false) == TabBarLayout.homeId)
         #expect(layout.landingTab("chat", signedIn: true) == "chat")
+    }
+
+    @Test("Training is a tab only while it is switched on, and stays stored meanwhile")
+    func hidesTrainingWhileOff() {
+        let off = TabBarLayout(raw: "foods,training,insights")
+        #expect(off.visibleTabs(signedIn: true) == [.foods, .insights])
+        #expect(!off.candidates.contains(.training))
+        #expect(!TabBarLayout(raw: "foods").canAdd(.training, signedIn: true))
+        #expect(off.landingTab("training", signedIn: true) == TabBarLayout.homeId)
+        #expect(off.moving(fromOffsets: [1], toOffset: 0, signedIn: true).raw == "insights,training,foods")
+
+        let on = TabBarLayout(raw: off.raw, training: true)
+        #expect(on.visibleTabs(signedIn: true) == [.foods, .training, .insights])
+        #expect(on.candidates.contains(.training))
+        #expect(TabBarLayout(raw: "foods", training: true).adding(.training, signedIn: false).raw == "foods,training")
+    }
+
+    @Test("Training takes the place of a tab and gives it back")
+    func trainingReplacesAndRestores() {
+        let layout = TabBarLayout(raw: TabBarLayout.defaultRaw, training: true)
+        let added = layout.addingTraining(replacing: .favorites, signedIn: true)
+        #expect(added.raw == "foods,training,insights")
+        #expect(added.addingTraining(replacing: .foods, signedIn: true) == added)
+        #expect(added.removingTraining(restoring: .favorites).raw == TabBarLayout.defaultRaw)
+        #expect(added.removingTraining(restoring: nil).raw == "foods,insights")
+        #expect(added.removingTraining(restoring: .foods).raw == "foods,insights")
+        #expect(layout.removingTraining(restoring: .weight) == layout)
+        #expect(TabBarLayout(raw: "training", training: true).removingTraining(restoring: nil).tabs == [
+            .foods, .favorites, .insights,
+        ])
+
+        // The defaults that stand in for hidden tabs can be replaced too.
+        let standIn = TabBarLayout(raw: "ai-tasks", training: true)
+        #expect(standIn.addingTraining(replacing: .favorites, signedIn: false).raw == "foods,training,insights")
     }
 
     @Test("When only account-only tabs are stored, the defaults stand in without an account")

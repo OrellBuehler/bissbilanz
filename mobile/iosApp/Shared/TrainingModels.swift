@@ -219,6 +219,10 @@ enum WorkoutInstant {
         date(millis).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
     }
 
+    static func string(_ date: Date) -> String {
+        string(millis(date))
+    }
+
     static func millis(_ iso: String) -> Int64 {
         let date = (try? Date(iso, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
             ?? (try? Date(iso, strategy: Date.ISO8601FormatStyle()))

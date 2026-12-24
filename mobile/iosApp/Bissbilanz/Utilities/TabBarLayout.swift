@@ -17,6 +17,8 @@ enum NavigableTab: String, CaseIterable, Identifiable {
     case supplements
     case aiTasks = "ai-tasks"
     case chat
+    /// Only while Training is switched on (`TabBarLayout.training`).
+    case training
 
     var id: String {
         rawValue
@@ -28,7 +30,7 @@ enum NavigableTab: String, CaseIterable, Identifiable {
         case .aiTasks, .chat:
             true
         case .foods, .favorites, .recipes, .recipeSuggestions, .insights, .calendar, .weight, .sleep, .fasting,
-             .supplements:
+             .supplements, .training:
             false
         }
     }
@@ -51,6 +53,7 @@ enum NavigableTab: String, CaseIterable, Identifiable {
         case .supplements: L10n.supplements
         case .aiTasks: L10n.aiTasks
         case .chat: L10n.chatTabLabel
+        case .training: L10n.trainingTitle
         }
     }
 
@@ -68,6 +71,7 @@ enum NavigableTab: String, CaseIterable, Identifiable {
         case .supplements: "pills"
         case .aiTasks: "sparkles"
         case .chat: ChatSymbols.chat
+        case .training: "dumbbell"
         }
     }
 }
@@ -79,20 +83,34 @@ struct TabBarLayout: Equatable {
     static let defaultRaw = "foods,favorites,insights"
     /// Which tab the app opens on: `homeId` or a `NavigableTab` raw id.
     static let landingStorageKey = "landing_tab"
+    /// The tab that gave its place to Training, to put it back when Training is switched off.
+    static let replacedStorageKey = "training_replaced_tab"
     static let homeId = "home"
     static let settingsId = "settings"
     static let maxTabs = 3
 
     /// Unknown ids and repeats dropped, at most `maxTabs`, never empty.
     let tabs: [NavigableTab]
+    /// Whether Training is switched on, so it can be a tab.
+    let training: Bool
 
-    init(raw: String) {
+    init(raw: String, training: Bool = false) {
         let parsed = Self.parse(raw)
         tabs = parsed.isEmpty ? Self.parse(Self.defaultRaw) : parsed
+        self.training = training
     }
 
-    init(tabs: [NavigableTab]) {
-        self.init(raw: tabs.map(\.rawValue).joined(separator: ","))
+    init(tabs: [NavigableTab], training: Bool = false) {
+        self.init(raw: tabs.map(\.rawValue).joined(separator: ","), training: training)
+    }
+
+    /// Every screen the tab editor offers.
+    var candidates: [NavigableTab] {
+        NavigableTab.allCases.filter { training || $0 != .training }
+    }
+
+    private func isAvailable(_ tab: NavigableTab, signedIn: Bool) -> Bool {
+        tab.isAvailable(signedIn: signedIn) && (training || tab != .training)
     }
 
     var raw: String {
@@ -111,18 +129,19 @@ struct TabBarLayout: Equatable {
     }
 
     /// What the tab bar shows. A tab that needs an account is left out while
-    /// there is none, but stays stored, so it comes back on sign-in. When
+    /// there is none, and Training while it is switched off, but both stay
+    /// stored, so they come back on sign-in or when it is switched on. When
     /// nothing is left the defaults stand in, so the bar is never just Home
     /// and Settings.
     func visibleTabs(signedIn: Bool) -> [NavigableTab] {
-        let visible = tabs.filter { $0.isAvailable(signedIn: signedIn) }
+        let visible = tabs.filter { isAvailable($0, signedIn: signedIn) }
         guard visible.isEmpty else { return visible }
         return TabBarLayout(raw: Self.defaultRaw).tabs.filter { $0.isAvailable(signedIn: signedIn) }
     }
 
     func canAdd(_ tab: NavigableTab, signedIn: Bool) -> Bool {
         let visible = visibleTabs(signedIn: signedIn)
-        return tab.isAvailable(signedIn: signedIn) && !visible.contains(tab) && visible.count < Self.maxTabs
+        return isAvailable(tab, signedIn: signedIn) && !visible.contains(tab) && visible.count < Self.maxTabs
     }
 
     func canRemove(_ tab: NavigableTab, signedIn: Bool) -> Bool {
@@ -153,15 +172,30 @@ struct TabBarLayout: Equatable {
         return replacingVisible(remaining, signedIn: signedIn)
     }
 
-    /// The edited visible tabs, with any tab hidden for want of an account
-    /// put back where it was while the bar has room for it.
+    /// The edited visible tabs, with any hidden tab put back where it was
+    /// while the bar has room for it.
     private func replacingVisible(_ visible: [NavigableTab], signedIn: Bool) -> TabBarLayout {
         var result = visible
-        for (index, tab) in tabs.enumerated() where !tab.isAvailable(signedIn: signedIn) {
+        for (index, tab) in tabs.enumerated() where !isAvailable(tab, signedIn: signedIn) {
             guard result.count < Self.maxTabs else { break }
             result.insert(tab, at: min(index, result.count))
         }
-        return TabBarLayout(tabs: result)
+        return TabBarLayout(tabs: result, training: training)
+    }
+
+    /// Training in the place of a tab the bar shows.
+    func addingTraining(replacing replaced: NavigableTab, signedIn: Bool) -> TabBarLayout {
+        let visible = visibleTabs(signedIn: signedIn)
+        guard !visible.contains(.training) else { return self }
+        return replacingVisible(visible.map { $0 == replaced ? .training : $0 }, signedIn: signedIn)
+    }
+
+    /// The bar without Training, with the tab it replaced back in its place.
+    func removingTraining(restoring replaced: NavigableTab?) -> TabBarLayout {
+        guard let replaced, !tabs.contains(replaced) else {
+            return TabBarLayout(tabs: tabs.filter { $0 != .training }, training: training)
+        }
+        return TabBarLayout(tabs: tabs.map { $0 == .training ? replaced : $0 }, training: training)
     }
 
     /// The stored landing tab while the bar shows it, Home otherwise.
@@ -171,8 +205,8 @@ struct TabBarLayout: Equatable {
 
     /// The tab the app opens on, read straight from `defaults` for code
     /// outside the views.
-    static func storedLandingTab(defaults: UserDefaults, signedIn: Bool) -> String {
-        let layout = TabBarLayout(raw: defaults.string(forKey: storageKey) ?? defaultRaw)
+    static func storedLandingTab(defaults: UserDefaults, signedIn: Bool, training: Bool = false) -> String {
+        let layout = TabBarLayout(raw: defaults.string(forKey: storageKey) ?? defaultRaw, training: training)
         return layout.landingTab(defaults.string(forKey: landingStorageKey) ?? homeId, signedIn: signedIn)
     }
 

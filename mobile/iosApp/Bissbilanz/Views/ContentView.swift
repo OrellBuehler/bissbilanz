@@ -19,6 +19,7 @@ extension NavigableTab {
         case .supplements: SupplementsView()
         case .aiTasks: AiTasksView()
         case .chat: ChatHomeView()
+        case .training: TrainingView()
         }
     }
 
@@ -43,7 +44,7 @@ extension NavigableTab {
         switch self {
         case .favorites, .recipes, .recipeSuggestions, .insights, .weight, .sleep, .supplements:
             true
-        case .foods, .calendar, .fasting, .aiTasks, .chat:
+        case .foods, .calendar, .fasting, .aiTasks, .chat, .training:
             false
         }
     }
@@ -73,6 +74,7 @@ struct ContentView: View {
     @Environment(FoodPackageInbox.self) private var foodPackageInbox
     @Environment(AiTaskStore.self) private var aiTaskStore
     @Environment(ChatStore.self) private var chatStore
+    @Environment(PreferencesRepository.self) private var preferencesRepository
     @State private var showsChatSheet = false
     /// Photos shared from another app, until the user picked their chat.
     @State private var sharedPhotos: SharedPhotos?
@@ -98,11 +100,11 @@ struct ContentView: View {
     @State private var reauthPrompt: SignInPrompt?
 
     private var tabLayout: TabBarLayout {
-        TabBarLayout(raw: selectedTabsRaw)
+        TabBarLayout(raw: selectedTabsRaw, training: preferencesRepository.isTrainingEnabled)
     }
 
-    /// Account-only tabs are hidden in Local mode, without touching what is
-    /// stored, so they come back after signing in.
+    /// Account-only tabs are hidden in Local mode, and Training while it is
+    /// off, without touching what is stored, so they come back.
     private var visibleTabs: [NavigableTab] {
         tabLayout.visibleTabs(signedIn: !appModeManager.isLocal)
     }

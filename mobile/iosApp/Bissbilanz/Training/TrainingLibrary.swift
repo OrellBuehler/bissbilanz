@@ -20,6 +20,9 @@ struct TrainingExerciseInfo: Equatable, Sendable {
 
 /// One exercise or activity a screen can name, search and add.
 struct TrainingEntry: Identifiable, Equatable, Sendable {
+    static let mainShare = 1.0
+    static let helperShare = 0.5
+
     let info: TrainingExerciseInfo
     /// Muscle ids with their share, 1 or 0.5.
     var muscles: [String: Double] = [:]
@@ -108,8 +111,15 @@ struct TrainingLibrary: Sendable {
     /// Muscle names in a row; a part is left out next to its whole.
     func muscleNames(_ ids: [String]) -> String {
         ids.filter { id in !ids.contains { $0 == catalog.muscleById[id]?.parent } }
-            .map(muscleName)
+            .map { muscleName($0) }
             .joined(separator: ", ")
+    }
+
+    /// The main muscles of an exercise, or its helpers, in the order of the catalogue.
+    func muscleNames(of entry: TrainingEntry, main: Bool) -> String {
+        muscleNames(catalog.muscles.map(\.id).filter { id in
+            entry.muscles[id].map { ($0 == TrainingEntry.mainShare) == main } ?? false
+        })
     }
 
     private static func terms(_ name: TrainingText, _ aka: [String]?, _ language: String) -> [String] {

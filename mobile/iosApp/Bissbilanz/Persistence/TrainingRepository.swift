@@ -11,6 +11,8 @@ final class TrainingRepository {
     private(set) var sessions: [TrainingSession]?
     /// Own exercises, archived ones included; nil until they were read.
     private(set) var exercises: [TrainingExercise]?
+    /// The catalogue with the own exercises, in the language of the app; nil until it was read.
+    private(set) var library: TrainingLibrary?
 
     private let context: ModelContext
     private let api: BissbilanzAPI
@@ -48,11 +50,29 @@ final class TrainingRepository {
         } while before != writes
         sessions = contents.sessions
         exercises = contents.exercises
+        rebuildLibrary()
     }
 
     /// Reads the store unless that has happened already.
     func loadIfNeeded() async {
         if sessions == nil || exercises == nil { await load() }
+    }
+
+    /// Reads all a training screen shows: the store and the exercises shipped with the app.
+    func prepare(language: String) async {
+        await loadIfNeeded()
+        guard library?.language != language else { return }
+        do {
+            let catalog = try await TrainingAssets.shared.catalog()
+            library = TrainingLibrary(catalog: catalog, own: exercises ?? [], language: language)
+        } catch {
+            ErrorReporter.capture(error, context: ["operation": "TrainingRepository.prepare"])
+        }
+    }
+
+    private func rebuildLibrary() {
+        guard let library else { return }
+        self.library = TrainingLibrary(catalog: library.catalog, own: exercises ?? [], language: library.language)
     }
 
     func session(id: String) -> TrainingSession? {
@@ -129,6 +149,12 @@ final class TrainingRepository {
         syncManager.enqueueDocument(.upsertTraining(kind: .session, id: stored.id, body: body))
     }
 
+    /// Applies `events` to a workout of the past and works out its results again.
+    func edit(sessionId: String, _ events: [WorkoutEvent]) {
+        guard let session = session(id: sessionId) else { return }
+        save(TrainingResults.applied(to: session.applying(events)))
+    }
+
     func deleteSession(id: String) {
         TrainingStore.delete(.session, id: id, in: context)
         save()
@@ -146,6 +172,7 @@ final class TrainingRepository {
         } else {
             exercises?.append(stored)
         }
+        rebuildLibrary()
         let body = LocalStoreCoding.encode(TrainingExerciseBody(stored))
         syncManager.enqueueDocument(.upsertTraining(kind: .exercise, id: stored.id, body: body))
     }
@@ -155,6 +182,7 @@ final class TrainingRepository {
         writes += 1
         sessions = nil
         exercises = nil
+        library = nil
     }
 
     private func save() {

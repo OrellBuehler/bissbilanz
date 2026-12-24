@@ -265,10 +265,6 @@ struct BissbilanzApp: App {
         let workouts = WorkoutStore(repository: trainingRepo)
         _trainingRepository = State(wrappedValue: trainingRepo)
         _workoutStore = State(wrappedValue: workouts)
-        localMigrator.onLocalDataWiped = {
-            workouts.wipe()
-            trainingRepo.reset()
-        }
         let supplementRepo = SupplementRepository(
             context: context, api: api, appMode: appMode, syncManager: sync
         )
@@ -279,6 +275,11 @@ struct BissbilanzApp: App {
             context: context, api: api, appMode: appMode, syncManager: sync
         )
         _preferencesRepository = State(wrappedValue: preferencesRepo)
+        localMigrator.onLocalDataWiped = {
+            workouts.wipe()
+            trainingRepo.reset()
+            preferencesRepo.reloadTraining()
+        }
         let mealEstimatorInstance = MealEstimator(foodRepository: foodRepo)
         _mealEstimator = State(wrappedValue: mealEstimatorInstance)
         let labeler = FoodLabeler(foodRepository: foodRepo)
@@ -657,6 +658,7 @@ struct BissbilanzApp: App {
             }
             .onChange(of: appModeManager.mode) { _, _ in
                 trainingRepository.reset()
+                preferencesRepository.reloadTraining()
                 foodEnrichment.reset()
                 foodLabelSweep.reset()
                 aiTaskStore.resetAccountState()
@@ -794,11 +796,15 @@ struct BissbilanzApp: App {
         // Home pulls today's data whenever it shows. When the app opens on
         // another tab, Home is not built, and entries logged on the web or
         // over MCP would miss the store, the widgets and the watch until it is.
-        let landingTab = TabBarLayout.storedLandingTab(defaults: .standard, signedIn: !appModeManager.isLocal)
+        let landingTab = TabBarLayout.storedLandingTab(
+            defaults: .standard,
+            signedIn: !appModeManager.isLocal,
+            training: preferencesRepository.isTrainingEnabled
+        )
         if landingTab != TabBarLayout.homeId {
             await refreshToday()
         }
-        if preferencesRepository.preferences()?.trainingEnabled == true {
+        if preferencesRepository.isTrainingEnabled {
             await refreshStep("training") { try await trainingRepository.refresh() }
         }
         // Pull the current reminders so the refill below sees edits made on
