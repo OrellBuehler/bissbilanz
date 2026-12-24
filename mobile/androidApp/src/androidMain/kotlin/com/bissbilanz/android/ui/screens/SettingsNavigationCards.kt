@@ -52,6 +52,7 @@ internal fun SettingsDestinationSections(
     isLocalMode: Boolean,
     healthAvailable: Boolean,
     appFunctions: AppFunctionsAccess? = null,
+    training: Boolean = false,
 ) {
     fun open(route: String) = navController.openDestination(route, barRoutes)
 
@@ -68,6 +69,7 @@ internal fun SettingsDestinationSections(
         SettingNavRow(stringResource(R.string.weight_screen_title), { open("weight") })
         SettingNavRow(stringResource(R.string.sleep_section_title), { open("sleep") })
         SettingNavRow(stringResource(R.string.fasting_title), { open("fasting") })
+        if (training) SettingNavRow(stringResource(R.string.training_title), { open(NavTabs.TRAINING) })
         SettingNavRow(stringResource(R.string.chart_supplements), { open("supplements") })
         SettingNavRow(stringResource(R.string.reminders_title), { push("reminders") }, divider = false)
     }
@@ -126,6 +128,7 @@ internal fun NavigationTabsSection(
     signedIn: Boolean,
     onTabsChange: (List<String>) -> Unit,
     onLandingChange: (String) -> Unit,
+    training: Boolean = false,
 ) {
     val haptic = rememberHaptic()
     SettingsSection(
@@ -134,7 +137,7 @@ internal fun NavigationTabsSection(
     ) {
         SettingSubheader(stringResource(R.string.settings_nav_tabs_chosen))
         HairlineRule()
-        val available = NavTabs.CANDIDATES - tabs.toSet()
+        val available = NavTabs.offered(NavTabs.CANDIDATES, training) - tabs.toSet()
         val moveUpLabel = stringResource(R.string.settings_nav_tabs_move_up)
         val moveDownLabel = stringResource(R.string.settings_nav_tabs_move_down)
         ReorderableColumn(

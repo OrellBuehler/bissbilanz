@@ -165,6 +165,12 @@ class SettingsViewModel(
 
     fun updateTodayHeroFigure(value: GenPreferencesUpdate.TodayHeroFigure) = updatePreference(PreferencesUpdate(todayHeroFigure = value))
 
+    fun updateTrainingEnabled(enabled: Boolean) = updatePreference(PreferencesUpdate(trainingEnabled = enabled))
+
+    fun updateEffortPrompt(value: GenPreferencesUpdate.EffortPrompt) = updatePreference(PreferencesUpdate(effortPrompt = value))
+
+    fun updateEffortScale(value: GenPreferencesUpdate.EffortScale) = updatePreference(PreferencesUpdate(effortScale = value))
+
     fun updateNutrientReferenceSet(value: GenPreferencesUpdate.NutrientReferenceSet) =
         updatePreference(PreferencesUpdate(nutrientReferenceSet = value))
 

@@ -1965,6 +1965,7 @@
     <string name="server_too_old_open_settings">Open settings</string>
 
     <!-- Training (same words as messages/training on the web) -->
+    <string name="training_error">An error occurred</string>
     <string name="training_title">Training</string>
     <string name="training_start">Start workout</string>
     <string name="training_log_cardio">Log cardio</string>
@@ -1981,7 +1982,6 @@
     <string name="training_history">Workouts</string>
     <string name="training_history_empty_title">No workouts yet</string>
     <string name="training_history_empty">Start a workout and log it set by set, or log a run afterwards.</string>
-    <string name="training_show_more">Show more</string>
     <string name="training_workout">Workout</string>
     <plurals name="training_sets">
         <item quantity="one">%1$d set</item>
@@ -2014,6 +2014,7 @@
     <string name="training_minutes_unit">min</string>
     <string name="training_last_time">Last time</string>
     <string name="training_first_time">First time</string>
+    <string name="training_not_stored">This phone could not store the last change. Keep the app open and finish the workout here.</string>
     <string name="training_done">Done</string>
     <string name="training_enter_weight">Enter a weight first</string>
     <string name="training_start_timer">Start</string>
@@ -2051,7 +2052,6 @@
     <string name="training_superset_with_next">Superset with the next one</string>
     <string name="training_leave_superset">Leave the superset</string>
     <string name="training_superset">Superset</string>
-    <string name="training_reorder">Move %1$s</string>
     <string name="training_rest_between">Rest between sets</string>
     <string name="training_no_rest">None</string>
     <string name="training_note">Note</string>
@@ -2069,8 +2069,6 @@
     </plurals>
     <string name="training_nothing_done">No set is done, so there is nothing to save.</string>
     <string name="training_notes">Notes</string>
-    <string name="training_duration">Duration</string>
-    <string name="training_saved">Workout saved</string>
     <string name="training_search">Search exercises</string>
     <string name="training_search_empty">No exercise matches.</string>
     <string name="training_filter_equipment">Equipment</string>

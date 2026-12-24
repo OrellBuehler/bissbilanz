@@ -1963,6 +1963,7 @@
     <string name="server_too_old_open_settings">Einstellungen öffnen</string>
 
     <!-- Training (same words as messages/training on the web) -->
+    <string name="training_error">Ein Fehler ist aufgetreten</string>
     <string name="training_title">Training</string>
     <string name="training_start">Workout starten</string>
     <string name="training_log_cardio">Ausdauer erfassen</string>
@@ -1979,7 +1980,6 @@
     <string name="training_history">Workouts</string>
     <string name="training_history_empty_title">Noch keine Workouts</string>
     <string name="training_history_empty">Starte ein Workout und erfasse Satz für Satz, oder erfasse einen Lauf nachträglich.</string>
-    <string name="training_show_more">Mehr anzeigen</string>
     <string name="training_workout">Workout</string>
     <plurals name="training_sets">
         <item quantity="one">%1$d Satz</item>
@@ -2012,6 +2012,7 @@
     <string name="training_minutes_unit">Min.</string>
     <string name="training_last_time">Letztes Mal</string>
     <string name="training_first_time">Zum ersten Mal</string>
+    <string name="training_not_stored">Dieses Telefon konnte die letzte Änderung nicht speichern. Lass die App offen und beende das Workout hier.</string>
     <string name="training_done">Fertig</string>
     <string name="training_enter_weight">Gib zuerst ein Gewicht ein</string>
     <string name="training_start_timer">Start</string>
@@ -2049,7 +2050,6 @@
     <string name="training_superset_with_next">Supersatz mit der nächsten</string>
     <string name="training_leave_superset">Supersatz auflösen</string>
     <string name="training_superset">Supersatz</string>
-    <string name="training_reorder">%1$s verschieben</string>
     <string name="training_rest_between">Pause zwischen den Sätzen</string>
     <string name="training_no_rest">Keine</string>
     <string name="training_note">Notiz</string>
@@ -2067,8 +2067,6 @@
     </plurals>
     <string name="training_nothing_done">Kein Satz ist erledigt, es gibt nichts zu speichern.</string>
     <string name="training_notes">Notizen</string>
-    <string name="training_duration">Dauer</string>
-    <string name="training_saved">Workout gespeichert</string>
     <string name="training_search">Übungen suchen</string>
     <string name="training_search_empty">Keine Übung passt.</string>
     <string name="training_filter_equipment">Gerät</string>

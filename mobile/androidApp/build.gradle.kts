@@ -192,6 +192,39 @@ android {
     }
 }
 
+// The exercise catalogue is generated once for every platform (training-data/dist); the app
+// reads it as assets/training/*.json.
+abstract class CopyTrainingData : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        files.sync {
+            from(source)
+            into(output.dir("training"))
+        }
+    }
+}
+
+val copyTrainingData =
+    tasks.register<CopyTrainingData>("copyTrainingData") {
+        source.set(rootProject.layout.projectDirectory.dir("../training-data/dist"))
+    }
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyTrainingData, CopyTrainingData::output)
+    }
+}
+
 roborazzi {
     outputDir.set(file("src/test/screenshots"))
 }

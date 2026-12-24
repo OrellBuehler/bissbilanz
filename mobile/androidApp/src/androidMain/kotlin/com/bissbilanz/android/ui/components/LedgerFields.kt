@@ -534,7 +534,8 @@ private val NumberRowMinHeight = 56.dp
 /**
  * A small outlined menu button for a ledger row (a unit beside an amount): [LedgerNumberField]'s
  * 44dp outline with the [selectedLabel] (a unit is a word, so Geist) and the menu mark, opening
- * a [LedgerDropdownMenu] of [options].
+ * a [LedgerDropdownMenu] of [options]. With [fill] it takes the width of its place (a filter in
+ * a row of two) and shortens a long label.
  */
 @Composable
 fun <T> LedgerCompactSelect(
@@ -543,6 +544,7 @@ fun <T> LedgerCompactSelect(
     onSelect: (T) -> Unit,
     contentDescription: String,
     modifier: Modifier = Modifier,
+    fill: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
@@ -550,7 +552,7 @@ fun <T> LedgerCompactSelect(
             modifier =
                 Modifier
                     .height(Dimens.ButtonHeight)
-                    .widthIn(min = 64.dp)
+                    .then(if (fill) Modifier.fillMaxWidth() else Modifier.widthIn(min = 64.dp))
                     .clip(ControlShape)
                     .border(Dimens.StrongRule, Ledger.colors.ink, ControlShape)
                     .clickable(role = Role.DropdownList, onClickLabel = contentDescription) { expanded = true }
@@ -559,7 +561,14 @@ fun <T> LedgerCompactSelect(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(selectedLabel, style = Ledger.type.bodyDense, color = Ledger.colors.ink, maxLines = 1)
+            Text(
+                selectedLabel,
+                style = Ledger.type.bodyDense,
+                color = Ledger.colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (fill) Modifier.weight(1f) else Modifier,
+            )
             Icon(Icons.Default.UnfoldMore, contentDescription = null, tint = Ledger.colors.tertiary, modifier = Modifier.size(16.dp))
         }
         LedgerDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
