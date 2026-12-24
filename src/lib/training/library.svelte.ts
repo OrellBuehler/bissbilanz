@@ -22,6 +22,17 @@ export const equipmentLabel = (equipment: string): string =>
 export const localized = (text: LocalizedText): string =>
 	getLocale() === 'de' ? text.de : text.en;
 
+/** Muscle names in a row; a part is left out next to its whole. */
+export const muscleNames = (ids: string[], catalog: TrainingCatalog | null): string =>
+	ids
+		.flatMap((id) => {
+			const muscle = catalog?.muscleById.get(id);
+			return muscle && !(muscle.parent && ids.includes(muscle.parent))
+				? [localized(muscle.name)]
+				: [];
+		})
+		.join(', ');
+
 const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 export type LibraryEntry = {

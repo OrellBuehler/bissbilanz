@@ -56,6 +56,10 @@ class TrainingLibrary(
 
     fun muscleName(id: String): String = catalog.muscleById[id]?.name?.text(language) ?: id
 
+    /** Muscle names in a row; a part is left out next to its whole. */
+    fun muscleNames(ids: Collection<String>): String =
+        ids.filter { catalog.muscleById[it]?.parent !in ids }.joinToString(", ") { muscleName(it) }
+
     private fun terms(
         name: LocalizedText,
         aka: List<String>,

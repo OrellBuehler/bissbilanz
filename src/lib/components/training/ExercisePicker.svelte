@@ -12,6 +12,7 @@
 	import {
 		equipmentLabel,
 		localized,
+		muscleNames,
 		searchLibrary,
 		type Library,
 		type LibraryEntry
@@ -86,13 +87,10 @@
 
 	const captionOf = (entry: LibraryEntry) => {
 		if (entry.info.mode === 'cardio') return undefined;
-		const names = Object.entries(entry.muscles)
-			.filter(([, share]) => share === 1)
-			.flatMap(([id]) => {
-				const found = library.catalog?.muscleById.get(id);
-				return found ? [localized(found.name)] : [];
-			});
-		return [equipmentLabel(entry.info.equipment), names.join(', ')].filter(Boolean).join(' · ');
+		const main = Object.keys(entry.muscles).filter((id) => entry.muscles[id] === 1);
+		return [equipmentLabel(entry.info.equipment), muscleNames(main, library.catalog)]
+			.filter(Boolean)
+			.join(' · ');
 	};
 </script>
 

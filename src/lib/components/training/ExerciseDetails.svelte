@@ -5,7 +5,12 @@
 	import { trainingService } from '$lib/services/training-service.svelte';
 	import { loadHowTo } from '$lib/training/catalog';
 	import { setsText } from '$lib/training/format';
-	import { equipmentLabel, localized, type Library } from '$lib/training/library.svelte';
+	import {
+		equipmentLabel,
+		localized,
+		muscleNames,
+		type Library
+	} from '$lib/training/library.svelte';
 	import { lastSetsOf } from '$lib/training/session';
 	import { dayLabel } from '$lib/utils/ledger-dates';
 	import * as m from '$lib/paraglide/messages';
@@ -21,18 +26,14 @@
 		sessions.value.flatMap((session) => lastSetsOf(session, exerciseId) ?? []).slice(0, 5)
 	);
 
-	const muscleNames = (ids: string[]) =>
-		ids
-			.flatMap((id) => {
-				const muscle = library.catalog?.muscleById.get(id);
-				return muscle ? [localized(muscle.name)] : [];
-			})
-			.join(', ');
 	const withShare = (share: number) =>
-		muscleNames(Object.keys(entry?.muscles ?? {}).filter((id) => entry?.muscles[id] === share));
+		muscleNames(
+			Object.keys(entry?.muscles ?? {}).filter((id) => entry?.muscles[id] === share),
+			library.catalog
+		);
 	const main = $derived(withShare(1));
 	const helpers = $derived(withShare(0.5));
-	const also = $derived(muscleNames(exercise?.alsoInvolved ?? []));
+	const also = $derived(muscleNames(exercise?.alsoInvolved ?? [], library.catalog));
 	const basis = $derived(
 		exercise &&
 			{
