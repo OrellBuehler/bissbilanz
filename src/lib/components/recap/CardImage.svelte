@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { CARD_IMAGE, cardRows, renderCard, rowText } from '$lib/recap/card';
+	import { cardRows, rowText } from '$lib/recap/card';
+	import { CARD_IMAGE, renderCard, type DesignKey } from '$lib/recap/designs';
 	import type { ShareItem } from '$lib/recap/share';
 	import type { Recap } from '$lib/recap/types';
 	import { cn } from '$lib/utils';
@@ -7,6 +8,7 @@
 	type Props = {
 		recap: Recap;
 		items: ShareItem[];
+		design: DesignKey;
 		open: boolean;
 		background: boolean;
 		cropped?: boolean;
@@ -17,6 +19,7 @@
 	let {
 		recap,
 		items,
+		design,
 		open,
 		background,
 		cropped = false,
@@ -25,21 +28,18 @@
 		style = ''
 	}: Props = $props();
 
-	let edges = $state({ top: 0, bottom: CARD_IMAGE.height });
+	const whole = { x: 0, y: 0, ...CARD_IMAGE };
+	let edges = $state.raw(whole);
 	const rows = $derived(items.flatMap((item) => cardRows(recap, item)));
 
 	$effect(() => {
 		if (!canvas) return;
-		void renderCard(canvas, recap, items, { open, background }).then((drawn) => {
+		void renderCard(canvas, recap, items, { design, open, background }).then((drawn) => {
 			if (drawn) edges = drawn;
 		});
 	});
 
-	const crop = $derived(
-		cropped
-			? { x: 90, y: edges.top, width: CARD_IMAGE.width - 180, height: edges.bottom - edges.top }
-			: { x: 0, y: 0, ...CARD_IMAGE }
-	);
+	const crop = $derived(cropped ? edges : whole);
 </script>
 
 <div

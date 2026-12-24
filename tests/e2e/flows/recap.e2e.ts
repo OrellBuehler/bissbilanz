@@ -97,3 +97,44 @@ test('long food names and the edge of the phone cover no text', async ({ page })
 	const lowest = (await labels.last().boundingBox())!;
 	expect(lowest.y + lowest.height).toBeLessThan(page.viewportSize()!.height - SAFE);
 });
+
+test('the chosen card design is shared and remembered', async ({ page }) => {
+	await openStory(page, '/embed/recap');
+	const toCard = async () => {
+		for (let i = 0; i < 20 && (await slide(page)) !== 'statement'; i++)
+			await page.keyboard.press('ArrowRight');
+	};
+	const shared = async () => {
+		await page.getByRole('button', { name: 'Share image' }).click();
+		await expect.poll(async () => (await sent(page)).map((m) => m.type)).toContain('share');
+		const image = (await sent(page)).findLast((m) => m.type === 'share')!.image!;
+		await page.evaluate(() => ((window as unknown as Host).sent = []));
+		return image;
+	};
+	await toCard();
+	const designs = page.getByRole('group', { name: 'Design' });
+	await expect(designs.getByRole('button')).toHaveCount(6);
+	await expect(designs.getByRole('button', { name: 'Balance sheet' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await designs.getByRole('button', { name: 'Receipt' }).click();
+	await expect(page.locator('[data-slide=statement]')).toBeVisible();
+
+	await page.getByRole('button', { name: 'Share', exact: true }).click();
+	const sheet = page.getByRole('dialog');
+	await expect(sheet.getByRole('button', { name: 'Receipt' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	const receipt = await shared();
+	await sheet.getByRole('button', { name: 'Poster' }).click();
+	expect(await shared()).not.toBe(receipt);
+
+	await openStory(page, '/embed/recap');
+	await toCard();
+	await expect(designs.getByRole('button', { name: 'Poster' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+});
