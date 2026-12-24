@@ -217,17 +217,27 @@ export type CardioEntry = {
 	notes: string | null;
 };
 
-/** A run or a ride logged by hand. */
-export function cardioSession(entry: CardioEntry, data: CardioData): TrainingSession {
+/** A run or a ride logged by hand. What the form does not show stays as it was in `edited`. */
+export function cardioSession(
+	entry: CardioEntry,
+	data: CardioData,
+	edited: TrainingSession | null = null
+): TrainingSession {
 	const { id, date, startedAt, minutes, activity, ...doc } = entry;
+	const sameTime =
+		edited?.endedAt && edited.startedAt === startedAt && durationMinutes(edited) === minutes;
+	const known = edited ? { ...edited.doc, rev: edited.doc.rev + 1 } : emptyDoc(activity);
 	return withResults(
 		{
+			...edited,
 			id,
 			date,
 			startedAt,
-			endedAt: new Date(Date.parse(startedAt) + minutes * 60_000).toISOString(),
-			netKcal: null,
-			doc: { ...emptyDoc(activity), ...doc }
+			endedAt: sameTime
+				? edited.endedAt
+				: new Date(Date.parse(startedAt) + minutes * 60_000).toISOString(),
+			netKcal: edited?.netKcal ?? null,
+			doc: { ...known, activity, ...doc }
 		},
 		data
 	);

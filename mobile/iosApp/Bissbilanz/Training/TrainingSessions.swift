@@ -179,20 +179,23 @@ struct TrainingCardioEntry: Equatable, Sendable {
     var bodyWeightKg: Double?
     var notes: String?
 
-    /// The row, without its cardio minutes and calories.
-    var session: TrainingSession {
-        TrainingSession(
-            id: id,
-            date: date,
-            startedAt: startedAt,
-            endedAt: WorkoutInstant.string(WorkoutInstant.millis(startedAt) + Int64(minutes) * 60000),
-            doc: TrainingSessionDoc(
-                bodyWeightKg: bodyWeightKg,
-                activity: activity,
-                distanceM: distanceM,
-                workoutEffort: workoutEffort,
-                notes: notes
-            )
+    /// The row, without its cardio minutes and calories. What the form does not show stays as it
+    /// was in `edited`.
+    func session(changing edited: TrainingSession? = nil) -> TrainingSession {
+        var row = edited ?? TrainingSession(
+            id: id, date: date, startedAt: startedAt, doc: TrainingSessionDoc(activity: activity)
         )
+        if edited?.endedAt == nil || row.startedAt != startedAt || row.durationMinutes != minutes {
+            row.endedAt = WorkoutInstant.string(WorkoutInstant.millis(startedAt) + Int64(minutes) * 60000)
+        }
+        row.date = date
+        row.startedAt = startedAt
+        row.doc.rev += edited == nil ? 0 : 1
+        row.doc.activity = activity
+        row.doc.distanceM = distanceM
+        row.doc.workoutEffort = workoutEffort
+        row.doc.bodyWeightKg = bodyWeightKg
+        row.doc.notes = notes
+        return row
     }
 }

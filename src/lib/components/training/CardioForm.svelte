@@ -96,6 +96,9 @@
 
 	const startedAt = $derived.by(() => {
 		if (!minutes || !date) return null;
+		// Untouched, it keeps its seconds.
+		if (session?.date === date && time === clock(session.startedAt))
+			return new Date(session.startedAt);
 		if (time) return new Date(`${date}T${time}`);
 		if (date === today()) return new Date(Date.now() - minutes * 60_000);
 		return new Date(`${date}T12:00`);
@@ -121,7 +124,8 @@
 				bodyWeightKg,
 				notes: session?.doc.notes ?? null
 			},
-			catalog
+			catalog,
+			session
 		);
 	});
 

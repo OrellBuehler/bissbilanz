@@ -153,6 +153,28 @@ class TrainingSessionsTest {
     }
 
     @Test
+    fun changingARunKeepsWhatTheFormDoesNotShow() {
+        val run = entry(70.0).toSession(catalog)
+        val known =
+            run.copy(
+                startedAt = "2026-03-02T17:00:12.000Z",
+                endedAt = "2026-03-02T17:30:31.000Z",
+                netKcal = 321,
+                doc = run.doc.copy(name = "Evening run", energy = TrainingEnergy(met = 9.0, source = ENERGY_MANUAL)),
+            )
+        val same = entry(70.0).copy(startedAt = known.startedAt, notes = "Windy")
+
+        val edited = same.toSession(catalog, known)
+
+        assertEquals(known.endedAt, edited.endedAt)
+        assertEquals(321, edited.netKcal)
+        assertEquals("Evening run", edited.doc.name)
+        assertEquals("Windy", edited.doc.notes)
+        assertEquals(run.doc.rev + 1, edited.doc.rev)
+        assertEquals("2026-03-02T17:45:12.000Z", same.copy(minutes = 45).toSession(catalog, known).endedAt)
+    }
+
+    @Test
     fun editingAPastWorkoutKeepsItsEndAndHandTypedCalories() {
         val manual =
             benchDay.copy(

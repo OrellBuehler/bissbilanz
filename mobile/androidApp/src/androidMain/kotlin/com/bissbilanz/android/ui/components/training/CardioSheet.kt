@@ -108,6 +108,9 @@ fun CardioSheet(
     val chosenTime = time
     val startedAt =
         when {
+            // Untouched, it keeps its seconds.
+            session != null && day == session.date && chosenTime == localTimeOf(session.startedAt).clock() ->
+                Instant.parse(session.startedAt)
             chosenTime != null -> date.atTime(LocalTime.parse(chosenTime)).toInstant(zone)
             date == today -> Clock.System.now() - (duration ?: 0).minutes
             else -> date.atTime(12, 0).toInstant(zone)
@@ -134,7 +137,7 @@ fun CardioSheet(
             workoutEffort = rating,
             bodyWeightKg = weight,
             notes = session?.doc?.notes,
-        ).toSession(catalog)
+        ).toSession(catalog, session)
     }
     val kcal =
         remember(activity, duration, km, effort, day, weight, library) {

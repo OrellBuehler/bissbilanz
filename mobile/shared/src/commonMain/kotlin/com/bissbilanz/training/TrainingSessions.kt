@@ -274,18 +274,28 @@ data class CardioEntry(
     val notes: String?,
 )
 
-fun CardioEntry.toSession(catalog: TrainingCatalog): TrainingSession =
-    TrainingSession(
+/** The row. What the form does not show stays as it was in [edited]. */
+fun CardioEntry.toSession(
+    catalog: TrainingCatalog,
+    edited: TrainingSession? = null,
+): TrainingSession {
+    val sameTime = edited?.takeIf { it.startedAt == startedAt && it.durationMinutes == minutes }
+    val known = edited?.doc?.let { it.copy(rev = it.rev + 1) } ?: emptyTrainingDoc(activity)
+    return TrainingSession(
         id = id,
         date = date,
         startedAt = startedAt,
-        endedAt = isoInstant(instantMillis(startedAt) + minutes * MINUTE_MS),
-        netKcal = null,
+        endedAt = sameTime?.endedAt ?: isoInstant(instantMillis(startedAt) + minutes * MINUTE_MS),
+        netKcal = edited?.netKcal,
         doc =
-            emptyTrainingDoc(activity).copy(
+            known.copy(
+                activity = activity,
                 distanceM = distanceM,
                 workoutEffort = workoutEffort,
                 bodyWeightKg = bodyWeightKg,
                 notes = notes,
             ),
+        createdAt = edited?.createdAt,
+        updatedAt = edited?.updatedAt,
     ).withResults(catalog)
+}

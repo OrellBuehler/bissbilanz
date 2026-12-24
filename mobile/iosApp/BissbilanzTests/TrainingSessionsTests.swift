@@ -115,10 +115,31 @@ struct TrainingSessionsTests {
     func cardioEntry() {
         let run = TrainingCardioEntry(
             activity: "running", date: "2026-03-02", startedAt: "2026-03-02T17:00:00.000Z", minutes: 30, distanceM: 5000
-        ).session
+        ).session()
         #expect(run.endedAt == "2026-03-02T17:30:00.000Z")
         #expect(run.durationMinutes == 30)
         #expect(!run.isStrength)
+    }
+
+    @Test("Changing a run keeps what the form does not show")
+    func cardioEdit() {
+        var entry = TrainingCardioEntry(
+            activity: "running", date: "2026-03-02", startedAt: "2026-03-02T17:00:12.000Z", minutes: 30, distanceM: 5000
+        )
+        var known = entry.session()
+        known.endedAt = "2026-03-02T17:30:31.000Z"
+        known.netKcal = 321
+        known.doc.name = "Evening run"
+        entry.notes = "Windy"
+
+        let edited = entry.session(changing: known)
+        #expect(edited.endedAt == known.endedAt)
+        #expect(edited.netKcal == 321)
+        #expect(edited.doc.name == "Evening run")
+        #expect(edited.doc.notes == "Windy")
+        #expect(edited.doc.rev == known.doc.rev + 1)
+        entry.minutes = 45
+        #expect(entry.session(changing: known).endedAt == "2026-03-02T17:45:12.000Z")
     }
 
     @Test("Editing a past workout keeps its end; one without an end gets that of its last set")

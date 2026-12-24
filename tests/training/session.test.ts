@@ -172,6 +172,30 @@ describe('results of a workout', () => {
 		expect(run.doc.energy).toBeNull();
 	});
 
+	test('changing a run keeps what the form does not show', () => {
+		const run = cardioSession(entry, catalog);
+		const known = {
+			...run,
+			startedAt: '2026-03-02T17:00:12.000Z',
+			endedAt: '2026-03-02T17:30:31.000Z',
+			netKcal: 321,
+			doc: {
+				...run.doc,
+				name: 'Evening run',
+				energy: { met: 9, source: 'manual' as const }
+			}
+		};
+		const same = { ...entry, startedAt: known.startedAt, notes: 'Windy' };
+
+		const edited = cardioSession(same, catalog, known);
+		expect(edited.endedAt).toBe(known.endedAt);
+		expect(edited.netKcal).toBe(321);
+		expect(edited.doc).toMatchObject({ name: 'Evening run', notes: 'Windy', rev: run.doc.rev + 1 });
+		expect(cardioSession({ ...same, minutes: 45 }, catalog, known).endedAt).toBe(
+			'2026-03-02T17:45:12.000Z'
+		);
+	});
+
 	test('a running workout has no results yet', () => {
 		const state = newWorkout({ id: 'n', now: 0, date: '2026-03-02', bodyWeightKg: 70 });
 		expect(sessionRow(state, catalog)).toMatchObject({ endedAt: null, netKcal: null });
