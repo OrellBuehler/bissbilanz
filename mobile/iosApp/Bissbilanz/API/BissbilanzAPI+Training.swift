@@ -40,7 +40,7 @@ struct TrainingExerciseBody: Codable {
 }
 
 /// A document of any kind as the server sent it, for storing it unchanged.
-struct TrainingRow {
+struct TrainingDocumentRow {
     let kind: TrainingKind
     let id: String
     let date: String?
@@ -94,8 +94,8 @@ extension BissbilanzAPI {
     }
 
     /// Every document of `kind`, the fields this build does not know included.
-    func trainingRows(_ kind: TrainingKind) async throws -> [TrainingRow] {
-        var rows: [TrainingRow] = []
+    func trainingRows(_ kind: TrainingKind) async throws -> [TrainingDocumentRow] {
+        var rows: [TrainingDocumentRow] = []
         var before: String?
         repeat {
             var components = URLComponents(url: try makeURL("/api/training/\(kind.path)"), resolvingAgainstBaseURL: false)
@@ -112,7 +112,7 @@ extension BissbilanzAPI {
             guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let page = json[kind.path] as? [[String: Any]]
             else { throw CocoaError(.coderReadCorrupt) }
-            let read = page.compactMap { TrainingRow(kind: kind, json: $0) }
+            let read = page.compactMap { TrainingDocumentRow(kind: kind, json: $0) }
             guard read.count == page.count else { throw CocoaError(.coderReadCorrupt) }
             rows += read
             before = json["nextBefore"] as? String

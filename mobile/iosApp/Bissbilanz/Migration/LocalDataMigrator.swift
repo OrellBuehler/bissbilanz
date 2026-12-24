@@ -707,7 +707,7 @@ final class LocalDataMigrator {
         for row in fetchAll(LocalTrainingDocument.self) {
             guard let kind = TrainingKind(rawValue: row.kind) else { continue }
             let id = row.id
-            let body = try TrainingRow.requestBody(of: row.jsonData)
+            let body = try TrainingDocumentRow.requestBody(of: row.jsonData)
             do {
                 try await api.putTraining(kind, id: id, body: body)
             } catch let error as APIError {

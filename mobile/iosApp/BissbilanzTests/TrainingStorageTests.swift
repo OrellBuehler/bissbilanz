@@ -138,8 +138,9 @@ struct TrainingStorageTests {
     @Test("A document of a kind without screens keeps every field")
     func unknownKindsKeepTheirFields() throws {
         let json: [String: Any] = ["id": "p1", "updatedAt": "2026-03-02T17:00:00.000Z", "doc": ["zz": 1], "name": "A"]
-        let row = try #require(TrainingRow(kind: .plan, json: json))
-        let body = try JSONSerialization.jsonObject(with: TrainingRow.requestBody(of: row.jsonData)) as? [String: Any]
+        let row = try #require(TrainingDocumentRow(kind: .plan, json: json))
+        let data = try TrainingDocumentRow.requestBody(of: row.jsonData)
+        let body = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         #expect(body.map { Set($0.keys) } == ["doc", "name"])
         #expect((body?["doc"] as? [String: Int]) == ["zz": 1])
     }

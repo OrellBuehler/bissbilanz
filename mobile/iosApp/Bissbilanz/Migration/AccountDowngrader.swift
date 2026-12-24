@@ -157,7 +157,7 @@ final class AccountDowngrader {
 
         // The kinds this build has no screens for included. A server without the routes has
         // nothing to rescue.
-        var training: [TrainingRow] = []
+        var training: [TrainingDocumentRow] = []
         do {
             for kind in TrainingKind.allCases {
                 training += try await api.trainingRows(kind)
