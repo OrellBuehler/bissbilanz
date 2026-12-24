@@ -5,7 +5,7 @@ import type { Component } from 'svelte';
 // SvelteKit's synchronous SSR render, leaving the initial HTML empty). This
 // file is only imported from the guide detail route, so the index page,
 // sitemap and settings screens — which only need slug/title/summary from
-// `guides.ts` — don't pull all 24 content components into their bundle.
+// `guides.ts` — don't pull all 26 content components into their bundle.
 import GettingStartedEn from './en/getting-started.svelte';
 import LoggingEn from './en/logging.svelte';
 import ScanningEn from './en/scanning.svelte';
@@ -13,6 +13,7 @@ import FoodDatabaseEn from './en/food-database.svelte';
 import RecipesEn from './en/recipes.svelte';
 import GoalsMaintenanceEn from './en/goals-maintenance.svelte';
 import BodyTrackingEn from './en/body-tracking.svelte';
+import TrainingEn from './en/training.svelte';
 import InsightsEn from './en/insights.svelte';
 import AiAssistantEn from './en/ai-assistant.svelte';
 import ImportExportEn from './en/import-export.svelte';
@@ -26,6 +27,7 @@ import FoodDatabaseDe from './de/food-database.svelte';
 import RecipesDe from './de/recipes.svelte';
 import GoalsMaintenanceDe from './de/goals-maintenance.svelte';
 import BodyTrackingDe from './de/body-tracking.svelte';
+import TrainingDe from './de/training.svelte';
 import InsightsDe from './de/insights.svelte';
 import AiAssistantDe from './de/ai-assistant.svelte';
 import ImportExportDe from './de/import-export.svelte';
@@ -40,6 +42,7 @@ export const helpContent: Record<string, { en: Component; de: Component }> = {
 	recipes: { en: RecipesEn, de: RecipesDe },
 	'goals-maintenance': { en: GoalsMaintenanceEn, de: GoalsMaintenanceDe },
 	'body-tracking': { en: BodyTrackingEn, de: BodyTrackingDe },
+	training: { en: TrainingEn, de: TrainingDe },
 	insights: { en: InsightsEn, de: InsightsDe },
 	'ai-assistant': { en: AiAssistantEn, de: AiAssistantDe },
 	'import-export': { en: ImportExportEn, de: ImportExportDe },

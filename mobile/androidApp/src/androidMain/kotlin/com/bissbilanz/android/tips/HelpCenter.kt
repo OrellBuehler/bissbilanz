@@ -15,6 +15,7 @@ object HelpSlugs {
     const val RECIPES = "recipes"
     const val GOALS_MAINTENANCE = "goals-maintenance"
     const val BODY_TRACKING = "body-tracking"
+    const val TRAINING = "training"
     const val INSIGHTS = "insights"
     const val AI_ASSISTANT = "ai-assistant"
     const val IMPORT_EXPORT = "import-export"

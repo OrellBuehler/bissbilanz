@@ -5,6 +5,7 @@ import Utensils from '@lucide/svelte/icons/utensils';
 import CookingPot from '@lucide/svelte/icons/cooking-pot';
 import Target from '@lucide/svelte/icons/target';
 import HeartPulse from '@lucide/svelte/icons/heart-pulse';
+import Dumbbell from '@lucide/svelte/icons/dumbbell';
 import ChartBar from '@lucide/svelte/icons/chart-bar';
 import Sparkles from '@lucide/svelte/icons/sparkles';
 import FileUp from '@lucide/svelte/icons/file-up';
@@ -83,6 +84,13 @@ export const helpGuides: HelpGuide[] = [
 		platforms: ['web', 'ios', 'android'],
 		title: () => m.help_guide_body_tracking_title(),
 		summary: () => m.help_guide_body_tracking_summary()
+	},
+	{
+		slug: 'training',
+		icon: Dumbbell,
+		platforms: ['web', 'ios', 'android'],
+		title: () => m.help_guide_training_title(),
+		summary: () => m.help_guide_training_summary()
 	},
 	{
 		slug: 'insights',

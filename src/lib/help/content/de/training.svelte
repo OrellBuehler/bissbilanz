@@ -1,0 +1,55 @@
+<h2 class="mb-3 mt-8 text-xl font-semibold">Einschalten</h2>
+<p class="mb-6">
+	Training ist freiwillig und zuerst ausgeschaltet. Schalte unter
+	<strong>Einstellungen → Training</strong> die Option
+	<strong>Workouts und Ausdauer erfassen</strong> ein, dann erscheint der Bereich auf allen deinen
+	Geräten. Auf dem Handy wählst du, welchen Tab er ersetzt, oder du lässt ihn unter
+	<strong>Mehr</strong>; das gilt für jedes Gerät einzeln. Schaltest du ihn wieder aus, verschwinden
+	nur die Ansichten, alles Erfasste bleibt erhalten.
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">Ein Krafttraining</h2>
+<p class="mb-6">
+	<strong>Workout starten</strong> beginnt ein leeres Workout oder wiederholt eines der letzten. Du
+	siehst immer einen Satz, mit Gewicht und Wiederholungen vom letzten Mal: Ändere, was anders ist,
+	tippe auf <strong>Fertig</strong>, und die Pause läuft. Bei Übungen auf Zeit, etwa einem
+	Unterarmstütz, läuft stattdessen ein Timer, wo nötig für eine Seite nach der anderen. Sätze und
+	Aufwärmsätze hinzufügen, die Pause zwischen den Sätzen ändern und eine Notiz schreiben kannst du
+	jederzeit.
+	<strong>Alle Übungen</strong> zeigt das ganze Workout: Dort verschiebst, tauschst, überspringst oder
+	entfernst du eine Übung oder verbindest sie mit der nächsten zu einem Supersatz. Im Browser hörst du
+	das Ende einer Pause nur, solange die Seite offen ist.
+</p>
+<p class="mb-6">
+	Nach dem letzten Satz einer Übung fragt Bissbilanz, wie viele Wiederholungen noch gegangen wären.
+	In den Einstellungen kannst du die Frage nach jedem Satz oder nie stellen lassen und die Antwort
+	als RPE anzeigen. Antworten musst du nicht.
+</p>
+<p class="mb-6">
+	Jede Eingabe wird sofort auf dem Gerät gespeichert, eine geschlossene App oder eine fehlende
+	Verbindung kostet dich also nichts. Vergisst du das Beenden, fragt Bissbilanz nach zwei Stunden
+	ohne Satz nach und beendet das Workout nach einem Tag mit dem letzten Satz.
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">Ausdauer</h2>
+<p class="mb-6">
+	Unter <strong>Ausdauer erfassen</strong> gibst du die Aktivität und die Minuten an, auf Wunsch auch
+	die Distanz und wie anstrengend es war. Daraus ergeben sich deine leichten, mittleren und harten Minuten.
+	Mit einem erfassten Körpergewicht siehst du zudem eine Schätzung der Kalorien über dem Ruheumsatz. Kalorien
+	aus Workouts ändern dein Kalorienziel für den Tag nicht.
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">Übungen</h2>
+<p class="mb-6">
+	Die Liste enthält über 200 Übungen, jede mit Hauptmuskeln, helfenden Muskeln und einer kurzen
+	Anleitung. Du kannst sie durchsuchen oder nach Gerät und Muskel filtern. Fehlt eine, legst du sie
+	mit
+	<strong>Neue Übung</strong> selbst an. Eine eigene Übung, die du nicht mehr brauchst, kannst du aus
+	der Liste entfernen; damit erfasste Workouts bleiben, wie sie sind.
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">Ein Workout korrigieren</h2>
+<p class="mb-6">
+	Öffne ein Workout aus dem Verlauf, um Sätze, Zeiten und Notizen zu ändern, es nochmals zu machen
+	oder es zu löschen.
+</p>

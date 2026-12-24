@@ -74,7 +74,7 @@ Health Connect / Apple Health integration.
 | **Log fast**    | Barcode scanner, camera label OCR, food photos with on-device background removal, favorites, recent foods, "fits what's left" suggestions, one-tap widgets                 |
 | **Food data**   | Your own foods first, then the Swiss Food Composition Database (FSVO), a base catalog and Open Food Facts                                                                  |
 | **Recipes**     | Multi-ingredient recipes with automatic per-serving nutrition, cooking steps with a hands-free cooking mode, logging by cooked weight                                      |
-| **Beyond food** | Weight trend, sleep, water intake, activity calories, supplements, fasting timer with Live Activity, meal/weight/sleep reminders                                           |
+| **Beyond food** | Weight trend, sleep, water intake, activity calories, supplements, fasting timer with Live Activity, workouts and cardio (optional), meal/weight/sleep reminders           |
 | **Insights**    | Maintenance-calorie estimate from weight trend + intake, nutrient adequacy, streaks, meal timing, food diversity, sleep/food correlation, a choice of Today's big number   |
 | **AI**          | Assistant chat on every platform, logging via MCP, Siri and Android App Functions, an agent task queue, on-device meal estimation on iOS                                   |
 | **Sync**        | Web, Android, iOS and watch stay in sync; conflict-safe and offline-tolerant                                                                                               |
