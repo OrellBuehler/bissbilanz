@@ -49,7 +49,7 @@ struct MigratorTests {
         try harness.context.save()
     }
 
-    private static let preferencesJSON = """
+    static let preferencesJSON = """
     {"preferences": {
         "showChartWidget": true, "showFavoritesWidget": true, "showSupplementsWidget": true,
         "showWeightWidget": true, "showMealBreakdownWidget": true, "showTopFoodsWidget": true,

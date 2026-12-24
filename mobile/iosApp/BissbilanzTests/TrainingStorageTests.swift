@@ -31,6 +31,39 @@ struct TrainingStorageTests {
         try #require(harness.recordedRequests.contains(request))
     }
 
+    /// An account that holds nothing but what a test stubs on top.
+    private func stubEmptyAccount(_ harness: RepositoryHarness) {
+        let answers = [
+            "/api/account": #"{"user": {}, "dataRange": {}}"#,
+            "/api/foods": #"{"foods": []}"#,
+            "/api/recipes": #"{"recipes": []}"#,
+            "/api/supplements": #"{"supplements": []}"#,
+            "/api/supplements/history": #"{"history": []}"#,
+            "/api/reminders": #"{"reminders": []}"#,
+            "/api/entries/range": #"{"entries": []}"#,
+            "/api/sleep": #"{"entries": []}"#,
+            "/api/day-properties": #"{"data": []}"#,
+            "/api/weight": #"{"entries": []}"#,
+            "/api/goals": #"{"goals": null}"#,
+            "/api/preferences": MigratorTests.preferencesJSON,
+        ]
+        for (path, json) in answers {
+            harness.stub("GET", path, json: json)
+        }
+    }
+
+    private func downgrader(_ harness: RepositoryHarness) -> AccountDowngrader {
+        let signedOut = AuthTokenStorage(load: { _ in nil }, save: { _, _ in }, delete: { _ in })
+        return AccountDowngrader(
+            api: harness.api,
+            context: harness.context,
+            syncManager: harness.syncManager,
+            authManager: AuthManager(baseURL: harness.baseURL, tokenStorage: signedOut),
+            appModeManager: harness.appMode,
+            defaults: harness.defaults
+        )
+    }
+
     // MARK: - Repository
 
     @Test("The whole history is read once, the last 90 days after that")
@@ -250,6 +283,38 @@ struct TrainingStorageTests {
         #expect(migrator.state == .completed)
         #expect(harness.syncManager.queuedRows().map(\.type) == ["upsert_training"])
         #expect(harness.trainingRepository.session(id: "w1") != nil)
+    }
+
+    @Test("Leaving the server keeps every document, the kinds without screens included")
+    func leavesTheServer() async throws {
+        let harness = try RepositoryHarness()
+        stubEmptyAccount(harness)
+        try stubServer(harness, sessions: [TrainingSamples.session(id: "w1")])
+        harness.stub("GET", "/api/training/plans", json: #"{"plans": [{"id": "p1", "name": "A", "doc": {"zz": 1}}]}"#)
+        harness.stub("GET", "/api/training/goals", json: #"{"goals": []}"#)
+        harness.stub("GET", "/api/training/measurements", json: #"{"measurements": []}"#)
+
+        try await downgrader(harness).moveToLocal(deletingAccount: false) { _ in }
+
+        #expect(harness.appMode.isLocal)
+        #expect(harness.trainingRepository.session(id: "w1")?.doc.items.count == 1)
+        let plan = try #require(TrainingStore.rows(.plan, in: harness.context).first)
+        let json = try JSONSerialization.jsonObject(with: plan.jsonData) as? [String: Any]
+        #expect((json?["doc"] as? [String: Int]) == ["zz": 1])
+    }
+
+    @Test("A download of the workouts that fails stops the move and changes nothing")
+    func failedDownloadStopsTheMove() async throws {
+        let harness = try RepositoryHarness()
+        stubEmptyAccount(harness)
+        harness.stub("GET", Self.sessionsPath, status: 500)
+
+        await #expect(throws: APIError.self) {
+            try await downgrader(harness).moveToLocal(deletingAccount: true) { _ in }
+        }
+
+        #expect(!harness.appMode.isLocal)
+        #expect(!harness.recordedRequests.contains("DELETE /api/account"))
     }
 
     @Test("Signing out leaves no workout behind")
