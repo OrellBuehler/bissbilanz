@@ -133,10 +133,8 @@ struct LocalSchemaTests {
                 for: legacySchema,
                 configurations: [ModelConfiguration(schema: legacySchema, url: url, cloudKitDatabase: .none)]
             )
-            let row = PendingSyncOperation()
-            row.type = "create_food"
             legacy.mainContext.insert(LocalGoals(goals: .defaults))
-            legacy.mainContext.insert(row)
+            legacy.mainContext.insert(PendingSyncOperation(seq: 1, operation: .deleteFood(id: "f1", force: false)))
             try legacy.mainContext.save()
         }
 
@@ -148,7 +146,7 @@ struct LocalSchemaTests {
         )
         let context = container.mainContext
         #expect(try context.fetchCount(FetchDescriptor<LocalGoals>()) == 1)
-        #expect(try context.fetch(FetchDescriptor<PendingSyncOperation>()).map(\.type) == ["create_food"])
+        #expect(try context.fetch(FetchDescriptor<PendingSyncOperation>()).map(\.affectedId) == ["f1"])
         #expect(TrainingStore.rows(.session, in: context).isEmpty)
 
         TrainingStore.upsert(TrainingSamples.session(id: "w1"), in: context)
