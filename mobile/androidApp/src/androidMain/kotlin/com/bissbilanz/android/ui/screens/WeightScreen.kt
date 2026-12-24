@@ -138,7 +138,7 @@ fun WeightScreen(
     val dismissedTipIds by tipStore.dismissedIds.collectAsStateWithLifecycle()
     val showHealthConnectTip = healthConnectTipEligible && TipIds.HEALTH_CONNECT_WEIGHT !in dismissedTipIds
     val trendData by viewModel.trendData.collectAsStateWithLifecycle()
-    val loadedEntries by viewModel.entries.collectAsStateWithLifecycle()
+    val loadedEntries = viewModel.entries.collectAsStateWithLifecycle().value
     val entries = loadedEntries.orEmpty()
     val selectedRange by viewModel.selectedRange.collectAsStateWithLifecycle()
     val projectionDays by viewModel.projectionDays.collectAsStateWithLifecycle()
