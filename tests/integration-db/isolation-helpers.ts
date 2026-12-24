@@ -10,6 +10,7 @@ import {
 	customMealTypes,
 	dayProperties,
 	fastingSessions,
+	yearRecaps,
 	favoriteMealTimeframes,
 	foodEntries,
 	foodLabels,
@@ -320,6 +321,17 @@ export const seeders = {
 		w.a.trainingMeasurement = measurement.id;
 	},
 
+	recaps: async (w: World) => {
+		await w.db.insert(yearRecaps).values({
+			userId: w.A,
+			year: 2026,
+			version: 1,
+			data: { secret: 'isoA-recap' } as never,
+			shareItems: ['days'],
+			finalizedAt: new Date('2027-01-08T00:00:00Z')
+		});
+	},
+
 	pushSubscriptions: async (w: World) => {
 		w.a.pushEndpoint = 'https://push.example.test/isoA-endpoint';
 		await w.db.insert(pushSubscriptions).values({
@@ -432,6 +444,7 @@ const snapshotQueries = (w: World) => {
 		reminders: db.select().from(reminders).where(own(reminders)),
 		dayProperties: db.select().from(dayProperties).where(own(dayProperties)),
 		fastingSessions: db.select().from(fastingSessions).where(own(fastingSessions)),
+		yearRecaps: db.select().from(yearRecaps).where(own(yearRecaps)),
 		weightEntries: db.select().from(weightEntries).where(own(weightEntries)),
 		sleepEntries: db.select().from(sleepEntries).where(own(sleepEntries)),
 		aiTasks: db.select().from(aiTasks).where(own(aiTasks)),

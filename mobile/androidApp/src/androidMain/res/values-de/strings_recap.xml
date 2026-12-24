@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recap_missing_title">Keine Jahresbilanz für dieses Jahr</string>
+    <string name="recap_missing_body">Eine Jahresbilanz braucht mindestens %1$d erfasste Tage und öffnet am 31. Dezember.</string>
+    <string name="recap_failed_title">Die Jahresbilanz wurde nicht geladen</string>
+    <string name="recap_failed_body">Prüfe deine Verbindung und versuche es nochmals.</string>
+    <string name="recap_retry">Nochmals versuchen</string>
+    <string name="recap_banner_title">Dein %1$d ist abgeschlossen</string>
+    <string name="recap_banner_body">Sieh dir deine Jahresbilanz an: was du gegessen hast, wann, und was dabei zusammenkam.</string>
+    <string name="recap_banner_action">Ansehen</string>
+    <string name="recap_banner_dismiss">Nicht jetzt</string>
+    <string name="recap_section_title">Jahresbilanz</string>
+    <string name="recap_section_preview">Vorschau</string>
+</resources>

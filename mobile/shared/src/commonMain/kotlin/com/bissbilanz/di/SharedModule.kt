@@ -10,6 +10,8 @@ import com.bissbilanz.cache.LocalDataWiper
 import com.bissbilanz.migration.LocalDataMigrator
 import com.bissbilanz.migration.MovedFromServer
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.recap.RecapDiary
+import com.bissbilanz.recap.RecapRepository
 import com.bissbilanz.repository.*
 import com.bissbilanz.server.ServerChecker
 import com.bissbilanz.server.ServerVersionGate
@@ -102,5 +104,7 @@ val sharedModule =
         single { LocalAnalytics(get(), get()) }
         single { AnalyticsRepository(get(), get()) }
         single { AiTaskRepository(get(), get(), get()) }
+        single { RecapDiary(get(), get(), get()) }
+        single { RecapRepository(get(), get(), get(), get(), get(), get()) }
         single { ChatRepository(get<BissbilanzApi>(), get()) }
     }

@@ -32,7 +32,8 @@ import {
 	userGoals,
 	userPreferences,
 	users,
-	weightEntries
+	weightEntries,
+	yearRecaps
 } from './schema';
 import { buildRecipeMacrosCte } from './recipe-macros';
 import { UPLOAD_DIR } from './images';
@@ -89,6 +90,7 @@ async function gatherData(userId: string) {
 		dayPropertyRows,
 		fastingRows,
 		reminderRows,
+		recapRows,
 		[goals],
 		[preferences],
 		mealTypeRows,
@@ -237,6 +239,7 @@ async function gatherData(userId: string) {
 			.where(eq(fastingSessions.userId, userId))
 			.orderBy(asc(fastingSessions.startedAt)),
 		db.select().from(reminders).where(eq(reminders.userId, userId)).orderBy(asc(reminders.time)),
+		db.select().from(yearRecaps).where(eq(yearRecaps.userId, userId)).orderBy(asc(yearRecaps.year)),
 		db.select().from(userGoals).where(eq(userGoals.userId, userId)),
 		db.select().from(userPreferences).where(eq(userPreferences.userId, userId)),
 		db
@@ -349,6 +352,7 @@ async function gatherData(userId: string) {
 		trainingGoals: stripUserId(trainingGoalRows),
 		trainingExercises: stripUserId(trainingExerciseRows),
 		trainingMeasurements: stripUserId(trainingMeasurementRows),
+		yearRecaps: stripUserId(recapRows),
 		goals: goals ? stripUserId([goals])[0] : null,
 		preferences: preferences ? stripUserId([preferences])[0] : null,
 		customMealTypes: stripUserId(mealTypeRows),

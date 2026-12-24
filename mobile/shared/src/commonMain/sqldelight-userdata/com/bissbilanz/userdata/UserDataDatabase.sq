@@ -216,6 +216,15 @@ selectLoggedAmountsBetween:
 SELECT id, foodId, recipeId, servings, date, loggedAt FROM CachedEntry
 WHERE date >= ? AND date <= ? AND (foodId IS NOT NULL OR recipeId IS NOT NULL);
 
+countLoggedDaysPerYear:
+SELECT substr(date, 1, 4) AS year, COUNT(DISTINCT date) AS days FROM CachedEntry WHERE date >= ? GROUP BY substr(date, 1, 4);
+
+countLoggedDaysBefore:
+SELECT COUNT(DISTINCT date) FROM CachedEntry WHERE date < ?;
+
+selectItemsLoggedBefore:
+SELECT DISTINCT foodId, recipeId FROM CachedEntry WHERE date < ? AND (foodId IS NOT NULL OR recipeId IS NOT NULL);
+
 selectMealTypesSince:
 SELECT DISTINCT mealType FROM CachedEntry WHERE date >= ?;
 

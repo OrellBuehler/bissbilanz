@@ -108,6 +108,7 @@ struct APIContractDecodingTests {
         entry("SwissFoodSearchResponse", SwissFoodSearchResponse.self),
         entry("FoodUsageResponse", WhereUsed.self),
         entry("RecipeUsageResponse", WhereUsed.self),
+        entry("RecapsResponse", RecapsResponse.self),
         entry("ChatConversationsResponse", ChatConversationsResponse.self),
         entry("ChatConversationResponse", ChatConversationResponse.self),
         entry("ChatConversationDetailResponse", ChatConversationDetailResponse.self),

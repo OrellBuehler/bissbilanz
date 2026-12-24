@@ -66,6 +66,7 @@ struct BissbilanzApp: App {
     @State private var mcpConnectionStatus: McpConnectionStatus
     @State private var aiTaskProcessor: AiTaskProcessor
     @State private var chatStore: ChatStore
+    @State private var recapStore: RecapStore
     @State private var widgetPushRegistrar: WidgetPushRegistrar
     @State private var serverVersionMonitor: ServerVersionMonitor
     private let modelContainer: ModelContainer
@@ -348,6 +349,7 @@ struct BissbilanzApp: App {
             await chatRefresher.run(plan, isCurrent: isCurrent)
         }
         _chatStore = State(wrappedValue: chat)
+        _recapStore = State(wrappedValue: RecapStore(container: container, api: api, appMode: appMode))
 
         // The widgets' own server credential and WidgetKit push token. Off in
         // every test and screenshot run: those have no account and no keychain.
@@ -623,6 +625,7 @@ struct BissbilanzApp: App {
             .environment(mcpConnectionStatus)
             .environment(aiTaskProcessor)
             .environment(chatStore)
+            .environment(recapStore)
             .environment(serverVersionMonitor)
             .modelContainer(modelContainer)
             .onOpenURL { url in

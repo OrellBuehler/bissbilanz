@@ -714,6 +714,18 @@
 				}
 			]
 		},
+		"RecapsResponse": {
+			"enumVariants": [],
+			"full": "RecapsResponse.full.json",
+			"minimal": "RecapsResponse.minimal.json",
+			"operations": [
+				{
+					"method": "GET",
+					"operationId": "getRecaps",
+					"path": "/api/recaps"
+				}
+			]
+		},
 		"RecipeResponse": {
 			"enumVariants": [],
 			"full": "RecipeResponse.full.json",

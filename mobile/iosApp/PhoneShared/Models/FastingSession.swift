@@ -66,7 +66,10 @@ struct FastingSession: Codable, Identifiable, Equatable {
 enum FastingSessionStore {
     static let currentKey = "fasting_session_v1"
     static let historyKey = "fasting_history_v1"
-    static let historyLimit = 60
+    /// More than two a day for a year: the yearly review of Local mode reads
+    /// its fasts from here.
+    static let historyLimit = 800
+    static let refreshLimit = 60
 
     private static var defaults: UserDefaults? {
         UserDefaults(suiteName: WidgetSnapshotStore.appGroupId)

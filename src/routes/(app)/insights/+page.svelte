@@ -38,6 +38,7 @@
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { formatKcal } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
+	import RecapSection from '$lib/components/recap/RecapSection.svelte';
 	import HintCard from '$lib/components/help/HintCard.svelte';
 	import { isDismissed } from '$lib/stores/hints.svelte';
 	import type { DexieWeightEntry } from '$lib/db/types';
@@ -284,6 +285,8 @@
 	{/if}
 
 	{#if activeTab === 'overview'}
+		<RecapSection />
+
 		<InsightsSummary tiles={nutritionTiles} caption={nutritionCaption} />
 
 		<!-- Ledger groups in reading order; two balanced columns on a wide screen. -->

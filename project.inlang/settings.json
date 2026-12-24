@@ -17,7 +17,8 @@
 			"./messages/ledger-insights/{locale}.json",
 			"./messages/ledger-settings/{locale}.json",
 			"./messages/chat/{locale}.json",
-			"./messages/training/{locale}.json"
+			"./messages/training/{locale}.json",
+			"./messages/recap/{locale}.json"
 		]
 	}
 }

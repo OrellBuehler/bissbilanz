@@ -1071,6 +1071,41 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/recaps': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The years with a year in review, newest first. A year appears from its 31 December (the user's time zone) when at least 60 of its days are logged. */
+		get: operations['getRecaps'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/recaps/{year}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The year in review of a year. It is calculated and stored on the first call, follows late edits until 7 January of the next year and never changes after that. 404 before it unlocks or with too few logged days. */
+		get: operations['getRecap'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		/** @description Choose what the share card of a stored review carries. 404 for a year without a stored review. */
+		patch: operations['updateRecap'];
+		trace?: never;
+	};
 	'/api/stats/streaks': {
 		parameters: {
 			query?: never;
@@ -2810,6 +2845,24 @@ export interface components {
 			/** @default null */
 			note: string | null;
 		};
+		RecapUpdate: {
+			/** @description The lines the share card carries; an empty list shares none. */
+			shareItems: (
+				| 'days'
+				| 'streak'
+				| 'meals'
+				| 'newFoods'
+				| 'topFood'
+				| 'macros'
+				| 'type'
+				| 'water'
+				| 'fasting'
+				| 'supplements'
+				| 'sleep'
+				| 'weight'
+				| 'calories'
+			)[];
+		};
 		DayPropertiesSet: {
 			date: string;
 			isFastingDay?: boolean;
@@ -4317,6 +4370,29 @@ export interface components {
 			carbs: number;
 			fat: number;
 			fiber: number;
+		};
+		RecapsResponse: {
+			recaps: components['schemas']['RecapSummary'][];
+		};
+		RecapSummary: {
+			year: number;
+			/** @description An admin looking at the running year before it unlocks. */
+			preview: boolean;
+		};
+		RecapResponse: {
+			year: number;
+			preview: boolean;
+			/** @description True once the review is frozen (after 7 January of the next year). */
+			finalized: boolean;
+			/** @description The stored review. Opaque: only the story page reads it; a client passes it on unchanged. */
+			recap: {
+				[key: string]: unknown;
+			};
+			/** @description The lines chosen for the share card; null until the user chose, use the defaults. */
+			shareItems: string[] | null;
+		};
+		RecapUpdateResponse: {
+			shareItems: string[];
 		};
 		StreaksResponse: {
 			currentStreak: number;
@@ -7921,6 +7997,81 @@ export interface operations {
 				};
 			};
 			401: components['responses']['UnauthorizedResponse'];
+		};
+	};
+	getRecaps: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['RecapsResponse'];
+				};
+			};
+			401: components['responses']['UnauthorizedResponse'];
+		};
+	};
+	getRecap: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				year: number;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['RecapResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+		};
+	};
+	updateRecap: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				year: number;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['RecapUpdate'];
+			};
+		};
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['RecapUpdateResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
 		};
 	};
 	getStreaks: {

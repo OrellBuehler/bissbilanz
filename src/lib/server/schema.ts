@@ -16,6 +16,7 @@ import {
 	check,
 	numeric
 } from 'drizzle-orm/pg-core';
+import type { Recap } from '../recap/types';
 import { sql } from 'drizzle-orm';
 
 import { DEFAULT_HIDDEN_MUSCLES } from '../training/preferences';
@@ -986,6 +987,23 @@ export const trainingMeasurements = pgTable(
 		index('idx_training_measurements_user_kind_date').on(table.userId, table.kind, table.date),
 		check('training_measurements_value_valid', sql`${table.value} >= 0 AND ${table.value} <= 200`)
 	]
+);
+
+export const yearRecaps = pgTable(
+	'year_recaps',
+	{
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		year: integer('year').notNull(),
+		version: integer('version').notNull(),
+		data: jsonb('data').$type<Recap>().notNull(),
+		shareItems: text('share_items').array(),
+		finalizedAt: timestamp('finalized_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.year] })]
 );
 
 // Weight Entries

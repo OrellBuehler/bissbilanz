@@ -3503,6 +3503,116 @@
 				}
 			}
 		},
+		"/api/recaps": {
+			"get": {
+				"operationId": "getRecaps",
+				"tags": ["Recaps"],
+				"description": "The years with a year in review, newest first. A year appears from its 31 December (the user's time zone) when at least 60 of its days are logged.",
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RecapsResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					}
+				}
+			}
+		},
+		"/api/recaps/{year}": {
+			"get": {
+				"operationId": "getRecap",
+				"tags": ["Recaps"],
+				"description": "The year in review of a year. It is calculated and stored on the first call, follows late edits until 7 January of the next year and never changes after that. 404 before it unlocks or with too few logged days.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "year",
+						"schema": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RecapResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					}
+				}
+			},
+			"patch": {
+				"operationId": "updateRecap",
+				"tags": ["Recaps"],
+				"description": "Choose what the share card of a stored review carries. 404 for a year without a stored review.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "year",
+						"schema": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/RecapUpdate"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RecapUpdateResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					}
+				}
+			}
+		},
 		"/api/stats/streaks": {
 			"get": {
 				"operationId": "getStreaks",
@@ -11925,6 +12035,35 @@
 					}
 				}
 			},
+			"RecapUpdate": {
+				"type": "object",
+				"properties": {
+					"shareItems": {
+						"maxItems": 13,
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": [
+								"days",
+								"streak",
+								"meals",
+								"newFoods",
+								"topFood",
+								"macros",
+								"type",
+								"water",
+								"fasting",
+								"supplements",
+								"sleep",
+								"weight",
+								"calories"
+							]
+						},
+						"description": "The lines the share card carries; an empty list shares none."
+					}
+				},
+				"required": ["shareItems"]
+			},
 			"DayPropertiesSet": {
 				"type": "object",
 				"properties": {
@@ -17897,6 +18036,89 @@
 					"fat",
 					"fiber"
 				],
+				"additionalProperties": false
+			},
+			"RecapsResponse": {
+				"type": "object",
+				"properties": {
+					"recaps": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RecapSummary"
+						}
+					}
+				},
+				"required": ["recaps"],
+				"additionalProperties": false
+			},
+			"RecapSummary": {
+				"type": "object",
+				"properties": {
+					"year": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"preview": {
+						"type": "boolean",
+						"description": "An admin looking at the running year before it unlocks."
+					}
+				},
+				"required": ["year", "preview"],
+				"additionalProperties": false
+			},
+			"RecapResponse": {
+				"type": "object",
+				"properties": {
+					"year": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"preview": {
+						"type": "boolean"
+					},
+					"finalized": {
+						"type": "boolean",
+						"description": "True once the review is frozen (after 7 January of the next year)."
+					},
+					"recap": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string"
+						},
+						"additionalProperties": {},
+						"description": "The stored review. Opaque: only the story page reads it; a client passes it on unchanged."
+					},
+					"shareItems": {
+						"anyOf": [
+							{
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "The lines chosen for the share card; null until the user chose, use the defaults."
+					}
+				},
+				"required": ["year", "preview", "finalized", "recap", "shareItems"],
+				"additionalProperties": false
+			},
+			"RecapUpdateResponse": {
+				"type": "object",
+				"properties": {
+					"shareItems": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					}
+				},
+				"required": ["shareItems"],
 				"additionalProperties": false
 			},
 			"StreaksResponse": {
