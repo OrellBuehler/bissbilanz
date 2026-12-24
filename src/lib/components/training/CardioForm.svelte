@@ -17,6 +17,7 @@
 	import { intensityOfRating } from '$lib/training/cardio';
 	import type { Library } from '$lib/training/library.svelte';
 	import { cardioSession, durationMinutes } from '$lib/training/session';
+	import { LONGEST_KM, typedNumber } from '$lib/training/typed-number';
 	import type { Intensity, TrainingSession } from '$lib/training/types';
 	import { currentTime24h, shiftDate, today } from '$lib/utils/dates';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -193,7 +194,7 @@
 			id="{id}-minutes"
 			label={m.training_time()}
 			unit={m.training_minutes_unit()}
-			bind:value={minutes}
+			bind:value={() => minutes, (value) => (minutes = typedNumber(value))}
 			invalid={minutesMissing}
 			describedBy={minutesMissing ? `${id}-error` : undefined}
 		/>
@@ -203,7 +204,12 @@
 			</p>
 		{/if}
 		{#if hasDistance}
-			<FieldRow id="{id}-km" label={m.training_distance()} unit="km" bind:value={km} />
+			<FieldRow
+				id="{id}-km"
+				label={m.training_distance()}
+				unit="km"
+				bind:value={() => km, (value) => (km = typedNumber(value, { largest: LONGEST_KM }))}
+			/>
 		{/if}
 		<div class="flex flex-col gap-2.5 border-b border-hairline py-3.5">
 			<span class="type-body-dense text-ink">{m.training_effort()}</span>

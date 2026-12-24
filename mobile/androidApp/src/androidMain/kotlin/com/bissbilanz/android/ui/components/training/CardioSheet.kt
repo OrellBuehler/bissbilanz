@@ -54,7 +54,6 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import java.util.UUID
-import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -182,7 +181,7 @@ fun CardioSheet(
                 label = stringResource(R.string.training_time),
                 value = minutes?.toDouble(),
                 onValue = {
-                    minutes = it?.let { typed -> max(0, typed.roundToInt()) }
+                    minutes = it?.roundToInt()
                     minutesMissing = false
                 },
                 suffix = stringResource(R.string.training_minutes_unit),
@@ -190,7 +189,13 @@ fun CardioSheet(
                 isError = minutesMissing,
             )
             if (hasDistance) {
-                NumberRow(label = stringResource(R.string.training_distance), value = km, onValue = { km = it }, suffix = "km")
+                NumberRow(
+                    label = stringResource(R.string.training_distance),
+                    value = km,
+                    onValue = { km = it },
+                    suffix = "km",
+                    largest = LONGEST_KM,
+                )
             }
             EffortButtons(effort) { effort = it }
             PickerRow(label = stringResource(R.string.training_date), value = dayLabel(date), onClick = { pickingDay = true })

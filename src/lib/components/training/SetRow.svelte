@@ -8,6 +8,7 @@
 	import { effortLabel } from '$lib/training/effort';
 	import { setText } from '$lib/training/format';
 	import type { EffortScale } from '$lib/training/preferences';
+	import { LONGEST_KM, typedNumber } from '$lib/training/typed-number';
 	import type { ItemMode, SetActual, TrainingSet } from '$lib/training/types';
 	import * as m from '$lib/paraglide/messages';
 
@@ -96,7 +97,7 @@
 					hint={extraWeight ? m.training_extra_weight_hint() : undefined}
 					bind:value={
 						() => set.actual?.kg ?? null,
-						(kg) => onEdit({ kg: extraWeight ? kg : kg && Math.max(0, kg) })
+						(kg) => onEdit({ kg: typedNumber(kg, { signed: extraWeight }) })
 					}
 				/>
 			{/if}
@@ -106,7 +107,7 @@
 					label={perSide ? m.training_reps_per_side() : m.training_reps_label()}
 					bind:value={
 						() => set.actual?.reps ?? null,
-						(reps) => reps !== null && onEdit({ reps: Math.max(0, Math.round(reps)) })
+						(reps) => reps !== null && onEdit({ reps: Math.round(typedNumber(reps)) })
 					}
 				/>
 			{:else if mode === 'seconds'}
@@ -116,7 +117,7 @@
 					unit={m.training_seconds_unit()}
 					bind:value={
 						() => set.actual?.seconds ?? null,
-						(seconds) => seconds !== null && onEdit({ seconds: Math.max(0, Math.round(seconds)) })
+						(seconds) => seconds !== null && onEdit({ seconds: Math.round(typedNumber(seconds)) })
 					}
 				/>
 				{#if perSide && set.status === 'done'}
@@ -126,7 +127,7 @@
 						unit={m.training_seconds_unit()}
 						bind:value={
 							() => set.actual?.secondsRight ?? null,
-							(right) => right !== null && onEdit({ secondsRight: Math.max(0, Math.round(right)) })
+							(right) => right !== null && onEdit({ secondsRight: Math.round(typedNumber(right)) })
 						}
 					/>
 				{/if}
@@ -137,7 +138,7 @@
 					unit={m.training_minutes_unit()}
 					bind:value={
 						() => minutes,
-						(min) => min !== null && onEdit({ seconds: Math.max(0, Math.round(min * 60)) })
+						(min) => min !== null && onEdit({ seconds: Math.round(typedNumber(min) * 60) })
 					}
 				/>
 				<FieldRow
@@ -147,7 +148,12 @@
 					bind:value={
 						() => km,
 						(next) =>
-							onEdit({ meters: next === null ? null : Math.max(0, Math.round(next * 1000)) })
+							onEdit({
+								meters:
+									next === null
+										? null
+										: Math.round(typedNumber(next, { largest: LONGEST_KM }) * 1000)
+							})
 					}
 				/>
 			{/if}

@@ -17,7 +17,8 @@ import {
 const { db, setResult, reset, getCalls } = createMockDB();
 vi.mock('$lib/server/db', () => ({ getDB: () => db }));
 
-const routes = {
+type Handler = (event: any) => Response | Promise<Response>;
+const routes: Record<string, { list: { GET: Handler }; one: { PUT: Handler; DELETE: Handler } }> = {
 	sessions: {
 		list: await import('../../src/routes/api/training/sessions/+server'),
 		one: await import('../../src/routes/api/training/sessions/[id]/+server')
@@ -39,7 +40,6 @@ const routes = {
 		one: await import('../../src/routes/api/training/measurements/[id]/+server')
 	}
 };
-type Kind = keyof typeof routes;
 
 const ID = trainingId(1);
 const at = new Date('2026-03-02T18:00:00.000Z');
@@ -89,7 +89,7 @@ const cases = [
 ].map((c) => ({
 	...c,
 	stored: c.stored ?? { ...c.body, ...stamps, id: ID, userId: TEST_USER.id }
-})) as { kind: Kind; key: string; body: Record<string, any>; stored: Record<string, any> }[];
+})) as { kind: string; key: string; body: Record<string, any>; stored: Record<string, any> }[];
 
 const callsOf = (method: string) => getCalls().filter((c) => c.method === method);
 const signedIn = (options: Parameters<typeof createMockEvent>[0] = {}) =>
@@ -202,14 +202,14 @@ describe('the pages of the workout history', () => {
 		expect(await response.json()).toEqual({ sessions: [], nextBefore: null });
 	});
 
-	test.each([
+	test.each<Record<string, string>>([
 		{ before: 'yesterday' },
 		{ before: '2026-03-04T17:00:00.000Z_1 or 1' },
 		{ limit: '0' },
 		{ limit: '201' },
 		{ from: '2026-02-30' }
 	])('refuses %o', async (searchParams) => {
-		const response = await GET(signedIn({ searchParams: searchParams as Record<string, string> }));
+		const response = await GET(signedIn({ searchParams }));
 		expect(response.status).toBe(400);
 		expect(getCalls().filter((c) => c.method === 'limit')).toEqual([]);
 	});

@@ -78,22 +78,27 @@ import com.bissbilanz.training.SetStatus
 import com.bissbilanz.training.effortLabel
 import com.bissbilanz.util.toLocalizedDoubleOrNull
 import kotlin.math.floor
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 private val StepButtonSize = 52.dp
 private const val MAX_DECIMALS = 2
 
+/** More than any set, hold or run has; the server refuses a workout with much larger numbers. */
+private const val LARGEST_NUMBER = 2000.0
+internal const val LONGEST_KM = 1000.0
+
 private fun parseNumber(text: String): Double? = text.replace('−', '-').toLocalizedDoubleOrNull()?.takeIf { it.isFinite() }
 
-/** What a number field reports while it is typed: null when it was emptied, nothing while it is no number. */
-private fun report(
+/** What a number field reports while it is typed: null when it was emptied, nothing while no workout can have it. */
+internal fun reportTyped(
     text: String,
     signed: Boolean,
+    largest: Double = LARGEST_NUMBER,
     onValue: (Double?) -> Unit,
 ) {
     if (text.isBlank()) return onValue(null)
-    parseNumber(text)?.takeIf { signed || it >= 0 }?.let(onValue)
+    val smallest = if (signed) -largest / 2 else 0.0
+    parseNumber(text)?.takeIf { it in smallest..largest }?.let(onValue)
 }
 
 /** One figure of a set: minus, the number set large (tap to type), plus. */
@@ -152,7 +157,7 @@ fun ValueStepper(
                     onValueChange = {
                         val changed = it.text != typed.text
                         typed = it
-                        if (changed) report(it.text, signed, onType)
+                        if (changed) reportTyped(it.text, signed, onValue = onType)
                     },
                     textStyle = Ledger.type.figure.copy(color = Ledger.colors.ink, textAlign = TextAlign.Center),
                     singleLine = true,
@@ -427,7 +432,7 @@ private fun SetFields(
         value: Double?,
         factor: Int = 1,
     ) {
-        if (value != null) onEdit(field, max(0, (value * factor).roundToInt()).toDouble())
+        if (value != null) onEdit(field, (value * factor).roundToInt().toDouble())
     }
     if (mode != ItemMode.CARDIO) {
         NumberRow(
@@ -476,8 +481,9 @@ private fun SetFields(
             NumberRow(
                 label = stringResource(R.string.training_distance),
                 value = actual?.meters?.let { it / 1000 },
-                onValue = { km -> onEdit(SetField.METERS, km?.let { max(0, (it * 1000).roundToInt()).toDouble() }) },
+                onValue = { km -> onEdit(SetField.METERS, km?.let { (it * 1000).roundToInt().toDouble() }) },
                 suffix = "km",
+                largest = LONGEST_KM,
                 divider = false,
             )
         }
@@ -496,6 +502,7 @@ fun NumberRow(
     note: String? = null,
     placeholder: String? = null,
     signed: Boolean = false,
+    largest: Double = LARGEST_NUMBER,
     isError: Boolean = false,
     divider: Boolean = true,
 ) {
@@ -506,7 +513,7 @@ fun NumberRow(
         value = typed ?: value?.let { formatLocalizedNumber(it, MAX_DECIMALS) }.orEmpty(),
         onValueChange = {
             typed = it
-            report(it, signed, currentOnValue)
+            reportTyped(it, signed, largest, currentOnValue)
         },
         suffix = suffix,
         placeholder = placeholder,

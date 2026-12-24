@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
+	import { typedNumber } from '$lib/training/typed-number';
 	import { formatNumber, parseDecimalInput } from '$lib/utils/number';
 
 	type Props = {
@@ -38,7 +39,8 @@
 		typed = text;
 		const parsed = parseDecimalInput(text.replace('−', '-'));
 		if (text.trim() === '') onType(null);
-		else if (Number.isFinite(parsed) && (signed || parsed >= 0)) onType(parsed);
+		else if (Number.isFinite(parsed) && (signed || parsed >= 0))
+			onType(typedNumber(parsed, { signed }));
 	};
 
 	const buttonClass =
