@@ -28,7 +28,9 @@ class MemoryStorage {
 const NOW = Date.parse('2026-03-02T17:00:00.000Z');
 const HOUR = 60 * 60_000;
 let storage: MemoryStorage;
+let onStorage: (event: { key: string }) => void;
 
+const catalogModule = await import('$lib/training/catalog');
 const { db } = await import('$lib/db');
 const { clearWorkoutDrafts, draftKey } = await import('$lib/training/draft');
 const store = await import('$lib/stores/workout.svelte');
@@ -45,7 +47,9 @@ beforeEach(async () => {
 	vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
 	storage = new MemoryStorage();
 	vi.stubGlobal('localStorage', storage);
-	vi.stubGlobal('window', { addEventListener: vi.fn() });
+	vi.stubGlobal('window', {
+		addEventListener: (_type: string, listener: typeof onStorage) => (onStorage = listener)
+	});
 	vi.stubGlobal('navigator', { onLine: false });
 	captureException.mockClear();
 	await Promise.all(db.tables.map((t) => t.clear()));
@@ -128,7 +132,69 @@ describe('the running workout', () => {
 	});
 });
 
+describe('the clock of the workout', () => {
+	test('a rest that is over goes away, which is no change of the workout', async () => {
+		await store.startWorkout({ items: [squat()] });
+		store.dispatchWorkout(done('a'));
+		const { rev } = store.getWorkout()!.doc;
+		expect(store.settleWorkout(NOW + 60_000)).toBe(false);
+		expect(store.getWorkout()!.rest).not.toBeNull();
+		expect(store.settleWorkout(NOW + 121_000)).toBe(false);
+		expect(store.getWorkout()!.rest).toBeNull();
+		expect(store.getWorkout()!.doc.rev).toBe(rev);
+	});
+
+	test('a hold that is over completes its set', async () => {
+		const plank = trainingItem(
+			'i1',
+			[trainingSet('a', { status: 'open', doneAt: null, target: null, actual: { seconds: 30 } })],
+			{ mode: 'seconds' }
+		);
+		await store.startWorkout({ items: [plank] });
+		store.dispatchWorkout({ type: 'startHold', setId: 'a' });
+		expect(store.settleWorkout(NOW + 60_000)).toBe(true);
+		expect(store.getWorkout()!.doc.items[0].sets[0].status).toBe('done');
+	});
+
+	test('without a workout there is nothing to do', async () => {
+		expect(store.settleWorkout()).toBe(false);
+		expect(store.dispatchWorkout(done('a'))).toBe(false);
+		store.updateWorkoutNote('nobody reads this');
+		expect(await store.finishWorkout()).toBeNull();
+		await store.discardWorkout();
+		await store.uploadWorkout({ force: true });
+		expect(store.getWorkout()).toBeNull();
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('another tab that stored or ended the workout is followed', async () => {
+		await store.startWorkout({ items: [squat()] });
+		const key = draftKey('u1');
+		const stored = JSON.parse(storage.getItem(key)!);
+		stored.state.doc.notes = 'from the other tab';
+		storage.setItem(key, JSON.stringify(stored));
+		onStorage({ key: 'something else' });
+		expect(store.getWorkout()!.doc.notes).toBeNull();
+		onStorage({ key });
+		expect(store.getWorkout()!.doc.notes).toBe('from the other tab');
+		storage.removeItem(key);
+		expect(store.dispatchWorkout(done('a'))).toBe(false);
+		expect(store.getWorkout()).toBeNull();
+	});
+});
+
 describe('ending a workout', () => {
+	test('works without the exercise list, only its results are missing', async () => {
+		vi.spyOn(catalogModule, 'loadCatalog').mockRejectedValueOnce(new Error('offline'));
+		await store.startWorkout({ items: [squat()] });
+		store.dispatchWorkout(done('a'));
+		vi.setSystemTime(NOW + HOUR);
+		const row = await store.finishWorkout();
+		expect(captureException).toHaveBeenCalledTimes(1);
+		expect(row).toMatchObject({ netKcal: null, endedAt: new Date(NOW + HOUR).toISOString() });
+		expect(await db.trainingSessions.count()).toBe(1);
+	});
+
 	test('stores it with its results, queues it and clears the running copy', async () => {
 		await store.startWorkout({ items: [squat()] });
 		store.dispatchWorkout(done('a'));

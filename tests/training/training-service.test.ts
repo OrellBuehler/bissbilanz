@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { TrainingSession } from '$lib/training/types';
-import { sessionDoc, trainingItem, trainingSet } from '../helpers/training';
+import type { Observable } from 'dexie';
+import type { TrainingExercise, TrainingSession } from '$lib/training/types';
+import { exerciseDoc, sessionDoc, trainingItem, trainingSet } from '../helpers/training';
 
 const reloadForUpdate = vi.fn(async () => {});
 vi.mock('$lib/utils/client-version', async (importOriginal) => ({
@@ -171,5 +172,88 @@ describe('reading workouts', () => {
 		expect(await kg()).toBe(105);
 		expect(await kg('b')).toBe(100);
 		expect(await trainingService.lastTime('bench-press')).toBeNull();
+	});
+});
+
+describe('own exercises', () => {
+	const sled = (patch: Partial<TrainingExercise> = {}): TrainingExercise => ({
+		id: 'e1',
+		name: 'Sled drag',
+		archived: false,
+		doc: exerciseDoc(),
+		...patch
+	});
+
+	test('are stored here, queued without their id, and the newest version goes out', async () => {
+		await trainingService.saveExercise(sled());
+		await trainingService.saveExercise(sled({ archived: true }));
+		expect(await db.trainingExercises.get('e1')).toMatchObject({ archived: true });
+		const queue = await db.syncQueue.toArray();
+		expect(queue).toMatchObject([{ method: 'PUT', url: '/api/training/exercises/e1' }]);
+		expect(JSON.parse(queue[0].body)).toEqual({
+			name: 'Sled drag',
+			archived: true,
+			doc: exerciseDoc()
+		});
+	});
+
+	test('a refresh takes over the list of the server but keeps what is not sent yet', async () => {
+		await db.trainingExercises.bulkPut([sled({ id: 'gone' }), sled({ id: 'changed' })] as never[]);
+		await trainingService.saveExercise(sled({ id: 'e1', name: 'Mine' }));
+		answer = (call) =>
+			call.method === 'GET'
+				? json(200, {
+						exercises: [sled({ name: 'Theirs' }), sled({ id: 'changed', name: 'New name' })],
+						sessions: [],
+						nextBefore: null
+					})
+				: json(500);
+		await trainingService.refresh();
+		const names = (await db.trainingExercises.toArray()).map((e) => [e.id, e.name]);
+		expect(Object.fromEntries(names)).toEqual({ e1: 'Mine', changed: 'New name' });
+	});
+
+	test('a server that does not answer changes nothing', async () => {
+		await db.trainingExercises.put(sled() as never);
+		await db.trainingSessions.put(row('s1') as never);
+		answer = () => json(503);
+		await trainingService.refresh();
+		expect(await db.trainingExercises.count()).toBe(1);
+		expect(await db.trainingSessions.count()).toBe(1);
+		expect(await db.syncMeta.get('trainingSessions')).toBeUndefined();
+	});
+});
+
+describe('what the screens watch', () => {
+	const first = <T>(query: Observable<T>): Promise<T> =>
+		new Promise((resolve, reject) => {
+			const subscription = query.subscribe({
+				next: (value) => {
+					resolve(value);
+					queueMicrotask(() => subscription.unsubscribe());
+				},
+				error: reject
+			});
+		});
+
+	test('workouts come newest first, one by its id', async () => {
+		await db.trainingSessions.bulkPut([
+			row('a', { startedAt: '2026-03-01T17:00:00.000Z' }),
+			row('b', { startedAt: '2026-03-03T17:00:00.000Z' })
+		] as never[]);
+		expect((await first(trainingService.sessions())).map((s) => s.id)).toEqual(['b', 'a']);
+		expect((await first(trainingService.session('a')))?.id).toBe('a');
+		expect(await first(trainingService.session('none'))).toBeUndefined();
+		expect(await first(trainingService.exercises())).toEqual([]);
+	});
+
+	test('the body weight of a day is the newest one up to it', async () => {
+		await db.weightEntries.bulkAdd([
+			{ id: 'w1', weightKg: 71, entryDate: '2026-02-20' },
+			{ id: 'w2', weightKg: 72, entryDate: '2026-03-02' }
+		] as never[]);
+		expect(await trainingService.bodyWeightOn('2026-03-02')).toBe(72);
+		expect(await trainingService.bodyWeightOn('2026-03-01')).toBe(71);
+		expect(await trainingService.bodyWeightOn('2026-01-01')).toBeNull();
 	});
 });
