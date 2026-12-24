@@ -4,6 +4,7 @@ import type { Recap } from '$lib/recap/types';
 
 export type Story = {
 	open: boolean;
+	motionOff: boolean;
 	items: ShareItem[];
 	design: DesignKey;
 	choose: (design: DesignKey) => void;

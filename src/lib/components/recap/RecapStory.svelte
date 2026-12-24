@@ -2,6 +2,8 @@
 	import './recap.css';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
+	import Volume2 from '@lucide/svelte/icons/volume-2';
+	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import X from '@lucide/svelte/icons/x';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -9,7 +11,9 @@
 	import AppMark from '$lib/components/ledger/AppMark.svelte';
 	import { storedDesign, storeDesign, type DesignKey } from '$lib/recap/designs';
 	import { clamp, easeInOut, span } from '$lib/recap/motion';
+	import { cuesBetween, cuesFor } from '$lib/recap/score';
 	import { activeShareItems, type ShareItem } from '$lib/recap/share';
+	import { recapSound } from '$lib/recap/sound.svelte';
 	import type { Recap } from '$lib/recap/types';
 	import ShareSheet from './ShareSheet.svelte';
 	import { slidesFor } from './slides';
@@ -20,6 +24,7 @@
 		shareItems: string[] | null;
 		unfinished: boolean;
 		saveOnly?: boolean;
+		explainStill?: boolean;
 		onclose: () => void;
 		onshare: (image: Blob, name: string) => Promise<void>;
 		onshareitems: (items: ShareItem[]) => void;
@@ -29,6 +34,7 @@
 		shareItems,
 		unfinished,
 		saveOnly = false,
+		explainStill = false,
 		onclose,
 		onshare,
 		onshareitems
@@ -52,6 +58,7 @@
 
 	const still = $derived(prefersReducedMotion.current);
 	const slide = $derived(slides[index]);
+	const cues = $derived(cuesFor(slide.id, recap, weightShown));
 	const waiting = $derived(slide.id === 'weight' && !weightShown);
 	const isLast = $derived(index === slides.length - 1);
 	const time = $derived(still ? slide.seconds : t);
@@ -63,6 +70,7 @@
 		leaving = animated && !still ? { index, t: time } : null;
 		index = next;
 		t = 0;
+		recapSound.cut();
 	}
 
 	function choose(next: DesignKey) {
@@ -73,6 +81,9 @@
 	const story: Story = {
 		get open() {
 			return unfinished;
+		},
+		get motionOff() {
+			return explainStill && still;
 		},
 		get items() {
 			return items;
@@ -99,6 +110,10 @@
 		share: () => (sheetOpen = true)
 	};
 
+	$effect(() => {
+		if (!still) untrack(() => recapSound.unlock());
+	});
+
 	onMount(() => {
 		let frame = 0;
 		let last = performance.now();
@@ -106,7 +121,9 @@
 			const elapsed = Math.min(0.05, (now - last) / 1000);
 			last = now;
 			if (!paused && !held && !sheetOpen && !still) {
+				const from = t;
 				t += elapsed;
+				recapSound.play(cuesBetween(cues, from, t), from);
 				if (leaving && t >= WIPE_SECONDS) leaving = null;
 				if (t >= slide.seconds && !waiting && !isLast) go(index + 1);
 			}
@@ -127,6 +144,7 @@
 		if (!sheetOpen) untrack(saveItems);
 	});
 	onDestroy(saveItems);
+	onDestroy(() => recapSound.close());
 
 	function shareCard(image: Blob, name: string) {
 		saveItems();
@@ -141,7 +159,15 @@
 		press = { x: event.clientX, y: event.clientY, at: performance.now() };
 		held = true;
 	}
+	function unlockSound(event: Event) {
+		if (!(event.target as Element | null)?.closest?.('[data-recap-sound]')) recapSound.unlock();
+	}
+	function onvisibilitychange() {
+		if (document.hidden) recapSound.rest();
+		else recapSound.unlock();
+	}
 	function onpointerup(event: PointerEvent) {
+		unlockSound(event);
 		held = false;
 		const from = press;
 		press = null;
@@ -155,6 +181,7 @@
 		press = null;
 	}
 	function onkeydown(event: KeyboardEvent) {
+		unlockSound(event);
 		if (sheetOpen || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (event.key === 'ArrowRight') go(index + 1);
 		else if (event.key === 'ArrowLeft') go(index - 1);
@@ -166,7 +193,8 @@
 	}
 </script>
 
-<svelte:window {onpointerup} {onpointercancel} {onkeydown} />
+<svelte:window {onpointerup} {onpointercancel} {onkeydown} onclick={unlockSound} />
+<svelte:document {onvisibilitychange} />
 
 <div class="fixed inset-0 z-45 flex justify-center bg-recap-ink md:items-center">
 	<section
@@ -231,6 +259,17 @@
 						onclick={() => go(index + 1)}>{m.recap_next()}</button
 					>
 					{#if !still}
+						<button
+							type="button"
+							class="grid size-11 place-items-center"
+							aria-label={recapSound.audible ? m.recap_sound_off() : m.recap_sound_on()}
+							data-recap-sound
+							onclick={() => recapSound.toggle()}
+						>
+							{#if recapSound.audible}<Volume2 class="size-[20px]" />{:else}<VolumeX
+									class="size-[20px]"
+								/>{/if}
+						</button>
 						<button
 							type="button"
 							class="grid size-11 place-items-center"
