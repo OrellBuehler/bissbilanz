@@ -40,15 +40,15 @@ extension TrainingSession {
         reopened.suggestedEnd
     }
 
-    /// Applies changes to a workout of the past. Its end stays where it is; its cardio minutes
-    /// and calories still have to be worked out again.
+    /// Applies changes to a workout of the past. Its end stays where it is, and so do the values
+    /// of sets that are not done: they can still be counted. Its cardio minutes and calories
+    /// still have to be worked out again.
     func applying(_ events: [WorkoutEvent]) -> TrainingSession {
         let end = endedAt ?? suggestedEnd
         let at = WorkoutInstant.millis(end)
-        let state = events.reduce(reopened) { $0.apply($1, at: at) }
         var copy = self
         copy.endedAt = end
-        copy.doc = state.apply(.finish(), at: at).doc
+        copy.doc = events.reduce(reopened) { $0.apply($1, at: at) }.doc
         return copy
     }
 
@@ -79,6 +79,11 @@ extension TrainingSession {
 }
 
 extension TrainingItem {
+    /// A set needs its repetitions or its seconds before it can count as done.
+    func canBeDone(_ set: TrainingSet) -> Bool {
+        mode == TrainingValue.Mode.reps ? set.actual?.reps != nil : (set.actual?.seconds ?? 0) > 0
+    }
+
     /// An exercise as it is added to a workout: the sets of last time, else the usual number.
     static func new(
         _ info: TrainingExerciseInfo, last: TrainingLastTime?, rules: TrainingRules, planned: [String]? = nil

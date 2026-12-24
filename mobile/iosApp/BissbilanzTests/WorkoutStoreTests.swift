@@ -121,6 +121,19 @@ struct WorkoutStoreTests {
         #expect(repository.session(id: store.workout?.id ?? "")?.doneSets.isEmpty == true)
     }
 
+    @Test("A workout that was emptied replaces its fuller copy on the server")
+    func uploadsAnEmptiedWorkout() throws {
+        let state = WorkoutState.new(
+            at: WorkoutInstant.millis(Date()), date: "2026-03-02", bodyWeightKg: nil, name: nil, items: []
+        )
+        try file.write(WorkoutDraft(state: state, uploadedAt: 1))
+
+        store().upload()
+
+        #expect(repository.session(id: state.id)?.doc.items.isEmpty == true)
+        #expect(harness.syncManager.queuedRows().map(\.type) == ["upsert_training"])
+    }
+
     @Test("Discarding deletes the server's copy only when there is one")
     func discards() {
         let store = store()

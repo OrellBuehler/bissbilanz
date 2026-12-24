@@ -17,7 +17,8 @@ struct TrainingEffortSettings: Equatable {
 private enum WorkoutSheet: Identifiable {
     case list
     case picker(swapping: String?)
-    case details
+    /// Stays the exercise it was opened for, though a hold may end and the next one begin.
+    case details(itemId: String)
 
     var id: String {
         switch self {
@@ -58,7 +59,7 @@ struct WorkoutView: View {
                         showsSummary: $showsSummary,
                         onList: { sheet = .list },
                         onAdd: { sheet = .picker(swapping: nil) },
-                        onDetails: { sheet = .details },
+                        onDetails: { sheet = workout.current.map { .details(itemId: $0.item.id) } },
                         onDiscard: { asksToDiscard = true },
                         onFinish: finish
                     )
@@ -116,8 +117,8 @@ struct WorkoutView: View {
                 library: library,
                 onPick: { add($0, swapping: swapping) }
             )
-        case .details:
-            if let item = workout.current?.item {
+        case let .details(itemId):
+            if let item = workout.findItem(itemId) {
                 WorkoutItemSheet(item: item, library: library) { workoutStore.dispatch($0) }
             }
         }

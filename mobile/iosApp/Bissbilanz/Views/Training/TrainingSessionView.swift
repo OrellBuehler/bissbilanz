@@ -264,7 +264,7 @@ private struct TrainingSessionExercises: View {
                         isOpen: !isReadOnly && openSet == set.id,
                         onToggle: isReadOnly ? nil : { openSet = openSet == set.id ? nil : set.id },
                         onEvent: { edit([$0]) },
-                        actions: { actions(for: set) }
+                        actions: { actions(for: set, of: item) }
                     )
                 }
                 if !isReadOnly {
@@ -276,7 +276,7 @@ private struct TrainingSessionExercises: View {
     }
 
     @ViewBuilder
-    private func actions(for set: TrainingSet) -> some View {
+    private func actions(for set: TrainingSet, of item: TrainingItem) -> some View {
         if set.isDone {
             // It stays listed as skipped, so a slip can be taken back.
             Button(L10n.trainingNotDone) { edit([.undo(setId: set.id), .skipSet(setId: set.id)]) }
@@ -286,6 +286,7 @@ private struct TrainingSessionExercises: View {
                 edit(set.isOpen ? [.done(setId: set.id)] : [.undo(setId: set.id), .done(setId: set.id)])
             }
             .buttonStyle(.ledgerSecondary)
+            .disabled(!item.canBeDone(set))
             Button(L10n.trainingRemoveSet, role: .destructive) { edit([.removeSet(setId: set.id)]) }
                 .buttonStyle(.ledgerSecondary)
         }

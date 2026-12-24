@@ -145,7 +145,7 @@ struct CardioSheet: View {
         let entry = TrainingCardioEntry(
             id: session?.id ?? TrainingValue.newId(),
             activity: form.activity,
-            date: form.isoDay,
+            date: form.startDay,
             startedAt: startedAt,
             minutes: minutes,
             distanceM: distanceM,
@@ -210,6 +210,11 @@ struct CardioForm: Equatable {
 
     var isoDay: String {
         DateFormatting.isoString(from: day)
+    }
+
+    /// The day of the workout. Ended just now, it may have started before midnight.
+    var startDay: String {
+        time == nil && isoDay == DateFormatting.today ? DateFormatting.isoString(from: startedAt) : isoDay
     }
 
     var isTimed: Bool {

@@ -490,6 +490,7 @@ final class SyncManager {
                     processed += 1
                     sawConflict = true
                     conflictDates.formUnion(dayKeys(for: operation))
+                    readAllWorkoutsAgain(insteadOf: operation)
                     noteConflict(
                         "Offline change to \(operation.summary) was superseded by a newer change from another device."
                     )
@@ -1953,9 +1954,19 @@ final class SyncManager {
     /// A refused document may exist on this device only, and a refresh keeps every row it
     /// knows a change for; the server's copy, if there is one, comes back with the next one.
     private func forgetDocument(_ operation: SyncOperation) {
-        guard case let .upsertTraining(kind, id, _) = operation else { return }
-        TrainingStore.delete(kind, id: id, in: context)
-        TrainingStore.forgetRefresh()
+        if case let .upsertTraining(kind, id, _) = operation {
+            TrainingStore.delete(kind, id: id, in: context)
+        }
+        readAllWorkoutsAgain(insteadOf: operation)
+    }
+
+    /// After the first refresh, workouts are read for the last 90 days only. A change that was
+    /// given up may be to an older one, so the next refresh reads all of them again.
+    private func readAllWorkoutsAgain(insteadOf operation: SyncOperation) {
+        switch operation {
+        case .upsertTraining, .deleteTraining: TrainingStore.forgetRefresh()
+        default: break
+        }
     }
 
     /// All queued rows in FIFO order.

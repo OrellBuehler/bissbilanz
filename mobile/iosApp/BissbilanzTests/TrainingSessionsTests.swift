@@ -152,6 +152,33 @@ struct TrainingSessionsTests {
         #expect(quiet.applying([]).endedAt == "2026-03-02T17:05:00.000Z")
     }
 
+    @Test("A set taken back in a past workout keeps its values and can be counted again")
+    func takingBack() {
+        let skipped = Self.benchDay.applying([.undo(setId: "a2"), .skipSet(setId: "a2")])
+        #expect(skipped.doneSets.map { $0.actual?.reps } == [10, 8])
+        let events: [WorkoutEvent] = [
+            .undo(setId: "a2"), .edit(setId: "a2", values: [.reps: 6]), .done(setId: "a2", needsWeight: true),
+        ]
+        let counted = events.reduce(skipped) { $0.applying([$1]) }
+        #expect(counted.doneSets.map { $0.actual?.reps } == [10, 8, 6])
+        #expect(counted.doneSets.map { $0.actual?.kg } == Self.benchDay.doneSets.map { $0.actual?.kg })
+    }
+
+    @Test("A set counts only with its repetitions")
+    func countable() {
+        let item = Self.item("i1", "bench-press", Self.benchSets)
+        #expect(item.canBeDone(Self.set("a1")))
+        #expect(!item.canBeDone(Self.set("a1", status: TrainingValue.Status.skipped)))
+    }
+
+    @Test("A workout that ended just now has the day it started on")
+    func startDay() {
+        var form = CardioForm(activity: "running", minutes: 2 * 24 * 60, day: AppClock.now)
+        #expect(form.startDay == DateFormatting.isoDay(daysBefore: 2))
+        form.time = AppClock.now
+        #expect(form.startDay == DateFormatting.today)
+    }
+
     @Test("Search finds names in both languages, own exercises first")
     func search() async throws {
         let own = TrainingExercise(

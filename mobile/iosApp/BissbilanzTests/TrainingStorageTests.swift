@@ -117,6 +117,24 @@ struct TrainingStorageTests {
         #expect(repository.session(id: "edited")?.doc.rev == 7)
     }
 
+    @Test("A workout finished and sent while the server is asked survives its older answer")
+    func refreshKeepsWhatWasJustSent() async throws {
+        let harness = try RepositoryHarness()
+        let repository = harness.trainingRepository
+        try harness.stub("GET", Self.sessionsPath, json: TrainingSamples.page([]), delayMs: 300)
+        harness.stub("GET", Self.exercisesPath, json: #"{"exercises": []}"#)
+        harness.stub("PUT", "\(Self.sessionsPath)/w1")
+
+        let refresh = Task { try await repository.refresh() }
+        try await waitUntilSent("GET \(Self.sessionsPath)", by: harness)
+        repository.save(TrainingSamples.session(id: "w1"))
+        await harness.syncManager.drainPendingQueue()
+        #expect(harness.syncManager.queuedRows().isEmpty)
+        try await refresh.value
+
+        #expect(repository.sessions?.map(\.id) == ["w1"])
+    }
+
     @Test("Last time and the body weight come from the device")
     func deviceReads() async throws {
         let harness = try RepositoryHarness(mode: .local)

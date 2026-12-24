@@ -118,7 +118,7 @@ private struct WorkoutSetValues: View {
     let isWeightMissing: Bool
 
     @Environment(WorkoutStore.self) private var workoutStore
-    /// Extra weight was asked for, though there is none yet.
+    /// Extra weight was asked for or is being changed, though it may be empty or 0 on the way.
     @State private var addsWeight = false
 
     private var isExtra: Bool {
@@ -165,8 +165,14 @@ private struct WorkoutSetValues: View {
             hint: weightHint,
             kind: isExtra ? .signed : .decimal,
             isMissing: isWeightMissing,
-            onStep: { adjust(.kg, by: $0, signed: isExtra) },
-            onType: { enter(.kg, $0) }
+            onStep: {
+                addsWeight = true
+                adjust(.kg, by: $0, signed: isExtra)
+            },
+            onType: {
+                addsWeight = true
+                enter(.kg, $0)
+            }
         )
     }
 

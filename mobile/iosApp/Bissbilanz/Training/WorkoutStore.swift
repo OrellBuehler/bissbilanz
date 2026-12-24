@@ -92,7 +92,7 @@ final class WorkoutStore {
 
     /// Sends a copy of the running workout, for the case that this device never comes back.
     func upload() {
-        guard var running = draft, !running.state.doc.items.isEmpty else { return }
+        guard var running = draft, !running.state.doc.items.isEmpty || running.uploadedAt != nil else { return }
         let now = Self.now
         if let sent = running.uploadedAt, now >= sent, now - sent < Self.uploadEvery { return }
         running.uploadedAt = now
@@ -100,12 +100,15 @@ final class WorkoutStore {
         repository.save(running.state.session)
     }
 
-    /// Ends the workout and stores it; the running copy goes only after that.
+    /// Ends the workout and stores it; the running copy goes only once that has worked.
     @discardableResult
     func finish(at end: String? = nil) -> TrainingSession? {
         guard let running = draft else { return nil }
         let session = TrainingResults.applied(to: running.state.apply(.finish(at: end), at: Self.now).session)
-        repository.save(session)
+        guard repository.save(session) else {
+            isUnsaved = true
+            return nil
+        }
         forget()
         return session
     }

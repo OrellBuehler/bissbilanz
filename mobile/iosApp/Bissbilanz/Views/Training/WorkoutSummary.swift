@@ -15,7 +15,9 @@ struct WorkoutSummary: View {
         VStack(alignment: .leading, spacing: Ledger.Metric.blockGap) {
             WorkoutSummaryFigure(workout: workout)
             WorkoutSummaryEffort(workout: workout, library: library, effort: effort, onEvent: onEvent)
-            WorkoutSummaryExercises(workout: workout, library: library, onAdd: onAdd, onPick: onPick)
+            WorkoutSummaryExercises(
+                workout: workout, library: library, scale: effort.scale, onEvent: onEvent, onAdd: onAdd, onPick: onPick
+            )
             WorkoutNotes(notes: workout.doc.notes) { workoutStore.setNotes($0) }
         }
     }
@@ -88,15 +90,30 @@ private struct WorkoutSummaryEffort: View {
 private struct WorkoutSummaryExercises: View {
     let workout: WorkoutState
     let library: TrainingLibrary
+    let scale: EffortScale
+    let onEvent: (WorkoutEvent) -> Void
     let onAdd: () -> Void
     let onPick: (String) -> Void
+
+    /// An exercise without open sets unfolds here, so its last set can be corrected too.
+    @State private var unfolded: String?
 
     var body: some View {
         TrainingSection(title: L10n.trainingExercises) {
             ForEach(workout.doc.items) { item in
-                Button { onPick(item.id) } label: { row(item) }
+                Button {
+                    if item.hasOpen {
+                        onPick(item.id)
+                    } else {
+                        unfolded = unfolded == item.id ? nil : item.id
+                    }
+                } label: { row(item) }
                     .buttonStyle(.ledgerPress)
-                    .disabled(!item.hasOpen)
+                if unfolded == item.id, !item.hasOpen {
+                    WorkoutClosedSets(
+                        item: item, isExtraWeight: library.hasExtraWeight(item), scale: scale, onEvent: onEvent
+                    )
+                }
             }
             Button(action: onAdd) { LedgerAddRowLabel(title: L10n.trainingAddExercise) }
                 .buttonStyle(.ledgerPress)
@@ -112,6 +129,40 @@ private struct WorkoutSummaryExercises: View {
                 : TrainingFormat.sets(done, mode: item.mode, isExtra: library.hasExtraWeight(item)),
             value: "\(done.count) / \(item.sets.count)"
         )
+    }
+}
+
+private struct WorkoutClosedSets: View {
+    let item: TrainingItem
+    let isExtraWeight: Bool
+    let scale: EffortScale
+    let onEvent: (WorkoutEvent) -> Void
+
+    @State private var openSet: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(item.sets) { set in
+                TrainingSetRow(
+                    set: set,
+                    item: item,
+                    isExtraWeight: isExtraWeight,
+                    scale: scale,
+                    isOpen: openSet == set.id,
+                    onToggle: { openSet = openSet == set.id ? nil : set.id },
+                    onEvent: onEvent
+                ) {
+                    Button(L10n.trainingNotDone) { onEvent(.undo(setId: set.id)) }
+                        .buttonStyle(.ledgerSecondary)
+                }
+            }
+            Button {
+                onEvent(.addSet(itemId: item.id, setId: TrainingValue.newId(), kind: TrainingValue.Kind.work))
+            } label: { LedgerAddRowLabel(title: L10n.trainingAddSet) }
+                .buttonStyle(.ledgerPress)
+        }
+        .padding(.leading, 16)
+        .padding(.bottom, 12)
     }
 }
 
