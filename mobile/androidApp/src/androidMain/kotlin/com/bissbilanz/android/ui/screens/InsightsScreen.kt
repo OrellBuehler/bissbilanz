@@ -49,6 +49,7 @@ import com.bissbilanz.android.ui.components.MacroSourcesSheet
 import com.bissbilanz.android.ui.components.MacroSplitBar
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.RadarAxis
+import com.bissbilanz.android.ui.components.RecapSection
 import com.bissbilanz.android.ui.components.ScaleBar
 import com.bissbilanz.android.ui.components.ScaleTick
 import com.bissbilanz.android.ui.components.SectionHeader
@@ -229,6 +230,8 @@ fun InsightsScreen(
 
                 when (selectedTab) {
                     0 -> {
+                        RecapSection(koinInject(), onOpen = { navController.navigate("recap/$it") { launchSingleTop = true } })
+
                         // Streaks
                         streaks?.let { s ->
                             SectionHeader(stringResource(R.string.insights_streaks))

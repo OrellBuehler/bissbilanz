@@ -1,26 +1,19 @@
 name: CodeQL (Swift)
 
-# Split out of codeql-mobile.yml so it only fires for iOS changes. The Swift
-# extractor records the AST of the iosApp/ sources; shared.framework enters as
-# a binary plus an ObjC header, and values crossing that boundary are unmodeled
-# for every Swift query. So a shared/-only change cannot alter these results —
-# it either still compiles (same AST) or fails to, and `iOS Build & Test`
-# (paths: mobile/**) reports that ~50 min sooner than a traced build would.
-# Pushes to main and the weekly schedule still analyze every commit.
+# Once a week on main, not on pull requests or pushes: a traced run takes 1-2.5 h
+# on a macOS runner, and on every push it was nearly half of the Actions cost without
+# ever reporting a finding (December 2026: 16,000 macOS minutes, 0 alerts).
+# `iOS Build & Test` covers whether a change compiles. Start it by hand to check
+# a change to this file or a new CodeQL version.
 
 on:
-  push:
-    branches: [main]
-    paths: [mobile/iosApp/**, .github/workflows/codeql-swift.yml]
-  pull_request:
-    branches: [main]
-    paths: [mobile/iosApp/**, .github/workflows/codeql-swift.yml]
   schedule:
     - cron: '30 5 * * 1' # every Monday at 05:30 UTC
+  workflow_dispatch:
 
 concurrency:
   group: codeql-swift-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -141,7 +134,7 @@ jobs:
             -clonedSourcePackagesDirPath build/SourcePackages
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: swift
           build-mode: manual
@@ -199,6 +192,6 @@ jobs:
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CODEQL'
 
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: '/language:swift'

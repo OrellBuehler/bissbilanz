@@ -19,6 +19,7 @@ import {
 import { reminderCreateSchema, reminderUpdateSchema } from './validation/reminders';
 import { weightCreateSchema, weightUpdateSchema } from './validation/weight';
 import { fastingSessionUpsertSchema, fastingSessionUpdateSchema } from './validation/fasting';
+import { recapUpdateSchema } from './validation/recaps';
 import { preferencesUpdateSchema } from './validation/preferences';
 import { topFoodsSortSchema } from './validation/stats';
 import { mealTypeCreateSchema, mealTypeUpdateSchema } from './validation/meal-types';
@@ -94,6 +95,11 @@ import {
 	fastingSessionsResponseSchema,
 	fastingSessionResponseSchema
 } from './validation/responses/fasting';
+import {
+	recapsResponseSchema,
+	recapResponseSchema,
+	recapUpdateResponseSchema
+} from './validation/responses/recaps';
 import {
 	dailyStatsResponseSchema,
 	weeklyStatsResponseSchema,
@@ -215,6 +221,7 @@ import {
 } from './validation/responses/widgets';
 
 const uuidPathId = z.object({ id: z.string().uuid() });
+const recapPathYear = z.object({ year: z.number().int() });
 
 const res401: ZodOpenApiResponseObject = {
 	id: 'UnauthorizedResponse',
@@ -1784,6 +1791,59 @@ export const apiPaths = {
 					content: { 'application/json': { schema: topFoodsResponseSchema } }
 				},
 				'401': res401
+			}
+		}
+	},
+	'/api/recaps': {
+		get: {
+			operationId: 'getRecaps',
+			tags: ['Recaps'],
+			description:
+				"The years with a year in review, newest first. A year appears from its 31 December (the user's time zone) when at least 60 of its days are logged.",
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: recapsResponseSchema } }
+				},
+				'401': res401
+			}
+		}
+	},
+	'/api/recaps/{year}': {
+		get: {
+			operationId: 'getRecap',
+			tags: ['Recaps'],
+			description:
+				'The year in review of a year. It is calculated and stored on the first call, follows late edits until 7 January of the next year and never changes after that. 404 before it unlocks or with too few logged days.',
+			requestParams: { path: recapPathYear },
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: recapResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'404': res404
+			}
+		},
+		patch: {
+			operationId: 'updateRecap',
+			tags: ['Recaps'],
+			description:
+				'Choose what the share card of a stored review carries. 404 for a year without a stored review.',
+			requestParams: { path: recapPathYear },
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: recapUpdateSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: recapUpdateResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'404': res404
 			}
 		}
 	},

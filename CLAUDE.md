@@ -182,6 +182,18 @@ A supplement is due on the days its recurrence rule says. The rule is `scheduleR
 - MCP and the assistant chat: `create_supplement` and `update_supplement` take `scheduleRule` (preferred over `scheduleType`, now optional on create); the chat's first-call estimate (`CHAT_FIRST_CALL_INPUT_TOKENS`) has little room left, so keep these descriptions short.
 - For the app ports: send the rule together with the legacy fields (`legacyScheduleFromRule`); read the rule first and fall back to the legacy fields; the local-data migrators (iOS and Kotlin `LocalDataMigrator`) carry the rule, and the cached supplements and the offline queue keep it (an offline edit of the legacy fields alone must not leave a stale rule); the apps show the same wordings as the web label function.
 
+### Year in review
+
+A yearly story ("Jahresbilanz") that opens on 31 December in the user's time zone. One pure function, `buildRecap` in `$lib/recap/build.ts`, turns the year's diary (`RecapInput`) into the figures; no AI call, and no second implementation in Kotlin or Swift.
+
+- Signed in: `GET /api/recaps` lists the unlocked years (admins also get the running year as `preview`), `GET /api/recaps/{year}` returns the review, `PATCH` stores the share choice. The result is a snapshot row in `year_recaps` (`$lib/server/recaps.ts`): created on the first open, calculated again on every open through 7 January, then frozen (`finalizedAt`), so later edits of the diary never change a past review. A preview is never stored. The share choice of the year before is copied into a new row.
+- Local mode: the app hands its diary as `RecapInput` to the page, which runs the same function on the device; the app keeps the result as one file per year. Those files are not migrated at sign-in.
+- Relevance (`$lib/recap/relevance.ts`): a review needs 60 logged days. Water, sleep, supplements, fasting and weight get a slide only as a habit: enough days (`HABITS`) spread over at least 8 weeks and a quarter of the weeks with a diary. A feature tried for a week never shows.
+- Dates (`$lib/recap/availability.ts`): unlocked, settled and announced on Today (31 December to 31 January, until opened or put away); ports are `recap/RecapCalendar.kt` and `Recap/RecapCalendar.swift`, pinned by `tests/fixtures/shared/recap-dates.json`. The input the apps build is pinned by `recap-input.json`.
+- The apps show the web's story: `/embed/recap` (`$lib/embed.ts`) needs no sign-in, gets its data from the app through the bridge in `$lib/recap/host.ts`, sends no analytics or error reports and may only talk to its own server. The bridge messages and `RecapInput` are a contract with released apps: add only.
+- Share card (`$lib/recap/share.ts`, drawn by `card.ts`): the user picks the figures; sleep, weight, supplements and fasting are off until switched on.
+- The story's colours are the `--recap-*` tokens, the same in light and dark: the one place where full-screen colour is intended.
+
 ### Remaining budget suggestions
 
 Log food's Recent tab opens, on today only, with "Fits what's left": up to three of the user's own foods and recipes that fit the calories still open of the activity-adjusted goal, each at a proposed amount (its usual one, or three quarters or half of it) with the macro gap it closes most. The rule is local and deterministic (no AI, no network, no server field) and exists three times: `src/lib/utils/budget-suggestions.ts`, `analytics/BudgetSuggestions.kt` (Kotlin shared) and `Bissbilanz/Utilities/BudgetSuggestions.swift` (a Swift port, not the KMP one), all pinned by `tests/fixtures/shared/budget-suggestions.json`: change the three and the fixture together. The fixture also pins `budgetCandidates`: the usual amount is the one logged most often in the 90 days up to today (a tie goes to the later day, then the later log, then the greater entry id), else the item's last amount where the platform knows it (the web's server recents), else one serving. Candidates are the recents, favourites and those 90 days of the diary on the device (Dexie, SQLDelight, SwiftData), gathered by `log-food/suggestions.ts`, `analytics/FitSuggestions.kt` and `Utilities/FitSuggestions.swift`; the reads are narrow and off the main thread (the history live query only while the sheet is open on today, `EntryRepository.loggedAmountsBetween`, `LoggedAmountsReader`). It is always on; there is no preference. The Today "Recipe suggestions" widget is a different, older rule (recipes only, server-side preference) and MCP `get_meal_plan_context` is untouched.
@@ -232,6 +244,10 @@ To also scan the Docker image:
 ## Mobile Development
 
 `mobile/` is a Kotlin Multiplatform project (Android, Wear OS, iOS, Apple Watch). Rules live next to the code: `mobile/CLAUDE.md` for shared/Android/Wear, `mobile/iosApp/CLAUDE.md` for iOS (no local Swift compile on Linux, CI is the compile gate; Swift 6 concurrency rules; release signing).
+
+### App Store screenshots
+
+The App Store screenshots (iPhone and Apple Watch, English and German) come from the `Store Screenshots (iOS)` workflow, which runs only when started by hand (about 35 minutes on a macOS runner). When new store assets are needed, because a screen the store shows looks different or the set changes, dispatch it with `gh workflow run "Store Screenshots (iOS)"` (`--ref <branch>` for a branch, `-f review=true` for the design-review screens too) and go on with `store/promo/README.md`. Do not start it for other changes; no pull request runs the capture any more, so a break in its scripts or demo data shows up in the next run.
 
 ## Git Workflow
 

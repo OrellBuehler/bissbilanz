@@ -273,7 +273,8 @@ private fun AppScaffold(
                     (currentRoute in NavTabs.CANDIDATES && !NavTabs.isTabRoot(currentRoute, visibleTabs())) ||
                     currentRoute?.startsWith("food/") == true ||
                     currentRoute?.startsWith("daylog/") == true ||
-                    currentRoute?.startsWith("recipe/") == true
+                    currentRoute?.startsWith("recipe/") == true ||
+                    currentRoute?.startsWith("recap/") == true
 
             // Animated with the nav host's own spring, so the host's height does not
             // jump by the bar's height at the start of a transition.
@@ -548,6 +549,11 @@ internal fun NavGraphBuilder.bissbilanzDestinations(
     composable("food-package-import") {
         com.bissbilanz.android.ui.screens
             .FoodPackageImportScreen(navController)
+    }
+    composable("recap/{year}") { backStackEntry ->
+        val year = backStackEntry.arguments?.getString("year")?.toIntOrNull() ?: return@composable
+        com.bissbilanz.android.ui.screens
+            .RecapScreen(year, navController)
     }
     composable("enhance-foods") {
         com.bissbilanz.android.ui.screens

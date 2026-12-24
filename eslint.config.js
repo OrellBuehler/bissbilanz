@@ -16,7 +16,6 @@ export default ts.config(
 			'src/paraglide/**',
 			'src/lib/api/generated/**',
 			'mobile/**',
-			'crawler/**',
 			'.claude/**',
 			'.worktrees/**',
 			'.stryker-tmp/**',

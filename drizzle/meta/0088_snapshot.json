@@ -1,5 +1,5 @@
 {
-  "id": "8e708e50-ef7a-4324-b06e-ae5dfdf4af8e",
+  "id": "7f3ac0f3-010b-4211-ae40-b38e64e6759c",
   "prevId": "5a251a5a-72f3-4af4-aedc-43bcf39f8c07",
   "version": "7",
   "dialect": "postgresql",
@@ -7705,7 +7705,7 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": 50
+          "default": 100
         },
         "ai_task_processor": {
           "name": "ai_task_processor",
@@ -8151,6 +8151,91 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.year_recaps": {
+      "name": "year_recaps",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "year": {
+          "name": "year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "share_items": {
+          "name": "share_items",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finalized_at": {
+          "name": "finalized_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "year_recaps_user_id_users_id_fk": {
+          "name": "year_recaps_user_id_users_id_fk",
+          "tableFrom": "year_recaps",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "year_recaps_user_id_year_pk": {
+          "name": "year_recaps_user_id_year_pk",
+          "columns": [
+            "user_id",
+            "year"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

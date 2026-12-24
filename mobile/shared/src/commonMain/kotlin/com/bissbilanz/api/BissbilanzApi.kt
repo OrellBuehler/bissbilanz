@@ -52,7 +52,8 @@ class BissbilanzApi(
     AiTasksApi,
     ImagesApi,
     FoodPackageApi,
-    ChatApi {
+    ChatApi,
+    RecapApi {
     override val baseUrl: String get() = serverConfig.current
 
     override val client =

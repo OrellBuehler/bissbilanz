@@ -24,7 +24,6 @@
 		"playwright-report",
 		"test-results",
 		"store",
-		"crawler",
 		".svelte-kit",
 		".claude",
 		".worktrees",

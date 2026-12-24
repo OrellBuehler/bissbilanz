@@ -1,5 +1,5 @@
 {
-	"description": "How the Swiss Food Composition Database maps onto the app's nutrient keys, in both of its forms: the component codes of the live API (src/lib/server/swiss-foods/mapping.ts) and the column headers of the published xlsx (crawler/adapters/blv/normalize-blv.ts). Both are tested against this file; change it together with both mappings.",
+	"description": "How the Swiss Food Composition Database maps onto the app's nutrient keys: the component codes of the live API and, for their names and units, the column headers of the published table. src/lib/server/swiss-foods/mapping.ts is tested against this file; change them together.",
 	"macros": {
 		"calories": { "code": "ENERCC", "header": "Energie, Kilokalorien (kcal)" },
 		"protein": { "code": "PROT625", "header": "Protein (g)" },
