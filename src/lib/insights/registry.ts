@@ -2,6 +2,7 @@ import type { Component } from 'svelte';
 import * as m from '$lib/paraglide/messages';
 import { INSIGHT_CARD_IDS } from './card-ids';
 import type { InsightCardId } from './card-ids';
+import { withoutSupplements } from './sources';
 import type { AnalyticsBundle, AnalyticsSourceId } from './sources';
 import type { InsightGroupId } from './groups';
 import { insightWindowDays } from '$lib/analytics/insight-windows';
@@ -292,7 +293,7 @@ export const INSIGHT_CARDS: Record<InsightCardId, InsightCardDefinition> = {
 		component: PreSleepWindowCard,
 		props: (b, loading) => ({
 			sleepFoodData: b.sleepFood60,
-			mealEntries: b.mealTiming60,
+			mealEntries: withoutSupplements(b.mealTiming60),
 			sleepWithBedtime: b.sleepBedtimes60,
 			loading
 		})

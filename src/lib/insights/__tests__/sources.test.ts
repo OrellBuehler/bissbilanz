@@ -87,6 +87,28 @@ describe('loadAnalyticsSources', () => {
 		expect(captureExceptionMock).not.toHaveBeenCalled();
 	});
 
+	it('leaves supplements out of the meal times, except for the food and sleep card', async () => {
+		getMock.mockResolvedValue({
+			data: {
+				data: [
+					{ date: '2026-01-01', foodName: 'Soup' },
+					{ date: '2026-01-01', foodName: 'Bread', supplement: false },
+					{ date: '2026-01-01', foodName: 'Magnesium', supplement: true }
+				]
+			}
+		});
+
+		const { bundle } = await loadAnalyticsSources(
+			['mealTiming30', 'mealTiming60', 'mealTiming90'],
+			new AbortController().signal
+		);
+
+		const names = (rows: { foodName: string }[]) => rows.map((row) => row.foodName);
+		expect(names(bundle.mealTiming30)).toEqual(['Soup', 'Bread']);
+		expect(names(bundle.mealTiming90)).toEqual(['Soup', 'Bread']);
+		expect(names(bundle.mealTiming60)).toEqual(['Soup', 'Bread', 'Magnesium']);
+	});
+
 	it('keeps the successful source and only reports the one that failed', async () => {
 		getMock.mockImplementation((path: string) => {
 			if (path === '/api/analytics/nutrients-extended') {

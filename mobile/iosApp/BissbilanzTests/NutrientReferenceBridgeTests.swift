@@ -138,6 +138,66 @@ struct NutrientReferenceBridgeTests {
         #expect(other.biologicalSex == nil)
     }
 
+    @Test("A supplement's nutrients reach the insights as a lower bound, without counting as a food")
+    func supplementsCount() throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let capsules = try JSONPatch.decode(Supplement.self, from: [
+            "id": "s1",
+            "userId": "u1",
+            "name": "Omega 3",
+            "scheduleType": "daily",
+            "isActive": true,
+            "sortOrder": 0,
+            "ingredients": [
+                [
+                    "id": "i1",
+                    "supplementId": "s1",
+                    "foodId": "capsules",
+                    "servings": 1,
+                    "sortOrder": 0,
+                    "food": [
+                        "id": "capsules",
+                        "name": "Omega 3",
+                        "kind": "supplement",
+                        "servingSize": 1,
+                        "servingUnit": "piece",
+                        "calories": 0,
+                        "protein": 0,
+                        "carbs": 0,
+                        "fat": 0,
+                        "fiber": 0,
+                        "omega3": 0.6,
+                    ],
+                ],
+            ],
+        ])
+        harness.context.insert(LocalSupplement(supplement: capsules))
+        try harness.context.insert(LocalFood(food: harness.food(id: "oats", name: "Oats")))
+        for day in 10 ... 19 {
+            let date = "2026-06-\(day)"
+            try harness.context.insert(
+                LocalEntry(entry: harness.entry(id: "o\(day)", date: date, foodId: "oats"), date: date)
+            )
+            var taken = try harness.entry(id: "c\(day)", date: date, foodId: "capsules")
+            taken.supplementId = "s1"
+            harness.context.insert(LocalEntry(entry: taken, date: date))
+        }
+        try harness.context.save()
+
+        let bundle = try #require(LocalInsights.compute(
+            context: harness.context,
+            startDate: "2026-06-10",
+            endDate: "2026-06-19",
+            biologicalSex: nil,
+            timeZoneId: "Europe/Zurich"
+        ))
+        let omega3 = try #require(bundle.nutrientAdequacy.first { $0.rda.nutrientKey == "omega3" })
+        #expect(omega3.lowerBound)
+        #expect(abs(omega3.avgIntake - 0.6) < 1e-9)
+        #expect(omega3.coveredDays == 10)
+        #expect(bundle.foodDiversity.avgUniquePerWeek == 1)
+    }
+
     @Test("The set-your-sex note shows while either omega row depends on the sex")
     func omegaSexNote() throws {
         func omega(_ sex: String?, _ custom: [String: Double]?) throws -> (AdequacyAssessment, AdequacyAssessment) {

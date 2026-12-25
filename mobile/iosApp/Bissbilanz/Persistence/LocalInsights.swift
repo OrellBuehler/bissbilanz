@@ -123,13 +123,15 @@ enum LocalInsights {
             quickProtein: entry.quickProtein.map { KotlinDouble(double: $0) },
             quickCarbs: entry.quickCarbs.map { KotlinDouble(double: $0) },
             quickFat: entry.quickFat.map { KotlinDouble(double: $0) },
-            quickFiber: entry.quickFiber.map { KotlinDouble(double: $0) }
+            quickFiber: entry.quickFiber.map { KotlinDouble(double: $0) },
+            supplement: entry.supplementId != nil
         )
     }
 
     /// Every cached food, plus any food embedded in a recipe's ingredients — the
-    /// latter covers an ingredient whose food was never separately cached.
-    /// Mirrors Android's `LocalAnalytics.loadFoods`.
+    /// latter covers an ingredient whose food was never separately cached. The
+    /// foods behind supplements are never in the food list, so those come from
+    /// the supplements. Mirrors Android's `LocalAnalytics.loadFoods`.
     private static func foodInputs(context: ModelContext) -> [AggFood] {
         var byId: [String: AggFood] = [:]
         for row in (try? context.fetch(FetchDescriptor<LocalFood>())) ?? [] {
@@ -138,6 +140,11 @@ enum LocalInsights {
         for row in (try? context.fetch(FetchDescriptor<LocalRecipe>())) ?? [] {
             for ingredient in row.toRecipe()?.ingredients ?? [] {
                 if let food = ingredient.food, byId[food.id] == nil { byId[food.id] = aggFood(food) }
+            }
+        }
+        for row in (try? context.fetch(FetchDescriptor<LocalSupplement>())) ?? [] {
+            for ingredient in row.toSupplement()?.ingredients ?? [] where byId[ingredient.foodId] == nil {
+                byId[ingredient.foodId] = aggFood(ingredient.food)
             }
         }
         return Array(byId.values)
@@ -178,6 +185,31 @@ enum LocalInsights {
             alcohol: food.alcohol.map { KotlinDouble(double: $0) },
             addedSugars: food.addedSugars.map { KotlinDouble(double: $0) },
             servingUnit: food.servingUnit.rawValue
+        )
+    }
+
+    private static func aggFood(_ food: SupplementBackingFood) -> AggFood {
+        AggFood(
+            id: food.id,
+            servingSize: food.servingSize,
+            calories: food.calories,
+            protein: food.protein,
+            carbs: food.carbs,
+            fat: food.fat,
+            fiber: food.fiber,
+            novaGroup: food.novaGroup.map { KotlinInt(int: Int32($0)) },
+            omega3: food.omega3.map { KotlinDouble(double: $0) },
+            omega6: food.omega6.map { KotlinDouble(double: $0) },
+            sodium: food.sodium.map { KotlinDouble(double: $0) },
+            caffeine: food.caffeine.map { KotlinDouble(double: $0) },
+            saturatedFat: food.saturatedFat.map { KotlinDouble(double: $0) },
+            transFat: food.transFat.map { KotlinDouble(double: $0) },
+            vitaminC: food.vitaminC.map { KotlinDouble(double: $0) },
+            vitaminD: food.vitaminD.map { KotlinDouble(double: $0) },
+            vitaminE: food.vitaminE.map { KotlinDouble(double: $0) },
+            alcohol: food.alcohol.map { KotlinDouble(double: $0) },
+            addedSugars: food.addedSugars.map { KotlinDouble(double: $0) },
+            servingUnit: food.servingUnit
         )
     }
 }

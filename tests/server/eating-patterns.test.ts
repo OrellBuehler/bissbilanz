@@ -125,6 +125,26 @@ describe('buildEatingPatterns', () => {
 		expect(patterns.foodDiversity.weeklyData.length).toBeLessThanOrEqual(3);
 	});
 
+	test('counts a supplement as neither a meal nor a food, only its protein', () => {
+		const pill = {
+			...entry('2026-02-01', 'Snacks', '23:00', 0, 25),
+			foodName: 'Whey',
+			supplement: true
+		};
+		const without = buildEatingPatterns({ entries, days, timeZone: 'UTC', bodyWeightKg: 80 });
+		const withPill = buildEatingPatterns({
+			entries: [...entries, pill],
+			days,
+			timeZone: 'UTC',
+			bodyWeightKg: 80
+		});
+		expect(withPill.mealTiming).toEqual(without.mealTiming);
+		expect(withPill.mealRegularity).toEqual(without.mealRegularity);
+		expect(withPill.mealSlots).toEqual(without.mealSlots);
+		expect(withPill.foodDiversity).toEqual(without.foodDiversity);
+		expect(withPill.proteinDistribution).not.toEqual(without.proteinDistribution);
+	});
+
 	test('survives an empty range', () => {
 		const patterns = buildEatingPatterns({
 			entries: [],

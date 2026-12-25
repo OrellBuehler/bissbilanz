@@ -12,9 +12,17 @@
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
-	import { round2 } from '$lib/utils/number';
-	import { parseDosage as parseDosageRaw } from '$lib/utils/supplements';
 	import ScheduleEditor from './ScheduleEditor.svelte';
+	import {
+		draftFromIngredient,
+		emptyIngredient,
+		ingredientHint,
+		ingredientPayload,
+		ingredientValid,
+		type IngredientDraft,
+		type IngredientPayload,
+		type StoredIngredient
+	} from './ingredient-draft';
 	import {
 		initialScheduleState,
 		scheduleStateValid,
@@ -23,53 +31,13 @@
 	} from './schedule-editor';
 	import * as m from '$lib/paraglide/messages';
 
-	type IngredientInput = {
-		/** Existing backing food id (if reusing a previously created supplement food) */
-		foodId?: string;
-		/** Display name (used to build the backing food on submit) */
-		name: string;
-		/** Dosage amount; stored on the backing food's ingredients_text for reference */
-		dosage: number;
-		/** Dosage unit (mg, mcg, IU, etc.) */
-		dosageUnit: string;
-		/**
-		 * Original ingredients_text when it couldn't be parsed as "<number> <unit>".
-		 * Preserved verbatim on round-trip so richer free-form labels aren't lost.
-		 */
-		originalText?: string;
-	};
-
-	/** Inline food payload sent per ingredient — backend creates a backing food with kind='supplement'. */
-	type InlineFoodPayload = {
-		name: string;
-		servingSize: number;
-		servingUnit: 'g';
-		calories: number;
-		protein: number;
-		carbs: number;
-		fat: number;
-		fiber: number;
-		ingredientsText: string;
-	};
-
 	export type SupplementPayload = SchedulePayload & {
 		name: string;
 		timeOfDay?: 'morning' | 'noon' | 'evening' | null;
 		/** Local wall-clock 'HH:MM' reminder times; only the mobile apps notify. */
 		reminderTimes?: string[];
 		isActive?: boolean;
-		ingredients: {
-			foodId?: string;
-			food?: InlineFoodPayload;
-			servings?: number;
-			sortOrder: number;
-		}[];
-	};
-
-	type ExistingIngredient = {
-		foodId: string;
-		servings: number;
-		food: { name: string; ingredientsText?: string | null };
+		ingredients: IngredientPayload[];
 	};
 
 	type SupplementWithIngredients = {
@@ -82,7 +50,7 @@
 		timeOfDay: string | null;
 		reminderTimes?: string[] | null;
 		isActive?: boolean;
-		ingredients?: ExistingIngredient[];
+		ingredients?: StoredIngredient[];
 	};
 
 	let {
@@ -101,11 +69,6 @@
 
 	const fieldId = $props.id();
 
-	const parseDosage = (text: string | null | undefined) => {
-		const parsed = parseDosageRaw(text);
-		return { ...parsed, dosage: round2(parsed.dosage) };
-	};
-
 	// svelte-ignore state_referenced_locally
 	let name = $state(supplement?.name ?? '');
 	// svelte-ignore state_referenced_locally
@@ -122,23 +85,14 @@
 	let reminderTimes = $state<string[]>(supplement?.reminderTimes ?? []);
 
 	// svelte-ignore state_referenced_locally
-	let ingredients = $state<IngredientInput[]>(
-		(supplement?.ingredients ?? []).map((i) => {
-			const parsed = parseDosage(i.food.ingredientsText);
-			return {
-				foodId: i.foodId,
-				name: i.food.name,
-				dosage: parsed.dosage,
-				dosageUnit: parsed.unit,
-				originalText: parsed.parsed ? undefined : (i.food.ingredientsText ?? undefined)
-			};
-		})
+	let ingredients = $state<IngredientDraft[]>(
+		(supplement?.ingredients ?? []).map(draftFromIngredient)
 	);
 
 	// Always start with at least one ingredient row; supplements must have one.
 	$effect(() => {
 		if (ingredients.length === 0) {
-			ingredients = [{ name: '', dosage: 0, dosageUnit: 'mg' }];
+			ingredients = [emptyIngredient()];
 		}
 	});
 
@@ -151,7 +105,7 @@
 	];
 
 	const addIngredient = () => {
-		ingredients = [...ingredients, { name: '', dosage: 0, dosageUnit: 'mg' }];
+		ingredients = [...ingredients, emptyIngredient()];
 	};
 
 	const removeIngredient = (index: number) => {
@@ -191,9 +145,7 @@
 	const isValid = $derived(
 		name.trim().length > 0 &&
 			ingredients.length > 0 &&
-			ingredients.every(
-				(i) => i.name.trim().length > 0 && (i.dosage > 0 || (i.originalText ?? '').length > 0)
-			) &&
+			ingredients.every(ingredientValid) &&
 			scheduleStateValid(schedule) &&
 			// Native type="time" enforces this, but a browser without support degrades to text.
 			reminderTimes.every((t) => timeRe.test(t))
@@ -212,31 +164,7 @@
 			isActive,
 			...scheduleFields,
 			timeOfDay: timeOfDay || null,
-			ingredients: ingredients.map((ing, i) => {
-				if (ing.foodId) {
-					return { foodId: ing.foodId, servings: 1, sortOrder: i };
-				}
-				// Prefer a rebuilt "<dosage> <unit>" label, but fall back to the
-				// preserved originalText if the user never entered a dosage (so a
-				// round-tripped free-form label survives).
-				const ingredientsText =
-					ing.dosage > 0 ? `${ing.dosage} ${ing.dosageUnit}` : (ing.originalText ?? '');
-				return {
-					food: {
-						name: ing.name,
-						servingSize: 1,
-						servingUnit: 'g',
-						calories: 0,
-						protein: 0,
-						carbs: 0,
-						fat: 0,
-						fiber: 0,
-						ingredientsText
-					},
-					servings: 1,
-					sortOrder: i
-				};
-			})
+			ingredients: ingredients.map(ingredientPayload)
 		};
 		// Always sent, so removing the last row clears the stored times.
 		payload.reminderTimes = [...new Set(reminderTimes)].sort();
@@ -351,6 +279,7 @@
 			{/snippet}
 		</SectionHeader>
 		{#each ingredients as ing, i}
+			{@const hint = ingredientHint(ing)}
 			<div class="flex flex-col gap-2.5 border-b border-hairline pt-2 pb-4">
 				<div class="flex min-h-11 items-center justify-between gap-2">
 					<span class="type-eyebrow text-ink-secondary">
@@ -389,7 +318,10 @@
 						value={ing.dosageUnit}
 						onValueChange={(v) => (ing.dosageUnit = v)}
 					>
-						<Select.Trigger class="h-10 w-24 font-mono" aria-label="{m.supplements_unit()} {i + 1}">
+						<Select.Trigger
+							class="h-10 w-auto min-w-24 font-mono"
+							aria-label="{m.supplements_unit()} {i + 1}"
+						>
 							<span>{ing.dosageUnit}</span>
 						</Select.Trigger>
 						<Select.Content>
@@ -399,6 +331,15 @@
 						</Select.Content>
 					</Select.Root>
 				</div>
+				{#if hint?.kind === 'counts'}
+					<p class="type-label text-ink-secondary">
+						{m.ledger_day_ingredient_counts_as()}
+						{#each hint.nutrients as nutrient, n (nutrient.name)}{n > 0 ? ', ' : ''}{nutrient.name}
+							<span class="num whitespace-nowrap">{nutrient.amount}</span>{/each}
+					</p>
+				{:else if hint}
+					<p class="type-label text-ink-secondary">{m.ledger_day_ingredient_not_counted()}</p>
+				{/if}
 			</div>
 		{/each}
 	</section>

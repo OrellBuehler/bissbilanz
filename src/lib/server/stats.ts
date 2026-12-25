@@ -298,7 +298,11 @@ export const getTopFoods = async (
 > => {
 	const endDate = todayInTimeZone(await getUserTimeZone(userId));
 	const startDate = shiftDate(endDate, -(days - 1));
-	const entries = await listEntriesByDateRange(userId, startDate, endDate);
+	// How often something was logged is about foods, so supplements stay out of it. What a macro
+	// came from is not: a shake logged as a supplement still brought its protein.
+	const entries = await listEntriesByDateRange(userId, startDate, endDate, {
+		eatenOnly: sort === 'count'
+	});
 
 	const groups: Record<
 		string,

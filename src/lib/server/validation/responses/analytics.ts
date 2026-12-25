@@ -31,7 +31,11 @@ const mealTimingEntrySchema = z
 		foodId: z.string().nullable(),
 		recipeId: z.string().nullable(),
 		calories: z.number(),
-		foodName: z.string()
+		foodName: z.string(),
+		supplement: z.boolean().optional().meta({
+			description:
+				'Whether the entry logs a supplement rather than something eaten. Leave those out of meal times and eating windows.'
+		})
 	})
 	.meta({ id: 'MealTimingEntry' });
 
@@ -150,7 +154,11 @@ const nutrientGapSchema = z
 					"What assessedIntake is: 'niacin_equivalents'. Absent when the verdict used avgIntake. Treat an unknown value like an absent one.",
 				'x-extensible-enum': [NIACIN_EQUIVALENTS_BASIS]
 			}),
-		daysMeasured: z.number(),
+		lowerBound: z.boolean().optional().meta({
+			description:
+				'True where a supplement carried the nutrient but too little of the logged food did: avgIntake (and assessedIntake) is then everything known over every logged day, so the real intake is at least that, pct is a minimum and deficitPerDay a maximum. The verdict is likely_adequate or above_limit when that minimum already reaches the target or limit, else no_conclusion. Absent otherwise.'
+		}),
+		daysMeasured: z.number().meta({ description: 'The number of days the averages are over.' }),
 		coverageAvg: z.number(),
 		target: z.number(),
 		targetLow: z.number(),

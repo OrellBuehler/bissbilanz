@@ -40,8 +40,10 @@ import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.api.generated.model.SleepEntry
 import com.bissbilanz.api.generated.model.SleepFoodCorrelationEntry
 import com.bissbilanz.api.generated.model.SleepFoodCorrelationResponse
+import com.bissbilanz.api.generated.model.SupplementBackingFood
 import com.bissbilanz.api.generated.model.WeightFoodResponse
 import com.bissbilanz.model.Entry
+import com.bissbilanz.model.Supplement
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.totalMacros
@@ -397,7 +399,8 @@ class LocalAnalytics(
     /**
      * Builds the full food table for resolution: every cached food plus any food
      * embedded in an entry (covers a recipe ingredient or a food not separately
-     * cached). Entry-embedded copies win, matching the freshest synced data.
+     * cached). Entry-embedded copies win, matching the freshest synced data. The food
+     * list never holds the foods behind supplements, so those come from the supplements.
      */
     private fun loadFoods(
         entries: List<Entry>,
@@ -413,6 +416,14 @@ class LocalAnalytics(
             db.userDataDatabaseQueries.selectFoodsByIds(chunk).executeAsList().forEach { row ->
                 json.decodeOrNull<Food>(row.jsonData)?.let { byId[it.id] = it.toAggFood() }
             }
+        }
+        if (entries.any { it.supplementId != null }) {
+            db.userDataDatabaseQueries
+                .selectAllSupplements()
+                .executeAsList()
+                .mapNotNull { json.decodeOrNull<Supplement>(it.jsonData) }
+                .flatMap { it.ingredients }
+                .forEach { byId[it.foodId] = it.food.toAggFood() }
         }
         entries.forEach { e -> e.food?.let { byId[it.id] = it.toAggFood() } }
         return byId.values.toList()
@@ -457,6 +468,7 @@ class LocalAnalytics(
             quickCarbs = quickCarbs,
             quickFat = quickFat,
             quickFiber = quickFiber,
+            supplement = supplementId != null,
         )
 
     private fun Food.toAggFood(): AggFood =
@@ -481,6 +493,30 @@ class LocalAnalytics(
             alcohol = alcohol,
             addedSugars = addedSugars,
             servingUnit = servingUnit.value,
+        )
+
+    private fun SupplementBackingFood.toAggFood(): AggFood =
+        AggFood(
+            id = id,
+            servingSize = servingSize,
+            calories = calories,
+            protein = protein,
+            carbs = carbs,
+            fat = fat,
+            fiber = fiber,
+            novaGroup = novaGroup,
+            omega3 = omega3,
+            omega6 = omega6,
+            sodium = sodium,
+            caffeine = caffeine,
+            saturatedFat = saturatedFat,
+            transFat = transFat,
+            vitaminC = vitaminC,
+            vitaminD = vitaminD,
+            vitaminE = vitaminE,
+            alcohol = alcohol,
+            addedSugars = addedSugars,
+            servingUnit = servingUnit,
         )
 
     private fun RecipeDetail.toAggRecipe(): AggRecipe =

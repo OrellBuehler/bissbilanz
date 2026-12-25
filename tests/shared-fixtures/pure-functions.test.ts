@@ -40,6 +40,7 @@ import {
 	referenceValues,
 	sodiumCeilingMg
 } from '$lib/analytics/nutrient-reference-sets';
+import { intakeEstimate, lowerBoundVerdict } from '$lib/analytics/supplement-intake';
 import {
 	casesFor,
 	diff,
@@ -188,6 +189,10 @@ function run(c: FixtureCase): unknown {
 			return sodiumCeilingMg(i.set, i.custom);
 		case 'referenceIntake':
 			return referenceIntake(i.nutrientKey, i.amount, i.protein);
+		case 'intakeEstimate':
+			return intakeEstimate(i.days, i.supplemented);
+		case 'lowerBoundVerdict':
+			return lowerBoundVerdict(i.verdict, i.type);
 		case 'appleBoundNonce':
 			return boundAppleNonce(i.rawNonce, i.serverOrigin);
 		case 'chatQueue':
@@ -251,7 +256,8 @@ for (const file of [
 	'apple-nonce.json',
 	'chat-steps.json',
 	'chat-queue.json',
-	'supplement-schedule.json'
+	'supplement-schedule.json',
+	'supplement-intake.json'
 ]) {
 	suite(file, loadFixture(file));
 }

@@ -87,7 +87,9 @@ data class InsightsInput(
  * One nutrient's average intake against its reference. [ratio] is 1.0 at target
  * ([assessment]'s pct); for sodium the target is the CDRR ceiling, so a ratio above
  * 1.0 means over it. [coveredDays] is how many logged days actually carried a value
- * for the nutrient — an unmeasured day is not a zero-intake day.
+ * for the nutrient — an unmeasured day is not a zero-intake day. With [lowerBound] a
+ * supplement carried it but too little of the food did: the intake is at least
+ * [avgIntake], [ratio] a minimum, and [assessment] only concludes what that proves.
  */
 data class NutrientAdequacyItem(
     val rda: RdaEntry,
@@ -95,6 +97,7 @@ data class NutrientAdequacyItem(
     val coveredDays: Int = 0,
     val avgIntake: Double = 0.0,
     val assessment: AdequacyAssessment = assessAdequacy(rda, avgIntake, null),
+    val lowerBound: Boolean = false,
 )
 
 /** Every result the insights screen renders, grouped the way the UI groups them. */
@@ -374,7 +377,8 @@ private inline fun <T> List<T>.since(
  * Average intake per tracked nutrient, as a fraction of its reference.
  *
  * Only days whose food actually carried a value for the nutrient (at or above
- * the coverage floor) enter the mean — an unmeasured day is unknown, not zero.
+ * the coverage floor) enter the mean — an unmeasured day is unknown, not zero —
+ * and what supplements brought is a lower bound ([intakeEstimate]).
  * Each mean is judged by [assessAdequacy] for [biologicalSex] (both sexes while it
  * is null); fiber follows the 14 g / 1000 kcal AI scaled to the mean logged intake.
  * Sodium's reference is a ceiling (US 2300 mg CDRR).
@@ -389,9 +393,9 @@ fun computeNutrientAdequacy(
     fun covered(
         value: (DailyNutrientTotals) -> Double?,
         coverage: (DailyNutrientTotals) -> Double,
-    ): List<Double> = days.filter { coverage(it) >= MIN_NUTRIENT_COVERAGE }.mapNotNull(value)
+    ): List<IntakeDay> = days.map { IntakeDay(value(it), coverage(it) >= MIN_NUTRIENT_COVERAGE) }
 
-    val valuesByKey =
+    val intakeByKey =
         mapOf(
             "vitaminC" to covered({ it.vitaminC }, { it.vitaminCCoverage }),
             "vitaminD" to covered({ it.vitaminD }, { it.vitaminDCoverage }),
@@ -399,15 +403,19 @@ fun computeNutrientAdequacy(
             "sodium" to covered({ it.sodium }, { it.sodiumCoverage }),
             "omega3" to covered({ it.omega3 }, { it.omega3Coverage }),
             "omega6" to covered({ it.omega6 }, { it.omega6Coverage }),
-            "fiber" to days.map { it.fiber },
+            "fiber" to days.map { IntakeDay(it.fiber, measured = true) },
         )
     return references
         .filter { it.nutrientKey in ADEQUACY_KEYS }
         .map { rda ->
-            val values = valuesByKey[rda.nutrientKey] ?: emptyList()
-            val avg = if (values.isNotEmpty()) values.sum() / values.size else 0.0
-            val assessment = assessAdequacy(rda, avg, biologicalSex, avgCalories)
-            NutrientAdequacyItem(rda, assessment.pct / 100.0, values.size, avg, assessment)
+            val key = rda.nutrientKey
+            val estimate = intakeEstimate(intakeByKey[key].orEmpty(), days.any { key in it.supplementNutrients })
+            val avg = estimate?.avg ?: 0.0
+            val lowerBound = estimate?.lowerBound == true
+            val assessment =
+                assessAdequacy(rda, avg, biologicalSex, avgCalories)
+                    .let { if (lowerBound) it.copy(verdict = lowerBoundVerdict(it.verdict, it.type)) else it }
+            NutrientAdequacyItem(rda, assessment.pct / 100.0, estimate?.days ?: 0, avg, assessment, lowerBound)
         }
 }
 

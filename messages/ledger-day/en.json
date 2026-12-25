@@ -3,6 +3,8 @@
 	"ledger_day_total_servings": "Total servings",
 	"ledger_day_add_ingredient": "Add ingredient",
 	"ledger_day_ingredient_n": "Ingredient {n}",
+	"ledger_day_ingredient_counts_as": "Counts as",
+	"ledger_day_ingredient_not_counted": "Not counted in your nutrient insights. Enter the amount of the nutrient in mg, mcg or g instead.",
 	"ledger_day_ingredient_remove": "Remove {name}",
 	"ledger_day_no_steps": "No steps yet",
 	"ledger_day_servings_count": "{count} servings",

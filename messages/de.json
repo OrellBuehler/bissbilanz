@@ -1237,7 +1237,7 @@
 	"analytics_adequacy_set_sex": "Lege dein biologisches Geschlecht in den Einstellungen fest für geschlechtsspezifische Referenzen",
 	"analytics_adequacy_days": "{days} T",
 	"analytics_adequacy_unmeasured": "Nicht erfasst ({count})",
-	"analytics_adequacy_unmeasured_hint": "Keines deiner protokollierten Lebensmittel enthält Werte dafür — sie sind unbekannt, nicht ausreichend.",
+	"analytics_adequacy_unmeasured_hint": "Zu wenig von dem, was du protokolliert hast, enthält Werte dafür — sie sind unbekannt, nicht ausreichend.",
 	"analytics_sex_male": "Männer",
 	"analytics_sex_female": "Frauen",
 	"analytics_sex_unset": "beide Geschlechter",

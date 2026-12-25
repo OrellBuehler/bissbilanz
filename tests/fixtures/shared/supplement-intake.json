@@ -1,0 +1,349 @@
+{
+	"$comment": "What a nutrient's mean daily intake is when supplements are part of it (rule in CLAUDE.md, 'Supplements in the insights'). input.days is every logged day of the window: value is the day's known amount of the nutrient (null when no entry carried one), measured whether enough of the day's food carried a value for that amount to stand for the day (calorie-weighted coverage at or above the floor; a supplement has no calories, so it never makes a day measured). input.supplemented is whether a supplement brought the nutrient on any of the days. expected is the average, the days it is over and whether it is a lower bound, or null when nothing can be said. Without a supplement only the measured days are averaged. With one, everything known over every logged day is a floor: it replaces the measured average when there is none or when it is higher. lowerBoundVerdict is what the adequacy verdict of such a floor is worth: likely_adequate for a target and above_limit for a ceiling (cdrr) hold, everything else is no_conclusion.",
+	"tolerance": 1e-9,
+	"implementations": {
+		"intakeEstimate": ["web", "kotlin"],
+		"lowerBoundVerdict": ["web", "kotlin"]
+	},
+	"cases": [
+		{
+			"fn": "intakeEstimate",
+			"name": "no_days",
+			"input": {
+				"days": [],
+				"supplemented": true
+			},
+			"expected": null
+		},
+		{
+			"fn": "intakeEstimate",
+			"name": "nothing_carried_a_value",
+			"input": {
+				"days": [
+					{
+						"value": null,
+						"measured": false
+					},
+					{
+						"value": null,
+						"measured": false
+					}
+				],
+				"supplemented": false
+			},
+			"expected": null
+		},
+		{
+			"fn": "intakeEstimate",
+			"name": "averages_the_measured_days",
+			"input": {
+				"days": [
+					{
+						"value": 80,
+						"measured": true
+					},
+					{
+						"value": 100,
+						"measured": true
+					}
+				],
+				"supplemented": false
+			},
+			"expected": {
+				"avg": 90,
+				"days": 2,
+				"lowerBound": false
+			}
+		},
+		{
+			"fn": "intakeEstimate",
+			"name": "an_unmeasured_day_is_unknown_not_zero",
+			"input": {
+				"days": [
+					{
+						"value": 80,
+						"measured": true
+					},
+					{
+						"value": 5,
+						"measured": false
+					},
+					{
+						"value": null,
+						"measured": false
+					}
+				],
+				"supplemented": false
+			},
+			"expected": {
+				"avg": 80,
+				"days": 1,
+				"lowerBound": false
+			}
+		},
+		{
+			"fn": "intakeEstimate",
+			"name": "a_measured_day_without_a_value_does_not_count",
+			"input": {
+				"days": [
+					{
+						"value": null,
+						"measured": true
+					},
+					{
+						"value": 40,
+						"measured": true
+					}
+				],
+				"supplemented": false
+			},
+			"expected": {
+				"avg": 40,
+				"days": 1,
+				"lowerBound": false
+			}
+		},
+		{
+			"fn": "intakeEstimate",
+			"name": "too_little_food_measured_and_no_supplement_is_unknown",
+			"input": {
+				"days": [
+					{
+						"value": 12,
+						"measured": false
+					},
+					{
+						"value": 9,
+						"measured": false
+					}
+				],
+				"supplemented": false
+			},
+			"expected": null
+		},
+		{
+			"fn": "intakeEstimate",
+			"name": "a_supplement_makes_the_known_amount_a_floor",
+			"input": {
+				"days": [
+					{
+						"value": 7.5,
+						"measured": false
+					},
+					{
+						"value": 7.5,
+						"measured": false
+					}
+				],
+				"supplemented": true
+			},
+			"expected": {
+				"avg": 7.5,
+				"days": 2,
+				"lowerBound": true
+			}
+		},
+		{
+			"fn": "intakeEstimate",
+			"name": "the_floor_is_over_every_logged_day",
+			"input": {
+				"days": [
+					{
+						"value": 140,
+						"measured": false
+					},
+					{
+						"value": null,
+						"measured": false
+					},
+					{
+						"value": null,
+						"measured": false
+					},
+					{
+						"value": null,
+						"measured": false
+					}
+				],
+				"supplemented": true
+			},
+			"expected": {
+				"avg": 35,
+				"days": 4,
+				"lowerBound": true
+			}
+		},
+		{
+			"fn": "intakeEstimate",
+			"name": "the_floor_counts_what_food_is_known_to_bring",
+			"input": {
+				"days": [
+					{
+						"value": 9,
+						"measured": false
+					},
+					{
+						"value": 1.5,
+						"measured": false
+					},
+					{
+						"value": null,
+						"measured": false
+					}
+				],
+				"supplemented": true
+			},
+			"expected": {
+				"avg": 3.5,
+				"days": 3,
+				"lowerBound": true
+			}
+		},
+		{
+			"fn": "intakeEstimate",
+			"name": "a_floor_above_the_measured_average_wins",
+			"input": {
+				"days": [
+					{
+						"value": 0.4,
+						"measured": true
+					},
+					{
+						"value": 11,
+						"measured": false
+					},
+					{
+						"value": 11,
+						"measured": false
+					}
+				],
+				"supplemented": true
+			},
+			"expected": {
+				"avg": 7.466666666666666,
+				"days": 3,
+				"lowerBound": true
+			}
+		},
+		{
+			"fn": "intakeEstimate",
+			"name": "a_measured_average_above_the_floor_stays",
+			"input": {
+				"days": [
+					{
+						"value": 20,
+						"measured": true
+					},
+					{
+						"value": 3,
+						"measured": false
+					},
+					{
+						"value": null,
+						"measured": false
+					}
+				],
+				"supplemented": true
+			},
+			"expected": {
+				"avg": 20,
+				"days": 1,
+				"lowerBound": false
+			}
+		},
+		{
+			"fn": "intakeEstimate",
+			"name": "fully_measured_days_stay_an_average",
+			"input": {
+				"days": [
+					{
+						"value": 450,
+						"measured": true
+					},
+					{
+						"value": 550,
+						"measured": true
+					}
+				],
+				"supplemented": true
+			},
+			"expected": {
+				"avg": 500,
+				"days": 2,
+				"lowerBound": false
+			}
+		},
+		{
+			"fn": "lowerBoundVerdict",
+			"name": "reaching_an_rda_holds",
+			"input": {
+				"verdict": "likely_adequate",
+				"type": "rda"
+			},
+			"expected": "likely_adequate"
+		},
+		{
+			"fn": "lowerBoundVerdict",
+			"name": "reaching_an_ai_holds",
+			"input": {
+				"verdict": "likely_adequate",
+				"type": "ai"
+			},
+			"expected": "likely_adequate"
+		},
+		{
+			"fn": "lowerBoundVerdict",
+			"name": "between_ear_and_rda_says_nothing",
+			"input": {
+				"verdict": "uncertain",
+				"type": "rda"
+			},
+			"expected": "no_conclusion"
+		},
+		{
+			"fn": "lowerBoundVerdict",
+			"name": "below_the_ear_says_nothing",
+			"input": {
+				"verdict": "likely_inadequate",
+				"type": "rda"
+			},
+			"expected": "no_conclusion"
+		},
+		{
+			"fn": "lowerBoundVerdict",
+			"name": "below_an_ai_says_nothing",
+			"input": {
+				"verdict": "no_conclusion",
+				"type": "ai"
+			},
+			"expected": "no_conclusion"
+		},
+		{
+			"fn": "lowerBoundVerdict",
+			"name": "an_unset_sex_says_nothing",
+			"input": {
+				"verdict": "depends_on_sex",
+				"type": "rda"
+			},
+			"expected": "no_conclusion"
+		},
+		{
+			"fn": "lowerBoundVerdict",
+			"name": "above_a_ceiling_holds",
+			"input": {
+				"verdict": "above_limit",
+				"type": "cdrr"
+			},
+			"expected": "above_limit"
+		},
+		{
+			"fn": "lowerBoundVerdict",
+			"name": "below_a_ceiling_says_nothing",
+			"input": {
+				"verdict": "likely_adequate",
+				"type": "cdrr"
+			},
+			"expected": "no_conclusion"
+		}
+	]
+}

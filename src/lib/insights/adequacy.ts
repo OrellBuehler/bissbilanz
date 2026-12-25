@@ -9,7 +9,7 @@ import type { AdequacyAssessment } from '$lib/analytics/nutrient-reference';
 
 type NutrientGap = Pick<
 	components['schemas']['NutrientGap'],
-	'verdict' | 'target' | 'unit' | 'referenceType' | 'referenceSet'
+	'verdict' | 'target' | 'unit' | 'referenceType' | 'referenceSet' | 'lowerBound'
 >;
 
 export const referenceDependsOnSex = (
@@ -37,6 +37,15 @@ export function adequacyVerdictLabel(n: NutrientGap): string {
 
 export function adequacyRowLabel(n: NutrientGap, reportSet: NutrientReferenceSet): string {
 	const set = n.referenceSet == null ? null : nutrientReferenceSet(n.referenceSet);
+	const label = verdictText(n, set);
+	return reportSet !== 'us' && set === 'us'
+		? `${label} · ${m.ledger_insights_reference_from_us()}`
+		: label;
+}
+
+function verdictText(n: NutrientGap, set: NutrientReferenceSet | null): string {
+	if (n.lowerBound && n.verdict === 'no_conclusion')
+		return m.ledger_insights_adequacy_lower_bound();
 	if (set === 'custom') {
 		if (n.verdict === 'likely_adequate')
 			return n.referenceType === 'cdrr'
@@ -45,11 +54,7 @@ export function adequacyRowLabel(n: NutrientGap, reportSet: NutrientReferenceSet
 		if (n.verdict === 'no_conclusion') return m.ledger_insights_adequacy_below_custom();
 		if (n.verdict === 'above_limit') return m.ledger_insights_adequacy_above_custom();
 	}
-	const label =
-		set === 'ch' && n.verdict === 'uncertain' && n.referenceType === 'rda'
-			? m.ledger_insights_adequacy_below_recommended()
-			: adequacyVerdictLabel(n);
-	return reportSet !== 'us' && set === 'us'
-		? `${label} · ${m.ledger_insights_reference_from_us()}`
-		: label;
+	return set === 'ch' && n.verdict === 'uncertain' && n.referenceType === 'rda'
+		? m.ledger_insights_adequacy_below_recommended()
+		: adequacyVerdictLabel(n);
 }

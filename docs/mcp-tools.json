@@ -623,7 +623,7 @@
 															"description": "Ingredient name (e.g. \"Vitamin D3\")"
 														},
 														"ingredientsText": {
-															"description": "Human-readable dosage label, e.g. \"5000 IU\" or \"200 mg\"",
+															"description": "Dosage label, e.g. \"200 mg\"; set its nutrients too",
 															"type": "string"
 														},
 														"saturatedFat": {
@@ -1656,7 +1656,7 @@
 		"/tools/get_eating_patterns": {
 			"post": {
 				"operationId": "get_eating_patterns",
-				"description": "How the user actually eats: meal timing and eating window, meal regularity, calorie front-loading and day-to-day cycling, weekday versus weekend, protein per day (matters more than the split) and across meals, food variety, and a per-meal-slot breakdown of calories, protein and typical clock time. Use it to fit a plan to existing habits rather than inventing a schedule. Per-day series are omitted to keep the payload small.",
+				"description": "How the user actually eats: meal timing and eating window, meal regularity, calorie front-loading and day-to-day cycling, weekday versus weekend, protein per day and across meals, food variety, and a per-meal-slot breakdown of calories, protein and typical clock time. Use it to fit a plan to existing habits rather than inventing a schedule. Per-day series are omitted.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -1815,7 +1815,7 @@
 		"/tools/get_food_diversity": {
 			"post": {
 				"operationId": "get_food_diversity",
-				"description": "Analyze dietary variety over a date range. Shows unique foods consumed, diversity score, and most/least eaten foods.",
+				"description": "Analyze dietary variety over a date range. Shows unique foods (no supplements), diversity score, and most/least eaten foods.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -1928,7 +1928,7 @@
 		"/tools/get_maintenance_calories": {
 			"post": {
 				"operationId": "get_maintenance_calories",
-				"description": "Estimate maintenance calories (TDEE) from the weight trend and logged intake over a date range. Needs at least two weight entries and some food entries in the range; 4+ weeks of consistent logging gives a usable estimate; rangeLow to rangeHigh is its likely range. Defaults to the last 28 days.",
+				"description": "Estimate maintenance calories (TDEE) from the weight trend and logged intake over a date range. Needs at least two weight entries and some food entries in the range; 4+ weeks of consistent logging gives a usable estimate. Defaults to the last 28 days.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -2317,7 +2317,7 @@
 		"/tools/get_nutrient_gaps": {
 			"post": {
 				"operationId": "get_nutrient_gaps",
-				"description": "Compare average intake against reference values for all 31 nutrients that have one, worst first. Verdicts follow the EAR cut-point method, so there is no traffic light at the RDA for an individual: \"likely_adequate\" at or above the RDA, \"uncertain\" between EAR and RDA, \"likely_inadequate\" below the EAR, \"no_conclusion\" below an Adequate Intake, \"above_limit\" over the sodium ceiling, and \"depends_on_sex\" when the male and female references disagree and the user has not set one. `referenceSet` is the user’s reference values (\"us\", \"ch\" Swiss FSVO, \"custom\" their own); a row’s `referenceSet` is its source (US where the set has none, null for a goal). Swiss EARs are EFSA ARs (none for vitamin D, iodine, thiamin, niacin: \"uncertain\" below them); custom values read as an AI (sodium: a ceiling). Niacin (vitaminB3) is assessed as estimated niacin equivalents (niacin + protein in g / 6), because every reference set is in niacin equivalents, custom values included: its row keeps `avgIntake` as the logged niacin and adds `assessedIntake` and `intakeBasis: \"niacin_equivalents\"`, and `pct`, `verdict` and `deficitPerDay` come from `assessedIntake`. A day with no niacin data stays unmeasured, whatever its protein. IMPORTANT: nutrients in `unmeasured` are NOT adequate — nothing the user logged carried a value for them (\"no_data\") or too little of the day did (\"low_coverage\"). Never report those as fine. A day whose coverage falls below the threshold is dropped rather than counted as a zero. `fiberGoal` and `sodiumGoal` from the user’s goals override the reference where set.",
+				"description": "Compare average intake against reference values for all 31 nutrients that have one, worst first. Verdicts follow the EAR cut-point method, so there is no traffic light at the RDA for an individual: \"likely_adequate\" at or above the RDA, \"uncertain\" between EAR and RDA, \"likely_inadequate\" below the EAR, \"no_conclusion\" below an Adequate Intake, \"above_limit\" over the sodium ceiling, and \"depends_on_sex\" when the male and female references disagree and the user has not set one. `referenceSet` is the user’s reference values (\"us\", \"ch\" Swiss FSVO, \"custom\" their own); a row’s `referenceSet` is its source (US where the set has none, null for a goal). Swiss EARs are EFSA ARs (none for vitamin D, iodine, thiamin, niacin: \"uncertain\" below them); custom values read as an AI (sodium: a ceiling). Niacin (vitaminB3) is assessed as estimated niacin equivalents (niacin + protein in g / 6), because every reference set is in niacin equivalents, custom values included: its row keeps `avgIntake` as the logged niacin and adds `assessedIntake` and `intakeBasis: \"niacin_equivalents\"`, and `pct`, `verdict` and `deficitPerDay` come from `assessedIntake`. A day with no niacin data stays unmeasured, whatever its protein. `lowerBound`: known from supplements only, the real intake is at least that. IMPORTANT: nutrients in `unmeasured` are NOT adequate — nothing the user logged carried a value for them (\"no_data\") or too little of the day did (\"low_coverage\"). Never report those as fine. A day whose coverage falls below the threshold is dropped rather than counted as a zero. `fiberGoal` and `sodiumGoal` from the user’s goals override the reference where set.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -2690,7 +2690,7 @@
 		"/tools/get_top_foods": {
 			"post": {
 				"operationId": "get_top_foods",
-				"description": "Get the most frequently logged foods over a period, or with sort set to a macro, the foods that contributed the most of it in total (e.g. what drives fat intake). Macros are per logged entry on average; multiply by count for the total.",
+				"description": "Get the most frequently logged foods over a period (no supplements), or with sort set to a macro, the foods that contributed the most of it in total (e.g. what drives fat intake). Macros are per logged entry on average; multiply by count for the total.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -5060,7 +5060,7 @@
 															"description": "Ingredient name (e.g. \"Vitamin D3\")"
 														},
 														"ingredientsText": {
-															"description": "Human-readable dosage label, e.g. \"5000 IU\" or \"200 mg\"",
+															"description": "Dosage label, e.g. \"200 mg\"; set its nutrients too",
 															"type": "string"
 														},
 														"saturatedFat": {

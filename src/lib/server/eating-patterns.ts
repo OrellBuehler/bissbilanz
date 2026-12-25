@@ -25,6 +25,8 @@ export type PatternEntry = {
 	foodId: string | null;
 	recipeId: string | null;
 	foodName: string;
+	/** Left out of everything about meals and foods. */
+	supplement?: boolean;
 };
 
 export type PatternDay = {
@@ -112,23 +114,24 @@ export function buildEatingPatterns(args: {
 	const { entries, days, timeZone, bodyWeightKg } = args;
 	const maxDiversityWeeks = args.maxDiversityWeeks ?? 8;
 
-	const timing = extractMealTimingPatterns(entries, timeZone);
+	const eaten = entries.filter((entry) => !entry.supplement);
+	const timing = extractMealTimingPatterns(eaten, timeZone);
 	const { dailyWindows: _dailyWindows, ...mealTiming } = timing;
 
-	const diversity = computeFoodDiversity(entries);
+	const diversity = computeFoodDiversity(eaten);
 	const proteinThresholdG = proteinPerMealThreshold(bodyWeightKg);
 
 	return {
 		timeZone,
 		mealTiming,
-		mealRegularity: computeMealRegularity(entries, timeZone),
+		mealRegularity: computeMealRegularity(eaten, timeZone),
 		calorieFrontLoading: computeCalorieFrontLoading(entries, timeZone),
 		calorieCycling: computeCalorieCycling(days),
 		weekdayWeekend: computeWeekdayWeekendSplit(days),
 		proteinPerDay: computeProteinPerDay(entries, bodyWeightKg),
 		proteinDistribution: computeProteinDistribution(entries, proteinThresholdG),
 		proteinThresholdG,
-		mealSlots: summarizeMealSlots(entries, timeZone),
+		mealSlots: summarizeMealSlots(eaten, timeZone),
 		foodDiversity: {
 			...diversity,
 			weeklyData: diversity.weeklyData.slice(-maxDiversityWeeks)

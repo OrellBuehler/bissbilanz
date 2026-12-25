@@ -16,6 +16,7 @@ const entry = (
 	calories: 500,
 	protein: 20,
 	servings: 1,
+	supplement: false,
 	nutrients,
 	...overrides
 });
@@ -62,6 +63,93 @@ describe('buildNutrientGapReport', () => {
 		];
 		const report = build(day, { minCoverage: 0.4 });
 		expect(rowFor(report, 'iron')?.avgIntake).toBe(9);
+	});
+
+	describe('supplements', () => {
+		const pill = (date: string, nutrients: Record<string, number | null>) =>
+			entry(date, nutrients, {
+				foodId: 'pill',
+				foodName: 'Pill',
+				calories: 0,
+				protein: 0,
+				supplement: true
+			});
+		const meal = (date: string, nutrients: Record<string, number | null> = {}) =>
+			entry(date, { vitaminD: null, vitaminB6: null, sodium: null, ...nutrients });
+
+		test('count as a lower bound over every logged day when the food carries no value', () => {
+			const report = build([
+				meal('2026-02-01'),
+				pill('2026-02-01', { vitaminD: 7.5 }),
+				meal('2026-02-02', { vitaminD: 1.5 }),
+				entry('2026-02-02', { vitaminD: null }, { foodId: 'food-2' }),
+				meal('2026-02-03')
+			]);
+			expect(report.unmeasured.map((row) => row.key)).not.toContain('vitaminD');
+			expect(rowFor(report, 'vitaminD')).toMatchObject({
+				lowerBound: true,
+				avgIntake: 3,
+				daysMeasured: 3,
+				verdict: 'no_conclusion'
+			});
+			expect(rowFor(report, 'vitaminD')?.topContributors[0].name).toBe('Pill');
+			expect(report.summary.noConclusion).toBeGreaterThan(0);
+		});
+
+		test('prove an adequate intake on their own', () => {
+			const report = build([meal('2026-02-01'), pill('2026-02-01', { vitaminB6: 11 })]);
+			expect(rowFor(report, 'vitaminB6')).toMatchObject({
+				lowerBound: true,
+				avgIntake: 11,
+				verdict: 'likely_adequate',
+				deficitPerDay: 0
+			});
+		});
+
+		test('replace an average of a few measured days that missed them', () => {
+			const report = build([
+				meal('2026-02-01', { vitaminB6: 0.4 }),
+				meal('2026-02-02'),
+				pill('2026-02-02', { vitaminB6: 11 })
+			]);
+			expect(rowFor(report, 'vitaminB6')).toMatchObject({
+				lowerBound: true,
+				avgIntake: 5.7,
+				daysMeasured: 2
+			});
+		});
+
+		test('leave a fully measured average as it is', () => {
+			const report = build([
+				meal('2026-02-01', { vitaminB6: 1 }),
+				pill('2026-02-01', { vitaminB6: 11 })
+			]);
+			expect(rowFor(report, 'vitaminB6')).toMatchObject({ avgIntake: 12, daysMeasured: 1 });
+			expect(rowFor(report, 'vitaminB6')).not.toHaveProperty('lowerBound');
+		});
+
+		test('below the sodium ceiling prove nothing, above it they do', () => {
+			const under = build([meal('2026-02-01'), pill('2026-02-01', { sodium: 300 })]);
+			const over = build([meal('2026-02-01'), pill('2026-02-01', { sodium: 3000 })]);
+			expect(rowFor(under, 'sodium')?.verdict).toBe('no_conclusion');
+			expect(rowFor(over, 'sodium')?.verdict).toBe('above_limit');
+		});
+
+		test('compare niacin as niacin equivalents', () => {
+			const report = build([
+				meal('2026-02-01'),
+				pill('2026-02-01', { vitaminB3: 10 }),
+				meal('2026-02-02')
+			]);
+			const niacin = rowFor(report, 'vitaminB3');
+			expect(niacin).toMatchObject({ lowerBound: true, avgIntake: 5, daysMeasured: 2 });
+			expect(niacin?.assessedIntake).toBeCloseTo((10 + 20 / 6) / 2, 6);
+		});
+
+		test('that carry nothing leave the nutrient unmeasured', () => {
+			const report = build([meal('2026-02-01'), pill('2026-02-01', { vitaminD: null })]);
+			expect(report.unmeasured.map((row) => row.key)).toContain('vitaminD');
+		});
 	});
 
 	test('fiber is never coverage-gated, being a non-null core macro', () => {
