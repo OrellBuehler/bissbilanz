@@ -68,7 +68,11 @@ runs:
         echo "OK: confirmed GM Xcode ($BUILD_NUMBER) at $XCODE_APP"
 
     - name: Set up JDK 17
-      uses: ./.github/actions/macos-jdk
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: corretto
+        java-version: 17
+        cache-jdk: true
 
     - name: Cache Gradle and Kotlin/Native dependencies
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
