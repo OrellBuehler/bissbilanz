@@ -190,6 +190,17 @@ struct NutrientReferenceTests {
         #expect(label("above_limit", "cdrr", .us, .us) == L10n.ledgerInsightsAdequacyAboveLimitValue("2300 mg"))
         #expect(label("zz_future", "ai", .us, .us) == L10n.insightsAdequacyNoConclusion)
 
+        func openLabel(_ verdict: String, _ source: NutrientReferenceSet, _ set: NutrientReferenceSet) -> String {
+            NutrientAdequacyText.label(
+                verdict: verdict, type: "rda", source: source, set: set, limit: "2300 mg", lowerBound: true
+            )
+        }
+        let restUnknown = L10n.ledgerInsightsAdequacyLowerBound
+        #expect(openLabel("no_conclusion", .us, .us) == restUnknown)
+        #expect(openLabel("no_conclusion", .custom, .custom) == restUnknown)
+        #expect(openLabel("no_conclusion", .us, .ch) == "\(restUnknown) · \(L10n.ledgerInsightsReferenceFromUs)")
+        #expect(openLabel("likely_adequate", .us, .us) == L10n.insightsAdequacyLikelyAdequate)
+
         let fromUs = "\(L10n.insightsAdequacyLikelyAdequate) · \(L10n.ledgerInsightsReferenceFromUs)"
         #expect(label("likely_adequate", "ai", .us, .ch) == fromUs)
         #expect(label("likely_adequate", "ai", .us, .custom) == fromUs)
@@ -208,6 +219,13 @@ struct NutrientReferenceTests {
                 == "Likely adequate · \(MacroFormat.editable(1118.4)) mg · \(L10n.analyticsAdequacyDays(30))"
         )
         #expect(NutrientAdequacyText.limit(target: 2300, unit: "mg") == "2300 mg")
+
+        #expect(NutrientAdequacyText.percent(pct: 46, low: 37.5, high: 54.5, lowerBound: true) == "\u{2265} 38%")
+        #expect(
+            NutrientAdequacyText.caption(label: "X", avgIntake: 0.6, unit: "g", days: 30, lowerBound: true)
+                == "X · \(L10n.ledgerInsightsAdequacyAtLeast("\(MacroFormat.editable(0.6)) g")) · "
+                + L10n.analyticsAdequacyDays(30)
+        )
 
         #expect(
             NutrientAdequacyText.basis(set: .ch, sex: "female")

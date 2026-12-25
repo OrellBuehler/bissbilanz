@@ -1585,6 +1585,7 @@ export function createHandlers(d: HandlerDeps) {
 							assessedIntake: row.assessedIntake,
 							intakeBasis: row.intakeBasis
 						}),
+						...(row.lowerBound && { lowerBound: true }),
 						target: row.target,
 						pct: row.pct,
 						verdict: row.verdict,

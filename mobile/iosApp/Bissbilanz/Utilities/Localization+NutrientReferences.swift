@@ -194,10 +194,28 @@ extension L10n {
     static var analyticsAdequacyUnmeasuredHint: String {
         localized(
             "analytics_adequacy_unmeasured_hint",
-            en: "No food you logged carries a value for these, so nothing can be said about them \u{2014} they are "
-                + "unknown, not adequate.",
-            de: "Keines deiner protokollierten Lebensmittel enthält Werte dafür \u{2014} sie sind unbekannt, nicht "
-                + "ausreichend."
+            en: "Too little of what you logged carries a value for these, so nothing can be said about them "
+                + "\u{2014} they are unknown, not adequate.",
+            de: "Zu wenig von dem, was du protokolliert hast, enthält Werte dafür \u{2014} sie sind unbekannt, "
+                + "nicht ausreichend."
+        )
+    }
+
+    static var ledgerInsightsAdequacyLowerBound: String {
+        localized("ledger_insights_adequacy_lower_bound", en: "Rest unknown", de: "Rest unbekannt")
+    }
+
+    static func ledgerInsightsAdequacyAtLeast(_ amount: String) -> String {
+        localized("ledger_insights_adequacy_at_least", en: "at least \(amount)", de: "mindestens \(amount)")
+    }
+
+    static var ledgerInsightsAdequacyLowerBoundNote: String {
+        localized(
+            "ledger_insights_adequacy_lower_bound_note",
+            en: "\u{2265}: your supplements count in full, but too little of your food carries a value for these. "
+                + "Your real intake is at least this much.",
+            de: "\u{2265}: Deine Supplements zählen voll, aber zu wenige deiner Lebensmittel enthalten dafür einen "
+                + "Wert. Deine tatsächliche Zufuhr ist mindestens so hoch."
         )
     }
 

@@ -51,7 +51,10 @@
     <string name="insights_adequacy_above_custom">Above your limit</string>
     <string name="insights_adequacy_days">%1$d d</string>
     <string name="insights_adequacy_unmeasured">Not tracked (%1$d)</string>
-    <string name="insights_adequacy_unmeasured_hint">No food you logged carries a value for these, so nothing can be said about them — they are unknown, not adequate.</string>
+    <string name="insights_adequacy_unmeasured_hint">Too little of what you logged carries a value for these, so nothing can be said about them — they are unknown, not adequate.</string>
+    <string name="insights_adequacy_lower_bound">Rest unknown</string>
+    <string name="insights_adequacy_at_least">at least %1$s</string>
+    <string name="insights_adequacy_lower_bound_note">≥: your supplements count in full, but too little of your food carries a value for these. Your real intake is at least this much.</string>
     <string name="insights_reference_from_us">US value</string>
     <string name="insights_reference_custom">Your value %1$s</string>
     <string name="insights_adequacy_meets_custom">Meets your value</string>

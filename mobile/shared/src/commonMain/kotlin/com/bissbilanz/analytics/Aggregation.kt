@@ -90,6 +90,8 @@ data class AggEntry(
     val quickCarbs: Double? = null,
     val quickFat: Double? = null,
     val quickFiber: Double? = null,
+    /** A supplement's log: its nutrients count, but it is neither a meal nor a food eaten. */
+    val supplement: Boolean = false,
 )
 
 /** Per-day nutrient totals; core macros are always numeric, extended nutrients are null when unmeasured. */
@@ -127,6 +129,8 @@ data class DailyNutrientTotals(
     val vitaminECoverage: Double,
     val alcoholCoverage: Double,
     val addedSugarsCoverage: Double,
+    /** Nutrient keys a supplement brought that day, among those the adequacy card judges. */
+    val supplementNutrients: Set<String> = emptySet(),
 )
 
 /** Per-entry resolved nutrients (the on-device equivalent of `getExtendedNutrientEntries`). */
@@ -409,6 +413,17 @@ fun aggregateDailyNutrientTotals(
                 vitaminECoverage = cov(vitaminEs),
                 alcoholCoverage = cov(alcohols),
                 addedSugarsCoverage = cov(addedSugarsList),
+                supplementNutrients =
+                    mapOf(
+                        "omega3" to omega3s,
+                        "omega6" to omega6s,
+                        "sodium" to sodiums,
+                        "vitaminC" to vitaminCs,
+                        "vitaminD" to vitaminDs,
+                        "vitaminE" to vitaminEs,
+                    ).filterValues { values ->
+                        values.withIndex().any { (i, value) -> dayEntries[i].supplement && (value ?: 0.0) > 0.0 }
+                    }.keys,
             )
         }
 }
@@ -457,7 +472,7 @@ fun extendedNutrientEntries(
     }
 }
 
-/** Per-entry calories + name, sorted by (date, eatenAt). Mirrors `getMealTimingData`. */
+/** Per-entry calories + name, sorted by (date, eatenAt). Mirrors `getMealTimingData`, without the supplements it marks. */
 fun mealTimingRows(
     entries: List<AggEntry>,
     foods: List<AggFood>,
@@ -466,7 +481,7 @@ fun mealTimingRows(
     val foodsById = foods.associateBy { it.id }
     val resolved = resolveRecipes(recipes, foodsById)
 
-    return entries.sortedByEntryOrder().map { e ->
+    return entries.filterNot { it.supplement }.sortedByEntryOrder().map { e ->
         val food = e.foodId?.let { foodsById[it] }
         val recipe = e.recipeId?.let { resolved[it] }
         val n = EntryNutrients(e, food, recipe)
@@ -482,13 +497,13 @@ fun mealTimingRows(
     }
 }
 
-/** Per-entry food identity + NOVA group, sorted by date. Mirrors `getFoodDiversityData`. */
+/** Per-entry food identity + NOVA group, sorted by date, supplements left out. Mirrors `getFoodDiversityData`. */
 fun foodDiversityRows(
     entries: List<AggEntry>,
     foods: List<AggFood>,
 ): List<FoodDiversityRow> {
     val foodsById = foods.associateBy { it.id }
-    return entries.sortedBy { it.date }.map { e ->
+    return entries.filterNot { it.supplement }.sortedBy { it.date }.map { e ->
         val food = e.foodId?.let { foodsById[it] }
         FoodDiversityRow(
             date = e.date,

@@ -17,6 +17,7 @@ import {
 	type NutrientReferenceSet
 } from '$lib/analytics/nutrient-reference-sets';
 import { RDA_VALUES } from '$lib/analytics/rda';
+import { intakeEstimate, lowerBoundVerdict } from '$lib/analytics/supplement-intake';
 import type { RdaNutrientEntry } from '$lib/server/nutrient-insights';
 
 /**
@@ -45,6 +46,12 @@ export type NutrientGapRow = {
 	/** Set where the verdict, `pct` and `deficitPerDay` come from an estimate rather than `avgIntake`. */
 	assessedIntake?: number;
 	intakeBasis?: typeof NIACIN_EQUIVALENTS_BASIS;
+	/**
+	 * Set where a supplement carried the nutrient but too little of the food did: the averages are
+	 * everything known over every logged day, so the real intake is at least that.
+	 */
+	lowerBound?: true;
+	/** The days the averages are over. */
 	daysMeasured: number;
 	coverageAvg: number;
 	target: number;
@@ -189,6 +196,11 @@ export function buildNutrientGapReport(args: {
 	const references = nutrientReferenceTable(referenceSet, args.customReferences);
 	const days = toDailyAggregates(entries);
 	const avgCalories = mean(days.map((day) => day.calories));
+	const supplemented = new Set(
+		entries
+			.filter((entry) => entry.supplement)
+			.flatMap((entry) => Object.keys(entry.nutrients).filter((key) => entry.nutrients[key]))
+	);
 
 	const nutrients: NutrientGapRow[] = [];
 	const unmeasured: UnmeasuredNutrient[] = [];
@@ -196,39 +208,33 @@ export function buildNutrientGapReport(args: {
 	for (const rda of references) {
 		const key = rda.nutrientKey;
 		// Fiber is a non-null core macro, so it is never gated: every logged day carries it.
-		const gated = key === 'fiber';
-		const measured: number[] = [];
-		const assessedDays: number[] = [];
-		const coverages: number[] = [];
-		let seenAny = false;
-
-		for (const day of days) {
-			const value = day.values[key];
-			const assessed = referenceIntake(key, value, day.values.protein ?? 0);
+		const ungated = key === 'fiber';
+		const intakeDays = days.map((day) => {
 			const coverage = day.coverage[key] ?? 0;
-			if (typeof value !== 'number' || assessed === null) continue;
-			seenAny = true;
-			coverages.push(coverage);
-			if (gated || coverage >= minCoverage) {
-				measured.push(value);
-				assessedDays.push(assessed);
-			}
-		}
-
-		const coverageAvg = mean(coverages);
-		if (measured.length === 0) {
+			return {
+				logged: day.values[key],
+				value: referenceIntake(key, day.values[key], day.values.protein ?? 0),
+				coverage,
+				measured: ungated || coverage >= minCoverage
+			};
+		});
+		const seen = intakeDays.filter((day) => day.value !== null);
+		const coverageAvg = mean(seen.map((day) => day.coverage));
+		const estimate = intakeEstimate(intakeDays, supplemented.has(key));
+		if (estimate === null) {
 			unmeasured.push({
 				key,
 				label: rda.label,
 				unit: rda.unit,
-				reason: seenAny ? 'low_coverage' : 'no_data',
+				reason: seen.length > 0 ? 'low_coverage' : 'no_data',
 				coverageAvg
 			});
 			continue;
 		}
 
-		const avgIntake = mean(measured);
-		const assessedIntake = mean(assessedDays);
+		const { avg: assessedIntake, lowerBound } = estimate;
+		const averaged = lowerBound ? intakeDays : seen.filter((day) => day.measured);
+		const avgIntake = mean(averaged.map((day) => day.logged ?? 0));
 		const override = goalOverrideFor(key, goals);
 
 		let assessment;
@@ -266,7 +272,8 @@ export function buildNutrientGapReport(args: {
 			unit: rda.unit,
 			avgIntake,
 			...(key === NIACIN_KEY && { assessedIntake, intakeBasis: NIACIN_EQUIVALENTS_BASIS }),
-			daysMeasured: measured.length,
+			...(lowerBound && { lowerBound }),
+			daysMeasured: estimate.days,
 			coverageAvg,
 			target: assessment.target,
 			targetLow: assessment.targetLow,
@@ -277,7 +284,9 @@ export function buildNutrientGapReport(args: {
 			pct: assessment.pct,
 			pctLow: assessment.pctLow,
 			pctHigh: assessment.pctHigh,
-			verdict: assessment.verdict,
+			verdict: lowerBound
+				? lowerBoundVerdict(assessment.verdict, assessment.type)
+				: assessment.verdict,
 			deficitPerDay,
 			topContributors: contributorsFor(entries, key, topContributors)
 		});

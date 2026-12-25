@@ -52,7 +52,7 @@ extension DashboardView {
                 date: day,
                 calories: dayEntries.reduce(0) { $0 + $1.totalCalories }
             ))
-            for entry in dayEntries {
+            for entry in dayEntries where entry.supplementId == nil {
                 let name = entry.displayName
                 let running = tally[name] ?? (count: 0, calories: 0)
                 tally[name] = (count: running.count + 1, calories: running.calories + entry.totalCalories)

@@ -16,7 +16,11 @@ export const ingredientSchema = z
 		servings: z.coerce.number().positive().optional(),
 		sortOrder: z.coerce.number().int().optional()
 	})
-	.meta({ id: 'SupplementIngredientInput' })
+	.meta({
+		id: 'SupplementIngredientInput',
+		description:
+			'An existing food (foodId) or a new one (food). Where a new one states no nutrients (every macro 0, no nutrient value) and is named after a nutrient, the dose in ingredientsText is stored as its amount: "Magnesium", "400 mg" is 400 mg of magnesium, "Vitamin D3", "1000 IU" is 25 µg. On an update, one with the name and dose of a current ingredient keeps that ingredient\'s food and its nutrients.'
+	})
 	.refine((data) => Boolean(data.foodId) !== Boolean(data.food), {
 		message: 'Each ingredient must provide either foodId or food, not both',
 		path: ['foodId']
