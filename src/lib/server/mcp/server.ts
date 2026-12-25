@@ -774,9 +774,7 @@ export function createMcpServer(userId: string): McpServer {
 		ingredientsText: z
 			.string()
 			.optional()
-			.describe(
-				'Human-readable dosage label, e.g. "5000 IU" or "200 mg". Also set the nutrient amounts it brings: a label like "2 capsules" counts for nothing in the nutrient insights'
-			),
+			.describe('Dosage label, e.g. "200 mg"; set its nutrients too'),
 		...nutrientInputSchema
 	});
 
@@ -1090,7 +1088,7 @@ export function createMcpServer(userId: string): McpServer {
 		{
 			title: 'Get Top Foods',
 			description:
-				'Get the most frequently logged foods over a period (supplements left out), or with sort set to a macro, the foods that contributed the most of it in total (e.g. what drives fat intake). Macros are per logged entry on average; multiply by count for the total.',
+				'Get the most frequently logged foods over a period (no supplements), or with sort set to a macro, the foods that contributed the most of it in total (e.g. what drives fat intake). Macros are per logged entry on average; multiply by count for the total.',
 			inputSchema: {
 				days: z
 					.number()
@@ -1163,7 +1161,7 @@ export function createMcpServer(userId: string): McpServer {
 		{
 			title: 'Get Food Diversity',
 			description:
-				'Analyze dietary variety over a date range. Shows unique foods consumed (no supplements), diversity score, and most/least eaten foods.',
+				'Analyze dietary variety over a date range. Shows unique foods (no supplements), diversity score, and most/least eaten foods.',
 			inputSchema: {
 				...dateRangeSchema
 			},
@@ -1177,7 +1175,7 @@ export function createMcpServer(userId: string): McpServer {
 		{
 			title: 'Get Meal Timing',
 			description:
-				'Analyze meal timing patterns over a date range. Shows when meals are typically eaten and calorie distribution by time of day. Rows marked supplement are no meals.',
+				'Analyze meal timing patterns over a date range. Shows when meals are typically eaten and calorie distribution by time of day.',
 			inputSchema: {
 				...dateRangeSchema
 			},
@@ -1261,7 +1259,7 @@ export function createMcpServer(userId: string): McpServer {
 				'reference set is in niacin equivalents, custom values included: its row keeps `avgIntake` as the logged ' +
 				'niacin and adds `assessedIntake` and `intakeBasis: "niacin_equivalents"`, and `pct`, `verdict` and ' +
 				'`deficitPerDay` come from `assessedIntake`. A day with no niacin data stays unmeasured, whatever its protein. ' +
-				'`lowerBound`: supplements brought it but most food carried no value, so the real intake is at least that. ' +
+				'`lowerBound`: known from supplements only, the real intake is at least that. ' +
 				'IMPORTANT: nutrients in `unmeasured` are NOT adequate — nothing the user logged carried a value for them ' +
 				'("no_data") or too little of the day did ("low_coverage"). Never report those as fine. ' +
 				'A day whose coverage falls below the threshold is dropped rather than counted as a zero. ' +
