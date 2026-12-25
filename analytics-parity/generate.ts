@@ -1146,8 +1146,9 @@ function round(v: number, dp: number): number {
 	// "Pizza" appears on four nights and drags quality down; "Salad" lifts it.
 	// "Tea" appears twice and falls under the three-night minimum.
 	const nights = 40;
+	// A night is dated by the morning it ends, one day after the evening's food.
 	const sleepPoints = Array.from({ length: nights }, (_, i) => ({
-		date: isoDay(i),
+		date: isoDay(i + 1),
 		quality: (i % 3 === 0 ? 4.5 : 8.0) + (i % 2 === 0 ? 0.2 : -0.2)
 	}));
 	const eveningFoods: {
@@ -1204,6 +1205,18 @@ function round(v: number, dp: number): number {
 		'no_effect_food_filtered',
 		{ eveningFoods: withNoise, sleepData: sleepPoints, minOccurrences: 5 },
 		detectFoodSleepPatterns(withNoise, sleepPoints, 5)
+	);
+
+	const withEarlierNights = [
+		...Array.from({ length: 10 }, (_, i) => ({ date: isoDay(i - 9), quality: 1 })),
+		...sleepPoints
+	];
+
+	add(
+		'detectFoodSleepPatterns',
+		'nights_before_the_first_evening_food_are_left_out',
+		{ eveningFoods, sleepData: withEarlierNights, minOccurrences: 5 },
+		detectFoodSleepPatterns(eveningFoods, withEarlierNights, 5)
 	);
 
 	add(

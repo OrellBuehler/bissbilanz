@@ -129,6 +129,8 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // The screenshot tests load full-size images; Gradle's default of 512 MB runs out.
+            all { it.maxHeapSize = "2g" }
         }
     }
 

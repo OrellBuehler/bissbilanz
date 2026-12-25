@@ -62,6 +62,8 @@
 <p class="recap-lead recap-gap" style={enter(t, 2.7)}>
 	{story.open ? m.recap_cover_body_open() : m.recap_cover_body()}
 </p>
-{#if story.open}
+{#if story.motionOff}
+	<p class="recap-gap opacity-75">{m.recap_motion_off()}</p>
+{:else if story.open}
 	<p class="recap-gap" style="opacity:{0.75 * clamp(t - 3.3)}">{m.recap_preview()}</p>
 {/if}

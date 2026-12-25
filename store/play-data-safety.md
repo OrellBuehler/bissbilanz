@@ -52,9 +52,12 @@ Notes:
   (the user's messages and photos, the conversation so far, and whatever diary
   data the assistant looks up to answer — potentially any of the user's data:
   food entries, foods, recipes, goals, weight, sleep, supplements, day notes)
-  are sent to Anthropic, which processes them as a service provider to provide
-  the feature, under its commercial terms (no training, no onward sharing) —
-  so "Shared" stays No. These are covered by the Health info, Photos and
+  are sent to the AI provider set for the account, which processes them as a
+  service provider to provide the feature: Anthropic for Claude, under its
+  commercial terms (no training, no onward sharing), or OpenRouter, which
+  passes each request to a provider of the chosen model and is told to use only
+  providers that do not collect the data (`data_collection: 'deny'`) — so
+  "Shared" stays No. These are covered by the Health info, Photos and
   Other user-generated content rows above; the chat itself is stored on the
   server until the user deletes it and is part of the export.
 - Data deletion: account deletion removes all server data immediately. A photo
