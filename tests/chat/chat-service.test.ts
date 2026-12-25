@@ -718,6 +718,26 @@ describe('sending', () => {
 		expect(chatService.draft.photos).toHaveLength(1);
 	});
 
+	it('keeps the photo limit when photos are added in quick succession', async () => {
+		await openEmpty();
+		const images = (n: number) =>
+			Array.from({ length: n }, (_, i) => new File(['x'], `p${i}.png`, { type: 'image/png' }));
+		const results = await Promise.all([
+			chatService.addPhotos(images(3)),
+			chatService.addPhotos(images(3))
+		]);
+		expect(chatService.draft.photos).toHaveLength(5);
+		expect(results.map((result) => result.skipped)).toEqual([0, 1]);
+	});
+
+	it('drops photos that are read only after the chat was left', async () => {
+		await openEmpty();
+		const adding = chatService.addPhotos([new File(['x'], 'a.png', { type: 'image/png' })]);
+		chatService.close();
+		expect(await adding).toEqual({ skipped: 0 });
+		expect(chatService.draft.photos).toEqual([]);
+	});
+
 	it('does not wait forever for the sync queue', async () => {
 		await openEmpty();
 		mocks.syncQueue.mockImplementation(() => new Promise(() => {}));

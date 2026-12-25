@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	acceptPhotoFiles,
 	conversationPhotoCount,
+	pastedImages,
 	photoCapacity,
 	readPreview
 } from '$lib/chat/photos';
@@ -44,6 +45,44 @@ describe('acceptPhotoFiles', () => {
 
 	it('takes nothing when nothing fits', () => {
 		expect(acceptPhotoFiles([file('a.png')], 0)).toEqual({ accepted: [], skipped: 1 });
+	});
+});
+
+describe('pastedImages', () => {
+	const paste = (files: File[], html = '') =>
+		({
+			files,
+			getData: (type: string) => (type === 'text/html' ? html : '')
+		}) as unknown as DataTransfer;
+	const stubParser = (textContent: string) =>
+		vi.stubGlobal(
+			'DOMParser',
+			class {
+				parseFromString = () => ({ body: { textContent } });
+			}
+		);
+
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('takes the images of a paste and leaves other files out', () => {
+		const images = [file('shot.png'), file('meal.jpg', 'image/jpeg')];
+		expect(pastedImages(paste([...images, file('menu.pdf', 'application/pdf')]))).toEqual(images);
+	});
+
+	it('takes nothing from a paste without images', () => {
+		expect(pastedImages(paste([], '<b>text</b>'))).toEqual([]);
+		expect(pastedImages(null)).toEqual([]);
+	});
+
+	it('takes an image copied from a web page, whose HTML is only the picture', () => {
+		stubParser('\n');
+		const image = file('image.png');
+		expect(pastedImages(paste([image], '<img src="x">'))).toEqual([image]);
+	});
+
+	it('leaves copied text alone that comes with a picture of itself', () => {
+		stubParser('Oats 60 g');
+		expect(pastedImages(paste([file('image.png')], '<td>Oats 60 g</td>'))).toEqual([]);
 	});
 });
 
