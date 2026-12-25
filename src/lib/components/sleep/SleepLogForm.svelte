@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { today } from '$lib/utils/dates';
+	import { resolveSleepTimes } from '$lib/utils/sleep-times';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Slider } from '$lib/components/ui/slider/index.js';
@@ -44,24 +45,13 @@
 		}
 		if (!entryDate) return;
 
-		const toIso = (timeStr: string, dayOffset = 0) => {
-			if (!timeStr) return null;
-			const d = new Date(`${entryDate}T${timeStr}`);
-			if (dayOffset) d.setDate(d.getDate() + dayOffset);
-			return d.toISOString();
-		};
-		// Wake rolls to the next day when it's at/before bedtime (overnight sleep);
-		// otherwise the bedtime→wake interval spans backwards and breaks analytics.
-		const wakeNextDay = bedtime !== '' && wakeTime !== '' && wakeTime <= bedtime;
-
 		saving = true;
 		try {
 			await sleepService.create({
 				durationMinutes,
 				quality: quality,
 				entryDate,
-				bedtime: toIso(bedtime),
-				wakeTime: toIso(wakeTime, wakeNextDay ? 1 : 0),
+				...resolveSleepTimes(entryDate, bedtime, wakeTime, durationMinutes),
 				wakeUps: wakeUps !== '' ? parseDecimalInput(wakeUps) : null,
 				notes: notes || null
 			});
