@@ -152,11 +152,6 @@
 			"count": 1
 		}
 	},
-	"src/lib/components/sleep/SleepLogForm.svelte": {
-		"svelte/prefer-svelte-reactivity": {
-			"count": 1
-		}
-	},
 	"src/lib/components/sleep/SleepTabContent.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 1

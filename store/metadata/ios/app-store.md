@@ -90,7 +90,8 @@ the account.
 
 Assistant (accounts the admin enabled): queued meals routed to Claude and the in-app assistant chat
 (messages, photos and the diary data the assistant looks up) are sent from the Bissbilanz server to
-Anthropic, which processes them as a service provider. That is already covered by the Health &
+the AI provider set for the account (Anthropic for Claude, or OpenRouter and the provider of the
+chosen model), which processes them as a service provider. That is already covered by the Health &
 Fitness, Photos and User content rows; no new data type and no tracking. Details in
 `store/play-data-safety.md`.
 

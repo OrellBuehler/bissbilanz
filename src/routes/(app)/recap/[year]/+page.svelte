@@ -40,6 +40,7 @@
 		{shareItems}
 		unfinished={preview}
 		saveOnly={!canShareImages()}
+		explainStill
 		onclose={close}
 		onshare={shareImage}
 		onshareitems={(items) => {

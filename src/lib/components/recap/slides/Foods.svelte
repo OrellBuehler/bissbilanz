@@ -1,12 +1,14 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
-	import { monthName, monthOf } from '$lib/recap/format';
+	import { monthName, monthOf, shortName } from '$lib/recap/format';
 	import { clamp, easeInOut, easeOut, span } from '$lib/recap/motion';
 	import type { SlideProps } from '../story';
 
 	let { recap, t }: SlideProps = $props();
 
 	const VISIBLE = 6;
+	const TITLE_NAME = 28;
+	const LEAD_NAME = 36;
 	const items = $derived(recap.foods?.items ?? []);
 	const weekCount = $derived(items[0]?.weeks.length ?? 0);
 	const last = $derived(weekCount - 1);
@@ -52,10 +54,9 @@
 				count: Math.round(counts[i]),
 				length: counts[i] / max,
 				rank,
-				opacity:
-					clamp((VISIBLE - 0.45 - rank) / 0.4) *
-					(i === 0 ? 1 : 1 - 0.62 * finish) *
-					easeOut(span(t, 0.2, 0.6))
+				opacity: clamp((VISIBLE - 0.45 - rank) / 0.4) * easeOut(span(t, 0.2, 0.6)),
+				text: i === 0 ? 1 : 1 - 0.28 * finish,
+				bar: i === 0 ? 1 : 1 - 0.62 * finish
 			};
 		});
 	});
@@ -75,46 +76,48 @@
 			{m.recap_foods_question()}
 		</p>
 		<h2 class="recap-title !absolute inset-x-0 top-0 line-clamp-2" style={settle(7.25)}>
-			{m.recap_foods_winner({ name: items[0].name, count: items[0].count })}
+			{m.recap_foods_winner({ name: shortName(items[0].name, TITLE_NAME), count: items[0].count })}
 		</h2>
 	</div>
 	<div
-		class="relative mt-[calc(6*var(--u))] mb-[calc(24*var(--u))] max-h-[calc(120*var(--u))] flex-1"
+		class="relative mt-[calc(6*var(--u))] max-h-[calc(120*var(--u))] min-h-[calc(79*var(--u))] flex-1"
 		aria-hidden="true"
 	>
 		{#each bars as bar, i (i)}
 			<div
+				data-bar
 				class="absolute inset-x-0 grid h-[calc(15*var(--u))] grid-cols-[minmax(0,1fr)_auto] content-start gap-x-3 text-[calc(4.6*var(--u))] font-medium"
 				style="top:{(bar.rank * 100) / VISIBLE}%;opacity:{bar.opacity}"
 			>
-				<span class="truncate">{bar.name}</span>
-				<span class="recap-num">{bar.count}</span>
+				<span class="truncate" style="opacity:{bar.text}">{bar.name}</span>
+				<span class="recap-num" style="opacity:{bar.text}">{bar.count}</span>
 				<span
 					class="col-span-full mt-[calc(1*var(--u))] h-[calc(5.4*var(--u))] origin-left bg-recap-ink"
-					style="transform:scaleX({bar.length}){i === 0
+					style="opacity:{bar.bar};transform:scaleX({bar.length}){i === 0
 						? `;background-color:color-mix(in srgb,var(--recap-blue) ${finish * 100}%,var(--recap-ink))`
 						: ''}"
 				></span>
 			</div>
 		{/each}
 	</div>
-	<p
-		class="!absolute bottom-[calc(8*var(--u)+env(safe-area-inset-bottom))] left-[calc(6*var(--u))] font-mono text-[calc(13*var(--u))] leading-none font-medium tracking-[-0.06em]"
-		aria-hidden="true"
-		style="opacity:{easeOut(span(t, 0.4, 0.5)) * (1 - finish)}"
+	<div
+		class="relative mt-auto flex min-h-[calc(20*var(--u))] shrink-0 flex-col justify-end pt-[calc(4*var(--u))]"
 	>
-		{monthName(month)}
-	</p>
-	<p
-		class="recap-lead !absolute inset-x-[calc(6*var(--u))] bottom-[calc(8*var(--u)+env(safe-area-inset-bottom))]"
-		style={settle(7.8)}
-	>
-		{recap.foods.overtook
-			? m.recap_foods_overtook({
-					loser: recap.foods.overtook.name,
-					winner: items[0].name,
-					month: monthName(recap.foods.overtook.month)
-				})
-			: m.recap_foods_led({ winner: items[0].name })}
-	</p>
+		<p
+			class="!absolute bottom-0 left-0 font-mono text-[calc(13*var(--u))] leading-none font-medium tracking-[-0.06em]"
+			aria-hidden="true"
+			style="opacity:{easeOut(span(t, 0.4, 0.5)) * (1 - finish)}"
+		>
+			{monthName(month)}
+		</p>
+		<p class="recap-lead" style={settle(7.8)}>
+			{recap.foods.overtook
+				? m.recap_foods_overtook({
+						loser: shortName(recap.foods.overtook.name, LEAD_NAME),
+						winner: shortName(items[0].name, LEAD_NAME),
+						month: monthName(recap.foods.overtook.month)
+					})
+				: m.recap_foods_led({ winner: shortName(items[0].name, LEAD_NAME) })}
+		</p>
+	</div>
 {/if}

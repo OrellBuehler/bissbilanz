@@ -23,10 +23,11 @@ AI FEATURES: Local mode uses no cloud AI. Signed-in users can queue a meal
 (text or photos) for an AI assistant, and accounts the operator has enabled
 also get an in-app assistant chat. For those accounts the queued meals, the
 chat messages and photos, and the diary data the assistant looks up are
-processed on the Bissbilanz server and sent to Anthropic (Claude API) as a
-service provider, only to produce the answer; they are not used for training
-or shared further. The assistant logs and summarises the user's own entries
-and gives no medical advice.
+processed on the Bissbilanz server and sent to the AI provider set for the
+account (Anthropic for Claude, or OpenRouter and the provider of the chosen
+model) as a service provider, only to produce the answer; they are not used
+for training or shared further. The assistant logs and summarises the user's
+own entries and gives no medical advice.
 
 ACCOUNT DELETION: Settings → Delete account (also documented at
 https://bissbilanz.orellbuehler.ch/account-deletion).
@@ -36,8 +37,9 @@ PRIVACY POLICY: https://bissbilanz.orellbuehler.ch/privacy
 
 ## App Store notes (paste-ready)
 
-The App Review notes field holds this text; the API tools cannot write it, so
-paste it in App Store Connect → the version → App Review Information.
+The App Review notes field (App Store Connect → the version → App Review
+Information) holds this text. Change both together; the field can be edited while
+a version waits for review.
 
 ```
 Bissbilanz is a personal calorie/macro tracker.
@@ -49,6 +51,11 @@ SIGN-IN: The app offers two modes on first launch:
    Google and Sign in with Apple are offered; Sign in with Apple runs
    natively. Demo account credentials (Infomaniak) are provided above.
 
+SERVER: The app uses the official Bissbilanz server by default; please review
+with it. The "Server" option on the sign-in screen is for people who run their
+own copy of the open-source server and only accepts a server that answers as
+Bissbilanz.
+
 CAMERA / PHOTOS: used for barcode scanning, nutrition-label scanning and
 photo meal estimates, reached from the dashboard's "+" button. Labels and
 meal photos are analysed on device (Vision / Apple Intelligence). For
@@ -59,10 +66,11 @@ AI FEATURES: Local mode uses no cloud AI. Signed-in users can queue a meal
 (text or photos) for an AI assistant, and accounts the operator has enabled
 also get an in-app assistant chat. For those accounts the queued meals, the
 chat messages and photos, and the diary data the assistant looks up are
-processed on the Bissbilanz server and sent to Anthropic (Claude API) as a
-service provider, only to produce the answer; they are not used for training
-or shared further. The assistant logs and summarises the user's own entries
-and gives no medical advice.
+processed on the Bissbilanz server and sent to the AI provider set for the
+account (Anthropic for Claude, or OpenRouter and the provider of the chosen
+model) as a service provider, only to produce the answer; they are not used
+for training or shared further. The assistant logs and summarises the user's
+own entries and gives no medical advice.
 
 APPLE HEALTH: optional. Reads weight, sleep and workouts with their active
 energy (kept as a daily calorie total); writes weight, sleep and nutrition.

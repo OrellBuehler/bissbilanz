@@ -9,24 +9,30 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { cardItemSummary } from '$lib/recap/card';
 	import { availableShareItems, type ShareItem } from '$lib/recap/share';
+	import type { DesignKey } from '$lib/recap/designs';
 	import type { Recap } from '$lib/recap/types';
 	import CardImage from './CardImage.svelte';
+	import DesignPicker from './DesignPicker.svelte';
 
 	type Props = {
 		open: boolean;
 		recap: Recap;
 		items: ShareItem[];
+		design: DesignKey;
 		unfinished: boolean;
 		saveOnly: boolean;
 		onshare: (image: Blob, name: string) => Promise<void>;
+		ondesign: (design: DesignKey) => void;
 	};
 	let {
 		open = $bindable(false),
 		recap,
 		items = $bindable(),
+		design,
 		unfinished,
 		saveOnly,
-		onshare
+		onshare,
+		ondesign
 	}: Props = $props();
 
 	const available = $derived(availableShareItems(recap));
@@ -58,15 +64,19 @@
 
 <ResponsiveModal bind:open title={m.recap_share_title()} description={m.recap_share_note()}>
 	<div class="grid gap-6 pb-2 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-		<div role="img" aria-label={m.recap_share_preview()} class="flex items-start justify-center">
-			<CardImage
-				bind:canvas
-				{recap}
-				{items}
-				open={unfinished}
-				background
-				class="h-[38dvh] rounded-xl md:h-auto md:w-full"
-			/>
+		<div class="grid content-start gap-4">
+			<div role="img" aria-label={m.recap_share_preview()} class="flex items-start justify-center">
+				<CardImage
+					bind:canvas
+					{recap}
+					{items}
+					{design}
+					open={unfinished}
+					background
+					class="h-[38dvh] rounded-xl md:h-auto md:w-full"
+				/>
+			</div>
+			<DesignPicker {recap} {items} {design} open={unfinished} onselect={ondesign} />
 		</div>
 		<LedgerSection title={m.recap_share_items()}>
 			{#each available as key (key)}

@@ -40,10 +40,13 @@ private const val MIN_EFFECT = 0.5
 private const val FDR_LEVEL = 0.1
 
 /**
- * Screens every evening food for a difference in next-night sleep quality. Each
- * food's Welch t-test is adjusted for the number of foods screened and only
- * foods clearing both the FDR threshold and a half-point minimum effect are
- * returned, so the user never sees the largest of many chance differences.
+ * Screens every evening food for a difference in next-night sleep quality. A
+ * night carries the date of the morning it ends, so the evening of day D pairs
+ * with the night dated D + 1. Nights whose evening lies before the first evening
+ * food are left out: what was eaten then is unknown, not "without". Each food's
+ * Welch t-test is adjusted for the number of foods screened and only foods
+ * clearing both the FDR threshold and a half-point minimum effect are returned,
+ * so the user never sees the largest of many chance differences.
  */
 fun detectFoodSleepPatterns(
     eveningFoods: List<EveningFoodEntry>,
@@ -57,11 +60,13 @@ fun detectFoodSleepPatterns(
 
     val overallAvgQuality = mean(sleepData.map { it.quality })
 
+    val firstEvening = eveningFoods.minOfOrNull { it.date }.orEmpty()
     val foodsByIdName = LinkedHashMap<String, Pair<String, MutableSet<String>>>()
     for (food in eveningFoods) {
-        if (!sleepMap.containsKey(food.date)) continue
+        val night = shiftDate(food.date, 1)
+        if (!sleepMap.containsKey(night)) continue
         val existing = foodsByIdName.getOrPut(food.foodId) { Pair(food.foodName, mutableSetOf()) }
-        existing.second.add(food.date)
+        existing.second.add(night)
     }
 
     class Candidate(
@@ -74,8 +79,9 @@ fun detectFoodSleepPatterns(
         if (dates.size < minOccurrences) continue
         val withQuality = mutableListOf<Double>()
         val withoutQuality = mutableListOf<Double>()
-        for ((date, quality) in sleepMap) {
-            if (dates.contains(date)) withQuality.add(quality) else withoutQuality.add(quality)
+        for ((night, quality) in sleepMap) {
+            if (night <= firstEvening) continue
+            if (dates.contains(night)) withQuality.add(quality) else withoutQuality.add(quality)
         }
         if (withQuality.isEmpty() || withoutQuality.size < MIN_NIGHTS_WITHOUT) continue
         val avgQualityWith = mean(withQuality)

@@ -6,6 +6,7 @@
 	import { buildRecap } from '$lib/recap/build';
 	import { asBase64, hostPayloadSchema, onHostPayload, postToHost } from '$lib/recap/host';
 	import { MIN_LOGGED_DAYS } from '$lib/recap/relevance';
+	import { recapSound } from '$lib/recap/sound.svelte';
 	import type { Recap } from '$lib/recap/types';
 
 	type State =
@@ -18,6 +19,7 @@
 	const close = () => postToHost({ type: 'close' });
 
 	function load(text: string) {
+		recapSound.unlock();
 		try {
 			const payload = hostPayloadSchema.parse(JSON.parse(text));
 			const { shareItems, preview } = payload;

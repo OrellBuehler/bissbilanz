@@ -220,9 +220,9 @@ class InsightsComputerTest {
     }
 
     /**
-     * Pizza on even days only, and those nights sleep badly, so the food/sleep
-     * screen has a real, testable effect to find (the FDR-controlled screen
-     * needs nights with *and* without the food).
+     * Pizza on even days only, and the nights after it (dated the next morning)
+     * sleep badly, so the food/sleep screen has a real, testable effect to find
+     * (the FDR-controlled screen needs nights with *and* without the food).
      */
     private fun pizzaNightsInput(
         timeZoneId: String = "UTC",
@@ -247,7 +247,7 @@ class InsightsComputerTest {
                 // Whole-point spread: the food/sleep path truncates quality to an Int,
                 // and the Welch test needs variance on both sides.
                 InsightsSleepRow(
-                    "2026-03-${day.toString().padStart(2, '0')}",
+                    "2026-03-${(day + 1).toString().padStart(2, '0')}",
                     420,
                     (if (poor) 2.0 else 7.0) + (day % 3),
                 )
@@ -261,6 +261,15 @@ class InsightsComputerTest {
             timeZoneId = timeZoneId,
             lateMealCutoffHour = lateMealCutoffHour,
         )
+    }
+
+    @Test
+    fun theSleepCardsCompareADayWithTheNightAfterIt() {
+        val b = computeInsights(pizzaNightsInput())
+        val pizza = b.foodSleep.foodImpacts.single { it.foodId == "pizza" }
+        assertTrue(pizza.delta < 0, "pizza precedes the poor nights but its delta was ${pizza.delta}")
+        val fat = b.nutrientSleep.single { it.nutrientKey == "fat" }
+        assertTrue(fat.correlation.r < 0, "the fatty days precede the poor nights but r was ${fat.correlation.r}")
     }
 
     @Test

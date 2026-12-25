@@ -11,9 +11,10 @@ class FoodSleepTest {
     private fun isoDay(i: Int): String = LocalDate(2024, 1, 1).plus(i, DateTimeUnit.DAY).toString()
 
     /**
-     * 40 nights. Chamomile on every 4th night lifts quality to ~8.5, coffee on
-     * every 4th+2 night drops it to ~4.5, the rest sit at ~6.5 with a little
-     * alternating noise so the variances are non-zero.
+     * 40 nights, each dated by the morning it ends. Chamomile the evening before
+     * every 4th night lifts quality to ~8.5, coffee before every 4th+2 night drops
+     * it to ~4.5, the rest sit at ~6.5 with a little alternating noise so the
+     * variances are non-zero.
      */
     private val sleepData =
         (0 until 40).map { i ->
@@ -28,11 +29,11 @@ class FoodSleepTest {
             SleepQualityPoint(isoDay(i), base + if (i % 2 == 0) 0.2 else -0.2)
         }
     private val chamomile =
-        sleepData.filterIndexed { i, _ -> i % 4 == 0 }.map { EveningFoodEntry(it.date, "f1", "Chamomile", emptyMap()) }
+        sleepData.filterIndexed { i, _ -> i % 4 == 0 }.map { EveningFoodEntry(shiftDate(it.date, -1), "f1", "Chamomile", emptyMap()) }
     private val coffee =
-        sleepData.filterIndexed { i, _ -> i % 4 == 2 }.map { EveningFoodEntry(it.date, "f2", "Coffee", emptyMap()) }
+        sleepData.filterIndexed { i, _ -> i % 4 == 2 }.map { EveningFoodEntry(shiftDate(it.date, -1), "f2", "Coffee", emptyMap()) }
     private val toast =
-        sleepData.filterIndexed { i, _ -> i % 5 == 1 }.map { EveningFoodEntry(it.date, "f3", "Toast", emptyMap()) }
+        sleepData.filterIndexed { i, _ -> i % 5 == 1 }.map { EveningFoodEntry(shiftDate(it.date, -1), "f3", "Toast", emptyMap()) }
 
     @Test
     fun emptySleepdataReturnsEmpty() {
@@ -62,6 +63,22 @@ class FoodSleepTest {
         assertEquals(5, impact.occurrences)
         assertTrue(impact.delta > 0)
         assertTrue(impact.qValue <= 0.1)
+    }
+
+    @Test
+    fun anEveningPairsWithTheNightAfterIt() {
+        val onTheWakeUpDay = chamomile.map { it.copy(date = shiftDate(it.date, 1)) }
+        assertTrue(detectFoodSleepPatterns(onTheWakeUpDay, sleepData).foodImpacts.none { it.delta > 0 })
+    }
+
+    @Test
+    fun nightsBeforeTheFirstEveningFoodAreLeftOut() {
+        val earlier = (1..30).map { SleepQualityPoint(shiftDate("2024-01-01", -it), 1.0) }
+        val foods = chamomile + coffee + toast
+        assertEquals(
+            detectFoodSleepPatterns(foods, sleepData).foodImpacts,
+            detectFoodSleepPatterns(foods, earlier + sleepData).foodImpacts,
+        )
     }
 
     @Test

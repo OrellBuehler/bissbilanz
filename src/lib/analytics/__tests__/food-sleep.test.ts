@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { detectFoodSleepPatterns } from '../food-sleep';
+import { shiftDate } from '../date-utils';
 
 function isoDay(i: number): string {
 	const d = new Date('2024-01-01T00:00:00Z');
@@ -7,10 +8,13 @@ function isoDay(i: number): string {
 	return d.toISOString().slice(0, 10);
 }
 
+const eveningBefore = (night: string) => shiftDate(night, -1);
+
 /**
- * 40 nights. Chamomile on every 4th night lifts quality to ~8.5, coffee on
- * every 4th+2 night drops it to ~4.5, and the remaining nights sit at ~6.5 with
- * a little alternating noise so the variances are non-zero.
+ * 40 nights, each dated by the morning it ends. Chamomile the evening before
+ * every 4th night lifts quality to ~8.5, coffee before every 4th+2 night drops
+ * it to ~4.5, and the remaining nights sit at ~6.5 with a little alternating
+ * noise so the variances are non-zero.
  */
 const nights = 40;
 const sleepData = Array.from({ length: nights }, (_, i) => {
@@ -19,14 +23,19 @@ const sleepData = Array.from({ length: nights }, (_, i) => {
 });
 const chamomile = sleepData
 	.filter((_, i) => i % 4 === 0)
-	.map((s) => ({ date: s.date, foodId: 'f1', foodName: 'Chamomile Tea', nutrients: {} }));
+	.map((s) => ({
+		date: eveningBefore(s.date),
+		foodId: 'f1',
+		foodName: 'Chamomile Tea',
+		nutrients: {}
+	}));
 const coffee = sleepData
 	.filter((_, i) => i % 4 === 2)
-	.map((s) => ({ date: s.date, foodId: 'f2', foodName: 'Coffee', nutrients: {} }));
+	.map((s) => ({ date: eveningBefore(s.date), foodId: 'f2', foodName: 'Coffee', nutrients: {} }));
 // Toast on a scattered set of nights that tracks the base rate — no effect.
 const toast = sleepData
 	.filter((_, i) => i % 5 === 1)
-	.map((s) => ({ date: s.date, foodId: 'f3', foodName: 'Toast', nutrients: {} }));
+	.map((s) => ({ date: eveningBefore(s.date), foodId: 'f3', foodName: 'Toast', nutrients: {} }));
 
 describe('detectFoodSleepPatterns', () => {
 	it('detects food with positive sleep impact', () => {
@@ -52,6 +61,20 @@ describe('detectFoodSleepPatterns', () => {
 		);
 		expect(comparisons).toBe(3);
 		expect(foodImpacts.map((f) => f.foodId).sort()).toEqual(['f1', 'f2']);
+	});
+
+	it('pairs an evening with the night after it, not the one before', () => {
+		const onTheWakeUpDay = chamomile.map((f) => ({ ...f, date: shiftDate(f.date, 1) }));
+		const { foodImpacts } = detectFoodSleepPatterns(onTheWakeUpDay, sleepData);
+		expect(foodImpacts.filter((f) => f.delta > 0)).toHaveLength(0);
+	});
+
+	it('leaves out nights from before the first evening food', () => {
+		const earlier = Array.from({ length: 30 }, (_, i) => ({ date: isoDay(-1 - i), quality: 1 }));
+		const everyEvening = [...chamomile, ...coffee, ...toast];
+		expect(detectFoodSleepPatterns(everyEvening, [...earlier, ...sleepData]).foodImpacts).toEqual(
+			detectFoodSleepPatterns(everyEvening, sleepData).foodImpacts
+		);
 	});
 
 	it('excludes foods with fewer than minOccurrences', () => {
