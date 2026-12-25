@@ -598,6 +598,7 @@ struct AddSleepSheet: View {
             .ledgerList()
             .environment(\.defaultMinListRowHeight, 0)
             .toolbar(.hidden, for: .navigationBar)
+            .keyboardDismissable()
             .safeAreaInset(edge: .bottom) {
                 LedgerBottomBar {
                     Button(L10n.save) {
@@ -608,7 +609,6 @@ struct AddSleepSheet: View {
                     .disabled(!isValid || isSaving)
                 }
             }
-            .keyboardDismissable()
             .onAppear { prefill() }
             .onChange(of: timesEnabled) { _, enabled in
                 if enabled { syncDurationFromTimes() }
