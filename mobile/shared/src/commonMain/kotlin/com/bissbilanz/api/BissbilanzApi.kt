@@ -14,7 +14,9 @@ import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.url
+import io.ktor.client.statement.request
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
@@ -79,13 +81,14 @@ class BissbilanzApi(
             )
             install(Auth) {
                 bearer {
+                    cacheTokens = false
                     loadTokens {
                         val token = authManager.getAccessToken() ?: return@loadTokens null
                         BearerTokens(token, "")
                     }
                     refreshTokens {
                         val current = authManager.getAccessToken()
-                        if (current != null && current != oldTokens?.accessToken) {
+                        if (current != null && response.request.headers[HttpHeaders.Authorization] != "Bearer $current") {
                             return@refreshTokens BearerTokens(current, "")
                         }
                         if (!authManager.refreshToken()) throw UnauthorizedException()
