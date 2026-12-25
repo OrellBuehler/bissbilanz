@@ -158,14 +158,14 @@ dump_ui() {
 }
 
 # wait_for_text <timeout> <text>...; true once one of the texts is on screen and no
-# progress indicator is.
+# progress indicator is. A bar with a description, such as Today's calorie bar, is content.
 wait_for_text() {
   local timeout="$1"
   shift
   local waited=0 ui text
   while [ "$waited" -lt "$timeout" ]; do
     if ui="$(dump_ui)"; then
-      if ! grep -q 'class="android.widget.ProgressBar"' <<<"$ui"; then
+      if ! grep -qE 'class="android.widget.ProgressBar"[^>]*content-desc=""' <<<"$ui"; then
         for text in "$@"; do
           if grep -qF "$text" <<<"$ui"; then
             return 0

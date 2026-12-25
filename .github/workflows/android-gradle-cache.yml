@@ -1,0 +1,77 @@
+name: Android Gradle Cache
+
+# The one writer of the gradle-android cache; the Android jobs only restore it.
+# A saved cache never changes, so a job that needs fewer libraries (CodeQL runs no
+# tests) must not save it: the other jobs would download the rest from Maven Central
+# on every run, which answers 429 when it gets too many requests. Pull requests can
+# restore only caches of main or their own, hence the push trigger.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - mobile/**
+      - '!mobile/iosApp/**'
+      - .github/workflows/android-gradle-cache.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/android-gradle-cache.yml
+  workflow_dispatch:
+
+concurrency:
+  group: android-gradle-cache-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Saves only when the whole job passes, so a failed download never leaves an
+      # incomplete cache behind.
+      - name: Cache Gradle dependencies
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.gradle/build-cache
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('mobile/**/*.gradle*', 'mobile/gradle/libs.versions.toml', 'mobile/**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-android-${{ runner.os }}-
+
+      - name: Set up Android SDK
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+
+      # What the build and lint jobs of mobile-android.yml run, without the app's unit
+      # tests: its lint already downloads their libraries.
+      - name: Download the libraries
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: >
+          ./gradlew
+          shared:ktlintCheck androidApp:ktlintCheck wearApp:ktlintCheck wearProtocol:ktlintCheck
+          androidApp:assembleDebug wearApp:assembleDebug
+          androidApp:lintDebug wearApp:lintDebug
+          shared:allTests shared:verifySqlDelightMigration
+          wearProtocol:testDebugUnitTest wearApp:testDebugUnitTest
