@@ -172,7 +172,7 @@ struct LedgerStepperEntry {
 /// Outlined stepper: 44-wide minus and plus around a mono value. Sits
 /// directly beside the primary action it adjusts. VoiceOver treats it as one
 /// adjustable element. With an `entry` the value is also a field: tapping it
-/// types an exact amount, handed over when the field is left.
+/// selects the number, so an exact amount typed next replaces it.
 struct LedgerStepper: View {
     let value: String
     let accessibilityLabel: String
@@ -187,6 +187,7 @@ struct LedgerStepper: View {
 
     @ScaledMetric(relativeTo: .subheadline) private var valueWidth: CGFloat = 64
     @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 16
+    @State private var steps = 0
 
     // VoiceOver gets a stepper without a field as one adjustable element; the workflow
     // UI tests tap its minus and plus by their identifiers, so their launch exposes them.
@@ -202,10 +203,10 @@ struct LedgerStepper: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            stepButton("minus", label: L10n.ledgerLess, enabled: canDecrement, action: onDecrement)
+            stepButton("minus", label: L10n.ledgerLess, enabled: canDecrement, action: decrement)
             Group {
                 if let entry {
-                    LedgerStepperField(entry: entry, accessibilityLabel: accessibilityLabel)
+                    LedgerStepperField(entry: entry, steps: steps, accessibilityLabel: accessibilityLabel)
                 } else {
                     Text(value)
                         .ledgerType(.stepper)
@@ -216,7 +217,7 @@ struct LedgerStepper: View {
                 }
             }
             .frame(minWidth: valueWidth)
-            stepButton("plus", label: L10n.ledgerMore, enabled: canIncrement, action: onIncrement)
+            stepButton("plus", label: L10n.ledgerMore, enabled: canIncrement, action: increment)
         }
         .frame(height: height)
         .background(Ledger.ground, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -230,11 +231,21 @@ struct LedgerStepper: View {
         .accessibilityIdentifier("stepper")
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: if canIncrement { onIncrement() }
-            case .decrement: if canDecrement { onDecrement() }
+            case .increment: if canIncrement { increment() }
+            case .decrement: if canDecrement { decrement() }
             @unknown default: break
             }
         }
+    }
+
+    private func decrement() {
+        onDecrement()
+        steps += 1
+    }
+
+    private func increment() {
+        onIncrement()
+        steps += 1
     }
 
     private func stepButton(
@@ -258,12 +269,17 @@ struct LedgerStepper: View {
 }
 
 /// The typed value of a `LedgerStepper`: the number in a decimal field, the
-/// unit after it. The field follows the stepper while it is not being edited
-/// and commits every positive amount as it is typed: the decimal pad has no
-/// return key, and tapping the log or save button beside it does not end
-/// editing first, so a commit on leaving the field came after the action.
+/// unit after it. A tap anywhere between minus and plus selects the whole
+/// number: a right-aligned number a digit wide leaves next to no room to put
+/// the cursor behind it. The field follows the stepper while it is not being
+/// edited, and its buttons always, and commits every positive amount as it is
+/// typed: the decimal pad has no return key, and tapping the log or save button
+/// beside it does not end editing first, so a commit on leaving the field came
+/// after the action.
 private struct LedgerStepperField: View {
     let entry: LedgerStepperEntry
+    /// Counts the taps on minus and plus.
+    let steps: Int
     let accessibilityLabel: String
 
     @State private var text = ""
@@ -285,21 +301,50 @@ private struct LedgerStepperField: View {
                     .ledgerType(.stepper)
                     .foregroundStyle(Ledger.ink)
                     .fixedSize()
+                    .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 2)
+        .frame(maxHeight: .infinity)
+        .background {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if isFocused {
+                        selectNumber()
+                    } else {
+                        isFocused = true
+                    }
+                }
+                .accessibilityHidden(true)
+        }
         .onAppear { text = entry.number }
         .onChange(of: entry.number) { _, number in
             // Rewriting the field mid-typing would fight the cursor.
             if !isFocused { text = number }
         }
+        .onChange(of: steps) { text = entry.number }
         .onChange(of: text) { _, typed in
-            guard isFocused, let amount = Double.parseUserInput(typed), amount > 0 else { return }
-            entry.onCommit(amount)
+            guard isFocused, typed != entry.number else { return }
+            if let amount = Double.parseUserInput(typed), amount > 0 {
+                entry.onCommit(amount)
+            }
         }
         .onChange(of: isFocused) { _, focused in
-            if !focused { text = entry.number }
+            if focused {
+                selectNumber()
+            } else {
+                text = entry.number
+            }
+        }
+    }
+
+    /// Runs after the current event: the tap that focuses the field places the
+    /// cursor too, and would undo a selection made before it.
+    private func selectNumber() {
+        Task { @MainActor in
+            UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
         }
     }
 }

@@ -73,6 +73,7 @@ struct SupplementEditSheet: View {
             .ledgerList()
             .environment(\.defaultMinListRowHeight, 0)
             .toolbar(.hidden, for: .navigationBar)
+            .keyboardDismissable()
             .safeAreaInset(edge: .bottom) {
                 LedgerBottomBar {
                     Button(L10n.save) {
@@ -83,7 +84,6 @@ struct SupplementEditSheet: View {
                     .disabled(!isValid || isSaving)
                 }
             }
-            .keyboardDismissable()
             .onAppear { prefill() }
         }
         .ledgerSheet()

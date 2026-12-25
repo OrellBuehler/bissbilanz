@@ -38,7 +38,7 @@ final class TrainingWorkflowTests: WorkflowUITestCase {
         tap(button(labeled: "Add exercise"), "Add exercise in the empty workout")
         let search = app.textFields["Search exercises"]
         tap(search, "the exercise search field")
-        waitForFocus(search, "the exercise search field")
+        awaitFocus(search, "the exercise search field")
         search.typeText("back squat")
         tap(button(labelStartingWith: exercise), "\(exercise) in the results")
         waitFor(element("workout.done"), "the first set")
@@ -49,7 +49,7 @@ final class TrainingWorkflowTests: WorkflowUITestCase {
     private func logThreeSets() {
         tap(element("workout.done"), "Done without a weight")
         let weight = app.textFields["Weight, kg"]
-        waitForFocus(weight, "the missing weight")
+        awaitFocus(weight, "the missing weight")
         weight.typeText("62.5")
         tap(button(labeled: "Hide keyboard"), "Hide keyboard")
         for number in 1 ... 3 {
