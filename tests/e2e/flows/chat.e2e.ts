@@ -134,3 +134,63 @@ test('messages sent while the assistant works wait, and wait for the user once i
 	]);
 	expect(chat.bodies[2]).toEqual({ id: chat.bodies[0].id, text: 'and an espresso' });
 });
+
+test('an image from the clipboard is attached, copied cells are pasted as text', async ({
+	page,
+	context
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await prepare(page);
+	await stubChat(page, { answer: 'That is porridge.' });
+	await page.route(
+		(url) => url.pathname === '/api/ai-tasks/photo',
+		(route) =>
+			route.fulfill({
+				status: 201,
+				json: { photoUrl: '/uploads/a.webp', photoUrls: ['/uploads/a.webp'] }
+			})
+	);
+	const copy = (texts: Record<string, string>) =>
+		page.evaluate(async (texts) => {
+			const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+			const paint = canvas.getContext('2d')!;
+			paint.fillStyle = 'teal';
+			paint.fillRect(0, 0, 64, 64);
+			const image = await new Promise<Blob>((resolve) =>
+				canvas.toBlob((blob) => resolve(blob!), 'image/png')
+			);
+			await navigator.clipboard.write([new ClipboardItem({ 'image/png': image, ...texts })]);
+		}, texts);
+
+	await gotoReady(page, '/chat');
+	await page.getByRole('button', { name: 'New chat' }).first().click();
+	const composer = page.locator('#chat-composer-input');
+	const photos = page.getByRole('button', { name: /^Remove photo/ });
+	await composer.fill('what is this? ');
+
+	await copy({});
+	await composer.press('ControlOrMeta+v');
+	await expect(photos).toHaveCount(1);
+	await copy({ 'text/html': '<img src="https://example.com/porridge.png" alt="Porridge">' });
+	await composer.press('ControlOrMeta+v');
+	await expect(photos).toHaveCount(2);
+	await expect(composer).toHaveValue('what is this? ');
+
+	await copy({
+		'text/plain': 'Oats\t60 g',
+		'text/html': '<table><tr><td>Oats</td><td>60 g</td></tr></table>'
+	});
+	await composer.press('ControlOrMeta+v');
+	await expect(composer).toHaveValue('what is this? Oats\t60 g');
+	await expect(photos).toHaveCount(2);
+
+	await photos.last().click();
+	const message = page.waitForRequest((request) => /\/messages$/.test(request.url()));
+	await page.getByRole('button', { name: 'Send', exact: true }).click();
+	expect((await message).postDataJSON()).toMatchObject({
+		text: 'what is this? Oats\t60 g',
+		imageFilenames: ['/uploads/a.webp']
+	});
+	await expect(page.getByText('That is porridge.')).toBeVisible();
+	await expect(photos).toHaveCount(0);
+});
