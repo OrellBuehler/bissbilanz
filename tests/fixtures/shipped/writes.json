@@ -1,0 +1,353 @@
+{
+	"$comment": "Writes shipped app builds send, taken from the app source of the release named in `client`. tests/integration-db/shipped-clients.test.ts replays each one against the current server: it must be accepted and change nothing but `changes`, so an old build that does not know a newer field never wipes it. `before` holds writes a current client made first. Append only: scripts/api/check-released.ts fails when a case is edited or removed while its build is still served. See docs/api-stability.md.",
+	"cases": [
+		{
+			"name": "supplement_resave",
+			"client": "ios 2.0.4",
+			"before": [
+				{
+					"operation": "PATCH /api/supplements/{id}",
+					"path": {
+						"id": "5a000000-0000-4000-8000-000000000001"
+					},
+					"body": {
+						"scheduleRule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH",
+						"ingredients": [
+							{
+								"food": {
+									"name": "Omega-3",
+									"servingSize": 1,
+									"servingUnit": "g",
+									"calories": 0,
+									"protein": 0,
+									"carbs": 0,
+									"fat": 0,
+									"fiber": 0,
+									"omega3": 0.6,
+									"vitaminE": 10,
+									"ingredientsText": "2 capsules"
+								},
+								"servings": 2,
+								"sortOrder": 0
+							}
+						]
+					}
+				}
+			],
+			"operation": "PATCH /api/supplements/{id}",
+			"path": {
+				"id": "5a000000-0000-4000-8000-000000000001"
+			},
+			"body": {
+				"name": "Vitamin D3 ☀️",
+				"scheduleType": "specific_days",
+				"scheduleDays": [1, 4],
+				"isActive": true,
+				"timeOfDay": "morning",
+				"reminderTimes": ["08:00", "20:30"],
+				"ingredients": [
+					{
+						"food": {
+							"name": "Omega-3",
+							"servingSize": 1,
+							"servingUnit": "g",
+							"calories": 0,
+							"protein": 0,
+							"carbs": 0,
+							"fat": 0,
+							"fiber": 0,
+							"ingredientsText": "2.0 capsules"
+						},
+						"servings": 1,
+						"sortOrder": 0
+					}
+				]
+			},
+			"changes": {}
+		},
+		{
+			"name": "supplement_rename",
+			"client": "android 1.50.0",
+			"before": [
+				{
+					"operation": "PATCH /api/supplements/{id}",
+					"path": {
+						"id": "5a000000-0000-4000-8000-000000000001"
+					},
+					"body": {
+						"scheduleRule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH",
+						"ingredients": [
+							{
+								"food": {
+									"name": "Omega-3",
+									"servingSize": 1,
+									"servingUnit": "g",
+									"calories": 0,
+									"protein": 0,
+									"carbs": 0,
+									"fat": 0,
+									"fiber": 0,
+									"omega3": 0.6,
+									"vitaminE": 10,
+									"ingredientsText": "2 capsules"
+								},
+								"servings": 2,
+								"sortOrder": 0
+							}
+						]
+					}
+				}
+			],
+			"operation": "PATCH /api/supplements/{id}",
+			"path": {
+				"id": "5a000000-0000-4000-8000-000000000001"
+			},
+			"body": {
+				"name": "Fischöl",
+				"scheduleType": "specific_days",
+				"scheduleDays": [1, 4],
+				"isActive": true,
+				"timeOfDay": "morning",
+				"reminderTimes": ["08:00", "20:30"],
+				"scheduleStartDate": "2026-01-01",
+				"ingredients": [
+					{
+						"food": {
+							"name": "Omega-3",
+							"servingSize": 1,
+							"servingUnit": "g",
+							"calories": 0,
+							"protein": 0,
+							"carbs": 0,
+							"fat": 0,
+							"fiber": 0,
+							"ingredientsText": "2.0 capsules"
+						},
+						"servings": 1,
+						"sortOrder": 0
+					}
+				]
+			},
+			"changes": {
+				"name": "Fischöl"
+			}
+		},
+		{
+			"name": "supplement_pause",
+			"client": "android 2.3.0",
+			"before": [
+				{
+					"operation": "PATCH /api/supplements/{id}",
+					"path": {
+						"id": "5a000000-0000-4000-8000-000000000001"
+					},
+					"body": {
+						"scheduleRule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH",
+						"ingredients": [
+							{
+								"food": {
+									"name": "Omega-3",
+									"servingSize": 1,
+									"servingUnit": "g",
+									"calories": 0,
+									"protein": 0,
+									"carbs": 0,
+									"fat": 0,
+									"fiber": 0,
+									"omega3": 0.6,
+									"vitaminE": 10,
+									"ingredientsText": "2 capsules"
+								},
+								"servings": 2,
+								"sortOrder": 0
+							}
+						]
+					}
+				}
+			],
+			"operation": "PATCH /api/supplements/{id}",
+			"path": {
+				"id": "5a000000-0000-4000-8000-000000000001"
+			},
+			"body": {
+				"name": "Vitamin D3 ☀️",
+				"scheduleType": "specific_days",
+				"scheduleDays": [1, 4],
+				"isActive": false,
+				"timeOfDay": "morning",
+				"reminderTimes": ["08:00", "20:30"],
+				"scheduleStartDate": "2026-01-01",
+				"ingredients": [
+					{
+						"food": {
+							"name": "Omega-3",
+							"servingSize": 1,
+							"servingUnit": "g",
+							"calories": 0,
+							"protein": 0,
+							"carbs": 0,
+							"fat": 0,
+							"fiber": 0,
+							"ingredientsText": "2 capsules"
+						},
+						"servings": 1,
+						"sortOrder": 0
+					}
+				]
+			},
+			"changes": {
+				"isActive": false
+			}
+		},
+		{
+			"name": "supplement_free_text_dose",
+			"client": "ios 2.0.4",
+			"operation": "PATCH /api/supplements/{id}",
+			"path": {
+				"id": "5a000000-0000-4000-8000-000000000001"
+			},
+			"body": {
+				"name": "Vitamin D3 ☀️",
+				"scheduleType": "daily",
+				"isActive": true,
+				"timeOfDay": "noon",
+				"reminderTimes": ["08:00", "20:30"],
+				"ingredients": [
+					{
+						"food": {
+							"name": "Vitamin D3",
+							"servingSize": 1,
+							"servingUnit": "g",
+							"calories": 0,
+							"protein": 0,
+							"carbs": 0,
+							"fat": 0,
+							"fiber": 0,
+							"ingredientsText": "Cholecalciferol, Olivenöl"
+						},
+						"servings": 1,
+						"sortOrder": 0
+					}
+				]
+			},
+			"changes": {
+				"timeOfDay": "noon"
+			}
+		},
+		{
+			"name": "recipe_edit_without_steps",
+			"client": "ios 1.50.0",
+			"operation": "PATCH /api/recipes/{id}",
+			"path": {
+				"id": "ec1e0000-0000-4000-8000-000000000001"
+			},
+			"body": {
+				"name": "Overnight Oats",
+				"totalServings": 3,
+				"isFavorite": true,
+				"cookedWeight": 600,
+				"ingredients": [
+					{
+						"foodId": "f00d0000-0000-4000-8000-000000000001",
+						"quantity": 150,
+						"servingUnit": "g"
+					},
+					{
+						"foodId": "f00d0000-0000-4000-8000-000000000003",
+						"quantity": 0.5,
+						"servingUnit": "cup"
+					},
+					{
+						"foodId": "f00d0000-0000-4000-8000-000000000002",
+						"quantity": 0.2,
+						"servingUnit": "l"
+					}
+				]
+			},
+			"changes": {
+				"name": "Overnight Oats"
+			}
+		},
+		{
+			"name": "food_edit_without_quality",
+			"client": "ios 2.0.4",
+			"operation": "PATCH /api/foods/{id}",
+			"path": {
+				"id": "f00d0000-0000-4000-8000-000000000004"
+			},
+			"body": {
+				"name": "Vorratspackung",
+				"servingSize": 16777216,
+				"servingUnit": "kg",
+				"calories": 16777216,
+				"protein": 16777216,
+				"carbs": 16777216,
+				"fat": 16777216,
+				"fiber": 16777216,
+				"barcode": "9999999999994",
+				"isFavorite": false
+			},
+			"changes": {
+				"name": "Vorratspackung"
+			}
+		},
+		{
+			"name": "preferences_widget_toggle",
+			"client": "ios 1.50.0",
+			"operation": "PATCH /api/preferences",
+			"body": {
+				"showChartWidget": false
+			},
+			"changes": {
+				"showChartWidget": false
+			}
+		},
+		{
+			"name": "goals_calories",
+			"client": "ios 1.50.0",
+			"operation": "POST /api/goals",
+			"body": {
+				"calorieGoal": 1900,
+				"proteinGoal": 140,
+				"carbGoal": 230,
+				"fatGoal": 70,
+				"fiberGoal": 30
+			},
+			"changes": {
+				"calorieGoal": 1900
+			}
+		},
+		{
+			"name": "day_water",
+			"client": "ios 1.50.0",
+			"operation": "PUT /api/day-properties",
+			"body": {
+				"date": "2026-03-02",
+				"waterMl": 750
+			},
+			"changes": {
+				"waterMl": 750
+			}
+		},
+		{
+			"name": "sleep_edit_without_stages",
+			"client": "ios 2.0.4",
+			"operation": "PATCH /api/sleep/{id}",
+			"path": {
+				"id": "51000000-0000-4000-8000-000000000001"
+			},
+			"body": {
+				"durationMinutes": 465,
+				"quality": 8,
+				"entryDate": "2026-03-02",
+				"bedtime": "2026-03-01T22:45:00.000Z",
+				"wakeTime": "2026-03-02T06:30:00.000Z",
+				"wakeUps": 2,
+				"notes": "Unruhig 😴"
+			},
+			"changes": {
+				"quality": 8
+			}
+		}
+	]
+}

@@ -71,7 +71,7 @@ The server tags Sentry events with them and records the first/last time each pla
 version was seen (`client_versions`, aggregate, not linked to users). Requests without the
 headers (old builds, MCP, scripts) are never blocked.
 
-`MIN_CLIENT_VERSIONS` in `src/lib/server/client-version.ts` sets a minimum per platform.
+`MIN_CLIENT_VERSIONS` in `src/lib/server/min-client-versions.ts` sets a minimum per platform.
 Below it, every `/api` request gets:
 
 ```
@@ -117,7 +117,12 @@ The **API Contract** workflow runs `scripts/api/verify.sh origin/main` on every 
    snapshot (`docs/mcp-tools.json`) and fails on any diff.
 2. **No breaking changes.** `oasdiff breaking` compares both specs with the base branch and
    fails on any error-level change; the job summary shows the full changelog.
-3. **No unacknowledged destructive migrations.**
+3. **Every released app still works.** `scripts/api/check-released.ts` compares the spec with the
+   one of every release from the lowest `MIN_CLIENT_VERSIONS` on (v1.52.0, the first release whose
+   apps send their version, while no minimum is set). The `api-breaking-change` label does not skip
+   it: raise the minimum of every platform past the affected releases first, and those builds show
+   the update screen instead of failing. It also keeps the recorded writes below append-only.
+4. **No unacknowledged destructive migrations.**
 
 Several unit tests in `tests/contract/` (Quality workflow) back it up:
 
@@ -149,7 +154,8 @@ routes should do the same — see "API Routes" in `src/routes/api/CLAUDE.md`.
 
 ### Shipping an intentional break
 
-Only for the contract step above, or for a security fix with no additive alternative:
+Only for the contract step above, or for a security fix with no additive alternative. Builds that
+would break have to be below `MIN_CLIENT_VERSIONS` already (check 3 above); then:
 
 1. Explain in the PR description what breaks, which client versions are affected, and why
    they are no longer in use (or why breaking them is acceptable).
@@ -236,6 +242,24 @@ apps queue, and every client decodes those same files in its unit tests. The cas
 When a fixture diff shows a changed shape, treat it like any other contract change: additive only,
 and fix any client test it breaks before merging.
 
+## Writes of shipped builds
+
+The spec check sees shapes, not what a write does. An old build saves a form without the fields it
+does not know, and a server that replaces the row then wipes them: the apps send every supplement
+ingredient as a new food without nutrients, which used to drop the stored ones.
+`tests/fixtures/shipped/writes.json` records such writes, each taken from the app source of the
+release named in `client`, and `tests/integration-db/shipped-clients.test.ts` replays them through
+the real handlers: the write must be accepted and change nothing but its `changes`. `before` holds
+writes a current client made first, to store what the old build does not know.
+
+- Add a case when a synced entity gets a field or a list that shipped builds do not send back, and
+  when a bug report shows an old build losing data. Read the body off that release
+  (`git show v2.0.4:mobile/...`), not off the current app.
+- Never edit or remove a case while its build is served; CI fails on it. Zod refinements are not in
+  the spec, so these cases are also what notices a tightened one.
+- In a PATCH, a field that is absent stays as it is. A list that is replaced as a whole has to match
+  its items with the stored ones and keep what the request does not mention.
+
 ## Owner-approved semantic changes
 
 Changes of meaning the owner accepted instead of a new field, with what shipped clients see.
@@ -252,7 +276,7 @@ Changes of meaning the owner accepted instead of a new field, with what shipped 
 ## Pending contract steps
 
 Compatibility paths kept only for shipped builds. Remove each in a separate PR labelled
-`api-breaking-change` once `MIN_CLIENT_VERSIONS` (`src/lib/server/client-version.ts`) is raised
+`api-breaking-change` once `MIN_CLIENT_VERSIONS` (`src/lib/server/min-client-versions.ts`) is raised
 past the first build that no longer needs it, and after checking `bun run clients:versions`.
 
 - **Mobile login without PKCE.** `/api/auth/mobile/login` accepts an optional S256
