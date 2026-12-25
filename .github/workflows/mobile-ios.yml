@@ -234,7 +234,7 @@ jobs:
             ~/.gradle/wrapper
             ~/.gradle/build-cache
             ~/.konan
-          key: gradle-ios-${{ runner.os }}-${{ hashFiles('mobile/**/*.gradle*', 'mobile/**/gradle-wrapper.properties') }}
+          key: gradle-ios-${{ runner.os }}-${{ hashFiles('mobile/**/*.gradle*', 'mobile/gradle/libs.versions.toml', 'mobile/**/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-ios-${{ runner.os }}-
 
