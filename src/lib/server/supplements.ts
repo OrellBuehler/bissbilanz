@@ -14,6 +14,11 @@ import {
 	scheduleRuleFromLegacy,
 	type ScheduledSupplement
 } from '$lib/utils/supplement-schedule';
+import {
+	isSameIngredient,
+	statesNutrition,
+	supplementNutrients
+} from '$lib/utils/supplement-nutrients';
 import type { ScheduleType } from '$lib/supplement-units';
 import type { Result } from '$lib/server/types';
 import { ApiError, withValidation } from '$lib/server/errors';
@@ -114,34 +119,65 @@ type IngredientInput = {
 type TxOrDb =
 	Parameters<Parameters<ReturnType<typeof getDB>['transaction']>[0]>[0] | ReturnType<typeof getDB>;
 
+/**
+ * A backing food that says nothing about its contents gets the nutrient its name and dose spell
+ * out ("Magnesium", "400 mg"), so the nutrient insights count it, past days included.
+ */
+const fillDoseNutrients = async (tx: TxOrDb, food: FoodRow) => {
+	if (food.kind !== 'supplement' || statesNutrition(food)) return;
+	const nutrients = supplementNutrients(food.name, food.ingredientsText);
+	if (nutrients) await tx.update(foods).set(nutrients).where(eq(foods.id, food.id));
+};
+
 const resolveIngredientFoodId = async (
 	tx: TxOrDb,
 	userId: string,
-	ingredient: IngredientInput
+	ingredient: IngredientInput,
+	currentFoods: FoodRow[]
 ): Promise<string> => {
 	if (ingredient.foodId) {
 		// Verify the food exists and belongs to the user
 		const [existing] = await tx
-			.select({ id: foods.id })
+			.select()
 			.from(foods)
 			.where(and(eq(foods.id, ingredient.foodId), eq(foods.userId, userId)));
 		if (!existing) {
 			throw new ApiError(404, 'Food not found');
 		}
+		await fillDoseNutrients(tx, existing);
 		return ingredient.foodId;
 	}
 	if (!ingredient.food) {
 		throw new Error('Ingredient must provide foodId or food');
 	}
+	const inlineFood = ingredient.food;
+	const saysContents = statesNutrition(inlineFood);
+	// The apps send every ingredient as a new food on each save, without the nutrients the stored
+	// one may carry: an unchanged ingredient keeps its food.
+	const kept = saysContents
+		? undefined
+		: currentFoods.find((food) => isSameIngredient(food, inlineFood));
+	if (kept) {
+		await fillDoseNutrients(tx, kept);
+		return kept.id;
+	}
 	// Supplement backing foods never carry barcodes — they're internal rows keyed
 	// only by name + ingredientsText. Strip to avoid unique-barcode collisions
 	// that would otherwise surface as raw PG errors.
-	const { barcode: _b, ...foodInput } = ingredient.food as typeof ingredient.food & {
+	const { barcode: _b, ...foodInput } = inlineFood as typeof inlineFood & {
 		barcode?: unknown;
 	};
+	const doseNutrients = saysContents
+		? null
+		: supplementNutrients(inlineFood.name, inlineFood.ingredientsText);
 	const [created] = await tx
 		.insert(foods)
-		.values({ ...toFoodInsert(userId, foodInput), kind: 'supplement', barcode: null })
+		.values({
+			...toFoodInsert(userId, foodInput),
+			...doseNutrients,
+			kind: 'supplement',
+			barcode: null
+		})
 		.returning({ id: foods.id });
 	if (!created) throw new Error('Failed to create backing food');
 	return created.id;
@@ -151,13 +187,14 @@ const insertIngredients = async (
 	tx: TxOrDb,
 	userId: string,
 	supplementId: string,
-	ingredients: IngredientInput[]
+	ingredients: IngredientInput[],
+	currentFoods: FoodRow[] = []
 ) => {
 	if (ingredients.length === 0) return;
 	const rows = await Promise.all(
 		ingredients.map(async (ing, i) => ({
 			supplementId,
-			foodId: await resolveIngredientFoodId(tx, userId, ing),
+			foodId: await resolveIngredientFoodId(tx, userId, ing, currentFoods),
 			servings: ing.servings ?? 1,
 			sortOrder: ing.sortOrder ?? i
 		}))
@@ -375,14 +412,11 @@ export const updateSupplement = (
 			if (ingredientsData !== undefined) {
 				// Capture the backing foods referenced before the update so we can
 				// reap any that end up orphaned (no ingredient row, no food_entry).
-				const oldIngredients = await tx
-					.select({ foodId: supplementIngredients.foodId })
-					.from(supplementIngredients)
-					.where(eq(supplementIngredients.supplementId, id));
-				const oldFoodIds = oldIngredients.map((r) => r.foodId);
+				const oldFoods = (await loadIngredientsForSupplement(tx, id)).map((r) => r.food);
+				const oldFoodIds = oldFoods.map((food) => food.id);
 
 				await deleteIngredients(tx, id);
-				await insertIngredients(tx, userId, id, ingredientsData);
+				await insertIngredients(tx, userId, id, ingredientsData, oldFoods);
 
 				if (oldFoodIds.length > 0) {
 					await reapOrphanedBackingFoods(tx, userId, oldFoodIds);

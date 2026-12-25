@@ -3,6 +3,8 @@
 	"ledger_day_total_servings": "Portionen gesamt",
 	"ledger_day_add_ingredient": "Zutat hinzufügen",
 	"ledger_day_ingredient_n": "Zutat {n}",
+	"ledger_day_ingredient_counts_as": "Zählt als",
+	"ledger_day_ingredient_not_counted": "Zählt nicht in deinen Nährstoff-Insights. Gib stattdessen die Menge des Nährstoffs in mg, mcg oder g an.",
 	"ledger_day_ingredient_remove": "{name} entfernen",
 	"ledger_day_no_steps": "Noch keine Schritte",
 	"ledger_day_servings_count": "{count} Portionen",

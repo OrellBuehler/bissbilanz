@@ -46,6 +46,21 @@ const callArgs = (method: string) =>
 const insertedSupplement = () =>
 	callArgs('values').find((args) => args && !Array.isArray(args) && 'scheduleType' in args);
 
+const insertedFoods = () =>
+	callArgs('values').filter((args) => args && !Array.isArray(args) && 'servingSize' in args);
+
+const inlineFood = (name: string, ingredientsText: string) => ({
+	name,
+	servingSize: 1,
+	servingUnit: 'g',
+	calories: 0,
+	protein: 0,
+	carbs: 0,
+	fat: 0,
+	fiber: 0,
+	ingredientsText
+});
+
 const everyOtherWeekRow = {
 	...TEST_SUPPLEMENT,
 	scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH',
@@ -207,6 +222,27 @@ describe('supplements-db', () => {
 				reminderTimes: ['01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00']
 			});
 			expect(result.success).toBe(false);
+		});
+
+		test('stores the dose of an ingredient named after a nutrient as its amount', async () => {
+			setResult([TEST_SUPPLEMENT]);
+			await createSupplement(TEST_USER.id, VALID_MULTI_SUPPLEMENT_PAYLOAD);
+			expect(insertedFoods()).toMatchObject([
+				{ name: 'Vitamin A', kind: 'supplement', vitaminA: 800 },
+				{ name: 'Vitamin C', vitaminC: 80, vitaminA: null },
+				{ name: 'Zinc', zinc: 10 }
+			]);
+		});
+
+		test('leaves an ingredient that states its nutrients as sent', async () => {
+			setResult([TEST_SUPPLEMENT]);
+			await createSupplement(TEST_USER.id, {
+				...VALID_SUPPLEMENT_PAYLOAD,
+				ingredients: [
+					{ food: { ...inlineFood('Omega-3', '1000 mg'), omega3: 0.3, vitaminE: 2 }, servings: 1 }
+				]
+			});
+			expect(insertedFoods()).toMatchObject([{ omega3: 0.3, vitaminE: 2 }]);
 		});
 
 		test('returns validation error for missing name', async () => {
@@ -425,6 +461,74 @@ describe('supplements-db', () => {
 				ingredients: []
 			});
 			expect(result.success).toBe(false);
+		});
+
+		describe('ingredients', () => {
+			const stored = (food: Record<string, unknown>) => ({
+				id: 'ingredient',
+				supplementId: TEST_SUPPLEMENT.id,
+				foodId: food.id,
+				servings: 1,
+				sortOrder: 0,
+				food: { ...inlineFood('Magnesium', '450 mg'), kind: 'supplement', ...food }
+			});
+			const save = (current: unknown[], ingredients: unknown[], ...rest: unknown[]) => {
+				queueResults([[TEST_SUPPLEMENT], current, [], ...rest]);
+				return updateSupplement(TEST_USER.id, TEST_SUPPLEMENT.id, { ingredients });
+			};
+			const linkedFoodIds = () =>
+				callArgs('values')
+					.filter(Array.isArray)
+					.flat()
+					.map((row) => row.foodId);
+			const FOOD_ID = '10000000-0000-4000-8000-000000000071';
+
+			test('an app that resends an unchanged ingredient keeps its food and nutrients', async () => {
+				await save(
+					[stored({ id: FOOD_ID, magnesium: 450, zinc: 1 })],
+					[{ food: inlineFood('Magnesium', '450.0 mg'), servings: 1 }]
+				);
+				expect(linkedFoodIds()).toEqual([FOOD_ID]);
+				expect(insertedFoods()).toEqual([]);
+				expect(callArgs('set')).toHaveLength(1);
+			});
+
+			test('a changed dose gets a food of its own', async () => {
+				await save(
+					[stored({ id: FOOD_ID, magnesium: 450 })],
+					[{ food: inlineFood('Magnesium', '300 mg'), servings: 1 }],
+					[{ id: 'new-food' }]
+				);
+				expect(insertedFoods()).toMatchObject([{ name: 'Magnesium', magnesium: 300 }]);
+				expect(linkedFoodIds()).toEqual(['new-food']);
+			});
+
+			test('new nutrients for the same name and dose replace the food', async () => {
+				await save(
+					[stored({ id: FOOD_ID, name: 'Omega3', ingredientsText: '2 capsules' })],
+					[{ food: { ...inlineFood('Omega3', '2 capsules'), omega3: 0.6 }, servings: 1 }],
+					[{ id: 'new-food' }]
+				);
+				expect(insertedFoods()).toMatchObject([{ name: 'Omega3', omega3: 0.6 }]);
+			});
+
+			test('a kept food that says nothing yet gets the amount its dose spells out', async () => {
+				await save(
+					[stored({ id: FOOD_ID })],
+					[{ food: inlineFood('Magnesium', '450 mg'), servings: 1 }]
+				);
+				expect(callArgs('set').at(-1)).toEqual({ magnesium: 450 });
+				expect(linkedFoodIds()).toEqual([FOOD_ID]);
+			});
+
+			test('a food named by its id gets it too, unless it is a regular food', async () => {
+				const food = { ...inlineFood('Zinc', '10 mg'), id: FOOD_ID };
+				await save([], [{ foodId: FOOD_ID }], [{ ...food, kind: 'supplement' }]);
+				expect(callArgs('set').at(-1)).toEqual({ zinc: 10 });
+				reset();
+				await save([], [{ foodId: FOOD_ID }], [{ ...food, kind: 'food' }]);
+				expect(callArgs('set')).toHaveLength(1);
+			});
 		});
 
 		describe('schedule', () => {

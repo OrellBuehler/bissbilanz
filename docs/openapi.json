@@ -2904,7 +2904,7 @@
 			"get": {
 				"operationId": "getTopFoods",
 				"tags": ["Stats"],
-				"description": "Get most frequently logged foods, or with sort set to a macro, the foods contributing the most of it in total. Macros are per logged entry on average.",
+				"description": "Get most frequently logged foods (supplements left out), or with sort set to a macro, the foods and supplements contributing the most of it in total. Macros are per logged entry on average.",
 				"parameters": [
 					{
 						"in": "query",
@@ -4457,7 +4457,7 @@
 			"get": {
 				"operationId": "getFoodDiversity",
 				"tags": ["Analytics"],
-				"description": "Get food diversity data for a date range.",
+				"description": "Get food diversity data for a date range. Supplements are left out.",
 				"parameters": [
 					{
 						"in": "query",
@@ -4739,7 +4739,7 @@
 			"get": {
 				"operationId": "getNutrientGaps",
 				"tags": ["Analytics"],
-				"description": "Compare average intake against reference values for every nutrient that has one. Defaults to the last 30 days. Nutrients listed under `unmeasured` have no usable data and are not adequate.",
+				"description": "Compare average intake against reference values for every nutrient that has one. Defaults to the last 30 days. Supplements count: where one carried a nutrient but too little of the food did, the row is a `lowerBound`. Nutrients listed under `unmeasured` have no usable data and are not adequate.",
 				"parameters": [
 					{
 						"in": "query",
@@ -9861,7 +9861,8 @@
 						"minimum": -9007199254740991,
 						"maximum": 9007199254740991
 					}
-				}
+				},
+				"description": "An existing food (foodId) or a new one (food). Where a new one states no nutrients (every macro 0, no nutrient value) and is named after a nutrient, the dose in ingredientsText is stored as its amount: \"Magnesium\", \"400 mg\" is 400 mg of magnesium, \"Vitamin D3\", \"1000 IU\" is 25 µg. On an update, one with the name and dose of a current ingredient keeps that ingredient's food and its nutrients."
 			},
 			"SupplementCreate": {
 				"type": "object",
@@ -17125,6 +17126,10 @@
 					},
 					"foodName": {
 						"type": "string"
+					},
+					"supplement": {
+						"description": "Whether the entry logs a supplement rather than something eaten. Leave those out of meal times and eating windows.",
+						"type": "boolean"
 					}
 				},
 				"required": ["date", "mealType", "eatenAt", "foodId", "recipeId", "calories", "foodName"],
@@ -17479,8 +17484,13 @@
 						"x-extensible-enum": ["niacin_equivalents"],
 						"type": "string"
 					},
+					"lowerBound": {
+						"description": "True where a supplement carried the nutrient but too little of the logged food did: avgIntake (and assessedIntake) is then everything known over every logged day, so the real intake is at least that, pct is a minimum and deficitPerDay a maximum. The verdict is likely_adequate or above_limit when that minimum already reaches the target or limit, else no_conclusion. Absent otherwise.",
+						"type": "boolean"
+					},
 					"daysMeasured": {
-						"type": "number"
+						"type": "number",
+						"description": "The number of days the averages are over."
 					},
 					"coverageAvg": {
 						"type": "number"

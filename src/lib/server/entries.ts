@@ -7,6 +7,7 @@ import { DEFAULT_MEAL_TYPES } from '$lib/utils/meals';
 import { roundNutrition } from '$lib/utils/round-nutrition';
 import { lwwGuard, lwwStamp } from '$lib/server/sync/conflict';
 import { getUserTimeZone } from '$lib/server/preferences';
+import { isEatenEntry } from '$lib/server/eaten-entries';
 import { ApiError } from '$lib/server/errors';
 import { assertFoodOwned, assertRecipeOwned, type TxOrDb } from '$lib/server/ownership';
 import { buildRecipeMacrosCte, type RecipeMacrosCte } from '$lib/server/recipe-macros';
@@ -287,7 +288,8 @@ const dateRangeWhere = (userId: string, startDate: string, endDate: string) =>
 export const listEntriesByDateRange = async (
 	userId: string,
 	startDate: string,
-	endDate: string
+	endDate: string,
+	options?: { eatenOnly?: boolean }
 ) => {
 	const db = getDB();
 	const recipeMacrosCte = buildRecipeMacrosCte(db, userId);
@@ -307,7 +309,12 @@ export const listEntriesByDateRange = async (
 		.leftJoin(foods, and(eq(foodEntries.foodId, foods.id), eq(foods.userId, userId)))
 		.leftJoin(recipes, and(eq(foodEntries.recipeId, recipes.id), eq(recipes.userId, userId)))
 		.leftJoin(recipeMacrosCte, eq(recipeMacrosCte.recipeId, foodEntries.recipeId))
-		.where(dateRangeWhere(userId, startDate, endDate));
+		.where(
+			and(
+				dateRangeWhere(userId, startDate, endDate),
+				options?.eatenOnly ? isEatenEntry() : undefined
+			)
+		);
 	return roundNutrition(rows);
 };
 

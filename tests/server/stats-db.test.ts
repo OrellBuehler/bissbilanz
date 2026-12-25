@@ -30,9 +30,17 @@ const resetMockEntries = () => {
 	mockEntriesResult = [];
 };
 
+let lastListOptions: { eatenOnly?: boolean } | undefined;
+
 // Mock the entries module
 vi.mock('$lib/server/entries', () => ({
-	listEntriesByDateRange: async (userId: string, startDate: string, endDate: string) => {
+	listEntriesByDateRange: async (
+		_userId: string,
+		_startDate: string,
+		_endDate: string,
+		options?: { eatenOnly?: boolean }
+	) => {
+		lastListOptions = options;
 		return mockEntriesResult;
 	},
 	listEntriesByDate: async () => ({ items: [], total: 0 }),
@@ -597,6 +605,13 @@ describe('stats-db', () => {
 			const result = await getTopFoods(TEST_USER.id, 7, 10, 'fat');
 			expect(result.map((f) => f.foodName)).toEqual(['Butter', 'Cheese']);
 			expect(result[1]).toMatchObject({ count: 2, fat: 10 });
+		});
+
+		test('leaves supplements out of the most logged foods, not out of the macro sources', async () => {
+			await getTopFoods(TEST_USER.id, 7, 10);
+			expect(lastListOptions).toEqual({ eatenOnly: true });
+			await getTopFoods(TEST_USER.id, 7, 10, 'protein');
+			expect(lastListOptions).toEqual({ eatenOnly: false });
 		});
 	});
 });

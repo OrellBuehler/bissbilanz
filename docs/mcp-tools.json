@@ -623,7 +623,7 @@
 															"description": "Ingredient name (e.g. \"Vitamin D3\")"
 														},
 														"ingredientsText": {
-															"description": "Human-readable dosage label, e.g. \"5000 IU\" or \"200 mg\"",
+															"description": "Human-readable dosage label, e.g. \"5000 IU\" or \"200 mg\". Also set the nutrient amounts it brings: a label like \"2 capsules\" counts for nothing in the nutrient insights",
 															"type": "string"
 														},
 														"saturatedFat": {
@@ -1809,7 +1809,7 @@
 		"/tools/get_food_diversity": {
 			"post": {
 				"operationId": "get_food_diversity",
-				"description": "Analyze dietary variety over a date range. Shows unique foods consumed, diversity score, and most/least eaten foods.",
+				"description": "Analyze dietary variety over a date range. Shows unique foods consumed (no supplements), diversity score, and most/least eaten foods.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -2230,7 +2230,7 @@
 		"/tools/get_meal_timing": {
 			"post": {
 				"operationId": "get_meal_timing",
-				"description": "Analyze meal timing patterns over a date range. Shows when meals are typically eaten and calorie distribution by time of day.",
+				"description": "Analyze meal timing patterns over a date range. Shows when meals are typically eaten and calorie distribution by time of day. Rows marked supplement are no meals.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -2309,7 +2309,7 @@
 		"/tools/get_nutrient_gaps": {
 			"post": {
 				"operationId": "get_nutrient_gaps",
-				"description": "Compare average intake against reference values for all 31 nutrients that have one, worst first. Verdicts follow the EAR cut-point method, so there is no traffic light at the RDA for an individual: \"likely_adequate\" at or above the RDA, \"uncertain\" between EAR and RDA, \"likely_inadequate\" below the EAR, \"no_conclusion\" below an Adequate Intake, \"above_limit\" over the sodium ceiling, and \"depends_on_sex\" when the male and female references disagree and the user has not set one. `referenceSet` is the user’s reference values (\"us\", \"ch\" Swiss FSVO, \"custom\" their own); a row’s `referenceSet` is its source (US where the set has none, null for a goal). Swiss EARs are EFSA ARs (none for vitamin D, iodine, thiamin, niacin: \"uncertain\" below them); custom values read as an AI (sodium: a ceiling). Niacin (vitaminB3) is assessed as estimated niacin equivalents (niacin + protein in g / 6), because every reference set is in niacin equivalents, custom values included: its row keeps `avgIntake` as the logged niacin and adds `assessedIntake` and `intakeBasis: \"niacin_equivalents\"`, and `pct`, `verdict` and `deficitPerDay` come from `assessedIntake`. A day with no niacin data stays unmeasured, whatever its protein. IMPORTANT: nutrients in `unmeasured` are NOT adequate — nothing the user logged carried a value for them (\"no_data\") or too little of the day did (\"low_coverage\"). Never report those as fine. A day whose coverage falls below the threshold is dropped rather than counted as a zero. `fiberGoal` and `sodiumGoal` from the user’s goals override the reference where set.",
+				"description": "Compare average intake against reference values for all 31 nutrients that have one, worst first. Verdicts follow the EAR cut-point method, so there is no traffic light at the RDA for an individual: \"likely_adequate\" at or above the RDA, \"uncertain\" between EAR and RDA, \"likely_inadequate\" below the EAR, \"no_conclusion\" below an Adequate Intake, \"above_limit\" over the sodium ceiling, and \"depends_on_sex\" when the male and female references disagree and the user has not set one. `referenceSet` is the user’s reference values (\"us\", \"ch\" Swiss FSVO, \"custom\" their own); a row’s `referenceSet` is its source (US where the set has none, null for a goal). Swiss EARs are EFSA ARs (none for vitamin D, iodine, thiamin, niacin: \"uncertain\" below them); custom values read as an AI (sodium: a ceiling). Niacin (vitaminB3) is assessed as estimated niacin equivalents (niacin + protein in g / 6), because every reference set is in niacin equivalents, custom values included: its row keeps `avgIntake` as the logged niacin and adds `assessedIntake` and `intakeBasis: \"niacin_equivalents\"`, and `pct`, `verdict` and `deficitPerDay` come from `assessedIntake`. A day with no niacin data stays unmeasured, whatever its protein. `lowerBound`: supplements brought it but most food carried no value, so the real intake is at least that. IMPORTANT: nutrients in `unmeasured` are NOT adequate — nothing the user logged carried a value for them (\"no_data\") or too little of the day did (\"low_coverage\"). Never report those as fine. A day whose coverage falls below the threshold is dropped rather than counted as a zero. `fiberGoal` and `sodiumGoal` from the user’s goals override the reference where set.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -2682,7 +2682,7 @@
 		"/tools/get_top_foods": {
 			"post": {
 				"operationId": "get_top_foods",
-				"description": "Get the most frequently logged foods over a period, or with sort set to a macro, the foods that contributed the most of it in total (e.g. what drives fat intake). Macros are per logged entry on average; multiply by count for the total.",
+				"description": "Get the most frequently logged foods over a period (supplements left out), or with sort set to a macro, the foods that contributed the most of it in total (e.g. what drives fat intake). Macros are per logged entry on average; multiply by count for the total.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -5052,7 +5052,7 @@
 															"description": "Ingredient name (e.g. \"Vitamin D3\")"
 														},
 														"ingredientsText": {
-															"description": "Human-readable dosage label, e.g. \"5000 IU\" or \"200 mg\"",
+															"description": "Human-readable dosage label, e.g. \"5000 IU\" or \"200 mg\". Also set the nutrient amounts it brings: a label like \"2 capsules\" counts for nothing in the nutrient insights",
 															"type": "string"
 														},
 														"saturatedFat": {

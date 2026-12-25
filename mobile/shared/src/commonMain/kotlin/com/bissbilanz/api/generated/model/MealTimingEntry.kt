@@ -29,6 +29,7 @@ import kotlinx.serialization.encoding.*
  * @param recipeId
  * @param calories
  * @param foodName
+ * @param supplement Whether the entry logs a supplement rather than something eaten. Leave those out of meal times and eating windows.
  */
 @Serializable
 data class MealTimingEntry(
@@ -39,4 +40,6 @@ data class MealTimingEntry(
     @SerialName(value = "recipeId") @Required val recipeId: kotlin.String?,
     @SerialName(value = "calories") @Required val calories: kotlin.Double,
     @SerialName(value = "foodName") @Required val foodName: kotlin.String,
+    // Whether the entry logs a supplement rather than something eaten. Leave those out of meal times and eating windows.
+    @SerialName(value = "supplement") val supplement: kotlin.Boolean? = null,
 )
