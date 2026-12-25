@@ -58,6 +58,7 @@ struct InsightEvidenceTests {
         ]
         if let bedtime { night["bedtime"] = bedtime }
         try harness.context.insert(LocalSleepEntry(entry: JSONPatch.decode(Bissbilanz.SleepEntry.self, from: night)))
+        try harness.context.insert(LocalEntry(entry: harness.entry(id: "e1", date: "2026-06-01"), date: "2026-06-01"))
         try harness.context.save()
         let bundle = try #require(LocalInsights.compute(
             context: harness.context,
