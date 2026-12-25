@@ -16,7 +16,6 @@ on:
       - 'analytics-parity/**'
       - '.github/workflows/mobile-ios.yml'
       - '.github/actions/ios-setup/**'
-      - '.github/actions/macos-jdk/**'
       - 'scripts/ios/snapshot-tests.sh'
 
 concurrency:
@@ -56,20 +55,17 @@ jobs:
               - 'analytics-parity/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
-              - '.github/actions/macos-jdk/**'
               - 'scripts/ios/snapshot-tests.sh'
             snapshots:
               - 'mobile/iosApp/**'
               - 'mobile/shared/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
-              - '.github/actions/macos-jdk/**'
               - 'scripts/ios/snapshot-tests.sh'
             ios:
               - 'mobile/iosApp/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
-              - '.github/actions/macos-jdk/**'
               - 'scripts/ios/snapshot-tests.sh'
 
   # Framework and simulator app build first; on a PR the Kotlin/Native tests, the
@@ -222,7 +218,11 @@ jobs:
           xcode-version: '26.6'
 
       - name: Set up JDK 17
-        uses: ./.github/actions/macos-jdk
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: corretto
+          java-version: 17
+          cache-jdk: true
 
       - name: Cache Gradle and Kotlin/Native dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
