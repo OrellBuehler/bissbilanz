@@ -322,6 +322,8 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
             computeNutrientOutcomeCorrelations(
                 daily(InsightKind.NUTRIENT_SLEEP).map { Pair(it.date, macroMapOf(it.protein, it.carbs, it.fat, it.fiber)) },
                 sleepFood(InsightKind.NUTRIENT_SLEEP).map { Pair(it.date, it.sleepQuality.toDouble()) },
+                // A night carries the date of the morning it ends: day D pairs with D + 1.
+                lagDays = 1,
             ),
         preSleepTiming = mealTiming,
         // Sleep runs one night past the range on purpose (see LocalAnalytics.insights):
