@@ -849,8 +849,8 @@ export function createChatService() {
 	}
 
 	async function addPhotos(files: File[]): Promise<{ skipped: number }> {
-		const capacity = photoRoom();
-		const { accepted, skipped } = acceptPhotoFiles(files, capacity);
+		const conversationId = currentId;
+		const { accepted, skipped } = acceptPhotoFiles(files, photoRoom());
 		const added = await Promise.all(
 			accepted.map(async (file) => ({
 				id: crypto.randomUUID(),
@@ -858,8 +858,10 @@ export function createChatService() {
 				preview: await readPreview(file)
 			}))
 		);
-		draft.photos = [...draft.photos, ...added];
-		return { skipped };
+		if (currentId !== conversationId) return { skipped: 0 };
+		const fitting = added.slice(0, photoRoom());
+		draft.photos = [...draft.photos, ...fitting];
+		return { skipped: skipped + added.length - fitting.length };
 	}
 
 	function removePhoto(id: string) {

@@ -32,6 +32,14 @@ export function acceptPhotoFiles(
 	return { accepted, skipped: files.length - accepted.length };
 }
 
+export function pastedImages(data: DataTransfer | null): File[] {
+	const images = Array.from(data?.files ?? []).filter((file) => file.type.startsWith('image/'));
+	const html = data?.getData('text/html');
+	if (images.length === 0 || !html) return images;
+	const copiedText = new DOMParser().parseFromString(html, 'text/html').body.textContent.trim();
+	return copiedText === '' ? images : [];
+}
+
 /** A data URL for a thumbnail: the page's CSP has no blob: for images. */
 export async function readPreview(file: File): Promise<string> {
 	const bytes = new Uint8Array(await file.arrayBuffer());

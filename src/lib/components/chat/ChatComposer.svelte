@@ -11,6 +11,7 @@
 	import ChatNoticeLine from './ChatNoticeLine.svelte';
 	import { chatService } from '$lib/services/chat-service.svelte';
 	import { chatContext } from '$lib/chat/context';
+	import { pastedImages } from '$lib/chat/photos';
 	import { ChatLimits } from '$lib/chat/types';
 	import { cn } from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
@@ -60,10 +61,7 @@
 		void send();
 	};
 
-	const pickPhotos = async (event: Event) => {
-		const input = event.currentTarget as HTMLInputElement;
-		const files = Array.from(input.files ?? []);
-		input.value = '';
+	const addPhotos = async (files: File[]) => {
 		if (files.length === 0) return;
 		try {
 			const { skipped } = await chatService.addPhotos(files);
@@ -72,6 +70,20 @@
 			Sentry.captureException(error, { extra: { context: 'chat-composer.photos' } });
 			toast.error(m.chat_web_photo_unreadable());
 		}
+	};
+
+	const pickPhotos = (event: Event) => {
+		const input = event.currentTarget as HTMLInputElement;
+		const files = Array.from(input.files ?? []);
+		input.value = '';
+		void addPhotos(files);
+	};
+
+	const onpaste = (event: ClipboardEvent) => {
+		const images = pastedImages(event.clipboardData);
+		if (images.length === 0) return;
+		event.preventDefault();
+		void addPhotos(images);
 	};
 </script>
 
@@ -159,7 +171,8 @@
 						disabled={!ready}
 						value={draft.text}
 						oninput={(event) => chatService.setDraftText(event.currentTarget.value)}
-						{onkeydown}></textarea>
+						{onkeydown}
+						{onpaste}></textarea>
 					{#if length >= COUNTER_FROM}
 						<p
 							class={cn(
