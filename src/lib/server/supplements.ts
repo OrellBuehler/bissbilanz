@@ -129,12 +129,13 @@ const fillDoseNutrients = async (tx: TxOrDb, food: FoodRow) => {
 	if (nutrients) await tx.update(foods).set(nutrients).where(eq(foods.id, food.id));
 };
 
-const resolveIngredientFoodId = async (
+const resolveIngredient = async (
 	tx: TxOrDb,
 	userId: string,
 	ingredient: IngredientInput,
-	currentFoods: FoodRow[]
-): Promise<string> => {
+	current: IngredientWithFood[]
+): Promise<{ foodId: string; servings: number }> => {
+	const servings = ingredient.servings ?? 1;
 	if (ingredient.foodId) {
 		// Verify the food exists and belongs to the user
 		const [existing] = await tx
@@ -145,7 +146,7 @@ const resolveIngredientFoodId = async (
 			throw new ApiError(404, 'Food not found');
 		}
 		await fillDoseNutrients(tx, existing);
-		return ingredient.foodId;
+		return { foodId: ingredient.foodId, servings };
 	}
 	if (!ingredient.food) {
 		throw new Error('Ingredient must provide foodId or food');
@@ -153,13 +154,13 @@ const resolveIngredientFoodId = async (
 	const inlineFood = ingredient.food;
 	const saysContents = statesNutrition(inlineFood);
 	// The apps send every ingredient as a new food on each save, without the nutrients the stored
-	// one may carry: an unchanged ingredient keeps its food.
+	// one may carry and always with one serving: an unchanged ingredient keeps its food and servings.
 	const kept = saysContents
 		? undefined
-		: currentFoods.find((food) => isSameIngredient(food, inlineFood));
+		: current.find(({ food }) => isSameIngredient(food, inlineFood));
 	if (kept) {
-		await fillDoseNutrients(tx, kept);
-		return kept.id;
+		await fillDoseNutrients(tx, kept.food);
+		return { foodId: kept.foodId, servings: servings === 1 ? kept.servings : servings };
 	}
 	// Supplement backing foods never carry barcodes — they're internal rows keyed
 	// only by name + ingredientsText. Strip to avoid unique-barcode collisions
@@ -180,7 +181,7 @@ const resolveIngredientFoodId = async (
 		})
 		.returning({ id: foods.id });
 	if (!created) throw new Error('Failed to create backing food');
-	return created.id;
+	return { foodId: created.id, servings };
 };
 
 const insertIngredients = async (
@@ -188,14 +189,13 @@ const insertIngredients = async (
 	userId: string,
 	supplementId: string,
 	ingredients: IngredientInput[],
-	currentFoods: FoodRow[] = []
+	current: IngredientWithFood[] = []
 ) => {
 	if (ingredients.length === 0) return;
 	const rows = await Promise.all(
 		ingredients.map(async (ing, i) => ({
 			supplementId,
-			foodId: await resolveIngredientFoodId(tx, userId, ing, currentFoods),
-			servings: ing.servings ?? 1,
+			...(await resolveIngredient(tx, userId, ing, current)),
 			sortOrder: ing.sortOrder ?? i
 		}))
 	);
@@ -412,11 +412,11 @@ export const updateSupplement = (
 			if (ingredientsData !== undefined) {
 				// Capture the backing foods referenced before the update so we can
 				// reap any that end up orphaned (no ingredient row, no food_entry).
-				const oldFoods = (await loadIngredientsForSupplement(tx, id)).map((r) => r.food);
-				const oldFoodIds = oldFoods.map((food) => food.id);
+				const current = await loadIngredientsForSupplement(tx, id);
+				const oldFoodIds = current.map((row) => row.foodId);
 
 				await deleteIngredients(tx, id);
-				await insertIngredients(tx, userId, id, ingredientsData, oldFoods);
+				await insertIngredients(tx, userId, id, ingredientsData, current);
 
 				if (oldFoodIds.length > 0) {
 					await reapOrphanedBackingFoods(tx, userId, oldFoodIds);
