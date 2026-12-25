@@ -106,6 +106,18 @@ class BissbilanzApiTokenRefreshTest {
         }
 
     @Test
+    fun everyRequestIsSentTheTokenStoredAtThatMoment() =
+        runBlocking {
+            val api = api { HttpStatusCode.OK }
+
+            api.downloadFile("/api/account")
+            token = "next"
+            api.downloadFile("/api/account")
+
+            assertEquals(listOf<String?>("Bearer old", "Bearer next"), sentTokens)
+        }
+
+    @Test
     fun nothingIsSentWithoutAStoredSignIn() =
         runBlocking<Unit> {
             every { authManager.hasStoredTokens() } returns false
