@@ -101,15 +101,21 @@ struct TrainingFlow: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         let rows = rows(subviews, width: width)
-        let heights = rows.map { row in row.map(\.size.height).max() ?? 0 }
-        let widest = rows.map { row in
-            row.map(\.size.width).reduce(0, +) + spacing * CGFloat(max(row.count - 1, 0))
+        var widest: CGFloat = 0
+        var height: CGFloat = 0
+        for row in rows {
+            var rowWidth: CGFloat = 0
+            var rowHeight: CGFloat = 0
+            for item in row {
+                rowWidth += item.size.width
+                rowHeight = max(rowHeight, item.size.height)
+            }
+            rowWidth += spacing * CGFloat(max(row.count - 1, 0))
+            widest = max(widest, rowWidth)
+            height += rowHeight
         }
-        .max() ?? 0
-        return CGSize(
-            width: width.isFinite ? width : widest,
-            height: heights.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
-        )
+        height += spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: width.isFinite ? width : widest, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
