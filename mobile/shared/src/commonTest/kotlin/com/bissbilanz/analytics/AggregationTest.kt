@@ -93,6 +93,43 @@ class AggregationTest {
     }
 
     @Test
+    fun aSupplementCountsForItsNutrientsButIsNeitherAMealNorAFood() {
+        val capsule =
+            AggFood(
+                id = "capsule",
+                servingSize = 1.0,
+                calories = 0.0,
+                protein = 0.0,
+                carbs = 0.0,
+                fat = 0.0,
+                fiber = 0.0,
+                omega3 = 0.6,
+                sodium = 0.0,
+            )
+        val entries =
+            listOf(
+                AggEntry(date = "2025-03-01", mealType = "dinner", servings = 1.0, foodId = "salmon", eatenAt = "2025-03-01T20:00:00Z"),
+                AggEntry(
+                    date = "2025-03-01",
+                    mealType = "breakfast",
+                    servings = 2.0,
+                    foodId = "capsule",
+                    eatenAt = "2025-03-01T06:00:00Z",
+                    supplement = true,
+                ),
+            )
+        val foods = listOf(salmon, capsule)
+        val withoutCapsule = aggregateDailyNutrientTotals(entries.take(1), foods, emptyList()).single()
+        val totals = aggregateDailyNutrientTotals(entries, foods, emptyList()).single()
+
+        assertEquals(1.2, totals.omega3!! - withoutCapsule.omega3!!, 1e-9)
+        assertEquals(setOf("omega3"), totals.supplementNutrients)
+        assertEquals(emptySet(), withoutCapsule.supplementNutrients)
+        assertEquals(listOf("2025-03-01T20:00:00Z"), mealTimingRows(entries, foods, emptyList()).map { it.eatenAt })
+        assertEquals(listOf("salmon"), foodDiversityRows(entries, foods).map { it.foodId })
+    }
+
+    @Test
     fun foodNameFallsBackToQuickNameThenUnknown() {
         val entries =
             listOf(

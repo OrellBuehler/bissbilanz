@@ -10,6 +10,7 @@ import com.bissbilanz.analytics.SodiumCorrelation
 import com.bissbilanz.analytics.SodiumWeightResult
 import com.bissbilanz.analytics.assessAdequacy
 import com.bissbilanz.analytics.computeOmegaRatio
+import com.bissbilanz.analytics.lowerBoundVerdict
 import com.bissbilanz.analytics.nutrientReferenceTable
 import com.bissbilanz.analytics.sodiumCeilingMg
 import com.bissbilanz.android.ui.components.insights.NutrientAdequacyCard
@@ -49,12 +50,16 @@ class ReferenceSetInsightCardsTest {
         sex: String? = null,
         custom: Map<String, Double>? = null,
         days: Map<String, Int> = emptyMap(),
+        lowerBounds: Set<String> = emptySet(),
     ) = nutrientReferenceTable(set, custom)
         .filter { it.nutrientKey in intakes }
         .map {
             val intake = intakes.getValue(it.nutrientKey)
-            val assessment = assessAdequacy(it, intake, sex)
-            NutrientAdequacyItem(it, assessment.pct / 100.0, days[it.nutrientKey] ?: 10, intake, assessment)
+            val lowerBound = it.nutrientKey in lowerBounds
+            val assessment =
+                assessAdequacy(it, intake, sex)
+                    .let { full -> if (lowerBound) full.copy(verdict = lowerBoundVerdict(full.verdict, full.type)) else full }
+            NutrientAdequacyItem(it, assessment.pct / 100.0, days[it.nutrientKey] ?: 10, intake, assessment, lowerBound)
         }
 
     private fun showAdequacy(
@@ -63,9 +68,10 @@ class ReferenceSetInsightCardsTest {
         sex: String? = null,
         custom: Map<String, Double>? = null,
         days: Map<String, Int> = emptyMap(),
+        lowerBounds: Set<String> = emptySet(),
     ) {
         composeTestRule.setContent {
-            BissbilanzTheme { NutrientAdequacyCard(adequacy(set, intakes, sex, custom, days), 10, set, sex) }
+            BissbilanzTheme { NutrientAdequacyCard(adequacy(set, intakes, sex, custom, days, lowerBounds), 10, set, sex) }
         }
     }
 
@@ -157,6 +163,23 @@ class ReferenceSetInsightCardsTest {
                 substring = true,
             ).assertExists()
         composeTestRule.onNodeWithText("Set your biological sex", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun theAdequacyCardShowsWhatOnlySupplementsBroughtAsALowerBound() {
+        showAdequacy(
+            "custom",
+            mapOf("vitaminC" to 50.0, "vitaminD" to 20.0, "omega3" to 0.7),
+            custom = mapOf("vitaminC" to 200.0),
+            lowerBounds = setOf("vitaminC", "vitaminD", "omega3"),
+        )
+
+        caption("Rest unknown · at least 50 mg · 10 d").assertExists()
+        caption("≥ 25%").assertExists()
+        caption("Likely adequate · US value · at least 20 µg · 10 d").assertExists()
+        caption("Rest unknown · US value · at least 0.7 g · 10 d").assertExists()
+        caption("≥ 44%").assertExists()
+        composeTestRule.onNodeWithText("Your real intake is at least this much.", substring = true).assertExists()
     }
 
     @Test

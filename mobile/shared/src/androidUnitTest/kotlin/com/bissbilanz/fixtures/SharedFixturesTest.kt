@@ -8,6 +8,7 @@ import com.bissbilanz.analytics.BudgetMacros
 import com.bissbilanz.analytics.BudgetPoolItem
 import com.bissbilanz.analytics.GoalMacro
 import com.bissbilanz.analytics.GoalRule
+import com.bissbilanz.analytics.IntakeDay
 import com.bissbilanz.analytics.TodayHeroCaption
 import com.bissbilanz.analytics.adjustCalorieGoalForActivity
 import com.bissbilanz.analytics.adjustGoalsForActivity
@@ -15,6 +16,8 @@ import com.bissbilanz.analytics.assessAdequacy
 import com.bissbilanz.analytics.budgetCandidates
 import com.bissbilanz.analytics.classifyGoalOutcome
 import com.bissbilanz.analytics.customReferencesPayload
+import com.bissbilanz.analytics.intakeEstimate
+import com.bissbilanz.analytics.lowerBoundVerdict
 import com.bissbilanz.analytics.nutrientReferenceSet
 import com.bissbilanz.analytics.nutrientReferenceTable
 import com.bissbilanz.analytics.referenceValues
@@ -54,6 +57,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -70,7 +74,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 
 /**
- * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions,today-hero,nutrient-references,supplement-schedule,recap-dates,server-url}.json and the
+ * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions,today-hero,nutrient-references,supplement-schedule,supplement-intake,recap-dates,server-url}.json and the
  * generated-*.json grids (scripts/shared-fixtures) against the shared Kotlin
  * implementation. The web and iOS suites assert the same files.
  */
@@ -95,6 +99,9 @@ class SharedFixturesTest {
 
     @Test
     fun supplementScheduleFixture() = runFixture("supplement-schedule.json", ::runSupplementSchedule)
+
+    @Test
+    fun supplementIntakeFixture() = runFixture("supplement-intake.json", ::runSupplementIntake)
 
     @Test
     fun recapDatesFixture() = runFixture("recap-dates.json", ::runRecapDates)
@@ -232,6 +239,30 @@ class SharedFixturesTest {
                 val custom = (i["custom"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.double }
                 JsonPrimitive(sodiumCeilingMg(i.stringOrNull("set"), custom))
             }
+
+            else -> error("no Kotlin harness for fn ${case.fn}")
+        }
+    }
+
+    private fun runSupplementIntake(case: FixtureCase): JsonElement {
+        val i = case.input
+        return when (case.fn) {
+            "intakeEstimate" -> {
+                val days =
+                    i.getValue("days").jsonArray.map { it.jsonObject }.map { day ->
+                        IntakeDay(day.doubleOrNull("value"), day.getValue("measured").jsonPrimitive.boolean)
+                    }
+                intakeEstimate(days, i.getValue("supplemented").jsonPrimitive.boolean)
+                    ?.let { estimate ->
+                        buildJsonObject {
+                            put("avg", estimate.avg)
+                            put("days", estimate.days)
+                            put("lowerBound", estimate.lowerBound)
+                        }
+                    } ?: JsonNull
+            }
+
+            "lowerBoundVerdict" -> JsonPrimitive(lowerBoundVerdict(i.string("verdict"), i.string("type")))
 
             else -> error("no Kotlin harness for fn ${case.fn}")
         }

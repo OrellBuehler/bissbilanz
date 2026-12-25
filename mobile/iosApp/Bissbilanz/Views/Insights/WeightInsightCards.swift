@@ -420,7 +420,8 @@ struct NutrientAdequacyCard: View {
 /// How many measured nutrients are likely adequate as the figure, then each
 /// with its share of the reference as a bar, the verdict, the average intake
 /// and the days it was measured on; nutrients nothing measured are listed
-/// apart, since unknown is not adequate.
+/// apart, since unknown is not adequate. A lower bound, which supplements
+/// brought while most food carried no value, reads "≥" and "at least".
 private struct NutrientAdequacyBody: View {
     let items: [NutrientAdequacyItem]
     let references: NutrientReferenceBasis
@@ -453,6 +454,9 @@ private struct NutrientAdequacyBody: View {
                 .padding(.top, 4)
             }
             InsightFootnote(text: NutrientAdequacyText.basis(set: references.set, sex: biologicalSex))
+            if measured.contains(where: \.lowerBound) {
+                InsightFootnote(text: L10n.ledgerInsightsAdequacyLowerBoundNote)
+            }
             if biologicalSex == nil {
                 InsightFootnote(text: L10n.insightsAdequacySetSex)
             }
@@ -474,13 +478,15 @@ private struct NutrientAdequacyRow: View {
             type: assessment.type,
             source: NutrientReferenceSet(stored: item.rda.source),
             set: set,
-            limit: NutrientAdequacyText.limit(target: assessment.target, unit: item.rda.unit)
+            limit: NutrientAdequacyText.limit(target: assessment.target, unit: item.rda.unit),
+            lowerBound: item.lowerBound
         )
         return NutrientAdequacyText.caption(
             label: label,
             avgIntake: item.avgIntake,
             unit: item.rda.unit,
-            days: Int(item.coveredDays)
+            days: Int(item.coveredDays),
+            lowerBound: item.lowerBound
         )
     }
 
@@ -499,7 +505,8 @@ private struct NutrientAdequacyRow: View {
             value: NutrientAdequacyText.percent(
                 pct: assessment.pct,
                 low: assessment.pctLow,
-                high: assessment.pctHigh
+                high: assessment.pctHigh,
+                lowerBound: item.lowerBound
             ),
             progress: min(max(assessment.pct, 0), 100) / 100,
             tint: assessment.verdict == "no_conclusion" ? Ledger.tertiary : Ledger.ink,
