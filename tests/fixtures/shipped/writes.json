@@ -311,7 +311,10 @@
 				"proteinGoal": 140,
 				"carbGoal": 230,
 				"fatGoal": 70,
-				"fiberGoal": 30
+				"fiberGoal": 30,
+				"sodiumGoal": 2300,
+				"targetWeightKg": 68.5,
+				"targetDate": "2026-09-01"
 			},
 			"changes": {
 				"calorieGoal": 1900
