@@ -21,7 +21,8 @@ import kotlin.math.roundToInt
 /**
  * Nutrient adequacy, judged as on the web: how many nutrients are likely adequate as the figure,
  * then each measured nutrient with its share of the reference as a bar, the verdict, the average
- * intake and the days it was measured on; nutrients nothing measured are listed apart.
+ * intake and the days it was measured on; nutrients nothing measured are listed apart. A lower
+ * bound, which supplements brought while most food carried no value, reads "≥" and "at least".
  */
 @Composable
 fun NutrientAdequacyCard(
@@ -74,6 +75,10 @@ fun NutrientAdequacyCard(
                 sex,
             ),
         )
+        if (measured.any { it.lowerBound }) {
+            InsightGap(8.dp)
+            InsightNote(stringResource(R.string.insights_adequacy_lower_bound_note))
+        }
         if (biologicalSex == null) {
             InsightGap(8.dp)
             InsightNote(stringResource(R.string.insights_adequacy_set_sex))
@@ -90,16 +95,17 @@ private fun AdequacyRow(
 ) {
     val assessment = item.assessment
     val pct =
-        if (assessment.pctLow.roundToInt() != assessment.pctHigh.roundToInt()) {
-            "${assessment.pctLow.roundToInt()}–${assessment.pctHigh.roundToInt()}%"
-        } else {
-            "${assessment.pct.roundToInt()}%"
+        when {
+            item.lowerBound -> "≥ ${assessment.pctLow.roundToInt()}%"
+            assessment.pctLow.roundToInt() != assessment.pctHigh.roundToInt() ->
+                "${assessment.pctLow.roundToInt()}–${assessment.pctHigh.roundToInt()}%"
+            else -> "${assessment.pct.roundToInt()}%"
         }
-    val unit = item.rda.unit
+    val intake = "${formatLocalizedNumber(item.avgIntake, 1)} ${item.rda.unit}"
     val caption =
         listOf(
             adequacyLabel(item, referenceSet),
-            "${formatLocalizedNumber(item.avgIntake, 1)} $unit",
+            if (item.lowerBound) stringResource(R.string.insights_adequacy_at_least, intake) else intake,
             stringResource(R.string.insights_adequacy_days, item.coveredDays),
         ).joinToString(" · ")
     InsightBarRow(
@@ -121,9 +127,10 @@ private fun adequacyLabel(
 ): String {
     val assessment = item.assessment
     val source = item.rda.source
+    val open = item.lowerBound && assessment.verdict == "no_conclusion"
     val custom =
         when {
-            source != "custom" -> null
+            source != "custom" || open -> null
             assessment.verdict == "likely_adequate" ->
                 if (assessment.type == "cdrr") R.string.insights_adequacy_within_custom else R.string.insights_adequacy_meets_custom
             assessment.verdict == "no_conclusion" -> R.string.insights_adequacy_below_custom
@@ -134,6 +141,7 @@ private fun adequacyLabel(
     val label =
         when (assessment.verdict) {
             "likely_adequate" -> stringResource(R.string.insights_adequacy_likely_adequate)
+            "no_conclusion" if open -> stringResource(R.string.insights_adequacy_lower_bound)
             "uncertain" ->
                 stringResource(
                     if (source == "ch" && assessment.type == "rda") {

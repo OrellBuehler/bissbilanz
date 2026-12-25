@@ -1061,7 +1061,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Get most frequently logged foods, or with sort set to a macro, the foods contributing the most of it in total. Macros are per logged entry on average. */
+		/** @description Get most frequently logged foods (supplements left out), or with sort set to a macro, the foods and supplements contributing the most of it in total. Macros are per logged entry on average. */
 		get: operations['getTopFoods'];
 		put?: never;
 		post?: never;
@@ -1532,7 +1532,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Get food diversity data for a date range. */
+		/** @description Get food diversity data for a date range. Supplements are left out. */
 		get: operations['getFoodDiversity'];
 		put?: never;
 		post?: never;
@@ -1634,7 +1634,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Compare average intake against reference values for every nutrient that has one. Defaults to the last 30 days. Nutrients listed under `unmeasured` have no usable data and are not adequate. */
+		/** @description Compare average intake against reference values for every nutrient that has one. Defaults to the last 30 days. Supplements count: where one carried a nutrient but too little of the food did, the row is a `lowerBound`. Nutrients listed under `unmeasured` have no usable data and are not adequate. */
 		get: operations['getNutrientGaps'];
 		put?: never;
 		post?: never;
@@ -2489,6 +2489,7 @@ export interface components {
 			/** @enum {string} */
 			mode?: 'replace' | 'extend';
 		};
+		/** @description An existing food (foodId) or a new one (food). Where a new one states no nutrients (every macro 0, no nutrient value) and is named after a nutrient, the dose in ingredientsText is stored as its amount: "Magnesium", "400 mg" is 400 mg of magnesium, "Vitamin D3", "1000 IU" is 25 µg. On an update, one with the name and dose of a current ingredient keeps that ingredient's food and its nutrients. */
 		SupplementIngredientInput: {
 			/** Format: uuid */
 			foodId?: string;
@@ -4899,6 +4900,8 @@ export interface components {
 			recipeId: string | null;
 			calories: number;
 			foodName: string;
+			/** @description Whether the entry logs a supplement rather than something eaten. Leave those out of meal times and eating windows. */
+			supplement?: boolean;
 		};
 		NutrientsDailyResponse: {
 			data: components['schemas']['DailyNutrients'][];
@@ -4985,6 +4988,9 @@ export interface components {
 			assessedIntake?: number;
 			/** @description What assessedIntake is: 'niacin_equivalents'. Absent when the verdict used avgIntake. Treat an unknown value like an absent one. */
 			intakeBasis?: string;
+			/** @description True where a supplement carried the nutrient but too little of the logged food did: avgIntake (and assessedIntake) is then everything known over every logged day, so the real intake is at least that, pct is a minimum and deficitPerDay a maximum. The verdict is likely_adequate or above_limit when that minimum already reaches the target or limit, else no_conclusion. Absent otherwise. */
+			lowerBound?: boolean;
+			/** @description The number of days the averages are over. */
 			daysMeasured: number;
 			coverageAvg: number;
 			target: number;

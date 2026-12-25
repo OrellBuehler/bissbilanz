@@ -27,7 +27,7 @@ import kotlinx.serialization.encoding.*
  * @param label
  * @param unit
  * @param avgIntake The mean amount logged per measured day, in unit. For niacin (vitaminB3) that is preformed niacin; see assessedIntake.
- * @param daysMeasured
+ * @param daysMeasured The number of days the averages are over.
  * @param coverageAvg
  * @param target
  * @param targetLow
@@ -42,6 +42,7 @@ import kotlinx.serialization.encoding.*
  * @param topContributors
  * @param assessedIntake Present only where pct, verdict and deficitPerDay were computed from an estimate instead of avgIntake: for niacin (vitaminB3), the mean estimated niacin equivalents (NE) per measured day, in unit (niacin + protein in g / 6). Both reference tables are in niacin equivalents. A day with no niacin data is not measured, whatever its protein. topContributors still rank foods by preformed niacin.
  * @param intakeBasis What assessedIntake is: 'niacin_equivalents'. Absent when the verdict used avgIntake. Treat an unknown value like an absent one.
+ * @param lowerBound True where a supplement carried the nutrient but too little of the logged food did: avgIntake (and assessedIntake) is then everything known over every logged day, so the real intake is at least that, pct is a minimum and deficitPerDay a maximum. The verdict is likely_adequate or above_limit when that minimum already reaches the target or limit, else no_conclusion. Absent otherwise.
  * @param referenceSet The reference set the target came from: 'us', 'ch' or 'custom'. Can differ from the report's referenceSet where that set has no value for the nutrient (it falls back to 'us'). Null when the target is the user's goal. Treat an unknown value like 'us'.
  */
 @Serializable
@@ -51,6 +52,7 @@ data class NutrientGap(
     @SerialName(value = "unit") @Required val unit: kotlin.String,
     // The mean amount logged per measured day, in unit. For niacin (vitaminB3) that is preformed niacin; see assessedIntake.
     @SerialName(value = "avgIntake") @Required val avgIntake: kotlin.Double,
+    // The number of days the averages are over.
     @SerialName(value = "daysMeasured") @Required val daysMeasured: kotlin.Double,
     @SerialName(value = "coverageAvg") @Required val coverageAvg: kotlin.Double,
     @SerialName(value = "target") @Required val target: kotlin.Double,
@@ -69,6 +71,8 @@ data class NutrientGap(
     @SerialName(value = "assessedIntake") val assessedIntake: kotlin.Double? = null,
     // What assessedIntake is: 'niacin_equivalents'. Absent when the verdict used avgIntake. Treat an unknown value like an absent one.
     @SerialName(value = "intakeBasis") val intakeBasis: kotlin.String? = null,
+    // True where a supplement carried the nutrient but too little of the logged food did: avgIntake (and assessedIntake) is then everything known over every logged day, so the real intake is at least that, pct is a minimum and deficitPerDay a maximum. The verdict is likely_adequate or above_limit when that minimum already reaches the target or limit, else no_conclusion. Absent otherwise.
+    @SerialName(value = "lowerBound") val lowerBound: kotlin.Boolean? = null,
     // The reference set the target came from: 'us', 'ch' or 'custom'. Can differ from the report's referenceSet where that set has no value for the nutrient (it falls back to 'us'). Null when the target is the user's goal. Treat an unknown value like 'us'.
     @SerialName(value = "referenceSet") val referenceSet: kotlin.String? = null,
 ) {

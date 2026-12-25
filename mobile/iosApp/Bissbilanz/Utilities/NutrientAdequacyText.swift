@@ -14,26 +14,40 @@ enum NutrientAdequacyText {
         type: String,
         source: NutrientReferenceSet,
         set: NutrientReferenceSet,
-        limit: String
+        limit: String,
+        lowerBound: Bool = false
     ) -> String {
-        if source == .custom, let custom = customLabel(verdict: verdict, type: type) {
+        let open = lowerBound && verdict == "no_conclusion"
+        if source == .custom, !open, let custom = customLabel(verdict: verdict, type: type) {
             return custom
         }
-        let label = source == .ch && verdict == "uncertain" && type == "rda"
-            ? L10n.ledgerInsightsAdequacyBelowRecommended
-            : verdictLabel(verdict, limit: limit)
+        let label = if open {
+            L10n.ledgerInsightsAdequacyLowerBound
+        } else if source == .ch, verdict == "uncertain", type == "rda" {
+            L10n.ledgerInsightsAdequacyBelowRecommended
+        } else {
+            verdictLabel(verdict, limit: limit)
+        }
         return set != .us && source == .us ? "\(label) · \(L10n.ledgerInsightsReferenceFromUs)" : label
     }
 
-    static func percent(pct: Double, low: Double, high: Double) -> String {
+    static func percent(pct: Double, low: Double, high: Double, lowerBound: Bool = false) -> String {
         let low = Int(low.rounded())
+        if lowerBound { return "\u{2265} \(low)%" }
         let high = Int(high.rounded())
         return low == high ? "\(Int(pct.rounded()))%" : "\(low)\u{2013}\(high)%"
     }
 
-    static func caption(label: String, avgIntake: Double, unit: String, days: Int) -> String {
-        let intake = MacroFormat.editable((avgIntake * 10).rounded() / 10)
-        return "\(label) · \(intake) \(unit) · \(L10n.analyticsAdequacyDays(days))"
+    static func caption(
+        label: String,
+        avgIntake: Double,
+        unit: String,
+        days: Int,
+        lowerBound: Bool = false
+    ) -> String {
+        let intake = "\(MacroFormat.editable((avgIntake * 10).rounded() / 10)) \(unit)"
+        let amount = lowerBound ? L10n.ledgerInsightsAdequacyAtLeast(intake) : intake
+        return "\(label) · \(amount) · \(L10n.analyticsAdequacyDays(days))"
     }
 
     static func limit(target: Double, unit: String) -> String {

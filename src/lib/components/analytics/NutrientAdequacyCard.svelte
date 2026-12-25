@@ -43,11 +43,16 @@
 		nutrients.some((n) => n.intakeBasis === NIACIN_EQUIVALENTS_BASIS)
 	);
 
+	const lowerBounds = $derived(nutrients.some((n) => n.lowerBound));
+
 	// The verdict of a niacin row rests on its estimated niacin equivalents, so that is the figure shown.
-	const intakeText = (n: NutrientGap) =>
-		n.intakeBasis === NIACIN_EQUIVALENTS_BASIS
-			? `${round(n.assessedIntake ?? n.avgIntake)} ${n.unit} NE`
-			: `${round(n.avgIntake)} ${n.unit}`;
+	const intakeText = (n: NutrientGap) => {
+		const amount =
+			n.intakeBasis === NIACIN_EQUIVALENTS_BASIS
+				? `${round(n.assessedIntake ?? n.avgIntake)} ${n.unit} NE`
+				: `${round(n.avgIntake)} ${n.unit}`;
+		return n.lowerBound ? m.ledger_insights_adequacy_at_least({ amount }) : amount;
+	};
 
 	// The server labels are English-only; the app's own nutrient names follow the locale.
 	const displayName = (n: { key: string; label: string }) => {
@@ -71,10 +76,12 @@
 		}
 	};
 
-	const pctText = (n: { pct: number; pctLow: number; pctHigh: number }) =>
-		Math.round(n.pctLow) !== Math.round(n.pctHigh)
+	const pctText = (n: NutrientGap) => {
+		if (n.lowerBound) return `≥ ${Math.round(n.pctLow)}%`;
+		return Math.round(n.pctLow) !== Math.round(n.pctHigh)
 			? `${Math.round(n.pctLow)}–${Math.round(n.pctHigh)}%`
 			: `${Math.round(n.pct)}%`;
+	};
 
 	const sexLabel = $derived.by(() => {
 		if (sex === 'male') return m.analytics_sex_male();
@@ -141,6 +148,9 @@
 			{/if}
 
 			<p class="type-label text-ink-secondary">{basis}</p>
+			{#if lowerBounds}
+				<p class="type-label text-ink-secondary">{m.ledger_insights_adequacy_lower_bound_note()}</p>
+			{/if}
 			{#if niacinEstimated}
 				<p class="type-label text-ink-secondary">
 					<NumText text={m.ledger_insights_adequacy_niacin_note()} />

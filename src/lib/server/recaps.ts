@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/sveltekit';
-import { and, asc, countDistinct, desc, eq, gte, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, countDistinct, desc, eq, gte, isNull, lt, lte, sql } from 'drizzle-orm';
 import { getDB } from '$lib/server/db';
+import { isEatenEntry } from '$lib/server/eaten-entries';
 import { entryMacroColumns } from '$lib/server/entries';
 import { getUserTimeZone } from '$lib/server/preferences';
 import { buildRecipeMacrosCte } from '$lib/server/recipe-macros';
@@ -35,10 +36,6 @@ export type RecapResult = {
 
 const DEFAULT_WATER_GOAL_ML = 2000;
 const DAY_MS = 86_400_000;
-
-// Deleting a supplement clears `supplementId` on its past entries; its backing food keeps the kind.
-const isEaten = () =>
-	and(isNull(foodEntries.supplementId), or(isNull(foods.id), ne(foods.kind, 'supplement')));
 
 const foodKey = (row: { foodId: string | null; recipeId: string | null; name: string | null }) =>
 	row.foodId
@@ -99,7 +96,7 @@ export const gatherRecapInput = async (
 				.select({ days: countDistinct(foodEntries.date) })
 				.from(foodEntries)
 				.leftJoin(foods, and(eq(foodEntries.foodId, foods.id), eq(foods.userId, userId)))
-				.where(and(eq(foodEntries.userId, userId), lt(foodEntries.date, from), isEaten())),
+				.where(and(eq(foodEntries.userId, userId), lt(foodEntries.date, from), isEatenEntry())),
 			db
 				.select({ date: weightEntries.entryDate, kg: weightEntries.weightKg })
 				.from(weightEntries)
@@ -222,7 +219,7 @@ export const listRecaps = async (viewer: Viewer): Promise<{ year: number; previe
 			.where(
 				and(
 					eq(foodEntries.userId, viewer.id),
-					isEaten(),
+					isEatenEntry(),
 					gte(foodEntries.date, `${FIRST_RECAP_YEAR}-01-01`)
 				)
 			)

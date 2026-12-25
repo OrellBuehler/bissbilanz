@@ -319,6 +319,43 @@ class InsightsComputerTest {
     }
 
     @Test
+    fun nutrientAdequacyCountsASupplementAsALowerBoundWhereTheFoodSaysLittle() {
+        val capsule =
+            AggFood(
+                id = "capsule",
+                servingSize = 1.0,
+                calories = 0.0,
+                protein = 0.0,
+                carbs = 0.0,
+                fat = 0.0,
+                fiber = 0.0,
+                vitaminD = 25.0,
+                vitaminE = 1.0,
+            )
+        val taken =
+            (1..28 step 2).map { day ->
+                AggEntry("2026-03-${day.toString().padStart(2, '0')}", "Breakfast", 1.0, foodId = "capsule", supplement = true)
+            }
+        val before = computeNutrientAdequacy(aggregateDailyNutrientTotals(entries, foods, emptyList()))
+        val items = computeNutrientAdequacy(aggregateDailyNutrientTotals(entries + taken, foods + capsule, emptyList()))
+
+        val vitaminD = items.of("vitaminD")
+        assertTrue(vitaminD.lowerBound)
+        assertEquals(28, vitaminD.coveredDays)
+        assertTrue(vitaminD.avgIntake >= 12.5, "half the days at 25 µg plus what the oats bring")
+        assertEquals("no_conclusion", vitaminD.assessment.verdict)
+
+        val vitaminE = items.of("vitaminE")
+        assertTrue(!vitaminE.lowerBound, "most of the food carries vitamin E, so the days are measured")
+        assertClose(2.7, vitaminE.avgIntake)
+        assertEquals("likely_inadequate", vitaminE.assessment.verdict)
+
+        assertTrue(before.none { it.lowerBound })
+        assertEquals(before.of("sodium"), items.of("sodium"))
+        assertEquals(before.of("fiber"), items.of("fiber"))
+    }
+
+    @Test
     fun nutrientAdequacyComparesWithTheActiveReferenceSet() {
         val daily = aggregateDailyNutrientTotals(entries, foods, emptyList())
         val swiss = computeNutrientAdequacy(daily, nutrientReferenceTable("ch"))

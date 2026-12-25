@@ -87,6 +87,13 @@ export const EMPTY_ANALYTICS_BUNDLE: AnalyticsBundle = {
 	weightTarget: { targetWeightKg: null, targetDate: null }
 };
 
+/**
+ * A supplement is no meal: it must not open or close an eating window. `mealTiming60` keeps them,
+ * because the food and sleep card also asks what a supplement does to a night.
+ */
+export const withoutSupplements = (entries: MealTimingEntry[]) =>
+	entries.filter((entry) => !entry.supplement);
+
 export const ANALYTICS_SOURCES: Record<AnalyticsSourceId, SourceSpec> = {
 	nutrientsExtended90: {
 		days: 90,
@@ -105,7 +112,7 @@ export const ANALYTICS_SOURCES: Record<AnalyticsSourceId, SourceSpec> = {
 				params: { query: { startDate, endDate } },
 				signal
 			});
-			return unwrap('mealTiming90', res)?.data ?? [];
+			return withoutSupplements(unwrap('mealTiming90', res)?.data ?? []);
 		}
 	},
 	mealTiming60: {
@@ -125,7 +132,7 @@ export const ANALYTICS_SOURCES: Record<AnalyticsSourceId, SourceSpec> = {
 				params: { query: { startDate, endDate } },
 				signal
 			});
-			return unwrap('mealTiming30', res)?.data ?? [];
+			return withoutSupplements(unwrap('mealTiming30', res)?.data ?? []);
 		}
 	},
 	nutrientsDaily30: {

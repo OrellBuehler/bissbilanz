@@ -2041,7 +2041,7 @@ export const apiPaths = {
 			operationId: 'getTopFoods',
 			tags: ['Stats'],
 			description:
-				'Get most frequently logged foods, or with sort set to a macro, the foods contributing the most of it in total. Macros are per logged entry on average.',
+				'Get most frequently logged foods (supplements left out), or with sort set to a macro, the foods and supplements contributing the most of it in total. Macros are per logged entry on average.',
 			requestParams: {
 				query: z.object({
 					days: z.number().int().optional(),
@@ -2831,7 +2831,7 @@ export const apiPaths = {
 		get: {
 			operationId: 'getFoodDiversity',
 			tags: ['Analytics'],
-			description: 'Get food diversity data for a date range.',
+			description: 'Get food diversity data for a date range. Supplements are left out.',
 			requestParams: {
 				query: analyticsDateRangeSchema
 			},
@@ -2941,7 +2941,7 @@ export const apiPaths = {
 			operationId: 'getNutrientGaps',
 			tags: ['Analytics'],
 			description:
-				'Compare average intake against reference values for every nutrient that has one. Defaults to the last 30 days. Nutrients listed under `unmeasured` have no usable data and are not adequate.',
+				'Compare average intake against reference values for every nutrient that has one. Defaults to the last 30 days. Supplements count: where one carried a nutrient but too little of the food did, the row is a `lowerBound`. Nutrients listed under `unmeasured` have no usable data and are not adequate.',
 			requestParams: {
 				query: nutrientGapsQuerySchema
 			},

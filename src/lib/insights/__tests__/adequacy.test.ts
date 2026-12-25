@@ -59,6 +59,14 @@ describe('adequacy row labels', () => {
 		);
 	});
 
+	it('says that the rest of a lower bound is unknown, unless the bound is enough', () => {
+		const bound = row({ lowerBound: true, verdict: 'no_conclusion' });
+		expect(adequacyRowLabel(bound, 'us')).toBe('Rest unknown');
+		expect(adequacyRowLabel({ ...bound, referenceSet: 'custom' }, 'custom')).toBe('Rest unknown');
+		expect(adequacyRowLabel(bound, 'ch')).toBe('Rest unknown · US value');
+		expect(adequacyRowLabel(row({ lowerBound: true }), 'us')).toBe(adequacyVerdictLabel(row()));
+	});
+
 	it('has a label for every verdict', () => {
 		for (const verdict of [
 			'likely_adequate',

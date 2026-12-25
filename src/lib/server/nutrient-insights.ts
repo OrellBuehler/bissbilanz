@@ -20,6 +20,7 @@ import {
 	type NutrientReferenceSet
 } from '$lib/analytics/nutrient-reference-sets';
 import { NUTRIENT_BY_KEY } from '$lib/nutrients';
+import { isEatenEntry } from '$lib/server/eaten-entries';
 import { getPreferences } from '$lib/server/preferences';
 import { nutrientColumn } from '$lib/server/nutrient-columns';
 
@@ -98,6 +99,8 @@ export type RdaNutrientEntry = {
 	calories: number;
 	protein: number;
 	servings: number;
+	/** Whether a supplement log wrote the entry (or its food backs a supplement). */
+	supplement: boolean;
 	/** The reference nutrients for this entry. Null where nothing carried a value. */
 	nutrients: Record<string, number | null>;
 };
@@ -144,6 +147,7 @@ export const getRdaNutrientEntries = async (
 			servings: foodEntries.servings,
 			foodId: foodEntries.foodId,
 			recipeId: foodEntries.recipeId,
+			eaten: sql<boolean>`${isEatenEntry()}`.as('eaten'),
 			foodName:
 				sql<string>`COALESCE(${foods.name}, ${recipes.name}, ${foodEntries.quickName}, 'Unknown')`.as(
 					'food_name'
@@ -190,6 +194,7 @@ export const getRdaNutrientEntries = async (
 			calories: typeof row.calories === 'number' ? row.calories : 0,
 			protein: typeof row.protein === 'number' ? row.protein : 0,
 			servings: typeof row.servings === 'number' ? row.servings : 0,
+			supplement: row.eaten === false,
 			nutrients
 		};
 	});

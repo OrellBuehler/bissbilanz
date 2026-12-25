@@ -1,4 +1,5 @@
 import { getDB } from '$lib/server/db';
+import { isEatenEntry } from '$lib/server/eaten-entries';
 import { getUserTimeZone } from '$lib/server/preferences';
 import {
 	foodEntries,
@@ -330,7 +331,8 @@ export const getMealTimingData = async (userId: string, startDate: string, endDa
 			calories: sql<number>`${caloriesExpr(rm)}`.as('calories'),
 			foodName: sql<string>`COALESCE(${foods.name}, ${foodEntries.quickName}, 'Unknown')`.as(
 				'foodName'
-			)
+			),
+			eaten: sql<boolean>`${isEatenEntry()}`.as('eaten')
 		})
 		.from(foodEntries)
 		.leftJoin(foods, eq(foodEntries.foodId, foods.id))
@@ -351,7 +353,8 @@ export const getMealTimingData = async (userId: string, startDate: string, endDa
 		foodId: r.foodId,
 		recipeId: r.recipeId,
 		calories: r.calories,
-		foodName: r.foodName
+		foodName: r.foodName,
+		supplement: !r.eaten
 	}));
 };
 
@@ -564,7 +567,8 @@ export const getFoodDiversityData = async (userId: string, startDate: string, en
 			and(
 				eq(foodEntries.userId, userId),
 				gte(foodEntries.date, startDate),
-				lte(foodEntries.date, endDate)
+				lte(foodEntries.date, endDate),
+				isEatenEntry()
 			)
 		)
 		.orderBy(asc(foodEntries.date));
