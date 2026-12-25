@@ -318,7 +318,10 @@
 						value={ing.dosageUnit}
 						onValueChange={(v) => (ing.dosageUnit = v)}
 					>
-						<Select.Trigger class="h-10 w-24 font-mono" aria-label="{m.supplements_unit()} {i + 1}">
+						<Select.Trigger
+							class="h-10 w-auto min-w-24 font-mono"
+							aria-label="{m.supplements_unit()} {i + 1}"
+						>
 							<span>{ing.dosageUnit}</span>
 						</Select.Trigger>
 						<Select.Content>
