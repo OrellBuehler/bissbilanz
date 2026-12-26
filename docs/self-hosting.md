@@ -9,9 +9,10 @@ sign-in screen, tap **Server** and enter its address.
 - A machine with Docker and a domain name pointing at it.
 - A reverse proxy that terminates TLS (Caddy, Traefik, nginx). The apps only talk
   to `https://` servers.
-- OAuth credentials for at least one sign-in provider: Google, Infomaniak, or
-  Apple (web). The server does not start without one. Sign in with Apple in the iOS
-  app needs no further credentials, see below.
+- A way to sign in: accounts with a username and password on your own server
+  (`LOCAL_ACCOUNTS_ENABLED=true`, nothing else to register), or OAuth credentials for
+  Google, Infomaniak or Apple (web), or both. The server does not start without one.
+  Sign in with Apple in the iOS app needs no further credentials, see below.
 
 ## Start it
 
@@ -20,9 +21,9 @@ sign-in screen, tap **Server** and enter its address.
    the second one to `.env`.
 2. Fill in `.env`: `POSTGRES_PASSWORD` (`openssl rand -hex 24`; it goes into a URL,
    so avoid `@`, `/` and `:`), `SESSION_SECRET` (`openssl rand -base64 32`),
-   `PUBLIC_APP_URL` (your https address, no trailing slash) and a provider.
-   Anyone who can sign in with that provider gets an account unless you set
-   `SIGNUP_ALLOWED_EMAILS` (see [Who can sign up](#who-can-sign-up)).
+   `PUBLIC_APP_URL` (your https address, no trailing slash) and a way to sign in.
+   Anyone who can reach the server gets an account unless you limit it (see
+   [Who can sign up](#who-can-sign-up)).
 3. `docker compose up -d`. Migrations run when the container starts;
    `curl https://<your domain>/api/health` answers `{"status":"ok","version":"…"}`.
 4. Point your reverse proxy at `127.0.0.1:3000`. Caddy:
@@ -37,6 +38,50 @@ sign-in screen, tap **Server** and enter its address.
    ```
 
    Food package imports are up to 200 MB, so allow large request bodies.
+
+## Accounts on your server
+
+`LOCAL_ACCOUNTS_ENABLED=true` puts a username and password form on the sign-in page
+and lets people create an account there. No email address is needed and the server
+sends none, so there is no "forgot password" link: you reset passwords on the command
+line. Without the variable there are no passwords on the server.
+
+Create the accounts you want, then close the form for new ones with
+`LOCAL_SIGNUP_ENABLED=false` and `docker compose up -d`. You can still add an account yourself; the
+command prints its first password:
+
+```bash
+docker compose exec app bun cli/account.js create anna
+docker compose exec app bun cli/account.js reset-password anna   # new password, signs out everywhere
+docker compose exec app bun cli/account.js disable-2fa anna      # phone and recovery codes lost
+```
+
+`disable-2fa` also takes an email address, for an account that signs in with a
+provider.
+
+The iOS and Android apps open your server's sign-in page in the browser for passwords
+and passkeys, so a password manager works there as usual.
+
+If you turn local accounts off again, nothing is deleted, but people who only have a
+password cannot sign in until you turn them back on. Connect a provider to such an
+account first (**Settings › Security**).
+
+## Passkeys and two-factor sign-in
+
+Both are always available, for every account, and set up under **Settings › Security**
+in the web app:
+
+- A **passkey** signs in with a fingerprint, face or device PIN instead of a password
+  or provider. Passkeys belong to the host name of `PUBLIC_APP_URL`: they need https
+  and a real host name (not an IP address), and moving the server to another name makes
+  the existing ones useless, so people must sign in another way and add new ones.
+- **Two-factor sign-in** asks for a code from an authenticator app after the password
+  or the provider, also when the apps sign in. A passkey already is a second factor, so
+  no code follows it. Ten recovery codes cover a lost phone.
+
+The authenticator keys are stored encrypted with `SESSION_SECRET`. After changing it,
+codes from the authenticator app are refused; the recovery codes and
+`disable-2fa` still work.
 
 ## Sign-in providers
 
@@ -60,12 +105,16 @@ the address it was given, so that a token made for your server is of no use on a
 and port), or the server refuses the sign-in. Sign in with Apple on the web
 and on Android needs the full `APPLE_*` set from your own Apple developer account
 (the Android app uses the second Apple redirect URI above). `APPLE_BUNDLE_ID` alone
-does not count as a sign-in provider: the server still needs one web provider.
+does not count as a way to sign in: the server still needs local accounts or one web
+provider.
 
 ## Who can sign up
 
-Anyone who can reach your server and sign in with a configured provider gets an
-account. To limit that, set `SIGNUP_ALLOWED_EMAILS` to addresses and domains:
+Anyone who can reach your server and sign in with a configured provider, or fill in
+the form for a local account, gets an account. For local accounts,
+`LOCAL_SIGNUP_ENABLED=false` closes the form (see
+[Accounts on your server](#accounts-on-your-server)). For providers, set
+`SIGNUP_ALLOWED_EMAILS` to addresses and domains:
 
 ```
 SIGNUP_ALLOWED_EMAILS=me@example.com,@family.example
@@ -75,15 +124,17 @@ Only accounts that do not exist yet are checked, and only with an email address 
 provider has verified. Existing accounts keep signing in when you add or change the
 list. Sign in with Apple's "Hide My Email" gives a relay address
 (`…@privaterelay.appleid.com`) that matches neither an address nor your domain, so
-people who use it are refused unless you list that relay address.
+people who use it are refused unless you list that relay address. A local account has
+no verified address, so with this list set the form for new ones is closed too, unless
+`LOCAL_SIGNUP_ENABLED=true` opens it.
 
 ## Admin
 
 The admin page (`/admin`) controls the AI features. Make yourself an admin after your
-first sign-in:
+first sign-in, by username or email address:
 
 ```bash
-docker compose exec db psql -U bissbilanz -c "UPDATE users SET is_admin = true WHERE email = 'me@example.com';"
+docker compose exec app bun cli/admin.js grant me@example.com
 ```
 
 It also sets which models answer and in which order, for everyone and per user. With both an

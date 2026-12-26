@@ -29,6 +29,9 @@ RUN --mount=type=secret,id=sentry_auth_token \
     SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" \
     bun --bun run build && find build/client \( -name '*.map' -o -name '*.map.gz' -o -name '*.map.br' \) -delete
 
+# The command line tools of docs/self-hosting.md: accounts, admins.
+RUN bun build scripts/account.ts scripts/admin.ts --target=bun --outdir=cli
+
 RUN echo "GIT_HASH=${GIT_HASH}" > /app/version.txt && \
     echo "BUILD_TIMESTAMP=${BUILD_TIMESTAMP}" >> /app/version.txt
 
@@ -57,6 +60,7 @@ RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 sveltekit
 
 COPY --from=builder --chown=sveltekit:nodejs /app/build ./build
+COPY --from=builder --chown=sveltekit:nodejs /app/cli ./cli
 COPY --from=builder --chown=sveltekit:nodejs /app/package.json ./
 COPY --from=prod-deps --chown=sveltekit:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=sveltekit:nodejs /app/drizzle ./drizzle

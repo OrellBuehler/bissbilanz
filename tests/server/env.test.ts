@@ -53,7 +53,7 @@ describe('validateEnv', () => {
 		const problems = validateEnv({});
 		expect(problems).toContain('DATABASE_URL is required');
 		expect(problems).toContain(
-			'Configure at least one sign-in provider: INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)'
+			'Configure at least one way to sign in: LOCAL_ACCOUNTS_ENABLED=true, INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)'
 		);
 		expect(problems).toContain('SESSION_SECRET is required');
 		expect(problems).toContain('PUBLIC_APP_URL is required');

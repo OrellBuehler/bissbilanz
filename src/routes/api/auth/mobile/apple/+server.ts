@@ -14,6 +14,8 @@ import type { RequestHandler } from './$types';
 import { getRequestIp } from '$lib/server/client-ip';
 import { appleSignInRequestSchema } from '$lib/server/validation/auth';
 import { boundAppleNonce, isOwnOrigin } from '$lib/server/apple-nonce';
+import { isSecondFactorEnabled } from '$lib/server/local-auth/second-factor';
+import { holdForSecondFactor } from '$lib/server/local-auth/sign-in';
 
 const EXPIRES_IN_SECONDS = ACCESS_TOKEN_LIFETIME_MS / 1000;
 
@@ -99,6 +101,25 @@ export const POST: RequestHandler = async (event) => {
 			return json({ error: e.message, code: 'signup_closed' }, { status: 403 });
 		}
 		throw e;
+	}
+
+	if (await isSecondFactorEnabled(user.id)) {
+		const onward =
+			body.state && body.code_challenge
+				? holdForSecondFactor({
+						userId: user.id,
+						locale: user.locale,
+						destination: { kind: 'app', state: body.state, codeChallenge: body.code_challenge }
+					})
+				: undefined;
+		return json(
+			{
+				error: 'This account asks for a second factor',
+				code: 'two_factor_required',
+				...(onward ? { continue_path: `/login/verify?ticket=${onward}` } : {})
+			},
+			{ status: 409 }
+		);
 	}
 
 	const { accessToken, refreshToken } = await createAccessToken(

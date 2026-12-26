@@ -39,6 +39,17 @@ enum SignInFailure: Equatable {
     static let signupClosedCode = "signup_closed"
 }
 
+/// How a native Sign in with Apple ended at the server.
+enum AppleSignInOutcome: Equatable {
+    case signedIn
+    /// The account asks for a second factor: the server's page at this address asks
+    /// for it and ends in the same callback as every web sign-in.
+    case continuesOnWeb(URL)
+    case failed
+
+    static let secondFactorCode = "two_factor_required"
+}
+
 @MainActor
 @Observable
 final class AuthManager {
@@ -238,9 +249,7 @@ final class AuthManager {
         guard !hasStoredTokens else { return false }
         ServerConfig.set(newBaseURL, in: serverDefaults)
         baseURL = ServerConfig.baseURL(in: serverDefaults)
-        pendingState = nil
-        pendingCodeVerifier = nil
-        pendingProvider = nil
+        clearPendingSignIn()
         signInFailure = nil
         return true
     }
@@ -263,13 +272,26 @@ final class AuthManager {
 
     func buildLoginURL(provider: String = "infomaniak") -> URL? {
         signInFailure = nil
+        let (state, challenge) = beginPendingSignIn(provider: provider)
+        // The passkey and password buttons open the same page, the server's own.
+        let page = provider == SignInProvider.passkey.rawValue ? SignInProvider.local.rawValue : provider
+        return URL(string: "\(baseURL)/api/auth/mobile/login?state=\(state)&provider=\(page)&code_challenge=\(challenge)&code_challenge_method=S256")
+    }
+
+    /// The state and the PKCE verifier the callback of a web page is checked with.
+    private func beginPendingSignIn(provider: String) -> (state: String, challenge: String) {
         let state = UUID().uuidString
         let verifier = Self.generateCodeVerifier()
         pendingState = state
         pendingCodeVerifier = verifier
         pendingProvider = provider
-        let challenge = Self.codeChallenge(for: verifier)
-        return URL(string: "\(baseURL)/api/auth/mobile/login?state=\(state)&provider=\(provider)&code_challenge=\(challenge)&code_challenge_method=S256")
+        return (state, Self.codeChallenge(for: verifier))
+    }
+
+    private func clearPendingSignIn() {
+        pendingState = nil
+        pendingCodeVerifier = nil
+        pendingProvider = nil
     }
 
     nonisolated static func generateCodeVerifier() -> String {
@@ -289,9 +311,7 @@ final class AuthManager {
     @discardableResult
     func handleCallback(url: URL) async -> Bool {
         if let failure = callbackFailure(url: url) {
-            pendingState = nil
-            pendingCodeVerifier = nil
-            pendingProvider = nil
+            clearPendingSignIn()
             signInFailure = failure
             return false
         }
@@ -304,9 +324,7 @@ final class AuthManager {
         }
         let codeVerifier = pendingCodeVerifier
         let provider = pendingProvider
-        pendingState = nil
-        pendingCodeVerifier = nil
-        pendingProvider = nil
+        clearPendingSignIn()
 
         guard let tokenURL = URL(string: "\(baseURL)/api/auth/mobile/token") else { return false }
 
@@ -379,36 +397,44 @@ final class AuthManager {
 
     /// Native Sign in with Apple: the device already holds a verified identity token,
     /// so the server only has to check it and issue our own tokens. There is no
-    /// authorization code and no browser round trip. At a self-hosted server the
-    /// request names the address the token was bound to (`appleNonceOrigin`), which
-    /// the server compares with its own.
+    /// authorization code and no browser round trip, unless the account asks for a
+    /// second factor: that one is entered on the server's page, whose callback answers
+    /// to the state and code challenge sent here. At a self-hosted server the request
+    /// names the address the token was bound to (`appleNonceOrigin`), which the server
+    /// compares with its own.
     @discardableResult
-    func signInWithApple(identityToken: String, nonce: String, name: String?) async -> Bool {
+    func signInWithApple(identityToken: String, nonce: String, name: String?) async -> AppleSignInOutcome {
         signInFailure = nil
-        guard let url = URL(string: "\(baseURL)/api/auth/mobile/apple") else { return false }
+        guard let url = URL(string: "\(baseURL)/api/auth/mobile/apple") else { return .failed }
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         ClientVersionHeader.apply(to: &request)
 
-        var body = ["identity_token": identityToken, "nonce": nonce]
+        let (state, challenge) = beginPendingSignIn(provider: SignInPlan.appleProviderID)
+        var body = ["identity_token": identityToken, "nonce": nonce, "state": state, "code_challenge": challenge]
         if let name, !name.isEmpty { body["name"] = name }
         if let appleNonceOrigin { body["server_origin"] = appleNonceOrigin }
         request.httpBody = try? JSONEncoder().encode(body)
 
         do {
             let (data, response) = try await session.data(for: request)
-            guard !flagIfUpdateRequired(response, data: data) else { return false }
+            guard !flagIfUpdateRequired(response, data: data) else { return .failed }
             guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
                 let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+                if status == 409, let url = secondFactorURL(in: data) {
+                    return .continuesOnWeb(url)
+                }
+                clearPendingSignIn()
                 if status == 403, Self.errorCode(in: data) == SignInFailure.signupClosedCode {
                     signInFailure = .signupClosed
-                    return false
+                    return .failed
                 }
                 ErrorReporter.captureWarning("Sign in with Apple rejected by server", context: ["status": String(status)])
-                return false
+                return .failed
             }
+            clearPendingSignIn()
             let tokenResponse = try JSONDecoder().decode(TokenResponse.self, from: data)
             storeTokens(tokenResponse)
             rememberTokenServer()
@@ -416,11 +442,30 @@ final class AuthManager {
             resetRefreshState()
             onSignIn?()
             authState = .authenticated
-            return true
+            return .signedIn
         } catch {
+            clearPendingSignIn()
             ErrorReporter.captureWarning("Sign in with Apple token exchange failed", context: ["reason": ErrorReporter.reason(for: error)])
-            return false
+            return .failed
         }
+    }
+
+    private func secondFactorURL(in data: Data) -> URL? {
+        struct Body: Decodable {
+            let code: String?
+            let continuePath: String?
+
+            enum CodingKeys: String, CodingKey {
+                case code
+                case continuePath = "continue_path"
+            }
+        }
+        guard let body = try? JSONDecoder().decode(Body.self, from: data),
+              body.code == AppleSignInOutcome.secondFactorCode,
+              let path = body.continuePath,
+              path.hasPrefix("/")
+        else { return nil }
+        return URL(string: "\(baseURL)\(path)")
     }
 
     private nonisolated static func errorCode(in data: Data) -> String? {
@@ -593,10 +638,25 @@ struct LoginProvidersResponse: Codable {
     /// Providers the app signs in with natively although the web flow is not
     /// set up (Sign in with Apple on a self-hosted server). Absent on older servers.
     let nativeProviders: [String]?
+    /// Whether the server's own page takes a username and password, and a passkey.
+    /// Absent on older servers.
+    let localAccounts: Bool?
+    let passkeys: Bool?
 
     var enabled: [String] {
         let native = (nativeProviders ?? []).filter { $0 == SignInPlan.appleProviderID && !providers.contains($0) }
-        return providers + native
+        return providers + native + ownPage
+    }
+
+    /// A passkey signs in to an account that exists, so on its own it is no way
+    /// into a server without any other.
+    var hasWayIn: Bool {
+        !enabled.allSatisfy { $0 == SignInProvider.passkey.rawValue }
+    }
+
+    private var ownPage: [String] {
+        if localAccounts == true { return [SignInProvider.local.rawValue] }
+        return passkeys == true ? [SignInProvider.passkey.rawValue] : []
     }
 }
 

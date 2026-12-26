@@ -77,6 +77,8 @@ jobs:
             -e INFOMANIAK_CLIENT_ID=fake \
             -e INFOMANIAK_CLIENT_SECRET=fake \
             -e INFOMANIAK_REDIRECT_URI=http://127.0.0.1:3000/oauth/callback \
+            -e LOCAL_ACCOUNTS_ENABLED=true \
+            -e ORIGIN=http://127.0.0.1:3000 \
             "$IMAGE_TAG"
 
       - name: Wait for container to become ready
@@ -100,6 +102,15 @@ jobs:
           echo "Container did not become ready in time"
           docker logs bissbilanz-smoke
           exit 1
+
+      # The commands docs/self-hosting.md gives, in the image people run.
+      - name: Create an account on the command line and sign in with it
+        run: |
+          password="$(docker exec bissbilanz-smoke bun cli/account.js create smoke | sed -n 's/.*Password: //p')"
+          docker exec bissbilanz-smoke bun cli/admin.js grant smoke
+          curl -sS --fail-with-body http://127.0.0.1:3000/api/auth/local/login \
+            -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:3000' \
+            -d "{\"username\":\"smoke\",\"password\":\"$password\"}"
 
       - name: Stop container
         if: always()

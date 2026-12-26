@@ -17,6 +17,18 @@ export function isFormPostCallback(pathname: string): boolean {
 	return pathname === '/api/auth/callback/apple' || pathname === '/api/auth/mobile/callback/apple';
 }
 
+/**
+ * The sign-in page's own requests. They come without a session cookie, so without this
+ * check another site could sign a visitor in to an account of its choice.
+ */
+export function isSignInRequest(pathname: string): boolean {
+	return (
+		pathname.startsWith('/api/auth/local/') ||
+		pathname.startsWith('/api/auth/passkey/') ||
+		pathname === '/api/auth/second-factor'
+	);
+}
+
 const SAFE_FETCH_SITES = ['same-origin', 'none'];
 
 function hasAuthCookie(request: Request): boolean {
@@ -31,7 +43,8 @@ function hasAuthCookie(request: Request): boolean {
  *
  * It applies to unsafe requests that carry the auth cookie, of any content type
  * (SameSite=Lax does not stop a JSON POST from a sibling subdomain). Bearer-token
- * requests are exempt: a browser never attaches that header ambiently. The
+ * requests are exempt: a browser never attaches that header ambiently. The sign-in
+ * page's requests are checked with or without the cookie. The
  * browser-set Sec-Fetch-Site must say same-origin (or none); without it, fall back
  * to the Origin header, and treat a request with neither as unverifiable.
  */
@@ -41,8 +54,10 @@ export function isOriginMismatch(request: Request, url: URL): boolean {
 		return false;
 	}
 
-	if (request.headers.get('authorization')?.startsWith('Bearer ')) return false;
-	if (!hasAuthCookie(request)) return false;
+	if (!isSignInRequest(url.pathname)) {
+		if (request.headers.get('authorization')?.startsWith('Bearer ')) return false;
+		if (!hasAuthCookie(request)) return false;
+	}
 
 	const fetchSite = request.headers.get('sec-fetch-site');
 	if (fetchSite) return !SAFE_FETCH_SITES.includes(fetchSite);

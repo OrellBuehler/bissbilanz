@@ -33,9 +33,10 @@ struct SignInProviderButtons: View {
     }
 
     var body: some View {
+        let webProviders = prompt.webProviders(enabled: enabledProviders)
         VStack(spacing: 10) {
-            ForEach(prompt.webProviders(enabled: enabledProviders)) { provider in
-                providerButton(provider)
+            ForEach(webProviders) { provider in
+                providerButton(provider, isPrimary: provider == webProviders.first)
             }
 
             if prompt.showsApple(enabled: enabledProviders) {
@@ -99,13 +100,13 @@ struct SignInProviderButtons: View {
     }
 
     @ViewBuilder
-    private func providerButton(_ provider: SignInProvider) -> some View {
+    private func providerButton(_ provider: SignInProvider, isPrimary: Bool) -> some View {
         let button = Button(provider.label) {
             authSession = SignInFlow.start(authManager: authManager, provider: provider)
         }
         .controlSize(.large)
 
-        if provider == .infomaniak {
+        if isPrimary {
             button.buttonStyle(.ledgerPrimaryWide)
         } else {
             button.buttonStyle(.ledgerSecondaryWide)
@@ -161,11 +162,14 @@ struct SignInProviderButtons: View {
         appleRawNonce = ""
 
         Task {
-            await authManager.signInWithApple(
+            let outcome = await authManager.signInWithApple(
                 identityToken: identityToken,
                 nonce: nonce,
                 name: name.isEmpty ? nil : name
             )
+            if case let .continuesOnWeb(url) = outcome {
+                authSession = SignInFlow.start(authManager: authManager, url: url)
+            }
         }
     }
 

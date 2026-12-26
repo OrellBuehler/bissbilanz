@@ -78,7 +78,7 @@ Health Connect / Apple Health integration.
 | **Insights**    | Maintenance-calorie estimate from weight trend + intake, nutrient adequacy, streaks, meal timing, food diversity, sleep/food correlation, a choice of Today's big number   |
 | **AI**          | Assistant chat on every platform, logging via MCP, Siri and Android App Functions, an agent task queue, on-device meal estimation on iOS                                   |
 | **Sync**        | Web, Android, iOS and watch stay in sync; conflict-safe and offline-tolerant                                                                                               |
-| **Accounts**    | Infomaniak, Google or Apple sign-in — or no account at all on mobile                                                                                                       |
+| **Accounts**    | Infomaniak, Google or Apple sign-in, passkeys and two-factor sign-in; username and password on your own server — or no account at all on mobile                            |
 | **Your data**   | Export everything to a portable archive; import it back, bulk-import foods/weight/sleep from CSV, share foods and recipes as `.bissbilanz` packages, merge duplicate foods |
 | **Languages**   | English and German                                                                                                                                                         |
 
@@ -175,14 +175,14 @@ docs/              generated OpenAPI spec, the MCP and Siri guides, import forma
 
 ## Development
 
-Requires [Bun](https://bun.sh), PostgreSQL, and OAuth credentials for at least one
-sign-in provider (see `.env.example`). To run your own server for yourself or your
-family, see [Self-hosting](docs/self-hosting.md); the iOS and Android apps can sign in
-to it.
+Requires [Bun](https://bun.sh), PostgreSQL, and a way to sign in: local accounts
+(`LOCAL_ACCOUNTS_ENABLED=true`) or OAuth credentials for a sign-in provider (see
+`.env.example`). To run your own server for yourself or your family, see
+[Self-hosting](docs/self-hosting.md); the iOS and Android apps can sign in to it.
 
 ```bash
 bun install
-cp .env.example .env       # fill in DATABASE_URL, SESSION_SECRET, an OIDC provider
+cp .env.example .env       # fill in DATABASE_URL, SESSION_SECRET, a way to sign in
 bun run dev                # migrations run automatically on start
 ```
 

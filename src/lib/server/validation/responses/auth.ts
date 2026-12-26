@@ -8,7 +8,11 @@ export const authProvidersResponseSchema = z
 		providers: z.array(z.string()),
 		// Providers the iOS app signs in with natively (Sign in with Apple), even when
 		// the web flow in `providers` is not configured. Absent on older servers.
-		nativeProviders: z.array(z.string()).optional()
+		nativeProviders: z.array(z.string()).optional(),
+		// Sign-in on the server's own page, which an app opens with `provider=local`: with
+		// a username and password, and with a passkey. Absent on older servers.
+		localAccounts: z.boolean().optional(),
+		passkeys: z.boolean().optional()
 	})
 	.meta({ id: 'AuthProvidersResponse' });
 
@@ -29,3 +33,14 @@ export const signupClosedResponseSchema = z
 		code: z.literal('signup_closed')
 	})
 	.meta({ id: 'SignupClosedResponse' });
+
+// The first factor was right, but the account asks for a second one. The app opens
+// `continue_path` on the server in a browser; that flow ends in the usual deep link with
+// a one-time code. Absent when the request carried no state and code_challenge.
+export const twoFactorRequiredResponseSchema = z
+	.object({
+		error: z.string(),
+		code: z.literal('two_factor_required'),
+		continue_path: z.string().optional()
+	})
+	.meta({ id: 'TwoFactorRequiredResponse' });

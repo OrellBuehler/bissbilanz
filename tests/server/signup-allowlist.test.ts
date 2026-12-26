@@ -3,7 +3,8 @@ import { describe, expect, test, vi } from 'vitest';
 vi.mock('$lib/server/db', () => ({ getDB: vi.fn(), identities: {}, users: {} }));
 
 const { isSignupAllowed } = await import('../../src/lib/server/auth-account');
-const { parseSignupAllowlist, validateEnv } = await import('../../src/lib/server/env');
+const { parseLocalAccounts, parseSignupAllowlist, validateEnv } =
+	await import('../../src/lib/server/env');
 
 describe('parseSignupAllowlist', () => {
 	test('unset or blank means open sign-up', () => {
@@ -16,6 +17,30 @@ describe('parseSignupAllowlist', () => {
 			'me@example.com',
 			'@family.ch'
 		]);
+	});
+});
+
+describe('parseLocalAccounts', () => {
+	const on = { LOCAL_ACCOUNTS_ENABLED: 'true' };
+
+	test('off unless switched on, and then nobody can sign up either', () => {
+		expect(parseLocalAccounts({})).toEqual({ enabled: false, signup: false });
+		expect(parseLocalAccounts({ LOCAL_ACCOUNTS_ENABLED: 'false' }).enabled).toBe(false);
+		expect(parseLocalAccounts({ LOCAL_SIGNUP_ENABLED: 'true' })).toEqual({
+			enabled: false,
+			signup: false
+		});
+	});
+
+	test('sign-up is open by default and can be closed', () => {
+		expect(parseLocalAccounts(on)).toEqual({ enabled: true, signup: true });
+		expect(parseLocalAccounts({ ...on, LOCAL_SIGNUP_ENABLED: 'False' }).signup).toBe(false);
+	});
+
+	test('an allowlist of addresses closes it unless it is opened on purpose', () => {
+		const listed = { ...on, SIGNUP_ALLOWED_EMAILS: '@family.ch' };
+		expect(parseLocalAccounts(listed)).toEqual({ enabled: true, signup: false });
+		expect(parseLocalAccounts({ ...listed, LOCAL_SIGNUP_ENABLED: 'true' }).signup).toBe(true);
 	});
 });
 
@@ -54,19 +79,36 @@ describe('validateEnv sign-in providers and allowlist', () => {
 	};
 	const google = { GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' };
 
+	test('local accounts alone are enough', () => {
+		expect(validateEnv({ ...base, LOCAL_ACCOUNTS_ENABLED: 'true' })).toEqual([]);
+	});
+
+	test('the local account switches are true or false', () => {
+		const problems = validateEnv({
+			...base,
+			...google,
+			LOCAL_ACCOUNTS_ENABLED: 'yes',
+			LOCAL_SIGNUP_ENABLED: '1'
+		});
+		expect(problems).toEqual([
+			'LOCAL_ACCOUNTS_ENABLED must be true or false',
+			'LOCAL_SIGNUP_ENABLED must be true or false'
+		]);
+	});
+
 	test('Infomaniak is optional when another provider is configured', () => {
 		expect(validateEnv({ ...base, ...google })).toEqual([]);
 	});
 
 	test('at least one provider is required', () => {
 		expect(validateEnv(base)).toContain(
-			'Configure at least one sign-in provider: INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)'
+			'Configure at least one way to sign in: LOCAL_ACCOUNTS_ENABLED=true, INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)'
 		);
 	});
 
 	test('APPLE_BUNDLE_ID alone is no web sign-in', () => {
 		expect(validateEnv({ ...base, APPLE_BUNDLE_ID: 'com.bissbilanz.ios' })).toContain(
-			'Configure at least one sign-in provider: INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)'
+			'Configure at least one way to sign in: LOCAL_ACCOUNTS_ENABLED=true, INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)'
 		);
 	});
 

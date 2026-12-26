@@ -210,6 +210,10 @@ vi.mock('$lib/server/env', () => ({
 vi.mock('$lib/server/auth-account', () => ({
 	findOrCreateUserByIdentity: vi.fn(async () => ({ id: 'u1' }))
 }));
+vi.mock('$lib/server/local-auth/second-factor', () => ({
+	isSecondFactorEnabled: async () => false
+}));
+vi.mock('$lib/server/local-auth/sign-in', () => ({ holdForSecondFactor: () => 'ticket' }));
 
 const verifyIdToken = vi.fn();
 vi.mock('$lib/server/oidc-jwt', () => ({

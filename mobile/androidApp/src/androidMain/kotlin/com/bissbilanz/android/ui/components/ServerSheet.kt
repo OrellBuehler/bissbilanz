@@ -30,6 +30,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.ServerViewModel
+import com.bissbilanz.auth.LoginProvidersResponse
 import com.bissbilanz.server.ServerCheckResult
 import com.bissbilanz.server.ServerUrlError
 import kotlinx.coroutines.launch
@@ -141,7 +142,7 @@ fun ServerSheet(
                     )
                     ServerResultRow(
                         stringResource(R.string.server_result_sign_in),
-                        usable.providers.joinToString(", ") { providerName(it) },
+                        usable.providers.map { providerName(it) }.joinToString(", "),
                     )
                 }
             } else if (result != null) {
@@ -203,8 +204,11 @@ private fun ServerCheckResult.message(): String =
     }
 
 /** The sign-in provider ids the server knows, as the login buttons name them. */
+@Composable
 private fun providerName(id: String): String =
     when (id) {
+        LoginProvidersResponse.LOCAL -> stringResource(R.string.server_sign_in_password)
+        LoginProvidersResponse.PASSKEY -> stringResource(R.string.server_sign_in_passkey)
         "infomaniak" -> "Infomaniak"
         "google" -> "Google"
         "apple" -> "Apple"

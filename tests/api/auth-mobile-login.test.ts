@@ -21,6 +21,13 @@ vi.mock('$lib/server/mobile-auth', () => ({
 	storePendingState: (...args: unknown[]) => storePendingState(...args)
 }));
 
+const config = vi.hoisted(() => ({
+	localAccounts: { enabled: true },
+	app: { url: 'https://food.example.com' }
+}));
+vi.mock('$lib/server/env', () => ({ config }));
+vi.mock('$lib/server/db', () => ({}));
+
 const { GET } = await import('../../src/routes/api/auth/mobile/login/+server');
 
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
@@ -95,5 +102,24 @@ describe('GET /api/auth/mobile/login', () => {
 
 	test('still requires a state', async () => {
 		expect((await login(`code_challenge=${CHALLENGE}`)).status).toBe(400);
+	});
+
+	test('provider=local opens our own page, for a password or only for a passkey', async () => {
+		const query = `provider=local&state=s1&code_challenge=${CHALLENGE}`;
+		expect((await login(query)).redirect).toMatch(/\/login\?app=[\w-]{43}$/);
+		config.localAccounts.enabled = false;
+		try {
+			expect((await login(query)).redirect).toMatch(/\/login\?app=[\w-]{43}$/);
+			config.app.url = 'http://192.168.1.4:3000';
+			expect((await login(query)).status).toBe(404);
+		} finally {
+			config.localAccounts.enabled = true;
+			config.app.url = 'https://food.example.com';
+		}
+		expect(storePendingState).not.toHaveBeenCalled();
+	});
+
+	test('our own page only hands a code to an app that proves it asked', async () => {
+		expect((await login('provider=local&state=s1')).status).toBe(400);
 	});
 });

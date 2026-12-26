@@ -6,6 +6,13 @@ vi.mock('$lib/server/auth-providers', () => ({
 	nativeProviderIds: () => nativeProviders
 }));
 
+const config = vi.hoisted(() => ({
+	localAccounts: { enabled: false, signup: false },
+	app: { url: 'https://food.example.com' }
+}));
+vi.mock('$lib/server/env', () => ({ config }));
+vi.mock('$lib/server/db', () => ({}));
+
 let nativeProviders: string[] = [];
 
 const providersModule = await import('../../src/routes/api/auth/providers/+server');
@@ -17,7 +24,9 @@ describe('public providers route', () => {
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({
 			providers: ['infomaniak', 'google'],
-			nativeProviders: []
+			nativeProviders: [],
+			localAccounts: false,
+			passkeys: true
 		});
 	});
 
@@ -27,8 +36,29 @@ describe('public providers route', () => {
 		await expectResponseContract('GET', '/api/auth/providers', response);
 		expect(await response.json()).toEqual({
 			providers: ['infomaniak', 'google'],
-			nativeProviders: ['apple']
+			nativeProviders: ['apple'],
+			localAccounts: false,
+			passkeys: true
 		});
 		nativeProviders = [];
+	});
+
+	test('says when the server has accounts of its own', async () => {
+		config.localAccounts.enabled = true;
+		const response = await providersModule.GET({ locals: {} } as any);
+		expect(await response.json()).toMatchObject({ localAccounts: true });
+		config.localAccounts.enabled = false;
+	});
+
+	test.each([
+		['http://localhost:4000', true],
+		['http://food.example.com', false],
+		['https://192.168.1.10', false],
+		['https://[::1]:3000', false]
+	])('offers passkeys only where browsers allow them: %s', async (url, passkeys) => {
+		config.app.url = url;
+		const response = await providersModule.GET({ locals: {} } as any);
+		expect(await response.json()).toMatchObject({ passkeys });
+		config.app.url = 'https://food.example.com';
 	});
 });

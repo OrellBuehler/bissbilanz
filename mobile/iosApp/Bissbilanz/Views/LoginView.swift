@@ -1,17 +1,27 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Providers reached through the web flow. Apple is handled natively instead.
+/// The ways to sign in through the web flow. Apple is handled natively instead.
 enum SignInProvider: String, CaseIterable, Identifiable {
     case infomaniak
     case google
+    /// The server's own page, for a username and password or a passkey.
+    case local
+    /// The same page on a server without passwords.
+    case passkey
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
-        case .infomaniak: L10n.signInWithInfomaniak
-        case .google: L10n.signInWithGoogle
+        case .infomaniak:
+            L10n.signInWithInfomaniak
+        case .google:
+            L10n.signInWithGoogle
+        case .local:
+            L10n.signInWithPasswordOrPasskey
+        case .passkey:
+            L10n.signInWithPasskey
         }
     }
 
@@ -19,6 +29,8 @@ enum SignInProvider: String, CaseIterable, Identifiable {
         switch self {
         case .infomaniak: "person.crop.circle"
         case .google: "globe"
+        case .local: "key"
+        case .passkey: "person.badge.key"
         }
     }
 }
@@ -33,7 +45,10 @@ enum SignInFlow {
         provider: SignInProvider = .infomaniak
     ) -> ASWebAuthenticationSession? {
         guard let url = authManager.buildLoginURL(provider: provider.rawValue) else { return nil }
+        return start(authManager: authManager, url: url)
+    }
 
+    static func start(authManager: AuthManager, url: URL) -> ASWebAuthenticationSession {
         let session = ASWebAuthenticationSession(
             url: url,
             callbackURLScheme: "bissbilanz"

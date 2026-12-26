@@ -1,5 +1,6 @@
 import {
 	pgTable,
+	bigint,
 	pgEnum,
 	uuid,
 	text,
@@ -157,7 +158,7 @@ export type ChatToolExecution = (typeof chatToolExecutionValues)[number];
 
 const sqlInList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(', '));
 
-// Users (identified via one or more linked OIDC identities)
+// Users (identified via one or more linked identities: OIDC providers and 'local')
 export const users = pgTable('users', {
 	id: uuid('id').primaryKey().defaultRandom(),
 	infomaniakSub: text('infomaniak_sub').unique(),
@@ -187,7 +188,8 @@ export const uploads = pgTable(
 	(table) => [index('uploads_user_id_idx').on(table.userId)]
 );
 
-// Linked OIDC provider identities (one user can have several)
+// Linked sign-in identities (one user can have several). For a local account the
+// provider is 'local' and the subject the lowercase username.
 export const identities = pgTable(
 	'identities',
 	{
@@ -218,6 +220,9 @@ export const sessions = pgTable(
 		// SHA-256 of the cookie token. Null on sessions created before hashing, whose
 		// id is still the cookie value; those are upgraded on first use.
 		tokenHash: text('token_hash'),
+		// When this session last proved who is using it: at sign-in, or by a password,
+		// code or passkey later. Changing how the account signs in needs a recent one.
+		confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
 		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow()
 	},
@@ -225,6 +230,68 @@ export const sessions = pgTable(
 		uniqueIndex('idx_sessions_token_hash').on(table.tokenHash),
 		index('idx_sessions_user_id').on(table.userId),
 		index('idx_sessions_expires_at').on(table.expiresAt)
+	]
+);
+
+// Password of a local account (its username is the 'local' identity).
+export const localCredentials = pgTable('local_credentials', {
+	userId: uuid('user_id')
+		.primaryKey()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	passwordHash: text('password_hash').notNull(),
+	passwordChangedAt: timestamp('password_changed_at', { withTimezone: true })
+		.notNull()
+		.defaultNow(),
+	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+// Authenticator app (TOTP). Two-factor sign-in is on once confirmedAt is set.
+export const totpCredentials = pgTable('totp_credentials', {
+	userId: uuid('user_id')
+		.primaryKey()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	// Encrypted with SESSION_SECRET.
+	secret: text('secret').notNull(),
+	confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+	// Time step of the last accepted code, so a code works once.
+	lastUsedStep: bigint('last_used_step', { mode: 'number' }),
+	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+export const recoveryCodes = pgTable(
+	'recovery_codes',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		codeHash: text('code_hash').notNull(),
+		usedAt: timestamp('used_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [uniqueIndex('idx_recovery_codes_user_code').on(table.userId, table.codeHash)]
+);
+
+// WebAuthn credentials. credentialId and publicKey are base64url.
+export const passkeys = pgTable(
+	'passkeys',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		credentialId: text('credential_id').notNull(),
+		publicKey: text('public_key').notNull(),
+		counter: bigint('counter', { mode: 'number' }).notNull().default(0),
+		transports: text('transports').array(),
+		backedUp: boolean('backed_up').notNull().default(false),
+		name: text('name').notNull(),
+		lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		uniqueIndex('idx_passkeys_credential_id').on(table.credentialId),
+		index('idx_passkeys_user_id').on(table.userId)
 	]
 );
 
@@ -1974,6 +2041,7 @@ export type Identity = typeof identities.$inferSelect;
 export type NewIdentity = typeof identities.$inferInsert;
 export type Session = typeof sessions.$inferSelect;
 export type NewSession = typeof sessions.$inferInsert;
+export type Passkey = typeof passkeys.$inferSelect;
 export type Food = typeof foods.$inferSelect;
 export type NewFood = typeof foods.$inferInsert;
 export type RecipeLabel = typeof recipeLabels.$inferSelect;

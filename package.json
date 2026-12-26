@@ -58,7 +58,10 @@
 		"catalog:list": "bun run scripts/catalog.ts list",
 		"admin:grant": "bun run scripts/admin.ts grant",
 		"admin:revoke": "bun run scripts/admin.ts revoke",
-		"admin:list": "bun run scripts/admin.ts list"
+		"admin:list": "bun run scripts/admin.ts list",
+		"account:create": "bun run scripts/account.ts create",
+		"account:reset-password": "bun run scripts/account.ts reset-password",
+		"account:disable-2fa": "bun run scripts/account.ts disable-2fa"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -127,6 +130,8 @@
 		"@modelcontextprotocol/sdk": "^1.32.3",
 		"@rodrigodagostino/svelte-sortable-list": "^3.2.0",
 		"@sentry/sveltekit": "^11.20.0",
+		"@simplewebauthn/browser": "^14.2.0",
+		"@simplewebauthn/server": "^14.2.1",
 		"@zxing/browser": "^0.2.1",
 		"@zxing/library": "^0.23.0",
 		"bcrypt": "^6.0.0",
