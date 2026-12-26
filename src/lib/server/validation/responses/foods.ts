@@ -13,6 +13,14 @@ export const nutrientFields = Object.fromEntries(
 	ALL_NUTRIENT_KEYS.map((key) => [key, optNutrient])
 );
 
+/** Optional: copies cached before ratings existed have no such keys. */
+export const ratingResponseFields = {
+	rating: z.number().int().nullable().optional().meta({
+		description: "The user's own verdict, 1 to 5 stars; null while unrated."
+	}),
+	ratingNote: z.string().nullable().optional()
+};
+
 export const foodKindField = z.string().meta({
 	description:
 		'food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food.',
@@ -38,6 +46,7 @@ export const foodSchema = z
 		...nutrientFields,
 		barcode: z.string().nullable(),
 		isFavorite: z.boolean().default(false),
+		...ratingResponseFields,
 		nutriScore: z.string().nullable(),
 		novaGroup: z.number().int().nullable(),
 		additives: z.array(z.string()).nullable(),
@@ -77,6 +86,7 @@ const recentFoodSchema = z
 		fiber: z.number(),
 		barcode: z.string().nullable(),
 		isFavorite: z.boolean(),
+		...ratingResponseFields,
 		imageUrl: z.string().nullable(),
 		// Servings used in the most recent log entry of this food, so the log
 		// dialog can prefill the amount instead of defaulting to one serving.

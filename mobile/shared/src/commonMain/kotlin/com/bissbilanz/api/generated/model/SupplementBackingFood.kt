@@ -80,6 +80,8 @@ import kotlinx.serialization.encoding.*
  * @param salt
  * @param barcode
  * @param isFavorite
+ * @param rating
+ * @param ratingNote
  * @param nutriScore
  * @param novaGroup
  * @param additives
@@ -150,6 +152,8 @@ data class SupplementBackingFood(
     @SerialName(value = "salt") val salt: kotlin.Double? = null,
     @SerialName(value = "barcode") val barcode: kotlin.String? = null,
     @SerialName(value = "isFavorite") val isFavorite: kotlin.Boolean? = null,
+    @SerialName(value = "rating") val rating: kotlin.Int? = null,
+    @SerialName(value = "ratingNote") val ratingNote: kotlin.String? = null,
     @SerialName(value = "nutriScore") val nutriScore: kotlin.String? = null,
     @SerialName(value = "novaGroup") val novaGroup: kotlin.Int? = null,
     @SerialName(value = "additives") val additives: kotlin.collections.List<kotlin.String>? = null,

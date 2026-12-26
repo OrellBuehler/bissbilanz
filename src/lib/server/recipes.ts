@@ -31,6 +31,8 @@ type RecipeInput = {
 	name: string;
 	totalServings: number;
 	isFavorite?: boolean;
+	rating?: number | null;
+	ratingNote?: string | null;
 	imageUrl?: string | null;
 	cookedWeight?: number | null;
 };
@@ -87,6 +89,8 @@ export const toRecipeInsert = (userId: string, input: RecipeInput) => ({
 	name: input.name,
 	totalServings: input.totalServings,
 	isFavorite: input.isFavorite ?? false,
+	rating: input.rating ?? null,
+	ratingNote: input.ratingNote ?? null,
 	imageUrl: input.imageUrl ?? null,
 	cookedWeight: input.cookedWeight ?? null
 });
@@ -134,6 +138,8 @@ export const listRecipes = async (userId: string, options?: ListRecipesOptions) 
 			name: recipes.name,
 			totalServings: recipes.totalServings,
 			isFavorite: recipes.isFavorite,
+			rating: recipes.rating,
+			ratingNote: recipes.ratingNote,
 			imageUrl: recipes.imageUrl,
 			cookedWeight: recipes.cookedWeight,
 			...macroAggregations,
@@ -271,6 +277,8 @@ export const getRecipe = async (userId: string, id: string) => {
 				name: recipes.name,
 				totalServings: recipes.totalServings,
 				isFavorite: recipes.isFavorite,
+				rating: recipes.rating,
+				ratingNote: recipes.ratingNote,
 				imageUrl: recipes.imageUrl,
 				cookedWeight: recipes.cookedWeight,
 				...macroAggregations,

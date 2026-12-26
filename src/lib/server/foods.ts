@@ -79,6 +79,8 @@ export const toFoodInsert = (userId: string, input: FoodCreateInput) => {
 		fiber: input.fiber,
 		barcode: input.barcode || null,
 		isFavorite: input.isFavorite ?? false,
+		rating: input.rating ?? null,
+		ratingNote: input.ratingNote ?? null,
 		// Open Food Facts quality data
 		nutriScore: input.nutriScore ?? null,
 		novaGroup: input.novaGroup ?? null,

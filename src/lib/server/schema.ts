@@ -296,6 +296,9 @@ export const foods = pgTable(
 		salt: real('salt'),
 		barcode: text('barcode'),
 		isFavorite: boolean('is_favorite').notNull().default(false),
+		// The user's own verdict: 1 to 5 stars, null while unrated.
+		rating: integer('rating'),
+		ratingNote: text('rating_note'),
 		// Open Food Facts quality data
 		nutriScore: text('nutri_score'),
 		novaGroup: integer('nova_group'),
@@ -347,6 +350,7 @@ export const foods = pgTable(
 			'foods_nutri_score_valid',
 			sql`${table.nutriScore} IS NULL OR ${table.nutriScore} IN ('a', 'b', 'c', 'd', 'e')`
 		),
+		check('foods_rating_range', sql`${table.rating} IS NULL OR ${table.rating} BETWEEN 1 AND 5`),
 		check(
 			'foods_nova_group_valid',
 			sql`${table.novaGroup} IS NULL OR (${table.novaGroup} >= 1 AND ${table.novaGroup} <= 4)`
@@ -578,6 +582,8 @@ export const recipes = pgTable(
 		name: text('name').notNull(),
 		totalServings: real('total_servings').notNull(),
 		isFavorite: boolean('is_favorite').notNull().default(false),
+		rating: integer('rating'),
+		ratingNote: text('rating_note'),
 		imageUrl: text('image_url'),
 		// Grams of the finished dish, so an entry can be logged by weight
 		// instead of by serving count (servings = grams / (cookedWeight / totalServings)).
@@ -589,6 +595,7 @@ export const recipes = pgTable(
 		index('idx_recipes_user_id').on(table.userId),
 		index('idx_recipes_created_at').on(table.createdAt),
 		check('recipes_servings_positive', sql`${table.totalServings} > 0`),
+		check('recipes_rating_range', sql`${table.rating} IS NULL OR ${table.rating} BETWEEN 1 AND 5`),
 		check(
 			'recipes_cooked_weight_positive',
 			sql`${table.cookedWeight} IS NULL OR ${table.cookedWeight} > 0`

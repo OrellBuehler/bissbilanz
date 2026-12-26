@@ -61,6 +61,18 @@ describe('computeMergedFood', () => {
 		).toBe(false);
 	});
 
+	test('an unrated keeper takes the rating and its note together', () => {
+		const rated = food2({ rating: 4, ratingNote: 'Crisp' });
+		expect(computeMergedFood(food({ rating: null, ratingNote: null }), rated)).toMatchObject({
+			rating: 4,
+			ratingNote: 'Crisp'
+		});
+		expect(computeMergedFood(food({ rating: 1, ratingNote: null }), rated)).toMatchObject({
+			rating: 1,
+			ratingNote: null
+		});
+	});
+
 	test('keeper barcode wins over source barcode', () => {
 		const merged = computeMergedFood(food({ barcode: '111' }), food2({ barcode: '222' }));
 		expect(merged.barcode).toBe('111');

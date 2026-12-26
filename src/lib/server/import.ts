@@ -554,6 +554,8 @@ export async function runImport(
 						name: row.name,
 						totalServings: row.totalServings,
 						isFavorite: row.isFavorite ?? false,
+						rating: row.rating ?? null,
+						ratingNote: row.ratingNote ?? null,
 						imageUrl: null,
 						cookedWeight: row.cookedWeight ?? null,
 						createdAt: toDate(row.createdAt, now),

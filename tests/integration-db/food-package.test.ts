@@ -97,7 +97,12 @@ beforeAll(async () => {
 		barcode: '7610000000002',
 		imageUrl: OFF_IMAGE
 	});
-	const honey = await insertFood(alice, { name: 'Honey', brand: 'Imker' });
+	const honey = await insertFood(alice, {
+		name: 'Honey',
+		brand: 'Imker',
+		rating: 5,
+		ratingNote: 'Lieblingshonig'
+	});
 	const banana = await insertFood(alice, { name: 'Banana', brand: null });
 	await insertFood(alice, { name: 'Vitamin D', kind: 'supplement' });
 	await db.insert(foodLabels).values([
@@ -323,6 +328,11 @@ describe('import', () => {
 		const honey = bobFoods.find((f) => f.name === 'Honey')!;
 		expect(ingredientIds).toContain(honey.id);
 		expect(honey.isFavorite).toBe(false);
+		// A rating is the sender's verdict; it stays with the sender.
+		expect(honey).toMatchObject({ rating: null, ratingNote: null });
+		for (const file of Object.values(unzipSync(packageBytes))) {
+			expect(Buffer.from(file).includes('Lieblingshonig')).toBe(false);
+		}
 	});
 
 	it('re-importing with everything skipped changes nothing', async () => {

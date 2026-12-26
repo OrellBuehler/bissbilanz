@@ -379,6 +379,8 @@ function buildFoodsCsv(data: ExportData): string {
 		...ALL_NUTRIENT_KEYS,
 		'barcode',
 		'is_favorite',
+		'rating',
+		'rating_note',
 		'nutri_score',
 		'nova_group',
 		'image',
@@ -398,6 +400,8 @@ function buildFoodsCsv(data: ExportData): string {
 		...ALL_NUTRIENT_KEYS.map((key) => (food as Record<string, CsvValue>)[key]),
 		food.barcode,
 		food.isFavorite,
+		food.rating,
+		food.ratingNote,
 		food.nutriScore,
 		food.novaGroup,
 		imageName(food.imageUrl),
@@ -416,11 +420,22 @@ function buildCsvFiles(data: ExportData): Record<string, string> {
 		'csv/food-entries.csv': buildEntriesCsv(data),
 		'csv/foods.csv': buildFoodsCsv(data),
 		'csv/recipes.csv': toCsv(
-			['name', 'total_servings', 'is_favorite', 'cooked_weight_g', 'image', 'created_at'],
+			[
+				'name',
+				'total_servings',
+				'is_favorite',
+				'rating',
+				'rating_note',
+				'cooked_weight_g',
+				'image',
+				'created_at'
+			],
 			data.recipes.map((recipe) => [
 				recipe.name,
 				recipe.totalServings,
 				recipe.isFavorite,
+				recipe.rating,
+				recipe.ratingNote,
 				recipe.cookedWeight,
 				imageName(recipe.imageUrl),
 				recipe.createdAt

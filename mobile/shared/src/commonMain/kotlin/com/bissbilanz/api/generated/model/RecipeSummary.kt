@@ -32,6 +32,8 @@ import kotlinx.serialization.encoding.*
  * @param carbs
  * @param fat
  * @param fiber
+ * @param rating
+ * @param ratingNote
  * @param cookedWeight
  * @param stepCount
  * @param labels
@@ -48,6 +50,8 @@ data class RecipeSummary(
     @SerialName(value = "carbs") @Required val carbs: kotlin.Double,
     @SerialName(value = "fat") @Required val fat: kotlin.Double,
     @SerialName(value = "fiber") @Required val fiber: kotlin.Double,
+    @SerialName(value = "rating") val rating: kotlin.Int? = null,
+    @SerialName(value = "ratingNote") val ratingNote: kotlin.String? = null,
     @SerialName(value = "cookedWeight") val cookedWeight: kotlin.Double? = null,
     @SerialName(value = "stepCount") val stepCount: kotlin.Int? = null,
     @SerialName(value = "labels") val labels: kotlin.collections.List<kotlin.String>? = null,

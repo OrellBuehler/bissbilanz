@@ -28,6 +28,8 @@ import kotlinx.serialization.encoding.*
  * @param totalServings
  * @param ingredients
  * @param isFavorite
+ * @param rating
+ * @param ratingNote
  * @param imageUrl
  * @param cookedWeight
  * @param steps
@@ -38,6 +40,8 @@ data class RecipeUpdate(
     @SerialName(value = "totalServings") val totalServings: kotlin.Double? = null,
     @SerialName(value = "ingredients") val ingredients: kotlin.collections.List<RecipeIngredientInput>? = null,
     @SerialName(value = "isFavorite") val isFavorite: kotlin.Boolean? = null,
+    @SerialName(value = "rating") val rating: kotlin.Int? = null,
+    @SerialName(value = "ratingNote") val ratingNote: kotlin.String? = null,
     @SerialName(value = "imageUrl") val imageUrl: kotlin.String? = null,
     @SerialName(value = "cookedWeight") val cookedWeight: kotlin.Double? = null,
     @SerialName(value = "steps") val steps: kotlin.collections.List<RecipeStepInput>? = null,

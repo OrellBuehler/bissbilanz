@@ -1,6 +1,6 @@
 import 'zod-openapi';
 import { z } from 'zod';
-import { foodSchema } from './foods';
+import { foodSchema, ratingResponseFields } from './foods';
 
 const favoriteFoodSchema = foodSchema
 	.extend({
@@ -23,6 +23,7 @@ const favoriteRecipeSchema = z
 		logCount: z.number().int(),
 		totalServings: z.number(),
 		isFavorite: z.boolean(),
+		...ratingResponseFields,
 		type: z.literal('recipe')
 	})
 	.meta({ id: 'FavoriteRecipe' });
