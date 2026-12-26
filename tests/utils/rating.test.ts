@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { groupByRating } from '$lib/utils/rating';
+import { groupByRating, starsLabel } from '$lib/utils/rating';
 
 describe('groupByRating', () => {
 	test('goes from five stars to one, keeps the given order and skips empty groups', () => {
@@ -17,4 +17,9 @@ describe('groupByRating', () => {
 			[1, ['d']]
 		]);
 	});
+});
+
+test('starsLabel names one star in the singular', () => {
+	expect(starsLabel(1)).toBe('1 star');
+	expect(starsLabel(4)).toBe('4 stars');
 });
