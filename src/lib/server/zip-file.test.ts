@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { strFromU8, unzipSync } from 'fflate';
@@ -63,5 +63,22 @@ describe('writeZipFile', () => {
 			})
 		).rejects.toThrow('database gone');
 		expect(await temporaryFiles()).toEqual(before);
+	});
+
+	test('gives up on a download nobody reads', async () => {
+		vi.useFakeTimers();
+		try {
+			const zip = await writeZipFile(async (add) => {
+				const text = add('a.bin', { stored: true });
+				await text.write(new Uint8Array(600_000));
+				await text.close();
+			});
+			const reader = zip.getReader();
+			expect((await reader.read()).done).toBe(false);
+			vi.advanceTimersByTime(5 * 60_000);
+			await expect(reader.read()).rejects.toThrow('The download stalled');
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
