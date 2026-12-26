@@ -58,6 +58,8 @@ extension L10n {
         case "infomaniak": "Infomaniak"
         case "google": "Google"
         case "apple": "Apple"
+        case "local": localized("server_sign_in_password", en: "Password", de: "Passwort")
+        case "passkey": localized("server_sign_in_passkey", en: "Passkey", de: "Passkey")
         default: id
         }
     }

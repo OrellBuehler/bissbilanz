@@ -246,7 +246,7 @@ struct AuthManagerServerTests {
         let auth = AuthManager(baseURL: base, session: serverStubSession(), tokenStorage: tokens.asStorage)
         StubURLProtocol.stub("POST", "\(base)/api/auth/mobile/apple", json: serverTestTokenResponse)
 
-        #expect(await auth.signInWithApple(identityToken: "token", nonce: "raw", name: nil))
+        #expect(await auth.signInWithApple(identityToken: "token", nonce: "raw", name: nil) == .signedIn)
         #expect(tokens[AuthManager.tokenServerKey] == base)
 
         auth.logout()
@@ -278,7 +278,13 @@ struct AppleSignInServerTests {
         return try #require(try JSONSerialization.jsonObject(with: body) as? [String: String])
     }
 
-    @Test("At the official server the sign-in is sent as it always was")
+    /// Without the state and code challenge of a sign-in that may go on in the
+    /// browser: they are new on every request.
+    private func sentIdentity(_ url: String) throws -> [String: String] {
+        try sentBody(url).filter { $0.key != "state" && $0.key != "code_challenge" }
+    }
+
+    @Test("At the official server the sign-in names no address")
     func officialSignInIsUnchanged() async throws {
         let tokens = ServerTestTokens()
         tokens[AuthManager.tokenServerKey] = "https://food.example.com"
@@ -288,9 +294,9 @@ struct AppleSignInServerTests {
         StubURLProtocol.stub("POST", url, json: serverTestTokenResponse)
 
         #expect(auth.appleNonceOrigin == nil)
-        #expect(await auth.signInWithApple(identityToken: "token", nonce: "raw", name: nil))
+        #expect(await auth.signInWithApple(identityToken: "token", nonce: "raw", name: nil) == .signedIn)
 
-        let sent = try sentBody(url)
+        let sent = try sentIdentity(url)
         #expect(sent == ["identity_token": "token", "nonce": "raw"])
         #expect(tokens[AuthManager.tokenServerKey] == nil)
     }
@@ -303,10 +309,53 @@ struct AppleSignInServerTests {
         StubURLProtocol.stub("POST", url, json: serverTestTokenResponse)
 
         #expect(auth.appleNonceOrigin == base)
-        #expect(await auth.signInWithApple(identityToken: "token", nonce: "raw", name: "Ada"))
+        #expect(await auth.signInWithApple(identityToken: "token", nonce: "raw", name: "Ada") == .signedIn)
 
-        let sent = try sentBody(url)
+        let sent = try sentIdentity(url)
         #expect(sent == ["identity_token": "token", "nonce": "raw", "name": "Ada", "server_origin": base])
+    }
+
+    @Test("An account with a second factor goes on in the browser and ends in the app")
+    func secondFactorContinuesOnWeb() async throws {
+        let base = serverStubBase()
+        let tokens = ServerTestTokens()
+        let auth = AuthManager(baseURL: base, session: serverStubSession(), tokenStorage: tokens.asStorage)
+        let appleURL = "\(base)/api/auth/mobile/apple"
+        let tokenURL = "\(base)/api/auth/mobile/token"
+        StubURLProtocol.stub(
+            "POST", appleURL, status: 409,
+            json: #"{"error":"x","code":"two_factor_required","continue_path":"/login/verify?ticket=abc"}"#
+        )
+        StubURLProtocol.stub("POST", tokenURL, json: serverTestTokenResponse)
+
+        let page = try #require(URL(string: "\(base)/login/verify?ticket=abc"))
+
+        #expect(await auth.signInWithApple(identityToken: "token", nonce: "raw", name: nil) == .continuesOnWeb(page))
+        #expect(auth.authState == .unauthenticated)
+
+        let sent = try sentBody(appleURL)
+        let state = try #require(sent["state"])
+        let challenge = try #require(sent["code_challenge"])
+        let callback = try #require(URL(string: "bissbilanz://oauth/callback?code=abc&state=\(state)"))
+
+        #expect(await auth.handleCallback(url: callback))
+        #expect(auth.lastProvider == SignInPlan.appleProviderID)
+        let verifier = try #require(try sentBody(tokenURL)["code_verifier"])
+        #expect(AuthManager.codeChallenge(for: verifier) == challenge)
+    }
+
+    @Test("A second factor without a page to enter it on is a failed sign-in", arguments: [
+        #"{"code":"two_factor_required"}"#,
+        #"{"code":"two_factor_required","continue_path":"@other.example.com/"}"#,
+        #"{"code":"something_else","continue_path":"/login/verify?ticket=abc"}"#,
+    ])
+    func secondFactorWithoutPage(json: String) async {
+        let base = serverStubBase()
+        let auth = AuthManager(baseURL: base, session: serverStubSession(), tokenStorage: ServerTestTokens().asStorage)
+        StubURLProtocol.stub("POST", "\(base)/api/auth/mobile/apple", status: 409, json: json)
+
+        #expect(await auth.signInWithApple(identityToken: "token", nonce: "raw", name: nil) == .failed)
+        #expect(auth.authState == .unauthenticated)
     }
 
     @Test("Without a server the nonce is the plain SHA-256, and a bound one never equals it")
@@ -353,6 +402,41 @@ struct LoginProvidersTests {
     func otherNativeProvidersAreIgnored() throws {
         let response = try decode(#"{"providers":[],"nativeProviders":["google"]}"#)
         #expect(response.enabled.isEmpty)
+    }
+
+    @Test("A server with local accounts offers its own page once, for passwords and passkeys")
+    func localAccountsOfferTheOwnPage() throws {
+        let response = try decode(#"{"providers":["google"],"nativeProviders":["apple"],"localAccounts":true,"passkeys":true}"#)
+        #expect(response.enabled == ["google", "apple", "local"])
+        #expect(SignInPrompt.choose.webProviders(enabled: Set(response.enabled)) == [.google, .local])
+    }
+
+    @Test("A server without passwords offers its own page for passkeys")
+    func passkeysAlone() throws {
+        let response = try decode(#"{"providers":["infomaniak"],"localAccounts":false,"passkeys":true}"#)
+        #expect(response.enabled == ["infomaniak", "passkey"])
+        #expect(SignInPrompt.choose.webProviders(enabled: Set(response.enabled)) == [.infomaniak, .passkey])
+    }
+
+    @Test("Passkeys alone are no way into a server")
+    func wayIn() throws {
+        let nothing = try decode(#"{"providers":[]}"#)
+        let passkeys = try decode(#"{"providers":[],"passkeys":true}"#)
+        let passwords = try decode(#"{"providers":[],"localAccounts":true}"#)
+        let apple = try decode(#"{"providers":[],"nativeProviders":["apple"],"passkeys":true}"#)
+
+        #expect(!nothing.hasWayIn)
+        #expect(!passkeys.hasWayIn)
+        #expect(passwords.hasWayIn)
+        #expect(apple.hasWayIn)
+    }
+
+    @Test("Password and passkey sign-ins open the server's own page", arguments: ["local", "passkey"])
+    func ownPageAddress(provider: String) throws {
+        let auth = AuthManager(baseURL: serverStubBase(), session: serverStubSession(), tokenStorage: ServerTestTokens().asStorage)
+        let url = try #require(auth.buildLoginURL(provider: provider))
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        #expect(items?.first { $0.name == "provider" }?.value == "local")
     }
 
     @Test("fetchLoginProviders returns the native providers too")
@@ -456,9 +540,9 @@ struct SignInRefusalTests {
             json: #"{"error":"Sign-ups are closed","code":"signup_closed"}"#
         )
 
-        let signedIn = await harness.auth.signInWithApple(identityToken: "token", nonce: "nonce", name: nil)
+        let outcome = await harness.auth.signInWithApple(identityToken: "token", nonce: "nonce", name: nil)
 
-        #expect(!signedIn)
+        #expect(outcome == .failed)
         #expect(harness.auth.signInFailure == .signupClosed)
     }
 
@@ -467,9 +551,9 @@ struct SignInRefusalTests {
         let harness = Harness()
         StubURLProtocol.stub("POST", "\(harness.base)/api/auth/mobile/apple", status: 403, json: #"{"error":"nope"}"#)
 
-        let signedIn = await harness.auth.signInWithApple(identityToken: "token", nonce: "nonce", name: nil)
+        let outcome = await harness.auth.signInWithApple(identityToken: "token", nonce: "nonce", name: nil)
 
-        #expect(!signedIn)
+        #expect(outcome == .failed)
         #expect(harness.auth.signInFailure == nil)
     }
 }
@@ -483,6 +567,17 @@ struct ServerCheckTests {
 
     private func stubProviders(_ base: String, json: String) {
         StubURLProtocol.stub("GET", "\(base)/api/auth/providers", json: json)
+    }
+
+    @Test("A server with local accounts only passes")
+    func localAccountsOnly() async {
+        let base = serverStubBase()
+        stubHealth(base, json: #"{"status":"ok","version":"v2.3.1"}"#)
+        stubProviders(base, json: #"{"providers":[],"localAccounts":true,"passkeys":true}"#)
+
+        let result = await ServerCheck.run(baseURL: base, session: serverStubSession())
+
+        #expect(result == .success(ServerCheckInfo(version: "v2.3.1", providers: ["local"])))
     }
 
     @Test("A supported server with providers passes, native providers included")

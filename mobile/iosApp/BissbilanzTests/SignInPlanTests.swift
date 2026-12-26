@@ -8,6 +8,8 @@ struct SignInPlanTests {
     func webProviderIsReused() {
         #expect(SignInPlan.resolve(lastProvider: "infomaniak", isLocalMode: false) == .web(.infomaniak))
         #expect(SignInPlan.resolve(lastProvider: "google", isLocalMode: false) == .web(.google))
+        #expect(SignInPlan.resolve(lastProvider: "local", isLocalMode: false) == .web(.local))
+        #expect(SignInPlan.resolve(lastProvider: "passkey", isLocalMode: false) == .web(.passkey))
     }
 
     @Test("Apple needs its native button, restricted to Apple")
@@ -224,9 +226,9 @@ struct AuthManagerProviderTests {
             json: #"{"access_token":"new-access","refresh_token":"new-refresh","token_type":"Bearer","expires_in":3600}"#
         )
 
-        let signedIn = await harness.auth.signInWithApple(identityToken: "token", nonce: "nonce", name: nil)
+        let outcome = await harness.auth.signInWithApple(identityToken: "token", nonce: "nonce", name: nil)
 
-        #expect(signedIn)
+        #expect(outcome == .signedIn)
         #expect(harness.auth.lastProvider == "apple")
         #expect(SignInPlan.resolve(lastProvider: harness.auth.lastProvider, isLocalMode: false) == .prompt(.apple))
     }
@@ -236,9 +238,9 @@ struct AuthManagerProviderTests {
         let harness = ProviderHarness()
         StubURLProtocol.stub("POST", "\(harness.baseURL)/api/auth/mobile/apple", status: 401, json: #"{"message":"nope"}"#)
 
-        let signedIn = await harness.auth.signInWithApple(identityToken: "token", nonce: "nonce", name: nil)
+        let outcome = await harness.auth.signInWithApple(identityToken: "token", nonce: "nonce", name: nil)
 
-        #expect(!signedIn)
+        #expect(outcome == .failed)
         #expect(harness.auth.lastProvider == nil)
     }
 
