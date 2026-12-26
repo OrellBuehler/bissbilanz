@@ -912,9 +912,9 @@ struct WidgetPushRegistrarTests {
         harness.auth.onSignIn = { seen.append(harness.auth.accessToken) }
         StubURLProtocol.stub("POST", "\(harness.baseURL)/api/auth/mobile/apple", json: WidgetStub.tokens(access: "signed-in"))
 
-        let signedIn = await harness.auth.signInWithApple(identityToken: "token", nonce: "nonce", name: nil)
+        let outcome = await harness.auth.signInWithApple(identityToken: "token", nonce: "nonce", name: nil)
 
-        #expect(signedIn)
+        #expect(outcome == .signedIn)
         #expect(seen == ["signed-in"])
     }
 }

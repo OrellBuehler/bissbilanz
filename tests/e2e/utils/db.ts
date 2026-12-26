@@ -5,6 +5,7 @@ import {
 	foodEntries,
 	recipes,
 	recipeIngredients,
+	sessions,
 	trainingSessions,
 	userGoals,
 	userPreferences,
@@ -230,6 +231,16 @@ export async function seedCalciumDays(dates: string[], calciumPerServing: number
 				createdAt: new Date(`${date}T08:00:00Z`)
 			}))
 		);
+	} finally {
+		await client.end();
+	}
+}
+
+/** As if everyone had signed in a while ago: the next security change asks who it is. */
+export async function endConfirmations() {
+	const client = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+	try {
+		await drizzle(client).update(sessions).set({ confirmedAt: null });
 	} finally {
 		await client.end();
 	}

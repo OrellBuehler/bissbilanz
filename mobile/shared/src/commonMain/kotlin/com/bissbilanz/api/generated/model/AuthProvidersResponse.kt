@@ -24,9 +24,13 @@ import kotlinx.serialization.encoding.*
  *
  * @param providers
  * @param nativeProviders
+ * @param localAccounts
+ * @param passkeys
  */
 @Serializable
 data class AuthProvidersResponse(
     @SerialName(value = "providers") @Required val providers: kotlin.collections.List<kotlin.String>,
     @SerialName(value = "nativeProviders") val nativeProviders: kotlin.collections.List<kotlin.String>? = null,
+    @SerialName(value = "localAccounts") val localAccounts: kotlin.Boolean? = null,
+    @SerialName(value = "passkeys") val passkeys: kotlin.Boolean? = null,
 )

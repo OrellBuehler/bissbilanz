@@ -522,6 +522,8 @@
     <string name="login_with_infomaniak">Continue with Infomaniak</string>
     <string name="login_with_google">Continue with Google</string>
     <string name="login_with_apple">Continue with Apple</string>
+    <string name="login_with_password_or_passkey">Password or passkey</string>
+    <string name="login_with_passkey">Continue with a passkey</string>
     <string name="login_continue_without_account">Continue without account</string>
     <string name="login_local_mode_description">Your data stays on this device. Sign in later anytime to sync.</string>
     <string name="session_expired_message">Session expired, please sign in again</string>
@@ -1934,6 +1936,8 @@
     <string name="server_error_not_bissbilanz">This address doesn\'t answer like a Bissbilanz server.</string>
     <string name="server_error_too_old">This server runs v%1$s; this app needs v%2$s or newer.</string>
     <string name="server_error_no_providers">This server has no sign-in providers set up.</string>
+    <string name="server_sign_in_password">Password</string>
+    <string name="server_sign_in_passkey">Passkey</string>
     <string name="server_too_old_title">Server too old</string>
     <string name="server_too_old_body">Your server runs v%1$s; this app needs v%2$s or newer.</string>
     <string name="server_too_old_retry">Check again</string>

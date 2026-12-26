@@ -44,6 +44,25 @@ export function parseSignupAllowlist(value: string | undefined): string[] | null
 	return entries.length > 0 ? entries : null;
 }
 
+type AuthEnv = Record<string, string | undefined>;
+
+/**
+ * Accounts with a username and password on this server (LOCAL_ACCOUNTS_ENABLED, off
+ * unless it says true). LOCAL_SIGNUP_ENABLED decides whether people may create such an
+ * account themselves; unset, they may, except on a server that limits sign-up with
+ * SIGNUP_ALLOWED_EMAILS: a username proves no address, so it would get around the list.
+ */
+export function parseLocalAccounts(env: AuthEnv): { enabled: boolean; signup: boolean } {
+	const enabled = env.LOCAL_ACCOUNTS_ENABLED?.trim().toLowerCase() === 'true';
+	const signup = env.LOCAL_SIGNUP_ENABLED?.trim().toLowerCase();
+	return {
+		enabled,
+		signup:
+			enabled &&
+			(signup ? signup === 'true' : parseSignupAllowlist(env.SIGNUP_ALLOWED_EMAILS) === null)
+	};
+}
+
 const CLAUDE_DEFAULT_MODEL = 'claude-sonnet-5-5';
 const CLAUDE_DEFAULT_GLOBAL_BUDGET_USD = 90;
 const CLAUDE_DEFAULT_USER_BUDGET_USD = 10;
@@ -95,9 +114,13 @@ export function validateEnv(env: Record<string, string | undefined> = process.en
 		env.APPLE_KEY_ID?.trim() &&
 		env.APPLE_PRIVATE_KEY?.trim()
 	);
-	if (infomaniakSet.length === 0 && !hasGoogle && !hasApple) {
+	for (const key of ['LOCAL_ACCOUNTS_ENABLED', 'LOCAL_SIGNUP_ENABLED']) {
+		const value = env[key]?.trim();
+		if (value && !/^(true|false)$/i.test(value)) problems.push(`${key} must be true or false`);
+	}
+	if (infomaniakSet.length === 0 && !hasGoogle && !hasApple && !parseLocalAccounts(env).enabled) {
 		problems.push(
-			'Configure at least one sign-in provider: INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)'
+			'Configure at least one way to sign in: LOCAL_ACCOUNTS_ENABLED=true, INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)'
 		);
 	}
 	for (const entry of parseSignupAllowlist(env.SIGNUP_ALLOWED_EMAILS) ?? []) {
@@ -262,6 +285,7 @@ export const config = {
 		// null: anyone who signs in gets an account (the default).
 		allowedEmails: parseSignupAllowlist(process.env.SIGNUP_ALLOWED_EMAILS)
 	},
+	localAccounts: parseLocalAccounts(process.env),
 	// Web Push (optional): unset keys keep the Notifications settings section
 	// hidden and the reminder dispatcher asleep.
 	push: {

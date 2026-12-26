@@ -44,6 +44,7 @@ export async function createSession(
 			userId,
 			refreshToken: encryptedRefreshToken,
 			tokenHash: hashSessionToken(token),
+			confirmedAt: new Date(),
 			expiresAt
 		})
 		.returning();
@@ -121,6 +122,11 @@ export async function deleteSession(token: string): Promise<void> {
 export async function deleteUserSessions(userId: string): Promise<void> {
 	const db = getDB();
 	await db.delete(sessions).where(eq(sessions.userId, userId));
+}
+
+export async function markSessionConfirmed(sessionId: string): Promise<void> {
+	const db = getDB();
+	await db.update(sessions).set({ confirmedAt: new Date() }).where(eq(sessions.id, sessionId));
 }
 
 export async function cleanExpiredSessions(): Promise<number> {

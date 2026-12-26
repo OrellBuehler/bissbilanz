@@ -9,11 +9,13 @@
  * start over. Acceptable for a single-instance deployment.
  */
 export type TtlStore<T> = {
-	set: (key: string, value: T) => void;
+	set: (key: string, value: T, ttlMs?: number) => void;
+	/** The live entry, left in place; for flows that allow more than one attempt. */
+	peek: (key: string) => T | undefined;
 	consume: (key: string) => T | undefined;
 };
 
-export function createTtlStore<T extends object>(ttlMs: number): TtlStore<T> {
+export function createTtlStore<T extends object>(defaultTtlMs: number): TtlStore<T> {
 	const entries = new Map<string, { value: T; expiresAt: number }>();
 
 	const cleanup = () => {
@@ -24,9 +26,13 @@ export function createTtlStore<T extends object>(ttlMs: number): TtlStore<T> {
 	};
 
 	return {
-		set(key, value) {
+		set(key, value, ttlMs = defaultTtlMs) {
 			cleanup();
 			entries.set(key, { value, expiresAt: Date.now() + ttlMs });
+		},
+		peek(key) {
+			const entry = entries.get(key);
+			return entry && entry.expiresAt >= Date.now() ? entry.value : undefined;
 		},
 		consume(key) {
 			const entry = entries.get(key);

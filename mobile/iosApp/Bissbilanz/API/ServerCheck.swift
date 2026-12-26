@@ -38,7 +38,7 @@ enum ServerCheck {
     }
 
     /// `/api/health` answers with a supported version, and `/api/auth/providers`
-    /// names at least one way to sign in (native providers included).
+    /// names at least one way to sign in (native providers and passwords included).
     static func run(
         baseURL: String,
         session: URLSession = .shared,
@@ -54,9 +54,9 @@ enum ServerCheck {
             return .failure(error)
         case let .success(data):
             do {
-                let providers = try JSONDecoder().decode(LoginProvidersResponse.self, from: data).enabled
-                if providers.isEmpty { return .failure(.noProviders) }
-                return .success(ServerCheckInfo(version: version, providers: providers))
+                let response = try JSONDecoder().decode(LoginProvidersResponse.self, from: data)
+                guard response.hasWayIn else { return .failure(.noProviders) }
+                return .success(ServerCheckInfo(version: version, providers: response.enabled))
             } catch {
                 ErrorReporter.addBreadcrumb(
                     "server check: providers unreadable",

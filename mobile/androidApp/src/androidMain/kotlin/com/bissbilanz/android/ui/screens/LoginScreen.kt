@@ -32,18 +32,21 @@ import com.bissbilanz.android.ui.components.ServerSheet
 import com.bissbilanz.android.ui.components.TertiaryButton
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.auth.AuthManager
+import com.bissbilanz.auth.LoginProvidersResponse
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.server.ServerConfig
 import com.bissbilanz.server.ServerUrl
 import org.koin.compose.koinInject
 
-/** Providers offered on the login screen, in display order. */
+/** Ways to sign in offered on the login screen, in display order. */
 val loginProviders =
     listOf(
         "infomaniak" to R.string.login_with_infomaniak,
         "google" to R.string.login_with_google,
         "apple" to R.string.login_with_apple,
+        LoginProvidersResponse.LOCAL to R.string.login_with_password_or_passkey,
+        LoginProvidersResponse.PASSKEY to R.string.login_with_passkey,
     )
 
 /**
@@ -56,7 +59,7 @@ val defaultEnabledProviders = listOf("infomaniak", "google")
 /** The login buttons to show, in display order, given the server's enabled provider ids. */
 fun visibleLoginProviders(enabled: List<String>): List<Pair<String, Int>> = loginProviders.filter { (id, _) -> id in enabled }
 
-/** Opens the OIDC login page in a Custom Tab. Shared with the Settings "Sign in to sync" flow. */
+/** Opens the provider's or the server's own login page in a Custom Tab. Shared with the Settings "Sign in to sync" flow. */
 fun launchLoginFlow(
     context: Context,
     authManager: AuthManager,

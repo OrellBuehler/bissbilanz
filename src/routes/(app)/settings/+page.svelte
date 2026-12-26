@@ -54,7 +54,6 @@
 		type TimeframeDraft
 	} from './FavoriteMealTimeframeManager.svelte';
 	import WidgetOrderEditor, { type WidgetVisibility } from './WidgetOrderEditor.svelte';
-	import ConnectedAccounts from './ConnectedAccounts.svelte';
 	import DataImport from './DataImport.svelte';
 	import FoodEnrichment from './FoodEnrichment.svelte';
 	import type { PageData } from './$types';
@@ -588,7 +587,12 @@
 					{/if}
 				</div>
 			{/if}
-			<ConnectedAccounts />
+			<SettingRow
+				label={m.signin_security_row()}
+				description={m.signin_security_row_desc()}
+				href="/settings/security"
+				chevron
+			/>
 			<SettingsSubheader title={m.ledger_settings_your_data()} />
 			<SettingRow
 				label={m.settings_export_download()}

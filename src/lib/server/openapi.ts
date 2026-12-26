@@ -232,6 +232,7 @@ import {
 import {
 	authProvidersResponseSchema,
 	signupClosedResponseSchema,
+	twoFactorRequiredResponseSchema,
 	mobileTokenResponseSchema
 } from './validation/responses/auth';
 import { widgetInstallationUpsertSchema, widgetSummaryQuerySchema } from './validation/widgets';
@@ -355,6 +356,13 @@ const authRes403SignupClosed: ZodOpenApiResponseObject = {
 	content: { 'application/json': { schema: signupClosedResponseSchema } }
 };
 
+const authRes409TwoFactor: ZodOpenApiResponseObject = {
+	id: 'AuthTwoFactorRequiredResponse',
+	description:
+		'The token is valid but the account asks for a second factor (code: two_factor_required). Open `continue_path` on the server in a browser; it ends in the same deep link with a one-time code as the redirect flow.',
+	content: { 'application/json': { schema: twoFactorRequiredResponseSchema } }
+};
+
 const authRes429: ZodOpenApiResponseObject = {
 	id: 'AuthRateLimitedResponse',
 	description: 'Too many requests',
@@ -370,7 +378,7 @@ export const apiPaths = {
 			tags: ['Auth'],
 			security: [],
 			description:
-				'List the OIDC providers the server has credentials for. Called by the mobile sign-in screens before any session exists, to decide which provider buttons to show.',
+				'List the ways to sign in at this server: the OIDC providers it has credentials for, and whether its own sign-in page takes a username and password (`localAccounts`) or a passkey (`passkeys`), which an app opens with `provider=local`. Called by the mobile sign-in screens before any session exists, to decide which buttons to show.',
 			responses: {
 				'200': {
 					description: 'Success',
@@ -407,7 +415,7 @@ export const apiPaths = {
 			tags: ['Auth'],
 			security: [],
 			description:
-				"Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange. With `server_origin` (the address the app signed in at) the token must carry the nonce bound to that address, SHA-256 over the byte 0xff, the address, the byte 0x00 and the raw nonce, and the address must be this server's own (401 otherwise); without it the token carries the SHA-256 of the raw nonce.",
+				"Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange. With `server_origin` (the address the app signed in at) the token must carry the nonce bound to that address, SHA-256 over the byte 0xff, the address, the byte 0x00 and the raw nonce, and the address must be this server's own (401 otherwise); without it the token carries the SHA-256 of the raw nonce. An account with two-factor sign-in gets 409; send `state` and `code_challenge` (S256) to be given the page where the sign-in goes on.",
 			requestBody: {
 				required: true,
 				content: { 'application/json': { schema: appleSignInRequestSchema } }
@@ -421,6 +429,7 @@ export const apiPaths = {
 				'401': authRes401,
 				'403': authRes403SignupClosed,
 				'404': authRes404,
+				'409': authRes409TwoFactor,
 				'429': authRes429
 			}
 		}

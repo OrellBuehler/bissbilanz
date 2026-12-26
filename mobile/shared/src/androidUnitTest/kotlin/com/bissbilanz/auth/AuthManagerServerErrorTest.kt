@@ -76,6 +76,21 @@ class AuthManagerServerErrorTest {
         }
 
     @Test
+    fun theServersOwnSignInPageFollowsTheProviders() =
+        runBlocking {
+            val auth =
+                manager {
+                    respond(
+                        content = """{"providers":["google"],"nativeProviders":[],"localAccounts":true,"passkeys":true}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+
+            assertEquals(listOf("google", "local"), auth.fetchLoginProviders())
+        }
+
+    @Test
     fun aBadGatewayWhileLoadingTheProvidersIsReportedAsAnHttpFailure() =
         runBlocking {
             val auth = manager { respondError(HttpStatusCode.BadGateway) }

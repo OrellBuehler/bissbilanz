@@ -3049,6 +3049,14 @@ enum L10n {
         localized("sign_in_with_google", en: "Continue with Google", de: "Mit Google fortfahren")
     }
 
+    static var signInWithPasswordOrPasskey: String {
+        localized("sign_in_with_password_or_passkey", en: "Password or passkey", de: "Passwort oder Passkey")
+    }
+
+    static var signInWithPasskey: String {
+        localized("sign_in_with_passkey", en: "Continue with a passkey", de: "Mit Passkey fortfahren")
+    }
+
     static var signInChooseProvider: String {
         localized("sign_in_choose_provider", en: "Choose sign-in method", de: "Anmeldemethode wählen")
     }
