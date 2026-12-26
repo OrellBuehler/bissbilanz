@@ -30,8 +30,8 @@
 <h2 class="mb-3 mt-8 text-xl font-semibold">Ein Rezept erfassen</h2>
 <p class="mb-6">
 	Ein Rezept erscheint im Tab <strong>Rezepte</strong> des Erfassungsblatts sowie in den Favoriten, wenn
-	du es mit einem Stern markiert hast. Beim Erfassen wird ein Eintrag für die gewählte Anzahl Portionen
-	angelegt — die Kalorien und Makros für diese Menge werden automatisch berechnet.
+	du es mit dem Herz markiert hast. Beim Erfassen wird ein Eintrag für die gewählte Anzahl Portionen angelegt
+	— die Kalorien und Makros für diese Menge werden automatisch berechnet.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Rezeptvorschläge</h2>

@@ -22,6 +22,7 @@
 		protein: number;
 		carbs: number;
 		fat: number;
+		rating?: number | null;
 		type: 'food' | 'recipe';
 		logCount: number;
 		brand?: string | null;
@@ -182,6 +183,7 @@
 				<li>
 					<PickRow
 						name={item.name}
+						rating={item.rating}
 						brand={item.brand}
 						macros={item}
 						calories={item.calories}

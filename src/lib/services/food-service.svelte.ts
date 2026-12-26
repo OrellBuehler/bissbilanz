@@ -6,7 +6,13 @@ import type { DexieFood } from '$lib/db/types';
 import { api } from '$lib/api/client';
 import { withOfflineFallback } from './base';
 import { refreshFoodsDelta } from './food-delta';
-import { favoriteFoods, getFoodsByIds, regularFoodsPage, searchFoods } from './food-search';
+import {
+	favoriteFoods,
+	getFoodsByIds,
+	ratedFoods,
+	regularFoodsPage,
+	searchFoods
+} from './food-search';
 import { normalizeLabels } from '$lib/labels';
 import { NO_QUEUE_HEADER } from '$lib/utils/api';
 import type { components, paths } from '$lib/api/generated/schema';
@@ -37,6 +43,11 @@ function search(query: string, options: { limit?: number; barcode?: boolean } = 
 
 function favorites() {
 	return liveQuery(() => favoriteFoods());
+}
+
+/** Foods with a rating, by name. */
+function rated() {
+	return liveQuery(() => ratedFoods());
 }
 
 function foodsByIds(ids: string[]) {
@@ -465,6 +476,7 @@ export const foodService = {
 	searchFoods,
 	search,
 	favorites,
+	rated,
 	refresh,
 	removeLocal,
 	refreshById,

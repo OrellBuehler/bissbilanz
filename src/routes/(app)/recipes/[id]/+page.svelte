@@ -5,7 +5,7 @@
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
-	import Star from '@lucide/svelte/icons/star';
+	import Heart from '@lucide/svelte/icons/heart';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import ChefHat from '@lucide/svelte/icons/chef-hat';
 	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
@@ -21,6 +21,7 @@
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import BottomActionBar from '$lib/components/ledger/BottomActionBar.svelte';
 	import Stepper from '$lib/components/ledger/Stepper.svelte';
+	import RatingSection from '$lib/components/ratings/RatingSection.svelte';
 	import RecipeEditor from '$lib/components/recipes/RecipeEditor.svelte';
 	import FoodPackageExportDialog from '$lib/components/food-package/FoodPackageExportDialog.svelte';
 	import DeleteBlockedDialog from '$lib/components/usage/DeleteBlockedDialog.svelte';
@@ -41,6 +42,7 @@
 	import { today, currentTime24h, timeToIsoString } from '$lib/utils/dates';
 	import { CATEGORY_ORDER, NUTRIENTS_BY_CATEGORY } from '$lib/nutrients';
 	import { categoryLabel, nutrientName } from '$lib/nutrients-i18n';
+	import type { RatingPatch } from '$lib/utils/rating';
 	import * as m from '$lib/paraglide/messages';
 
 	const id = $derived(page.params.id ?? '');
@@ -216,6 +218,11 @@
 		await recipeService.update(recipe.id, { isFavorite: !recipe.isFavorite });
 	};
 
+	const saveRating = async (target: string, patch: RatingPatch) => {
+		const result = await recipeService.update(target, patch);
+		if (result.status === 'failed') toast.error(m.detail_save_failed());
+	};
+
 	const logRecipe = async () => {
 		if (!recipe || logging) return;
 		logging = true;
@@ -293,7 +300,7 @@
 			{#snippet actions()}
 				<HeaderAction
 					label={recipe.isFavorite ? m.ledger_favorite_remove() : m.ledger_favorite_add()}
-					icon={Star}
+					icon={Heart}
 					filled={recipe.isFavorite}
 					aria-pressed={recipe.isFavorite}
 					onclick={toggleFavorite}
@@ -361,6 +368,12 @@
 						{m.recipe_start_cooking()}
 					</Button>
 				{/if}
+				<RatingSection
+					itemId={recipe.id}
+					rating={recipe.rating}
+					note={recipe.ratingNote}
+					onSave={saveRating}
+				/>
 			</div>
 
 			<div class="flex min-w-0 flex-col gap-[22px]">

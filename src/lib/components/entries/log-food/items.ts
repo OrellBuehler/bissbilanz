@@ -18,6 +18,8 @@ export type LogFoodItem = {
 	fiber: number | null;
 	servingSize: number | null;
 	servingUnit: string | null;
+	/** The user's stars, 1 to 5. */
+	rating?: number | null;
 	/** Amount last logged (Recent tab), used to prefill the stepper. */
 	lastServings?: number;
 	/** Online hits: where the product comes from ("OFF", catalog name). */
@@ -69,6 +71,7 @@ export const foodItem = (food: DexieFood, lastServings?: number): LogFoodItem =>
 	fiber: food.fiber,
 	servingSize: food.servingSize,
 	servingUnit: food.servingUnit,
+	rating: food.rating,
 	lastServings
 });
 
@@ -88,7 +91,8 @@ export const recipeItem = (recipe: DexieRecipe): LogFoodItem => {
 		fat: recipe.fat == null ? null : recipe.fat * per,
 		fiber: recipe.fiber == null ? null : recipe.fiber * per,
 		servingSize: servingSize ?? null,
-		servingUnit: servingSize ? 'g' : null
+		servingUnit: servingSize ? 'g' : null,
+		rating: recipe.rating
 	};
 };
 

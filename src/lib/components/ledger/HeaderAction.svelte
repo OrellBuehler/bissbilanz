@@ -8,7 +8,7 @@
 		label: string;
 		icon?: Component<{ class?: string; strokeWidth?: number; fill?: string }>;
 		href?: string;
-		/** Draws the icon filled (e.g. a favourite star that is on). */
+		/** Draws the icon filled (e.g. the heart of a favourite). */
 		filled?: boolean;
 		tone?: 'ink' | 'secondary' | 'accent';
 		children?: Snippet;
