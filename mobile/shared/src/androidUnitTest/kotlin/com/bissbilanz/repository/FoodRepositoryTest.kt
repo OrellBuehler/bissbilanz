@@ -861,7 +861,7 @@ class FoodRepositoryTest {
                     FoodCreate(
                         name = "Every Curry",
                         servingSize = 1.0,
-                        servingUnit = ServingUnit.serving,
+                        servingUnit = ServingUnit.g,
                         calories = 520.0,
                         protein = 24.0,
                         carbs = 60.0,

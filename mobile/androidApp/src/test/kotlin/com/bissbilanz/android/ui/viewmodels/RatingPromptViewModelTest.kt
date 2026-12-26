@@ -51,7 +51,8 @@ class RatingPromptViewModelTest {
         store =
             mockk {
                 every { this@mockk.asked } returns this@RatingPromptViewModelTest.asked
-                every { settle(any(), any()) } answers { asked.value = RatingPromptAsked(secondArg(), setOf(firstArg())) }
+                every { settle(any(), any()) } answers
+                    { this@RatingPromptViewModelTest.asked.value = RatingPromptAsked(secondArg(), setOf(firstArg())) }
             }
     }
 
@@ -139,7 +140,7 @@ class RatingPromptViewModelTest {
         name = name,
         brand = brand,
         servingSize = 1.0,
-        servingUnit = Food.ServingUnit.serving,
+        servingUnit = Food.ServingUnit.g,
         calories = 520.0,
         protein = 24.0,
         carbs = 60.0,
