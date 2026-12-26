@@ -9,7 +9,9 @@ vi.mock('$lib/server/env', () => ({
 vi.mock('$lib/server/apple-secret', () => ({ appleConfig: () => null }));
 vi.mock('$lib/server/rate-limit', () => ({ rateLimit: vi.fn() }));
 vi.mock('$lib/server/client-ip', () => ({ getRequestIp: () => '127.0.0.1' }));
-const findOrCreateUserByIdentity = vi.hoisted(() => vi.fn(async () => ({ id: 'u1' })));
+const findOrCreateUserByIdentity = vi.hoisted(() =>
+	vi.fn(async () => ({ id: 'u1', locale: 'de' }))
+);
 vi.mock('$lib/server/auth-account', async () => {
 	class SignupClosedError extends Error {}
 	return { findOrCreateUserByIdentity, SignupClosedError };
@@ -19,6 +21,10 @@ vi.mock('$lib/server/oauth', () => ({
 	FIRST_PARTY_SCOPES: ['mcp:access', 'account:manage'],
 	ACCESS_TOKEN_LIFETIME_MS: 3_600_000
 }));
+const isSecondFactorEnabled = vi.hoisted(() => vi.fn(async () => false));
+vi.mock('$lib/server/local-auth/second-factor', () => ({ isSecondFactorEnabled }));
+const holdForSecondFactor = vi.hoisted(() => vi.fn(() => 'ticket-1'));
+vi.mock('$lib/server/local-auth/sign-in', () => ({ holdForSecondFactor }));
 
 const verifyIdToken = vi.fn();
 vi.mock('$lib/server/oidc-jwt', () => ({
@@ -28,6 +34,7 @@ vi.mock('$lib/server/oidc-jwt', () => ({
 import { POST } from './+server';
 import { SignupClosedError } from '$lib/server/auth-account';
 import { boundAppleNonce } from '$lib/server/apple-nonce';
+import { expectResponseContract } from '../../../../../../tests/helpers/contract';
 
 const call = (body: unknown) =>
 	POST({
@@ -163,5 +170,47 @@ describe('POST /api/auth/mobile/apple', () => {
 		const boom = new Error('db down');
 		findOrCreateUserByIdentity.mockRejectedValueOnce(boom);
 		await expect(call({ identity_token: 'jwt', nonce: 'n' })).rejects.toBe(boom);
+	});
+
+	describe('for an account with two-factor sign-in', () => {
+		const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+
+		it('sends the app on to the page that asks for the code instead of minting tokens', async () => {
+			isSecondFactorEnabled.mockResolvedValueOnce(true);
+			verifyIdToken.mockResolvedValueOnce({ sub: 'apple-sub' });
+
+			const res = await call({
+				identity_token: 'jwt',
+				nonce: 'n',
+				state: 's1',
+				code_challenge: challenge
+			});
+
+			expect(res.status).toBe(409);
+			await expectResponseContract('POST', '/api/auth/mobile/apple', res);
+			expect(await res.json()).toEqual({
+				error: 'This account asks for a second factor',
+				code: 'two_factor_required',
+				continue_path: '/login/verify?ticket=ticket-1'
+			});
+			expect(holdForSecondFactor).toHaveBeenCalledWith({
+				userId: 'u1',
+				locale: 'de',
+				destination: { kind: 'app', state: 's1', codeChallenge: challenge }
+			});
+		});
+
+		it('refuses a build that cannot go on', async () => {
+			isSecondFactorEnabled.mockResolvedValueOnce(true);
+			verifyIdToken.mockResolvedValueOnce({ sub: 'apple-sub' });
+
+			const res = await call({ identity_token: 'jwt', nonce: 'n' });
+
+			expect(res.status).toBe(409);
+			const body = await res.json();
+			expect(body.code).toBe('two_factor_required');
+			expect(body).not.toHaveProperty('continue_path');
+			expect(body).not.toHaveProperty('access_token');
+		});
 	});
 });

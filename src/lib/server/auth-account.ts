@@ -1,8 +1,9 @@
 import { and, eq } from 'drizzle-orm';
-import { getDB, identities, users } from './db';
+import { getDB, identities, localCredentials, users } from './db';
 import type { ProviderId, ProviderProfile } from './auth-providers';
 import type { User } from './db';
 import { config } from './env';
+import { LOCAL_PROVIDER } from './local-auth/accounts';
 
 /**
  * Only claims the provider actually returned are written back. Providers differ in
@@ -161,9 +162,18 @@ export async function unlinkIdentity(userId: string, identityId: string): Promis
 		const owned = await tx.select().from(identities).where(eq(identities.userId, userId));
 		const target = owned.find((identity) => identity.id === identityId);
 		if (!target) return;
-		if (owned.length <= 1) throw new LastIdentityError();
+		// A username is no way in while local accounts are off.
+		const remaining = owned.filter(
+			(identity) =>
+				identity !== target &&
+				(identity.provider !== LOCAL_PROVIDER || config.localAccounts.enabled)
+		);
+		if (remaining.length === 0) throw new LastIdentityError();
 
 		await tx.delete(identities).where(eq(identities.id, identityId));
+		if (target.provider === LOCAL_PROVIDER) {
+			await tx.delete(localCredentials).where(eq(localCredentials.userId, userId));
+		}
 		// Keep the legacy column consistent so it cannot resurrect a removed link.
 		if (target.provider === 'infomaniak') {
 			await tx.update(users).set({ infomaniakSub: null }).where(eq(users.id, userId));

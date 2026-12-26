@@ -51,6 +51,13 @@ class AuthManagerTest {
     }
 
     @Test
+    fun aPasskeyOpensTheServersOwnSignInPage() {
+        assertTrue(authManager.buildLoginUrl("s", LoginProvidersResponse.PASSKEY).contains("&provider=local&code_challenge="))
+        assertTrue(authManager.buildLoginUrl("s", LoginProvidersResponse.LOCAL).contains("&provider=local&code_challenge="))
+        assertTrue(authManager.buildLoginUrl("s", "google").contains("&provider=google&"))
+    }
+
+    @Test
     fun validateStateReturnsFalseForNonMatchingState() {
         authManager.buildLoginUrl("expected-state")
         assertFalse(authManager.validateState("wrong-state"))

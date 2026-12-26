@@ -11,7 +11,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description List the OIDC providers the server has credentials for. Called by the mobile sign-in screens before any session exists, to decide which provider buttons to show. */
+		/** @description List the ways to sign in at this server: the OIDC providers it has credentials for, and whether its own sign-in page takes a username and password (`localAccounts`) or a passkey (`passkeys`), which an app opens with `provider=local`. Called by the mobile sign-in screens before any session exists, to decide which buttons to show. */
 		get: operations['getAuthProviders'];
 		put?: never;
 		post?: never;
@@ -47,7 +47,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange. With `server_origin` (the address the app signed in at) the token must carry the nonce bound to that address, SHA-256 over the byte 0xff, the address, the byte 0x00 and the raw nonce, and the address must be this server's own (401 otherwise); without it the token carries the SHA-256 of the raw nonce. */
+		/** @description Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange. With `server_origin` (the address the app signed in at) the token must carry the nonce bound to that address, SHA-256 over the byte 0xff, the address, the byte 0x00 and the raw nonce, and the address must be this server's own (401 otherwise); without it the token carries the SHA-256 of the raw nonce. An account with two-factor sign-in gets 409; send `state` and `code_challenge` (S256) to be given the page where the sign-in goes on. */
 		post: operations['mobileAppleSignIn'];
 		delete?: never;
 		options?: never;
@@ -1884,6 +1884,8 @@ export interface components {
 			nonce: string;
 			name?: string;
 			server_origin?: string;
+			state?: string;
+			code_challenge?: string;
 		};
 		GoalsUpdate: {
 			calorieGoal: number;
@@ -2671,6 +2673,8 @@ export interface components {
 		AuthProvidersResponse: {
 			providers: string[];
 			nativeProviders?: string[];
+			localAccounts?: boolean;
+			passkeys?: boolean;
 		};
 		MobileTokenResponse: {
 			access_token: string;
@@ -2686,6 +2690,12 @@ export interface components {
 			error: string;
 			/** @constant */
 			code: 'signup_closed';
+		};
+		TwoFactorRequiredResponse: {
+			error: string;
+			/** @constant */
+			code: 'two_factor_required';
+			continue_path?: string;
 		};
 		GoalsResponse: {
 			goals: components['schemas']['Goals'] | null;
@@ -4963,6 +4973,15 @@ export interface components {
 				'application/json': components['schemas']['MessageErrorResponse'];
 			};
 		};
+		/** @description The token is valid but the account asks for a second factor (code: two_factor_required). Open `continue_path` on the server in a browser; it ends in the same deep link with a one-time code as the redirect flow. */
+		AuthTwoFactorRequiredResponse: {
+			headers: {
+				[name: string]: unknown;
+			};
+			content: {
+				'application/json': components['schemas']['TwoFactorRequiredResponse'];
+			};
+		};
 		/** @description Unauthorized */
 		UnauthorizedResponse: {
 			headers: {
@@ -5107,6 +5126,7 @@ export interface operations {
 			401: components['responses']['AuthUnauthorizedResponse'];
 			403: components['responses']['AuthSignupClosedResponse'];
 			404: components['responses']['AuthNotFoundResponse'];
+			409: components['responses']['AuthTwoFactorRequiredResponse'];
 			429: components['responses']['AuthRateLimitedResponse'];
 		};
 	};

@@ -34,16 +34,20 @@ vi.mock('$lib/server/auth-account', () => {
 		IdentityConflictError
 	};
 });
-vi.mock('$lib/server/mobile-auth', () => ({
+const completeSignIn = vi.hoisted(() => vi.fn());
+vi.mock('$lib/server/local-auth/sign-in', () => ({ completeSignIn }));
+vi.mock('$lib/server/mobile-auth', async (importOriginal) => ({
+	appCallbackUrl: (await importOriginal<typeof import('$lib/server/mobile-auth')>()).appCallbackUrl,
 	consumePendingState: () => ({
 		provider: 'google',
 		codeVerifier: 'v',
 		nonce: 'n',
 		appCodeChallenge: 'c'
-	}),
-	createOneTimeCode: () => 'otc'
+	})
 }));
-vi.mock('$lib/server/auth-transactions', () => ({
+vi.mock('$lib/server/db', () => ({}));
+vi.mock('$lib/server/auth-transactions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth-transactions')>()),
 	consumeWebTransaction: () => ({ flow: 'login', provider: 'google', nonce: 'n' })
 }));
 
@@ -81,7 +85,7 @@ describe('a sign-in the sign-up allowlist refuses', () => {
 
 	test('the mobile callback hands signup_closed and the state back to the app', async () => {
 		await expect(
-			handleMobileCallback({ code: 'c', state: 'st 1', clientAddress: '1' })
+			handleMobileCallback({ code: 'c', state: 'st 1', clientAddress: '1' } as never)
 		).rejects.toMatchObject({
 			status: 302,
 			location: 'bissbilanz://oauth/callback?error=signup_closed&state=st%201'
@@ -101,8 +105,41 @@ describe('other failures are not turned into signup_closed', () => {
 	});
 
 	test('mobile', async () => {
-		await expect(handleMobileCallback({ code: 'c', state: 's', clientAddress: '1' })).rejects.toBe(
-			boom
+		await expect(
+			handleMobileCallback({ code: 'c', state: 's', clientAddress: '1' } as never)
+		).rejects.toBe(boom);
+	});
+});
+
+describe('a provider sign-in ends like every other one', () => {
+	const user = { id: 'user-1', locale: 'de' };
+	beforeEach(() => {
+		findOrCreateUserByIdentity.mockReset();
+		findOrCreateUserByIdentity.mockResolvedValue(user);
+		completeSignIn.mockReset();
+	});
+
+	test.each([
+		['web', () => handleWebCallback(web as never)],
+		['form post', () => handleFormPostCallback({ ...web, appleUserField: null } as never)]
+	])('%s: goes where the sign-in says, a second factor included', async (_name, callback) => {
+		completeSignIn.mockResolvedValue({ location: '/de/login/verify', external: false });
+		await expect(callback()).rejects.toMatchObject({ location: '/de/login/verify' });
+		expect(completeSignIn).toHaveBeenCalledWith(
+			expect.objectContaining({ user, method: 'provider', destination: { kind: 'web' } })
+		);
+	});
+
+	test('mobile: hands the app’s state and challenge on', async () => {
+		completeSignIn.mockResolvedValue({ location: 'bissbilanz://x', external: true });
+		await expect(
+			handleMobileCallback({ code: 'c', state: 's', cookies, clientAddress: '1' } as never)
+		).rejects.toMatchObject({ status: 302, location: 'bissbilanz://x' });
+		expect(completeSignIn).toHaveBeenCalledWith(
+			expect.objectContaining({
+				method: 'provider',
+				destination: { kind: 'app', state: 's', codeChallenge: 'c' }
+			})
 		);
 	});
 });

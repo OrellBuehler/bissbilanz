@@ -12,6 +12,7 @@
 	const tabs = $derived(
 		[
 			{ id: 'general', label: m.settings_tab_general(), href: '/settings' },
+			{ id: 'security', label: m.signin_security_tab(), href: '/settings/security' },
 			{ id: 'reminders', label: m.settings_tab_reminders(), href: '/settings/reminders' },
 			{ id: 'mcp', label: m.settings_tab_mcp(), href: '/settings/mcp' }
 		].filter((tab) => tab.id !== 'mcp' || data.mcpEnabled)
@@ -19,11 +20,8 @@
 
 	const pathname = $derived(deLocalizeHref(page.url.pathname));
 	const active = $derived(
-		pathname.startsWith('/settings/reminders')
-			? 'reminders'
-			: pathname.startsWith('/settings/mcp')
-				? 'mcp'
-				: 'general'
+		['security', 'reminders', 'mcp'].find((id) => pathname.startsWith(`/settings/${id}`)) ??
+			'general'
 	);
 </script>
 

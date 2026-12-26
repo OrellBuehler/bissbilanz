@@ -1,7 +1,6 @@
 import { error, redirect, type Cookies } from '@sveltejs/kit';
 import * as Sentry from '@sentry/sveltekit';
 import { JOSEError } from 'jose/errors';
-import { config } from './env';
 import { getProvider, type ProviderConfig, type ProviderProfile } from './auth-providers';
 import { exchangeCodeForTokens, fetchUserInfo, type TokenResponse } from './oidc';
 import { verifyIdToken } from './oidc-jwt';
@@ -11,11 +10,11 @@ import {
 	IdentityConflictError,
 	SignupClosedError
 } from './auth-account';
-import { createSession } from './session';
+import { completeSignIn } from './local-auth/sign-in';
 import { assertState } from './oidc-validate';
 import { rateLimit } from './rate-limit';
 import { noteRateLimited } from './errors';
-import { consumePendingState, createOneTimeCode } from './mobile-auth';
+import { appCallbackUrl, consumePendingState } from './mobile-auth';
 import { consumeWebTransaction, type WebAuthTransaction } from './auth-transactions';
 import {
 	baseLocale,
@@ -113,37 +112,7 @@ async function webSignIn(
 	}
 }
 
-/** Today in the user's language: a German account lands on /de/home. */
-const homeFor = (locale: string | null | undefined) =>
-	localizeHref('/home', { locale: isLocale(locale) ? locale : baseLocale });
-
-export async function startSession(input: {
-	userId: string;
-	locale: string | null;
-	refreshToken?: string;
-	cookies: Cookies;
-}) {
-	const session = await createSession(input.userId, input.refreshToken);
-
-	input.cookies.set('session', session.token, {
-		path: '/',
-		httpOnly: true,
-		secure: config.app.secureCookies,
-		sameSite: 'lax',
-		maxAge: 60 * 60 * 24 * 7 // 7 days
-	});
-
-	// Restore language preference via Paraglide locale cookie
-	input.cookies.set('PARAGLIDE_LOCALE', input.locale || 'en', {
-		path: '/',
-		maxAge: 34560000, // ~400 days, matches Paraglide's cookieMaxAge
-		httpOnly: false, // Paraglide reads this client-side
-		secure: config.app.secureCookies,
-		sameSite: 'lax'
-	});
-}
-
-const SETTINGS_PATH = '/settings';
+const SETTINGS_PATH = '/settings/security';
 
 /**
  * Completes a link flow: attaches the identity to the signed-in user and returns
@@ -218,14 +187,15 @@ export async function handleWebCallback(input: {
 
 	const user = await webSignIn(provider.id, profile, detectLocale(input.request));
 
-	await startSession({
-		userId: user.id,
-		locale: user.locale,
+	const { location } = await completeSignIn({
+		user,
+		method: 'provider',
+		destination: { kind: 'web' },
 		refreshToken: tokens.refresh_token,
 		cookies: input.cookies
 	});
 
-	throw redirect(302, homeFor(user.locale));
+	throw redirect(302, location);
 }
 
 /**
@@ -292,15 +262,16 @@ export async function handleFormPostCallback(input: {
 
 	const user = await webSignIn(provider.id, profile, detectLocale(input.request));
 
-	await startSession({
-		userId: user.id,
-		locale: user.locale,
+	const { location } = await completeSignIn({
+		user,
+		method: 'provider',
+		destination: { kind: 'web' },
 		refreshToken: tokens.refresh_token,
 		cookies: input.cookies
 	});
 
 	// 303 so the browser follows up with a GET, which carries the fresh session cookie.
-	throw redirect(303, homeFor(user.locale));
+	throw redirect(303, location);
 }
 
 /**
@@ -310,6 +281,7 @@ export async function handleFormPostCallback(input: {
 export async function handleMobileCallback(input: {
 	code: string | null;
 	state: string | null;
+	cookies: Cookies;
 	clientAddress: string;
 }): Promise<never> {
 	if (!input.code || !input.state) {
@@ -343,19 +315,18 @@ export async function handleMobileCallback(input: {
 		user = await findOrCreateUserByIdentity(provider.id, profile, 'en');
 	} catch (e) {
 		if (e instanceof SignupClosedError) {
-			throw redirect(
-				302,
-				`bissbilanz://oauth/callback?error=${SIGNUP_CLOSED}&state=${encodeURIComponent(input.state)}`,
-				{ external: true }
-			);
+			throw redirect(302, appCallbackUrl(input.state, { error: SIGNUP_CLOSED }), {
+				external: true
+			});
 		}
 		throw e;
 	}
-	const oneTimeCode = createOneTimeCode(user.id, pending.appCodeChallenge);
+	const { location, external } = await completeSignIn({
+		user,
+		method: 'provider',
+		destination: { kind: 'app', state: input.state, codeChallenge: pending.appCodeChallenge },
+		cookies: input.cookies
+	});
 
-	throw redirect(
-		302,
-		`bissbilanz://oauth/callback?code=${encodeURIComponent(oneTimeCode)}&state=${encodeURIComponent(input.state)}`,
-		{ external: true }
-	);
+	throw redirect(302, location, { external });
 }

@@ -12,6 +12,9 @@ import { oidcCookieOptions } from '$lib/server/oidc-cookies';
 import { storeWebTransaction } from '$lib/server/auth-transactions';
 import { rateLimit } from '$lib/server/rate-limit';
 import { noteRateLimited } from '$lib/server/errors';
+import { AuthError } from '$lib/server/local-auth/errors';
+import { requireConfirmation } from '$lib/server/local-auth/confirmation';
+import { localizeHref } from '$lib/paraglide/runtime';
 import type { RequestHandler } from './$types';
 import { getRequestIp } from '$lib/server/client-ip';
 
@@ -23,7 +26,19 @@ export const GET: RequestHandler = async (event) => {
 	// Linking connects another provider to the signed-in account rather than
 	// creating a second one, so it only makes sense while signed in.
 	const isLink = url.searchParams.get('link') === '1';
-	if (isLink && !locals.user) throw error(401, 'Sign in before connecting another account');
+	if (isLink) {
+		if (!locals.user || !locals.session) {
+			throw error(401, 'Sign in before connecting another account');
+		}
+		try {
+			await requireConfirmation(locals.session);
+		} catch (err) {
+			if (err instanceof AuthError) {
+				throw redirect(303, localizeHref(`/settings/security?link_error=${err.code}`));
+			}
+			throw err;
+		}
+	}
 
 	try {
 		rateLimit(`auth:login:${getRequestIp(event)}`, 5, 60_000);

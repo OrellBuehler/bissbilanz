@@ -430,7 +430,9 @@ describe('admin flag', () => {
 		await expect(setAdminFlag(db(), unknownId, true)).rejects.toThrow(
 			`No user matching "${unknownId}"`
 		);
-		await expect(setAdminFlag(db(), '   ', true)).rejects.toThrow('A user email or id is required');
+		await expect(setAdminFlag(db(), '   ', true)).rejects.toThrow(
+			'A username, email or id is required'
+		);
 		expect(await db().select().from(adminAuditLog)).toHaveLength(0);
 	});
 });

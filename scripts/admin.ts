@@ -12,15 +12,16 @@ if (!databaseUrl) {
 const client = postgres(databaseUrl, { max: 1 });
 const db = drizzle(client, { schema });
 
-const label = (u: { id: string; email: string | null }) => `${u.email ?? '(no email)'} (${u.id})`;
+const label = (u: { id: string; email: string | null; name: string | null }) =>
+	`${u.email ?? u.name ?? '(no email)'} (${u.id})`;
 
-async function grant(emailOrId: string) {
-	const { user, changed } = await setAdminFlag(db, emailOrId, true);
+async function grant(name: string) {
+	const { user, changed } = await setAdminFlag(db, name, true);
 	console.log(changed ? `Granted admin to ${label(user)}` : `${label(user)} is already an admin`);
 }
 
-async function revoke(emailOrId: string) {
-	const { user, changed } = await setAdminFlag(db, emailOrId, false);
+async function revoke(name: string) {
+	const { user, changed } = await setAdminFlag(db, name, false);
 	console.log(changed ? `Revoked admin from ${label(user)}` : `${label(user)} is not an admin`);
 }
 
@@ -34,10 +35,10 @@ const [cmd, ...args] = process.argv.slice(2);
 
 try {
 	if (cmd === 'grant') {
-		if (!args[0]) throw new Error('Usage: admin grant <email|id>');
+		if (!args[0]) throw new Error('Usage: admin grant <username|email|id>');
 		await grant(args[0]);
 	} else if (cmd === 'revoke') {
-		if (!args[0]) throw new Error('Usage: admin revoke <email|id>');
+		if (!args[0]) throw new Error('Usage: admin revoke <username|email|id>');
 		await revoke(args[0]);
 	} else if (cmd === 'list') {
 		await list();
