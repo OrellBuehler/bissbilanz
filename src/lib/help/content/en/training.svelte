@@ -1,0 +1,51 @@
+<h2 class="mb-3 mt-8 text-xl font-semibold">Switching it on</h2>
+<p class="mb-6">
+	Training is optional and off at first. Turn on <strong>Log workouts and cardio</strong> under
+	<strong>Settings → Training</strong>, and it appears on all your devices. On phones you choose
+	which tab it replaces, or leave it under <strong>More</strong>; that choice belongs to each
+	device. Turning it off again hides the screens and keeps everything you logged.
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">A strength workout</h2>
+<p class="mb-6">
+	<strong>Start workout</strong> begins with an empty one, or repeats one of your last. The screen
+	shows one set at a time with the weight and repetitions of last time filled in: change what is
+	different, tap
+	<strong>Done</strong>, and the rest timer starts. Timed exercises such as a plank run a timer
+	instead, one side after the other where that applies. You can add sets and warm-ups, change the
+	rest between sets and write a note at any time. <strong>All exercises</strong> lists the whole workout:
+	reorder, swap, skip or remove an exercise there, or join it with the next one as a superset. In the
+	browser, keep the page open to hear the end of a rest.
+</p>
+<p class="mb-6">
+	After the last set of an exercise Bissbilanz asks how many more repetitions were possible. In
+	Settings you can have it ask after every set or never, and show the answer as RPE. The question is
+	optional.
+</p>
+<p class="mb-6">
+	Every tap is saved on the device, so a closed app or a lost connection costs you nothing. If you
+	forget to finish, Bissbilanz asks after two hours without a set, and ends the workout at its last
+	set after a day.
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">Cardio</h2>
+<p class="mb-6">
+	<strong>Log cardio</strong> takes the activity, the minutes, and if you like the distance and how hard
+	it was. From that come your easy, moderate and hard minutes. With a logged body weight you also see
+	an estimate of the calories above resting. Workout calories do not change your calorie goal for the
+	day.
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">Exercises</h2>
+<p class="mb-6">
+	The list comes with over 200 exercises, each with its main and helping muscles and a short
+	explanation. Search it, or filter by equipment and muscle. If one is missing, add your own with
+	<strong>New exercise</strong>. An own exercise you no longer need can be removed from the list;
+	the workouts you logged with it stay as they are.
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">Correcting a workout</h2>
+<p class="mb-6">
+	Open a workout from the history to change its sets, times and notes, to do it again, or to delete
+	it.
+</p>

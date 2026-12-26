@@ -20,14 +20,17 @@ results.push(boot);
 if (!boot.ok) process.exit(report(results));
 await ensureGenerated();
 
-console.log('running svelte-check, lint, prettier, constants and analytics in parallel...');
+console.log(
+	'running svelte-check, lint, prettier, constants, analytics and training data in parallel...'
+);
 results.push(
 	...(await Promise.all([
 		runStep('svelte-check', ['bun', 'run', 'check:svelte']),
 		runStep('lint', ['bun', 'run', 'lint']),
 		runStep('prettier --check', ['bunx', 'prettier', '--check', '.']),
 		runStep('constants:check', ['bun', 'run', 'constants:check']),
-		runStep('analytics:check', ['bun', 'run', 'analytics:check'])
+		runStep('analytics:check', ['bun', 'run', 'analytics:check']),
+		runStep('training:check', ['bun', 'run', 'training:check'])
 	]))
 );
 

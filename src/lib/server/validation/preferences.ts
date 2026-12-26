@@ -10,6 +10,12 @@ import {
 	REFERENCE_KEYS,
 	customReferenceMax
 } from '$lib/analytics/nutrient-reference-sets';
+import {
+	EFFORT_PROMPTS,
+	EFFORT_SCALES,
+	MAX_HEART_RATE_SOURCES,
+	TRAINING_NOTES
+} from '$lib/training/preferences';
 
 const timeStringSchema = z.string().regex(/^\d{2}:\d{2}$/);
 
@@ -107,6 +113,32 @@ export const preferencesUpdateSchema = z
 			description:
 				"The user's own reference values, used while nutrientReferenceSet is 'custom': nutrient key (a key of the reference table, e.g. 'vitaminD', 'iron', 'fiber') to a positive amount in that nutrient's unit (g, mg or µg, as the nutrient gaps report names it), the same for both sexes, at most 100 times the larger US value. Niacin (vitaminB3) is an amount of niacin equivalents (mg NE), compared with the intake estimated as niacin plus protein in g / 6. Replaces the whole stored map; null clears it. The map is kept when another set is chosen."
 		}),
+		trainingEnabled: z.boolean().optional().meta({
+			description: 'Shows the workout module. Off by default.'
+		}),
+		effortPrompt: z.enum(EFFORT_PROMPTS).optional().meta({
+			description:
+				"When the app asks how many repetitions were left: after the last set of an exercise ('last', the default), after every set or never."
+		}),
+		effortScale: z.enum(EFFORT_SCALES).optional().meta({
+			description: "Shows effort as repetitions left ('left', the default) or as RPE ('rpe')."
+		}),
+		hiddenMuscles: z
+			.array(
+				z
+					.string()
+					.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+					.max(64)
+			)
+			.max(60)
+			.optional()
+			.meta({ description: 'Ids of the muscle groups the app leaves out.' }),
+		trainingNotes: z.array(z.enum(TRAINING_NOTES)).max(TRAINING_NOTES.length).optional().meta({
+			description:
+				"The optional hints that are on: eating little for the training ('low_food', on by default), the question how recovered the user feels ('readiness') and the range of motion checks ('range_tests')."
+		}),
+		maxHeartRate: z.number().int().min(60).max(250).nullable().optional(),
+		maxHeartRateSource: z.enum(MAX_HEART_RATE_SOURCES).nullable().optional(),
 		// Who resolves queued AI tasks — the MCP assistant, the user's iPhone, or
 		// server-side Claude. 'claude' is accepted whether or not it is available.
 		aiTaskProcessor: z.enum(aiTaskProcessorKindValues).optional(),

@@ -63,6 +63,12 @@
 					of fasts you track.
 				</li>
 				<li>
+					<strong>Workouts:</strong> If you switch on training, the workouts you log: exercises, sets,
+					weights, repetitions, times, distance, how hard it felt and your notes, including a note about
+					pain if you write one, and the exercises, plans, goals and range of motion checks you create.
+					Your body weight is copied into a workout to estimate its calories.
+				</li>
+				<li>
 					<strong>Meal photos for AI estimation:</strong> If you use the AI meal estimation feature, the
 					photo you submit is stored with the task while it is pending. It is deleted automatically 30
 					days after you log or dismiss the meal, or 30 days after the latest message of a conversation

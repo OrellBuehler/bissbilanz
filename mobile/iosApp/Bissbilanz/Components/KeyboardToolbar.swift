@@ -6,9 +6,10 @@ extension View {
     /// is the only way to dismiss them) plus interactive swipe-to-dismiss while
     /// scrolling the form. Attach to the `Form`, `List`, or `ScrollView` of an
     /// editing sheet, before the `safeAreaInset` of its bottom bar, so Done sits
-    /// above that bar.
-    func keyboardDismissable() -> some View {
-        modifier(KeyboardDismissal())
+    /// above that bar. `withIcon` shows a keyboard glyph instead of the word, where
+    /// "Done" means something else.
+    func keyboardDismissable(withIcon: Bool = false) -> some View {
+        modifier(KeyboardDismissal(withIcon: withIcon))
     }
 }
 
@@ -16,6 +17,8 @@ extension View {
 /// that toolbar floats over the form's bottom bar, and its empty part takes the
 /// taps meant for the stepper under it.
 private struct KeyboardDismissal: ViewModifier {
+    let withIcon: Bool
+
     @State private var isEditing = false
 
     func body(content: Content) -> some View {
@@ -28,23 +31,32 @@ private struct KeyboardDismissal: ViewModifier {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if isEditing {
-                    KeyboardDoneBar()
+                    KeyboardDoneBar(withIcon: withIcon)
                 }
             }
     }
 }
 
 private struct KeyboardDoneBar: View {
+    let withIcon: Bool
+
     var body: some View {
         HStack {
             Spacer()
-            Button(L10n.done) {
+            Button {
                 UIApplication.shared.sendAction(
                     #selector(UIResponder.resignFirstResponder),
                     to: nil,
                     from: nil,
                     for: nil
                 )
+            } label: {
+                if withIcon {
+                    Image(systemName: "keyboard.chevron.compact.down")
+                        .accessibilityLabel(L10n.trainingHideKeyboard)
+                } else {
+                    Text(L10n.done)
+                }
             }
             .buttonStyle(.ledgerTertiary)
         }

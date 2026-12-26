@@ -57,6 +57,49 @@ class NavTabPrefsTest {
     }
 
     @Test
+    fun trainingIsATabOnlyWhileItIsSwitchedOn() {
+        val prefs = NavTabPrefs(context)
+        prefs.setTabs(listOf("foods", "favorites", "insights"))
+        prefs.setTraining(true)
+        prefs.addTraining(replaced = "favorites")
+        assertEquals(listOf("foods", "training", "insights"), prefs.read().tabs)
+
+        // Switched off on another device: gone from the bar, back in its place when on again.
+        prefs.setTraining(false)
+        assertEquals(listOf("foods", "insights"), prefs.read().tabs)
+        prefs.setTraining(true)
+        assertEquals(listOf("foods", "training", "insights"), prefs.read().tabs)
+    }
+
+    @Test
+    fun switchingTrainingOnAgainRemembersTheTabItReplaced() {
+        val prefs = NavTabPrefs(context)
+        prefs.setTabs(listOf("foods", "favorites", "insights"))
+        prefs.setTraining(true)
+        prefs.addTraining(replaced = "favorites")
+        prefs.setTraining(false)
+
+        prefs.setTraining(true)
+        prefs.addTraining()
+        prefs.removeTraining()
+
+        assertEquals(listOf("foods", "favorites", "insights"), prefs.tabs())
+    }
+
+    @Test
+    fun switchingTrainingOffGivesTheReplacedTabItsPlaceBack() {
+        val prefs = NavTabPrefs(context)
+        prefs.setTraining(true)
+        prefs.addTraining(replaced = "favorites")
+        prefs.setTabs(listOf("training", "foods", "insights"))
+
+        prefs.removeTraining()
+
+        assertEquals(listOf("favorites", "foods", "insights"), prefs.tabs())
+        assertNull(raw.getString(NavTabPrefs.KEY_TRAINING_REPLACED, null))
+    }
+
+    @Test
     fun everyTabCandidateResolvesToADestination() {
         val navController = TestNavHostController(context)
         navController.navigatorProvider.addNavigator(ComposeNavigator())

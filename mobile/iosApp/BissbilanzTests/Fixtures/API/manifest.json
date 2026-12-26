@@ -955,6 +955,30 @@
 				}
 			]
 		},
+		"TrainingExercisesResponse": {
+			"enumVariants": [],
+			"full": "TrainingExercisesResponse.full.json",
+			"minimal": "TrainingExercisesResponse.minimal.json",
+			"operations": [
+				{
+					"method": "GET",
+					"operationId": "listTrainingExercises",
+					"path": "/api/training/exercises"
+				}
+			]
+		},
+		"TrainingSessionsResponse": {
+			"enumVariants": [],
+			"full": "TrainingSessionsResponse.full.json",
+			"minimal": "TrainingSessionsResponse.minimal.json",
+			"operations": [
+				{
+					"method": "GET",
+					"operationId": "listTrainingSessions",
+					"path": "/api/training/sessions"
+				}
+			]
+		},
 		"WeeklyStatsResponse": {
 			"enumVariants": [],
 			"full": "WeeklyStatsResponse.full.json",

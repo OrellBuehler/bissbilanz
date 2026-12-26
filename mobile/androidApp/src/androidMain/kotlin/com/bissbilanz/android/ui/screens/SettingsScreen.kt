@@ -19,6 +19,7 @@ import com.bissbilanz.android.bulk.formatCount
 import com.bissbilanz.android.health.HealthConnectService
 import com.bissbilanz.android.navigation.LocalBarRoutes
 import com.bissbilanz.android.navigation.NavTabPrefs
+import com.bissbilanz.android.navigation.NavTabs
 import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.ui.components.AppSnackbarHost
@@ -79,6 +80,7 @@ fun SettingsScreen(navController: NavController) {
     var showSignInDialog by rememberSaveable { mutableStateOf(false) }
     var showMoveSheet by rememberSaveable { mutableStateOf(false) }
     var showServerSheet by rememberSaveable { mutableStateOf(false) }
+    var showTrainingTabSheet by rememberSaveable { mutableStateOf(false) }
     val serverConfig: ServerConfig = koinInject()
     val serverUrl by serverConfig.flow.collectAsStateWithLifecycle()
     val serverHost = ServerUrl.hostOf(serverUrl)
@@ -100,6 +102,8 @@ fun SettingsScreen(navController: NavController) {
     val downgradeState by viewModel.downgradeState.collectAsStateWithLifecycle()
     val runPurpose by viewModel.runPurpose.collectAsStateWithLifecycle()
     val downgradeRunning = downgradeState.isInProgress
+    val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
+    val unsentWorkout by viewModel.unsentWorkout.collectAsStateWithLifecycle()
     var editedNutrients by remember { mutableStateOf<Set<String>?>(null) }
     var nutrientsDirty by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -153,6 +157,24 @@ fun SettingsScreen(navController: NavController) {
                         showUnsyncedSignOutDialog = false
                         viewModel.logout()
                     },
+                    tone = DialogActionTone.Destructive,
+                )
+            },
+        )
+    }
+
+    if (unsentWorkout) {
+        LedgerAlertDialog(
+            onDismissRequest = viewModel::keepWorkout,
+            title = stringResource(R.string.training_sign_out_title),
+            text = stringResource(R.string.training_sign_out_message),
+            dismissButton = {
+                DialogAction(stringResource(R.string.dialog_cancel), viewModel::keepWorkout, tone = DialogActionTone.Dismiss)
+            },
+            confirmButton = {
+                DialogAction(
+                    stringResource(R.string.bulk_upload_sign_out_confirm),
+                    { viewModel.logout(discardWorkout = true) },
                     tone = DialogActionTone.Destructive,
                 )
             },
@@ -222,6 +244,17 @@ fun SettingsScreen(navController: NavController) {
         ServerSheet(onDismiss = { showServerSheet = false })
     }
 
+    if (showTrainingTabSheet) {
+        TrainingTabSheet(
+            tabs = NavTabs.visible(tabConfig.tabs, signedIn = !isLocalMode),
+            onReplace = {
+                tabPrefs.addTraining(replaced = it)
+                showTrainingTabSheet = false
+            },
+            onDismiss = { showTrainingTabSheet = false },
+        )
+    }
+
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -248,6 +281,7 @@ fun SettingsScreen(navController: NavController) {
                     isLocalMode,
                     healthAvailable,
                     appFunctions = appFunctionsAccess.takeIf { appFunctionsAvailable },
+                    training = prefs?.trainingEnabled == true,
                 )
 
                 SettingsSection(stringResource(R.string.settings_daily_goals)) {
@@ -267,6 +301,23 @@ fun SettingsScreen(navController: NavController) {
                     onAdjustmentChange = { viewModel.updateActivityGoalAdjustment(it) },
                     onCreditPercentChange = { viewModel.updateActivityCreditPercent(it) },
                 )
+
+                // An older server does not know Training; without an account the phone keeps it.
+                if (isLocalMode || prefs?.trainingEnabled != null) {
+                    TrainingSettingsSection(
+                        prefs = prefs,
+                        onEnabledChange = { enabled ->
+                            viewModel.updateTrainingEnabled(enabled)
+                            when {
+                                !enabled -> tabPrefs.removeTraining()
+                                mustReplaceForTraining(tabConfig.tabs) -> showTrainingTabSheet = true
+                                else -> tabPrefs.addTraining()
+                            }
+                        },
+                        onPromptChange = { viewModel.updateEffortPrompt(it) },
+                        onScaleChange = { viewModel.updateEffortScale(it) },
+                    )
+                }
 
                 if (!isLocalMode) {
                     AiTaskProcessorCard(
@@ -303,6 +354,7 @@ fun SettingsScreen(navController: NavController) {
                     signedIn = !isLocalMode,
                     onTabsChange = tabPrefs::setTabs,
                     onLandingChange = tabPrefs::setLanding,
+                    training = tabConfig.training,
                 )
 
                 // Custom meal types (server-only, hidden in Local mode)
@@ -334,7 +386,7 @@ fun SettingsScreen(navController: NavController) {
                     authState = authState,
                     pendingSyncCount = pendingSyncCount,
                     exportingData = exportingData,
-                    signOutEnabled = !downgradeRunning,
+                    signOutEnabled = !downgradeRunning && !signingOut,
                     serverHost = serverHost,
                     serverEditable = isLocalMode && serverConfig.canChange,
                     onServer = { showServerSheet = true },

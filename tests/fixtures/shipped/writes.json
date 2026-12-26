@@ -303,6 +303,31 @@
 			}
 		},
 		{
+			"name": "preferences_widget_toggle_with_training",
+			"client": "ios 1.50.0",
+			"before": [
+				{
+					"operation": "PATCH /api/preferences",
+					"body": {
+						"trainingEnabled": true,
+						"effortPrompt": "every",
+						"effortScale": "rpe",
+						"hiddenMuscles": ["neck"],
+						"trainingNotes": ["readiness"],
+						"maxHeartRate": 182,
+						"maxHeartRateSource": "entered"
+					}
+				}
+			],
+			"operation": "PATCH /api/preferences",
+			"body": {
+				"showChartWidget": false
+			},
+			"changes": {
+				"showChartWidget": false
+			}
+		},
+		{
 			"name": "goals_calories",
 			"client": "ios 1.50.0",
 			"operation": "POST /api/goals",

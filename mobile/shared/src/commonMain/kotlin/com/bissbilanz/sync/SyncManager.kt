@@ -223,6 +223,7 @@ class SyncManager(
             val remaps = knownRemaps.toMutableMap()
 
             for (req in drained) {
+                if (isDocumentWrite(req.operation) && !syncQueue.contains(req.id)) continue
                 try {
                     val op = remapTempIds(req.operation, remaps, json)
 
@@ -325,6 +326,13 @@ class SyncManager(
                             synced++
                         }
 
+                        // A document write creates its row when there is none, so a 404 means
+                        // that the server does not know the route (yet), never that the row was
+                        // deleted elsewhere. Kept: dropping it would lose the workout.
+                        e.statusCode in listOf(404, 410) && req.operation is SyncOperation.UpsertTraining -> {
+                            parkFailed(req, ParkReason.NOT_SUPPORTED)
+                        }
+
                         // 404/410 on a create → it has no row of its own that could have
                         // been "deleted on another device"; its only 404 comes from a
                         // foodId/recipeId reference the server rejected as unowned/
@@ -350,6 +358,7 @@ class SyncManager(
                         // 409 with X-Sync-Conflict: server-newer → LWW lost; surface notice
                         e.statusCode == 409 && conflictHeader == "server-newer" -> {
                             syncQueue.remove(req.id)
+                            if (isDocumentWrite(req.operation)) syncQueue.forgetTrainingRefresh()
                             synced++
                             addConflict(
                                 "Offline change to ${req.operation.description} was superseded by a newer change from another device.",
@@ -617,6 +626,14 @@ class SyncManager(
 
             is SyncOperation.DeleteFast -> {
                 api.deleteFastingSession(op.id, idempotencyKey, clientEditedAt)
+            }
+
+            is SyncOperation.UpsertTraining -> {
+                api.putTraining(op.kind, op.id, op.body, idempotencyKey, clientEditedAt)
+            }
+
+            is SyncOperation.DeleteTraining -> {
+                api.deleteTraining(op.kind, op.id, idempotencyKey, clientEditedAt)
             }
 
             is SyncOperation.CreateSupplement -> {
@@ -1033,11 +1050,14 @@ class SyncManager(
             op is SyncOperation.DeleteRecipe ||
             op is SyncOperation.DeleteWeight ||
             op is SyncOperation.DeleteFast ||
+            op is SyncOperation.DeleteTraining ||
             op is SyncOperation.DeleteSupplement ||
             op is SyncOperation.DeleteSleep ||
             op is SyncOperation.DeleteDayProperties ||
             op is SyncOperation.UnlogSupplement ||
             op is SyncOperation.DeleteReminder
+
+    private fun isDocumentWrite(op: SyncOperation): Boolean = op is SyncOperation.UpsertTraining || op is SyncOperation.DeleteTraining
 
     /**
      * Ops that insert a brand-new server row. These have no prior record of their
@@ -1292,6 +1312,8 @@ class SyncManager(
         req: QueuedRequest,
         reason: String,
     ) {
+        // Replaced by a newer write while it was in flight: that one decides.
+        if (isDocumentWrite(req.operation) && !syncQueue.contains(req.id)) return
         syncQueue.park(req.id, reason)
         addError(
             "Could not sync ${req.operation.description} (${ParkReason.describe(reason)}). It was kept so you can retry or discard it.",
@@ -1323,6 +1345,7 @@ class SyncManager(
         // A discarded create never reaches the server, so its optimistic `temp_` row would
         // otherwise linger: refreshes deliberately keep every temp-id row.
         for (req in parked) removeOptimisticRow(req.operation)
+        if (parked.any { isDocumentWrite(it.operation) }) syncQueue.forgetTrainingRefresh()
         _state.value = _state.value.copy(failedCount = syncQueue.failedCount())
         // Pull server state back so an optimistic local row for the discarded change goes away.
         try {
@@ -1451,6 +1474,8 @@ class SyncManager(
 
     private fun removeOptimisticRow(op: SyncOperation) {
         val queries = db.userDataDatabaseQueries
+        // The refresh after a discard brings back the server's copy, if it has one.
+        if (op is SyncOperation.UpsertTraining) queries.deleteTraining(op.kind.key, op.id)
         val tempId =
             when (op) {
                 is SyncOperation.CreateFood -> op.localId

@@ -12,6 +12,7 @@ enum HelpSlug: String {
     case recipes
     case goalsMaintenance = "goals-maintenance"
     case bodyTracking = "body-tracking"
+    case training
     case insights
     case aiAssistant = "ai-assistant"
     case importExport = "import-export"

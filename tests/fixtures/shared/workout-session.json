@@ -1,0 +1,3411 @@
+{
+	"$comment": "The running workout (docs: tests/fixtures/shared/README.md). Times are whole seconds after the start of the workout. `workouts` holds the exercises a case starts with; `steps` are applied in order; `now` (default: the last step) is when the result is read.",
+	"implementations": {
+		"workoutSession": ["web", "kotlin", "swift"],
+		"prefill": ["web", "kotlin", "swift"]
+	},
+	"workouts": {
+		"plain": [
+			{
+				"id": "bench",
+				"exerciseId": "bench",
+				"name": "bench",
+				"group": null,
+				"mode": "reps",
+				"perSide": false,
+				"restSec": 120,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "b1",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 80,
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "b2",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 80,
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "b3",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 80,
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			},
+			{
+				"id": "row",
+				"exerciseId": "row",
+				"name": "row",
+				"group": null,
+				"mode": "reps",
+				"perSide": false,
+				"restSec": 90,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "r1",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 60,
+							"reps": 10
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "r2",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 60,
+							"reps": 10
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			}
+		],
+		"warmups": [
+			{
+				"id": "squat",
+				"exerciseId": "squat",
+				"name": "squat",
+				"group": null,
+				"mode": "reps",
+				"perSide": false,
+				"restSec": 180,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "w1",
+						"kind": "warmup",
+						"target": null,
+						"actual": {
+							"kg": 40,
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "w2",
+						"kind": "warmup",
+						"target": null,
+						"actual": {
+							"kg": 60,
+							"reps": 5
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "s1",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 100,
+							"reps": 5
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "s2",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 100,
+							"reps": 5
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			}
+		],
+		"superset": [
+			{
+				"id": "press",
+				"exerciseId": "press",
+				"name": "press",
+				"group": "x",
+				"mode": "reps",
+				"perSide": false,
+				"restSec": 90,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "p1",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 50,
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "p2",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 50,
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "p3",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 50,
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			},
+			{
+				"id": "pull",
+				"exerciseId": "pull",
+				"name": "pull",
+				"group": "x",
+				"mode": "reps",
+				"perSide": false,
+				"restSec": 120,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "q1",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 55,
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "q2",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 55,
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "q3",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 55,
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "q4",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 55,
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			},
+			{
+				"id": "curl",
+				"exerciseId": "curl",
+				"name": "curl",
+				"group": null,
+				"mode": "reps",
+				"perSide": false,
+				"restSec": 60,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "c1",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 12,
+							"reps": 12
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			}
+		],
+		"holds": [
+			{
+				"id": "plank",
+				"exerciseId": "plank",
+				"name": "plank",
+				"group": null,
+				"mode": "seconds",
+				"perSide": false,
+				"restSec": 60,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "h1",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"seconds": 30
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "h2",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"seconds": 30
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			},
+			{
+				"id": "side",
+				"exerciseId": "side",
+				"name": "side",
+				"group": null,
+				"mode": "seconds",
+				"perSide": true,
+				"restSec": 45,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "l1",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"seconds": 20
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			},
+			{
+				"id": "curl",
+				"exerciseId": "curl",
+				"name": "curl",
+				"group": null,
+				"mode": "reps",
+				"perSide": false,
+				"restSec": 60,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "c1",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"kg": 12,
+							"reps": 12
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			}
+		],
+		"cardio": [
+			{
+				"id": "running",
+				"exerciseId": "running",
+				"name": "running",
+				"group": null,
+				"mode": "cardio",
+				"perSide": false,
+				"restSec": 0,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "u1",
+						"kind": "work",
+						"target": null,
+						"actual": null,
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			},
+			{
+				"id": "intervals",
+				"exerciseId": "intervals",
+				"name": "intervals",
+				"group": null,
+				"mode": "cardio",
+				"perSide": false,
+				"restSec": 60,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "i1",
+						"kind": "work",
+						"target": {
+							"seconds": 180,
+							"intensity": "hard"
+						},
+						"actual": null,
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "i2",
+						"kind": "work",
+						"target": {
+							"seconds": 180,
+							"intensity": "hard"
+						},
+						"actual": null,
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			}
+		],
+		"unknown": [
+			{
+				"id": "pullup",
+				"exerciseId": "pullup",
+				"name": "pullup",
+				"group": null,
+				"mode": "reps",
+				"perSide": false,
+				"restSec": 120,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "u1",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					},
+					{
+						"id": "u2",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"reps": 8
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			},
+			{
+				"id": "squat",
+				"exerciseId": "squat",
+				"name": "squat",
+				"group": null,
+				"mode": "reps",
+				"perSide": false,
+				"restSec": 120,
+				"note": null,
+				"pain": null,
+				"sets": [
+					{
+						"id": "s1",
+						"kind": "work",
+						"target": null,
+						"actual": {
+							"reps": 5
+						},
+						"effort": null,
+						"status": "open",
+						"startedAt": null,
+						"doneAt": null,
+						"heart": null
+					}
+				]
+			}
+		]
+	},
+	"cases": [
+		{
+			"fn": "workoutSession",
+			"name": "done_closes_the_set_and_starts_its_rest",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"phase": "resting",
+				"next": "b2",
+				"rev": 1,
+				"rest": {
+					"setId": "b1",
+					"startedAt": 30,
+					"endsAt": 150
+				},
+				"effortAskedFor": null,
+				"sets": {
+					"b1": {
+						"status": "done",
+						"kg": 80,
+						"reps": 8,
+						"doneAt": 30
+					},
+					"b2": {
+						"status": "open",
+						"doneAt": null
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "done_twice_counts_once",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 31,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "b2",
+				"rev": 1,
+				"rest": {
+					"setId": "b1",
+					"startedAt": 30,
+					"endsAt": 150
+				},
+				"sets": {
+					"b1": {
+						"doneAt": 30
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "done_during_a_rest_replaces_the_rest",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 60,
+						"event": {
+							"type": "done",
+							"setId": "b2"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "b3",
+				"rest": {
+					"setId": "b2",
+					"startedAt": 60,
+					"endsAt": 180
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "last_set_starts_no_rest",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "b2"
+						}
+					},
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b3"
+						}
+					},
+					{
+						"at": 40,
+						"event": {
+							"type": "done",
+							"setId": "r1"
+						}
+					},
+					{
+						"at": 50,
+						"event": {
+							"type": "done",
+							"setId": "r2"
+						}
+					}
+				]
+			},
+			"expected": {
+				"phase": "complete",
+				"next": null,
+				"rest": null,
+				"rev": 5
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "unknown_weight_is_refused",
+			"input": {
+				"workout": "unknown",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "s1",
+							"needsWeight": true
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 0,
+				"next": "u1",
+				"rest": null,
+				"sets": {
+					"s1": {
+						"status": "open"
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "a_typed_weight_is_accepted",
+			"input": {
+				"workout": "unknown",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "edit",
+							"setId": "s1",
+							"patch": {
+								"kg": 60
+							}
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "s1",
+							"needsWeight": true
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 2,
+				"sets": {
+					"s1": {
+						"status": "done",
+						"kg": 60,
+						"reps": 5
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "bodyweight_needs_no_weight",
+			"input": {
+				"workout": "unknown",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "u1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 1,
+				"next": "u2",
+				"sets": {
+					"u1": {
+						"status": "done",
+						"kg": null,
+						"reps": 8
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "remote_done_within_two_seconds_is_ignored",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 31,
+						"event": {
+							"type": "done",
+							"setId": "b2",
+							"remote": true
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 1,
+				"next": "b2",
+				"sets": {
+					"b2": {
+						"status": "open"
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "remote_done_after_two_seconds_counts",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 32,
+						"event": {
+							"type": "done",
+							"setId": "b2",
+							"remote": true
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 2,
+				"next": "b3"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "next_is_the_first_open_set",
+			"input": {
+				"workout": "plain",
+				"steps": []
+			},
+			"expected": {
+				"phase": "ready",
+				"next": "b1",
+				"rev": 0
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "picked_exercise_comes_first_and_stays",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "pick",
+							"itemId": "row"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "r1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "r2",
+				"picked": null,
+				"rev": 2
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "after_a_picked_exercise_the_earlier_one_follows",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "pick",
+							"itemId": "row"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "r1"
+						}
+					},
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "r2"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "b1",
+				"phase": "resting"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "picking_a_finished_exercise_is_ignored",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "skipItem",
+							"itemId": "row"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "pick",
+							"itemId": "row"
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 1,
+				"picked": null,
+				"next": "b1"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "skipped_exercise_is_passed_over",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "skipItem",
+							"itemId": "bench"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "r1",
+				"rest": {
+					"setId": "b1",
+					"startedAt": 10,
+					"endsAt": 130
+				},
+				"sets": {
+					"b1": {
+						"status": "done"
+					},
+					"b2": {
+						"status": "skipped"
+					},
+					"b3": {
+						"status": "skipped"
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "skipped_set_starts_no_rest",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "skipSet",
+							"setId": "b1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "b2",
+				"rest": null,
+				"phase": "ready",
+				"sets": {
+					"b1": {
+						"status": "skipped",
+						"doneAt": null
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "superset_alternates",
+			"input": {
+				"workout": "superset",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "p1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "q1"
+						}
+					},
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "p2"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "q2",
+				"rest": null,
+				"phase": "ready"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "superset_ends_with_the_longer_exercise",
+			"input": {
+				"workout": "superset",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "p1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "q1"
+						}
+					},
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "p2"
+						}
+					},
+					{
+						"at": 40,
+						"event": {
+							"type": "done",
+							"setId": "q2"
+						}
+					},
+					{
+						"at": 50,
+						"event": {
+							"type": "done",
+							"setId": "p3"
+						}
+					},
+					{
+						"at": 60,
+						"event": {
+							"type": "done",
+							"setId": "q3"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "q4",
+				"rest": {
+					"setId": "q3",
+					"startedAt": 60,
+					"endsAt": 180
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "after_a_superset_the_next_exercise",
+			"input": {
+				"workout": "superset",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "p1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "q1"
+						}
+					},
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "p2"
+						}
+					},
+					{
+						"at": 40,
+						"event": {
+							"type": "done",
+							"setId": "q2"
+						}
+					},
+					{
+						"at": 50,
+						"event": {
+							"type": "done",
+							"setId": "p3"
+						}
+					},
+					{
+						"at": 60,
+						"event": {
+							"type": "done",
+							"setId": "q3"
+						}
+					},
+					{
+						"at": 70,
+						"event": {
+							"type": "done",
+							"setId": "q4"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "c1",
+				"rest": {
+					"setId": "q4",
+					"startedAt": 70,
+					"endsAt": 190
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "warmups_come_first",
+			"input": {
+				"workout": "warmups",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "w1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "w2"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "no_rest_inside_a_superset_round",
+			"input": {
+				"workout": "superset",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "p1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"rest": null,
+				"next": "q1"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "longest_rest_after_a_superset_round",
+			"input": {
+				"workout": "superset",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "p1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "q1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "p2",
+				"rest": {
+					"setId": "q1",
+					"startedAt": 20,
+					"endsAt": 140
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "warmup_rest_is_capped",
+			"input": {
+				"workout": "warmups",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "w1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"rest": {
+					"setId": "w1",
+					"startedAt": 10,
+					"endsAt": 70
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "thirty_seconds_more",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 60,
+						"event": {
+							"type": "extendRest",
+							"seconds": 30
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 2,
+				"rest": {
+					"setId": "b1",
+					"startedAt": 30,
+					"endsAt": 180
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "fifteen_seconds_less_ends_a_short_rest",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 140,
+						"event": {
+							"type": "extendRest",
+							"seconds": -15
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 2,
+				"rest": null,
+				"phase": "ready"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "more_rest_after_zero_is_ignored",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 151,
+						"event": {
+							"type": "extendRest",
+							"seconds": 30
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 1,
+				"rest": null,
+				"phase": "ready"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "rest_ends_exactly_now",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					}
+				],
+				"now": 150
+			},
+			"expected": {
+				"rest": null,
+				"phase": "ready",
+				"next": "b2"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "rest_one_second_before_its_end",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					}
+				],
+				"now": 149
+			},
+			"expected": {
+				"phase": "resting",
+				"next": "b2"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "skip_rest",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 40,
+						"event": {
+							"type": "skipRest"
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 2,
+				"rest": null,
+				"phase": "ready",
+				"next": "b2"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "clock_set_back_restarts_the_rest",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 3600,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					}
+				],
+				"now": 60
+			},
+			"expected": {
+				"phase": "resting",
+				"rest": {
+					"setId": "b1",
+					"startedAt": 60,
+					"endsAt": 180
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "hold_runs",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "startHold",
+							"setId": "h1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"phase": "holding",
+				"rest": null,
+				"hold": {
+					"setId": "h1",
+					"side": null,
+					"startedAt": 10,
+					"endsAt": 40
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "hold_that_ended_while_the_app_was_closed",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "startHold",
+							"setId": "h1"
+						}
+					}
+				],
+				"now": 90
+			},
+			"expected": {
+				"phase": "resting",
+				"next": "h2",
+				"hold": null,
+				"rest": {
+					"setId": "h1",
+					"startedAt": 40,
+					"endsAt": 100
+				},
+				"sets": {
+					"h1": {
+						"status": "done",
+						"seconds": 30,
+						"startedAt": 10,
+						"doneAt": 40
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "hold_stopped_early_keeps_its_seconds",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "startHold",
+							"setId": "h1"
+						}
+					},
+					{
+						"at": 27,
+						"event": {
+							"type": "stopHold"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "h2",
+				"hold": null,
+				"rest": {
+					"setId": "h1",
+					"startedAt": 27,
+					"endsAt": 87
+				},
+				"sets": {
+					"h1": {
+						"status": "done",
+						"seconds": 17,
+						"doneAt": 27
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "hold_stopped_at_once_counts_nothing",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "startHold",
+							"setId": "h1"
+						}
+					},
+					{
+						"at": 10,
+						"event": {
+							"type": "stopHold"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "h1",
+				"phase": "ready",
+				"hold": null,
+				"sets": {
+					"h1": {
+						"status": "open"
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "one_sided_hold_waits_for_the_right_side",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "pick",
+							"itemId": "side"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "startHold",
+							"setId": "l1"
+						}
+					}
+				],
+				"now": 50
+			},
+			"expected": {
+				"phase": "ready",
+				"next": "l1",
+				"hold": null,
+				"rest": null,
+				"leftDone": {
+					"setId": "l1",
+					"seconds": 20
+				},
+				"sets": {
+					"l1": {
+						"status": "open"
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "one_sided_hold_left_then_right",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "pick",
+							"itemId": "side"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "startHold",
+							"setId": "l1"
+						}
+					},
+					{
+						"at": 50,
+						"event": {
+							"type": "startHold",
+							"setId": "l1"
+						}
+					},
+					{
+						"at": 65,
+						"event": {
+							"type": "stopHold"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "c1",
+				"hold": null,
+				"leftDone": null,
+				"rest": {
+					"setId": "l1",
+					"startedAt": 65,
+					"endsAt": 110
+				},
+				"sets": {
+					"l1": {
+						"status": "done",
+						"seconds": 20,
+						"secondsRight": 15,
+						"startedAt": 20,
+						"doneAt": 65
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "one_sided_set_taken_back_and_counted_again_keeps_both_times",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "pick",
+							"itemId": "side"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "startHold",
+							"setId": "l1"
+						}
+					},
+					{
+						"at": 50,
+						"event": {
+							"type": "startHold",
+							"setId": "l1"
+						}
+					},
+					{
+						"at": 65,
+						"event": {
+							"type": "stopHold"
+						}
+					},
+					{
+						"at": 70,
+						"event": {
+							"type": "undo",
+							"setId": "l1"
+						}
+					},
+					{
+						"at": 75,
+						"event": {
+							"type": "done",
+							"setId": "l1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"sets": {
+					"l1": {
+						"status": "done",
+						"seconds": 20,
+						"secondsRight": 15,
+						"doneAt": 75
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "timed_set_logged_without_the_clock",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "h1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "h2",
+				"sets": {
+					"h1": {
+						"status": "done",
+						"seconds": 30,
+						"doneAt": 10
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "done_is_ignored_while_a_hold_runs",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "startHold",
+							"setId": "h1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "h1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"phase": "holding",
+				"rev": 1
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "cardio_counts_up_and_closes_when_stopped",
+			"input": {
+				"workout": "cardio",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "startHold",
+							"setId": "u1"
+						}
+					},
+					{
+						"at": 1210,
+						"event": {
+							"type": "stopHold"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "i1",
+				"rest": null,
+				"sets": {
+					"u1": {
+						"status": "done",
+						"seconds": 1200
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "cardio_without_time_is_refused",
+			"input": {
+				"workout": "cardio",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "u1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 0,
+				"sets": {
+					"u1": {
+						"status": "open"
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "interval_counts_down_and_rests",
+			"input": {
+				"workout": "cardio",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "pick",
+							"itemId": "intervals"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "startHold",
+							"setId": "i1"
+						}
+					}
+				],
+				"now": 210
+			},
+			"expected": {
+				"phase": "resting",
+				"next": "i2",
+				"rest": {
+					"setId": "i1",
+					"startedAt": 200,
+					"endsAt": 260
+				},
+				"sets": {
+					"i1": {
+						"status": "done",
+						"seconds": 180,
+						"doneAt": 200
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "editing_an_earlier_set_leaves_the_rest_alone",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 40,
+						"event": {
+							"type": "edit",
+							"setId": "b1",
+							"patch": {
+								"reps": 7
+							}
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 2,
+				"next": "b2",
+				"rest": {
+					"setId": "b1",
+					"startedAt": 30,
+					"endsAt": 150
+				},
+				"sets": {
+					"b1": {
+						"status": "done",
+						"reps": 7,
+						"doneAt": 30
+					},
+					"b2": {
+						"reps": 8
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "undo_clears_its_own_rest",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 40,
+						"event": {
+							"type": "undo",
+							"setId": "b1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "b1",
+				"rest": null,
+				"phase": "ready",
+				"sets": {
+					"b1": {
+						"status": "open",
+						"doneAt": null,
+						"kg": 80,
+						"reps": 8
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "undo_of_an_earlier_set_keeps_the_running_rest",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 60,
+						"event": {
+							"type": "done",
+							"setId": "b2"
+						}
+					},
+					{
+						"at": 70,
+						"event": {
+							"type": "undo",
+							"setId": "b1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"next": "b1",
+				"rest": {
+					"setId": "b2",
+					"startedAt": 60,
+					"endsAt": 180
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "weight_carries_to_later_sets",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "adjust",
+							"setId": "b1",
+							"field": "kg",
+							"delta": 2.5
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 2,
+				"sets": {
+					"b1": {
+						"kg": 82.5
+					},
+					"b2": {
+						"kg": 82.5
+					},
+					"b3": {
+						"kg": 82.5
+					},
+					"r1": {
+						"kg": 60
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "typed_later_sets_keep_their_weight",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "edit",
+							"setId": "b3",
+							"patch": {
+								"kg": 70
+							}
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "adjust",
+							"setId": "b1",
+							"field": "kg",
+							"delta": 5
+						}
+					}
+				]
+			},
+			"expected": {
+				"sets": {
+					"b1": {
+						"kg": 85
+					},
+					"b2": {
+						"kg": 85
+					},
+					"b3": {
+						"kg": 70
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "weight_does_not_carry_into_work_sets",
+			"input": {
+				"workout": "warmups",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "edit",
+							"setId": "w1",
+							"patch": {
+								"kg": 60
+							}
+						}
+					}
+				]
+			},
+			"expected": {
+				"sets": {
+					"w1": {
+						"kg": 60
+					},
+					"w2": {
+						"kg": 60
+					},
+					"s1": {
+						"kg": 100
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "reps_do_not_carry",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "adjust",
+							"setId": "b1",
+							"field": "reps",
+							"delta": -1
+						}
+					}
+				]
+			},
+			"expected": {
+				"sets": {
+					"b1": {
+						"reps": 7
+					},
+					"b2": {
+						"reps": 8
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "nothing_goes_below_zero",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "adjust",
+							"setId": "b1",
+							"field": "reps",
+							"delta": -20
+						}
+					}
+				]
+			},
+			"expected": {
+				"sets": {
+					"b1": {
+						"reps": 0
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "assistance_goes_below_zero",
+			"input": {
+				"workout": "unknown",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "adjust",
+							"setId": "u1",
+							"field": "kg",
+							"delta": -5,
+							"signed": true
+						}
+					}
+				]
+			},
+			"expected": {
+				"sets": {
+					"u1": {
+						"kg": -5
+					},
+					"u2": {
+						"kg": -5
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "a_done_set_is_not_adjusted",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "adjust",
+							"setId": "b1",
+							"field": "reps",
+							"delta": 1
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 1,
+				"sets": {
+					"b1": {
+						"reps": 8
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "added_set_copies_the_last_one",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "addSet",
+							"itemId": "bench",
+							"setId": "n1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 1,
+				"items": [
+					{
+						"id": "bench",
+						"sets": ["b1", "b2", "b3", "n1"]
+					},
+					{
+						"id": "row",
+						"sets": ["r1", "r2"]
+					}
+				],
+				"sets": {
+					"n1": {
+						"status": "open",
+						"kg": 80,
+						"reps": 8
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "added_warmup_goes_before_the_work_sets",
+			"input": {
+				"workout": "warmups",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "addSet",
+							"itemId": "squat",
+							"setId": "n1",
+							"kind": "warmup"
+						}
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"id": "squat",
+						"sets": ["w1", "w2", "n1", "s1", "s2"]
+					}
+				],
+				"sets": {
+					"n1": {
+						"kg": 60,
+						"reps": 5
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "removing_a_done_set_is_refused",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "removeSet",
+							"setId": "b1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 1,
+				"items": [
+					{
+						"id": "bench",
+						"sets": ["b1", "b2", "b3"]
+					},
+					{
+						"id": "row"
+					}
+				]
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "removing_the_last_set_removes_the_exercise",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "removeSet",
+							"setId": "r1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "removeSet",
+							"setId": "r2"
+						}
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"id": "bench"
+					}
+				]
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "removing_an_exercise_keeps_its_done_sets",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "removeItem",
+							"itemId": "bench"
+						}
+					},
+					{
+						"at": 30,
+						"event": {
+							"type": "removeItem",
+							"itemId": "row"
+						}
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"id": "bench",
+						"sets": ["b1"]
+					}
+				],
+				"phase": "complete",
+				"next": null
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "moved_exercise",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "moveItem",
+							"itemId": "row",
+							"toIndex": 0
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 1,
+				"next": "r1",
+				"items": [
+					{
+						"id": "row"
+					},
+					{
+						"id": "bench"
+					}
+				]
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "swap_keeps_the_done_sets_of_the_old_exercise",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "swapItem",
+							"itemId": "bench",
+							"item": {
+								"id": "dips",
+								"exerciseId": "dips",
+								"name": "dips",
+								"group": null,
+								"mode": "reps",
+								"perSide": false,
+								"restSec": 90,
+								"note": null,
+								"pain": null,
+								"sets": [
+									{
+										"id": "d1",
+										"kind": "work",
+										"target": null,
+										"actual": {
+											"kg": null,
+											"reps": 10
+										},
+										"effort": null,
+										"status": "open",
+										"startedAt": null,
+										"doneAt": null,
+										"heart": null
+									},
+									{
+										"id": "d2",
+										"kind": "work",
+										"target": null,
+										"actual": {
+											"kg": null,
+											"reps": 10
+										},
+										"effort": null,
+										"status": "open",
+										"startedAt": null,
+										"doneAt": null,
+										"heart": null
+									}
+								]
+							}
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 2,
+				"next": "d1",
+				"items": [
+					{
+						"id": "bench",
+						"sets": ["b1"]
+					},
+					{
+						"id": "dips",
+						"sets": ["d1", "d2"]
+					},
+					{
+						"id": "row"
+					}
+				]
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "added_exercise_reopens_a_complete_workout",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "skipItem",
+							"itemId": "plank"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "skipItem",
+							"itemId": "side"
+						}
+					},
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "c1"
+						}
+					},
+					{
+						"at": 40,
+						"event": {
+							"type": "addItem",
+							"item": {
+								"id": "dips",
+								"exerciseId": "dips",
+								"name": "dips",
+								"group": null,
+								"mode": "reps",
+								"perSide": false,
+								"restSec": 90,
+								"note": null,
+								"pain": null,
+								"sets": [
+									{
+										"id": "d1",
+										"kind": "work",
+										"target": null,
+										"actual": {
+											"kg": null,
+											"reps": 10
+										},
+										"effort": null,
+										"status": "open",
+										"startedAt": null,
+										"doneAt": null,
+										"heart": null
+									}
+								]
+							}
+						}
+					}
+				]
+			},
+			"expected": {
+				"phase": "ready",
+				"next": "d1"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "effort_after_the_last_set",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "b2"
+						}
+					},
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b3"
+						}
+					}
+				]
+			},
+			"expected": {
+				"effortAskedFor": "b3",
+				"unanswered": ["b3"],
+				"next": "r1"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "effort_after_every_set",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1",
+							"effortPrompt": "every"
+						}
+					}
+				]
+			},
+			"expected": {
+				"effortAskedFor": "b1"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "effort_never",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "done",
+							"setId": "b2"
+						}
+					},
+					{
+						"at": 30,
+						"event": {
+							"type": "done",
+							"setId": "b3",
+							"effortPrompt": "never"
+						}
+					}
+				]
+			},
+			"expected": {
+				"effortAskedFor": null
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "effort_in_half_steps",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "effort",
+							"setId": "b1",
+							"value": 1.6
+						}
+					}
+				]
+			},
+			"expected": {
+				"sets": {
+					"b1": {
+						"effort": 1.5
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "effort_is_held_between_zero_and_five",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "effort",
+							"setId": "b1",
+							"value": 9
+						}
+					},
+					{
+						"at": 30,
+						"event": {
+							"type": "effort",
+							"setId": "b2",
+							"value": -1
+						}
+					}
+				]
+			},
+			"expected": {
+				"sets": {
+					"b1": {
+						"effort": 5
+					},
+					"b2": {
+						"effort": 0
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "effort_answer_closes_the_question",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1",
+							"effortPrompt": "every"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "effort",
+							"setId": "b1",
+							"value": 2
+						}
+					}
+				]
+			},
+			"expected": {
+				"effortAskedFor": null,
+				"sets": {
+					"b1": {
+						"effort": 2
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "effort_answered_after_the_end",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "finish"
+						}
+					},
+					{
+						"at": 30,
+						"event": {
+							"type": "effort",
+							"setId": "b1",
+							"value": 3
+						}
+					}
+				]
+			},
+			"expected": {
+				"phase": "ended",
+				"rev": 3,
+				"unanswered": [],
+				"sets": {
+					"b1": {
+						"effort": 3
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "warmup_is_never_asked",
+			"input": {
+				"workout": "warmups",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "w1",
+							"effortPrompt": "every"
+						}
+					}
+				]
+			},
+			"expected": {
+				"effortAskedFor": null
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "hold_is_never_asked",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "h1",
+							"effortPrompt": "every"
+						}
+					}
+				]
+			},
+			"expected": {
+				"effortAskedFor": null
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "open_sets_stay_open_and_lose_their_values",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 600,
+						"event": {
+							"type": "finish"
+						}
+					}
+				]
+			},
+			"expected": {
+				"phase": "ended",
+				"endedAt": 600,
+				"rest": null,
+				"next": "b2",
+				"sets": {
+					"b1": {
+						"status": "done",
+						"kg": 80
+					},
+					"b2": {
+						"status": "open",
+						"kg": null,
+						"reps": null
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "nothing_changes_after_the_end",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 600,
+						"event": {
+							"type": "finish"
+						}
+					},
+					{
+						"at": 610,
+						"event": {
+							"type": "done",
+							"setId": "b2"
+						}
+					},
+					{
+						"at": 620,
+						"event": {
+							"type": "addSet",
+							"itemId": "bench",
+							"setId": "n1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 2,
+				"endedAt": 600,
+				"sets": {
+					"b2": {
+						"status": "open"
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "forgotten_workout_ends_with_its_last_set",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 300,
+						"event": {
+							"type": "done",
+							"setId": "b2"
+						}
+					}
+				],
+				"now": 90000
+			},
+			"expected": {
+				"suggestedEnd": 300
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "forgotten_workout_without_a_set_ends_at_its_start",
+			"input": {
+				"workout": "plain",
+				"steps": [],
+				"now": 90000
+			},
+			"expected": {
+				"suggestedEnd": 0
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "finish_at_an_earlier_time",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 300,
+						"event": {
+							"type": "done",
+							"setId": "b1"
+						}
+					},
+					{
+						"at": 90000,
+						"event": {
+							"type": "finish",
+							"at": 300
+						}
+					}
+				]
+			},
+			"expected": {
+				"endedAt": 300,
+				"phase": "ended"
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "finish_is_never_before_the_start",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 1,
+						"event": {
+							"type": "finish",
+							"at": -50
+						}
+					}
+				]
+			},
+			"expected": {
+				"endedAt": 1
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "a_running_hold_is_dropped_at_the_end",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "startHold",
+							"setId": "h1"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "finish"
+						}
+					}
+				]
+			},
+			"expected": {
+				"hold": null,
+				"endedAt": 20,
+				"sets": {
+					"h1": {
+						"status": "open"
+					}
+				}
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "same_set_as_last_time",
+			"input": {
+				"index": 1,
+				"kind": "work",
+				"range": [6, 10],
+				"plannedKg": null,
+				"plannedSeconds": null,
+				"suggestedKg": null,
+				"last": [
+					{
+						"kind": "work",
+						"actual": {
+							"kg": 80,
+							"reps": 8
+						}
+					},
+					{
+						"kind": "work",
+						"actual": {
+							"kg": 77.5,
+							"reps": 7
+						}
+					}
+				]
+			},
+			"expected": {
+				"kg": 77.5,
+				"reps": 7,
+				"seconds": null
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "fewer_sets_last_time_takes_the_last_one",
+			"input": {
+				"index": 3,
+				"kind": "work",
+				"range": [6, 10],
+				"plannedKg": null,
+				"plannedSeconds": null,
+				"suggestedKg": null,
+				"last": [
+					{
+						"kind": "work",
+						"actual": {
+							"kg": 80,
+							"reps": 8
+						}
+					},
+					{
+						"kind": "work",
+						"actual": {
+							"kg": 77.5,
+							"reps": 7
+						}
+					}
+				]
+			},
+			"expected": {
+				"kg": 77.5,
+				"reps": 7,
+				"seconds": null
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "only_sets_of_the_same_kind_count",
+			"input": {
+				"index": 0,
+				"kind": "work",
+				"range": [6, 10],
+				"plannedKg": null,
+				"plannedSeconds": null,
+				"suggestedKg": null,
+				"last": [
+					{
+						"kind": "warmup",
+						"actual": {
+							"kg": 40,
+							"reps": 8
+						}
+					},
+					{
+						"kind": "work",
+						"actual": {
+							"kg": 80,
+							"reps": 9
+						}
+					}
+				]
+			},
+			"expected": {
+				"kg": 80,
+				"reps": 9,
+				"seconds": null
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "new_weight_starts_at_the_bottom",
+			"input": {
+				"index": 0,
+				"kind": "work",
+				"range": [6, 10],
+				"plannedKg": 82.5,
+				"plannedSeconds": null,
+				"suggestedKg": null,
+				"last": [
+					{
+						"kind": "work",
+						"actual": {
+							"kg": 80,
+							"reps": 9
+						}
+					}
+				]
+			},
+			"expected": {
+				"kg": 82.5,
+				"reps": 6,
+				"seconds": null
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "suggestion_beats_the_plan",
+			"input": {
+				"index": 0,
+				"kind": "work",
+				"range": [6, 10],
+				"plannedKg": 82.5,
+				"plannedSeconds": null,
+				"suggestedKg": 85,
+				"last": [
+					{
+						"kind": "work",
+						"actual": {
+							"kg": 85,
+							"reps": 9
+						}
+					}
+				]
+			},
+			"expected": {
+				"kg": 85,
+				"reps": 9,
+				"seconds": null
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "reps_stay_in_the_range",
+			"input": {
+				"index": 0,
+				"kind": "work",
+				"range": [6, 8],
+				"plannedKg": null,
+				"plannedSeconds": null,
+				"suggestedKg": null,
+				"last": [
+					{
+						"kind": "work",
+						"actual": {
+							"kg": 80,
+							"reps": 12
+						}
+					}
+				]
+			},
+			"expected": {
+				"kg": 80,
+				"reps": 8,
+				"seconds": null
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "reps_rise_to_the_range",
+			"input": {
+				"index": 0,
+				"kind": "work",
+				"range": [6, 8],
+				"plannedKg": null,
+				"plannedSeconds": null,
+				"suggestedKg": null,
+				"last": [
+					{
+						"kind": "work",
+						"actual": {
+							"kg": 80,
+							"reps": 4
+						}
+					}
+				]
+			},
+			"expected": {
+				"kg": 80,
+				"reps": 6,
+				"seconds": null
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "first_time_ever",
+			"input": {
+				"index": 0,
+				"kind": "work",
+				"range": [8, 12],
+				"plannedKg": null,
+				"plannedSeconds": null,
+				"suggestedKg": null,
+				"last": []
+			},
+			"expected": {
+				"kg": null,
+				"reps": 8,
+				"seconds": null
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "no_range_repeats_last_time",
+			"input": {
+				"index": 0,
+				"kind": "work",
+				"range": null,
+				"plannedKg": null,
+				"plannedSeconds": null,
+				"suggestedKg": null,
+				"last": [
+					{
+						"kind": "work",
+						"actual": {
+							"kg": 80,
+							"reps": 5
+						}
+					}
+				]
+			},
+			"expected": {
+				"kg": 80,
+				"reps": 5,
+				"seconds": null
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "bodyweight_without_extra_weight",
+			"input": {
+				"index": 0,
+				"kind": "work",
+				"range": [6, 12],
+				"plannedKg": null,
+				"plannedSeconds": null,
+				"suggestedKg": null,
+				"last": [
+					{
+						"kind": "work",
+						"actual": {
+							"kg": null,
+							"reps": 9
+						}
+					}
+				]
+			},
+			"expected": {
+				"kg": null,
+				"reps": 9,
+				"seconds": null
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "planned_seconds_first",
+			"input": {
+				"index": 0,
+				"kind": "work",
+				"range": null,
+				"plannedKg": null,
+				"plannedSeconds": 45,
+				"suggestedKg": null,
+				"last": [
+					{
+						"kind": "work",
+						"actual": {
+							"seconds": 40
+						}
+					}
+				]
+			},
+			"expected": {
+				"kg": null,
+				"reps": null,
+				"seconds": 45
+			}
+		},
+		{
+			"fn": "prefill",
+			"name": "seconds_of_last_time",
+			"input": {
+				"index": 0,
+				"kind": "work",
+				"range": null,
+				"plannedKg": null,
+				"plannedSeconds": null,
+				"suggestedKg": null,
+				"last": [
+					{
+						"kind": "work",
+						"actual": {
+							"seconds": 40
+						}
+					}
+				]
+			},
+			"expected": {
+				"kg": null,
+				"reps": null,
+				"seconds": 40
+			}
+		}
+	]
+}

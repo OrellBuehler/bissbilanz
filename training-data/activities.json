@@ -1,0 +1,466 @@
+[
+	{
+		"id": "running",
+		"name": {
+			"en": "Running",
+			"de": "Laufen"
+		},
+		"aka": ["jogging", "Joggen"],
+		"appleHealth": "running",
+		"healthConnect": "RUNNING",
+		"distance": true,
+		"met": 8.5,
+		"metByEffort": {
+			"easy": 7.5,
+			"moderate": 9.3,
+			"hard": 11
+		},
+		"compendium": ["12020", "12050", "12070"]
+	},
+	{
+		"id": "treadmill",
+		"name": {
+			"en": "Treadmill",
+			"de": "Laufband"
+		},
+		"appleHealth": "running",
+		"healthConnect": "RUNNING_TREADMILL",
+		"distance": true,
+		"met": 8.5,
+		"metByEffort": {
+			"easy": 7.5,
+			"moderate": 8.5,
+			"hard": 10.5
+		},
+		"compendium": ["12020", "12030", "12060"]
+	},
+	{
+		"id": "walking",
+		"name": {
+			"en": "Walking",
+			"de": "Gehen"
+		},
+		"aka": ["Spazieren", "Walken", "Nordic Walking"],
+		"appleHealth": "walking",
+		"healthConnect": "WALKING",
+		"distance": true,
+		"met": 3.8,
+		"metByEffort": {
+			"easy": 3,
+			"moderate": 3.8,
+			"hard": 5.5
+		},
+		"compendium": ["17170", "17190", "17220"]
+	},
+	{
+		"id": "hiking",
+		"name": {
+			"en": "Hiking",
+			"de": "Wandern"
+		},
+		"aka": ["Bergwandern"],
+		"appleHealth": "hiking",
+		"healthConnect": "HIKING",
+		"distance": true,
+		"met": 5.3,
+		"metByEffort": {
+			"easy": 3.8,
+			"moderate": 5.3,
+			"hard": 7.8
+		},
+		"compendium": ["17081", "17082", "17012"]
+	},
+	{
+		"id": "cycling",
+		"name": {
+			"en": "Cycling",
+			"de": "Velofahren"
+		},
+		"aka": ["bike", "Velo", "Rad", "Radfahren", "E-Bike", "Mountainbike"],
+		"appleHealth": "cycling",
+		"healthConnect": "BIKING",
+		"distance": true,
+		"met": 7,
+		"metByEffort": {
+			"easy": 4.3,
+			"moderate": 7,
+			"hard": 9
+		},
+		"compendium": ["01015", "01016", "01017"]
+	},
+	{
+		"id": "indoor-bike",
+		"name": {
+			"en": "Indoor bike",
+			"de": "Indoor-Bike"
+		},
+		"aka": ["spinning", "ergometer", "Hometrainer", "Heimtrainer"],
+		"appleHealth": "cycling",
+		"healthConnect": "BIKING_STATIONARY",
+		"distance": true,
+		"met": 6.8,
+		"metByEffort": {
+			"easy": 4,
+			"moderate": 6.8,
+			"hard": 9
+		},
+		"compendium": ["01214", "01200", "01270"]
+	},
+	{
+		"id": "swimming",
+		"name": {
+			"en": "Swimming",
+			"de": "Schwimmen"
+		},
+		"appleHealth": "swimming",
+		"healthConnect": "SWIMMING_POOL",
+		"distance": true,
+		"met": 5.8,
+		"metByEffort": {
+			"easy": 5.3,
+			"moderate": 5.8,
+			"hard": 9.8
+		},
+		"compendium": ["18265", "18292", "18230"]
+	},
+	{
+		"id": "rowing",
+		"name": {
+			"en": "Rowing machine",
+			"de": "Rudergerät"
+		},
+		"aka": ["rowing", "Rudern", "erg", "Rudermaschine"],
+		"appleHealth": "rowing",
+		"healthConnect": "ROWING_MACHINE",
+		"distance": true,
+		"met": 5,
+		"metByEffort": {
+			"easy": 3.5,
+			"moderate": 5,
+			"hard": 7.5
+		},
+		"compendium": ["18070", "02071", "02072"]
+	},
+	{
+		"id": "elliptical",
+		"name": {
+			"en": "Elliptical",
+			"de": "Crosstrainer"
+		},
+		"aka": ["cross trainer", "Ellipsentrainer"],
+		"appleHealth": "elliptical",
+		"healthConnect": "ELLIPTICAL",
+		"distance": true,
+		"met": 5,
+		"metByEffort": {
+			"easy": 4,
+			"moderate": 5,
+			"hard": 9
+		},
+		"compendium": ["02143", "02048", "02049"]
+	},
+	{
+		"id": "stair-climber",
+		"name": {
+			"en": "Stair climber",
+			"de": "Treppensteiger"
+		},
+		"aka": ["stairs", "Stepper", "Stairmaster"],
+		"appleHealth": "stairClimbing",
+		"healthConnect": "STAIR_CLIMBING_MACHINE",
+		"distance": false,
+		"met": 6.8,
+		"metByEffort": {
+			"easy": 4.5,
+			"moderate": 6.8,
+			"hard": 9.3
+		},
+		"compendium": ["17133", "17131", "02065"]
+	},
+	{
+		"id": "rope-skipping",
+		"name": {
+			"en": "Rope skipping",
+			"de": "Seilspringen"
+		},
+		"aka": ["jump rope", "Springseil"],
+		"appleHealth": "jumpRope",
+		"healthConnect": "OTHER_WORKOUT",
+		"distance": false,
+		"met": 11,
+		"metByEffort": {
+			"easy": 8.3,
+			"moderate": 11,
+			"hard": 12.3
+		},
+		"compendium": ["15552", "02068", "15550"]
+	},
+	{
+		"id": "circuit-training",
+		"name": {
+			"en": "Circuit training",
+			"de": "Zirkeltraining"
+		},
+		"aka": ["HIIT", "CrossFit", "intervals", "Intervalle"],
+		"appleHealth": "highIntensityIntervalTraining",
+		"healthConnect": "HIGH_INTENSITY_INTERVAL_TRAINING",
+		"distance": false,
+		"met": 5,
+		"metByEffort": {
+			"easy": 3.5,
+			"moderate": 5,
+			"hard": 7.5
+		},
+		"compendium": ["02034", "02035", "02040"]
+	},
+	{
+		"id": "dancing",
+		"name": {
+			"en": "Dancing",
+			"de": "Tanzen"
+		},
+		"aka": ["Zumba"],
+		"appleHealth": "cardioDance",
+		"healthConnect": "DANCING",
+		"distance": false,
+		"met": 5,
+		"metByEffort": {
+			"easy": 3,
+			"moderate": 5,
+			"hard": 9.8
+		},
+		"compendium": ["03040", "03010", "03031"]
+	},
+	{
+		"id": "skiing",
+		"name": {
+			"en": "Skiing",
+			"de": "Skifahren"
+		},
+		"aka": ["alpine"],
+		"appleHealth": "downhillSkiing",
+		"healthConnect": "SKIING",
+		"distance": true,
+		"met": 6.3,
+		"metByEffort": {
+			"easy": 4.3,
+			"moderate": 6.3,
+			"hard": 8
+		},
+		"compendium": ["19150", "19160", "19170"]
+	},
+	{
+		"id": "cross-country-skiing",
+		"name": {
+			"en": "Cross-country skiing",
+			"de": "Langlauf"
+		},
+		"aka": ["Skilanglauf"],
+		"appleHealth": "crossCountrySkiing",
+		"healthConnect": "SKIING",
+		"distance": true,
+		"met": 8.5,
+		"metByEffort": {
+			"easy": 6.8,
+			"moderate": 8.5,
+			"hard": 11.3
+		},
+		"compendium": ["19080", "19090", "19100"]
+	},
+	{
+		"id": "snowboarding",
+		"name": {
+			"en": "Snowboarding",
+			"de": "Snowboarden"
+		},
+		"appleHealth": "snowboarding",
+		"healthConnect": "SNOWBOARDING",
+		"distance": true,
+		"met": 6.3,
+		"metByEffort": {
+			"easy": 4.3,
+			"moderate": 6.3,
+			"hard": 8
+		},
+		"compendium": ["19150", "19160", "19170"]
+	},
+	{
+		"id": "skating",
+		"name": {
+			"en": "Skating",
+			"de": "Skaten"
+		},
+		"aka": ["inline", "Inlineskaten", "Eislaufen", "Schlittschuh", "Rollschuh"],
+		"appleHealth": "skatingSports",
+		"healthConnect": "SKATING",
+		"distance": true,
+		"met": 7,
+		"metByEffort": {
+			"easy": 5.5,
+			"moderate": 7,
+			"hard": 9.8
+		},
+		"compendium": ["19020", "15590", "15592"]
+	},
+	{
+		"id": "paddling",
+		"name": {
+			"en": "Paddling",
+			"de": "Paddeln"
+		},
+		"aka": ["SUP", "kayak", "Kajak", "Kanu", "Stand-up-Paddling"],
+		"appleHealth": "paddleSports",
+		"healthConnect": "PADDLING",
+		"distance": true,
+		"met": 5,
+		"metByEffort": {
+			"easy": 2.8,
+			"moderate": 5,
+			"hard": 9
+		},
+		"compendium": ["18040", "18100", "18106"]
+	},
+	{
+		"id": "kitesurfing",
+		"name": {
+			"en": "Kitesurfing",
+			"de": "Kitesurfen"
+		},
+		"aka": ["kite", "Windsurfen", "wing foil", "Wingfoil"],
+		"appleHealth": "surfingSports",
+		"healthConnect": "SURFING",
+		"distance": true,
+		"met": 5,
+		"metByEffort": {
+			"easy": 3,
+			"moderate": 5,
+			"hard": 11
+		},
+		"compendium": ["18120", "18380", "18385"]
+	},
+	{
+		"id": "surfing",
+		"name": {
+			"en": "Surfing",
+			"de": "Wellenreiten"
+		},
+		"aka": ["Surfen", "Wakeboard"],
+		"appleHealth": "surfingSports",
+		"healthConnect": "SURFING",
+		"distance": false,
+		"met": 3,
+		"metByEffort": {
+			"easy": 3,
+			"moderate": 5,
+			"hard": 6.8
+		},
+		"compendium": ["18220", "18222", "18221"]
+	},
+	{
+		"id": "soccer",
+		"name": {
+			"en": "Football",
+			"de": "Fussball"
+		},
+		"aka": ["soccer"],
+		"appleHealth": "soccer",
+		"healthConnect": "SOCCER",
+		"distance": true,
+		"met": 7,
+		"metByEffort": {
+			"easy": 3.5,
+			"moderate": 7,
+			"hard": 9.5
+		},
+		"compendium": ["15615", "15610", "15605"]
+	},
+	{
+		"id": "team-sports",
+		"name": {
+			"en": "Team sport",
+			"de": "Mannschaftssport"
+		},
+		"aka": ["basketball", "volleyball", "handball", "hockey", "unihockey", "floorball"],
+		"appleHealth": "mixedCardio",
+		"healthConnect": "OTHER_WORKOUT",
+		"distance": false,
+		"met": 7.5,
+		"metByEffort": {
+			"easy": 6,
+			"moderate": 7.5,
+			"hard": 8
+		},
+		"compendium": ["15050", "15055", "15040"]
+	},
+	{
+		"id": "racket-sports",
+		"name": {
+			"en": "Racket sport",
+			"de": "Rückschlagsport"
+		},
+		"aka": ["tennis", "badminton", "squash", "padel", "Tischtennis"],
+		"appleHealth": "racquetball",
+		"healthConnect": "OTHER_WORKOUT",
+		"distance": false,
+		"met": 6.8,
+		"metByEffort": {
+			"easy": 5,
+			"moderate": 6.8,
+			"hard": 8
+		},
+		"compendium": ["15695", "15675", "15690"]
+	},
+	{
+		"id": "climbing",
+		"name": {
+			"en": "Climbing",
+			"de": "Klettern"
+		},
+		"aka": ["bouldering", "Bouldern", "Bergsteigen"],
+		"appleHealth": "climbing",
+		"healthConnect": "ROCK_CLIMBING",
+		"distance": false,
+		"met": 5.8,
+		"metByEffort": {
+			"easy": 5,
+			"moderate": 5.8,
+			"hard": 8
+		},
+		"compendium": ["15540", "15537", "15533"]
+	},
+	{
+		"id": "martial-arts",
+		"name": {
+			"en": "Martial arts",
+			"de": "Kampfsport"
+		},
+		"aka": ["boxing", "Boxen", "Judo", "Karate", "Kickboxen"],
+		"appleHealth": "martialArts",
+		"healthConnect": "MARTIAL_ARTS",
+		"distance": false,
+		"met": 7.3,
+		"metByEffort": {
+			"easy": 5.3,
+			"moderate": 7.3,
+			"hard": 10.3
+		},
+		"compendium": ["15425", "15457", "15430"]
+	},
+	{
+		"id": "other",
+		"name": {
+			"en": "Other activity",
+			"de": "Andere Aktivität"
+		},
+		"appleHealth": "other",
+		"healthConnect": "OTHER_WORKOUT",
+		"distance": true,
+		"met": 4,
+		"metByEffort": {
+			"easy": 3,
+			"moderate": 4,
+			"hard": 6
+		},
+		"compendium": ["17170", "02143", "02145"]
+	}
+]

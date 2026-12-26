@@ -4,7 +4,8 @@ import { localizedPath } from '$lib/i18n';
 import type { UserProfile } from '$lib/server/types';
 import { clearAllData, clearCacheStorage } from '$lib/db';
 import { getSyncState } from '$lib/stores/sync-state.svelte';
-import { syncQueue } from '$lib/stores/sync';
+import { refreshPendingCount, syncQueue } from '$lib/stores/sync';
+import { getWorkout, uploadWorkout } from '$lib/stores/workout.svelte';
 
 interface AuthState {
 	user: UserProfile | null;
@@ -69,6 +70,10 @@ export function login(provider?: string): void {
  */
 export async function logout(confirmDiscard?: () => Promise<boolean>): Promise<void> {
 	try {
+		if (browser && getWorkout()) {
+			await uploadWorkout({ force: true });
+			await refreshPendingCount();
+		}
 		if (browser && getSyncState().pendingCount > 0) {
 			if (navigator.onLine) await syncQueue();
 			if (getSyncState().pendingCount > 0) {

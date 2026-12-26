@@ -30,6 +30,10 @@ import com.bissbilanz.api.generated.model.SupplementHistoryResponse
 import com.bissbilanz.api.generated.model.SupplementLogResponse
 import com.bissbilanz.api.generated.model.SupplementResponse
 import com.bissbilanz.api.generated.model.SupplementsListResponse
+import com.bissbilanz.api.generated.model.TrainingExerciseResponse
+import com.bissbilanz.api.generated.model.TrainingExercisesResponse
+import com.bissbilanz.api.generated.model.TrainingSessionResponse
+import com.bissbilanz.api.generated.model.TrainingSessionsResponse
 import com.bissbilanz.api.generated.model.WeightEntriesResponse
 import com.bissbilanz.api.generated.model.WeightEntryResponse
 import com.bissbilanz.test.fixedServerConfig
@@ -106,6 +110,10 @@ class SyncPayloadFixturesTest {
             "SupplementLogResponse" to SupplementLogResponse.serializer(),
             "SupplementResponse" to SupplementResponse.serializer(),
             "SupplementsListResponse" to SupplementsListResponse.serializer(),
+            "TrainingExerciseResponse" to TrainingExerciseResponse.serializer(),
+            "TrainingExercisesResponse" to TrainingExercisesResponse.serializer(),
+            "TrainingSessionResponse" to TrainingSessionResponse.serializer(),
+            "TrainingSessionsResponse" to TrainingSessionsResponse.serializer(),
             "WeightEntriesResponse" to WeightEntriesResponse.serializer(),
             "WeightEntryResponse" to WeightEntryResponse.serializer(),
         )

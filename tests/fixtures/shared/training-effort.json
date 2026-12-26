@@ -1,0 +1,135 @@
+{
+	"$comment": "Effort is stored as repetitions left, 0 to 5 in half steps; RPE is the same value counted from 10.",
+	"implementations": {
+		"effortFromInput": ["web", "kotlin", "swift"],
+		"effortLabel": ["web", "kotlin", "swift"]
+	},
+	"cases": [
+		{
+			"fn": "effortFromInput",
+			"name": "reps_left",
+			"input": {
+				"value": 2,
+				"scale": "left"
+			},
+			"expected": 2
+		},
+		{
+			"fn": "effortFromInput",
+			"name": "reps_left_above_five",
+			"input": {
+				"value": 7,
+				"scale": "left"
+			},
+			"expected": 5
+		},
+		{
+			"fn": "effortFromInput",
+			"name": "reps_left_to_half_steps",
+			"input": {
+				"value": 1.7,
+				"scale": "left"
+			},
+			"expected": 1.5
+		},
+		{
+			"fn": "effortFromInput",
+			"name": "rpe_ten_leaves_none",
+			"input": {
+				"value": 10,
+				"scale": "rpe"
+			},
+			"expected": 0
+		},
+		{
+			"fn": "effortFromInput",
+			"name": "rpe_eight_and_a_half",
+			"input": {
+				"value": 8.5,
+				"scale": "rpe"
+			},
+			"expected": 1.5
+		},
+		{
+			"fn": "effortFromInput",
+			"name": "low_rpe_is_five_or_more",
+			"input": {
+				"value": 3,
+				"scale": "rpe"
+			},
+			"expected": 5
+		},
+		{
+			"fn": "effortFromInput",
+			"name": "negative_is_refused",
+			"input": {
+				"value": -1,
+				"scale": "left"
+			},
+			"expected": null
+		},
+		{
+			"fn": "effortFromInput",
+			"name": "above_ten_is_refused",
+			"input": {
+				"value": 11,
+				"scale": "rpe"
+			},
+			"expected": null
+		},
+		{
+			"fn": "effortLabel",
+			"name": "none_left",
+			"input": {
+				"effort": 0,
+				"scale": "left"
+			},
+			"expected": "0"
+		},
+		{
+			"fn": "effortLabel",
+			"name": "half_step",
+			"input": {
+				"effort": 1.5,
+				"scale": "left"
+			},
+			"expected": "1.5"
+		},
+		{
+			"fn": "effortLabel",
+			"name": "five_or_more",
+			"input": {
+				"effort": 5,
+				"scale": "left"
+			},
+			"expected": "5+"
+		},
+		{
+			"fn": "effortLabel",
+			"name": "rpe_ten",
+			"input": {
+				"effort": 0,
+				"scale": "rpe"
+			},
+			"expected": "10"
+		},
+		{
+			"fn": "effortLabel",
+			"name": "rpe_half_step",
+			"input": {
+				"effort": 1.5,
+				"scale": "rpe"
+			},
+			"expected": "8.5"
+		},
+		{
+			"fn": "effortLabel",
+			"name": "rpe_five_or_less",
+			"input": {
+				"effort": 5,
+				"scale": "rpe"
+			},
+			"expected": "≤5"
+		}
+	]
+}

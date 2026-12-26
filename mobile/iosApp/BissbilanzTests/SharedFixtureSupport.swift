@@ -34,17 +34,23 @@ enum SharedFixtureError: Error, CustomStringConvertible {
 enum SharedFixtures {
     static let platform = "swift"
 
+    /// A whole fixture file, for the ones that hold more than cases.
+    static func root(_ name: String) throws -> [String: Any] {
+        guard let url = Bundle(for: SharedFixtureBundleToken.self).url(forResource: name, withExtension: "json") else {
+            throw SharedFixtureError.missing(name)
+        }
+        guard let root = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] else {
+            throw SharedFixtureError.malformed(name)
+        }
+        return root
+    }
+
     /// The cases this platform implements. A case whose fn is missing from the file's
     /// `implementations` throws, so a new function cannot be silently skipped; a documented
     /// known divergence replaces the expected value.
     static func load(_ name: String) throws -> SharedFixtureFile {
-        guard let url = Bundle(for: SharedFixtureBundleToken.self).url(forResource: name, withExtension: "json") else {
-            throw SharedFixtureError.missing(name)
-        }
-        let data = try Data(contentsOf: url)
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let rawCases = root["cases"] as? [[String: Any]]
-        else {
+        let root = try root(name)
+        guard let rawCases = root["cases"] as? [[String: Any]] else {
             throw SharedFixtureError.malformed(name)
         }
         let implementations = root["implementations"] as? [String: [String]] ?? [:]

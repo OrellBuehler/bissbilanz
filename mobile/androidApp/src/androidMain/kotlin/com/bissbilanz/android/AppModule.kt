@@ -36,6 +36,9 @@ import com.bissbilanz.android.sync.AndroidLocalPhotoReader
 import com.bissbilanz.android.sync.AndroidPhotoLocalizer
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.tips.TipStore
+import com.bissbilanz.android.training.TrainingAssets
+import com.bissbilanz.android.training.WorkoutDraftFile
+import com.bissbilanz.android.training.WorkoutStore
 import com.bissbilanz.android.ui.AppLanguage
 import com.bissbilanz.android.ui.ContentLanguage
 import com.bissbilanz.android.ui.viewmodels.AddFoodViewModel
@@ -57,6 +60,7 @@ import com.bissbilanz.android.ui.viewmodels.RemindersViewModel
 import com.bissbilanz.android.ui.viewmodels.ServerViewModel
 import com.bissbilanz.android.ui.viewmodels.SettingsViewModel
 import com.bissbilanz.android.ui.viewmodels.SleepViewModel
+import com.bissbilanz.android.ui.viewmodels.TrainingViewModel
 import com.bissbilanz.android.ui.viewmodels.WeightViewModel
 import com.bissbilanz.android.wear.WearStatePublisher
 import com.bissbilanz.android.widget.AssistantFoodLogger
@@ -147,7 +151,7 @@ internal val appModule =
         single { BulkImportScheduler(androidContext(), get()) }
         single<BulkImportCheckpoints> { PreferencesBulkImportCheckpoints(androidContext()) }
         single { BulkUploadController(androidContext(), get(), get(), get(), get()) }
-        single { RefreshManager(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+        single { RefreshManager(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         single {
             AccountDowngrader(
                 api = get(),
@@ -174,6 +178,9 @@ internal val appModule =
         }
         single { FastingSessionStore(androidContext(), get()) }
         single { FastingManager(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
+        single { TrainingAssets(androidContext()) }
+        single { WorkoutDraftFile(File(androidContext().filesDir, "training"), get(), get()) }
+        single { WorkoutStore(file = get(), repository = get(), assets = get(), errorReporter = get(), scope = get()) }
         single<RecapFasts> {
             val store: FastingSessionStore = get()
             RecapFasts {
@@ -269,6 +276,7 @@ internal val appModule =
         viewModelOf(::SettingsViewModel)
         viewModelOf(::ServerViewModel)
         viewModel { AddFoodViewModel(get(), get(), get(), get(), get(), get(), get()) }
+        viewModelOf(::TrainingViewModel)
         viewModelOf(::RecapViewModel)
         viewModelOf(::MigrationViewModel)
     }

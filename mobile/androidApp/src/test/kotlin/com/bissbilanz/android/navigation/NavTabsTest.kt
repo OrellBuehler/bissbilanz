@@ -150,4 +150,28 @@ class NavTabsTest {
     fun everyCandidateHasABarEntryForItsRoute() {
         NavTabs.CANDIDATES.forEach { id -> assertEquals(id, tabScreen(id).route) }
     }
+
+    @Test
+    fun trainingTakesTheLastPlaceWhileThereIsRoom() {
+        assertEquals(listOf("foods", "weight", "training"), NavTabs.withTraining(listOf("foods", "weight"), replaced = null))
+    }
+
+    @Test
+    fun trainingReplacesTheChosenTabOfAFullBar() {
+        assertEquals(listOf("foods", "training", "insights"), NavTabs.withTraining(NavTabs.DEFAULT, replaced = "favorites"))
+        assertEquals(NavTabs.DEFAULT, NavTabs.withTraining(NavTabs.DEFAULT, replaced = null))
+    }
+
+    @Test
+    fun aReplacedTabTheUserAddedAgainIsNotDoubled() {
+        val tabs = listOf("training", "favorites", "foods")
+
+        assertEquals(listOf("favorites", "foods"), NavTabs.withoutTraining(tabs, replaced = "favorites"))
+    }
+
+    @Test
+    fun aBarOfOnlyTrainingFallsBackToTheDefaults() {
+        assertEquals(NavTabs.DEFAULT, NavTabs.offered(listOf("training"), training = false))
+        assertEquals(NavTabs.DEFAULT, NavTabs.withoutTraining(listOf("training"), replaced = null))
+    }
 }

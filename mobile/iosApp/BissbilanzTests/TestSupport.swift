@@ -279,6 +279,13 @@ struct RepositoryHarness {
         SleepRepository(context: context, api: api, appMode: appMode, syncManager: syncManager)
     }
 
+    var trainingRepository: TrainingRepository {
+        TrainingRepository(
+            context: context, api: api, appMode: appMode, syncManager: syncManager,
+            weightRepository: weightRepository, defaults: defaults
+        )
+    }
+
     var supplementRepository: SupplementRepository {
         SupplementRepository(context: context, api: api, appMode: appMode, syncManager: syncManager)
     }

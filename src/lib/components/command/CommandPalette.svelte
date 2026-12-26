@@ -13,6 +13,7 @@
 	import { recipeService } from '$lib/services/recipe-service.svelte';
 	import { getNavItems } from '$lib/config/navigation';
 	import { getUser } from '$lib/stores/auth.svelte';
+	import { useTrainingPreferences } from '$lib/training/access.svelte';
 	import { commandPalette, requestQuickAction } from '$lib/stores/command-palette.svelte';
 	import { parseDateQuery, rankByQuery } from '$lib/utils/command-palette';
 	import { yesterday } from '$lib/utils/dates';
@@ -40,6 +41,7 @@
 		return [...byName, ...items.filter((r) => !seen.has(r.id) && recipeMatchTier(r, q) === 1)];
 	};
 
+	const training = useTrainingPreferences();
 	let query = $state('');
 	let recentFoods = $state<Array<{ id: string; name: string }>>([]);
 	let recentLoaded = false;
@@ -173,8 +175,10 @@
 	]);
 
 	const pages = $derived(
-		rankByQuery(getNavItems({ isAdmin: getUser()?.isAdmin === true }), query, (item) =>
-			item.title()
+		rankByQuery(
+			getNavItems({ isAdmin: getUser()?.isAdmin === true, training: training.enabled }),
+			query,
+			(item) => item.title()
 		)
 	);
 	const matchedActions = $derived(rankByQuery(actions, query, (action) => action.label));

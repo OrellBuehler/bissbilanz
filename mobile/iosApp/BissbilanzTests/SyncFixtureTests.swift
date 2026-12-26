@@ -104,7 +104,8 @@ struct SyncFixtureTests {
              "sync-response-delete-api-recipes-id.json", "sync-response-delete-api-weight-id.json",
              "sync-response-delete-api-sleep-id.json", "sync-response-delete-api-fasts-id.json",
              "sync-response-delete-api-supplements-id.json", "sync-response-delete-api-supplements-id-log-date.json",
-             "sync-response-delete-api-day-properties.json", "sync-response-delete-api-reminders-id.json":
+             "sync-response-delete-api-day-properties.json", "sync-response-delete-api-reminders-id.json",
+             "sync-response-delete-api-training-sessions-id.json":
             return fixtureCase.body is NSNull ? 0 : -1
         case "sync-response-get-api-foods.json":
             harness.stub("GET", "/api/foods", json: payload)
@@ -177,6 +178,18 @@ struct SyncFixtureTests {
         case "sync-response-get-api-reminders.json":
             harness.stub("GET", "/api/reminders", json: payload)
             return try await api.getReminders().count
+        case "sync-response-get-api-training-sessions.json":
+            Self.stubSessions(harness, payload)
+            return try await api.trainingSessions().count
+        case "sync-response-get-api-training-exercises.json":
+            harness.stub("GET", "/api/training/exercises", json: payload)
+            return try await api.trainingExercises().count
+        case "sync-response-put-api-training-sessions-id.json":
+            _ = try decoder.decode([String: TrainingSession].self, from: Self.row(of: fixtureCase, "session"))
+            return 1
+        case "sync-response-put-api-training-exercises-id.json":
+            _ = try decoder.decode([String: TrainingExercise].self, from: Self.row(of: fixtureCase, "exercise"))
+            return 1
         case "sync-response-post-api-entries.json", "sync-response-patch-api-entries-id.json":
             _ = try decoder.decode(EntryResponse.self, from: fixtureCase.data())
             return 1
@@ -219,6 +232,18 @@ struct SyncFixtureTests {
         default:
             return nil
         }
+    }
+
+    /// Answers one page of workouts and then an empty one, whatever the page says comes next.
+    private static func stubSessions(_ harness: RepositoryHarness, _ payload: String) {
+        harness.stubSequence("GET", "/api/training/sessions", [(200, payload, [:])])
+        harness.stub("GET", "/api/training/sessions", json: #"{"sessions": [], "nextBefore": null}"#)
+    }
+
+    /// The row of a write response alone, without the unknown keys beside it.
+    private static func row(of fixtureCase: FixtureCase, _ key: String) throws -> Data {
+        let body = fixtureCase.body as? [String: Any]
+        return try JSONSerialization.data(withJSONObject: [key: body?[key] ?? NSNull()])
     }
 
     /// What a repository holds after refreshing from a case into an empty store.
@@ -288,6 +313,20 @@ struct SyncFixtureTests {
             let repo = harness.reminderRepository
             try await repo.refresh()
             return try Stored(model: "Reminder", key: "reminders", rows: repo.reminders().map { try Self.encoded($0) })
+        case "sync-response-get-api-training-sessions.json":
+            Self.stubSessions(harness, payload)
+            harness.stub("GET", "/api/training/exercises", json: #"{"exercises": []}"#)
+            let repo = harness.trainingRepository
+            try await repo.refresh()
+            let rows = try (repo.sessions ?? []).map { try Self.encoded($0) }
+            return Stored(model: "TrainingSession", key: "sessions", rows: rows)
+        case "sync-response-get-api-training-exercises.json":
+            harness.stub("GET", "/api/training/sessions", json: #"{"sessions": [], "nextBefore": null}"#)
+            harness.stub("GET", "/api/training/exercises", json: payload)
+            let repo = harness.trainingRepository
+            try await repo.refresh()
+            let rows = try (repo.exercises ?? []).map { try Self.encoded($0) }
+            return Stored(model: "TrainingExercise", key: "exercises", rows: rows)
         case "sync-response-get-api-goals.json":
             harness.stub("GET", "/api/goals", json: payload)
             let repo = harness.goalsRepository
@@ -482,7 +521,9 @@ struct SyncFixtureTests {
         "sync-response-post-api-entries.json invalid": "parked",
         "sync-response-delete-api-recipes-id.json in_use": "parked",
         "sync-response-delete-api-weight-id.json already_deleted": "removed",
-        "sync-response-patch-api-reminders-id.json stale": "removed with a conflict notice"
+        "sync-response-patch-api-reminders-id.json stale": "removed with a conflict notice",
+        "sync-response-put-api-training-sessions-id.json stale": "removed with a conflict notice",
+        "sync-response-delete-api-training-sessions-id.json already_deleted": "removed"
     ]
 
     /// The queued operation the app would send for an error case's request.
@@ -501,6 +542,11 @@ struct SyncFixtureTests {
         case "sync-response-patch-api-reminders-id.json":
             let update = try decoder.decode(ReminderUpdate.self, from: body)
             return .updateReminder(id: id, body: update)
+        case "sync-response-put-api-training-sessions-id.json":
+            _ = try decoder.decode(TrainingSessionBody.self, from: body)
+            return .upsertTraining(kind: .session, id: id, body: body)
+        case "sync-response-delete-api-training-sessions-id.json":
+            return .deleteTraining(kind: .session, id: id)
         default:
             return nil
         }

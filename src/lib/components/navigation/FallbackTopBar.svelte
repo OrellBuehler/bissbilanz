@@ -36,6 +36,7 @@
 		'ai-tasks': () => m.nav_ai_tasks(),
 		chat: () => m.chat_web_nav(),
 		reminders: () => m.nav_reminders(),
+		training: () => m.training_title(),
 		admin: () => m.nav_admin(),
 		users: () => m.admin_users_title()
 	};

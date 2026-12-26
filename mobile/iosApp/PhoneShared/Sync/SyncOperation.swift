@@ -64,6 +64,11 @@ enum SyncOperation: Codable {
     /// `FastingSession.upsertBody`), so no temp-id remap is involved.
     case upsertFast(id: String, body: FastingSessionUpsert)
     case deleteFast(id: String)
+    /// The whole document of the training module under the id the client chose, `body` being
+    /// its request body. Queued with `SyncManager.enqueueDocument`, so only the newest write
+    /// of a document waits. Sent as stored, so a later build uploads it unchanged.
+    case upsertTraining(kind: TrainingKind, id: String, body: Data)
+    case deleteTraining(kind: TrainingKind, id: String)
     case updatePreferences(body: PreferencesUpdate)
     /// Marks an `AiTask` `AiTaskProcessor` resolved as completed, once the
     /// entries it logged exist server-side. `localEntryIds` starts as the
@@ -123,6 +128,8 @@ enum SyncOperation: Codable {
         case .deleteDayProperties: "delete_day_properties"
         case .upsertFast: "upsert_fast"
         case .deleteFast: "delete_fast"
+        case .upsertTraining: "upsert_training"
+        case .deleteTraining: "delete_training"
         case .updatePreferences: "update_preferences"
         case .completeAiTask: "complete_ai_task"
         }
@@ -143,6 +150,7 @@ enum SyncOperation: Codable {
         case .createReminder, .updateReminder, .deleteReminder: "reminders"
         case .setDayProperties, .deleteDayProperties: "day_properties"
         case .upsertFast, .deleteFast: "fasts"
+        case let .upsertTraining(kind, _, _), let .deleteTraining(kind, _): kind.queueTable
         case .updatePreferences: "preferences"
         case .completeAiTask: "ai_tasks"
         }
@@ -164,7 +172,8 @@ enum SyncOperation: Codable {
              let .updateSleep(id, _), let .deleteSleep(id),
              let .updateSupplement(id, _), let .deleteSupplement(id),
              let .updateReminder(id, _), let .deleteReminder(id),
-             let .upsertFast(id, _), let .deleteFast(id):
+             let .upsertFast(id, _), let .deleteFast(id),
+             let .upsertTraining(_, id, _), let .deleteTraining(_, id):
             id
         case let .completeAiTask(taskId, _, _, _, _):
             taskId
@@ -383,6 +392,8 @@ enum SyncOperation: Codable {
         case let .deleteDayProperties(date): "delete day properties \(date)"
         case let .upsertFast(id, _): "upsert fast \(id)"
         case let .deleteFast(id): "delete fast \(id)"
+        case let .upsertTraining(kind, id, _): "save training \(kind.rawValue) \(id)"
+        case let .deleteTraining(kind, id): "delete training \(kind.rawValue) \(id)"
         case .updatePreferences: "update preferences"
         case let .completeAiTask(taskId, _, _, _, _): "complete ai task \(taskId)"
         }

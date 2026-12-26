@@ -13,6 +13,7 @@ import com.bissbilanz.test.appModeManager
 import com.bissbilanz.test.fixedServerConfig
 import com.bissbilanz.test.inMemoryUserDataDatabase
 import com.bissbilanz.test.signedInAuthManager
+import com.bissbilanz.training.TrainingKind
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
@@ -302,6 +303,15 @@ class SyncWriteFixturesTest {
                     )
                 },
                 Sample("sync-response-delete-api-fasts-id.json") { SyncOperation.DeleteFast(it.id) },
+                Sample("sync-response-put-api-training-sessions-id.json") {
+                    SyncOperation.UpsertTraining(TrainingKind.SESSION, it.id, it.body)
+                },
+                Sample("sync-response-put-api-training-exercises-id.json") {
+                    SyncOperation.UpsertTraining(TrainingKind.EXERCISE, it.id, it.body)
+                },
+                Sample("sync-response-delete-api-training-sessions-id.json") {
+                    SyncOperation.DeleteTraining(TrainingKind.SESSION, it.id)
+                },
                 Sample("sync-response-post-api-supplements.json") { SyncOperation.CreateSupplement(it.body, "temp_supplement") },
                 Sample("sync-response-patch-api-supplements-id.json") {
                     SyncOperation.UpdateSupplement(it.id, editedSupplement(it), it.cleared)
@@ -327,6 +337,8 @@ class SyncWriteFixturesTest {
                 "sync-response-delete-api-recipes-id.json in_use" to "parked: ${ParkReason.CONFLICT}",
                 "sync-response-delete-api-weight-id.json already_deleted" to "removed",
                 "sync-response-patch-api-reminders-id.json stale" to "removed with a conflict notice",
+                "sync-response-put-api-training-sessions-id.json stale" to "removed with a conflict notice",
+                "sync-response-delete-api-training-sessions-id.json already_deleted" to "removed",
             )
     }
 }

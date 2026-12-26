@@ -163,6 +163,29 @@ class PreferencesRepositoryTest {
         }
 
     @Test
+    fun theTrainingSettingsAreCachedAndKeptByUnrelatedUpdates() =
+        runTest {
+            repository.updatePreferences(
+                PreferencesUpdate(
+                    trainingEnabled = true,
+                    effortPrompt = PreferencesUpdate.EffortPrompt.every,
+                    effortScale = PreferencesUpdate.EffortScale.rpe,
+                    hiddenMuscles = listOf("neck"),
+                    trainingNotes = listOf(PreferencesUpdate.TrainingNotes.low_food),
+                ),
+            )
+
+            repository.updatePreferences(PreferencesUpdate(timeZone = "Europe/Zurich"))
+
+            val cached = cached()
+            assertEquals(true, cached?.trainingEnabled)
+            assertEquals("every", cached?.effortPrompt)
+            assertEquals("rpe", cached?.effortScale)
+            assertEquals(listOf("neck"), cached?.hiddenMuscles)
+            assertEquals(listOf("low_food"), cached?.trainingNotes)
+        }
+
+    @Test
     fun choosingAReferenceSetCachesItAndQueuesOnlyThatKey() =
         runTest {
             val updated =

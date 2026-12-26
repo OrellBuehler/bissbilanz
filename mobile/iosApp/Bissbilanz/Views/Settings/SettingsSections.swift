@@ -137,6 +137,7 @@ struct SettingsScreenLink: View {
 /// shows. AI tasks and the chat sit under Integrations, as they need an account.
 struct SettingsScreenSections: View {
     @Environment(AppModeManager.self) private var appModeManager
+    @Environment(PreferencesRepository.self) private var preferencesRepository
 
     var body: some View {
         LedgerFormSection(L10n.settingsSectionFood, endsOnRow: true) {
@@ -152,6 +153,9 @@ struct SettingsScreenSections: View {
             SettingsScreenLink(tab: .sleep)
             SettingsScreenLink(tab: .fasting)
             SettingsScreenLink(tab: .supplements)
+            if preferencesRepository.isTrainingEnabled {
+                SettingsScreenLink(tab: .training)
+            }
             SettingNavRow(L10n.reminders) {
                 RemindersView()
             }
@@ -205,10 +209,11 @@ struct SettingsPersonalizationSection: View {
 
 private struct SettingsTabsLink: View {
     @Environment(AppModeManager.self) private var appModeManager
+    @Environment(PreferencesRepository.self) private var preferencesRepository
     @AppStorage(TabBarLayout.storageKey) private var selectedTabsRaw: String = TabBarLayout.defaultRaw
 
     private var selectedTabNames: String {
-        TabBarLayout(raw: selectedTabsRaw)
+        TabBarLayout(raw: selectedTabsRaw, training: preferencesRepository.isTrainingEnabled)
             .visibleTabs(signedIn: !appModeManager.isLocal)
             .map(\.tabBarLabel)
             .joined(separator: ", ")

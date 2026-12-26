@@ -197,5 +197,6 @@ private fun stepLabel(step: String): String =
         LocalDataMigrator.STEP_GOALS -> stringResource(R.string.migration_step_uploading_goals)
         LocalDataMigrator.STEP_PREFERENCES -> stringResource(R.string.migration_step_uploading_preferences)
         LocalDataMigrator.STEP_DAY_PROPERTIES -> stringResource(R.string.migration_step_uploading_day_properties)
+        LocalDataMigrator.STEP_TRAINING -> stringResource(R.string.migration_step_uploading_training)
         else -> stringResource(R.string.migration_step_uploading)
     }

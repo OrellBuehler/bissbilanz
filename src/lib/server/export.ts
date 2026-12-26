@@ -24,6 +24,11 @@ import {
 	sleepEntries,
 	supplementIngredients,
 	supplements,
+	trainingExercises,
+	trainingGoals,
+	trainingMeasurements,
+	trainingPlans,
+	trainingSessions,
 	userGoals,
 	userPreferences,
 	users,
@@ -94,7 +99,12 @@ async function gatherData(userId: string) {
 		aiTaskMessageRows,
 		chatConversationRows,
 		chatMessageRows,
-		chatQueuedRows
+		chatQueuedRows,
+		trainingSessionRows,
+		trainingPlanRows,
+		trainingGoalRows,
+		trainingExerciseRows,
+		trainingMeasurementRows
 	] = await Promise.all([
 		db
 			.select({
@@ -291,7 +301,32 @@ async function gatherData(userId: string) {
 			})
 			.from(chatQueuedMessages)
 			.where(eq(chatQueuedMessages.userId, userId))
-			.orderBy(asc(chatQueuedMessages.createdAt), asc(chatQueuedMessages.id))
+			.orderBy(asc(chatQueuedMessages.createdAt), asc(chatQueuedMessages.id)),
+		db
+			.select()
+			.from(trainingSessions)
+			.where(eq(trainingSessions.userId, userId))
+			.orderBy(asc(trainingSessions.startedAt), asc(trainingSessions.id)),
+		db
+			.select()
+			.from(trainingPlans)
+			.where(eq(trainingPlans.userId, userId))
+			.orderBy(asc(trainingPlans.name)),
+		db
+			.select()
+			.from(trainingGoals)
+			.where(eq(trainingGoals.userId, userId))
+			.orderBy(asc(trainingGoals.startDate)),
+		db
+			.select()
+			.from(trainingExercises)
+			.where(eq(trainingExercises.userId, userId))
+			.orderBy(asc(trainingExercises.name)),
+		db
+			.select()
+			.from(trainingMeasurements)
+			.where(eq(trainingMeasurements.userId, userId))
+			.orderBy(asc(trainingMeasurements.date))
 	]);
 
 	return {
@@ -312,6 +347,11 @@ async function gatherData(userId: string) {
 		dayProperties: stripUserId(dayPropertyRows),
 		fastingSessions: stripUserId(fastingRows),
 		reminders: stripUserId(reminderRows),
+		trainingSessions: stripUserId(trainingSessionRows),
+		trainingPlans: stripUserId(trainingPlanRows),
+		trainingGoals: stripUserId(trainingGoalRows),
+		trainingExercises: stripUserId(trainingExerciseRows),
+		trainingMeasurements: stripUserId(trainingMeasurementRows),
 		yearRecaps: stripUserId(recapRows),
 		goals: goals ? stripUserId([goals])[0] : null,
 		preferences: preferences ? stripUserId([preferences])[0] : null,
@@ -403,6 +443,74 @@ function buildFoodsCsv(data: ExportData): string {
 		imageName(food.imageUrl),
 		food.createdAt
 	]);
+	return toCsv(headers, rows);
+}
+
+/** One row per set; a workout without exercises (cardio) is one row of its own. */
+function buildTrainingSetsCsv(data: ExportData): string {
+	const headers = [
+		'workout_id',
+		'date',
+		'started_at',
+		'ended_at',
+		'workout',
+		'activity',
+		'distance_m',
+		'workout_effort',
+		'net_kcal',
+		'workout_notes',
+		'exercise',
+		'set',
+		'kind',
+		'status',
+		'weight_kg',
+		'reps',
+		'seconds',
+		'seconds_right',
+		'meters',
+		'reps_left',
+		'done_at',
+		'pain',
+		'pain_note',
+		'notes'
+	];
+	const rows = data.trainingSessions.flatMap((session): CsvValue[][] => {
+		const { doc } = session;
+		const workout = [
+			session.id,
+			session.date,
+			session.startedAt,
+			session.endedAt,
+			doc.name,
+			doc.activity,
+			doc.distanceM,
+			doc.workoutEffort,
+			session.netKcal,
+			doc.notes
+		];
+		const sets = doc.items.flatMap((item) =>
+			item.sets.map((set, index) => [
+				...workout,
+				item.name,
+				index + 1,
+				set.kind,
+				set.status,
+				set.actual?.kg,
+				set.actual?.reps,
+				set.actual?.seconds,
+				set.actual?.secondsRight,
+				set.actual?.meters,
+				set.effort,
+				set.doneAt,
+				item.pain?.score,
+				item.pain?.note,
+				item.note
+			])
+		);
+		return sets.length > 0
+			? sets
+			: [[...workout, ...Array<CsvValue>(headers.length - workout.length).fill(null)]];
+	});
 	return toCsv(headers, rows);
 }
 
@@ -538,6 +646,7 @@ function buildCsvFiles(data: ExportData): Record<string, string> {
 				reminder.enabled
 			])
 		),
+		'csv/training-sets.csv': buildTrainingSetsCsv(data),
 		'csv/meal-types.csv': toCsv(
 			['name', 'sort_order'],
 			data.customMealTypes.map((mealType) => [mealType.name, mealType.sortOrder])
@@ -622,6 +731,7 @@ bissbilanz.json   Complete export of your data (canonical, machine-readable).
 csv/              The same data as spreadsheet-friendly CSV files.
                   food-entries.csv is denormalized: each row carries the food
                   name and the calories/macros computed for that entry.
+                  training-sets.csv has one row per set of every workout.
 images/           Your uploaded food, recipe, recipe step, meal and chat photos.
 
 All times are ISO 8601 (UTC). CSV files are UTF-8 with BOM, comma-separated.

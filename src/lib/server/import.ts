@@ -12,11 +12,13 @@ import {
 	sleepEntries,
 	supplementIngredients,
 	supplements,
+	trainingSessions,
 	weightEntries
 } from './schema';
 import { ApiError } from './errors';
 import { resolveScheduleWrite } from './supplements';
 import { collect, inChunks } from './db-chunks';
+import { trainingColumnsFor, trainingKinds, type TrainingKind } from './training';
 import {
 	importArchiveSchema,
 	type ImportArchive,
@@ -187,6 +189,16 @@ const toDate = (value: string | null | undefined, fallback: Date): Date => {
 	return Number.isNaN(date.getTime()) ? fallback : date;
 };
 
+const TRAINING_SECTIONS = [
+	['exercise', 'trainingExercises'],
+	['plan', 'trainingPlans'],
+	['goal', 'trainingGoals'],
+	['session', 'trainingSessions'],
+	['measurement', 'trainingMeasurements']
+] as const satisfies [TrainingKind, keyof ImportArchive][];
+
+type NewTraining = { kind: TrainingKind; rows: { id: string }[] };
+
 const countRows = (data: ImportArchive): number =>
 	(data.foods?.length ?? 0) +
 	(data.recipes?.length ?? 0) +
@@ -198,7 +210,8 @@ const countRows = (data: ImportArchive): number =>
 	(data.weightEntries?.length ?? 0) +
 	(data.sleepEntries?.length ?? 0) +
 	(data.dayProperties?.length ?? 0) +
-	(data.reminders?.length ?? 0);
+	(data.reminders?.length ?? 0) +
+	TRAINING_SECTIONS.reduce((sum, [, section]) => sum + (data[section]?.length ?? 0), 0);
 
 type OwnedRow = { id: string; userId: string };
 
@@ -443,6 +456,28 @@ async function planImport(userId: string, data: ImportArchive) {
 	section('dayProperties', dayRows.length, newDays.length);
 	section('reminders', reminderRows.length, newReminders.length);
 
+	// Ids are unique per user, so another account's row never stands in the way.
+	const newTraining: NewTraining[] = [];
+	for (const [kind, name] of TRAINING_SECTIONS) {
+		const rows = dedupeBy<{ id: string }>(data[name] ?? [], (row) => row.id);
+		const { table } = trainingKinds[kind];
+		const existing = new Set(
+			(
+				await collect(
+					rows.map((row) => row.id),
+					(part) =>
+						db
+							.select({ id: table.id })
+							.from(table)
+							.where(and(eq(table.userId, userId), inArray(table.id, part)))
+				)
+			).map((row) => row.id)
+		);
+		const added = rows.filter((row) => !existing.has(row.id));
+		section(name, rows.length, added.length);
+		newTraining.push({ kind, rows: added });
+	}
+
 	return {
 		issues,
 		sections,
@@ -457,7 +492,8 @@ async function planImport(userId: string, data: ImportArchive) {
 		newWeight,
 		newSleep,
 		newDays,
-		newReminders
+		newReminders,
+		newTraining
 	};
 }
 
@@ -724,6 +760,23 @@ export async function runImport(
 				)
 				.onConflictDoNothing()
 		);
+		for (const { kind, rows } of plan.newTraining) {
+			const table = trainingKinds[kind].table as typeof trainingSessions;
+			await inChunks(rows, (part) =>
+				tx
+					.insert(table)
+					.values(
+						part.map((row) => ({
+							...trainingColumnsFor(kind, row),
+							userId,
+							id: row.id,
+							createdAt: now,
+							updatedAt: now
+						}))
+					)
+					.onConflictDoNothing()
+			);
+		}
 	});
 
 	return {

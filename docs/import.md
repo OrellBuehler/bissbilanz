@@ -5,7 +5,7 @@ the file is first analysed and you get a preview (row count, sample rows, anythi
 could not be read), and only the **Import now** button writes to your account.
 
 Imports are idempotent: a row whose day (weight, sleep, fasting day) or record id
-(foods, recipes, supplements, food entries) already exists is skipped rather than
+(foods, recipes, supplements, food entries, workouts, own exercises) already exists is skipped rather than
 duplicated, so re-importing the same file changes nothing. Each import is applied in a
 single transaction — it either lands completely or not at all. Files are limited to
 20 MB.
@@ -14,7 +14,8 @@ single transaction — it either lands completely or not at all. Files are limit
 
 Drop in the `.zip` produced by Settings → Export data, or the `bissbilanz.json` from
 inside it. Restored: foods, recipes and their ingredients, supplements and their
-ingredients, food entries, weight, sleep and fasting days.
+ingredients, food entries, weight, sleep, fasting days, workouts, own exercises and the
+other training documents (plans, training goals, range of motion checks).
 
 Deliberately not restored: your profile and linked sign-in providers, app preferences
 and goals, AI tasks, and uploaded images (imported foods and recipes come back without

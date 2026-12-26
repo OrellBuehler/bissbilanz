@@ -37,6 +37,7 @@ struct SettingsView: View {
                     SettingsGoalsSection(goals: goals, preferences: $preferences, isEditingGoals: $isEditingGoals)
                     SettingsBiologicalSexSection(preferences: $preferences)
                     SettingsScreenSections()
+                    SettingsTrainingSection(preferences: $preferences)
                     SettingsPersonalizationSection(preferences: $preferences, mealTypes: $mealTypes)
                     SettingsIntegrationsSection()
                     SettingsAiProcessingSection(preferences: $preferences)

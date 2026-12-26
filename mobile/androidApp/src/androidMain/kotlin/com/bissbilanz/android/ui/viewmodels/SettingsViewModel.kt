@@ -6,6 +6,7 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.sync.RefreshManager
+import com.bissbilanz.android.training.WorkoutStore
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.ClaudeCapability
 import com.bissbilanz.api.generated.model.Preferences
@@ -29,6 +30,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import com.bissbilanz.api.generated.model.PreferencesUpdate as GenPreferencesUpdate
 
 class SettingsViewModel(
@@ -42,6 +45,7 @@ class SettingsViewModel(
     private val localDataWiper: LocalDataWiper,
     private val syncManager: SyncManager,
     private val downgradeController: AccountDowngradeController,
+    private val workoutStore: WorkoutStore,
 ) : ViewModel() {
     val mode: StateFlow<AppMode?> = appModeManager.mode
 
@@ -165,6 +169,12 @@ class SettingsViewModel(
 
     fun updateTodayHeroFigure(value: GenPreferencesUpdate.TodayHeroFigure) = updatePreference(PreferencesUpdate(todayHeroFigure = value))
 
+    fun updateTrainingEnabled(enabled: Boolean) = updatePreference(PreferencesUpdate(trainingEnabled = enabled))
+
+    fun updateEffortPrompt(value: GenPreferencesUpdate.EffortPrompt) = updatePreference(PreferencesUpdate(effortPrompt = value))
+
+    fun updateEffortScale(value: GenPreferencesUpdate.EffortScale) = updatePreference(PreferencesUpdate(effortScale = value))
+
     fun updateNutrientReferenceSet(value: GenPreferencesUpdate.NutrientReferenceSet) =
         updatePreference(PreferencesUpdate(nutrientReferenceSet = value))
 
@@ -276,8 +286,44 @@ class SettingsViewModel(
         }
     }
 
-    fun logout() {
+    private val _signingOut = MutableStateFlow(false)
+    val signingOut: StateFlow<Boolean> = _signingOut.asStateFlow()
+
+    /** Signing out stopped because the sets of the running workout are on this device only. */
+    private val _unsentWorkout = MutableStateFlow(false)
+    val unsentWorkout: StateFlow<Boolean> = _unsentWorkout.asStateFlow()
+
+    fun keepWorkout() {
+        _unsentWorkout.value = false
+    }
+
+    private suspend fun handOverWorkout(): Boolean =
+        try {
+            workoutStore.handOver {
+                // On its own: a drain that is cut off by the time limit would keep its lock.
+                val drain =
+                    viewModelScope.launch {
+                        syncManager.withSyncPaused { }
+                        syncManager.syncPendingQueue()
+                    }
+                withTimeoutOrNull(HAND_OVER_LIMIT) { drain.join() }
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            errorReporter.captureException(e)
+            false
+        }
+
+    fun logout(discardWorkout: Boolean = false) {
+        if (_signingOut.value) return
+        _signingOut.value = true
+        _unsentWorkout.value = false
         viewModelScope.launch {
+            if (!discardWorkout && !handOverWorkout()) {
+                _unsentWorkout.value = true
+                _signingOut.value = false
+                return@launch
+            }
             // Deliberate logout: wipe the local store, sync queue and sync markers
             // BEFORE flipping the auth state. Leftover rows would leak into the next
             // account that signs in on this device (or be re-uploaded as "local data").
@@ -292,6 +338,7 @@ class SettingsViewModel(
             authManager.logout()
             // Reset the mode so the next start shows the login screen with the mode choice again.
             appModeManager.clear()
+            _signingOut.value = false
         }
     }
 
@@ -369,5 +416,10 @@ class SettingsViewModel(
 
     fun clearSnackbar() {
         _snackbarMessage.value = null
+    }
+
+    private companion object {
+        /** Signing out waits this long for the running workout to reach the server. */
+        val HAND_OVER_LIMIT = 10.seconds
     }
 }

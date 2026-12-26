@@ -9,6 +9,7 @@ import com.bissbilanz.repository.GoalsRepository
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.repository.SleepRepository
 import com.bissbilanz.repository.SupplementRepository
+import com.bissbilanz.repository.TrainingRepository
 import com.bissbilanz.repository.WeightRepository
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.test.appModeManager
@@ -93,6 +94,7 @@ class SyncRefreshFixturesTest {
             sleep()
             supplements()
             goals()
+            training()
             if (reporter.captured.isNotEmpty()) failures += "reported ${reporter.captured}"
             val stale = NOT_STORED.keys - dropped
             if (stale.isNotEmpty()) failures += "NOT_STORED entries no fixture exercises any more: $stale"
@@ -208,6 +210,17 @@ class SyncRefreshFixturesTest {
                 .getValue("goals")
                 .jsonObject
         compareRows("goals", listOf(sent), listOfNotNull(stored?.let { encode(it) }))
+    }
+
+    private suspend fun training() {
+        val sessions = serverCase("sync-response-get-api-training-sessions.json", "since")
+        val exercises = serverCase("sync-response-get-api-training-exercises.json", "all")
+        routes["GET /api/training/sessions"] = sessions.getValue("body")
+        routes["GET /api/training/exercises"] = exercises.getValue("body")
+        val repository = TrainingRepository(api, db, cacheDb, queue, json, reporter, mode)
+        repository.refresh()
+        compareRows("workout", items(sessions, "sessions"), repository.sessions().first().map { encode(it) })
+        compareRows("exercise", items(exercises, "exercises"), repository.exercises().first().map { encode(it) })
     }
 
     private inline fun <reified T> encode(value: T): JsonObject = withDefaults.encodeToJsonElement(serializer<T>(), value).jsonObject

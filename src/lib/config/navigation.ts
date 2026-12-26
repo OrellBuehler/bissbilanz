@@ -9,6 +9,7 @@ import Sparkles from '@lucide/svelte/icons/sparkles';
 import MessageSquare from '@lucide/svelte/icons/message-square';
 import Weight from '@lucide/svelte/icons/weight';
 import Moon from '@lucide/svelte/icons/moon';
+import Dumbbell from '@lucide/svelte/icons/dumbbell';
 import ChartBar from '@lucide/svelte/icons/chart-bar';
 import Target from '@lucide/svelte/icons/target';
 import Calculator from '@lucide/svelte/icons/calculator';
@@ -55,20 +56,26 @@ export const breadcrumbLabelKeys = [
 	'chat',
 	'recipe-suggestions',
 	'reminders',
+	'training',
 	'admin',
 	'users'
 ] as const;
 
-export type NavOptions = { isAdmin?: boolean };
+export type NavOptions = {
+	isAdmin?: boolean;
+	/** Training is a part of the app the user switches on. */
+	training?: boolean;
+};
 
-export function getNavGroups({ isAdmin = false }: NavOptions = {}): NavGroup[] {
+export function getNavGroups({ isAdmin = false, training = false }: NavOptions = {}): NavGroup[] {
 	const groups: NavGroup[] = [
 		{
 			items: [
 				{ title: () => m.ledger_today(), href: '/home', icon: Home },
 				{ title: () => m.chat_web_nav(), href: '/chat', icon: MessageSquare },
 				{ title: () => m.nav_favorites(), href: '/favorites', icon: Heart },
-				{ title: () => m.nav_history(), href: '/history', icon: Calendar }
+				{ title: () => m.nav_history(), href: '/history', icon: Calendar },
+				...(training ? [TRAINING] : [])
 			]
 		},
 		{
@@ -115,6 +122,12 @@ export function getNavItems(options: NavOptions = {}): NavItem[] {
 	return getNavGroups(options).flatMap((g) => g.items);
 }
 
+const TRAINING: NavItem = {
+	title: () => m.training_title(),
+	href: '/training',
+	icon: Dumbbell
+};
+
 /** A destination in the phone tab bar. */
 export type TabBarItem = {
 	id: string;
@@ -125,7 +138,7 @@ export type TabBarItem = {
 /**
  * The phone tab bar, as in the Ledger mockups and the mobile apps: two items,
  * the round ink "+" (Log food), then two more; "More" opens every other
- * destination.
+ * destination. Training can take the place of Foods or Insights (`tabBarItems`).
  */
 export const TAB_BAR_LEADING: TabBarItem[] = [
 	{ id: 'today', title: () => m.ledger_today(), href: '/home' },
@@ -135,6 +148,17 @@ export const TAB_BAR_LEADING: TabBarItem[] = [
 export const TAB_BAR_TRAILING: TabBarItem[] = [
 	{ id: 'insights', title: () => m.nav_insights(), href: '/insights' }
 ];
+
+/** The tab bar with Training in the place of the tab it replaces, if any. */
+export function tabBarItems(replaced: string | null): {
+	leading: TabBarItem[];
+	trailing: TabBarItem[];
+} {
+	const { title, href } = TRAINING;
+	const swap = (items: TabBarItem[]) =>
+		items.map((item) => (item.id === replaced ? { id: 'training', title, href } : item));
+	return { leading: swap(TAB_BAR_LEADING), trailing: swap(TAB_BAR_TRAILING) };
+}
 
 /** Whether `href` is the current destination for `pathname`. */
 export function isNavActive(href: string, pathname: string): boolean {

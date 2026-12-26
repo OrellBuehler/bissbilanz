@@ -38,6 +38,7 @@ import com.bissbilanz.android.tips.AnchoredTip
 import com.bissbilanz.android.tips.HelpSlugs
 import com.bissbilanz.android.tips.TipIds
 import com.bissbilanz.android.tips.TipStore
+import com.bissbilanz.android.training.WorkoutStore
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.SyncConflictBanner
 import com.bissbilanz.android.ui.components.predictiveBackEnter
@@ -49,6 +50,7 @@ import com.bissbilanz.api.generated.model.AiTask
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.AiTaskRepository
+import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.isUnreadDismissal
 import com.bissbilanz.util.unreadReplies
 import kotlinx.coroutines.flow.Flow
@@ -91,6 +93,8 @@ sealed class Screen(
 
     data object Fasting : Screen("fasting", R.string.fasting_title, Icons.Default.Timer)
 
+    data object Training : Screen(NavTabs.TRAINING, R.string.training_title, Icons.Default.FitnessCenter)
+
     data object Settings : Screen(NavTabs.SETTINGS, R.string.settings_title, Icons.Default.Settings, R.string.ledger_tab_more)
 }
 
@@ -108,6 +112,7 @@ private val tabScreens =
         Screen.Sleep,
         Screen.Calendar,
         Screen.Fasting,
+        Screen.Training,
     ).associateBy { it.route }
 
 /** The bar entry for one of [NavTabs.CANDIDATES]. */
@@ -213,6 +218,12 @@ fun AppNavigation() {
     // Filtered here rather than in storage, so an account-only tab comes back after sign-in.
     val visibleTabs by remember { derivedStateOf { NavTabs.visible(tabConfig.tabs, mode != AppMode.LOCAL) } }
     val barRoutes by remember { derivedStateOf { NavTabs.barRoutes(visibleTabs) } }
+    val preferencesRepository: PreferencesRepository = koinInject()
+    val workoutStore: WorkoutStore = koinInject()
+    LaunchedEffect(tabPrefs, preferencesRepository) {
+        preferencesRepository.preferences().collect { tabPrefs.setTraining(it?.trainingEnabled == true) }
+    }
+    LaunchedEffect(tabConfig.training) { if (tabConfig.training) workoutStore.closeForgotten() }
 
     val landing = rememberLandingTab { NavTabs.landingTab(tabConfig.landing, visibleTabs) }
     PendingNavigationHandler(navController, barRoutes = { barRoutes }, landing = landing, chatAvailable = { mode != AppMode.LOCAL })
@@ -274,6 +285,7 @@ private fun AppScaffold(
                     currentRoute?.startsWith("food/") == true ||
                     currentRoute?.startsWith("daylog/") == true ||
                     currentRoute?.startsWith("recipe/") == true ||
+                    currentRoute?.startsWith("training/") == true ||
                     currentRoute?.startsWith("recap/") == true
 
             // Animated with the nav host's own spring, so the host's height does not
@@ -513,6 +525,28 @@ internal fun NavGraphBuilder.bissbilanzDestinations(
     tabCandidate(Screen.Fasting) { showBack ->
         com.bissbilanz.android.ui.screens
             .FastingScreen(navController, showBack)
+    }
+    tabCandidate(Screen.Training) { showBack ->
+        com.bissbilanz.android.ui.screens
+            .TrainingScreen(navController, showBack)
+    }
+    composable("training/workout") {
+        com.bissbilanz.android.ui.screens
+            .WorkoutScreen(navController)
+    }
+    composable("training/session/{sessionId}") { backStackEntry ->
+        val sessionId = backStackEntry.arguments?.getString("sessionId") ?: return@composable
+        com.bissbilanz.android.ui.screens
+            .TrainingSessionScreen(sessionId, navController)
+    }
+    composable("training/exercises") {
+        com.bissbilanz.android.ui.screens
+            .TrainingExercisesScreen(navController)
+    }
+    composable("training/exercise/{exerciseId}") { backStackEntry ->
+        val exerciseId = backStackEntry.arguments?.getString("exerciseId") ?: return@composable
+        com.bissbilanz.android.ui.screens
+            .TrainingExerciseScreen(exerciseId, navController)
     }
     composable("dashboard-layout") {
         com.bissbilanz.android.ui.screens

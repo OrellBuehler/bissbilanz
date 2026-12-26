@@ -11,6 +11,8 @@ import {
 	remapQueuedIds,
 	rewriteIds,
 	backoffDelay,
+	forgetRefreshOf,
+	isStillQueued,
 	isTransientStatus,
 	releaseStrandedDependents,
 	setDrainRequester,
@@ -53,6 +55,7 @@ import { sleepService } from '$lib/services/sleep-service.svelte';
 import { fastingService } from '$lib/services/fasting-service.svelte';
 import { entryService } from '$lib/services/entry-service.svelte';
 import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
+import { isTrainingWrite, trainingService } from '$lib/services/training-service.svelte';
 
 let syncing = false;
 let listenerStarted = false;
@@ -93,7 +96,7 @@ export async function syncQueue(): Promise<number> {
 		setPendingCount(queued.length);
 
 		for (const [index, req] of queued.entries()) {
-			if (deadLetteredThisPass.has(req.id!)) {
+			if (deadLetteredThisPass.has(req.id!) || !(await isStillQueued(req.id!))) {
 				synced++;
 				setPendingCount(queued.length - synced);
 				continue;
@@ -121,6 +124,7 @@ export async function syncQueue(): Promise<number> {
 					// Last-write-wins: this offline edit lost to a newer change. Drop it,
 					// surface the loss, and let the table refresh adopt server state.
 					await removeFromQueue(req.id!);
+					await forgetRefreshOf(req);
 					trackAffected(req, day);
 					addSyncConflict(m.sync_conflict_superseded());
 					synced++;
@@ -132,7 +136,7 @@ export async function syncQueue(): Promise<number> {
 					await removeFromQueue(req.id!);
 					trackAffected(req, day);
 					synced++;
-				} else if (response.status === 404 || response.status === 410) {
+				} else if ((response.status === 404 || response.status === 410) && !isTrainingWrite(req)) {
 					// The target record is gone. A delete that reaches an already-deleted
 					// row has achieved its goal (idempotent success); an update means it
 					// was removed on another device — surface that and move on.
@@ -236,7 +240,9 @@ export async function syncQueue(): Promise<number> {
 			favorites: () => favoritesService.refresh(),
 			reminders: () => void reminderService.refresh(),
 			sleepEntries: () => void sleepService.refresh(),
-			fastingSessions: () => void fastingService.refresh()
+			fastingSessions: () => void fastingService.refresh(),
+			trainingSessions: () => void trainingService.refreshSessions(),
+			trainingExercises: () => void trainingService.refreshExercises()
 		};
 		for (const table of affectedTables) {
 			refreshMap[table]?.();

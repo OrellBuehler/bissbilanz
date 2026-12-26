@@ -17,22 +17,30 @@ export type QueuedRequest = {
 	nextAttemptAt?: number;
 };
 
+type QueueMeta = {
+	affectedTable?: string;
+	affectedId?: string;
+	idempotencyKey?: string;
+	clientEditedAt?: string;
+	retryCount?: number;
+	nextAttemptAt?: number;
+	/** When the write was started, if earlier than now: its place in the queue. */
+	createdAt?: number;
+};
+
 export async function enqueue(
 	method: string,
 	url: string,
 	body: object,
-	meta?: {
-		affectedTable?: string;
-		affectedId?: string;
-		idempotencyKey?: string;
-		clientEditedAt?: string;
-		retryCount?: number;
-		nextAttemptAt?: number;
-		/** When the write was started, if earlier than now: its place in the queue. */
-		createdAt?: number;
-	}
+	meta?: QueueMeta
 ): Promise<void> {
 	if (!browser) return;
+	await addToQueue(method, url, body, meta);
+	// Nothing else nudges the loop for a write queued while online.
+	requestDrain();
+}
+
+async function addToQueue(method: string, url: string, body: object, meta?: QueueMeta) {
 	await db.syncQueue.add({
 		method,
 		url,
@@ -47,8 +55,28 @@ export async function enqueue(
 		retryCount: meta?.retryCount ?? 0,
 		nextAttemptAt: meta?.nextAttemptAt ?? 0
 	});
-	// Nothing else nudges the loop for a write queued while online.
-	drainRequester?.();
+}
+
+/**
+ * Queues a document that is replaced as a whole (a workout). Older queued writes of the
+ * same row are dropped, parked ones included, and the new one gets a key and edit time
+ * of its own: under the old key the server would replay the answer to the older copy.
+ * Made for a transaction with the row itself; call `requestDrain` once that is over.
+ */
+export async function enqueueDocument(
+	method: 'PUT' | 'DELETE',
+	url: string,
+	body: object,
+	meta: { affectedTable: string; affectedId: string }
+): Promise<void> {
+	if (!browser) return;
+	await db.syncQueue.filter((item) => item.url === url).delete();
+	await addToQueue(method, url, body, meta);
+}
+
+/** Whether a row read for a drain is still queued, so a replaced one is not sent. */
+export async function isStillQueued(id: number): Promise<boolean> {
+	return (await db.syncQueue.get(id)) !== undefined;
 }
 
 let drainRequester: (() => void) | null = null;
@@ -56,6 +84,11 @@ let drainRequester: (() => void) | null = null;
 /** Registers the sync loop, asked to drain whenever a write is queued. */
 export function setDrainRequester(request: () => void): void {
 	drainRequester = request;
+}
+
+/** Asks the sync loop to send what is queued. */
+export function requestDrain(): void {
+	drainRequester?.();
 }
 
 /** Whether a write is still waiting to go out; parked ones do not count. */
@@ -124,12 +157,17 @@ export function rewriteIds(item: QueuedRequest, tempId: string, serverId: string
 	if (item.body.includes(tempId)) item.body = item.body.replaceAll(tempId, serverId);
 }
 
-/** Ids of rows in `affectedTable` with a live (not dead-lettered) queued write. */
-export async function pendingIdsFor(affectedTable: string): Promise<Set<string>> {
+/** Ids of rows in `affectedTable` with a live (not dead-lettered) queued write, or any. */
+export async function pendingIdsFor(
+	affectedTable: string,
+	{ includeFailed = false } = {}
+): Promise<Set<string>> {
 	const ids = new Set<string>();
 	if (!browser) return ids;
 	await db.syncQueue
-		.filter((q) => q.affectedTable === affectedTable && !q.failedAt && !!q.affectedId)
+		.filter(
+			(q) => q.affectedTable === affectedTable && (includeFailed || !q.failedAt) && !!q.affectedId
+		)
 		.each((q) => {
 			ids.add(q.affectedId!);
 		});
@@ -277,7 +315,22 @@ export async function retryFailed(): Promise<void> {
 
 export async function discardFailed(): Promise<void> {
 	if (!browser) return;
-	await db.syncQueue.where('failedAt').above(0).delete();
+	await db.transaction('rw', db.syncQueue, db.syncMeta, async () => {
+		const failed = db.syncQueue.where('failedAt').above(0);
+		for (const item of await failed.toArray()) await forgetRefreshOf(item);
+		await failed.delete();
+	});
+}
+
+/** Marked in `syncMeta` once all workouts were read. */
+export const TRAINING_HISTORY_KEY = 'trainingHistory';
+
+/**
+ * After the first refresh, workouts are read for the last 90 days only. A change that was
+ * given up may be to an older one, so the next refresh reads all of them again.
+ */
+export async function forgetRefreshOf(item: QueuedRequest): Promise<void> {
+	if (item.affectedTable === 'trainingSessions') await db.syncMeta.delete(TRAINING_HISTORY_KEY);
 }
 
 export async function removeFromQueue(id: number): Promise<void> {

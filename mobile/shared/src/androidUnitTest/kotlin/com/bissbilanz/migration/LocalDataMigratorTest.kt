@@ -30,12 +30,14 @@ import com.bissbilanz.cache.LocalDataWiper
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.model.Entry
 import com.bissbilanz.sync.ConnectivityProvider
+import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.test.NoopErrorReporter
 import com.bissbilanz.test.TestFixtures
 import com.bissbilanz.test.appModeManager
 import com.bissbilanz.test.inMemoryCacheDatabase
 import com.bissbilanz.test.inMemoryUserDataDatabase
+import com.bissbilanz.training.TrainingKind
 import com.bissbilanz.userdata.UserDataDatabase
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -117,6 +119,7 @@ class LocalDataMigratorTest {
         insertGoals()
         insertPreferences()
         insertDayProperties()
+        insertWorkout("w1")
 
         val plan = migrator.plan()
 
@@ -128,9 +131,10 @@ class LocalDataMigratorTest {
         assertEquals(1, plan.supplements)
         assertEquals(1, plan.supplementLogs)
         assertEquals(1, plan.dayProperties)
+        assertEquals(1, plan.training)
         assertTrue(plan.hasGoals)
         assertTrue(plan.hasPreferences)
-        assertEquals(11, plan.total)
+        assertEquals(12, plan.total)
     }
 
     @Test
@@ -501,6 +505,11 @@ class LocalDataMigratorTest {
                     aiTaskProcessor = Preferences.AiTaskProcessor.device,
                     aiTaskProcessorKind = "device",
                     aiTaskAutoLog = true,
+                    trainingEnabled = true,
+                    effortPrompt = "never",
+                    effortScale = "rpe",
+                    hiddenMuscles = listOf("neck"),
+                    trainingNotes = listOf("readiness"),
                 )
             queries.insertPreferences(json.encodeToString(local))
             stubHappyApi()
@@ -517,6 +526,79 @@ class LocalDataMigratorTest {
             assertEquals(listOf(PreferencesUpdate.PinnedInsights.novaMinusScore), sent.captured.pinnedInsights)
             assertEquals(PreferencesUpdate.AiTaskProcessor.device, sent.captured.aiTaskProcessor)
             assertEquals(true, sent.captured.aiTaskAutoLog)
+            assertEquals(true, sent.captured.trainingEnabled)
+            assertEquals(PreferencesUpdate.EffortPrompt.never, sent.captured.effortPrompt)
+            assertEquals(PreferencesUpdate.EffortScale.rpe, sent.captured.effortScale)
+            assertEquals(listOf("neck"), sent.captured.hiddenMuscles)
+            assertEquals(listOf(PreferencesUpdate.TrainingNotes.readiness), sent.captured.trainingNotes)
+        }
+
+    @Test
+    fun migrateLeavesUnsetTrainingPreferencesOutOfTheUpdate() =
+        runTest {
+            insertPreferences()
+            stubHappyApi()
+            val sent = slot<PreferencesUpdate>()
+            coEvery { api.updatePreferences(capture(sent)) } returns preferences()
+
+            migrator.migrate()
+
+            val body = json.encodeToString(sent.captured)
+            for (key in listOf("training", "effort", "hiddenMuscles", "maxHeartRate")) assertFalse(body.contains(key), key)
+        }
+
+    @Test
+    fun migrateUploadsTrainingDocumentsUnderTheirOwnIds() =
+        runTest {
+            insertWorkout("w1")
+            stubHappyApi()
+            val body = slot<String>()
+            coEvery { api.putTraining(TrainingKind.SESSION, "w1", capture(body), any(), any()) } returns Unit
+
+            migrator.migrate()
+
+            assertEquals(MigrationState.Completed, migrator.state.value)
+            assertEquals("""{"date":"2024-01-15","endedAt":null,"doc":{"rev":3}}""", body.captured)
+            assertEquals(
+                "w1",
+                queries
+                    .selectAllTraining()
+                    .executeAsList()
+                    .single()
+                    .id,
+            )
+            assertEquals(0L, syncQueue.pendingCount())
+        }
+
+    @Test
+    fun aRefusedWorkoutIsQueuedAndDoesNotStopTheMove() =
+        runTest {
+            insertWorkout("w1")
+            insertWorkout("w2")
+            stubHappyApi()
+            coEvery { api.putTraining(any(), any(), any(), any(), any()) } returns Unit
+            coEvery { api.putTraining(TrainingKind.SESSION, "w1", any(), any(), any()) } throws ApiException("no route", 404)
+
+            migrator.migrate()
+
+            assertEquals(MigrationState.Completed, migrator.state.value)
+            assertEquals(AppMode.SYNCED, appMode.mode.value)
+            val queued = syncQueue.all().single().operation as SyncOperation.UpsertTraining
+            assertEquals("w1", queued.id)
+            assertEquals(2L, queries.countTraining().executeAsOne())
+        }
+
+    @Test
+    fun anUnreachableServerStopsTheMoveBeforeTheModeChanges() =
+        runTest {
+            insertWorkout("w1")
+            stubHappyApi()
+            coEvery { api.putTraining(any(), any(), any(), any(), any()) } throws ApiException("down", 503)
+
+            migrator.migrate()
+
+            assertIs<MigrationState.Failed>(migrator.state.value)
+            assertEquals(AppMode.LOCAL, appMode.mode.value)
         }
 
     @Test
@@ -1605,6 +1687,11 @@ class LocalDataMigratorTest {
 
     private fun insertPreferences() {
         queries.insertPreferences(json.encodeToString(preferences()))
+    }
+
+    private fun insertWorkout(id: String) {
+        val row = """{"id":"$id","date":"2024-01-15","endedAt":null,"doc":{"rev":3},"updatedAt":"2024-01-15T17:00:00.000Z"}"""
+        queries.insertTraining("session", id, "2024-01-15", "2024-01-15T17:00:00.000Z", row)
     }
 
     private fun insertDayProperties(date: String = "2024-01-15") {

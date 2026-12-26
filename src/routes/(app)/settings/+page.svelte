@@ -19,6 +19,7 @@
 	import Download from '@lucide/svelte/icons/download';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import { getUser } from '$lib/stores/auth.svelte';
+	import TrainingSettings from '$lib/components/training/TrainingSettings.svelte';
 	import { resetAll as resetDismissedHints } from '$lib/stores/hints.svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
@@ -460,6 +461,8 @@
 				chevron
 			/>
 		</LedgerSection>
+
+		<TrainingSettings {savePreference} />
 
 		<LedgerSection title={m.ledger_settings_group_analysis()} id="settings-analysis">
 			<ChoiceRow

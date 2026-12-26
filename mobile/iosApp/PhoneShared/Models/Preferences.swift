@@ -81,6 +81,16 @@ struct Preferences: Codable, Equatable {
     var todayHeroFigure: String? = nil
     var nutrientReferenceSet: String? = nil
     var customNutrientReferences: [String: Double]? = nil
+    /// The workout module. Nil on a server that has none (and on an older cached row), so it
+    /// is only offered when the field is there; in Local mode nil means off.
+    var trainingEnabled: Bool? = nil
+    /// Read through `EffortPrompt(stored:)` and `EffortScale(stored:)`.
+    var effortPrompt: String? = nil
+    var effortScale: String? = nil
+    /// Ids of the muscle groups the app leaves out; nil is the default set.
+    var hiddenMuscles: [String]? = nil
+    /// The optional hints that are on; nil is the default set.
+    var trainingNotes: [String]? = nil
 
     static let aiTaskProcessorAssistant = "assistant"
     static let aiTaskProcessorDevice = "device"
@@ -208,6 +218,7 @@ extension Preferences {
         case activityGoalAdjustment, activityCreditPercent
         case aiTaskProcessor, aiTaskAutoLog, aiTaskProcessorKind, todayHeroFigure
         case nutrientReferenceSet, customNutrientReferences
+        case trainingEnabled, effortPrompt, effortScale, hiddenMuscles, trainingNotes
     }
 
     init(from decoder: Decoder) throws {
@@ -247,6 +258,11 @@ extension Preferences {
         todayHeroFigure = try container.decodeIfPresent(String.self, forKey: .todayHeroFigure)
         nutrientReferenceSet = try? container.decodeIfPresent(String.self, forKey: .nutrientReferenceSet)
         customNutrientReferences = LenientNumberMap.decode(container, forKey: .customNutrientReferences)
+        trainingEnabled = try container.decodeIfPresent(Bool.self, forKey: .trainingEnabled)
+        effortPrompt = try container.decodeIfPresent(String.self, forKey: .effortPrompt)
+        effortScale = try container.decodeIfPresent(String.self, forKey: .effortScale)
+        hiddenMuscles = try container.decodeIfPresent([String].self, forKey: .hiddenMuscles)
+        trainingNotes = try container.decodeIfPresent([String].self, forKey: .trainingNotes)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -281,6 +297,11 @@ extension Preferences {
         try container.encodeIfPresent(todayHeroFigure, forKey: .todayHeroFigure)
         try container.encodeIfPresent(nutrientReferenceSet, forKey: .nutrientReferenceSet)
         try container.encodeIfPresent(customNutrientReferences, forKey: .customNutrientReferences)
+        try container.encodeIfPresent(trainingEnabled, forKey: .trainingEnabled)
+        try container.encodeIfPresent(effortPrompt, forKey: .effortPrompt)
+        try container.encodeIfPresent(effortScale, forKey: .effortScale)
+        try container.encodeIfPresent(hiddenMuscles, forKey: .hiddenMuscles)
+        try container.encodeIfPresent(trainingNotes, forKey: .trainingNotes)
     }
 }
 
@@ -398,6 +419,11 @@ struct PreferencesUpdate: Codable {
     var todayHeroFigure: String?
     var nutrientReferenceSet: String?
     var customNutrientReferences: [String: Double]??
+    var trainingEnabled: Bool?
+    var effortPrompt: String?
+    var effortScale: String?
+    var hiddenMuscles: [String]?
+    var trainingNotes: [String]?
 }
 
 /// Declared in an extension so the memberwise initializer survives.
@@ -412,6 +438,7 @@ extension PreferencesUpdate {
         case activityGoalAdjustment, activityCreditPercent
         case aiTaskProcessor, aiTaskAutoLog, todayHeroFigure
         case nutrientReferenceSet, customNutrientReferences
+        case trainingEnabled, effortPrompt, effortScale, hiddenMuscles, trainingNotes
     }
 
     init(from decoder: Decoder) throws {
@@ -452,6 +479,11 @@ extension PreferencesUpdate {
             [String: Double].self,
             forKey: .customNutrientReferences
         )
+        trainingEnabled = try container.decodeIfPresent(Bool.self, forKey: .trainingEnabled)
+        effortPrompt = try container.decodeIfPresent(String.self, forKey: .effortPrompt)
+        effortScale = try container.decodeIfPresent(String.self, forKey: .effortScale)
+        hiddenMuscles = try container.decodeIfPresent([String].self, forKey: .hiddenMuscles)
+        trainingNotes = try container.decodeIfPresent([String].self, forKey: .trainingNotes)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -486,6 +518,11 @@ extension PreferencesUpdate {
         try container.encodeIfPresent(todayHeroFigure, forKey: .todayHeroFigure)
         try container.encodeIfPresent(nutrientReferenceSet, forKey: .nutrientReferenceSet)
         try container.encodeNullable(customNutrientReferences, forKey: .customNutrientReferences)
+        try container.encodeIfPresent(trainingEnabled, forKey: .trainingEnabled)
+        try container.encodeIfPresent(effortPrompt, forKey: .effortPrompt)
+        try container.encodeIfPresent(effortScale, forKey: .effortScale)
+        try container.encodeIfPresent(hiddenMuscles, forKey: .hiddenMuscles)
+        try container.encodeIfPresent(trainingNotes, forKey: .trainingNotes)
     }
 }
 

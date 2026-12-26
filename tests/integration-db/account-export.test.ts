@@ -174,6 +174,7 @@ describe('buildAccountExport (integration)', () => {
 			'csv/sleep.csv',
 			'csv/supplement-ingredients.csv',
 			'csv/supplements.csv',
+			'csv/training-sets.csv',
 			'csv/weight.csv'
 		]);
 

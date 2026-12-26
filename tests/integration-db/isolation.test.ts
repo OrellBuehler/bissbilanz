@@ -9,6 +9,7 @@ import { recipes, supplements } from '$lib/server/schema';
 import type { User } from '$lib/server/schema';
 import { CLIENT_EDITED_AT_HEADER } from '$lib/sync/contract';
 import { createMockEvent } from '../helpers/mock-request-event';
+import { exerciseDoc, goalDoc } from '../helpers/training';
 import {
 	closeTestDB,
 	createTestDatabase,
@@ -97,6 +98,17 @@ const foodBatchActions = [
 	{ action: 'add_labels', payload: { labels: ['isobhijack'] } },
 	{ action: 'remove_labels', payload: { labels: ['isoalabel'] } }
 ];
+
+const trainingBodies: Record<string, [string, Record<string, unknown>]> = {
+	sessions: [
+		'trainingSession',
+		{ date: D1, startedAt: '2026-04-01T08:00:00Z', doc: { activity: 'running', items: [] } }
+	],
+	plans: ['trainingPlan', { name: 'isoB-plan', doc: { repeat: 'rotation', days: [] } }],
+	goals: ['trainingGoal', { startDate: '2026-03-02', mainGoal: 'health', doc: goalDoc() }],
+	exercises: ['trainingExercise', { name: 'isoB-exercise', doc: exerciseDoc() }],
+	measurements: ['trainingMeasurement', { kind: 'knee_to_wall', date: D1, value: 1 }]
+};
 
 const resources: Resource[] = [
 	{
@@ -1204,6 +1216,36 @@ const resources: Resource[] = [
 				controlExpect: [201]
 			}
 		]
+	},
+	{
+		name: 'training',
+		seed: seeders.training,
+		probes: Object.entries(trainingBodies).flatMap(([kind, [id, body]]): Probe[] => [
+			{
+				name: `${kind}: list`,
+				attack: () => ({ route: `api/training/${kind}`, method: 'GET' }),
+				expect: [200],
+				emptyLike: true
+			},
+			{
+				name: `${kind}: DELETE`,
+				attack: idCall(`api/training/${kind}/[id]`, 'DELETE', (w) => w.a[id]),
+				expect: [404]
+			},
+			{
+				name: `${kind}: DELETE with a client edit time`,
+				attack: idCall(`api/training/${kind}/[id]`, 'DELETE', (w) => w.a[id], {
+					headers: { [CLIENT_EDITED_AT_HEADER]: EDITED_AT }
+				}),
+				expect: [404],
+				controlExpect: [204, 409]
+			},
+			{
+				name: `${kind}: PUT onto an id another user owns makes a row of its own`,
+				attack: idCall(`api/training/${kind}/[id]`, 'PUT', (w) => w.a[id], { body }),
+				expect: [200]
+			}
+		])
 	},
 	{
 		name: 'recaps',

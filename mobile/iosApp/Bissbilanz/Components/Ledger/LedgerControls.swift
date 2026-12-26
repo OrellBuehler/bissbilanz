@@ -365,9 +365,19 @@ struct LedgerSegmentedRange<Value: Hashable>: View {
     var isEnabled: (Value) -> Bool = { _ in true }
     /// A word among figures (Fasting's "Custom") is set in Geist.
     var isWord: (Value) -> Bool = { _ in false }
+    /// An answer rather than a range: as wide as it is given, a full touch
+    /// target high, figures included.
+    var isAnswer = false
+    /// Read by VoiceOver instead of a label that says too little.
+    var spokenLabel: ((Value) -> String)?
 
     @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = Ledger.Metric.rangeHeight
+    @ScaledMetric(relativeTo: .footnote) private var answerHeight: CGFloat = Ledger.Metric.touchTarget
     @ScaledMetric(relativeTo: .footnote) private var segmentWidth: CGFloat = 48
+
+    private var isFixed: Bool {
+        isNumeric && !isAnswer
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -375,7 +385,7 @@ struct LedgerSegmentedRange<Value: Hashable>: View {
                 segment(option)
             }
         }
-        .frame(height: height)
+        .frame(height: isAnswer ? answerHeight : height)
         .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
@@ -396,18 +406,19 @@ struct LedgerSegmentedRange<Value: Hashable>: View {
                 .foregroundStyle(isSelected ? Ledger.onInk : (enabled ? Ledger.ink : Ledger.tertiary))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, isNumeric ? 8 : 0)
+                .padding(.horizontal, isFixed ? 8 : 0)
                 .frame(
-                    minWidth: isNumeric ? segmentWidth + 8 : segmentWidth,
-                    maxWidth: isNumeric ? nil : .infinity,
+                    minWidth: isFixed ? segmentWidth + 8 : (isAnswer ? nil : segmentWidth),
+                    maxWidth: isFixed ? nil : .infinity,
                     maxHeight: .infinity
                 )
-                .padding(.horizontal, isNumeric ? 0 : 10)
+                .padding(.horizontal, isFixed || isAnswer ? 0 : 10)
                 .background(isSelected ? Ledger.ink : Ledger.ground)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .accessibilityLabel(spokenLabel?(option) ?? label(option))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

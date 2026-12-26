@@ -10,6 +10,9 @@ package com.bissbilanz.android.navigation
 object NavTabs {
     const val HOME = "dashboard"
     const val SETTINGS = "settings"
+
+    /** A tab only while Training is switched on: hidden otherwise, but kept in storage. */
+    const val TRAINING = "training"
     const val MIN = 1
     const val MAX = 3
 
@@ -28,6 +31,7 @@ object NavTabs {
             "sleep",
             "calendar",
             "fasting",
+            TRAINING,
         )
 
     /** Tabs that only exist with an account: hidden in Local mode, but kept in storage. */
@@ -64,6 +68,35 @@ object NavTabs {
             .distinct()
             .take(MAX)
             .ifEmpty { DEFAULT }
+
+    /** [ids] without Training while it is switched off. */
+    fun offered(
+        ids: List<String>,
+        training: Boolean,
+    ): List<String> = if (training) ids else (ids - TRAINING).ifEmpty { DEFAULT }
+
+    /** Training in the place of [replaced], or as another tab while there is room. */
+    fun withTraining(
+        ids: List<String>,
+        replaced: String?,
+    ): List<String> =
+        when {
+            TRAINING in ids -> ids
+            replaced != null && replaced in ids -> ids.map { if (it == replaced) TRAINING else it }
+            ids.size < MAX -> ids + TRAINING
+            else -> ids
+        }
+
+    /** The bar without Training, with [replaced] back where it was. */
+    fun withoutTraining(
+        ids: List<String>,
+        replaced: String?,
+    ): List<String> =
+        if (replaced == null || replaced in ids) {
+            (ids - TRAINING).ifEmpty { DEFAULT }
+        } else {
+            ids.map { if (it == TRAINING) replaced else it }
+        }
 
     fun isAllowed(
         id: String,

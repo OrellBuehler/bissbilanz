@@ -136,6 +136,38 @@ describe('preferences', () => {
 		}
 	});
 
+	test('stores the workout settings and refuses values it does not know', async () => {
+		const values = {
+			trainingEnabled: true,
+			effortPrompt: 'every',
+			effortScale: 'rpe',
+			hiddenMuscles: ['neck'],
+			trainingNotes: ['readiness'],
+			maxHeartRate: 188,
+			maxHeartRateSource: 'entered'
+		};
+		setResult([{ userId: TEST_USER.id, widgetOrder: ['daylog'], ...values }]);
+
+		const result = await updatePreferences(TEST_USER.id, values);
+
+		expect(result.success).toBe(true);
+		const upsert = getCalls().find((c) => c.method === 'onConflictDoUpdate')?.args[0];
+		expect(upsert?.set).toMatchObject(values);
+		expect(result.success && result.data).toMatchObject(values);
+
+		for (const bad of [
+			{ effortPrompt: 'sometimes' },
+			{ effortScale: 'borg' },
+			{ hiddenMuscles: ['Not a slug'] },
+			{ trainingNotes: ['horoscope'] },
+			{ maxHeartRate: 20 }
+		]) {
+			reset();
+			expect((await updatePreferences(TEST_USER.id, bad)).success).toBe(false);
+			expect(getCalls().some((c) => c.method === 'onConflictDoUpdate')).toBe(false);
+		}
+	});
+
 	test('getUserLocale reads the account language, English when unset', async () => {
 		setResult([{ locale: 'de' }]);
 		expect(await getUserLocale(TEST_USER.id)).toBe('de');

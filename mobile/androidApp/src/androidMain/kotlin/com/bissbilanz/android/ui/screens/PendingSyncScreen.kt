@@ -35,6 +35,7 @@ import com.bissbilanz.sync.QueuedRequest
 import com.bissbilanz.sync.SyncManager
 import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
+import com.bissbilanz.training.TrainingKind
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -191,6 +192,7 @@ private fun parkedReasonText(reason: String): String =
         reason.startsWith(ParkReason.BARCODE_IN_USE_BY_PREFIX) ->
             stringResource(R.string.pending_sync_barcode_in_use_by, reason.removePrefix(ParkReason.BARCODE_IN_USE_BY_PREFIX))
         reason == ParkReason.CONFLICT -> stringResource(R.string.pending_sync_conflict_generic)
+        reason == ParkReason.NOT_SUPPORTED -> stringResource(R.string.pending_sync_not_supported)
         else -> reason
     }
 
@@ -211,5 +213,7 @@ private fun labelFor(op: SyncOperation): Int =
         is SyncOperation.DeleteSleep -> R.string.sync_delete_sleep
         is SyncOperation.LogSupplement -> R.string.sync_log_supplement
         is SyncOperation.SetGoals -> R.string.sync_set_goals
+        is SyncOperation.UpsertTraining -> if (op.kind == TrainingKind.EXERCISE) R.string.sync_save_exercise else R.string.sync_save_workout
+        is SyncOperation.DeleteTraining -> R.string.sync_delete_workout
         else -> R.string.sync_generic_change
     }

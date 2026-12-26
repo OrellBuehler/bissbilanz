@@ -2,6 +2,7 @@ package com.bissbilanz.sync
 
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.repository.TrainingRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -50,6 +51,31 @@ class SyncQueue(
             _enqueueSignal.tryEmit(Unit)
         }
     }
+
+    /**
+     * Queues a write that carries a whole document. Older writes of the same document, a parked
+     * one included, are dropped: the new one says everything they said. It gets a key of its
+     * own, since the server would answer the old one from its idempotency store.
+     */
+    suspend fun enqueueDocument(operation: SyncOperation) {
+        if (appModeManager.isLocal) return
+        val table = operation.affectedTable
+        val id = operation.affectedId
+        require(table != null && id != null) { "A document write needs the row it replaces" }
+        mutex.withLock {
+            db.bissbilanzDatabaseQueries.transaction {
+                db.bissbilanzDatabaseQueries.deleteSyncQueueByAffected(table, id)
+                insertLocked(operation)
+            }
+            _enqueueSignal.tryEmit(Unit)
+        }
+    }
+
+    /** False once a drained change was replaced, removed or wiped while it waited its turn. */
+    suspend fun contains(id: Long): Boolean =
+        mutex.withLock {
+            db.bissbilanzDatabaseQueries.selectSyncQueueItem(id).executeAsOneOrNull() != null
+        }
 
     @OptIn(ExperimentalUuidApi::class)
     private fun insertLocked(operation: SyncOperation) {
@@ -392,6 +418,14 @@ class SyncQueue(
                 db.bissbilanzDatabaseQueries.deleteFailedSyncQueueItem(id)
             }
         }
+    }
+
+    /**
+     * After the first refresh, workouts are read for the last 90 days only. A change that was
+     * given up may be to an older one, so the next refresh reads all of them again.
+     */
+    suspend fun forgetTrainingRefresh() {
+        mutex.withLock { db.bissbilanzDatabaseQueries.deleteSyncMeta(TrainingRepository.SYNC_META) }
     }
 
     suspend fun clear() =

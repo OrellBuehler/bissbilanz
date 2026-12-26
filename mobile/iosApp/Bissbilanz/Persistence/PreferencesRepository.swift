@@ -19,6 +19,9 @@ final class PreferencesRepository {
     /// offline; nil means unknown, which every caller treats as unavailable.
     private(set) var claudeCapability: ClaudeCapability?
 
+    /// Whether the training screens are on, for the tab bar and the lists of screens.
+    private(set) var isTrainingEnabled = false
+
     nonisolated static let claudeCapabilityKey = "claudeCapability"
 
     init(
@@ -34,6 +37,12 @@ final class PreferencesRepository {
         self.syncManager = syncManager
         self.defaults = defaults
         claudeCapability = Self.decodeCapability(defaults.data(forKey: Self.claudeCapabilityKey))
+        reloadTraining()
+    }
+
+    /// Reads the switch from the store again, after something else changed or removed the row.
+    func reloadTraining() {
+        isTrainingEnabled = preferences()?.trainingEnabled == true
     }
 
     nonisolated static func encodeCapability(_ capability: ClaudeCapability?) -> Data? {
@@ -138,8 +147,8 @@ final class PreferencesRepository {
         return merged
     }
 
-    /// Today's big number and the nutrient reference values are the app's
-    /// alone: the widgets and the watch keep showing calories left, so a patch
+    /// Today's big number, the nutrient reference values and the workout settings
+    /// are the app's alone: the widgets and the watch keep showing calories left, so a patch
     /// of only those keys leaves them be.
     nonisolated static func affectsWidgets(_ patch: [String: Any]) -> Bool {
         patch.keys.contains { !appOnlyKeys.contains($0) }
@@ -147,6 +156,7 @@ final class PreferencesRepository {
 
     private nonisolated static let appOnlyKeys: Set<String> = [
         "todayHeroFigure", "nutrientReferenceSet", "customNutrientReferences",
+        "trainingEnabled", "effortPrompt", "effortScale", "hiddenMuscles", "trainingNotes",
     ]
 
     // MARK: - Store helpers
@@ -164,6 +174,7 @@ final class PreferencesRepository {
         } else {
             context.insert(LocalPreferences(preferences: preferences))
         }
+        isTrainingEnabled = preferences.trainingEnabled == true
     }
 
     private func save(refreshingWidgets: Bool = true) {

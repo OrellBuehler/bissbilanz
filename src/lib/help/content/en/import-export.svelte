@@ -11,9 +11,10 @@
 </p>
 <p class="mb-6">
 	Imports are idempotent: a row that already exists (by date for weight/sleep/fasting, by id for
-	foods, recipes, supplements and entries) is skipped rather than duplicated, so re-importing the
-	same file twice changes nothing. A Bissbilanz export restores foods, recipes, supplements, food
-	entries, weight, sleep and fasting days — not your preferences, goals, AI tasks or photos.
+	foods, recipes, supplements, entries and workouts) is skipped rather than duplicated, so
+	re-importing the same file twice changes nothing. A Bissbilanz export restores foods, recipes,
+	supplements, food entries, weight, sleep, fasting days, workouts and your own exercises — not your
+	preferences, goals, AI tasks or photos.
 </p>
 <p class="mb-6">
 	Weight and sleep CSVs accept comma, semicolon or tab separators, quoted fields, and both
