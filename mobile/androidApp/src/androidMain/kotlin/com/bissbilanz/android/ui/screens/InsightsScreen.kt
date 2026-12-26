@@ -80,7 +80,7 @@ import com.bissbilanz.android.ui.components.insights.NutrientSleepCard
 import com.bissbilanz.android.ui.components.insights.OmegaRatioCard
 import com.bissbilanz.android.ui.components.insights.PlateauDetectionCard
 import com.bissbilanz.android.ui.components.insights.PreSleepWindowCard
-import com.bissbilanz.android.ui.components.insights.ProteinDistributionCard
+import com.bissbilanz.android.ui.components.insights.ProteinPerDayCard
 import com.bissbilanz.android.ui.components.insights.ShadeSwatch
 import com.bissbilanz.android.ui.components.insights.SleepQualityScale
 import com.bissbilanz.android.ui.components.insights.SodiumWeightCard
@@ -314,7 +314,7 @@ fun InsightsScreen(
                         val omegaResult by viewModel.omegaResult.collectAsStateWithLifecycle()
                         val diiResult by viewModel.diiResult.collectAsStateWithLifecycle()
                         val tefResult by viewModel.tefResult.collectAsStateWithLifecycle()
-                        val proteinDistResult by viewModel.proteinDistributionResult.collectAsStateWithLifecycle()
+                        val proteinPerDayResult by viewModel.proteinPerDayResult.collectAsStateWithLifecycle()
                         val frontLoadResult by viewModel.frontLoadingResult.collectAsStateWithLifecycle()
                         val calorieCyclingResult by viewModel.calorieCyclingResult.collectAsStateWithLifecycle()
                         val weekdayWeekendResult by viewModel.weekdayWeekendResult.collectAsStateWithLifecycle()
@@ -326,7 +326,7 @@ fun InsightsScreen(
                                 omegaResult,
                                 diiResult,
                                 tefResult,
-                                proteinDistResult,
+                                proteinPerDayResult,
                                 frontLoadResult,
                                 calorieCyclingResult,
                                 weekdayWeekendResult,
@@ -351,8 +351,8 @@ fun InsightsScreen(
                                 TEFCard(it)
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
-                            proteinDistResult?.let {
-                                ProteinDistributionCard(it)
+                            proteinPerDayResult?.let {
+                                ProteinPerDayCard(it)
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                             frontLoadResult?.let {

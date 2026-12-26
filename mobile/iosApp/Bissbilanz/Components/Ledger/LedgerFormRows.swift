@@ -156,6 +156,26 @@ struct LedgerFormNote: View {
     }
 }
 
+/// A secondary sentence with its numbers in mono: a line under a figure, or
+/// small print at `.label`.
+struct LedgerNumberText: View {
+    let text: String
+    var type: LedgerType
+
+    init(_ text: String, type: LedgerType = .bodyDense) {
+        self.text = text
+        self.type = type
+    }
+
+    var body: some View {
+        Text(ChatNumberStyle.styled(text, type: type))
+            .ledgerType(type)
+            .foregroundStyle(Ledger.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// A small secondary eyebrow that opens a sub-block inside a group ("Minerals").
 struct LedgerSubLabel: View {
     let text: String

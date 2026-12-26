@@ -743,21 +743,34 @@ export const EXPENDITURE_PER_KG_KCAL_PER_DAY = 22;
 
 export const PLATEAU_THRESHOLD_KG_PER_WEEK = 0.1;
 export const PLATEAU_MIN_SPAN_DAYS = 10;
+export const PLATEAU_WINDOW_DAYS = 14;
 
 export const MIN_NUTRIENT_COVERAGE = 0.7;
 
-export const DEFAULT_CAFFEINE_CUTOFF_HOUR = 14;
+/** Hours before bed for a dose of at most maxMg (null: anything above), smallest dose first. */
+export const CAFFEINE_STEPS: { maxMg: number | null; hours: number }[] = [
+	{ maxMg: 100, hours: 4 },
+	{ maxMg: 200, hours: 9 },
+	{ maxMg: null, hours: 12 }
+];
+export const CAFFEINE_DEFAULT_BEDTIME_MINUTES = 1380;
+export const CAFFEINE_BEDTIME_NIGHTS = 14;
 
 export const PROTEIN_TARGET_FEEDINGS_PER_DAY = 3;
 export const PROTEIN_PER_MEAL_G_PER_KG = 0.4;
 export const PROTEIN_DEFAULT_PER_MEAL_G = 20;
+export const PROTEIN_PER_DAY_BAND_LOW_G_PER_KG = 1.2;
+export const PROTEIN_PER_DAY_BAND_HIGH_G_PER_KG = 2.2;
+export const PROTEIN_PER_DAY_SCALE_MAX_G_PER_KG = 2.4;
 
-export const TDEE_WINDOW_DAYS = 14;
+export const TDEE_WINDOW_DAYS = 28;
 export const TDEE_MIN_WEIGH_INS = 5;
 export const TDEE_MIN_CALORIE_DAYS = 10;
 export const TDEE_ROUGH_MIN_WEIGH_INS = 3;
 export const TDEE_ROUGH_MIN_SPAN_DAYS = 7;
 export const TDEE_ROUGH_MIN_CALORIE_DAYS = 5;
+export const TDEE_RANGE_MIN_HALF_WIDTH_KCAL = 150;
+export const TDEE_RANGE_ROUND_KCAL = 50;
 
 export const INSIGHTS_DEFAULT_RANGE_DAYS = 30;
 export const INSIGHT_CORRELATION_WINDOW_DAYS = 14;

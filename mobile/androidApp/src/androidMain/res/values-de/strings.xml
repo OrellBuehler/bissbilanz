@@ -1416,19 +1416,11 @@
 
     <!-- Insights: caffeine & sleep card -->
     <string name="insights_caffeine_sleep_title">Koffein &amp; Schlaf</string>
-    <string name="insights_caffeine_cutoff">Grenze bei %1$d:00 Uhr</string>
-    <string name="insights_caffeine_no_cutoff">Keine klare Grenze gefunden</string>
 
     <!-- Insights: TEF card -->
     <string name="insights_tef_title">Thermischer Effekt der Nahrung</string>
     <string name="insights_tef_pct">%1$d%% der Kalorien bei der Verdauung verbrannt</string>
     <string name="insights_tef_explanation">TEF sind Kalorien, die bei der Verdauung verbrannt werden. Proteinreiche Ernährung erhöht ihn.</string>
-
-    <!-- Insights: protein distribution card -->
-    <string name="insights_protein_distribution_title">Proteinverteilung</string>
-    <string name="insights_distribution_score">Verteilungswert</string>
-    <string name="insights_avg_per_meal">Ø pro Mahlzeit</string>
-    <string name="insights_meals_below_threshold">Mahlzeiten unter Schwellenwert</string>
 
     <!-- Insights: calorie front-loading card -->
     <string name="insights_front_loading_title">Kalorien-Vorverlagerung</string>
@@ -1554,7 +1546,7 @@
     <!-- Settings: workout goal adjustment -->
     <string name="settings_activity_goal_adjustment_title">Workout-Kalorien</string>
     <string name="settings_activity_goal_adjustment">Ziele durch Workout-Kalorien erhöhen</string>
-    <string name="settings_activity_goal_adjustment_desc">Erhöht das Kalorienbudget eines Tages, und die Makroziele im gleichen Verhältnis, um einen Anteil der an diesem Tag verbrannten Kalorien: aus Health Connect übernommen oder am Tag erfasst.</string>
+    <string name="settings_activity_goal_adjustment_desc">Erhöht das Kalorienbudget eines Tages, und die Makroziele im gleichen Verhältnis, um einen Anteil der an diesem Tag verbrannten Kalorien: aus Health Connect übernommen oder am Tag erfasst. Wenn dein Ziel aus deinem Erhaltungsbedarf stammt, ist dein übliches Training schon drin. Dann passt ein kleinerer Anteil besser.</string>
     <string name="settings_activity_credit_percent">Anrechnung: %1$d%%</string>
     <string name="settings_ai_task_processor_title">KI-Aufgabenverarbeitung</string>
     <string name="settings_ai_task_processor_desc">Wähle, wer die von dir erfassten Mahlzeiten-Aufgaben verarbeitet.</string>

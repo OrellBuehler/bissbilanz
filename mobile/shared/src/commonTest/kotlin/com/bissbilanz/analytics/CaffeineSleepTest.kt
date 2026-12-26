@@ -68,11 +68,11 @@ class CaffeineSleepTest {
         assertNotNull(result.estimatedCutoffHour)
         assertTrue(result.comparisons > 0)
         assertTrue(result.pValue!! < 0.05)
-        assertEquals(14, result.defaultCutoffHour)
+        assertEquals(19 * 60, result.usualCutoffMinutes)
     }
 
     @Test
-    fun threeNightsASideCannotOverrideTheDefault() {
+    fun threeNightsASideCannotOverrideTheDoseBasedTime() {
         val caffeineEntries = mutableListOf<CaffeineEntry>()
         val sleepData = mutableListOf<SleepDataPoint>()
         for (i in 1..3) {
@@ -88,6 +88,38 @@ class CaffeineSleepTest {
         val result = computeCaffeineSleepCutoff(caffeineEntries, sleepData, "UTC")
         assertNull(result.estimatedCutoffHour)
         assertEquals(0, result.comparisons)
+        assertEquals(100, result.usualDoseMg)
+        assertEquals(19 * 60, result.usualCutoffMinutes)
+    }
+
+    @Test
+    fun countsBackFromAnAssumedBedtimeWhenNoNightHasOne() {
+        val result = computeCaffeineSleepCutoff(emptyList(), listOf(SleepDataPoint("2024-01-02", 8.0, 480.0)), "UTC")
+
+        assertTrue(result.bedtimeAssumed)
+        assertEquals(23 * 60, result.bedtimeMinutes)
+        assertEquals(
+            listOf(DoseCutoff(100, 19 * 60), DoseCutoff(200, 14 * 60), DoseCutoff(null, 11 * 60)),
+            result.doseCutoffs,
+        )
+        assertNull(result.usualDoseMg)
+        assertNull(result.usualCutoffMinutes)
+    }
+
+    @Test
+    fun takesTheMedianBedtimeAcrossMidnight() {
+        val nights =
+            listOf(
+                SleepDataPoint("2024-01-02", 8.0, 480.0, "2024-01-01T22:30:00Z"),
+                SleepDataPoint("2024-01-03", 8.0, 480.0, "2024-01-02T23:30:00Z"),
+            )
+        val result = computeCaffeineSleepCutoff(emptyList(), nights, "Europe/Zurich")
+
+        assertEquals(false, result.bedtimeAssumed)
+        assertEquals(0, result.bedtimeMinutes)
+        assertEquals(listOf(20 * 60, 15 * 60, 12 * 60), result.doseCutoffs.map { it.cutoffMinutes })
+        assertEquals(12 * 60, circularMedianMinutes(listOf(11 * 60 + 30, 12 * 60 + 30)))
+        assertNull(circularMedianMinutes(emptyList()))
     }
 
     @Test

@@ -31,6 +31,11 @@ Every function that exists in both languages has vectors. Adding a case for a ne
 function requires a branch in both harnesses — neither silently skips an unknown
 `fn`, they throw — so coverage cannot quietly regress.
 
+A function only the server uses (`computeProteinDistribution`, for the MCP eating
+patterns) is listed in `TS_ONLY_FUNCTIONS` in `generate.ts`: its cases stay in
+`golden-vectors.json` for the TypeScript harness and are left out of
+`GoldenVectors.kt`. Its constants are not generated for Kotlin either.
+
 Kotlin-only functions have no counterpart to check against and are covered by
 ordinary unit tests instead: `classifyWeightTrend`, `linearRegression`, and the
 on-device aggregations (`extendedNutrientEntries`, `mealTimingRows`,

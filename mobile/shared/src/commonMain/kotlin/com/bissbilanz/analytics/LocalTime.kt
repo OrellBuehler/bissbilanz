@@ -131,6 +131,18 @@ fun circularMeanMinutes(values: List<Double>): Double? {
 }
 
 /**
+ * Median of clock times (whole minutes since midnight), taken around their
+ * circular mean, so 23:30 and 00:30 give 00:00. Rounded to the minute, in
+ * [0, 1440); null for an empty input.
+ */
+fun circularMedianMinutes(values: List<Int>): Int? {
+    val centre = jsRound(circularMeanMinutes(values.map { it.toDouble() }) ?: 0.0).toInt()
+    val half = MINUTES_PER_DAY / 2
+    val offset = median(values.map { ((it - centre + half).mod(MINUTES_PER_DAY) - half).toDouble() }) ?: return null
+    return (centre + jsRound(offset).toInt()).mod(MINUTES_PER_DAY)
+}
+
+/**
  * Circular standard deviation of clock times in minutes
  * (`sqrt(-2 ln R)`, Fisher 1993), which agrees with the linear SD for tightly
  * clustered times and stays finite when the times straddle midnight.

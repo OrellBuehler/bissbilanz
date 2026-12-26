@@ -9,6 +9,7 @@
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
 	import MacroSplitBar from '$lib/components/ledger/MacroSplitBar.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { signed } from '$lib/components/insights/ledger-insights';
 	import { rangeLabel } from '$lib/utils/ledger-dates';
 	import { formatNumber } from '$lib/utils/number';
@@ -20,6 +21,8 @@
 
 	type MaintenanceResult = {
 		maintenanceCalories: number;
+		rangeLow?: number | null;
+		rangeHigh?: number | null;
 		dailyDeficit: number;
 		totalEnergyBalance: number;
 		fatMassKg: number;
@@ -228,6 +231,16 @@
 						>
 						<span class="type-unit text-ink">{m.maintenance_kcal_day()}</span>
 					</div>
+					{#if result.rangeLow != null && result.rangeHigh != null}
+						<p class="type-body-dense text-ink-secondary">
+							<NumText
+								text={m.ledger_insights_likely_range({
+									low: formatKcal(result.rangeLow),
+									high: formatKcal(result.rangeHigh)
+								})}
+							/>
+						</p>
+					{/if}
 					{#if lowCoverage}
 						<p class="type-label text-warning">
 							{m.maintenance_low_coverage_warning({

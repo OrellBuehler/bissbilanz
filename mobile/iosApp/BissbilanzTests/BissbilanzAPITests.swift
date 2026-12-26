@@ -698,6 +698,38 @@ struct APIResponseDecodingTests {
         #expect(response.coveragePercent == 91.7)
         #expect(response.fatChange == -1.5)
         #expect(response.muscleChange == -0.6)
+        #expect(response.rangeLow == nil)
+        #expect(response.rangeHigh == nil)
+    }
+
+    @Test("Maintenance response decodes its likely range, null without enough weigh-ins")
+    func maintenanceRangeDecoding() throws {
+        func decode(low: Any, high: Any) throws -> MaintenanceResponse {
+            try JSONPatch.decode(MaintenanceResponse.self, from: [
+                "maintenanceCalories": 2350,
+                "rangeLow": low,
+                "rangeHigh": high,
+                "avgDailyCalories": 2100,
+                "dailyDeficitSurplus": -250,
+                "weightChange": -2.1,
+                "startWeight": 78.5,
+                "endWeight": 76.4,
+                "totalDays": 60,
+                "weightEntryCount": 45,
+                "foodEntryDays": 55,
+                "coveragePercent": 91.7,
+                "fatChange": -1.5,
+                "muscleChange": -0.6,
+            ])
+        }
+
+        let ranged = try decode(low: 2150, high: 2550)
+        #expect(ranged.rangeLow == 2150)
+        #expect(ranged.rangeHigh == 2550)
+
+        let unranged = try decode(low: NSNull(), high: NSNull())
+        #expect(unranged.rangeLow == nil)
+        #expect(unranged.rangeHigh == nil)
     }
 
     @Test("Favorites response with recipes decodes")

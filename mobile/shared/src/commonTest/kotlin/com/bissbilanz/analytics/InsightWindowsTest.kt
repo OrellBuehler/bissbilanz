@@ -27,9 +27,9 @@ class InsightWindowsTest {
     @Test
     fun theTdeeModelKeepsItsOwnWindow() {
         for (range in listOf(7, 30, 90)) {
-            assertEquals(14, InsightKind.ADAPTIVE_TDEE.windowDays(range))
+            assertEquals(28, InsightKind.ADAPTIVE_TDEE.windowDays(range))
             assertEquals(14, InsightKind.PLATEAU_DETECTION.windowDays(range))
-            assertEquals(14, InsightKind.WEIGHT_FORECAST.windowDays(range))
+            assertEquals(28, InsightKind.WEIGHT_FORECAST.windowDays(range))
         }
     }
 

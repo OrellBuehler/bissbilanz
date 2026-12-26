@@ -37,7 +37,7 @@
 	let saving = $state(false);
 	let macroValid = $state(true);
 	let activityGoalAdjustment = $state(false);
-	let activityCreditPercent = $state(100);
+	let activityCreditPercent = $state(50);
 
 	// `targetWeight` is a raw text field (comma or dot decimals, parsed with
 	// `parseDecimalInput` on save), so never call string methods on the state

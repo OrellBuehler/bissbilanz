@@ -27,6 +27,22 @@ export function studentTwoSidedP(t: number, df: number): number {
 	return Math.min(1, Math.max(0, p));
 }
 
+/**
+ * Two-sided 95% quantile of Student's t with `df` degrees of freedom (2.056 at
+ * 26), by bisection on {@link studentTwoSidedP}. Never above 100, which df = 1
+ * (12.706) stays well below.
+ */
+export function studentT95(df: number): number {
+	let low = 0;
+	let high = 100;
+	for (let i = 0; i < 60; i++) {
+		const mid = (low + high) / 2;
+		if (studentTwoSidedP(mid, df) > 0.05) low = mid;
+		else high = mid;
+	}
+	return (low + high) / 2;
+}
+
 export type WelchResult = { t: number; df: number; pValue: number };
 
 /**
@@ -82,6 +98,14 @@ export function fisherCI95(r: number, n: number): [number, number] {
 
 export function mean(values: number[]): number {
 	return values.reduce((s, v) => s + v, 0) / values.length;
+}
+
+/** Middle value, or the mean of the two middle ones; null for an empty list. */
+export function median(values: number[]): number | null {
+	if (values.length === 0) return null;
+	const sorted = [...values].sort((a, b) => a - b);
+	const middle = Math.floor(sorted.length / 2);
+	return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 function sampleVariance(values: number[], m: number): number {

@@ -6,7 +6,7 @@ import {
 	getTestDB,
 	closeTestDB
 } from './helpers';
-import { users } from '$lib/server/schema';
+import { users, userPreferences } from '$lib/server/schema';
 
 const DB_NAME = 'test_preferences';
 let dbUrl: string;
@@ -172,5 +172,24 @@ describe('preferences nutrient reference values (integration)', () => {
 		).toBe(false);
 		await updatePreferences(userId, { customNutrientReferences: null });
 		expect((await getPreferences(userId))?.customNutrientReferences).toBeNull();
+	});
+});
+
+describe('preferences activityCreditPercent (integration)', () => {
+	it('credits half for a new row and keeps a stored 100', async () => {
+		const { updatePreferences, getPreferences } = await import('$lib/server/preferences');
+
+		await updatePreferences(userId, { activityGoalAdjustment: true });
+		expect((await getPreferences(userId))?.activityCreditPercent).toBe(50);
+
+		await updatePreferences(userId, { activityCreditPercent: 100 });
+		await updatePreferences(userId, { showChartWidget: false });
+		expect((await getPreferences(userId))?.activityCreditPercent).toBe(100);
+	});
+
+	it('gives a row inserted without a value the column default', async () => {
+		const db = getTestDB(dbUrl);
+		const [row] = await db.insert(userPreferences).values({ userId }).returning();
+		expect(row.activityCreditPercent).toBe(50);
 	});
 });
