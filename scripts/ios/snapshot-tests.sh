@@ -108,6 +108,12 @@ TEST_RUNNER_TZ="Europe/Zurich" \
   CODE_SIGNING_ALLOWED=NO \
   ARCHS=arm64 || status=$?
 
+# A booted simulator overloads GitHub's xcode-27 runner more and more
+# (actions/runner-images#15553), until the uploads after the tests hang too.
+if [ "${CI:-false}" = "true" ]; then
+  xcrun simctl shutdown "$DEVICE_ID" >&2 || true
+fi
+
 if [ "$status" -ne 0 ] && [ "$MODE" = "never" ] && [ -d "$RESULT" ]; then
   if ! xcrun xcresulttool export attachments --path "$RESULT" --output-path "$ARTIFACTS/attachments"; then
     echo "::warning::Could not export the reference, failure and difference images from $RESULT" >&2

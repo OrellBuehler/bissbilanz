@@ -105,6 +105,15 @@ jobs:
           SNAPSHOT_RESULT: ${{ runner.temp }}/RecordResults.xcresult
         run: ../scripts/ios/snapshot-tests.sh "$MODE"
 
+      # Before the comparing run: when that hangs (actions/runner-images#15553),
+      # nothing after it runs, and the recorded images would be lost with it.
+      - name: Upload the recorded snapshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-snapshots-recorded
+          path: mobile/iosApp/BissbilanzSnapshotTests/__Snapshots__
+          retention-days: 7
+
       # A hang fails here, which still uploads the images, instead of the job.
       - name: Compare against the recorded snapshots
         timeout-minutes: 60
