@@ -1701,6 +1701,66 @@
 		},
 		{
 			"fn": "workoutSession",
+			"name": "one_sided_set_taken_back_and_counted_again_keeps_both_times",
+			"input": {
+				"workout": "holds",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "pick",
+							"itemId": "side"
+						}
+					},
+					{
+						"at": 20,
+						"event": {
+							"type": "startHold",
+							"setId": "l1"
+						}
+					},
+					{
+						"at": 50,
+						"event": {
+							"type": "startHold",
+							"setId": "l1"
+						}
+					},
+					{
+						"at": 65,
+						"event": {
+							"type": "stopHold"
+						}
+					},
+					{
+						"at": 70,
+						"event": {
+							"type": "undo",
+							"setId": "l1"
+						}
+					},
+					{
+						"at": 75,
+						"event": {
+							"type": "done",
+							"setId": "l1"
+						}
+					}
+				]
+			},
+			"expected": {
+				"sets": {
+					"l1": {
+						"status": "done",
+						"seconds": 20,
+						"secondsRight": 15,
+						"doneAt": 75
+					}
+				}
+			}
+		},
+		{
+			"fn": "workoutSession",
 			"name": "timed_set_logged_without_the_clock",
 			"input": {
 				"workout": "holds",

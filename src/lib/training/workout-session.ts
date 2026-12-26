@@ -396,7 +396,12 @@ export function applyEvent(state: WorkoutState, event: WorkoutEvent, now: number
 			const left = current.leftDone?.setId === set.id ? current.leftDone.seconds : null;
 			const closed =
 				item.mode === 'seconds' && item.perSide
-					? { ...actual, seconds: left ?? actual.seconds, secondsRight: actual.seconds }
+					? {
+							...actual,
+							seconds: left ?? actual.seconds,
+							// Only a set taken back has a time of its own for the right side.
+							secondsRight: left === null ? (actual.secondsRight ?? actual.seconds) : actual.seconds
+						}
 					: actual;
 			return closeSet(current, set.id, closed, now, event.effortPrompt ?? 'last');
 		}
@@ -431,11 +436,7 @@ export function applyEvent(state: WorkoutState, event: WorkoutEvent, now: number
 				status: 'open',
 				doneAt: null,
 				startedAt: null,
-				effort: null,
-				actual: set.actual && {
-					...set.actual,
-					...('secondsRight' in set.actual && { secondsRight: null })
-				}
+				effort: null
 			}));
 			return {
 				...reopened,

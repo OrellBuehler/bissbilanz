@@ -513,7 +513,9 @@ private fun WorkoutState.done(
     val left = leftDone?.takeIf { it.setId == set.id }?.seconds
     val closed =
         if (item.mode == ItemMode.SECONDS && item.perSide) {
-            actual.copy(seconds = left ?: actual.seconds, secondsRight = actual.seconds)
+            // Only a set taken back has a time of its own for the right side.
+            val right = actual.secondsRight.takeIf { left == null } ?: actual.seconds
+            actual.copy(seconds = left ?: actual.seconds, secondsRight = right)
         } else {
             actual
         }
@@ -538,7 +540,6 @@ private fun WorkoutState.undo(setId: String): WorkoutState? {
                 doneAt = null,
                 startedAt = null,
                 effort = null,
-                actual = it.actual?.copy(secondsRight = null),
             )
         }
     return reopened.copy(

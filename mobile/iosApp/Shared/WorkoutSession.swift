@@ -514,8 +514,13 @@ extension WorkoutState {
         let missing = item.mode == TrainingValue.Mode.reps ? actual.reps == nil : (actual.seconds ?? 0) == 0
         if missing || (needsWeight && actual.kg == nil) { return nil }
         if item.mode == TrainingValue.Mode.seconds, item.perSide {
-            actual.secondsRight = actual.seconds
-            if let leftDone, leftDone.setId == setId { actual.seconds = leftDone.seconds }
+            if let leftDone, leftDone.setId == setId {
+                actual.secondsRight = actual.seconds
+                actual.seconds = leftDone.seconds
+            } else if actual.secondsRight == nil {
+                // Only a set taken back has a time of its own for the right side.
+                actual.secondsRight = actual.seconds
+            }
         }
         return closing(setId, actual: actual, at: now, prompt: prompt)
     }
@@ -535,7 +540,6 @@ extension WorkoutState {
             $0.doneAt = nil
             $0.startedAt = nil
             $0.effort = nil
-            $0.actual?.secondsRight = nil
         }
         if next.rest?.setId == setId { next.rest = nil }
         if next.effortAskedFor == setId { next.effortAskedFor = nil }
