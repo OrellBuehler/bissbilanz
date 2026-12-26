@@ -109,7 +109,7 @@ struct RatingSection: View {
             LedgerSectionHeader(L10n.ratingTitle) {
                 if let stars {
                     Text(L10n.ratingOfFive(stars))
-                        .ledgerType(.label)
+                        .ledgerType(.meta)
                         .foregroundStyle(Ledger.secondary)
                         .lineLimit(1)
                 }

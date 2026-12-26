@@ -169,7 +169,7 @@ fun RatingSection(
             if (stars != null) {
                 Text(
                     stringResource(R.string.rating_of_five, stars),
-                    style = Ledger.type.label,
+                    style = Ledger.type.meta,
                     color = Ledger.colors.secondary,
                     maxLines = 1,
                 )
