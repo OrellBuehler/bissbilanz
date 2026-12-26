@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Star from '@lucide/svelte/icons/star';
+	import Heart from '@lucide/svelte/icons/heart';
 	import LedgerBar from '$lib/components/ledger/LedgerBar.svelte';
 	import { macroLine } from '$lib/components/ledger/MacroLine.svelte';
 	import { formatGrams, formatKcal, formatServings } from '$lib/utils/number';
@@ -50,7 +50,7 @@
 				<span class="type-body truncate text-ink">{name}</span>
 				<span class="type-label num shrink-0 text-ink-secondary">{servingsLabel}</span>
 				{#if isFavorite}
-					<Star
+					<Heart
 						class="size-3.5 shrink-0 self-center text-ink-secondary"
 						fill="currentColor"
 						strokeWidth={1.6}

@@ -23,6 +23,8 @@ export { default as MacroLine, macroLine } from './MacroLine.svelte';
 export { default as EmptyState } from './EmptyState.svelte';
 export { default as AppMark } from './AppMark.svelte';
 export { default as NumText, splitAroundValue, splitNumbers } from './NumText.svelte';
+export { default as RatingMark } from './RatingMark.svelte';
+export { default as StarRating } from './StarRating.svelte';
 export { default as PickRow, type PickMacros } from './PickRow.svelte';
 export { default as FieldRow } from './FieldRow.svelte';
 export { default as FormField } from './FormField.svelte';

@@ -2360,12 +2360,14 @@ enum L10n {
         case "update_food": localized("sync_update_food", en: "Edited food", de: "Lebensmittel bearbeitet")
         case "delete_food": localized("sync_delete_food", en: "Deleted food", de: "Lebensmittel gelöscht")
         case "toggle_favorite": localized("sync_toggle_favorite", en: "Changed favorite", de: "Favorit geändert")
+        case "rate_food": localized("sync_rate_food", en: "Rated food", de: "Lebensmittel bewertet")
         case "create_entry": localized("sync_create_entry", en: "Logged food", de: "Mahlzeit protokolliert")
         case "update_entry": localized("sync_update_entry", en: "Edited log entry", de: "Eintrag bearbeitet")
         case "delete_entry": localized("sync_delete_entry", en: "Deleted log entry", de: "Eintrag gelöscht")
         case "create_recipe": localized("sync_create_recipe", en: "Added recipe", de: "Rezept hinzugefügt")
         case "update_recipe": localized("sync_update_recipe", en: "Edited recipe", de: "Rezept bearbeitet")
         case "delete_recipe": localized("sync_delete_recipe", en: "Deleted recipe", de: "Rezept gelöscht")
+        case "rate_recipe": localized("sync_rate_recipe", en: "Rated recipe", de: "Rezept bewertet")
         case "set_goals": localized("sync_set_goals", en: "Updated goals", de: "Ziele aktualisiert")
         case "create_weight": localized(
                 "sync_create_weight",

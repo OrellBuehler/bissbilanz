@@ -66,7 +66,7 @@ class BulkImportRunnerTest {
 
     private fun seed(name: String) {
         val food = TestFixtures.food(id = "mine-$name", name = name)
-        queries.insertFood(food.id, name, null, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, null, json.encodeToString(food))
+        queries.insertFood(food.id, name, null, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, null, json.encodeToString(food), null)
     }
 
     private fun stopAfter(chunks: Int): suspend (BulkImportProgress) -> Unit {

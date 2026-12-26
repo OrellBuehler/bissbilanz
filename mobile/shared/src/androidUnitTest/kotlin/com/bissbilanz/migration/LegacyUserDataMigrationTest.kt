@@ -47,8 +47,8 @@ class LegacyUserDataMigrationTest {
 
     private fun seedSource() {
         val legacy = UserDataDatabase(source).userDataDatabaseQueries
-        legacy.insertFood("food-1", "Apple", null, 52.0, 0.3, 14.0, 0.2, 2.4, 1L, "123456", "{}")
-        legacy.insertFood("food-2", "Rice", "Brand", 130.0, 2.7, 28.0, 0.3, 0.4, 0L, null, "{}")
+        legacy.insertFood("food-1", "Apple", null, 52.0, 0.3, 14.0, 0.2, 2.4, 1L, "123456", "{}", null)
+        legacy.insertFood("food-2", "Rice", "Brand", 130.0, 2.7, 28.0, 0.3, 0.4, 0L, null, "{}", null)
         legacy.insertEntry("entry-1", "2024-01-15", "lunch", 1.5, "food-1", null, "Apple", 78.0, 0.5, 21.0, 0.3, 3.6, "{}", null)
         legacy.insertRecipe("recipe-1", "Soup", 4.0, 0L, 100.0, 10.0, 12.0, 5.0, 2.0, "{}")
         legacy.insertSupplement("supp-1", "Magnesium", 1L, 0L, "{}")
@@ -105,7 +105,7 @@ class LegacyUserDataMigrationTest {
 
         // Data written after the migration must survive a re-run (e.g. app restart).
         val queries = UserDataDatabase(target).userDataDatabaseQueries
-        queries.insertFood("food-3", "New", null, 1.0, 0.0, 0.0, 0.0, 0.0, 0L, null, "{}")
+        queries.insertFood("food-3", "New", null, 1.0, 0.0, 0.0, 0.0, 0.0, 0L, null, "{}", null)
 
         LegacyUserDataMigration.run(source, target)
 

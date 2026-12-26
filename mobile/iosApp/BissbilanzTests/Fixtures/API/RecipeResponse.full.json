@@ -67,6 +67,8 @@
 		"labels": ["sample-labels"],
 		"name": "sample-name",
 		"protein": 30,
+		"rating": 3,
+		"ratingNote": "sample-ratingNote",
 		"steps": [
 			{
 				"id": "d25778d8-8520-4431-811e-97169d133897",

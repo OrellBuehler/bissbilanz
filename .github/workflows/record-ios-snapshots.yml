@@ -19,6 +19,10 @@ on:
           - failed
           - all
         default: failed
+      tests:
+        description: 'Only these tests, separated by spaces, e.g. "Screens/foods() LedgerComponents". Empty: every test.'
+        type: string
+        default: ''
 
 concurrency:
   group: record-ios-snapshots-${{ github.ref }}
@@ -96,14 +100,25 @@ jobs:
       # Fails whenever it recorded an image, by design: the next step decides.
       - name: Record snapshots
         continue-on-error: true
-        timeout-minutes: 30
+        # Booting took 26 minutes on 2026-12-26, the tests take 4 after it.
+        timeout-minutes: 45
         env:
           MODE: ${{ inputs.mode }}
+          SNAPSHOT_ONLY: ${{ inputs.tests }}
           SNAPSHOT_BUILD: '0'
           SNAPSHOT_ERASE: '0'
           SNAPSHOT_ARTIFACTS: ${{ runner.temp }}/snapshot-record
           SNAPSHOT_RESULT: ${{ runner.temp }}/RecordResults.xcresult
         run: ../scripts/ios/snapshot-tests.sh "$MODE"
+
+      # The script does this itself unless the step above ran out of time; with
+      # the simulator still booted, the upload below hung for 28 minutes.
+      - name: Shut the simulator down
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          pkill -x xcodebuild || true
+          xcrun simctl shutdown "$DEVICE_ID" || true
 
       # Before the comparing run: when that hangs (actions/runner-images#15553),
       # nothing after it runs, and the recorded images would be lost with it.
@@ -121,6 +136,7 @@ jobs:
           SNAPSHOT_BUILD: '0'
           SNAPSHOT_ERASE: '1'
           SNAPSHOT_ITERATIONS: '3'
+          SNAPSHOT_ONLY: ${{ inputs.tests }}
           SNAPSHOT_ARTIFACTS: ${{ runner.temp }}/snapshot-failures
           SNAPSHOT_RESULT: ${{ runner.temp }}/SnapshotResults.xcresult
         run: ../scripts/ios/snapshot-tests.sh never

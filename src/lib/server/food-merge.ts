@@ -40,6 +40,8 @@ const MERGEABLE_FIELDS = [
 	...ALL_NUTRIENT_KEYS,
 	'barcode',
 	'isFavorite',
+	'rating',
+	'ratingNote',
 	'nutriScore',
 	'novaGroup',
 	'additives',
@@ -65,16 +67,20 @@ function isEmpty(value: unknown): boolean {
  * Rules:
  *   - For each mergeable field: keep keeper's value unless empty, then take source's
  *   - isFavorite: OR (favoriting is intent, not data)
+ *   - rating and ratingNote belong together: both come from the same food
  *   - Required scalar fields (servingSize, calories, etc.) are always set on the
  *     keeper, so source can never backfill them — kept here for symmetry/overrides
  */
 export function computeMergedFood(keeper: Food, source: Food): Partial<Food> {
 	const merged: Record<string, unknown> = {};
+	const verdictFrom = isEmpty(keeper.rating) && isEmpty(keeper.ratingNote) ? source : keeper;
 	for (const field of MERGEABLE_FIELDS) {
 		const k = (keeper as Record<string, unknown>)[field];
 		const s = (source as Record<string, unknown>)[field];
 		if (field === 'isFavorite') {
 			merged[field] = Boolean(k) || Boolean(s);
+		} else if (field === 'rating' || field === 'ratingNote') {
+			merged[field] = verdictFrom[field] ?? null;
 		} else if (isEmpty(k) && !isEmpty(s)) {
 			merged[field] = s;
 		} else {

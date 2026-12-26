@@ -95,5 +95,22 @@
 	"ledger_fits_carbs": "+{value} g Kohlenhydrate",
 	"ledger_fits_fat": "+{value} g Fett",
 	"ledger_fits_fiber": "+{value} g Ballaststoffe",
-	"ledger_fits_add": "{name} hinzufügen ({amount})"
+	"ledger_fits_add": "{name} hinzufügen ({amount})",
+	"ledger_rating": "Bewertung",
+	"ledger_rating_star": "1 Stern",
+	"ledger_rating_stars": "{count} Sterne",
+	"ledger_rating_of_five": "{count} von 5",
+	"ledger_rating_spoken": "Mit {count} von 5 bewertet",
+	"ledger_rating_note": "Notiz",
+	"ledger_rating_note_placeholder": "Was war gut, was nicht?",
+	"ledger_rating_note_quote": "„{note}“",
+	"ledger_rating_tab": "Bewertet",
+	"ledger_rating_empty_title": "Noch nichts bewertet",
+	"ledger_rating_empty_message": "Öffne ein Lebensmittel und tippe auf die Sterne. Alles Bewertete steht dann hier, das Beste zuerst.",
+	"ledger_rating_no_match": "Nichts Bewertetes passt zu „{query}“",
+	"ledger_rating_search_all": "Alle Lebensmittel durchsuchen",
+	"ledger_rating_prompt_title": "Wie war’s?",
+	"ledger_rating_prompt_dismiss": "Nicht mehr nach {name} fragen",
+	"ledger_rating_saved": "{name}: {count} von 5 Sternen",
+	"ledger_rating_add_note": "Notiz hinzufügen"
 }

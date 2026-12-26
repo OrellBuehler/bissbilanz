@@ -96,6 +96,7 @@ class LocalDataWiperTest {
             isFavorite = 0L,
             barcode = null,
             jsonData = "{}",
+            rating = null,
         )
         queries.insertFoodLabel("f1", "vegan")
         queries.insertGoals(2000.0, 150.0, 250.0, 65.0, 30.0, null, null, null, null)

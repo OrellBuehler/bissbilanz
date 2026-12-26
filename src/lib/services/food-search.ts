@@ -2,6 +2,7 @@ import Dexie from 'dexie';
 import { db } from '$lib/db';
 import type { DexieFood } from '$lib/db/types';
 import { normalizeLabel } from '$lib/labels';
+import { MAX_RATING } from '$lib/utils/rating';
 
 export const SEARCH_LIMIT = 50;
 
@@ -27,6 +28,11 @@ export const regularFoodsPage = async (page: number, perPage: number) => {
 
 export const favoriteFoods = async () => {
 	const rows = await db.foods.where('favKey').equals(1).toArray();
+	return rows.filter(isRegularFood).sort((a, b) => a.name.localeCompare(b.name));
+};
+
+export const ratedFoods = async () => {
+	const rows = await db.foods.where('rating').between(1, MAX_RATING, true, true).toArray();
 	return rows.filter(isRegularFood).sort((a, b) => a.name.localeCompare(b.name));
 };
 

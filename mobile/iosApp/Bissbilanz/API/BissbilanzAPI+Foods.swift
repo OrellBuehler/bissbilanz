@@ -130,6 +130,20 @@ extension BissbilanzAPI {
         return response.food
     }
 
+    /// Changes the stars or the note of a food (`RatingPatch`), and nothing else of it.
+    func rateFood(
+        id: String,
+        _ rating: RatingPatch,
+        idempotencyKey: String? = nil,
+        clientEditedAt: String? = nil
+    ) async throws -> Food {
+        let response: FoodResponse = try await patch(
+            "/api/foods/\(id)", body: rating,
+            idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt
+        )
+        return response.food
+    }
+
     /// Server-computed candidate groups for foods that may be the same
     /// product — see `FoodDuplicateGroup`. No params: it scans the whole
     /// personal food database.

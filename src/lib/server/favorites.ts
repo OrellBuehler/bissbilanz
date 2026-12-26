@@ -49,6 +49,8 @@ export const listFavoriteRecipes = async (userId: string, limit = 50) => {
 			imageUrl: recipes.imageUrl,
 			cookedWeight: recipes.cookedWeight,
 			totalServings: recipes.totalServings,
+			rating: recipes.rating,
+			ratingNote: recipes.ratingNote,
 			logCount: sql<number>`COALESCE(${logCountSq.logCount}, 0)`,
 			...macroAggregations
 		})
@@ -74,6 +76,8 @@ export const listFavoriteRecipes = async (userId: string, limit = 50) => {
 			fat: Number(r.fat),
 			fiber: Number(r.fiber),
 			isFavorite: true,
+			rating: r.rating,
+			ratingNote: r.ratingNote,
 			type: 'recipe' as const,
 			logCount: Number(r.logCount)
 		}))

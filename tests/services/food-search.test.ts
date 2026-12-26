@@ -4,6 +4,7 @@ import type { DexieFood } from '../../src/lib/db/types';
 import {
 	favoriteFoods,
 	getFoodsByIds,
+	ratedFoods,
 	regularFoodsPage,
 	searchFoods
 } from '../../src/lib/services/food-search';
@@ -194,4 +195,19 @@ describe('a 100k-food mirror', () => {
 		expect(missMs).toBeLessThan(20_000);
 		expect(pageMs).toBeLessThan(10_000);
 	}, 120_000);
+});
+
+describe('ratedFoods', () => {
+	test('returns rated foods by name, without unrated ones and supplements', async () => {
+		await db.foods.bulkPut([
+			food({ id: 'a', name: 'Curry', rating: 5 }),
+			food({ id: 'b', name: 'Chili', rating: 1, ratingNote: 'Zu scharf' }),
+			food({ id: 'c', name: 'Apfel', rating: null }),
+			food({ id: 'd', name: 'Birne' }),
+			food({ id: 's', name: 'Magnesium', kind: 'supplement', rating: 4 })
+		]);
+		expect((await ratedFoods()).map((r) => r.id)).toEqual(['b', 'a']);
+		await db.foods.update('a', { rating: null });
+		expect((await ratedFoods()).map((r) => r.id)).toEqual(['b']);
+	});
 });

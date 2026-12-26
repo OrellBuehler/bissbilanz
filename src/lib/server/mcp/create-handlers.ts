@@ -1629,6 +1629,7 @@ export function createHandlers(d: HandlerDeps) {
 					name: trim(recipe.name),
 					totalServings: recipe.totalServings,
 					isFavorite: recipe.isFavorite,
+					rating: recipe.rating,
 					labels: recipe.labels,
 					perServing: {
 						calories: recipe.calories / (recipe.totalServings || 1),

@@ -39,6 +39,8 @@ import kotlinx.serialization.encoding.*
  * @param lastServings
  * @param lastUsedAt
  * @param logCount
+ * @param rating
+ * @param ratingNote
  * @param createdAt
  * @param updatedAt
  */
@@ -61,6 +63,8 @@ data class FoodRecent(
     @SerialName(value = "lastServings") @Required val lastServings: kotlin.Double,
     @SerialName(value = "lastUsedAt") @Required val lastUsedAt: kotlin.String?,
     @SerialName(value = "logCount") @Required val logCount: kotlin.Int,
+    @SerialName(value = "rating") val rating: kotlin.Int? = null,
+    @SerialName(value = "ratingNote") val ratingNote: kotlin.String? = null,
     @SerialName(value = "createdAt") val createdAt: kotlin.String? = null,
     @SerialName(value = "updatedAt") val updatedAt: kotlin.String? = null,
 ) {

@@ -273,6 +273,7 @@ class SyncWriteFixturesTest {
             listOf(
                 Sample("sync-response-post-api-foods.json") { SyncOperation.CreateFood(it.body, "temp_food") },
                 Sample("sync-response-patch-api-foods-id.json") { SyncOperation.UpdateFood(it.id, editedFood(it), it.cleared) },
+                Sample("sync-response-patch-api-foods-id.json") { SyncOperation.PatchFood(it.id, it.body, it.cleared) },
                 Sample("sync-response-patch-api-foods-id.json") { SyncOperation.ToggleFavorite(it.id, true) },
                 Sample("sync-response-patch-api-foods-id.json") { SyncOperation.SetFoodImage(it.id, "/uploads/fixture.webp") },
                 Sample("sync-response-delete-api-foods-id.json") { SyncOperation.DeleteFood(it.id) },

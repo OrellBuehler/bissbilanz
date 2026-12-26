@@ -248,6 +248,8 @@ export function createMcpServer(userId: string): McpServer {
 		fiber: 'Fiber in grams per serving',
 		barcode: 'Barcode number',
 		isFavorite: 'Mark as favorite',
+		rating: 'Stars 1-5 (null to clear)',
+		ratingNote: 'Note on the rating',
 		nutriScore: 'Nutri-Score grade (null to clear)',
 		novaGroup: 'NOVA food processing group 1-4 (null to clear)',
 		additives: 'List of additives (null to clear)',
@@ -278,6 +280,8 @@ export function createMcpServer(userId: string): McpServer {
 			"servingUnit must be the same kind of measurement as the food's own unit (mass with mass, " +
 			'volume with volume) — a mismatch is rejected with a 400 error.',
 		isFavorite: 'Mark as favorite',
+		rating: 'Stars 1-5 (null to clear)',
+		ratingNote: 'Note on the rating',
 		imageUrl: 'Image URL or relative path (null to clear)',
 		cookedWeight:
 			'Grams of the finished/cooked dish (optional, null to clear). When set, log_food servings ' +

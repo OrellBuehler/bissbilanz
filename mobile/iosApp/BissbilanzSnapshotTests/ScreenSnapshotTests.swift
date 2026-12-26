@@ -80,6 +80,14 @@ extension SnapshotTests {
 
         /// A fresh seeded app per image, so nothing one render changed carries
         /// over into the next.
+        @Test func ratings() async throws {
+            try await snapshotScreen(whole: true) { RatingsHost() }
+        }
+
+        @Test func ratingsGerman() async throws {
+            try await snapshotScreen(locale: .de, styles: [.light], whole: true) { RatingsHost() }
+        }
+
         private func snapshotScreen<Content: View>(
             locale: AppLocale = .en,
             styles: [UIUserInterfaceStyle] = [.light, .dark],
@@ -125,6 +133,46 @@ private struct LogFoodSheetHost: View {
                 }
                 .ledgerSheet()
             }
+    }
+}
+
+/// Everything a rating looks like: Today's question before and after an answer,
+/// the section on a food's page, and a group of the Rated tab.
+private struct RatingsHost: View {
+    private let question = RatingQuestion(
+        itemId: "demo-food-yogurt", isRecipe: false, name: "Thai red curry", brand: "every", mealType: "Lunch"
+    )
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    RatingPromptCard(question: question, stars: nil, onRate: { _ in }, onDismiss: {})
+                    RatingPromptCard(question: question, stars: 4, onRate: { _ in }, onDismiss: {})
+                    RatingSection(rating: nil, note: nil) { _ in }
+                    RatingSection(rating: 5, note: "Crispy skin, order again") { _ in }
+                    VStack(spacing: 0) {
+                        LedgerSectionHeader(L10n.ratingStars(4)) {
+                            HStack(spacing: 10) {
+                                RatingStars(stars: 4)
+                                LedgerSectionTotal("2")
+                            }
+                        }
+                        LedgerFoodRowContent(
+                            name: "Greek yogurt", brand: "Alpenhof", calories: 146, protein: 14, carbs: 6, fat: 8,
+                            isFavorite: true, rating: 4
+                        )
+                        LedgerFoodRowContent(
+                            name: "Thai red curry", brand: "every", calories: 520, protein: 24, carbs: 62, fat: 18,
+                            note: "A little salty with the sauce"
+                        )
+                    }
+                }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.vertical, 20)
+            }
+            .ledgerScreenBackground()
+        }
     }
 }
 

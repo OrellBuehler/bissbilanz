@@ -776,7 +776,9 @@ final class SyncManager {
             isFavorite: recipe.isFavorite,
             imageUrl: Self.uploadableImageUrl(recipe.imageUrl),
             cookedWeight: recipe.cookedWeight,
-            steps: steps.isEmpty ? nil : steps
+            steps: steps.isEmpty ? nil : steps,
+            rating: recipe.rating,
+            ratingNote: recipe.ratingNote
         )
     }
 
@@ -1032,6 +1034,8 @@ final class SyncManager {
             var edits: [SyncOperation] = []
             var withSentImage = edited
             withSentImage.imageUrl = sent.imageUrl
+            withSentImage.rating = sent.rating
+            withSentImage.ratingNote = sent.ratingNote
             if !sameBody(sent, withSentImage) {
                 let update = RecipeUpdate(
                     name: edited.name,
@@ -1045,6 +1049,13 @@ final class SyncManager {
             }
             if edited.imageUrl != sent.imageUrl {
                 edits.append(.setRecipeImage(id: serverId, imageUrl: edited.imageUrl))
+            }
+            if edited.rating != sent.rating || edited.ratingNote != sent.ratingNote {
+                let rating = RatingPatch(
+                    rating: patchValue(sent.rating, edited.rating),
+                    ratingNote: patchValue(sent.ratingNote, edited.ratingNote)
+                )
+                edits.append(.rateRecipe(id: serverId, patch: rating))
             }
             return edits
         case let (.createWeight(sent, _), .createWeight(edited, _)):
@@ -1097,8 +1108,8 @@ final class SyncManager {
         }
     }
 
-    /// The favorite flag and the photo have their own partial operations, so the food's
-    /// update is only queued when something else changed.
+    /// The favorite flag, the photo and the rating have their own partial operations, so the
+    /// food's update is only queued when something else changed.
     private nonisolated static func foodEdits(
         sent: FoodCreate,
         edited: FoodCreate,
@@ -1108,9 +1119,13 @@ final class SyncManager {
         var unchanged = sent
         unchanged.isFavorite = edited.isFavorite
         unchanged.imageUrl = edited.imageUrl
+        unchanged.rating = edited.rating
+        unchanged.ratingNote = edited.ratingNote
         unchanged.clearedKeys = edited.clearedKeys
         if unchanged != edited {
             var body = edited
+            body.rating = nil
+            body.ratingNote = nil
             body.clearedKeys = edited.clearedKeys(since: sent)
             edits.append(.updateFood(id: serverId, body: body))
         }
@@ -1119,6 +1134,13 @@ final class SyncManager {
         }
         if edited.imageUrl != sent.imageUrl {
             edits.append(.setFoodImage(id: serverId, imageUrl: edited.imageUrl))
+        }
+        if edited.rating != sent.rating || edited.ratingNote != sent.ratingNote {
+            let rating = RatingPatch(
+                rating: patchValue(sent.rating, edited.rating),
+                ratingNote: patchValue(sent.ratingNote, edited.ratingNote)
+            )
+            edits.append(.rateFood(id: serverId, patch: rating))
         }
         return edits
     }
@@ -1163,6 +1185,13 @@ final class SyncManager {
             try patchFoodRow(id: id, patch: ["isFavorite": isFavorite])
         case let .setFoodImage(id, imageUrl):
             try patchFoodRow(id: id, patch: ["imageUrl": imageUrl.map { $0 as Any } ?? NSNull()])
+        case let .rateFood(id, patch):
+            try patchFoodRow(id: id, patch: JSONPatch.dictionary(of: patch))
+        case let .rateRecipe(id, patch):
+            guard let row = LocalRemap.recipeRow(id: id, in: context), let recipe = row.toRecipe() else { return }
+            try row.update(from: JSONPatch.merged(
+                Recipe.self, base: recipe, patch: JSONPatch.dictionary(of: patch)
+            ))
         case let .updateEntry(id, body):
             guard let row = LocalRemap.entryRow(id: id, in: context), let entry = row.toEntry() else { return }
             var patch = try JSONPatch.dictionary(of: body)
@@ -1266,6 +1295,9 @@ final class SyncManager {
                 clientEditedAt: clientEditedAt
             )
 
+        case let .rateFood(id, patch):
+            _ = try await api.rateFood(id: id, patch, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
+
         case let .setFoodLabels(id, labels):
             _ = try await api.setFoodLabels(
                 id: id,
@@ -1340,6 +1372,9 @@ final class SyncManager {
                 idempotencyKey: idempotencyKey,
                 clientEditedAt: clientEditedAt
             )
+
+        case let .rateRecipe(id, patch):
+            _ = try await api.rateRecipe(id: id, patch, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
 
         case let .setRecipeLabels(id, labels):
             _ = try await api.setRecipeLabels(
@@ -1953,7 +1988,8 @@ final class SyncManager {
         case let .createFood(_, localId):
             ids["sync.food_id"] = localId
         case let .updateFood(id, _), let .deleteFood(id, _), let .toggleFavorite(id, _),
-             let .setFoodImage(id, _), let .setFoodLabels(id, _), let .addGeneratedFoodLabels(id, _):
+             let .setFoodImage(id, _), let .setFoodLabels(id, _), let .addGeneratedFoodLabels(id, _),
+             let .rateFood(id, _):
             ids["sync.food_id"] = id
 
         case let .createEntry(body, localId):
@@ -1976,7 +2012,7 @@ final class SyncManager {
             if let ingredients = body.ingredients {
                 ids["sync.ingredient_food_ids"] = ingredients.map(\.foodId)
             }
-        case let .setRecipeImage(id, _), let .deleteRecipe(id, _),
+        case let .setRecipeImage(id, _), let .deleteRecipe(id, _), let .rateRecipe(id, _),
              let .setRecipeLabels(id, _), let .addGeneratedRecipeLabels(id, _):
             ids["sync.recipe_id"] = id
 

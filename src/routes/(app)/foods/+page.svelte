@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import FoodList from '$lib/components/foods/FoodList.svelte';
+	import RatedFoodList from '$lib/components/foods/RatedFoodList.svelte';
 	import FoodsToolbar from '$lib/components/foods/FoodsToolbar.svelte';
 	import OffSearchResults from '$lib/components/foods/OffSearchResults.svelte';
 	import SwissSearchResults from '$lib/components/foods/SwissSearchResults.svelte';
@@ -27,6 +28,7 @@
 	import type { components } from '$lib/api/generated/schema';
 	import { api } from '$lib/api/client';
 	import { openLogFood } from '$lib/stores/log-food.svelte';
+	import { filterFoods } from '$lib/components/foods/foodFilters';
 	import { cn } from '$lib/utils';
 
 	import type { DexieFood } from '$lib/db/types';
@@ -134,13 +136,15 @@
 		foods: [] as DexieFood[],
 		total: 0
 	});
-	const searchResults = useLiveQuery(() => foodService.search(debouncedQuery), [] as DexieFood[]);
 
-	// All / Recent / Favorites, as on mobile. A search covers everything and
-	// replaces the tabs while it is typed.
-	type Tab = 'all' | 'recent' | 'favorites';
+	// All / Recent / Favorites / Rated, as on mobile. A search covers everything
+	// and replaces the tabs while it is typed; on Rated it only narrows the list.
+	type Tab = 'all' | 'recent' | 'favorites' | 'rated';
 	let tab = $state<Tab>('all');
+	const searchTerm = $derived(tab === 'rated' ? '' : debouncedQuery);
+	const searchResults = useLiveQuery(() => foodService.search(searchTerm), [] as DexieFood[]);
 	const favoritesQuery = useLiveQuery(() => foodService.favorites(), [] as DexieFood[]);
+	const ratedQuery = useLiveQuery(() => foodService.rated(), [] as DexieFood[]);
 	let recentFoods = $state<components['schemas']['FoodRecent'][]>([]);
 	let recentLoaded = $state(false);
 
@@ -159,17 +163,19 @@
 		if (browser && tab === 'recent') untrack(() => void loadRecent());
 	});
 
-	const searching = $derived(query.trim().length > 0);
+	const searching = $derived(tab !== 'rated' && query.trim().length > 0);
 	let searchField = $state<HTMLInputElement | null>(null);
 	const showHint = $derived(!isDismissed('scanning') || !isDismissed('food-database'));
 	const foods = $derived(
-		debouncedQuery
-			? searchResults.value
-			: tab === 'recent'
-				? recentFoods
-				: tab === 'favorites'
-					? favoritesQuery.value
-					: pageQuery.value.foods
+		tab === 'rated'
+			? filterFoods(ratedQuery.value, query)
+			: searchTerm
+				? searchResults.value
+				: tab === 'recent'
+					? recentFoods
+					: tab === 'favorites'
+						? favoritesQuery.value
+						: pageQuery.value.foods
 	);
 
 	const tabs = $derived([
@@ -179,7 +185,8 @@
 			id: 'favorites',
 			label: m.add_food_tab_favorites(),
 			count: favoritesQuery.value.length || undefined
-		}
+		},
+		{ id: 'rated', label: m.ledger_rating_tab(), count: ratedQuery.value.length || undefined }
 	]);
 
 	const setTab = (next: string) => {
@@ -213,10 +220,10 @@
 		return () => clearTimeout(timer);
 	});
 	$effect(() => {
-		const term = browser && sparse ? offSearchTerm(debouncedQuery, navigator.onLine) : null;
+		const term = browser && sparse ? offSearchTerm(searchTerm, navigator.onLine) : null;
 		offSearchLoading = term !== null;
 		if (term === null) offAnswer = NO_OFF_ANSWER;
-		if (term === null || restedQuery !== query || debouncedQuery !== query) return;
+		if (term === null || restedQuery !== query || searchTerm !== query) return;
 		let cancelled = false;
 		void askOff(term, 'foods.offSearch').then((answer) => {
 			if (cancelled) return;
@@ -230,7 +237,7 @@
 
 	// The Swiss Food Composition Database comes before Open Food Facts, for the same gap.
 	$effect(() => {
-		const q = debouncedQuery.trim();
+		const q = searchTerm.trim();
 		if (!browser || q.length < 2 || !sparse) {
 			swissResults = [];
 			swissSearchLoading = false;
@@ -553,7 +560,7 @@
 
 <!--
 	Foods: a Ledger screen. Header with the list's tools and the accent "+",
-	the outlined search, All / Recent / Favorites tabs, then picker rows that
+	the outlined search, All / Recent / Favorites / Rated tabs, then picker rows that
 	open the food. From lg up the tips and possible duplicates sit in a side
 	column so the list keeps a readable width.
 -->
@@ -639,10 +646,33 @@
 				id={searching ? undefined : `foods-panel-${tab}`}
 				aria-labelledby={searching ? undefined : `foods-tab-${tab}`}
 			>
-				{#if debouncedQuery && foods.length === 0}
+				{#if tab === 'rated'}
+					{#if foods.length > 0}
+						<RatedFoodList
+							foods={foods as DexieFood[]}
+							onLog={(id) => openLogFood({ foodId: id })}
+							{selecting}
+							{selectedIds}
+							onToggleSelect={toggleSelect}
+						/>
+					{:else if query.trim()}
+						<EmptyState title={m.ledger_rating_no_match({ query: query.trim() })}>
+							{#snippet actions()}
+								<Button variant="outline" size="sm" onclick={() => setTab('all')}>
+									{m.ledger_rating_search_all()}
+								</Button>
+							{/snippet}
+						</EmptyState>
+					{:else}
+						<EmptyState
+							title={m.ledger_rating_empty_title()}
+							message={m.ledger_rating_empty_message()}
+						/>
+					{/if}
+				{:else if searchTerm && foods.length === 0}
 					<EmptyState
 						class={externalShown ? 'pb-2' : undefined}
-						title={m.ledger_no_matches({ query: debouncedQuery.trim() })}
+						title={m.ledger_no_matches({ query: searchTerm.trim() })}
 						message={externalShown ? undefined : m.foods_no_results()}
 					>
 						{#snippet actions()}
@@ -651,7 +681,7 @@
 							</Button>
 						{/snippet}
 					</EmptyState>
-				{:else if !debouncedQuery && tab === 'recent' && !recentLoaded}
+				{:else if !searchTerm && tab === 'recent' && !recentLoaded}
 					<p class="type-label py-6 text-ink-secondary">{m.add_food_loading()}</p>
 				{:else}
 					<FoodList
@@ -679,12 +709,12 @@
 					</FoodList>
 				{/if}
 
-				{#if !debouncedQuery && tab === 'all'}
+				{#if !searchTerm && tab === 'all'}
 					<ListPagination count={pageQuery.value.total} perPage={PER_PAGE} bind:page={listPage} />
 				{/if}
 			</div>
 
-			{#if debouncedQuery && (swissSearchLoading || swissOffered.length > 0)}
+			{#if searchTerm && (swissSearchLoading || swissOffered.length > 0)}
 				<div class="mt-[22px]">
 					<SwissSearchResults
 						loading={swissSearchLoading}
@@ -693,7 +723,7 @@
 					/>
 				</div>
 			{/if}
-			{#if debouncedQuery && offShown}
+			{#if searchTerm && offShown}
 				<div class="mt-[22px]">
 					<OffSearchResults loading={offSearchLoading} answer={offAnswer} onPick={prefillFromOff} />
 				</div>

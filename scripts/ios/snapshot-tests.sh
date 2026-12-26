@@ -23,6 +23,8 @@
 # SNAPSHOT_BUILD=0 reuses the products of an earlier build-for-testing, and
 # SNAPSHOT_ITERATIONS=3 runs every test three times, relaunching the app each
 # time, so an image that depends on the launch shows up.
+# SNAPSHOT_ONLY limits the run to these tests of SnapshotTests, separated by
+# spaces: "Screens/foods() LedgerComponents". It fails when none matches.
 set -euo pipefail
 
 DEVICE_NAME="iPhone 17"
@@ -88,6 +90,11 @@ REPEAT=()
 if [ "$ITERATIONS" -gt 1 ]; then
   REPEAT=(-test-iterations "$ITERATIONS" -test-repetition-relaunch-enabled YES)
 fi
+ONLY=(-only-testing:BissbilanzSnapshotTests)
+if [ -n "${SNAPSHOT_ONLY:-}" ]; then
+  read -ra names <<< "$SNAPSHOT_ONLY"
+  ONLY=("${names[@]/#/-only-testing:BissbilanzSnapshotTests/SnapshotTests/}")
+fi
 
 # TEST_RUNNER_ hands each variable (without the prefix) to the test host.
 status=0
@@ -99,7 +106,7 @@ TEST_RUNNER_TZ="Europe/Zurich" \
   -scheme Bissbilanz \
   -destination "id=$DEVICE_ID" \
   -configuration Debug \
-  -only-testing:BissbilanzSnapshotTests \
+  "${ONLY[@]}" \
   -parallel-testing-enabled NO \
   ${REPEAT[@]+"${REPEAT[@]}"} \
   -testLanguage en \
@@ -112,6 +119,12 @@ TEST_RUNNER_TZ="Europe/Zurich" \
 # (actions/runner-images#15553), until the uploads after the tests hang too.
 if [ "${CI:-false}" = "true" ]; then
   xcrun simctl shutdown "$DEVICE_ID" >&2 || true
+fi
+
+# xcodebuild passes when the names match no test.
+if [ -n "${SNAPSHOT_ONLY:-}" ] && [ "$(xcrun xcresulttool get test-results summary --path "$RESULT" | jq .totalTestCount)" = "0" ]; then
+  echo "::error::No snapshot test matches SNAPSHOT_ONLY=$SNAPSHOT_ONLY" >&2
+  exit 1
 fi
 
 if [ "$status" -ne 0 ] && [ "$MODE" = "never" ] && [ -d "$RESULT" ]; then

@@ -53,6 +53,8 @@
 		'fiber',
 		'barcode',
 		'isFavorite',
+		'rating',
+		'ratingNote',
 		'nutriScore',
 		'novaGroup',
 		'additives',
@@ -72,6 +74,8 @@
 		fiber: () => m.food_field_fiber(),
 		barcode: () => m.food_field_barcode(),
 		isFavorite: () => m.food_field_is_favorite(),
+		rating: () => m.ledger_rating(),
+		ratingNote: () => m.ledger_rating_note(),
 		nutriScore: () => m.food_field_nutri_score(),
 		novaGroup: () => m.food_field_nova_group(),
 		additives: () => m.food_field_additives(),
@@ -189,6 +193,8 @@
 	const diffRows = $derived.by<ChoiceRow[]>(() => {
 		if (!keeper || sources.length === 0) return [];
 		const rows: ChoiceRow[] = [];
+		// Stars and note belong together: both come from the first food that has either.
+		const verdict = [keeper, ...sources].find((f) => f.rating || !isEmpty(f.ratingNote));
 		for (const field of allMergeFields) {
 			const k = (keeper as Record<string, unknown>)[field];
 			const sourceValues = sources.map((s) => ({
@@ -202,6 +208,8 @@
 			let auto: unknown;
 			if (field === 'isFavorite') {
 				auto = Boolean(k) || sourceValues.some((sv) => Boolean(sv.value));
+			} else if (field === 'rating' || field === 'ratingNote') {
+				auto = verdict?.[field];
 			} else if (isEmpty(k)) {
 				const firstNonEmpty = sourceValues.find((sv) => !isEmpty(sv.value));
 				auto = firstNonEmpty ? firstNonEmpty.value : k;
@@ -282,9 +290,16 @@
 		const def = NUTRIENT_BY_KEY.get(row.field);
 		const isNumeric =
 			def !== undefined ||
-			['servingSize', 'calories', 'protein', 'carbs', 'fat', 'fiber', 'novaGroup'].includes(
-				row.field
-			);
+			[
+				'servingSize',
+				'calories',
+				'protein',
+				'carbs',
+				'fat',
+				'fiber',
+				'novaGroup',
+				'rating'
+			].includes(row.field);
 		const isArray = row.field === 'additives';
 		let parsed: unknown;
 		if (raw === '') {

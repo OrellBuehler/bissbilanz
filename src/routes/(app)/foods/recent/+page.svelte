@@ -85,6 +85,7 @@
 				<li>
 					<PickRow
 						name={food.name}
+						rating={food.rating}
 						calories={food.calories}
 						href="/foods/{food.id}"
 						onAdd={() => logAgain(food)}

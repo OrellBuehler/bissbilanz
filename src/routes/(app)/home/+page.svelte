@@ -41,6 +41,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import RatingPrompt from '$lib/components/ratings/RatingPrompt.svelte';
 	import RecapBanner from '$lib/components/recap/RecapBanner.svelte';
 	import HintCard from '$lib/components/help/HintCard.svelte';
 	import { isDismissed } from '$lib/stores/hints.svelte';
@@ -320,6 +321,9 @@
 						activityBonus={effectiveGoals?.activityBonus ?? 0}
 						figure={userPrefs?.todayHeroFigure}
 					/>
+				{/if}
+				{#if isToday}
+					<RatingPrompt today={activeDate} />
 				{/if}
 				{#each isLg ? mainOrder : order as key (key)}
 					{@render widget(key)}

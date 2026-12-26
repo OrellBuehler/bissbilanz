@@ -5,6 +5,7 @@ enum RecipeSort: String, CaseIterable, Identifiable {
     case name
     case recentlyUpdated
     case caloriesPerServing
+    case rating
 
     var id: String { rawValue }
 
@@ -13,6 +14,7 @@ enum RecipeSort: String, CaseIterable, Identifiable {
         case .name: L10n.name
         case .recentlyUpdated: L10n.sortRecentlyUpdated
         case .caloriesPerServing: L10n.sortCaloriesPerServing
+        case .rating: L10n.ratingTitle
         }
     }
 }
@@ -52,6 +54,12 @@ struct RecipeListView: View {
             return matching.sorted { ($0.updatedAt ?? $0.createdAt ?? "") > ($1.updatedAt ?? $1.createdAt ?? "") }
         case .caloriesPerServing:
             return matching.sorted { ($0.caloriesPerServing ?? 0) < ($1.caloriesPerServing ?? 0) }
+        case .rating:
+            return matching.sorted { lhs, rhs in
+                let (left, right) = (Rating.stars(lhs.rating) ?? 0, Rating.stars(rhs.rating) ?? 0)
+                if left != right { return left > right }
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+            }
         }
     }
 
@@ -217,6 +225,7 @@ struct RecipeListView: View {
     private func recipeAccessibilityLabel(_ recipe: Recipe) -> String {
         var parts = [recipe.name]
         if recipe.isFavorite { parts.append(L10n.favorite) }
+        if let stars = Rating.stars(recipe.rating) { parts.append(L10n.ratingSpoken(stars)) }
         if let cal = recipe.caloriesPerServing {
             parts.append(L10n.caloriesAmount(Int(cal)) + "/\(L10n.servings.lowercased())")
         }
@@ -352,7 +361,8 @@ struct RecipeListRow: View {
             carbs: recipe.carbsPerServing ?? 0,
             fat: recipe.fatPerServing ?? 0,
             imageUrl: recipe.imageUrl,
-            isFavorite: recipe.isFavorite
+            isFavorite: recipe.isFavorite,
+            rating: recipe.rating
         )
         .contentShape(Rectangle())
     }

@@ -187,6 +187,12 @@ internal class FoodSearch(
         clearOff()
     }
 
+    /** The text of a list that filters itself: nothing is searched. */
+    fun setQuery(newQuery: String) {
+        reset()
+        _query.value = newQuery
+    }
+
     private fun clearOff() {
         _offResults.value = emptyList()
         _offUnavailable.value = false

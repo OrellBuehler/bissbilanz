@@ -491,6 +491,20 @@ const files: FileSpec[] = [
 			{
 				name: 'cleared_brand',
 				request: { path: { id: ids.foodUnicode }, body: { brand: null, isFavorite: true } }
+			},
+			{
+				name: 'rated',
+				request: {
+					path: { id: ids.foodUnicode },
+					body: { rating: 1, ratingNote: 'Zu süss' }
+				}
+			},
+			{
+				name: 'cleared_rating',
+				request: {
+					path: { id: ids.foodUnicode },
+					body: { rating: null, ratingNote: null }
+				}
 			}
 		]
 	},
@@ -692,6 +706,10 @@ const files: FileSpec[] = [
 					path: { id: ids.recipeFull },
 					body: { name: 'Overnight Oats 🥣 (gross)', cookedWeight: null, isFavorite: false }
 				}
+			},
+			{
+				name: 'rated',
+				request: { path: { id: ids.recipeHalf }, body: { rating: 3, ratingNote: null } }
 			}
 		]
 	},

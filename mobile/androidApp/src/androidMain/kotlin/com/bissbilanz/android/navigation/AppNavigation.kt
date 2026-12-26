@@ -67,7 +67,7 @@ sealed class Screen(
 
     data object Foods : Screen("foods", R.string.food_search_title, Icons.Default.Restaurant)
 
-    data object Favorites : Screen("favorites", R.string.favorites_title, Icons.Default.Star)
+    data object Favorites : Screen("favorites", R.string.favorites_title, Icons.Default.Favorite)
 
     data object Insights : Screen("insights", R.string.settings_nav_insights, Icons.Default.BarChart)
 

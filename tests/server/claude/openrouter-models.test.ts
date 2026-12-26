@@ -212,7 +212,7 @@ describe('toModelInfo', () => {
 		});
 
 		test('needs room for the first chat call and its answer', () => {
-			expect(MIN_CONTEXT_TOKENS).toBe(78_000);
+			expect(MIN_CONTEXT_TOKENS).toBe(79_000);
 		});
 
 		test('accepts exactly the minimum', () => {
