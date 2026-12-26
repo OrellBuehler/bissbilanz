@@ -36,7 +36,9 @@ export const convertedIngredientQuantitySql = sql<number>`(CASE
 		ELSE ${recipeIngredients.quantity}
 	END)`;
 
-export const buildRecipeMacrosCte = (db: ReturnType<typeof getDB>, userId: string) =>
+type Db = Pick<ReturnType<typeof getDB>, '$with' | 'select'>;
+
+export const buildRecipeMacrosCte = (db: Db, userId: string) =>
 	db.$with('recipe_macros').as(
 		db
 			.select({

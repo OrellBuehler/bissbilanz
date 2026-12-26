@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/sveltekit';
 import { and, asc, count, eq, inArray, isNotNull } from 'drizzle-orm';
 import { getDB } from '$lib/server/db';
 import { foodEntries, foods, recipeIngredients, recipes } from '$lib/server/schema';
-import { foodColumnsWithLabels } from '$lib/server/food-labels';
+import { foodLabelsExpr } from '$lib/server/food-labels';
 import { renderThumbnail } from '$lib/server/images';
 import { allowedImageUrl } from '$lib/server/catalog/image-hosts';
 import { collect } from '$lib/server/db-chunks';
@@ -152,6 +152,22 @@ export type FoodPackagePreview = {
 	issues: PackageIssue[];
 };
 
+const existingFoodColumns = {
+	id: foods.id,
+	name: foods.name,
+	brand: foods.brand,
+	servingSize: foods.servingSize,
+	servingUnit: foods.servingUnit,
+	calories: foods.calories,
+	protein: foods.protein,
+	carbs: foods.carbs,
+	fat: foods.fat,
+	fiber: foods.fiber,
+	barcode: foods.barcode,
+	labels: foodLabelsExpr,
+	imageUrl: foods.imageUrl
+};
+
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
 /** An absolute public image URL from a package; never one of "our" relative paths. */
@@ -208,7 +224,7 @@ export async function planFoodPackageImport(
 	const existingFoodRows = existingFoodIds.length
 		? await collect(existingFoodIds, (part) =>
 				db
-					.select(foodColumnsWithLabels)
+					.select(existingFoodColumns)
 					.from(foods)
 					.where(and(eq(foods.userId, userId), inArray(foods.id, part)))
 			)

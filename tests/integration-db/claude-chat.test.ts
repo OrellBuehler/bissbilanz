@@ -17,7 +17,13 @@ import {
 	users
 } from '$lib/server/schema';
 import * as schema from '$lib/server/schema';
-import { closeTestDB, createTestDatabase, dropTestDatabase, runTestMigrations } from './helpers';
+import {
+	closeTestDB,
+	createTestDatabase,
+	dropTestDatabase,
+	runTestMigrations,
+	unzipStream
+} from './helpers';
 import {
 	abortable,
 	claudeConfigMock,
@@ -2421,8 +2427,8 @@ describe('replay and lifecycle', () => {
 		fakeClaude([message([textBlock('Hello there')], 'end_turn')]);
 		await send(user.id, conversation.id, 'Hi');
 
-		const { unzipSync, strFromU8 } = await import('fflate');
-		const archive = unzipSync(await exporter.buildAccountExport(user.id));
+		const { strFromU8 } = await import('fflate');
+		const archive = await unzipStream(await exporter.buildAccountExport(user.id));
 		const data = JSON.parse(strFromU8(archive['bissbilanz.json']!));
 		expect(data.chatConversations).toHaveLength(1);
 		expect(data.chatMessages.map((m: { role: string }) => m.role)).toEqual(['user', 'assistant']);

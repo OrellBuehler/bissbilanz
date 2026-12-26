@@ -18,6 +18,7 @@ import {
 } from '$lib/server/schema';
 import {
 	closeTestDB,
+	unzipStream,
 	createTestDatabase,
 	dropTestDatabase,
 	getTestDB,
@@ -301,7 +302,7 @@ describe('account export and import', () => {
 		});
 
 		const { buildAccountExport } = await import('$lib/server/export');
-		const entries = unzipSync(await buildAccountExport(alice));
+		const entries = await unzipStream(await buildAccountExport(alice));
 		const json = JSON.parse(strFromU8(entries['bissbilanz.json']));
 		expect(json.recipeSteps).toMatchObject([
 			{ recipeId: id, sortOrder: 0, text: 'Boil, "gently"', imageUrl: image },
@@ -336,7 +337,7 @@ describe('account export and import', () => {
 	it('still imports an older archive without recipeSteps', async () => {
 		const id = await create(alice);
 		const { buildAccountExport } = await import('$lib/server/export');
-		const entries = unzipSync(await buildAccountExport(alice));
+		const entries = await unzipStream(await buildAccountExport(alice));
 		const json = JSON.parse(strFromU8(entries['bissbilanz.json']));
 		delete json.recipeSteps;
 

@@ -10,7 +10,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 
 		const archive = await buildAccountExport(userId);
 		const date = new Date().toISOString().slice(0, 10);
-		return new Response(new Blob([archive]), {
+		return new Response(archive, {
 			headers: {
 				'Content-Type': 'application/zip',
 				'Content-Disposition': `attachment; filename="bissbilanz-export-${date}.zip"`,
