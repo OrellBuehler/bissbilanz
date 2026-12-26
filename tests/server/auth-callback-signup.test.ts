@@ -34,16 +34,19 @@ vi.mock('$lib/server/auth-account', () => {
 		IdentityConflictError
 	};
 });
-vi.mock('$lib/server/mobile-auth', () => ({
+vi.mock('$lib/server/local-auth/sign-in', () => ({ completeSignIn: vi.fn() }));
+vi.mock('$lib/server/mobile-auth', async (importOriginal) => ({
+	appCallbackUrl: (await importOriginal<typeof import('$lib/server/mobile-auth')>()).appCallbackUrl,
 	consumePendingState: () => ({
 		provider: 'google',
 		codeVerifier: 'v',
 		nonce: 'n',
 		appCodeChallenge: 'c'
-	}),
-	createOneTimeCode: () => 'otc'
+	})
 }));
-vi.mock('$lib/server/auth-transactions', () => ({
+vi.mock('$lib/server/db', () => ({}));
+vi.mock('$lib/server/auth-transactions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth-transactions')>()),
 	consumeWebTransaction: () => ({ flow: 'login', provider: 'google', nonce: 'n' })
 }));
 
@@ -81,7 +84,7 @@ describe('a sign-in the sign-up allowlist refuses', () => {
 
 	test('the mobile callback hands signup_closed and the state back to the app', async () => {
 		await expect(
-			handleMobileCallback({ code: 'c', state: 'st 1', clientAddress: '1' })
+			handleMobileCallback({ code: 'c', state: 'st 1', clientAddress: '1' } as never)
 		).rejects.toMatchObject({
 			status: 302,
 			location: 'bissbilanz://oauth/callback?error=signup_closed&state=st%201'
@@ -101,8 +104,8 @@ describe('other failures are not turned into signup_closed', () => {
 	});
 
 	test('mobile', async () => {
-		await expect(handleMobileCallback({ code: 'c', state: 's', clientAddress: '1' })).rejects.toBe(
-			boom
-		);
+		await expect(
+			handleMobileCallback({ code: 'c', state: 's', clientAddress: '1' } as never)
+		).rejects.toBe(boom);
 	});
 });

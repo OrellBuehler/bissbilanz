@@ -144,3 +144,21 @@ describe('isCrossOriginEndpoint', () => {
 		expect(isCrossOriginEndpoint('/tokens')).toBe(false);
 	});
 });
+
+describe('the sign-in page', () => {
+	const paths = ['/api/auth/local/login', '/api/auth/passkey/login', '/api/auth/second-factor'];
+
+	test.each(paths)('%s refuses another site even without a session cookie', (path) => {
+		const target = new URL(`https://app.example.com${path}`);
+		const from = (headers: Record<string, string>) =>
+			isCsrfViolation(new Request(target, { method: 'POST', headers }), target);
+
+		expect(from({ 'sec-fetch-site': 'cross-site' })).toBe(true);
+		expect(from({ 'sec-fetch-site': 'same-site' })).toBe(true);
+		expect(from({ origin: 'https://evil.example' })).toBe(true);
+		expect(from({ authorization: 'Bearer x', 'sec-fetch-site': 'cross-site' })).toBe(true);
+		expect(from({})).toBe(true);
+		expect(from({ 'sec-fetch-site': 'same-origin' })).toBe(false);
+		expect(from({ origin: 'https://app.example.com' })).toBe(false);
+	});
+});

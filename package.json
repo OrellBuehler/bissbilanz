@@ -127,6 +127,8 @@
 		"@modelcontextprotocol/sdk": "^1.32.3",
 		"@rodrigodagostino/svelte-sortable-list": "^3.2.0",
 		"@sentry/sveltekit": "^11.20.0",
+		"@simplewebauthn/browser": "^14.2.0",
+		"@simplewebauthn/server": "^14.2.1",
 		"@zxing/browser": "^0.2.1",
 		"@zxing/library": "^0.23.0",
 		"bcrypt": "^6.0.0",

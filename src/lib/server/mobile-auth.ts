@@ -7,6 +7,10 @@ export const MOBILE_CLIENT_ID = 'bissbilanz-mobile';
 
 const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const CODE_TTL_MS = 60 * 1000; // 1 minute
+// Sign-ins that end on our own page (password, passkey, second factor) return to the app
+// from a script, which a browser may hold back until the person taps "Open the app". The
+// code is bound to the app's PKCE challenge, so it may wait for that tap.
+const PAGE_CODE_TTL_MS = 5 * 60 * 1000;
 
 type PendingState = {
 	codeVerifier: string;
@@ -38,6 +42,23 @@ export function consumePendingState(state: string): PendingState | undefined {
 export function createOneTimeCode(userId: string, appCodeChallenge?: string): string {
 	const code = generateToken(32);
 	oneTimeCodes.set(code, { userId, appCodeChallenge });
+	return code;
+}
+
+/** The deep link that hands a finished sign-in back to the app. */
+export function appCallbackUrl(state: string, params: { code: string } | { error: string }) {
+	const [[key, value]] = Object.entries(params);
+	return `bissbilanz://oauth/callback?${key}=${encodeURIComponent(value)}&state=${encodeURIComponent(state)}`;
+}
+
+/** As `createOneTimeCode`, for a sign-in that ends on our own page. */
+export function createPageOneTimeCode(userId: string, appCodeChallenge?: string): string {
+	const code = generateToken(32);
+	oneTimeCodes.set(
+		code,
+		{ userId, appCodeChallenge },
+		appCodeChallenge ? PAGE_CODE_TTL_MS : CODE_TTL_MS
+	);
 	return code;
 }
 
