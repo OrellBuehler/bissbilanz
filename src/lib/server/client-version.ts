@@ -14,14 +14,7 @@ import {
 	parseVersion,
 	type ClientPlatform
 } from '$lib/client-version';
-
-/**
- * Lowest app version the API still serves, per platform. Raise one only after
- * that platform's store release with the replacement has been out long enough
- * (docs/api-stability.md); older builds then get 426 and an update prompt.
- * Requests without version headers (old builds, MCP, scripts) are never blocked.
- */
-export const MIN_CLIENT_VERSIONS: Partial<Record<ClientPlatform, string>> = {};
+import { MIN_CLIENT_VERSIONS } from '$lib/server/min-client-versions';
 
 export type ClientInfo = { platform: ClientPlatform; version: string };
 

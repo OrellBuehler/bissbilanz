@@ -33,5 +33,8 @@ fi
 echo "== Breaking-change check"
 scripts/api/check-breaking.sh "$BASE_REF"
 
+echo "== Released app builds check"
+bun scripts/api/check-released.ts "$BASE_REF"
+
 echo "== Destructive-migration check"
 scripts/api/check-migrations.sh "$BASE_REF"

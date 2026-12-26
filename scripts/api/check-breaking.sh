@@ -9,10 +9,10 @@
 set -euo pipefail
 
 BASE_REF="${1:-origin/main}"
-OASDIFF_IMAGE="tufin/oasdiff:v1.32.1@sha256:3b14fe0112e5d1bf862f91ab234a4bcd161a3f399e98f8b0b665ce70857694ac"
 SPECS=(docs/openapi.json docs/mcp-tools.json)
 
 cd "$(git rev-parse --show-toplevel)"
+OASDIFF_IMAGE="$(cat scripts/api/oasdiff-image.txt)"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
