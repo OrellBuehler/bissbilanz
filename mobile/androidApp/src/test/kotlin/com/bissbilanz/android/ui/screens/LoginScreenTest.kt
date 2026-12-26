@@ -36,6 +36,13 @@ class LoginScreenTest {
     }
 
     @Test
+    fun theServersOwnPageComesAfterTheProviders() {
+        val visible = visibleLoginProviders(listOf("local", "google"))
+        assertEquals(listOf("google", "local"), visible.map { it.first })
+        assertEquals(R.string.login_with_passkey, visibleLoginProviders(listOf("passkey")).single().second)
+    }
+
+    @Test
     fun visibleProvidersIgnoreUnknownServerIds() {
         val visible = visibleLoginProviders(listOf("infomaniak", "facebook"))
         assertEquals(listOf("infomaniak"), visible.map { it.first })

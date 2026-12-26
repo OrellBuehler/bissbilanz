@@ -50,7 +50,28 @@ data class TokenResponse(
 @Serializable
 data class LoginProvidersResponse(
     val providers: List<String>,
-)
+    /** Whether the server has accounts of its own, with a username and password. */
+    val localAccounts: Boolean = false,
+    val passkeys: Boolean = false,
+) {
+    /** What the app offers a button for: the providers, then the server's own sign-in page. */
+    val signInOptions: List<String>
+        get() =
+            providers +
+                when {
+                    localAccounts -> listOf(LOCAL)
+                    passkeys -> listOf(PASSKEY)
+                    else -> emptyList()
+                }
+
+    companion object {
+        /** The server's own page, for a password or a passkey. */
+        const val LOCAL = "local"
+
+        /** The same page on a server without accounts of its own: it only takes a passkey. */
+        const val PASSKEY = "passkey"
+    }
+}
 
 class AuthManager(
     private val serverConfig: ServerConfig,
@@ -132,18 +153,19 @@ class AuthManager(
         secureStorage.save(KEY_PENDING_STATE, state)
         secureStorage.save(KEY_PENDING_CODE_VERIFIER, verifier)
         val challenge = Pkce.challengeFor(verifier)
-        return "${serverConfig.current}/api/auth/mobile/login?state=$state&provider=$provider" +
+        val page = if (provider == LoginProvidersResponse.PASSKEY) LoginProvidersResponse.LOCAL else provider
+        return "${serverConfig.current}/api/auth/mobile/login?state=$state&provider=$page" +
             "&code_challenge=$challenge&code_challenge_method=S256"
     }
 
-    /** Which sign-in providers the server has configured, or null when the request fails. */
+    /** The [LoginProvidersResponse.signInOptions] of the server, or null when the request fails. */
     suspend fun fetchLoginProviders(): List<String>? =
         try {
             val httpResponse = client.get("${serverConfig.current}/api/auth/providers")
             // A proxy's 502 mid-deploy has no JSON body to read (BISSBILANZ-4N).
             if (!httpResponse.status.isSuccess()) throw httpResponse.failure("GET /api/auth/providers")
             val response: LoginProvidersResponse = httpResponse.body()
-            response.providers
+            response.signInOptions
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             Failures.report(e)

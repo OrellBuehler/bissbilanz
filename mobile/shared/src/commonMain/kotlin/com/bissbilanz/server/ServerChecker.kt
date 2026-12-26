@@ -35,6 +35,7 @@ sealed interface ServerCheckResult {
     data class Usable(
         val host: String,
         val version: String,
+        /** [LoginProvidersResponse.signInOptions] */
         val providers: List<String>,
     ) : ServerCheckResult
 
@@ -98,7 +99,7 @@ class ServerChecker(
     }
 
     /**
-     * Health, a supported version and at least one sign-in provider, in that order. The version is
+     * Health, a supported version and at least one way to create an account, in that order. The version is
      * only enforced while [requireMinimumVersion] is set.
      */
     suspend fun check(
@@ -128,14 +129,14 @@ class ServerChecker(
             else -> Unit
         }
         if (!response.status.isSuccess()) return ServerCheckResult.NotBissbilanz("providers: HTTP ${response.status.value}")
-        val providers =
+        val signIn =
             try {
-                json.decodeFromString<LoginProvidersResponse>(response.bodyAsText()).providers
+                json.decodeFromString<LoginProvidersResponse>(response.bodyAsText())
             } catch (e: kotlinx.serialization.SerializationException) {
                 return ServerCheckResult.NotBissbilanz("providers: ${e.message}")
             }
-        if (providers.isEmpty()) return ServerCheckResult.NoProviders
-        return ServerCheckResult.Usable(ServerUrl.hostOf(url), version, providers)
+        if (signIn.providers.isEmpty() && !signIn.localAccounts) return ServerCheckResult.NoProviders
+        return ServerCheckResult.Usable(ServerUrl.hostOf(url), version, signIn.signInOptions)
     }
 
     /** A redirect (the address is not the server's own) or a proxy that has no server behind it. */

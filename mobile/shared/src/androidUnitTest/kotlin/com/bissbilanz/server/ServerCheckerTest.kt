@@ -35,12 +35,13 @@ class ServerCheckerTest {
     private fun MockRequestHandleScope.ok(
         version: String? = "2.3.1",
         providers: String = """["infomaniak","google"]""",
+        more: String = "",
     ): (HttpRequestData) -> HttpResponseData =
         { request ->
             if (request.url.encodedPath == "/api/health") {
                 json(if (version == null) """{"status":"ok"}""" else """{"status":"ok","version":"$version"}""")
             } else {
-                json("""{"providers":$providers,"nativeProviders":["apple"]}""")
+                json("""{"providers":$providers,"nativeProviders":["apple"]$more}""")
             }
         }
 
@@ -94,6 +95,24 @@ class ServerCheckerTest {
         runTest {
             val result = checker { ok(providers = "[]")(it) }.check("https://food.example.com")
             assertEquals(ServerCheckResult.NoProviders, result)
+        }
+
+    @Test
+    fun aServerWithOnlyAccountsOfItsOwnIsUsable() =
+        runTest {
+            val more = ""","localAccounts":true,"passkeys":true"""
+            val result = checker { ok(providers = "[]", more = more)(it) }.check("https://food.example.com")
+            assertEquals(ServerCheckResult.Usable("food.example.com", "2.3.1", listOf("local")), result)
+        }
+
+    @Test
+    fun passkeysAloneCannotCreateAnAccount() =
+        runTest {
+            val more = ""","localAccounts":false,"passkeys":true"""
+            val none = checker { ok(providers = "[]", more = more)(it) }.check("https://food.example.com")
+            assertEquals(ServerCheckResult.NoProviders, none)
+            val withGoogle = checker { ok(providers = """["google"]""", more = more)(it) }.check("https://food.example.com")
+            assertEquals(ServerCheckResult.Usable("food.example.com", "2.3.1", listOf("google", "passkey")), withGoogle)
         }
 
     @Test
