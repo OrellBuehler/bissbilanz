@@ -292,8 +292,11 @@ struct FoodPackageImportView: View {
             // A file that is no package at all gets the same friendly answer in both
             // modes, and never travels to the server. Anything subtler is left to
             // whoever applies the package (the server words those itself).
-            if !appMode.isLocal, let problem = FoodPackageErrorText.obviousProblem(in: fileData) {
-                throw problem
+            if !appMode.isLocal {
+                let problem = await Task.detached(priority: .userInitiated) {
+                    FoodPackageErrorText.obviousProblem(in: fileData)
+                }.value
+                if let problem { throw problem }
             }
             let loaded = try await backend.preview(fileData, filename: fileName)
             preview = loaded
