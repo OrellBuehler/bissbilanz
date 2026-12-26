@@ -2,6 +2,7 @@
 <resources>
     <!-- Insights: the period an insight is based on, and rough estimates below the normal threshold.
          Same wording as the web (messages/ledger-insights) and iOS (Localization+InsightRanges.swift). -->
+    <string name="insights_likely_range">Likely between %1$s and %2$s</string>
     <string name="insights_based_on_days">Based on the last %1$d days</string>
     <string name="insights_rough_days">Rough estimate: %1$d days of data. More data makes this more accurate.</string>
     <string name="insights_rough_weeks">Rough estimate: %1$d weeks of data. More data makes this more accurate.</string>

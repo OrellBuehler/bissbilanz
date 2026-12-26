@@ -248,6 +248,13 @@ Changes of meaning the owner accepted instead of a new field, with what shipped 
   copy around the count says "foods with a barcode" ("All foods with a barcode have been
   checked.", "Only foods with a barcode can be enhanced."), which no longer holds; the app ports
   update that copy and may show the split.
+- **2026-12-23: `activityCreditPercent` defaults to 50 instead of 100.** It changes what an account
+  without a stored preferences row gets: `GET /api/preferences`, `GET /api/stats/daily` and MCP
+  `get_preferences` answer 50, and the first preference write stores 50 unless it sends a value.
+  Activity goal adjustment is off for such an account, so no day's goals change until it is switched
+  on, and then half of the activity calories are credited. Stored values are not changed (a stored
+  100 stays 100), and a missing value in cached or older data still reads as 100. Shipped Android
+  and iOS builds keep working; their own fresh local default stays 100.
 
 ## Pending contract steps
 

@@ -36,11 +36,25 @@
     <string name="insights_sleep_quality_scale_description">Schlafqualität %1$s auf einer Skala von 0 bis 10</string>
     <string name="insights_evening_delta_label">Schlafqualität, leichter vs. schwerer Abend</string>
     <string name="insights_hours_value">%1$s h</string>
-    <string name="insights_caffeine_cutoff_label">Koffein-Grenze</string>
     <plurals name="insights_nights">
         <item quantity="one">%1$d Nacht</item>
         <item quantity="other">%1$d Nächte</item>
     </plurals>
+
+    <!-- Caffeine and sleep -->
+    <string name="insights_caffeine_cutoff_label">Koffein-Grenze</string>
+    <string name="insights_caffeine_usual">für deine üblichen %1$d mg</string>
+    <string name="insights_caffeine_up_to">Bis %1$d mg</string>
+    <string name="insights_caffeine_more">Mehr</string>
+    <string name="insights_caffeine_until">bis %1$s</string>
+    <string name="insights_caffeine_estimate">Schätzung</string>
+    <string name="insights_caffeine_bedtime">Für eine Schlafenszeit um %1$s, den Median deiner letzten %2$d Nächte</string>
+    <string name="insights_caffeine_bedtime_assumed">Wir nehmen %1$s an, weil keine Schlafenszeit eingetragen ist</string>
+    <string name="insights_caffeine_evidence">In einer Studie störten 100 mg bis 4 Stunden vor dem Schlafengehen den Schlaf nicht, 400 mg dagegen selbst 12 Stunden vorher. Was dazwischen liegt, ist eine Schätzung. Mengen innerhalb weniger Stunden zählen zusammen.</string>
+    <string name="insights_caffeine_quality">Ø Schlafqualität</string>
+    <string name="insights_caffeine_after_cutoff">nach der Grenze</string>
+    <string name="insights_caffeine_tested">%1$d Grenzwerte getestet, korrigiertes p = %2$s</string>
+    <string name="insights_correlation_disclaimer">Diese Korrelationen zeigen erforschenswerte Muster — sie sind kein Beweis für Kausalität</string>
 
     <!-- Assistant -->
     <string name="chat_suggestions_title">Zum Beispiel</string>

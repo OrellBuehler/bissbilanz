@@ -11,9 +11,14 @@ import {
 	isRoughEstimate
 } from '../../src/lib/analytics/insight-windows';
 import { aggregateDailyNutrientTotals } from '../../src/lib/analytics/aggregation';
-import { calculateMaintenance, smoothedWeightChange } from '../../src/lib/utils/maintenance';
+import {
+	calculateMaintenance,
+	maintenanceRange,
+	smoothedWeightChange
+} from '../../src/lib/utils/maintenance';
 import {
 	normalCdf,
+	studentT95,
 	studentTwoSidedP,
 	welchTTest,
 	benjaminiHochberg,
@@ -35,6 +40,7 @@ import { suggestRecipes } from '../../src/lib/analytics/recipe-suggestions';
 import { computeCalorieCycling } from '../../src/lib/analytics/calorie-patterns';
 import { computeCaloricLag } from '../../src/lib/analytics/caloric-lag';
 import { computeProteinDistribution } from '../../src/lib/analytics/protein-distribution';
+import { computeProteinPerDay } from '../../src/lib/analytics/protein-per-day';
 import { computeSodiumWeightCorrelation } from '../../src/lib/analytics/sodium-weight';
 import { computeWeekdayWeekendSplit } from '../../src/lib/analytics/weekday-weekend';
 import { computeNutrientOutcomeCorrelations } from '../../src/lib/analytics/nutrient-correlation';
@@ -83,12 +89,16 @@ function runFn(fn: string, input: any): unknown {
 			);
 		case 'calculateMaintenance':
 			return calculateMaintenance(input);
+		case 'maintenanceRange':
+			return maintenanceRange(input.weights, input.maintenanceCalories, input.muscleRatio);
 		case 'smoothedWeightChange':
 			return smoothedWeightChange(input.weights, input.days);
 		case 'normalCdf':
 			return normalCdf(input.z);
 		case 'studentTwoSidedP':
 			return studentTwoSidedP(input.t, input.df);
+		case 'studentT95':
+			return studentT95(input.df);
 		case 'welchTTest':
 			return welchTTest(input.a, input.b);
 		case 'benjaminiHochberg':
@@ -134,6 +144,8 @@ function runFn(fn: string, input: any): unknown {
 			return computeCaloricLag(input.dailyCalories, input.dailyWeight, input.maxLag);
 		case 'computeProteinDistribution':
 			return computeProteinDistribution(input.entries, input.threshold);
+		case 'computeProteinPerDay':
+			return computeProteinPerDay(input.entries, input.bodyWeightKg, input.mealOrder);
 		case 'computeSodiumWeightCorrelation':
 			return computeSodiumWeightCorrelation(
 				input.dailyNutrients,

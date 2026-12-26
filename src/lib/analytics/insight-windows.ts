@@ -6,6 +6,7 @@ import {
 	INSIGHT_ROUGH_MIN_DAYS_PER_SIDE,
 	INSIGHT_ROUGH_MIN_WEEKS,
 	INSIGHT_WEEKDAY_WEEKEND_WINDOW_DAYS,
+	PLATEAU_WINDOW_DAYS,
 	TDEE_WINDOW_DAYS
 } from './constants.generated';
 
@@ -82,9 +83,11 @@ const exactly = (days: number): InsightWindowRule => ({
  * - Plain summaries of the range (averages, shares, scores) follow the range and
  *   show as a rough estimate from INSIGHT_ROUGH_MIN_DAYS days.
  * - Weekday vs weekend needs several weekends; food diversity counts weeks.
- * - The TDEE model, the plateau test and the forecast built on it look at the
- *   TDEE window only, whatever the range. Their rough tier lives in
- *   `computeAdaptiveTDEE`, so the table carries none for them.
+ * - The TDEE model and the forecast built on it look at the TDEE window only,
+ *   whatever the range, and the plateau test at its own shorter one. Its deficit
+ *   still comes from the TDEE window's estimate, so its data has to cover that.
+ *   Their rough tier lives in `computeAdaptiveTDEE`, so the table carries none
+ *   for them.
  * - Correlations need 7 or more pairs (or 5 nights per side) and keep their
  *   significance filters, so they get a wider window but no rough tier.
  * - NOVA counts entries (7 come within two or three days), so it follows the
@@ -107,7 +110,7 @@ export const INSIGHT_WINDOWS: Record<InsightKind, InsightWindowRule> = {
 	'weekday-weekend': atLeast(INSIGHT_WEEKDAY_WEEKEND_WINDOW_DAYS, INSIGHT_ROUGH_MIN_DAYS_PER_SIDE),
 	'food-diversity': atLeast(INSIGHT_FOOD_DIVERSITY_WINDOW_DAYS, INSIGHT_ROUGH_MIN_WEEKS),
 	'adaptive-tdee': exactly(TDEE_WINDOW_DAYS),
-	'plateau-detection': exactly(TDEE_WINDOW_DAYS),
+	'plateau-detection': exactly(PLATEAU_WINDOW_DAYS),
 	'weight-forecast': exactly(TDEE_WINDOW_DAYS),
 	'sodium-weight': atLeast(INSIGHT_CORRELATION_WINDOW_DAYS, null),
 	'caloric-lag': atLeast(INSIGHT_CORRELATION_WINDOW_DAYS, null),

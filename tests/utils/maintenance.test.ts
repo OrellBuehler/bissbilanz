@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	buildMaintenanceReport,
 	calculateMaintenance,
+	maintenanceRange,
 	KCAL_PER_KG_FAT,
 	KCAL_PER_KG_MUSCLE
 } from '../../src/lib/utils/maintenance';
@@ -184,6 +185,44 @@ describe('buildMaintenanceReport', () => {
 		expect(report.result.weightChangeKg).toBeCloseTo((-1.2 * 27) / 25, 9);
 	});
 
+	test('gives the estimate a range from the scatter of the dated weigh-ins', () => {
+		const weights = Array.from({ length: 28 }, (_, i) => ({
+			entryDate: `2026-02-${String(i + 1).padStart(2, '0')}`,
+			weightKg: 80 - 0.05 * i + (i % 2 === 0 ? 0.8 : -0.8)
+		}));
+		const report = buildMaintenanceReport({
+			...base,
+			weights,
+			entries: [entry('2026-02-01', 2000)]
+		});
+		if ('error' in report) throw new Error(report.message);
+		const { maintenanceCalories, rangeLow, rangeHigh } = report.result;
+		// numpy: slope se 0.019386 kg/day, t(26) = 2.0555, 5930 kcal/kg: +-236.3 kcal.
+		expect(rangeLow).toBe(Math.round((maintenanceCalories - 236.3) / 50) * 50);
+		expect(rangeHigh).toBe(Math.round((maintenanceCalories + 236.3) / 50) * 50);
+	});
+
+	test('uses the energy per kg of the chosen muscle share', () => {
+		const weights = Array.from({ length: 10 }, (_, i) => ({
+			entryDate: `2026-02-${String(1 + i * 3).padStart(2, '0')}`,
+			weightKg: 80 + (i % 2 === 0 ? 0.6 : -0.6)
+		}));
+		const fat = maintenanceRange(weights, 2400, 0)!;
+		const muscle = maintenanceRange(weights, 2400, 1)!;
+		expect(fat.high - fat.low).toBeGreaterThan(muscle.high - muscle.low);
+		expect(muscle.high - muscle.low).toBeGreaterThanOrEqual(300);
+	});
+
+	test('has no range without dates, on two weigh-ins, within a week or outside the plausible band', () => {
+		const dated = (days: number[]) =>
+			days.map((d) => ({ entryDate: `2026-02-${String(d).padStart(2, '0')}`, weightKg: 80 }));
+		expect(maintenanceRange([{ weightKg: 80 }, ...dated([10, 20])], 2400)).toBeNull();
+		expect(maintenanceRange(dated([1, 20]), 2400)).toBeNull();
+		expect(maintenanceRange(dated([1, 3, 6]), 2400)).toBeNull();
+		expect(maintenanceRange(dated([1, 3, 7]), 2400)).toEqual({ low: 2250, high: 2550 });
+		expect(maintenanceRange(dated([1, 3, 7]), 900)).toBeNull();
+	});
+
 	test('falls back to raw endpoints when the weights carry no dates', () => {
 		const report = buildMaintenanceReport({
 			...base,
@@ -193,5 +232,7 @@ describe('buildMaintenanceReport', () => {
 		expect(report.meta.firstWeight).toBe(80);
 		expect(report.meta.lastWeight).toBe(79);
 		expect(report.result.weightChangeKg).toBe(-1);
+		expect(report.result.rangeLow).toBeNull();
+		expect(report.result.rangeHigh).toBeNull();
 	});
 });

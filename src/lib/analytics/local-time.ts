@@ -1,3 +1,5 @@
+import { median } from './stats';
+
 /** The device's IANA timezone, for bucketing on-device analytics in local time. */
 export function deviceTimeZone(): string {
 	return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -77,6 +79,20 @@ export function circularMeanMinutes(values: number[]): number | null {
 	if (angle < 0) angle += 2 * Math.PI;
 	const minutes = (angle * MINUTES_PER_DAY) / (2 * Math.PI);
 	return minutes >= MINUTES_PER_DAY ? minutes - MINUTES_PER_DAY : minutes;
+}
+
+/**
+ * Median of clock times (whole minutes since midnight), taken around their
+ * circular mean, so 23:30 and 00:30 give 00:00. Rounded to the minute, in
+ * [0, 1440); null for an empty input.
+ */
+export function circularMedianMinutes(values: number[]): number | null {
+	const wrap = (minutes: number) =>
+		((minutes % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+	const centre = Math.round(circularMeanMinutes(values) ?? 0);
+	const half = MINUTES_PER_DAY / 2;
+	const offset = median(values.map((v) => wrap(v - centre + half) - half));
+	return offset === null ? null : wrap(centre + Math.round(offset));
 }
 
 /**

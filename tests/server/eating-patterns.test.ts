@@ -97,6 +97,19 @@ describe('buildEatingPatterns', () => {
 		expect(heavy.proteinThresholdG).toBeGreaterThan(light.proteinThresholdG);
 	});
 
+	test('reports the daily protein beside the unchanged distribution', () => {
+		const patterns = buildEatingPatterns({ entries, days, timeZone: 'UTC', bodyWeightKg: 80 });
+		expect(patterns.proteinPerDay).toMatchObject({
+			avgPerDay: 60,
+			perKg: 0.75,
+			lowestMeal: { mealType: 'Breakfast', avgProtein: 20 }
+		});
+		expect(patterns.proteinDistribution).toMatchObject({ avgPerMeal: 30, totalMeals: 2 });
+
+		const unweighed = buildEatingPatterns({ entries, days, timeZone: 'UTC', bodyWeightKg: null });
+		expect(unweighed.proteinPerDay).toMatchObject({ avgPerDay: 60, perKg: null });
+	});
+
 	test('caps the diversity history to the most recent weeks', () => {
 		const manyWeeks = Array.from({ length: 20 }, (_, i) => {
 			const date = new Date(Date.UTC(2026, 0, 5 + i * 7)).toISOString().slice(0, 10);

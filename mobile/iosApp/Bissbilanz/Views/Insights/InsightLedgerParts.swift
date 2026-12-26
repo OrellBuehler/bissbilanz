@@ -17,6 +17,21 @@ extension Double {
     }
 }
 
+/// "Likely between 2150 and 2500" under a maintenance figure; nothing without a
+/// range.
+struct LikelyRangeLine: View {
+    let low: Double?
+    let high: Double?
+
+    var body: some View {
+        if let low, let high {
+            LedgerNumberText(
+                L10n.ledgerInsightsLikelyRange(low: MacroFormat.kcal(low), high: MacroFormat.kcal(high))
+            )
+        }
+    }
+}
+
 /// A ledger row with a thin bar under its label and value: goal adherence,
 /// nutrient adequacy, a macro's top sources, caffeine by hour. An optional
 /// mono rank on the left and a mono caption under the bar.

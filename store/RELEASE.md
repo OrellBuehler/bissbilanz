@@ -64,6 +64,9 @@ Rendered by `store/promo/` into `store/promo/out/` and uploaded on 2026-11-25:
       duration in the Console before requesting production access.
 - [ ] Play: a stale `alpha` track draft (1.35.0) exists — confirm whether it
       still needs cleaning up before the first production release.
+- [ ] Play: do the Health apps declaration and Data safety form cover the
+      workout permissions (exercise, active calories burned; Fitness info)?
+      See `store/play-data-safety.md`.
 - [ ] App Store: has Beta App Review ever passed for the external group?
 - [ ] App Store: App Privacy labels filled? (Prepared in
       `store/metadata/ios/app-store.md`.)

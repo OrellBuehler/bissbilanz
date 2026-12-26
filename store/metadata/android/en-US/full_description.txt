@@ -28,7 +28,7 @@ WORKS OFFLINE
 Every device stores your diary locally and syncs conflict-free once you're back online. Log on a plane, in a basement gym, or anywhere without reception.
 
 HEALTH CONNECT
-Share nutrition, weight and sleep with Health Connect — permission by permission, only if you want to. Weight and sleep can also be read in, so your scale or sleep tracker keeps your diary current.
+Share nutrition, weight and sleep with Health Connect — permission by permission, only if you want to. Weight, sleep and the active calories of your workouts can also be read in, so your scale, sleep tracker or watch keeps your diary current.
 
 USABLE WITHOUT AN ACCOUNT
 Want to keep everything on the device? Start in local mode: no account, and your diary never touches our server. If you sign in later, your local data moves into your account.
@@ -40,3 +40,5 @@ ONLY FOR YOU
 • The full source code is public
 
 There's also a web app, so the same diary is available in any browser.
+
+Bissbilanz is not a medical device and does not diagnose, treat, cure, or prevent any medical condition.

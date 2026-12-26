@@ -114,6 +114,73 @@ describe('computeAdaptiveTDEE', () => {
 	});
 });
 
+describe('computeAdaptiveTDEE range', () => {
+	const day = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+	const noisy = (days: number[], dailyChange = -0.05) =>
+		days.map((i) => ({
+			date: day(i),
+			weightKg: 80 + dailyChange * i + (i % 2 === 0 ? 0.6 : -0.6)
+		}));
+	const all = Array.from({ length: 28 }, (_, i) => i);
+	const calories = all.map((i) => ({ date: day(i), calories: 2100 }));
+
+	test('uses 28 days by default and reaches high confidence', () => {
+		const long = Array.from({ length: 60 }, (_, i) => i);
+		const result = computeAdaptiveTDEE(
+			noisy(long),
+			long.map((i) => ({ date: day(i), calories: 2100 }))
+		);
+
+		expect(result.sampleSize).toBe(29);
+		expect(result.confidence).toBe('high');
+	});
+
+	test('spans the 95% interval of the slope, rounded to 50', () => {
+		const result = computeAdaptiveTDEE(noisy(all), calories);
+
+		// numpy: slope se 0.014539 kg/day, t(26) = 2.0555, 7700 kcal/kg: 2520 +-230 kcal.
+		expect(result.estimatedTDEE!).toBeCloseTo(2520.4, 1);
+		expect(result.rangeLow).toBe(2300);
+		expect(result.rangeHigh).toBe(2750);
+	});
+
+	test('never claims to be closer than 150 kcal', () => {
+		const flat = all.map((i) => ({ date: day(i), weightKg: 78 }));
+		const result = computeAdaptiveTDEE(flat, calories);
+
+		expect(result.estimatedTDEE).toBe(2100);
+		expect(result.rangeLow).toBe(1950);
+		expect(result.rangeHigh).toBe(2250);
+	});
+
+	test('few weigh-ins widen the range', () => {
+		const wide = computeAdaptiveTDEE(noisy([0, 7, 13, 20, 27]), calories);
+		const narrow = computeAdaptiveTDEE(noisy(all), calories);
+
+		expect(wide.rangeHigh! - wide.rangeLow!).toBeGreaterThan(narrow.rangeHigh! - narrow.rangeLow!);
+	});
+
+	test('stays within the plausible band', () => {
+		const gaining = all.map((i) => ({ date: day(i), weightKg: 60 + 0.4 * i }));
+		const clamped = computeAdaptiveTDEE(gaining, calories);
+
+		expect(clamped.estimatedTDEE).toBe(1200);
+		expect(clamped.rangeLow).toBe(1200);
+		expect(clamped.rangeHigh).toBe(1350);
+	});
+
+	test('is null without an estimate and for a rough one', () => {
+		const rough = computeAdaptiveTDEE(noisy([0, 7, 14]), calories, 28, { allowRough: true });
+		expect(rough.roughEstimate).toBe(true);
+		expect(rough.rangeLow).toBeNull();
+		expect(rough.rangeHigh).toBeNull();
+
+		const none = computeAdaptiveTDEE([], calories);
+		expect(none.rangeLow).toBeNull();
+		expect(none.rangeHigh).toBeNull();
+	});
+});
+
 describe('computeAdaptiveTDEE rough estimates', () => {
 	// Weigh-ins on days 0, 4 and 8 of a nine-day loss of 0.5 kg/week.
 	const sparse = () => {
@@ -250,6 +317,49 @@ describe('detectPlateau', () => {
 
 		expect(result.isPlateaued).toBe(true);
 		expect(result.cause).toBe('intake_variance');
+	});
+});
+
+describe('detectPlateau window', () => {
+	// The verdicts of the build that ran both the estimate and the plateau test on
+	// 14 days; the longer TDEE window must not move them.
+	const day = (i: number) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10);
+	const series = (kg: (i: number) => number, kcal: (i: number) => number) => ({
+		weights: Array.from({ length: 40 }, (_, i) => ({ date: day(i), weightKg: kg(i) })),
+		calories: Array.from({ length: 40 }, (_, i) => ({ date: day(i), calories: kcal(i) }))
+	});
+	const wobble = (i: number) => 0.3 * Math.sin(i * 1.7);
+
+	test('a flat fortnight after a loss is a plateau', () => {
+		const { weights, calories } = series(
+			(i) => 82 - 0.09 * Math.min(i, 25) + wobble(i),
+			(i) => (i < 25 && i % 2 === 0 ? 3200 : 2050)
+		);
+
+		expect(detectPlateau(weights, calories, 2450)).toEqual({
+			isPlateaued: true,
+			plateauDays: 15,
+			estimatedDeficit: 400,
+			cause: 'none',
+			confidence: 'medium',
+			sampleSize: 15
+		});
+	});
+
+	test('a loss that started two weeks ago is none', () => {
+		const { weights, calories } = series(
+			(i) => 80 - 0.07 * Math.max(0, i - 25) + wobble(i),
+			(i) => (i < 25 ? 2400 : 1900 + (i % 2) * 100)
+		);
+
+		expect(detectPlateau(weights, calories, 2450)).toEqual({
+			isPlateaued: false,
+			plateauDays: 0,
+			estimatedDeficit: null,
+			cause: 'none',
+			confidence: 'medium',
+			sampleSize: 15
+		});
 	});
 });
 

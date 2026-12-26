@@ -1,6 +1,19 @@
 import { describe, it, expect } from 'vitest';
-import { normalCdf, welchTTest, benjaminiHochberg, fisherCI95, studentTwoSidedP } from '../stats';
-import { circularMeanMinutes, circularStdMinutes, eatingDayOf } from '../local-time';
+import {
+	normalCdf,
+	welchTTest,
+	benjaminiHochberg,
+	fisherCI95,
+	median,
+	studentT95,
+	studentTwoSidedP
+} from '../stats';
+import {
+	circularMeanMinutes,
+	circularMedianMinutes,
+	circularStdMinutes,
+	eatingDayOf
+} from '../local-time';
 import { extractMealTimingPatterns } from '../meal-timing';
 import { computeMealRegularity } from '../meal-regularity';
 import { computeCalorieFrontLoading } from '../calorie-patterns';
@@ -25,6 +38,19 @@ describe('stats', () => {
 	it('studentTwoSidedP matches known values', () => {
 		expect(studentTwoSidedP(2.228, 10)).toBeCloseTo(0.05, 3);
 		expect(studentTwoSidedP(0, 10)).toBeCloseTo(1, 6);
+	});
+
+	it('studentT95 matches the tabulated two-sided quantiles', () => {
+		expect(studentT95(1)).toBeCloseTo(12.706, 3);
+		expect(studentT95(3)).toBeCloseTo(3.182, 3);
+		expect(studentT95(12)).toBeCloseTo(2.179, 3);
+		expect(studentT95(26)).toBeCloseTo(2.056, 3);
+	});
+
+	it('median takes the middle value or the mean of the middle two', () => {
+		expect(median([3, 1, 2])).toBe(2);
+		expect(median([4, 1, 3, 2])).toBe(2.5);
+		expect(median([])).toBeNull();
 	});
 
 	it('welchTTest separates clearly different samples and not identical ones', () => {
@@ -69,6 +95,17 @@ describe('circular time', () => {
 	it('averages 23:00 and 01:00 to midnight, not noon', () => {
 		expect(circularMeanMinutes([23 * 60, 1 * 60])).toBeCloseTo(0, 6);
 		expect(circularStdMinutes([23 * 60, 1 * 60])).toBeCloseTo(60, 0);
+	});
+
+	it('takes the median across midnight', () => {
+		expect(circularMedianMinutes([23 * 60 + 30, 30])).toBe(0);
+		expect(circularMedianMinutes([22 * 60, 23 * 60 + 50, 10])).toBe(23 * 60 + 50);
+		expect(circularMedianMinutes([23 * 60, 1, 2, 3])).toBe(2);
+		expect(circularMedianMinutes([])).toBeNull();
+	});
+
+	it('takes the median of times around noon where they are', () => {
+		expect(circularMedianMinutes([11 * 60 + 30, 12 * 60 + 30])).toBe(12 * 60);
 	});
 
 	it('agrees with the linear mean and SD for tightly clustered times', () => {

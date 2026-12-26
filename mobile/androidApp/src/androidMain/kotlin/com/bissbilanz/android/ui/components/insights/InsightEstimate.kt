@@ -1,6 +1,7 @@
 package com.bissbilanz.android.ui.components.insights
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.InsightKind
@@ -9,9 +10,10 @@ import com.bissbilanz.analytics.TDEE_ROUGH_MIN_SPAN_DAYS
 import com.bissbilanz.analytics.tdeeShortfall
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.util.formatAsInt
 
 /**
- * "Based on the last 14 days" under an insight whose data covers a different number of
+ * "Based on the last 28 days" under an insight whose data covers a different number of
  * days than the selected range: the TDEE model's own window, or a wider one for an insight
  * that needs more days than the range holds. Nothing when the two agree.
  */
@@ -25,6 +27,21 @@ fun InsightBasisNote(
         InsightGap(6.dp)
         InsightNote(stringResource(R.string.insights_based_on_days, days))
     }
+}
+
+/** The likely range of a maintenance estimate under its figure; nothing when there is none. */
+@Composable
+fun LikelyRangeNote(
+    low: Double?,
+    high: Double?,
+    modifier: Modifier = Modifier,
+) {
+    if (low == null || high == null) return
+    InsightNumberNote(
+        stringResource(R.string.insights_likely_range, low.formatAsInt(), high.formatAsInt()),
+        modifier = modifier,
+        style = Ledger.type.bodyDense,
+    )
 }
 
 /** Why a result is only a rough estimate, in the warning tone. */

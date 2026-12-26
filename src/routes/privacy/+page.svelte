@@ -116,11 +116,13 @@
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">Apple Health (iOS)</h2>
 			<p class="mb-6">
-				On iOS you can optionally connect Apple Health to import weight and sleep data into your log
-				and to write your logged weight, sleep and nutrition back to Health. Health data is read and
-				written only on your device with your permission; imported values become normal entries in
-				your log. Bissbilanz never shares Health data with third parties and does not use it for
-				advertising.
+				On iOS you can optionally connect Apple Health to import weight, sleep and workout calories
+				into your log and to write your logged weight, sleep and nutrition back to Health. For
+				workouts the app reads your workouts and their active energy, adds it up per day and keeps
+				only that daily total as the day's activity calories, marked as coming from Apple Health.
+				Workouts are never written to Health. Health data is read and written only on your device
+				with your permission; imported values become normal entries in your log. Bissbilanz never
+				shares Health data with third parties and does not use it for advertising.
 			</p>
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">Health Connect (Android)</h2>
@@ -142,15 +144,22 @@
 					<strong>Nutrition (write only):</strong> to write the calories and macronutrients of the food
 					you log back to Health Connect. Bissbilanz never reads nutrition data written by other apps.
 				</li>
+				<li>
+					<strong>Exercise and active calories burned (read only):</strong> to find your workouts and
+					add up the active calories burned during them per day. Only that daily total is kept, as the
+					day's activity calories, marked as coming from Health Connect. Bissbilanz never writes workouts
+					to Health Connect.
+				</li>
 			</ul>
 			<p class="mb-6">
-				Health Connect data is used only to show you your own weight, sleep and nutrition inside the
-				app. Values you import become normal entries in your log and are stored the same way as
-				entries you type in yourself; they are deleted when you delete the entry or your account.
-				Health Connect data is never sold, never used for advertising, never shared with third
-				parties, and never sent to Sentry or any analytics service. If you revoke the permissions,
-				the app stops reading and writing immediately; entries already imported stay in your log
-				until you delete them.
+				Health Connect data is used only to show you your own weight, sleep, nutrition and activity
+				calories inside the app and, if you switch that on, to raise a day's goals by a share of
+				those calories. Values you import become normal entries in your log and are stored the same
+				way as entries you type in yourself; they are deleted when you delete the entry or your
+				account. Health Connect data is never sold, never used for advertising, never shared with
+				third parties, and never sent to Sentry or any analytics service. If you revoke the
+				permissions, the app stops reading and writing immediately; entries already imported stay in
+				your log until you delete them.
 			</p>
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">How your data is used</h2>

@@ -4,6 +4,7 @@
 	import { TDEE_ROUGH_MIN_SPAN_DAYS, TDEE_WINDOW_DAYS } from '$lib/analytics/constants.generated';
 	import { formatKcal } from '$lib/utils/number';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
 	import { signed } from '$lib/components/insights/ledger-insights';
 	import * as m from '$lib/paraglide/messages';
@@ -90,6 +91,16 @@
 >
 	{#snippet children()}
 		{#if tdee && tdee.estimatedTDEE !== null}
+			{#if tdee.rangeLow !== null && tdee.rangeHigh !== null}
+				<p class="type-body-dense text-ink-secondary">
+					<NumText
+						text={m.ledger_insights_likely_range({
+							low: formatKcal(tdee.rangeLow),
+							high: formatKcal(tdee.rangeHigh)
+						})}
+					/>
+				</p>
+			{/if}
 			<div class="flex flex-col">
 				<InsightBarRow
 					label={m.analytics_tdee_intake()}

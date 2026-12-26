@@ -24,6 +24,9 @@ data class TDEEResult(
      * caller asked for it (`allowRough`); [confidence] is then LOW.
      */
     val roughEstimate: Boolean = false,
+    /** The estimate's 95% range (see [calorieRange]); null without an estimate and for a rough one. */
+    val rangeLow: Double? = null,
+    val rangeHigh: Double? = null,
 )
 
 /** What a TDEE estimate below the rough floor still lacks; all zero/false once it can be shown. */
@@ -71,7 +74,10 @@ data class WeightForecast(
     val roughEstimate: Boolean = false,
 )
 
-private class DatedPoint(
+private const val MIN_MAINTENANCE_KCAL = 1200.0
+private const val MAX_MAINTENANCE_KCAL = 5000.0
+
+internal class DatedPoint(
     val date: String,
     val day: Int,
     val value: Double,
@@ -97,8 +103,50 @@ private fun slopePerDay(points: List<DatedPoint>): Double {
     return if (den == 0.0) 0.0 else num / den
 }
 
+/** The 95% range of a maintenance estimate in kcal, see [calorieRange]. */
+data class CalorieRange(
+    val low: Double,
+    val high: Double,
+)
+
+/**
+ * 95% range of a maintenance estimate, from how far the weigh-ins scatter around
+ * their own trend: the standard error of the OLS slope (kg/day) times the Student
+ * quantile times [kcalPerKg], at least [TDEE_RANGE_MIN_HALF_WIDTH_KCAL] either way
+ * because a food log is never exact. Kept within the plausible 1200–5000 kcal and
+ * rounded to [TDEE_RANGE_ROUND_KCAL]. Null below three weigh-ins and for an
+ * estimate outside the plausible band.
+ */
+internal fun calorieRange(
+    estimate: Double,
+    points: List<DatedPoint>,
+    kcalPerKg: Double,
+): CalorieRange? {
+    val n = points.size
+    if (n < 3 || estimate < MIN_MAINTENANCE_KCAL || estimate > MAX_MAINTENANCE_KCAL) return null
+    val slope = slopePerDay(points)
+    val xMean = points.sumOf { it.day.toDouble() } / n
+    val yMean = points.sumOf { it.value } / n
+    var ssr = 0.0
+    var sxx = 0.0
+    for (p in points) {
+        val dx = p.day - xMean
+        val residual = p.value - yMean - slope * dx
+        ssr += residual * residual
+        sxx += dx * dx
+    }
+    val se = sqrt(ssr / (n - 2) / sxx)
+    val halfWidth = max(TDEE_RANGE_MIN_HALF_WIDTH_KCAL, studentT95((n - 2).toDouble()) * se * kcalPerKg)
+
+    fun roundTo(kcal: Double) = jsRound(kcal / TDEE_RANGE_ROUND_KCAL) * TDEE_RANGE_ROUND_KCAL
+    return CalorieRange(
+        low = roundTo(max(MIN_MAINTENANCE_KCAL, estimate - halfWidth)),
+        high = roundTo(min(MAX_MAINTENANCE_KCAL, estimate + halfWidth)),
+    )
+}
+
 /** One weight per measured date (same-date entries collapse to the latest); the slope is fitted to these. */
-private fun measuredWeights(series: List<Pair<String, Double?>>): List<DatedPoint> =
+internal fun measuredWeights(series: List<Pair<String, Double?>>): List<DatedPoint> =
     weightMovingAverage(series.mapNotNull { (date, kg) -> kg?.let { WeightChartInput(date, it) } }, 1)
         .map { DatedPoint(it.date, epochDay(it.date), it.weightKg) }
 
@@ -186,10 +234,11 @@ fun computeAdaptiveTDEE(
             sampleSize >= 21 -> ConfidenceLevel.HIGH
             else -> ConfidenceLevel.MEDIUM
         }
-    if (estimatedTDEE < 1200 || estimatedTDEE > 5000) {
-        estimatedTDEE = max(1200.0, min(5000.0, estimatedTDEE))
+    if (estimatedTDEE < MIN_MAINTENANCE_KCAL || estimatedTDEE > MAX_MAINTENANCE_KCAL) {
+        estimatedTDEE = max(MIN_MAINTENANCE_KCAL, min(MAX_MAINTENANCE_KCAL, estimatedTDEE))
         confidence = ConfidenceLevel.LOW
     }
+    val range = if (rough) null else calorieRange(estimatedTDEE, weights, KCAL_PER_KG_FAT)
     val trend =
         when {
             weeklyRate < -0.05 -> "loss"
@@ -206,15 +255,21 @@ fun computeAdaptiveTDEE(
         calorieDays = calorieDays,
         spanDays = spanDays,
         roughEstimate = rough,
+        rangeLow = range?.low,
+        rangeHigh = range?.high,
     )
 }
 
+/**
+ * Looks at its own [PLATEAU_WINDOW_DAYS], not at the longer TDEE window: a plateau
+ * is about the latest two weeks, [estimatedTDEE] is the best estimate available.
+ */
 fun detectPlateau(
     weightSeries: List<Pair<String, Double?>>,
     calorieSeries: List<Pair<String, Double?>>,
     estimatedTDEE: Double?,
 ): PlateauResult {
-    val inputs = windowInputs(weightSeries, calorieSeries, TDEE_WINDOW_DAYS)
+    val inputs = windowInputs(weightSeries, calorieSeries, PLATEAU_WINDOW_DAYS)
     val weights = inputs.weights
     val calories = inputs.calories
     val sampleSize = weights.size

@@ -7,6 +7,7 @@ import {
 	computeProteinDistribution,
 	proteinPerMealThreshold
 } from '$lib/analytics/protein-distribution';
+import { computeProteinPerDay } from '$lib/analytics/protein-per-day';
 import { computeFoodDiversity } from '$lib/analytics/food-diversity';
 
 /**
@@ -127,6 +128,7 @@ export function buildEatingPatterns(args: {
 		calorieFrontLoading: computeCalorieFrontLoading(entries, timeZone),
 		calorieCycling: computeCalorieCycling(days),
 		weekdayWeekend: computeWeekdayWeekendSplit(days),
+		proteinPerDay: computeProteinPerDay(entries, bodyWeightKg),
 		proteinDistribution: computeProteinDistribution(entries, proteinThresholdG),
 		proteinThresholdG,
 		mealSlots: summarizeMealSlots(eaten, timeZone),

@@ -33,6 +33,8 @@ import kotlinx.serialization.encoding.*
  * @param weightChangeKg
  * @param days
  * @param muscleRatio
+ * @param rangeLow Lower end of the likely range of maintenanceCalories (95%, rounded to 50 kcal); null without at least three weigh-ins over a week.
+ * @param rangeHigh Upper end of the likely range of maintenanceCalories, see rangeLow.
  */
 @Serializable
 data class MaintenanceResult(
@@ -47,4 +49,8 @@ data class MaintenanceResult(
     @SerialName(value = "weightChangeKg") @Required val weightChangeKg: kotlin.Double,
     @SerialName(value = "days") @Required val days: kotlin.Int,
     @SerialName(value = "muscleRatio") @Required val muscleRatio: kotlin.Double,
+    // Lower end of the likely range of maintenanceCalories (95%, rounded to 50 kcal); null without at least three weigh-ins over a week.
+    @SerialName(value = "rangeLow") val rangeLow: kotlin.Double? = null,
+    // Upper end of the likely range of maintenanceCalories, see rangeLow.
+    @SerialName(value = "rangeHigh") val rangeHigh: kotlin.Double? = null,
 )

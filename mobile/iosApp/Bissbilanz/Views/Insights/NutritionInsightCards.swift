@@ -406,7 +406,7 @@ private struct TEFBody: View {
     }
 }
 
-/// 70 and up is an even spread of protein over the meals, 40 and up mixed.
+/// 70 and up are regular meal times, 40 and up somewhat regular.
 private enum InsightScoreBand {
     static let good = 70.0
     static let fair = 40.0
@@ -420,16 +420,8 @@ private enum InsightScoreBand {
     }
 }
 
-struct ProteinDistributionCard: View {
-    let result: ProteinDistributionResult
-
-    private var statusLabel: String {
-        switch result.score {
-        case InsightScoreBand.good...: L10n.ledgerInsightDistributionEven
-        case InsightScoreBand.fair...: L10n.ledgerInsightDistributionMixed
-        default: L10n.ledgerInsightDistributionUneven
-        }
-    }
+struct ProteinPerDayCard: View {
+    let result: ProteinPerDayResult
 
     /// Below the normal threshold but at or above the rough floor: shown as a rough estimate.
     private var isRough: Bool {
@@ -442,40 +434,79 @@ struct ProteinDistributionCard: View {
 
     var body: some View {
         InsightCardView(
-            title: L10n.insightsProteinDistributionTitle,
+            title: L10n.ledgerInsightsProteinPerDay,
             sectionId: "protein_dist",
-            status: isInsufficient ? nil : statusLabel,
-            statusTint: InsightScoreBand.tint(result.score)
+            status: isInsufficient ? nil : L10n.ledgerInsightDays(Int(result.sampleSize))
         ) {
             if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsFoodDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS)))
             } else {
-                ProteinDistributionBody(result: result)
+                ProteinPerDayBody(result: result)
                 if isRough { InsightRoughNote(text: L10n.insightsRoughDays(Int(result.sampleSize))) }
             }
         }
     }
 }
 
-/// The 0–100 evenness score on its scale, then the protein per meal and how
-/// many meals fell short.
-private struct ProteinDistributionBody: View {
-    let result: ProteinDistributionResult
+/// The daily protein per kg of body weight on its scale, then the grams and
+/// the meal with the least protein. Without a weight the grams are the figure.
+private struct ProteinPerDayBody: View {
+    let result: ProteinPerDayResult
 
     var body: some View {
+        let grams = "\(result.avgPerDay.rounded0)"
+        let perKg = result.perKg?.doubleValue
         VStack(alignment: .leading, spacing: 10) {
-            InsightHeadline(value: "\(result.score.rounded0)", caption: L10n.insightsDistributionScore)
-            InsightScoreScale(score: result.score, label: L10n.insightsDistributionScore)
-            VStack(alignment: .leading, spacing: 0) {
-                InsightRow(label: L10n.ledgerInsightAvgPerMeal, value: "\(result.avgPerMeal.rounded1) g")
-                InsightRow(
-                    label: L10n.ledgerInsightMealsBelowThreshold,
-                    value: "\(result.mealsBelowThreshold) / \(result.totalMeals)"
-                )
+            if let perKg {
+                InsightHeadline(value: perKg.rounded1, caption: L10n.ledgerInsightsProteinPerKg)
+                ProteinPerKgScale(perKg: perKg)
+            } else {
+                InsightHeadline(value: grams, caption: L10n.ledgerInsightsProteinGramsPerDay)
+                LedgerNumberText(L10n.ledgerInsightsProteinWeightNeeded)
             }
-            .ledgerHidingLastDivider()
-            .padding(.top, 4)
+            if perKg != nil || result.lowestMeal != nil {
+                VStack(alignment: .leading, spacing: 0) {
+                    if perKg != nil {
+                        InsightRow(label: L10n.ledgerInsightsProteinAverage, value: "\(grams) g")
+                    }
+                    if let meal = result.lowestMeal {
+                        InsightRow(
+                            label: L10n.ledgerInsightsProteinLowestMeal(L10n.mealName(meal.mealType)),
+                            value: "\(MacroFormat.grams(meal.avgProtein)) g"
+                        )
+                    }
+                }
+                .ledgerHidingLastDivider()
+            }
+            LedgerNumberText(L10n.ledgerInsightsProteinGuide, type: .label)
         }
+    }
+}
+
+private struct ProteinPerKgScale: View {
+    let perKg: Double
+
+    private static let bandLow = GeneratedAnalyticsConstantsKt.PROTEIN_PER_DAY_BAND_LOW_G_PER_KG
+    private static let bandHigh = GeneratedAnalyticsConstantsKt.PROTEIN_PER_DAY_BAND_HIGH_G_PER_KG
+    private static let scaleMax = GeneratedAnalyticsConstantsKt.PROTEIN_PER_DAY_SCALE_MAX_G_PER_KG
+
+    var body: some View {
+        LedgerScaleBar(
+            value: perKg,
+            range: 0 ... Self.scaleMax,
+            goodBand: Self.bandLow ... Self.bandHigh,
+            ticks: [
+                LedgerScaleBar.Tick(value: 0, label: "0"),
+                LedgerScaleBar.Tick(value: Self.bandLow, label: Self.bandLow.rounded1),
+                LedgerScaleBar.Tick(value: Self.bandHigh, label: Self.bandHigh.rounded1),
+            ],
+            accessibilityLabel: L10n.ledgerInsightsProteinScale(
+                perKg.rounded1,
+                max: Self.scaleMax.rounded1,
+                low: Self.bandLow.rounded1,
+                high: Self.bandHigh.rounded1
+            )
+        )
     }
 }
 

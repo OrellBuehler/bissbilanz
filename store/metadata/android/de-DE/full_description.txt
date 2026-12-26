@@ -28,7 +28,7 @@ FUNKTIONIERT OFFLINE
 Jedes Gerät speichert dein Tagebuch lokal und gleicht konfliktfrei ab, sobald du wieder online bist. Logge im Flugzeug, im Kellerstudio oder überall ohne Empfang.
 
 HEALTH CONNECT
-Teile Nährwerte, Gewicht und Schlaf mit Health Connect – Berechtigung für Berechtigung und nur, wenn du möchtest. Gewicht und Schlaf lassen sich auch einlesen, damit Waage oder Schlaftracker dein Tagebuch aktuell halten.
+Teile Nährwerte, Gewicht und Schlaf mit Health Connect – Berechtigung für Berechtigung und nur, wenn du möchtest. Gewicht, Schlaf und die aktiven Kalorien deiner Trainings lassen sich auch einlesen, damit Waage, Schlaftracker oder Uhr dein Tagebuch aktuell halten.
 
 OHNE KONTO NUTZBAR
 Du möchtest alles auf dem Gerät behalten? Starte im lokalen Modus: kein Konto, und dein Tagebuch landet nie auf unserem Server. Meldest du dich später an, wandern deine lokalen Daten in dein Konto.
@@ -40,3 +40,5 @@ NUR FÜR DICH
 • Der vollständige Quellcode ist öffentlich
 
 Es gibt zusätzlich eine Web-App, damit dasselbe Tagebuch in jedem Browser verfügbar ist.
+
+Bissbilanz ist kein Medizinprodukt und dient nicht dazu, Krankheiten zu diagnostizieren, zu behandeln, zu heilen oder ihnen vorzubeugen.

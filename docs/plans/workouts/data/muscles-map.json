@@ -1,0 +1,1660 @@
+{
+	"legend": {
+		"contributions": "Share of one hard set credited to a group: 1 target, 0.5 helper, 0.25 minor. Sub-region values are separate and are never added to the parent.",
+		"basis": "direct-study: at least one contribution comes from a training trial of this or a near-identical exercise. biomechanics: anatomical reasoning, studies listed are analogous. convention: common practice.",
+		"hypertrophy_measured": "Only these groups have measured muscle growth for this exercise. The size of the number (1, 0.5, 0.25) is still rounded by judgement. Every other contribution is anatomical reasoning.",
+		"not_counted": "Groups that people often credit but that grew little or not at all in trials of this or a similar exercise, or that the exercise does not load. Count 0.",
+		"summary": "87 exercises, 249 contributions, 41 of them backed by measured growth."
+	},
+	"groups": [
+		{
+			"id": "chest",
+			"label_en": "Chest",
+			"label_de": "Brust",
+			"region": "upper-front",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Grew most in bench press trials (lanza2024)."
+		},
+		{
+			"id": "chest-upper",
+			"label_en": "Upper chest",
+			"label_de": "Obere Brust",
+			"region": "upper-front",
+			"parent": "chest",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Thin: one measuring site in one trial (chaves2020)."
+		},
+		{
+			"id": "delts-front",
+			"label_en": "Front delt",
+			"label_de": "Vordere Schulter",
+			"region": "shoulders",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Grows with bench press (lanza2024)."
+		},
+		{
+			"id": "delts-side",
+			"label_en": "Side delt",
+			"label_de": "Seitliche Schulter",
+			"region": "shoulders",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Grows with lateral raises, least of all muscles with bench press (larsen2025, lanza2024)."
+		},
+		{
+			"id": "delts-rear",
+			"label_en": "Rear delt",
+			"label_de": "Hintere Schulter",
+			"region": "shoulders",
+			"basis": "convention",
+			"default_tracked": true,
+			"note": "No growth trial found."
+		},
+		{
+			"id": "rotator-cuff",
+			"label_en": "Rotator cuff",
+			"label_de": "Rotatorenmanschette",
+			"region": "shoulders",
+			"basis": "convention",
+			"default_tracked": false,
+			"note": "Opt-in. Only strength and shoulder-problem data, no growth data."
+		},
+		{
+			"id": "lats",
+			"label_en": "Lats",
+			"label_de": "Breiter Rückenmuskel",
+			"region": "back",
+			"basis": "convention",
+			"default_tracked": true,
+			"note": "No trial found that measured lat growth from rows or pulldowns."
+		},
+		{
+			"id": "upper-back",
+			"label_en": "Upper back (middle and lower trapezius, rhomboids)",
+			"label_de": "Oberer Rücken (mittlerer und unterer Trapez, Rautenmuskeln)",
+			"region": "back",
+			"basis": "convention",
+			"default_tracked": true,
+			"note": "No growth trial found."
+		},
+		{
+			"id": "traps-upper",
+			"label_en": "Upper traps",
+			"label_de": "Nacken-Trapez",
+			"region": "back",
+			"basis": "convention",
+			"default_tracked": true,
+			"note": "No growth trial found."
+		},
+		{
+			"id": "lower-back",
+			"label_en": "Lower back",
+			"label_de": "Unterer Rücken",
+			"region": "back",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Strength specificity only (fisher2013), no size data."
+		},
+		{
+			"id": "biceps",
+			"label_en": "Biceps and elbow flexors",
+			"label_de": "Bizeps und Armbeuger",
+			"region": "arms",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Curls about twice the growth of rows (mannarino2021)."
+		},
+		{
+			"id": "triceps",
+			"label_en": "Triceps",
+			"label_de": "Trizeps",
+			"region": "arms",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Grows with presses and extensions."
+		},
+		{
+			"id": "triceps-long",
+			"label_en": "Triceps, long head",
+			"label_de": "Trizeps, langer Kopf",
+			"region": "arms",
+			"parent": "triceps",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Needs elbow extensions; bench press alone is not enough (brandao2020, maeo2023)."
+		},
+		{
+			"id": "forearms",
+			"label_en": "Forearms and grip",
+			"label_de": "Unterarme und Griff",
+			"region": "arms",
+			"basis": "convention",
+			"default_tracked": false,
+			"note": "Opt-in. Grip predicts health but is a marker (wu2017)."
+		},
+		{
+			"id": "abs",
+			"label_en": "Abs",
+			"label_de": "Gerade Bauchmuskeln",
+			"region": "core",
+			"basis": "convention",
+			"default_tracked": true,
+			"note": "Upper and lower abs are not separate muscles."
+		},
+		{
+			"id": "obliques",
+			"label_en": "Obliques",
+			"label_de": "Schräge Bauchmuskeln",
+			"region": "core",
+			"basis": "convention",
+			"default_tracked": true,
+			"note": "No controlled growth trial used."
+		},
+		{
+			"id": "quads",
+			"label_en": "Quads",
+			"label_de": "Quadrizeps",
+			"region": "legs",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Best-studied muscle group."
+		},
+		{
+			"id": "quads-rectus",
+			"label_en": "Quads, rectus femoris",
+			"label_de": "Quadrizeps, gerader Schenkelmuskel",
+			"region": "legs",
+			"parent": "quads",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Needs knee extension; little growth from squat or leg press (kinoshita2026, kassiano2026, kubo2019; against: kojic2022)."
+		},
+		{
+			"id": "hamstrings",
+			"label_en": "Hamstrings",
+			"label_de": "Hintere Oberschenkel",
+			"region": "legs",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Not trained by squats. Hinges and curls grow different heads (morin2025, maeo2024); heads are not split because trials and people differ."
+		},
+		{
+			"id": "glutes",
+			"label_en": "Glutes (gluteus maximus)",
+			"label_de": "Gesäss (grosser Gesässmuskel)",
+			"region": "legs",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Squat, leg press and hip thrust all work (plotkin2023, kinoshita2026)."
+		},
+		{
+			"id": "glutes-med",
+			"label_en": "Hip abductors (gluteus medius and minimus)",
+			"label_de": "Hüftabduktoren (mittlerer und kleiner Gesässmuskel)",
+			"region": "legs",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Grows with abduction, hardly with squats or hip extension (attarieh2026, plotkin2023)."
+		},
+		{
+			"id": "adductors",
+			"label_en": "Adductors",
+			"label_de": "Adduktoren",
+			"region": "legs",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Adductor magnus grows with squats and leg press (kubo2019, kinoshita2026)."
+		},
+		{
+			"id": "hip-flexors",
+			"label_en": "Hip flexors",
+			"label_de": "Hüftbeuger",
+			"region": "legs",
+			"basis": "convention",
+			"default_tracked": false,
+			"note": "Opt-in. No growth trial found."
+		},
+		{
+			"id": "calves",
+			"label_en": "Calves",
+			"label_de": "Waden",
+			"region": "legs",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Total of both calf muscles."
+		},
+		{
+			"id": "calves-gastroc",
+			"label_en": "Calves, gastrocnemius",
+			"label_de": "Waden, Zwillingswadenmuskel",
+			"region": "legs",
+			"parent": "calves",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Needs a straight knee (kinoshita2023)."
+		},
+		{
+			"id": "calves-soleus",
+			"label_en": "Calves, soleus",
+			"label_de": "Waden, Schollenmuskel",
+			"region": "legs",
+			"parent": "calves",
+			"basis": "evidence",
+			"default_tracked": true,
+			"note": "Grows a little with straight or bent knee (kinoshita2023)."
+		},
+		{
+			"id": "tibialis",
+			"label_en": "Shins",
+			"label_de": "Schienbeinmuskel",
+			"region": "legs",
+			"basis": "convention",
+			"default_tracked": false,
+			"note": "Opt-in. No growth trial found."
+		},
+		{
+			"id": "neck",
+			"label_en": "Neck",
+			"label_de": "Nacken",
+			"region": "neck",
+			"basis": "evidence",
+			"default_tracked": false,
+			"note": "Opt-in. Only direct work grows it (conley1997)."
+		},
+		{
+			"id": "pelvic-floor",
+			"label_en": "Pelvic floor",
+			"label_de": "Beckenboden",
+			"region": "core",
+			"basis": "evidence",
+			"default_tracked": false,
+			"note": "Opt-in. Evidence is for treating leakage in women (dumoulin2018), not for size."
+		}
+	],
+	"exercises": [
+		{
+			"id": "barbell-back-squat",
+			"name_en": "Barbell back squat",
+			"name_de": "Langhantel-Kniebeuge",
+			"equipment": "barbell",
+			"pattern": "squat",
+			"contributions": {
+				"quads": 1,
+				"glutes": 1,
+				"adductors": 0.5,
+				"quads-rectus": 0.25,
+				"lower-back": 0.25
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["quads", "glutes", "adductors", "quads-rectus"],
+			"not_counted": ["hamstrings", "glutes-med", "neck"],
+			"studies": ["kubo2019", "plotkin2023", "kassiano2026", "kojic2022"]
+		},
+		{
+			"id": "front-squat",
+			"name_en": "Front squat",
+			"name_de": "Frontkniebeuge",
+			"equipment": "barbell",
+			"pattern": "squat",
+			"contributions": {
+				"quads": 1,
+				"glutes": 1,
+				"adductors": 0.5,
+				"quads-rectus": 0.25,
+				"lower-back": 0.25,
+				"upper-back": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["hamstrings", "glutes-med"],
+			"studies": ["kubo2019"]
+		},
+		{
+			"id": "goblet-squat",
+			"name_en": "Goblet squat",
+			"name_de": "Goblet-Kniebeuge",
+			"equipment": "dumbbell",
+			"pattern": "squat",
+			"contributions": {
+				"quads": 1,
+				"glutes": 1,
+				"adductors": 0.5,
+				"quads-rectus": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["hamstrings", "glutes-med"],
+			"studies": ["kubo2019"]
+		},
+		{
+			"id": "bodyweight-squat",
+			"name_en": "Bodyweight squat",
+			"name_de": "Kniebeuge ohne Gewicht",
+			"equipment": "bodyweight",
+			"pattern": "squat",
+			"contributions": {
+				"quads": 1,
+				"glutes": 1,
+				"adductors": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["hamstrings"],
+			"studies": []
+		},
+		{
+			"id": "leg-press",
+			"name_en": "Leg press",
+			"name_de": "Beinpresse",
+			"equipment": "machine",
+			"pattern": "squat",
+			"contributions": {
+				"quads": 1,
+				"glutes": 1,
+				"adductors": 0.5
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["quads", "glutes", "adductors"],
+			"not_counted": ["hamstrings", "glutes-med", "quads-rectus"],
+			"studies": ["kinoshita2026"]
+		},
+		{
+			"id": "hack-squat",
+			"name_en": "Hack squat",
+			"name_de": "Hackenschmidt-Kniebeuge",
+			"equipment": "machine",
+			"pattern": "squat",
+			"contributions": {
+				"quads": 1,
+				"glutes": 1,
+				"adductors": 0.5,
+				"quads-rectus": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["hamstrings"],
+			"studies": ["kinoshita2026"]
+		},
+		{
+			"id": "bulgarian-split-squat",
+			"name_en": "Bulgarian split squat",
+			"name_de": "Bulgarische Kniebeuge",
+			"equipment": "dumbbell",
+			"pattern": "lunge",
+			"contributions": {
+				"quads": 1,
+				"glutes": 1,
+				"adductors": 0.5,
+				"glutes-med": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["hamstrings"],
+			"studies": []
+		},
+		{
+			"id": "walking-lunge",
+			"name_en": "Walking lunge",
+			"name_de": "Ausfallschritt im Gehen",
+			"equipment": "dumbbell",
+			"pattern": "lunge",
+			"contributions": {
+				"quads": 1,
+				"glutes": 1,
+				"adductors": 0.5,
+				"glutes-med": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["hamstrings"],
+			"studies": []
+		},
+		{
+			"id": "step-up",
+			"name_en": "Step-up",
+			"name_de": "Aufsteiger auf die Bank",
+			"equipment": "dumbbell",
+			"pattern": "lunge",
+			"contributions": {
+				"quads": 1,
+				"glutes": 1,
+				"glutes-med": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "leg-extension",
+			"name_en": "Leg extension",
+			"name_de": "Beinstrecker",
+			"equipment": "machine",
+			"pattern": "knee-extension",
+			"contributions": {
+				"quads": 1,
+				"quads-rectus": 1
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["quads", "quads-rectus"],
+			"not_counted": ["glutes", "adductors"],
+			"studies": ["kinoshita2026", "kassiano2026", "wakahara2017"]
+		},
+		{
+			"id": "barbell-hip-thrust",
+			"name_en": "Barbell hip thrust",
+			"name_de": "Hip Thrust mit Langhantel",
+			"equipment": "barbell",
+			"pattern": "hip-extension",
+			"contributions": {
+				"glutes": 1,
+				"quads": 0.25,
+				"adductors": 0.25
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["glutes"],
+			"not_counted": ["hamstrings", "glutes-med"],
+			"studies": ["plotkin2023"]
+		},
+		{
+			"id": "glute-bridge",
+			"name_en": "Glute bridge",
+			"name_de": "Beckenheben",
+			"equipment": "bodyweight",
+			"pattern": "hip-extension",
+			"contributions": {
+				"glutes": 1
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["plotkin2023"]
+		},
+		{
+			"id": "cable-hip-extension",
+			"name_en": "Cable hip extension (kickback)",
+			"name_de": "Hüftstrecken am Kabelzug",
+			"equipment": "cable",
+			"pattern": "hip-extension",
+			"contributions": {
+				"glutes": 1
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["glutes"],
+			"not_counted": ["glutes-med"],
+			"studies": ["attarieh2026"]
+		},
+		{
+			"id": "hip-abduction-machine",
+			"name_en": "Hip abduction machine",
+			"name_de": "Abduktorenmaschine",
+			"equipment": "machine",
+			"pattern": "hip-abduction",
+			"contributions": {
+				"glutes-med": 1,
+				"glutes": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["attarieh2026"]
+		},
+		{
+			"id": "cable-hip-abduction",
+			"name_en": "Cable hip abduction",
+			"name_de": "Hüftabduktion am Kabelzug",
+			"equipment": "cable",
+			"pattern": "hip-abduction",
+			"contributions": {
+				"glutes-med": 1,
+				"glutes": 0.5
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["glutes-med", "glutes"],
+			"not_counted": [],
+			"studies": ["attarieh2026"]
+		},
+		{
+			"id": "band-lateral-walk",
+			"name_en": "Lateral band walk",
+			"name_de": "Seitgang mit Band",
+			"equipment": "band",
+			"pattern": "hip-abduction",
+			"contributions": {
+				"glutes-med": 1,
+				"glutes": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["attarieh2026"]
+		},
+		{
+			"id": "hip-adduction-machine",
+			"name_en": "Hip adduction machine",
+			"name_de": "Adduktorenmaschine",
+			"equipment": "machine",
+			"pattern": "hip-adduction",
+			"contributions": {
+				"adductors": 1
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "copenhagen-adduction",
+			"name_en": "Copenhagen adduction",
+			"name_de": "Copenhagen-Adduktion",
+			"equipment": "bodyweight",
+			"pattern": "hip-adduction",
+			"contributions": {
+				"adductors": 1,
+				"obliques": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["haroy2019", "quintana2026"]
+		},
+		{
+			"id": "romanian-deadlift",
+			"name_en": "Romanian or stiff-leg deadlift",
+			"name_de": "Rumänisches Kreuzheben",
+			"equipment": "barbell",
+			"pattern": "hinge",
+			"contributions": {
+				"hamstrings": 1,
+				"glutes": 0.5,
+				"adductors": 0.25,
+				"lower-back": 0.25,
+				"forearms": 0.25
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["hamstrings"],
+			"not_counted": [],
+			"studies": ["morin2025", "fisher2013"]
+		},
+		{
+			"id": "dumbbell-rdl",
+			"name_en": "Dumbbell Romanian deadlift",
+			"name_de": "Rumänisches Kreuzheben mit Kurzhanteln",
+			"equipment": "dumbbell",
+			"pattern": "hinge",
+			"contributions": {
+				"hamstrings": 1,
+				"glutes": 0.5,
+				"adductors": 0.25,
+				"lower-back": 0.25,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["morin2025"]
+		},
+		{
+			"id": "conventional-deadlift",
+			"name_en": "Deadlift",
+			"name_de": "Kreuzheben",
+			"equipment": "barbell",
+			"pattern": "hinge",
+			"contributions": {
+				"glutes": 1,
+				"hamstrings": 0.5,
+				"quads": 0.5,
+				"lower-back": 0.5,
+				"adductors": 0.25,
+				"traps-upper": 0.25,
+				"upper-back": 0.25,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["neck"],
+			"studies": ["conley1997"]
+		},
+		{
+			"id": "sumo-deadlift",
+			"name_en": "Sumo deadlift",
+			"name_de": "Sumo-Kreuzheben",
+			"equipment": "barbell",
+			"pattern": "hinge",
+			"contributions": {
+				"glutes": 1,
+				"quads": 0.5,
+				"adductors": 0.5,
+				"hamstrings": 0.5,
+				"lower-back": 0.25,
+				"traps-upper": 0.25,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "trap-bar-deadlift",
+			"name_en": "Trap-bar deadlift",
+			"name_de": "Kreuzheben mit Hex-Stange",
+			"equipment": "barbell",
+			"pattern": "hinge",
+			"contributions": {
+				"glutes": 1,
+				"quads": 0.5,
+				"hamstrings": 0.25,
+				"lower-back": 0.25,
+				"traps-upper": 0.25,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "good-morning",
+			"name_en": "Good morning",
+			"name_de": "Good Morning",
+			"equipment": "barbell",
+			"pattern": "hinge",
+			"contributions": {
+				"hamstrings": 1,
+				"glutes": 0.5,
+				"lower-back": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["morin2025"]
+		},
+		{
+			"id": "kettlebell-swing",
+			"name_en": "Kettlebell swing",
+			"name_de": "Kettlebell-Schwung",
+			"equipment": "kettlebell",
+			"pattern": "hinge",
+			"contributions": {
+				"glutes": 0.5,
+				"hamstrings": 0.5,
+				"lower-back": 0.25
+			},
+			"basis": "convention",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "back-extension",
+			"name_en": "Back extension (45 degrees)",
+			"name_de": "Rückenstrecker an der Bank",
+			"equipment": "bodyweight",
+			"pattern": "hinge",
+			"contributions": {
+				"lower-back": 1,
+				"glutes": 0.5,
+				"hamstrings": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["fisher2013"]
+		},
+		{
+			"id": "seated-leg-curl",
+			"name_en": "Seated leg curl",
+			"name_de": "Beinbeuger sitzend",
+			"equipment": "machine",
+			"pattern": "knee-flexion",
+			"contributions": {
+				"hamstrings": 1
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["hamstrings"],
+			"not_counted": [],
+			"studies": ["maeo2021"]
+		},
+		{
+			"id": "lying-leg-curl",
+			"name_en": "Lying leg curl",
+			"name_de": "Beinbeuger liegend",
+			"equipment": "machine",
+			"pattern": "knee-flexion",
+			"contributions": {
+				"hamstrings": 1
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["hamstrings"],
+			"not_counted": [],
+			"studies": ["maeo2021"]
+		},
+		{
+			"id": "nordic-hamstring",
+			"name_en": "Nordic hamstring curl",
+			"name_de": "Nordic Hamstring Curl",
+			"equipment": "bodyweight",
+			"pattern": "knee-flexion",
+			"contributions": {
+				"hamstrings": 1
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["hamstrings"],
+			"not_counted": [],
+			"studies": ["morin2025", "maeo2024", "gu2026", "miura2025"]
+		},
+		{
+			"id": "standing-calf-raise",
+			"name_en": "Standing calf raise",
+			"name_de": "Wadenheben stehend",
+			"equipment": "machine",
+			"pattern": "calf",
+			"contributions": {
+				"calves": 1,
+				"calves-gastroc": 1,
+				"calves-soleus": 0.5
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["calves", "calves-gastroc", "calves-soleus"],
+			"not_counted": [],
+			"studies": ["kinoshita2023"]
+		},
+		{
+			"id": "seated-calf-raise",
+			"name_en": "Seated calf raise",
+			"name_de": "Wadenheben sitzend",
+			"equipment": "machine",
+			"pattern": "calf",
+			"contributions": {
+				"calves": 0.5,
+				"calves-soleus": 1
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["calves", "calves-soleus"],
+			"not_counted": ["calves-gastroc"],
+			"studies": ["kinoshita2023"]
+		},
+		{
+			"id": "leg-press-calf-raise",
+			"name_en": "Calf raise in the leg press",
+			"name_de": "Wadenheben an der Beinpresse",
+			"equipment": "machine",
+			"pattern": "calf",
+			"contributions": {
+				"calves": 1,
+				"calves-gastroc": 1,
+				"calves-soleus": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["kinoshita2023"]
+		},
+		{
+			"id": "single-leg-calf-raise",
+			"name_en": "Single-leg calf raise",
+			"name_de": "Einbeiniges Wadenheben",
+			"equipment": "bodyweight",
+			"pattern": "calf",
+			"contributions": {
+				"calves": 1,
+				"calves-gastroc": 1,
+				"calves-soleus": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["kinoshita2023"]
+		},
+		{
+			"id": "tibialis-raise",
+			"name_en": "Tibialis raise",
+			"name_de": "Schienbeinheben",
+			"equipment": "bodyweight",
+			"pattern": "dorsiflexion",
+			"contributions": {
+				"tibialis": 1
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "hanging-knee-raise",
+			"name_en": "Hanging knee or leg raise",
+			"name_de": "Beinheben im Hang",
+			"equipment": "bodyweight",
+			"pattern": "core-flexion",
+			"contributions": {
+				"abs": 1,
+				"hip-flexors": 1,
+				"obliques": 0.25,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "barbell-bench-press",
+			"name_en": "Bench press",
+			"name_de": "Bankdrücken",
+			"equipment": "barbell",
+			"pattern": "horizontal-push",
+			"contributions": {
+				"chest": 1,
+				"triceps": 0.5,
+				"delts-front": 0.5,
+				"chest-upper": 0.5
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["chest", "triceps", "delts-front"],
+			"not_counted": ["triceps-long", "delts-side"],
+			"studies": ["lanza2024", "brandao2020", "chaves2020", "pelland2026"]
+		},
+		{
+			"id": "dumbbell-bench-press",
+			"name_en": "Dumbbell bench press",
+			"name_de": "Kurzhantel-Bankdrücken",
+			"equipment": "dumbbell",
+			"pattern": "horizontal-push",
+			"contributions": {
+				"chest": 1,
+				"triceps": 0.5,
+				"delts-front": 0.5,
+				"chest-upper": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["triceps-long", "delts-side"],
+			"studies": ["lanza2024"]
+		},
+		{
+			"id": "incline-bench-press",
+			"name_en": "Incline bench press",
+			"name_de": "Schrägbankdrücken",
+			"equipment": "barbell",
+			"pattern": "horizontal-push",
+			"contributions": {
+				"chest": 1,
+				"chest-upper": 1,
+				"delts-front": 0.5,
+				"triceps": 0.5
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["chest", "chest-upper"],
+			"not_counted": ["triceps-long"],
+			"studies": ["chaves2020"]
+		},
+		{
+			"id": "close-grip-bench-press",
+			"name_en": "Close-grip bench press",
+			"name_de": "Enges Bankdrücken",
+			"equipment": "barbell",
+			"pattern": "horizontal-push",
+			"contributions": {
+				"triceps": 1,
+				"chest": 0.5,
+				"delts-front": 0.5
+			},
+			"basis": "convention",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["pelland2026"]
+		},
+		{
+			"id": "machine-chest-press",
+			"name_en": "Machine chest press",
+			"name_de": "Brustpresse",
+			"equipment": "machine",
+			"pattern": "horizontal-push",
+			"contributions": {
+				"chest": 1,
+				"triceps": 0.5,
+				"delts-front": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["triceps-long"],
+			"studies": ["lanza2024"]
+		},
+		{
+			"id": "push-up",
+			"name_en": "Push-up",
+			"name_de": "Liegestütz",
+			"equipment": "bodyweight",
+			"pattern": "horizontal-push",
+			"contributions": {
+				"chest": 1,
+				"triceps": 0.5,
+				"delts-front": 0.5
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["chest", "triceps"],
+			"not_counted": ["triceps-long"],
+			"studies": ["kikuchi2017"]
+		},
+		{
+			"id": "dip",
+			"name_en": "Dip",
+			"name_de": "Barrenstütz",
+			"equipment": "bodyweight",
+			"pattern": "vertical-push",
+			"contributions": {
+				"chest": 1,
+				"triceps": 1,
+				"delts-front": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "cable-fly",
+			"name_en": "Cable fly",
+			"name_de": "Fliegende am Kabelzug",
+			"equipment": "cable",
+			"pattern": "chest-fly",
+			"contributions": {
+				"chest": 1,
+				"delts-front": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["triceps"],
+			"studies": []
+		},
+		{
+			"id": "pec-deck",
+			"name_en": "Pec deck",
+			"name_de": "Butterfly-Maschine",
+			"equipment": "machine",
+			"pattern": "chest-fly",
+			"contributions": {
+				"chest": 1,
+				"delts-front": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["triceps"],
+			"studies": []
+		},
+		{
+			"id": "overhead-press",
+			"name_en": "Overhead press",
+			"name_de": "Schulterdrücken mit Langhantel",
+			"equipment": "barbell",
+			"pattern": "vertical-push",
+			"contributions": {
+				"delts-front": 1,
+				"delts-side": 0.5,
+				"triceps": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["neck"],
+			"studies": ["pelland2026"]
+		},
+		{
+			"id": "dumbbell-shoulder-press",
+			"name_en": "Dumbbell shoulder press",
+			"name_de": "Schulterdrücken mit Kurzhanteln",
+			"equipment": "dumbbell",
+			"pattern": "vertical-push",
+			"contributions": {
+				"delts-front": 1,
+				"delts-side": 0.5,
+				"triceps": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["pelland2026"]
+		},
+		{
+			"id": "machine-shoulder-press",
+			"name_en": "Machine shoulder press",
+			"name_de": "Schulterpresse",
+			"equipment": "machine",
+			"pattern": "vertical-push",
+			"contributions": {
+				"delts-front": 1,
+				"delts-side": 0.5,
+				"triceps": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["pelland2026"]
+		},
+		{
+			"id": "dumbbell-lateral-raise",
+			"name_en": "Dumbbell lateral raise",
+			"name_de": "Seitheben mit Kurzhanteln",
+			"equipment": "dumbbell",
+			"pattern": "shoulder-abduction",
+			"contributions": {
+				"delts-side": 1,
+				"delts-front": 0.25,
+				"traps-upper": 0.25
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["delts-side"],
+			"not_counted": [],
+			"studies": ["larsen2025"]
+		},
+		{
+			"id": "cable-lateral-raise",
+			"name_en": "Cable lateral raise",
+			"name_de": "Seitheben am Kabelzug",
+			"equipment": "cable",
+			"pattern": "shoulder-abduction",
+			"contributions": {
+				"delts-side": 1,
+				"delts-front": 0.25,
+				"traps-upper": 0.25
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["delts-side"],
+			"not_counted": [],
+			"studies": ["larsen2025"]
+		},
+		{
+			"id": "front-raise",
+			"name_en": "Front raise",
+			"name_de": "Frontheben",
+			"equipment": "dumbbell",
+			"pattern": "shoulder-flexion",
+			"contributions": {
+				"delts-front": 1,
+				"delts-side": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["pelland2026"]
+		},
+		{
+			"id": "rear-delt-fly",
+			"name_en": "Rear delt fly",
+			"name_de": "Reverse Fly",
+			"equipment": "dumbbell",
+			"pattern": "horizontal-abduction",
+			"contributions": {
+				"delts-rear": 1,
+				"upper-back": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "band-pull-apart",
+			"name_en": "Band pull-apart",
+			"name_de": "Band auseinanderziehen",
+			"equipment": "band",
+			"pattern": "horizontal-abduction",
+			"contributions": {
+				"delts-rear": 1,
+				"upper-back": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "face-pull",
+			"name_en": "Face pull",
+			"name_de": "Face Pull",
+			"equipment": "cable",
+			"pattern": "horizontal-abduction",
+			"contributions": {
+				"delts-rear": 1,
+				"upper-back": 0.5,
+				"rotator-cuff": 0.5,
+				"biceps": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "upright-row",
+			"name_en": "Upright row",
+			"name_de": "Aufrechtes Rudern",
+			"equipment": "barbell",
+			"pattern": "vertical-pull",
+			"contributions": {
+				"delts-side": 1,
+				"traps-upper": 0.5,
+				"biceps": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "barbell-shrug",
+			"name_en": "Shrug",
+			"name_de": "Schulterheben",
+			"equipment": "barbell",
+			"pattern": "scapular-elevation",
+			"contributions": {
+				"traps-upper": 1,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["neck"],
+			"studies": []
+		},
+		{
+			"id": "pull-up",
+			"name_en": "Pull-up",
+			"name_de": "Klimmzug",
+			"equipment": "bodyweight",
+			"pattern": "vertical-pull",
+			"contributions": {
+				"lats": 1,
+				"biceps": 0.5,
+				"upper-back": 0.5,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["pelland2026"]
+		},
+		{
+			"id": "chin-up",
+			"name_en": "Chin-up",
+			"name_de": "Klimmzug im Untergriff",
+			"equipment": "bodyweight",
+			"pattern": "vertical-pull",
+			"contributions": {
+				"lats": 1,
+				"biceps": 0.5,
+				"upper-back": 0.5,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["pelland2026"]
+		},
+		{
+			"id": "lat-pulldown",
+			"name_en": "Lat pulldown",
+			"name_de": "Latzug",
+			"equipment": "cable",
+			"pattern": "vertical-pull",
+			"contributions": {
+				"lats": 1,
+				"biceps": 0.5,
+				"upper-back": 0.5
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["biceps"],
+			"not_counted": [],
+			"studies": ["gentil2013", "pelland2026"]
+		},
+		{
+			"id": "straight-arm-pulldown",
+			"name_en": "Straight-arm pulldown",
+			"name_de": "Latzug mit gestreckten Armen",
+			"equipment": "cable",
+			"pattern": "shoulder-extension",
+			"contributions": {
+				"lats": 1
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["biceps"],
+			"studies": []
+		},
+		{
+			"id": "barbell-row",
+			"name_en": "Barbell row",
+			"name_de": "Langhantelrudern",
+			"equipment": "barbell",
+			"pattern": "horizontal-pull",
+			"contributions": {
+				"upper-back": 1,
+				"lats": 1,
+				"biceps": 0.5,
+				"delts-rear": 0.5,
+				"lower-back": 0.25,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["neck"],
+			"studies": ["mannarino2021", "conley1997"]
+		},
+		{
+			"id": "dumbbell-row",
+			"name_en": "Dumbbell row",
+			"name_de": "Kurzhantelrudern",
+			"equipment": "dumbbell",
+			"pattern": "horizontal-pull",
+			"contributions": {
+				"lats": 1,
+				"upper-back": 1,
+				"biceps": 0.5,
+				"delts-rear": 0.5,
+				"forearms": 0.25
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["biceps"],
+			"not_counted": [],
+			"studies": ["mannarino2021"]
+		},
+		{
+			"id": "seated-cable-row",
+			"name_en": "Seated cable row",
+			"name_de": "Rudern am Kabelzug",
+			"equipment": "cable",
+			"pattern": "horizontal-pull",
+			"contributions": {
+				"upper-back": 1,
+				"lats": 1,
+				"biceps": 0.5,
+				"delts-rear": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["pelland2026"]
+		},
+		{
+			"id": "chest-supported-row",
+			"name_en": "Chest-supported row",
+			"name_de": "Rudern mit Brustauflage",
+			"equipment": "machine",
+			"pattern": "horizontal-pull",
+			"contributions": {
+				"upper-back": 1,
+				"lats": 0.5,
+				"delts-rear": 0.5,
+				"biceps": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": ["lower-back"],
+			"studies": []
+		},
+		{
+			"id": "inverted-row",
+			"name_en": "Inverted row",
+			"name_de": "Umgekehrtes Rudern",
+			"equipment": "bodyweight",
+			"pattern": "horizontal-pull",
+			"contributions": {
+				"upper-back": 1,
+				"lats": 0.5,
+				"delts-rear": 0.5,
+				"biceps": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "barbell-curl",
+			"name_en": "Barbell curl",
+			"name_de": "Langhantel-Curl",
+			"equipment": "barbell",
+			"pattern": "elbow-flexion",
+			"contributions": {
+				"biceps": 1,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["pelland2026"]
+		},
+		{
+			"id": "dumbbell-curl",
+			"name_en": "Dumbbell curl",
+			"name_de": "Kurzhantel-Curl",
+			"equipment": "dumbbell",
+			"pattern": "elbow-flexion",
+			"contributions": {
+				"biceps": 1,
+				"forearms": 0.25
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["biceps"],
+			"not_counted": [],
+			"studies": ["mannarino2021"]
+		},
+		{
+			"id": "incline-dumbbell-curl",
+			"name_en": "Incline dumbbell curl",
+			"name_de": "Kurzhantel-Curl auf der Schrägbank",
+			"equipment": "dumbbell",
+			"pattern": "elbow-flexion",
+			"contributions": {
+				"biceps": 1,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["mannarino2021"]
+		},
+		{
+			"id": "preacher-curl",
+			"name_en": "Preacher curl",
+			"name_de": "Scott-Curl",
+			"equipment": "dumbbell",
+			"pattern": "elbow-flexion",
+			"contributions": {
+				"biceps": 1,
+				"forearms": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["mannarino2021"]
+		},
+		{
+			"id": "hammer-curl",
+			"name_en": "Hammer curl",
+			"name_de": "Hammer-Curl",
+			"equipment": "dumbbell",
+			"pattern": "elbow-flexion",
+			"contributions": {
+				"biceps": 1,
+				"forearms": 0.5
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "triceps-pushdown",
+			"name_en": "Triceps pushdown",
+			"name_de": "Trizepsdrücken am Kabelzug",
+			"equipment": "cable",
+			"pattern": "elbow-extension",
+			"contributions": {
+				"triceps": 1,
+				"triceps-long": 1
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["triceps", "triceps-long"],
+			"not_counted": [],
+			"studies": ["maeo2023"]
+		},
+		{
+			"id": "overhead-triceps-extension",
+			"name_en": "Overhead triceps extension",
+			"name_de": "Trizepsstrecken über Kopf",
+			"equipment": "cable",
+			"pattern": "elbow-extension",
+			"contributions": {
+				"triceps": 1,
+				"triceps-long": 1
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["triceps", "triceps-long"],
+			"not_counted": [],
+			"studies": ["maeo2023"]
+		},
+		{
+			"id": "lying-triceps-press",
+			"name_en": "Lying triceps press (skull crusher)",
+			"name_de": "Trizepsdrücken liegend",
+			"equipment": "barbell",
+			"pattern": "elbow-extension",
+			"contributions": {
+				"triceps": 1,
+				"triceps-long": 1
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["triceps", "triceps-long"],
+			"not_counted": [],
+			"studies": ["brandao2020"]
+		},
+		{
+			"id": "wrist-curl",
+			"name_en": "Wrist curl",
+			"name_de": "Handgelenk-Curl",
+			"equipment": "dumbbell",
+			"pattern": "wrist",
+			"contributions": {
+				"forearms": 1
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "farmers-carry",
+			"name_en": "Farmer's carry",
+			"name_de": "Farmer's Walk",
+			"equipment": "dumbbell",
+			"pattern": "carry",
+			"contributions": {
+				"forearms": 1,
+				"traps-upper": 0.5,
+				"obliques": 0.25
+			},
+			"basis": "convention",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["wu2017"]
+		},
+		{
+			"id": "cable-external-rotation",
+			"name_en": "Cable external rotation",
+			"name_de": "Aussenrotation am Kabelzug",
+			"equipment": "cable",
+			"pattern": "shoulder-rotation",
+			"contributions": {
+				"rotator-cuff": 1,
+				"delts-rear": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["andersson2017"]
+		},
+		{
+			"id": "band-external-rotation",
+			"name_en": "Band external rotation",
+			"name_de": "Aussenrotation mit Band",
+			"equipment": "band",
+			"pattern": "shoulder-rotation",
+			"contributions": {
+				"rotator-cuff": 1,
+				"delts-rear": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["andersson2017"]
+		},
+		{
+			"id": "prone-y-raise",
+			"name_en": "Prone Y raise",
+			"name_de": "Y-Heben in Bauchlage",
+			"equipment": "dumbbell",
+			"pattern": "scapular",
+			"contributions": {
+				"upper-back": 1,
+				"rotator-cuff": 0.5,
+				"delts-rear": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "crunch",
+			"name_en": "Crunch",
+			"name_de": "Crunch",
+			"equipment": "bodyweight",
+			"pattern": "core-flexion",
+			"contributions": {
+				"abs": 1,
+				"obliques": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "cable-crunch",
+			"name_en": "Cable crunch",
+			"name_de": "Crunch am Kabelzug",
+			"equipment": "cable",
+			"pattern": "core-flexion",
+			"contributions": {
+				"abs": 1,
+				"obliques": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "ab-wheel",
+			"name_en": "Ab wheel rollout",
+			"name_de": "Bauchroller",
+			"equipment": "bodyweight",
+			"pattern": "core-anti-extension",
+			"contributions": {
+				"abs": 1,
+				"obliques": 0.5,
+				"lats": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "plank",
+			"name_en": "Plank",
+			"name_de": "Unterarmstütz",
+			"equipment": "bodyweight",
+			"pattern": "core-anti-extension",
+			"contributions": {
+				"abs": 0.5,
+				"obliques": 0.5
+			},
+			"basis": "convention",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "side-plank",
+			"name_en": "Side plank",
+			"name_de": "Seitstütz",
+			"equipment": "bodyweight",
+			"pattern": "core-anti-lateral",
+			"contributions": {
+				"obliques": 1,
+				"glutes-med": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "pallof-press",
+			"name_en": "Pallof press",
+			"name_de": "Pallof Press",
+			"equipment": "cable",
+			"pattern": "core-anti-rotation",
+			"contributions": {
+				"obliques": 1,
+				"abs": 0.25
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "bird-dog",
+			"name_en": "Bird dog",
+			"name_de": "Vierfüsslerstand diagonal",
+			"equipment": "bodyweight",
+			"pattern": "core-stability",
+			"contributions": {
+				"lower-back": 0.25,
+				"glutes": 0.25
+			},
+			"basis": "convention",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": []
+		},
+		{
+			"id": "neck-extension",
+			"name_en": "Neck extension",
+			"name_de": "Nackenstrecken",
+			"equipment": "machine",
+			"pattern": "neck",
+			"contributions": {
+				"neck": 1
+			},
+			"basis": "direct-study",
+			"hypertrophy_measured": ["neck"],
+			"not_counted": [],
+			"studies": ["conley1997"]
+		},
+		{
+			"id": "neck-flexion",
+			"name_en": "Neck flexion",
+			"name_de": "Nackenbeugen",
+			"equipment": "bodyweight",
+			"pattern": "neck",
+			"contributions": {
+				"neck": 1
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["conley1997"]
+		},
+		{
+			"id": "pelvic-floor-training",
+			"name_en": "Pelvic floor training",
+			"name_de": "Beckenbodentraining",
+			"equipment": "bodyweight",
+			"pattern": "pelvic-floor",
+			"contributions": {
+				"pelvic-floor": 1
+			},
+			"basis": "biomechanics",
+			"hypertrophy_measured": [],
+			"not_counted": [],
+			"studies": ["dumoulin2018"]
+		}
+	],
+	"legend_counting": "1 = target, counts one set. 0.5 = helper, counts half a set. 0.25 = also involved: shown by name, counts 0 in weekly sets (see programming-02 and muscles-05)."
+}

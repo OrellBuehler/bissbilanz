@@ -6,10 +6,11 @@ import { TEST_USER } from '../helpers/fixtures';
 vi.mock('$lib/paraglide/messages', () => ({ default: {} }));
 vi.mock('@sentry/sveltekit', () => ({ captureException: vi.fn() }));
 
-const mockWeights = [
+const twoWeights = [
 	{ entryDate: '2026-02-01', weightKg: 80.0 },
 	{ entryDate: '2026-02-14', weightKg: 79.0 }
 ];
+let mockWeights = twoWeights;
 
 const mockEntries = [
 	{ date: '2026-02-01', calories: 2000, protein: 100, carbs: 200, fat: 80, fiber: 25, servings: 1 },
@@ -157,6 +158,36 @@ describe('api/maintenance', () => {
 		expect(data.meta).toBeTruthy();
 		expect(data.meta.coverage).toBeDefined();
 		expect(data.meta.totalDays).toBeDefined();
+		// Two weigh-ins say nothing about how sure the trend is.
+		expect(data.result.rangeLow).toBeNull();
+		expect(data.result.rangeHigh).toBeNull();
+	});
+
+	test('returns the likely range beside the estimate', async () => {
+		mockWeights = [
+			{ entryDate: '2026-02-01', weightKg: 80.0 },
+			{ entryDate: '2026-02-05', weightKg: 79.8 },
+			{ entryDate: '2026-02-09', weightKg: 79.4 },
+			{ entryDate: '2026-02-14', weightKg: 79.0 }
+		];
+		try {
+			const event = createMockEvent({
+				user: TEST_USER,
+				url: 'http://localhost/api/maintenance?startDate=2026-02-01&endDate=2026-02-14'
+			});
+
+			const response = await GET(event);
+			await expectResponseContract('GET', '/api/maintenance', response);
+			const { result } = await response.json();
+
+			expect(response.status).toBe(200);
+			expect(result.rangeLow).toBeLessThan(result.maintenanceCalories);
+			expect(result.rangeHigh).toBeGreaterThan(result.maintenanceCalories);
+			expect(result.rangeLow % 50).toBe(0);
+			expect(result.rangeHigh % 50).toBe(0);
+		} finally {
+			mockWeights = twoWeights;
+		}
 	});
 
 	test('includes coverage in meta', async () => {

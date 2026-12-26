@@ -82,6 +82,26 @@ class PreferencesRepositoryTest {
         }
 
     @Test
+    fun aFreshDeviceCreditsHalfOfTheWorkoutCalories() =
+        runTest {
+            val updated = repository.updatePreferences(PreferencesUpdate(activityGoalAdjustment = true))
+
+            assertEquals(50, updated.activityCreditPercent)
+            assertEquals(50, cached()?.activityCreditPercent)
+        }
+
+    @Test
+    fun aStoredFullCreditStaysThroughOtherUpdates() =
+        runTest {
+            repository.updatePreferences(PreferencesUpdate(activityGoalAdjustment = true, activityCreditPercent = 100))
+
+            val updated = repository.updatePreferences(PreferencesUpdate(timeZone = "Europe/Zurich"))
+
+            assertEquals(100, updated.activityCreditPercent)
+            assertEquals(100, cached()?.activityCreditPercent)
+        }
+
+    @Test
     fun anUpdateWithoutClearsKeepsBiologicalSex() =
         runTest {
             repository.updatePreferences(PreferencesUpdate(biologicalSex = PreferencesUpdate.BiologicalSex.female))

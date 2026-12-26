@@ -25,11 +25,11 @@ describe('insightWindowDays', () => {
 		expect(insightWindowDays('food-diversity', 90)).toBe(90);
 	});
 
-	it('keeps the TDEE model on its own 14 days whatever the range', () => {
+	it('keeps the TDEE model on its own 28 days and the plateau test on 14, whatever the range', () => {
 		for (const range of [7, 30, 90]) {
-			expect(insightWindowDays('adaptive-tdee', range)).toBe(14);
+			expect(insightWindowDays('adaptive-tdee', range)).toBe(28);
 			expect(insightWindowDays('plateau-detection', range)).toBe(14);
-			expect(insightWindowDays('weight-forecast', range)).toBe(14);
+			expect(insightWindowDays('weight-forecast', range)).toBe(28);
 		}
 	});
 
