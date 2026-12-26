@@ -1,6 +1,8 @@
 package com.bissbilanz.android.training
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -168,6 +170,35 @@ class TrainingFlowTest {
         compose.settle("Not done")
         compose.onNodeWithText("Not done").performScrollTo().performClick()
         compose.settle("Set 3 of 3", "Done")
+    }
+
+    @Test
+    fun aNumberBeingTypedStaysWithItsSet() {
+        open()
+        compose.settle("No workouts yet")
+        tap("Start workout")
+        compose.settle("No exercise yet")
+        tap("Add exercise")
+        compose.settle("Search exercises")
+        compose.onNode(hasSetTextAction()).performTextInput("push-up")
+        compose.settle("Push-up")
+        tap("Push-up")
+        compose.settle("Set 1 of 3")
+        val reps = hasSetTextAction() and hasContentDescription("Reps")
+        val usual =
+            compose
+                .onNode(reps)
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.EditableText]
+                .text
+        compose.onNode(reps).performTextReplacement("33")
+
+        tap("Set 1")
+        compose.settle("Skip set")
+        compose.onNodeWithText("Skip set").performScrollTo().performClick()
+        compose.settle("Set 2 of 3")
+
+        compose.onNode(reps).assertTextEquals(usual)
     }
 
     @Test

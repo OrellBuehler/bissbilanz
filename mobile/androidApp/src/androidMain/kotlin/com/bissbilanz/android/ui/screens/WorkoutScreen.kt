@@ -27,6 +27,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -523,7 +524,8 @@ private fun CurrentSet(
     if (phase == WorkoutPhase.HOLDING) {
         state.hold?.let { HoldFigure(it, now) }
     } else {
-        SetValues(item, set, library, viewModel)
+        // A field that is being typed in must not carry its text over to the next set.
+        key(set.id) { SetValues(item, set, library, viewModel) }
     }
     LastTimeRow(item, library, state.id, viewModel, onDetails)
     LatestEffort(state, library, effort.scale, send)
