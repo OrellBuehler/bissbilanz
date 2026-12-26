@@ -4,6 +4,8 @@ struct WorkoutDraft: Codable, Equatable, Sendable {
     var state: WorkoutState
     /// When it was last sent to the server, in epoch milliseconds.
     var uploadedAt: Int64?
+    /// The `rev` of that copy, nil until it is stored. Another one there is a change made elsewhere.
+    var uploadedRev: Int?
 }
 
 /// The running workout on disk, replaced as a whole on every tap. An unreadable one is put

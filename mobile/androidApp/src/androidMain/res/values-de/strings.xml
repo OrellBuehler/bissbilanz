@@ -2046,6 +2046,8 @@
     <string name="training_no_rest">Keine</string>
     <string name="training_note">Notiz</string>
     <string name="training_note_placeholder">Sitzhöhe, Griff …</string>
+    <string name="training_sign_out_title">Ein Workout läuft noch</string>
+    <string name="training_sign_out_message">Seine letzten Sätze wurden noch nicht hochgeladen. Beim Abmelden werden sie von diesem Gerät entfernt.</string>
     <string name="training_discard">Workout verwerfen</string>
     <string name="training_discard_title">Dieses Workout verwerfen?</string>
     <string name="training_discard_description">Alle Sätze davon werden gelöscht.</string>

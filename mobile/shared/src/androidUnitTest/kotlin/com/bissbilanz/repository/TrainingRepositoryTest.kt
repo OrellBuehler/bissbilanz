@@ -28,6 +28,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -188,6 +189,23 @@ class TrainingRepositoryTest {
             repository.refresh()
 
             assertEquals(setOf("sent", "finished"), ids().toSet())
+        }
+
+    @Test
+    fun aRefreshSaysWhetherTheServerAnswered() =
+        runTest {
+            serverHas()
+            assertTrue(repository.refresh())
+            coEvery { api.getTrainingSessions(any()) } throws IllegalStateException("down")
+            assertFalse(repository.refresh())
+        }
+
+    @Test
+    fun aWorkoutIsUnsentWhileTheQueueHoldsAChangeToIt() =
+        runTest {
+            repository.saveSession(workout("w1"))
+            assertTrue(repository.isUnsent("w1"))
+            assertFalse(repository.isUnsent("w2"))
         }
 
     @Test

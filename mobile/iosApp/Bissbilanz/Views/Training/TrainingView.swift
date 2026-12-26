@@ -56,7 +56,7 @@ struct TrainingView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             now = AppClock.now
-            workoutStore.closeForgotten()
+            Task { await workoutStore.closeForgotten() }
         }
     }
 

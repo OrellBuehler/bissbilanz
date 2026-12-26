@@ -148,11 +148,81 @@ struct WorkoutStoreTests {
         #expect(harness.syncManager.queuedRows().map(\.type) == ["delete_training"])
     }
 
+    /// A workout whose copy was sent; the server answers with what other devices left of it.
+    private func abandonSent(hoursAgo hours: Double, left: (TrainingSession) -> [TrainingSession]) throws -> WorkoutState {
+        let state = try abandon(hoursAgo: hours)
+        try file.write(WorkoutDraft(state: state, uploadedAt: 1, uploadedRev: state.doc.rev))
+        try harness.stub("GET", "/api/training/sessions", json: TrainingSamples.page(left(state.session)))
+        harness.stub("GET", "/api/training/exercises", json: #"{"exercises": []}"#)
+        return state
+    }
+
+    private nonisolated static func corrected(_ session: TrainingSession) -> [TrainingSession] {
+        var session = session
+        session.doc.rev += 1
+        return [session]
+    }
+
+    @Test("What another device did to a forgotten workout wins", arguments: [3.0, 25.0])
+    func overtaken(hours: Double) async throws {
+        _ = try abandonSent(hoursAgo: hours) { _ in [] }
+        await store().closeForgotten()
+        #expect(file.read() == nil)
+
+        let state = try abandonSent(hoursAgo: hours, left: { Self.corrected($0) })
+        await store().closeForgotten()
+        #expect(file.read() == nil)
+        #expect(repository.session(id: state.id)?.doc.rev == state.doc.rev + 1)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("A forgotten workout nobody else touched ends as usual")
+    func forgottenAndSent() async throws {
+        _ = try abandonSent(hoursAgo: 3) { [$0] }
+        await store().closeForgotten()
+        #expect(file.read() != nil)
+
+        let state = try abandonSent(hoursAgo: 25) { [$0] }
+        await store().closeForgotten()
+        #expect(file.read() == nil)
+        #expect(repository.session(id: state.id)?.endedAt != nil)
+    }
+
+    @Test("Without an answer from the server a workout it knows stays open")
+    func forgottenOffline() async throws {
+        _ = try abandonSent(hoursAgo: 25) { _ in [] }
+        harness.stubError("GET", "/api/training/sessions", code: .notConnectedToInternet)
+
+        await store().closeForgotten()
+
+        #expect(file.read() != nil)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("Before signing out the workout is sent as it is now")
+    func handsOver() async {
+        let store = store()
+        #expect(await store.handOver())
+
+        store.start(items: [Self.squat()])
+        store.upload()
+        store.dispatch(Self.done("a1"))
+        let id = store.workout?.id ?? ""
+        harness.connectivity.isOnline = false
+        #expect(await store.handOver() == false)
+        #expect(repository.session(id: id)?.doneSets.count == 1)
+
+        harness.connectivity.isOnline = true
+        harness.stub("PUT", "/api/training/sessions/\(id)")
+        #expect(await store.handOver())
+        #expect(file.read()?.uploadedRev == store.workout?.doc.rev)
+    }
+
     @Test("A workout forgotten for a day ends at its last set")
-    func forgotten() throws {
+    func forgotten() async throws {
         let state = try abandon(hoursAgo: 25)
 
-        store().closeForgotten()
+        await store().closeForgotten()
 
         let session = try #require(repository.session(id: state.id))
         #expect(session.endedAt == state.doc.items.first?.sets.first?.doneAt)
@@ -160,14 +230,14 @@ struct WorkoutStoreTests {
     }
 
     @Test("A forgotten workout without a set is dropped, and a recent one left alone")
-    func forgottenWithoutSets() throws {
+    func forgottenWithoutSets() async throws {
         let empty = try abandon(hoursAgo: 25, done: false)
-        store().closeForgotten()
+        await store().closeForgotten()
         #expect(file.read() == nil)
         #expect(repository.session(id: empty.id) == nil)
 
         _ = try abandon(hoursAgo: 3)
-        store().closeForgotten()
+        await store().closeForgotten()
         #expect(file.read() != nil)
     }
 

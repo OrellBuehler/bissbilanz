@@ -2048,6 +2048,8 @@
     <string name="training_no_rest">None</string>
     <string name="training_note">Note</string>
     <string name="training_note_placeholder">Seat height, grip …</string>
+    <string name="training_sign_out_title">A workout is still running</string>
+    <string name="training_sign_out_message">Its last sets have not been uploaded yet. Signing out removes them from this device.</string>
     <string name="training_discard">Discard workout</string>
     <string name="training_discard_title">Discard this workout?</string>
     <string name="training_discard_description">All sets of it are deleted.</string>

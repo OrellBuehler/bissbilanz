@@ -13,6 +13,7 @@ import com.bissbilanz.training.applyEvent
 import com.bissbilanz.training.doneSets
 import com.bissbilanz.training.newTrainingItem
 import com.bissbilanz.training.newWorkout
+import com.bissbilanz.training.toSession
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -280,6 +281,89 @@ class WorkoutStoreTest {
             runCurrent()
             assertNotNull(file().read())
             coVerify(exactly = 0) { repository.saveSession(any()) }
+        }
+
+    /** A workout whose copy was sent; another device left [revision] of it, null when it deleted it. */
+    private fun sent(
+        ago: Duration,
+        revision: (Int) -> Int?,
+    ) {
+        val state = abandoned(ago)
+        val copy = state.toSession(null)
+        file().write(WorkoutDraft(state, uploadedAt = 1, uploadedRev = state.doc.rev))
+        coEvery { repository.refresh() } returns true
+        coEvery { repository.session(state.id) } returns
+            revision(state.doc.rev)?.let { copy.copy(doc = copy.doc.copy(rev = it)) }
+    }
+
+    @Test
+    fun whatAnotherDeviceDidToAForgottenWorkoutWins() =
+        runTest {
+            for (ago in listOf(3.hours, 25.hours)) {
+                for (change in listOf<(Int) -> Int?>({ null }, { it + 1 })) {
+                    sent(ago, change)
+                    store().closeForgotten()
+                    runCurrent()
+                    assertNull(file().read())
+                }
+            }
+            coVerify(exactly = 0) { repository.saveSession(any()) }
+            coVerify(exactly = 0) { repository.deleteSession(any()) }
+        }
+
+    @Test
+    fun aForgottenWorkoutNobodyElseTouchedEndsAsUsual() =
+        runTest {
+            sent(3.hours) { it }
+            store().closeForgotten()
+            runCurrent()
+            assertNotNull(file().read())
+
+            sent(25.hours) { it }
+            store().closeForgotten()
+            runCurrent()
+            assertNull(file().read())
+            coVerify(exactly = 1) { repository.saveSession(match { it.endedAt != null }) }
+        }
+
+    @Test
+    fun withoutAnAnswerFromTheServerAWorkoutItKnowsStaysOpen() =
+        runTest {
+            sent(25.hours) { null }
+            coEvery { repository.refresh() } returns false
+
+            store().closeForgotten()
+            runCurrent()
+
+            assertNotNull(file().read())
+            coVerify(exactly = 0) { repository.saveSession(any()) }
+        }
+
+    @Test
+    fun beforeSigningOutTheWorkoutIsSentAsItIsNow() =
+        runTest {
+            val store = store()
+            assertTrue(store.handOver { error("nothing to deliver") })
+
+            val id = store.start(items = listOf(squat())).id
+            store.upload()
+            runCurrent()
+            store.finishSet(0)
+            var delivered = 0
+            coEvery { repository.isUnsent(id) } returnsMany listOf(true, false)
+
+            assertFalse(store.handOver { delivered++ })
+            assertTrue(store.handOver { delivered++ })
+
+            runCurrent()
+            assertEquals(2, delivered)
+            coVerify(exactly = 2) { repository.saveSession(match { it.doneSets.size == 1 && it.endedAt == null }) }
+            assertEquals(
+                store.workout.value
+                    ?.doc
+                    ?.rev,
+                file().read()?.uploadedRev,
+            )
         }
 
     @Test

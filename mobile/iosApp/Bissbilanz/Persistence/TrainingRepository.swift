@@ -179,6 +179,20 @@ final class TrainingRepository {
         syncManager.enqueueDocument(.deleteTraining(kind: .session, id: id))
     }
 
+    /// Uploads the queue; false when it still holds a change to this workout after ten seconds.
+    func deliver(sessionId: String) async -> Bool {
+        Task { await syncManager.drainPendingQueue() }
+        let limit = ContinuousClock.now.advanced(by: .seconds(10))
+        repeat {
+            try? await Task.sleep(for: .milliseconds(100))
+        } while syncManager.isSyncing && isUnsent(sessionId) && ContinuousClock.now < limit
+        return !isUnsent(sessionId)
+    }
+
+    private func isUnsent(_ sessionId: String) -> Bool {
+        syncManager.unsyncedDocumentIds(table: TrainingKind.session.queueTable).contains(sessionId)
+    }
+
     func save(_ exercise: TrainingExercise) {
         var stored = exercise
         stored.updatedAt = WorkoutInstant.string(WorkoutInstant.millis(AppClock.now))

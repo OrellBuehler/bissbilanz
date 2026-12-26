@@ -13,6 +13,8 @@ data class WorkoutDraft(
     val state: WorkoutState,
     /** When it was last sent to the server, in epoch milliseconds. */
     val uploadedAt: Long? = null,
+    /** The `rev` of that copy, null until it is stored. Another one there is a change made elsewhere. */
+    val uploadedRev: Int? = null,
 )
 
 /**

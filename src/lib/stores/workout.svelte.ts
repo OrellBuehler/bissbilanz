@@ -81,7 +81,7 @@ export async function startWorkout(
 		bodyWeightKg: await trainingService.bodyWeightOn(date),
 		...options
 	});
-	store({ state, uploadedAt: null });
+	store({ state, uploadedAt: null, uploadedRev: null });
 	return state;
 }
 
@@ -120,8 +120,11 @@ export async function uploadWorkout({ force = false } = {}): Promise<void> {
 	const running = current();
 	if (!running || (running.state.doc.items.length === 0 && !running.uploadedAt)) return;
 	if (!force && running.uploadedAt && Date.now() - running.uploadedAt < UPLOAD_EVERY_MS) return;
-	store({ ...running, uploadedAt: Date.now() });
+	store({ ...running, uploadedAt: Date.now(), uploadedRev: null });
 	await trainingService.saveSession(sessionRow(running.state, null));
+	const latest = current();
+	if (latest?.state.id === running.state.id)
+		store({ ...latest, uploadedRev: running.state.doc.rev });
 }
 
 /** Ends the workout and stores it; the running copy goes only once that has worked. */
@@ -155,10 +158,30 @@ function forget(): void {
 export const quietFor = (state: WorkoutState, now = Date.now()): number =>
 	now - (lastDoneAt(state) ?? Date.parse(state.startedAt));
 
-/** Finishes a workout nobody has touched for a day; one without a set is dropped. */
+/** The copy that was sent has been deleted or corrected on another device since. */
+async function isOvertaken({ state, uploadedRev }: WorkoutDraft): Promise<boolean> {
+	if (uploadedRev == null) return false;
+	const stored = await trainingService.storedSession(state.id);
+	return stored?.doc.rev !== uploadedRev;
+}
+
+/**
+ * Finishes a workout nobody has touched for a day; one without a set is dropped. Once other
+ * devices may change the copy that was sent, theirs wins; without an answer from the server
+ * nothing is closed.
+ */
 export async function closeForgottenWorkout(): Promise<void> {
-	const running = current();
-	if (!running || quietFor(running.state) < FINISH_AFTER_MS) return;
+	const quiet = () => {
+		const running = current();
+		return running && quietFor(running.state) >= FORGOTTEN_AFTER_MS ? running : null;
+	};
+	const found = quiet();
+	if (!found) return;
+	if (found.uploadedAt && !(await trainingService.refreshSessions())) return;
+	const running = quiet();
+	if (!running) return;
+	if (await isOvertaken(running)) return forget();
+	if (quietFor(running.state) < FINISH_AFTER_MS) return;
 	if (lastDoneAt(running.state) === null) await discardWorkout();
 	else await finishWorkout(suggestedEnd(running.state));
 }

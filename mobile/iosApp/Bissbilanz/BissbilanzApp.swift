@@ -685,7 +685,7 @@ struct BissbilanzApp: App {
                     // (~8h cap) while the fast is still running.
                     fastingManager.refresh()
                     workoutStore.reload()
-                    workoutStore.closeForgotten()
+                    Task { await workoutStore.closeForgotten() }
                     // A Control Center tap (e.g. "Scan Barcode") that
                     // foregrounded the app records its destination here
                     // rather than through `DeepLinkRouter` directly — that

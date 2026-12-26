@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
 	import { goto } from '$lib/i18n';
@@ -16,6 +17,7 @@
 		discardWorkout,
 		finishWorkout,
 		FORGOTTEN_AFTER_MS,
+		closeForgottenWorkout,
 		getWorkout,
 		quietFor,
 		startWorkout
@@ -81,6 +83,10 @@
 			starting = false;
 		}
 	};
+
+	onMount(() => {
+		void closeForgottenWorkout().catch((err: unknown) => Sentry.captureException(err));
+	});
 
 	const finishForgotten = async () => {
 		if (!running) return;

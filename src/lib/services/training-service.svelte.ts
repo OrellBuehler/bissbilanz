@@ -59,12 +59,12 @@ async function fetchSessions(from?: string): Promise<DexieTrainingSession[] | nu
 	return rows;
 }
 
-/** All workouts the first time, the last 90 days after that. */
-async function refreshSessions(): Promise<void> {
-	if (!browser) return;
+/** All workouts the first time, the last 90 days after that. False without an answer. */
+async function refreshSessions(): Promise<boolean> {
+	if (!browser) return false;
 	const known = await db.syncMeta.get(TRAINING_HISTORY_KEY);
 	const from = known ? shiftDate(today(), -REFRESH_DAYS) : undefined;
-	await refreshTable<DexieTrainingSession>({
+	return refreshTable<DexieTrainingSession>({
 		table: db.trainingSessions,
 		syncTableName: 'trainingSessions',
 		refreshedKey: TRAINING_HISTORY_KEY,
@@ -115,6 +115,8 @@ async function saveSession(row: DexieTrainingSession): Promise<void> {
 	noteWrite(id);
 	requestDrain();
 }
+
+const storedSession = (id: string) => db.trainingSessions.get(id);
 
 async function deleteSession(id: string): Promise<void> {
 	await db.transaction('rw', db.trainingSessions, db.syncQueue, async () => {
@@ -181,6 +183,7 @@ export const trainingService = {
 	refresh,
 	refreshSessions,
 	refreshExercises,
+	storedSession,
 	saveSession,
 	deleteSession,
 	saveExercise,

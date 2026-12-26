@@ -9,6 +9,8 @@ export type WorkoutDraft = {
 	state: WorkoutState;
 	/** When it was last sent to the server, as an instant in milliseconds. */
 	uploadedAt: number | null;
+	/** The `rev` of that copy, null until it is stored. Another one there is a change made elsewhere. */
+	uploadedRev: number | null;
 };
 
 const PREFIX = 'training_session_v1_';

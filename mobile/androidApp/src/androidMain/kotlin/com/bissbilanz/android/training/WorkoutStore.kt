@@ -22,6 +22,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -91,6 +92,20 @@ class WorkoutStore(
 
     private fun store(next: WorkoutDraft) {
         publish(next)
+        persist()
+    }
+
+    /** Notes what was sent, without touching a tap that comes in at the same moment. */
+    private fun mark(
+        id: String,
+        uploadedAt: Long,
+        uploadedRev: Int?,
+    ) {
+        draft.update { if (it?.state?.id == id) it.copy(uploadedAt = uploadedAt, uploadedRev = uploadedRev) else it }
+        persist()
+    }
+
+    private fun persist() {
         scope.launch(writer) {
             val latest = draft.value ?: return@launch
             try {
@@ -145,16 +160,26 @@ class WorkoutStore(
     /** Sends a copy of the running workout, e.g. when its screen is left; the caller need not stay. */
     fun upload() = launchReporting { changes.withLock { uploadCopy() } }
 
-    private suspend fun uploadCopy() {
-        val running = draft.value ?: return
-        val empty =
-            running.state.doc.items
-                .isEmpty()
-        if (empty && running.uploadedAt == null) return
-        val sentAgo = running.uploadedAt?.let { now() - it }
-        if (sentAgo != null && sentAgo < UPLOAD_EVERY.inWholeMilliseconds) return
-        store(running.copy(uploadedAt = now()))
-        repository.saveSession(running.state.toSession(null))
+    /**
+     * Sends the running workout as it is now, before the user signs out, and waits for it. False
+     * when the server does not have it: its last sets are then on this device only.
+     */
+    suspend fun handOver(deliver: suspend () -> Unit): Boolean {
+        val id = change { uploadCopy(force = true) } ?: return true
+        deliver()
+        return !repository.isUnsent(id)
+    }
+
+    /** The id of the running workout, null when there is nothing in it to send. */
+    private suspend fun uploadCopy(force: Boolean = false): String? {
+        val (state, uploadedAt) = draft.value ?: return null
+        if (state.doc.items.isEmpty() && uploadedAt == null) return null
+        val sentAt = now()
+        if (!force && uploadedAt != null && sentAt - uploadedAt < UPLOAD_EVERY.inWholeMilliseconds) return state.id
+        mark(state.id, sentAt, null)
+        repository.saveSession(state.toSession(null))
+        mark(state.id, sentAt, state.doc.rev)
+        return state.id
     }
 
     /** Ends the workout and stores it; the running copy goes only once that has worked. */
@@ -174,15 +199,33 @@ class WorkoutStore(
             if (running?.uploadedAt != null) repository.deleteSession(running.state.id)
         }
 
-    /** Finishes a workout nobody has touched for a day; one without a set is dropped. */
+    /**
+     * Finishes a workout nobody has touched for a day; one without a set is dropped. Once other
+     * devices may change the copy that was sent, theirs wins; without an answer from the server
+     * nothing is closed.
+     */
     fun closeForgotten() =
         launchReporting {
             load()
-            val state = draft.value?.state
-            if (state != null && state.quietFor(now()) >= FINISH_AFTER) {
-                if (state.lastDoneAt() == null) discard() else finish(state.suggestedEnd())
+            val found = quiet() ?: return@launchReporting
+            if (found.uploadedAt != null && !repository.refresh()) return@launchReporting
+            val running = quiet() ?: return@launchReporting
+            val state = running.state
+            when {
+                isOvertaken(running) -> change { forget() }
+                state.quietFor(now()) < FINISH_AFTER -> Unit
+                state.lastDoneAt() == null -> discard()
+                else -> finish(state.suggestedEnd())
             }
         }
+
+    private fun quiet() = draft.value?.takeIf { it.state.quietFor(now()) >= FORGOTTEN_AFTER }
+
+    /** The copy that was sent has been deleted or corrected on another device since. */
+    private suspend fun isOvertaken(running: WorkoutDraft): Boolean {
+        val sent = running.uploadedRev ?: return false
+        return repository.session(running.state.id)?.doc?.rev != sent
+    }
 
     private fun launchReporting(block: suspend () -> Unit) {
         scope.launch {

@@ -358,6 +358,22 @@ extension L10n {
         localized("training_discard", en: "Discard workout", de: "Workout verwerfen")
     }
 
+    static var trainingSignOutTitle: String {
+        localized("training_sign_out_title", en: "A workout is still running", de: "Ein Workout läuft noch")
+    }
+
+    static var trainingSignOutMessage: String {
+        localized(
+            "training_sign_out_message",
+            en: "Its last sets have not been uploaded yet. Signing out removes them from this device.",
+            de: "Seine letzten Sätze wurden noch nicht hochgeladen. Beim Abmelden werden sie von diesem Gerät entfernt."
+        )
+    }
+
+    static var trainingSignOutAnyway: String {
+        localized("training_sign_out_anyway", en: "Sign out anyway", de: "Trotzdem abmelden")
+    }
+
     static var trainingDiscardTitle: String {
         localized("training_discard_title", en: "Discard this workout?", de: "Dieses Workout verwerfen?")
     }

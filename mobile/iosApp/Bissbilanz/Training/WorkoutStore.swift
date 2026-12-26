@@ -91,13 +91,24 @@ final class WorkoutStore {
     }
 
     /// Sends a copy of the running workout, for the case that this device never comes back.
-    func upload() {
+    func upload(force: Bool = false) {
         guard var running = draft, !running.state.doc.items.isEmpty || running.uploadedAt != nil else { return }
         let now = Self.now
-        if let sent = running.uploadedAt, now >= sent, now - sent < Self.uploadEvery { return }
+        if !force, let sent = running.uploadedAt, now >= sent, now - sent < Self.uploadEvery { return }
         running.uploadedAt = now
+        running.uploadedRev = nil
         store(running)
-        repository.save(running.state.session)
+        guard repository.save(running.state.session) else { return }
+        running.uploadedRev = running.state.doc.rev
+        store(running)
+    }
+
+    /// Sends the running workout as it is now, before the user signs out, and waits for it. False
+    /// when the server does not have it: its last sets are then on this device only.
+    func handOver() async -> Bool {
+        guard let id = draft?.state.id else { return true }
+        upload(force: true)
+        return await repository.deliver(sessionId: id)
     }
 
     /// Ends the workout and stores it; the running copy goes only once that has worked.
@@ -125,9 +136,29 @@ final class WorkoutStore {
         if workout.lastDoneAt == nil { discard() } else { finish(at: workout.suggestedEnd) }
     }
 
-    /// Finishes a workout nobody has touched for a day.
-    func closeForgotten() {
-        if let workout, workout.quiet(at: Self.now) >= Self.finishAfter { finishForgotten() }
+    /// Finishes a workout nobody has touched for a day. Once other devices may change the copy
+    /// that was sent, theirs wins; without an answer from the server nothing is closed.
+    func closeForgotten() async {
+        guard let found = quiet else { return }
+        if found.uploadedAt != nil {
+            guard await (try? repository.refresh()) != nil else { return }
+        }
+        guard let running = quiet else { return }
+        if isOvertaken(running) {
+            forget()
+        } else if running.state.quiet(at: Self.now) >= Self.finishAfter {
+            finishForgotten()
+        }
+    }
+
+    private var quiet: WorkoutDraft? {
+        draft.flatMap { $0.state.quiet(at: Self.now) >= Self.forgottenAfter ? $0 : nil }
+    }
+
+    /// The copy that was sent has been deleted or corrected on another device since.
+    private func isOvertaken(_ running: WorkoutDraft) -> Bool {
+        guard let sent = running.uploadedRev else { return false }
+        return repository.session(id: running.state.id)?.doc.rev != sent
     }
 
     /// Everything on this device belongs to whoever just signed out.

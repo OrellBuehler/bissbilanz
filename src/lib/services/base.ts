@@ -29,12 +29,13 @@ type RefreshTableOpts<T extends { id: string }> = {
 	cascadeDelete?: (staleIds: string[]) => Promise<void>;
 };
 
+/** False when the server did not answer; the table is then unchanged. */
 export async function refreshTable<T extends { id: string }>(
 	opts: RefreshTableOpts<T>
-): Promise<void> {
+): Promise<boolean> {
 	try {
 		const serverRows = await opts.fetchServer();
-		if (!serverRows) return;
+		if (!serverRows) return false;
 		const serverIds = new Set(serverRows.map((r) => r.id));
 		// Rows with an un-synced queued write are the local truth for now: a
 		// refresh must neither delete an offline-created row (the server doesn't
@@ -66,11 +67,13 @@ export async function refreshTable<T extends { id: string }>(
 			for (const tableName of [opts.syncTableName, opts.refreshedKey])
 				if (tableName) await db.syncMeta.put({ tableName, lastSyncedAt: Date.now() });
 		});
+		return true;
 	} catch (err) {
 		// fire-and-forget — offline or network error is fine
 		if (!(browser && !navigator.onLine)) {
 			Sentry.captureException(err, { extra: { syncTableName: opts.syncTableName } });
 		}
+		return false;
 	}
 }
 

@@ -102,6 +102,8 @@ fun SettingsScreen(navController: NavController) {
     val downgradeState by viewModel.downgradeState.collectAsStateWithLifecycle()
     val runPurpose by viewModel.runPurpose.collectAsStateWithLifecycle()
     val downgradeRunning = downgradeState.isInProgress
+    val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
+    val unsentWorkout by viewModel.unsentWorkout.collectAsStateWithLifecycle()
     var editedNutrients by remember { mutableStateOf<Set<String>?>(null) }
     var nutrientsDirty by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -155,6 +157,24 @@ fun SettingsScreen(navController: NavController) {
                         showUnsyncedSignOutDialog = false
                         viewModel.logout()
                     },
+                    tone = DialogActionTone.Destructive,
+                )
+            },
+        )
+    }
+
+    if (unsentWorkout) {
+        LedgerAlertDialog(
+            onDismissRequest = viewModel::keepWorkout,
+            title = stringResource(R.string.training_sign_out_title),
+            text = stringResource(R.string.training_sign_out_message),
+            dismissButton = {
+                DialogAction(stringResource(R.string.dialog_cancel), viewModel::keepWorkout, tone = DialogActionTone.Dismiss)
+            },
+            confirmButton = {
+                DialogAction(
+                    stringResource(R.string.bulk_upload_sign_out_confirm),
+                    { viewModel.logout(discardWorkout = true) },
                     tone = DialogActionTone.Destructive,
                 )
             },
@@ -366,7 +386,7 @@ fun SettingsScreen(navController: NavController) {
                     authState = authState,
                     pendingSyncCount = pendingSyncCount,
                     exportingData = exportingData,
-                    signOutEnabled = !downgradeRunning,
+                    signOutEnabled = !downgradeRunning && !signingOut,
                     serverHost = serverHost,
                     serverEditable = isLocalMode && serverConfig.canChange,
                     onServer = { showServerSheet = true },

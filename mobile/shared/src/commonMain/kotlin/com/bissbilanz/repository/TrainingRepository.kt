@@ -74,10 +74,13 @@ class TrainingRepository(
             .mapToList(Dispatchers.IO)
             .map { rows -> rows.mapNotNull { json.decodeOrNull<TrainingExercise>(it.jsonData) } }
 
-    /** All workouts the first time, the last [REFRESH_DAYS] days after that, and the own exercises. */
-    suspend fun refresh() {
-        if (appModeManager.isLocal) return
-        try {
+    /**
+     * All workouts the first time, the last [REFRESH_DAYS] days after that, and the own exercises.
+     * False when the server did not answer.
+     */
+    suspend fun refresh(): Boolean {
+        if (appModeManager.isLocal) return true
+        return try {
             val known = cacheDb.bissbilanzDatabaseQueries.selectSyncMeta(SYNC_META).executeAsOneOrNull() != null
             val from =
                 Clock.System
@@ -98,11 +101,16 @@ class TrainingRepository(
             withContext(Dispatchers.IO) {
                 cacheDb.bissbilanzDatabaseQueries.upsertSyncMeta(SYNC_META, Clock.System.now().toString())
             }
+            true
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             errorReporter.captureException(e)
+            false
         }
     }
+
+    /** The queue still holds a change to this workout, one the server refused included. */
+    suspend fun isUnsent(id: String): Boolean = syncQueue.all().any { it.operation.affectedId == id }
 
     /** Stores a workout and queues it as a whole; an older write of it still waiting is dropped. */
     suspend fun saveSession(session: TrainingSession) {

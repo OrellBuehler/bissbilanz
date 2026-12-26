@@ -33,6 +33,7 @@ let onStorage: (event: { key: string }) => void;
 const catalogModule = await import('$lib/training/catalog');
 const { db } = await import('$lib/db');
 const { clearWorkoutDrafts, draftKey } = await import('$lib/training/draft');
+const { trainingService } = await import('$lib/services/training-service.svelte');
 const store = await import('$lib/stores/workout.svelte');
 
 const squat = (): TrainingItem =>
@@ -59,6 +60,7 @@ beforeEach(async () => {
 afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.useRealTimers();
+	vi.restoreAllMocks();
 });
 
 describe('the running workout', () => {
@@ -254,6 +256,62 @@ describe('ending a workout', () => {
 });
 
 describe('a forgotten workout', () => {
+	/** A workout with one set whose copy was sent, `hours` later; the server answers with `change`. */
+	async function abandoned(hours: number, change?: (id: string) => Promise<unknown>) {
+		const { id } = await store.startWorkout({ items: [squat()] });
+		vi.setSystemTime(NOW + 10 * 60_000);
+		store.dispatchWorkout(done('a'));
+		await store.uploadWorkout();
+		await db.syncQueue.clear();
+		vi.setSystemTime(NOW + hours * HOUR);
+		vi.spyOn(trainingService, 'refreshSessions').mockImplementation(async () => {
+			await change?.(id);
+			return !!change;
+		});
+		return id;
+	}
+	const correct = (id: string) =>
+		db.trainingSessions
+			.where('id')
+			.equals(id)
+			.modify((row) => {
+				row.endedAt = new Date(NOW + HOUR).toISOString();
+				row.doc.rev++;
+			});
+
+	test.each([3, 25])('gives way to its deletion on another device after %i h', async (hours) => {
+		await abandoned(hours, (id) => db.trainingSessions.delete(id));
+		await store.closeForgottenWorkout();
+		expect(store.getWorkout()).toBeNull();
+		expect(await db.trainingSessions.count()).toBe(0);
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test.each([3, 25])('gives way to a correction on another device after %i h', async (hours) => {
+		const id = await abandoned(hours, correct);
+		await store.closeForgottenWorkout();
+		expect(store.getWorkout()).toBeNull();
+		expect((await db.trainingSessions.get(id))!.endedAt).toBe(new Date(NOW + HOUR).toISOString());
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('ends as usual when the copy that was sent is unchanged', async () => {
+		const id = await abandoned(25, async () => {});
+		await store.closeForgottenWorkout();
+		expect(store.getWorkout()).toBeNull();
+		expect((await db.trainingSessions.get(id))!.endedAt).toBe(
+			new Date(NOW + 10 * 60_000).toISOString()
+		);
+		expect(await db.syncQueue.count()).toBe(1);
+	});
+
+	test('stays open while the server does not answer', async () => {
+		await abandoned(25);
+		await store.closeForgottenWorkout();
+		expect(store.getWorkout()).not.toBeNull();
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
 	test('is left alone for a day, then ends with its last set', async () => {
 		const { id } = await store.startWorkout({ items: [squat()] });
 		vi.setSystemTime(NOW + 10 * 60_000);
