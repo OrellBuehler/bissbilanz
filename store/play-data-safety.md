@@ -18,7 +18,7 @@ in-app (Settings → Delete account) and https://bissbilanz.orellbuehler.ch/acco
 | Personal info → Email address               | Yes       | No     | Yes (local mode) | Account management                                                                                       |
 | Personal info → User IDs                    | Yes       | No     | Yes (local mode) | Account management (identifier from the sign-in provider)                                                |
 | Health & fitness → Health info              | Yes       | No     | Yes (local mode) | App functionality (food/weight/sleep logs)                                                               |
-| Health & fitness → Fitness info             | Yes       | No     | Yes              | App functionality (activity calories of a day, typed in or from workouts)                                |
+| Health & fitness → Fitness info             | Yes       | No     | Yes              | App functionality (activity calories of a day, typed in or from workouts; logged workouts and exercises) |
 | Photos & videos → Photos                    | Yes       | No     | Yes              | App functionality (food/recipe photos, AI estimation)                                                    |
 | App activity → Other user-generated content | Yes       | No     | Yes (local mode) | App functionality (foods, recipes, notes)                                                                |
 | App info & performance → Crash logs         | Yes       | No     | No               | Analytics (Sentry crash reporting); linked to the account via a persistent internal user ID              |
