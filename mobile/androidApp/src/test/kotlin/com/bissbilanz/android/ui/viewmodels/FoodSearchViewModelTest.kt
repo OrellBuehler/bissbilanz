@@ -562,4 +562,36 @@ class FoodSearchViewModelTest {
             assertEquals(UiMessage(R.string.food_search_off_add_failed), vm.snackbarMessage.value)
             assertEquals(false, vm.isResolvingOff.value)
         }
+
+    @Test
+    fun theRatedTabNarrowsItsOwnListAndSearchesOnlyOnceItIsLeft() =
+        runTest {
+            coEvery { foodRepo.searchFoods("curry") } returns listOf(testFood())
+
+            val vm = viewModel()
+            vm.selectTab(FoodSearchViewModel.TAB_RATED)
+            vm.updateQuery("curry")
+            advanceUntilIdle()
+
+            assertEquals("curry", vm.query.value)
+            coVerify(exactly = 0) { foodRepo.searchFoods(any()) }
+
+            vm.selectTab(FoodSearchViewModel.TAB_ALL)
+            advanceUntilIdle()
+
+            assertEquals("curry", vm.query.value)
+            assertEquals(listOf("food-1"), vm.searchResults.value.map { it.id })
+        }
+
+    @Test
+    fun aSearchOpenedFromElsewhereLeavesTheRatedTab() =
+        runTest {
+            val vm = viewModel()
+            vm.selectTab(FoodSearchViewModel.TAB_RATED)
+            vm.openSearch("curry")
+            advanceUntilIdle()
+
+            assertEquals(FoodSearchViewModel.TAB_ALL, vm.selectedTab.value)
+            coVerify { foodRepo.searchFoods("curry") }
+        }
 }

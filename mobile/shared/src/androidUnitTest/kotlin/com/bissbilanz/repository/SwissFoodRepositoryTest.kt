@@ -81,6 +81,7 @@ class SwissFoodRepositoryTest {
             isFavorite = 0L,
             barcode = food.barcode,
             jsonData = json.encodeToString(food),
+            rating = food.rating?.toLong(),
         )
     }
 

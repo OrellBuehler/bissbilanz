@@ -19,6 +19,7 @@ import com.bissbilanz.test.appModeManager
 import com.bissbilanz.test.inMemoryCacheDatabase
 import com.bissbilanz.test.inMemoryUserDataDatabase
 import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.RatingEdit
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -99,6 +100,7 @@ class RecipeRepositoryTest {
             isFavorite = 0L,
             barcode = null,
             jsonData = json.encodeToString(food),
+            rating = food.rating?.toLong(),
         )
     }
 
@@ -132,6 +134,52 @@ class RecipeRepositoryTest {
             assertEquals(listOf("temp_f1"), decoded.ingredients.map { it.foodId })
             assertEquals(listOf(200.0), decoded.ingredients.map { it.quantity })
             assertEquals(65.0, decoded.calories)
+        }
+
+    @Test
+    fun ratingARecipeKeepsItsIngredientsAndClearingTheStarsKeepsTheNote() =
+        runTest {
+            insertLocalFood("temp_f1")
+            val created =
+                repository.createRecipe(
+                    RecipeCreate(
+                        name = "Rice Bowl",
+                        totalServings = 4.0,
+                        ingredients = listOf(RecipeIngredientInput("temp_f1", 200.0, ServingUnit.g)),
+                    ),
+                )
+
+            val rated = repository.rateRecipe(created.id, RatingEdit.Stars(5))
+            repository.rateRecipe(created.id, RatingEdit.Note("Twice the sauce"))
+            val cleared = repository.rateRecipe(created.id, RatingEdit.Stars(null))
+
+            assertEquals(5, rated.rating)
+            assertEquals(65.0, rated.calories)
+            assertEquals(listOf("temp_f1"), cleared.ingredients.map { it.foodId })
+            assertNull(cleared.rating)
+            assertEquals("Twice the sauce", cleared.ratingNote)
+        }
+
+    @Test
+    fun aDuplicatedRecipeStartsUnrated() =
+        runTest {
+            insertLocalFood("temp_f1")
+            val created =
+                repository.createRecipe(
+                    RecipeCreate(
+                        name = "Rice Bowl",
+                        totalServings = 4.0,
+                        ingredients = listOf(RecipeIngredientInput("temp_f1", 200.0, ServingUnit.g)),
+                        rating = 4,
+                        ratingNote = "Good",
+                    ),
+                )
+            assertEquals(4, created.rating)
+
+            val copy = repository.duplicateRecipe(created.id, "Rice Bowl (copy)")
+
+            assertNull(copy.rating)
+            assertNull(copy.ratingNote)
         }
 
     @Test

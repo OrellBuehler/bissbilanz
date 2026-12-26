@@ -30,6 +30,7 @@ import com.bissbilanz.test.appModeManager
 import com.bissbilanz.test.inMemoryCacheDatabase
 import com.bissbilanz.test.inMemoryUserDataDatabase
 import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.RatingEdit
 import com.bissbilanz.util.resolvedCalories
 import com.bissbilanz.util.resolvedName
 import com.bissbilanz.util.resolvedProtein
@@ -41,6 +42,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlinx.serialization.encodeToString
@@ -155,7 +157,7 @@ class FoodRepositoryTest {
 
             repository.refreshFoods()
 
-            val stored = cacheDb.bissbilanzDatabaseQueries.selectSyncMeta("foods_delta_checkpoint").executeAsOne()
+            val stored = cacheDb.bissbilanzDatabaseQueries.selectSyncMeta("foods_delta_checkpoint_rating").executeAsOne()
             assertEquals("2026-10-05T10:05:00Z", stored)
 
             coEvery { api.getFoodsDelta(any(), any(), any()) } returns deltaPage(emptyList())
@@ -177,7 +179,7 @@ class FoodRepositoryTest {
 
             assertEquals(
                 "2026-10-05T10:00:00Z",
-                cacheDb.bissbilanzDatabaseQueries.selectSyncMeta("foods_delta_checkpoint").executeAsOne(),
+                cacheDb.bissbilanzDatabaseQueries.selectSyncMeta("foods_delta_checkpoint_rating").executeAsOne(),
             )
             assertEquals(setOf("1"), cachedIds())
         }
@@ -789,6 +791,111 @@ class FoodRepositoryTest {
             assertEquals("Renamed", stored.name)
             assertTrue(stored.isFavorite)
             assertEquals(listOf("cake"), stored.labels)
+        }
+
+    private fun storedFood(id: String): Food =
+        json.decodeFromString(
+            db.userDataDatabaseQueries
+                .selectFoodById(id)
+                .executeAsOne()
+                .jsonData,
+        )
+
+    @Test
+    fun ratingAFoodQueuesOnlyTheRatingAndUpdatesTheDevicesCopy() =
+        runTest {
+            seedFoodInCache(TestFixtures.food(id = "srv-1", name = "Every Curry"))
+            val queued = mutableListOf<SyncOperation>()
+            coEvery { syncQueue.enqueue(capture(queued)) } returns Unit
+
+            val rated = repository.rateFood("srv-1", RatingEdit.Stars(4))
+            repository.rateFood("srv-1", RatingEdit.Note("  Extra rice  "))
+
+            assertEquals(4, rated?.rating)
+            assertEquals(
+                listOf<SyncOperation>(
+                    SyncOperation.PatchFood("srv-1", """{"rating":4}""", emptyList()),
+                    SyncOperation.PatchFood("srv-1", """{"ratingNote":"Extra rice"}""", emptyList()),
+                ),
+                queued,
+            )
+            assertEquals(4, storedFood("srv-1").rating)
+            assertEquals("Extra rice", storedFood("srv-1").ratingNote)
+            assertEquals(listOf("srv-1"), repository.ratedFoods().first().map { it.id })
+        }
+
+    @Test
+    fun clearingTheStarsKeepsTheNoteAndSendsAnExplicitNull() =
+        runTest {
+            seedFoodInCache(TestFixtures.food(id = "srv-1", name = "Every Curry").copy(rating = 2, ratingNote = "Too salty"))
+            val queued = mutableListOf<SyncOperation>()
+            coEvery { syncQueue.enqueue(capture(queued)) } returns Unit
+
+            val cleared = repository.rateFood("srv-1", RatingEdit.Stars(null))
+
+            assertNull(cleared?.rating)
+            assertEquals("Too salty", cleared?.ratingNote)
+            assertEquals(listOf<SyncOperation>(SyncOperation.PatchFood("srv-1", "{}", listOf("rating"))), queued)
+            assertEquals(emptyList(), repository.ratedFoods().first())
+        }
+
+    @Test
+    fun ratingAFoodThatIsNotUploadedYetGoesIntoItsQueuedCreate() =
+        runTest {
+            val queue = SyncQueue(cacheDb, json, appModeManager())
+            val offline =
+                FoodRepository(
+                    api,
+                    db,
+                    cacheDb,
+                    queue,
+                    json,
+                    NoopErrorReporter(),
+                    appModeManager(),
+                    mockk<OpenFoodFactsClient>(relaxed = true),
+                    mockk<ConnectivityProvider>(relaxed = true) { every { isOnline } returns MutableStateFlow(false) },
+                    kotlinx.coroutines.Dispatchers.Unconfined,
+                )
+            val created =
+                offline.createFood(
+                    FoodCreate(
+                        name = "Every Curry",
+                        servingSize = 1.0,
+                        servingUnit = ServingUnit.serving,
+                        calories = 520.0,
+                        protein = 24.0,
+                        carbs = 60.0,
+                        fat = 18.0,
+                        fiber = 9.0,
+                    ),
+                )
+
+            offline.rateFood(created.id, RatingEdit.Stars(5))
+            offline.rateFood(created.id, RatingEdit.Note("Again"))
+            offline.rateFood(created.id, RatingEdit.Stars(null))
+
+            val create = queue.all().single().operation as SyncOperation.CreateFood
+            val body = json.decodeFromString<FoodCreate>(create.body)
+            assertNull(body.rating)
+            assertEquals("Again", body.ratingNote)
+            assertEquals("Every Curry", body.name)
+        }
+
+    @Test
+    fun refreshKeepsARatingThatIsStillQueued() =
+        runTest {
+            seedFoodInCache(TestFixtures.food(id = "srv-1", name = "Every Curry").copy(rating = 4))
+            coEvery { syncQueue.all() } returns
+                listOf(
+                    pendingUpdate("srv-1").copy(operation = SyncOperation.PatchFood("srv-1", """{"rating":4}""", emptyList())),
+                )
+            coEvery { api.getFoodsPaginated(any(), any()) } returns
+                FoodsListResponse(foods = listOf(TestFixtures.food(id = "srv-1", name = "Every Curry")), total = 1)
+
+            val page = repository.fetchFoodsPaginated()
+
+            assertEquals(4, page.foods.single().rating)
+            assertEquals(4, storedFood("srv-1").rating)
         }
 
     @Test
@@ -1710,6 +1817,7 @@ class FoodRepositoryTest {
             isFavorite = if (food.isFavorite) 1L else 0L,
             barcode = food.barcode,
             jsonData = json.encodeToString(food),
+            rating = food.rating?.toLong(),
         )
     }
 }

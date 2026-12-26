@@ -89,6 +89,7 @@ class WhereUsedTest {
             isFavorite = 0L,
             barcode = null,
             jsonData = json.encodeToString(food),
+            rating = food.rating?.toLong(),
         )
         return food
     }

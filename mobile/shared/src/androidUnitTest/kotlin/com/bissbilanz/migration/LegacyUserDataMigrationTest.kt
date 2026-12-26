@@ -105,7 +105,7 @@ class LegacyUserDataMigrationTest {
 
         // Data written after the migration must survive a re-run (e.g. app restart).
         val queries = UserDataDatabase(target).userDataDatabaseQueries
-        queries.insertFood("food-3", "New", null, 1.0, 0.0, 0.0, 0.0, 0.0, 0L, null, "{}")
+        queries.insertFood("food-3", "New", null, 1.0, 0.0, 0.0, 0.0, 0.0, 0L, null, "{}", null)
 
         LegacyUserDataMigration.run(source, target)
 

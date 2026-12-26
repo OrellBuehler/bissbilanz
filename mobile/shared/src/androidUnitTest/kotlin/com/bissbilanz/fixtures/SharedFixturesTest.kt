@@ -38,6 +38,8 @@ import com.bissbilanz.recap.RecapCalendar
 import com.bissbilanz.server.ServerUrl
 import com.bissbilanz.server.ServerUrlResult
 import com.bissbilanz.server.serverVersionSupported
+import com.bissbilanz.util.RatingPromptEntry
+import com.bissbilanz.util.RatingPromptInput
 import com.bissbilanz.util.RecipeScaleMode
 import com.bissbilanz.util.ScheduleRule
 import com.bissbilanz.util.SupplementSchedule
@@ -48,6 +50,7 @@ import com.bissbilanz.util.cookedWeightServingSize
 import com.bissbilanz.util.gramsToServings
 import com.bissbilanz.util.mealForCurrentTime
 import com.bissbilanz.util.normalizeMealType
+import com.bissbilanz.util.ratingPrompt
 import com.bissbilanz.util.recipeScaleFactor
 import com.bissbilanz.util.recipeServingAmount
 import com.bissbilanz.util.scaleIngredients
@@ -99,6 +102,9 @@ class SharedFixturesTest {
 
     @Test
     fun supplementScheduleFixture() = runFixture("supplement-schedule.json", ::runSupplementSchedule)
+
+    @Test
+    fun ratingPromptFixture() = runFixture("rating-prompt.json", ::runRatingPrompt)
 
     @Test
     fun supplementIntakeFixture() = runFixture("supplement-intake.json", ::runSupplementIntake)
@@ -263,6 +269,28 @@ class SharedFixturesTest {
             }
 
             "lowerBoundVerdict" -> JsonPrimitive(lowerBoundVerdict(i.string("verdict"), i.string("type")))
+
+            else -> error("no Kotlin harness for fn ${case.fn}")
+        }
+    }
+
+    private fun runRatingPrompt(case: FixtureCase): JsonElement {
+        val i = case.input
+        return when (case.fn) {
+            "ratingPrompt" ->
+                ratingPrompt(
+                    RatingPromptInput(
+                        today = i.string("today"),
+                        answeredOn = i.stringOrNull("answeredOn"),
+                        asked = i.strings("asked").toSet(),
+                        hasRatings = i.getValue("hasRatings").jsonPrimitive.boolean,
+                        unrated = i.strings("unrated").toSet(),
+                        yesterday =
+                            i.getValue("yesterday").jsonArray.map { it.jsonObject }.map {
+                                RatingPromptEntry(it.string("id"), it.stringOrNull("itemId"), it.double("kcal"))
+                            },
+                    ),
+                ).json()
 
             else -> error("no Kotlin harness for fn ${case.fn}")
         }

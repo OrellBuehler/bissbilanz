@@ -79,7 +79,7 @@ class BulkPackageImporterTest {
         barcode: String? = null,
     ) {
         val food = TestFixtures.food(id = id, name = name).copy(brand = brand, barcode = barcode)
-        queries.insertFood(id, name, brand, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, barcode, json.encodeToString(food))
+        queries.insertFood(id, name, brand, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, barcode, json.encodeToString(food), null)
     }
 
     @Test

@@ -19,6 +19,7 @@ import com.bissbilanz.api.generated.model.FoodMerge
 import com.bissbilanz.api.generated.model.FoodMergeOverrides
 import com.bissbilanz.api.generated.model.FoodRecent
 import com.bissbilanz.api.generated.model.FoodResponse
+import com.bissbilanz.api.generated.model.FoodUpdate
 import com.bissbilanz.api.generated.model.FoodUsageResponse
 import com.bissbilanz.api.generated.model.FoodsListResponse
 import com.bissbilanz.api.generated.model.FoodsRecentResponse
@@ -151,6 +152,22 @@ interface FoodsApi : ApiTransport {
     suspend fun updateFood(
         id: String,
         food: FoodCreate,
+        idempotencyKey: String? = null,
+        clientEditedAt: String? = null,
+        clearedKeys: Collection<String> = emptyList(),
+    ): Food {
+        val key = idempotencyKey ?: Uuid.random().toString()
+        val editedAt = clientEditedAt ?: Clock.System.now().toString()
+        val response: FoodResponse =
+            patchRawJson("/api/foods/$id", json.encodePartialUpdate(food, clearedKeys).toString(), key, editedAt)
+        return response.food
+    }
+
+    /** Writes only the fields [food] holds and clears [clearedKeys]; the rest of the food stays. */
+    @OptIn(ExperimentalUuidApi::class)
+    suspend fun patchFood(
+        id: String,
+        food: FoodUpdate,
         idempotencyKey: String? = null,
         clientEditedAt: String? = null,
         clearedKeys: Collection<String> = emptyList(),

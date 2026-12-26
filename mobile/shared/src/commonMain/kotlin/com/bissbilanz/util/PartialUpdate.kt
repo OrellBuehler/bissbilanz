@@ -84,6 +84,8 @@ enum class RecipeField(
     override val jsonKey: String,
 ) : ClearableField {
     COOKED_WEIGHT("cookedWeight"),
+    RATING("rating"),
+    RATING_NOTE("ratingNote"),
 }
 
 /**

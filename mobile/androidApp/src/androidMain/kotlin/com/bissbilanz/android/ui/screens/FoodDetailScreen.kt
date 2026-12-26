@@ -13,9 +13,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
@@ -65,6 +65,7 @@ import com.bissbilanz.android.ui.components.MealPickerSheet
 import com.bissbilanz.android.ui.components.MergeConfirmDialog
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.RatingSection
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.SplitSegment
 import com.bissbilanz.android.ui.components.Stepper
@@ -88,11 +89,14 @@ import com.bissbilanz.repository.FoodEnrichmentException
 import com.bissbilanz.repository.FoodMergeUnavailableException
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.PreferencesRepository
+import com.bissbilanz.util.RatingEdit
 import com.bissbilanz.util.SWISS_SOURCE_URL
 import com.bissbilanz.util.formatAsInt
 import com.bissbilanz.util.isSwissSource
 import com.bissbilanz.util.mealForCurrentTime
 import com.bissbilanz.util.toLocalizedDoubleOrNull
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -160,7 +164,9 @@ fun FoodDetailScreen(
     var showMergeTargetPicker by rememberSaveable { mutableStateOf(false) }
     var mergeTarget by remember { mutableStateOf<Food?>(null) }
     var isMerging by remember { mutableStateOf(false) }
+    var ratingMessage by remember { mutableStateOf<UiMessage?>(null) }
     val scope = rememberCoroutineScope()
+    val appScope: CoroutineScope = koinInject()
     val snackbarHostState = remember { SnackbarHostState() }
 
     val loadFailedMessage = stringResource(R.string.food_detail_load_failed)
@@ -172,6 +178,7 @@ fun FoodDetailScreen(
     val mergeOfflineMessage = stringResource(R.string.food_merge_unavailable_offline)
 
     UiMessageSnackbar(enrichMessage, snackbarHostState) { enrichMessage = null }
+    UiMessageSnackbar(ratingMessage, snackbarHostState) { ratingMessage = null }
 
     LaunchedEffect(foodId, loadAttempt) {
         isLoading = true
@@ -373,6 +380,19 @@ fun FoodDetailScreen(
         }
     }
 
+    // The app's scope, not the screen's: a note typed just before leaving is saved after it is gone.
+    fun rate(edit: RatingEdit) {
+        appScope.launch(Dispatchers.Main) {
+            try {
+                food = foodRepo.rateFood(foodId, edit) ?: food
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                errorReporter.captureException(e)
+                ratingMessage = UiMessage(R.string.rating_save_failed)
+            }
+        }
+    }
+
     // The bar's button logs the shown amount to the meal for the time of day, today; the
     // menu's "Log with details" keeps the full sheet (meal, day, time, note).
     fun logNow(f: Food) {
@@ -409,7 +429,7 @@ fun FoodDetailScreen(
                     val f = food
                     if (f != null) {
                         HeaderIconAction(
-                            if (f.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                            if (f.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             stringResource(R.string.action_favorite),
                             {
                                 scope.launch {
@@ -559,6 +579,9 @@ fun FoodDetailScreen(
                                     gramsColumn(R.string.macro_fiber, f.fiber * servings, Ledger.colors.fiber),
                                 ),
                         )
+
+                        Spacer(modifier = Modifier.height(Dimens.CardGap))
+                        RatingSection(rating = f.rating, note = f.ratingNote, onEdit = ::rate)
 
                         ExtendedNutrientSections(food = f, visibleNutrients = visibleNutrients, servings = servings)
 

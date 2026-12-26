@@ -69,6 +69,7 @@ class LocalFoodMirrorScaleTest {
                     isFavorite = 0L,
                     barcode = null,
                     jsonData = json.encodeToString(food),
+                    rating = food.rating?.toLong(),
                 )
             }
         }

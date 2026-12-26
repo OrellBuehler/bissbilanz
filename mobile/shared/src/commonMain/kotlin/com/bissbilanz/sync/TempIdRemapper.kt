@@ -34,6 +34,10 @@ internal fun remapTempIds(
             op.copy(id = remap(op.id))
         }
 
+        is SyncOperation.PatchFood -> {
+            op.copy(id = remap(op.id))
+        }
+
         is SyncOperation.DeleteFood -> {
             op.copy(id = remap(op.id))
         }

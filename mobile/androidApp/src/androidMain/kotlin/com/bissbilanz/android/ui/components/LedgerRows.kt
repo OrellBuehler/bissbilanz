@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.util.ratingOrNull
 import kotlin.math.roundToInt
 
 // The ledger lines beyond LedgerRow: a line that opens a picker or a menu, a line with a
@@ -281,8 +282,9 @@ fun macroLine(
  * The 60dp two-line picker row of every list of foods and recipes (Log food, Foods,
  * Favorites, Recipes, pickers): [name] over a meta line — the [brand] in Geist, then the mono
  * [meta] (usually [macroLine]) — the mono [calories] on the right and, with [onAdd], the accent
- * "+" that logs one serving. [onLongClick] opens a row's menu; [trailing] replaces the "+"
- * (a decorative mark, a chevron).
+ * "+" that logs one serving. [rating] marks the user's stars beside the name and [note] takes the
+ * place of the meta line (the Rated list). [onLongClick] opens a row's menu; [trailing] replaces
+ * the "+" (a decorative mark, a chevron).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -300,6 +302,8 @@ fun LedgerPickRow(
     addDescription: String? = null,
     enabled: Boolean = true,
     nameBadge: (@Composable () -> Unit)? = null,
+    rating: Int? = null,
+    note: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val brandFamily = Ledger.type.caption.fontFamily
@@ -336,9 +340,18 @@ fun LedgerPickRow(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     nameBadge?.invoke()
+                    ratingOrNull(rating)?.let { RatingMark(it) }
                 }
                 val brandText = brand?.takeIf { it.isNotBlank() }
-                if (!meta.isNullOrEmpty() || brandText != null) {
+                if (!note.isNullOrBlank()) {
+                    Text(
+                        stringResource(R.string.rating_note_quote, note.trim()),
+                        style = Ledger.type.caption,
+                        color = Ledger.colors.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (!meta.isNullOrEmpty() || brandText != null) {
                     // A brand is a name, set in Geist; the figures after it in mono.
                     Text(
                         buildAnnotatedString {

@@ -20,8 +20,10 @@ import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.sync.rewriteQueuedCreate
 import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.RatingEdit
 import com.bissbilanz.util.RecipeField
 import com.bissbilanz.util.caseInsensitiveNamePattern
+import com.bissbilanz.util.cleared
 import com.bissbilanz.util.computeRecipePerServingMacros
 import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.isTempId
@@ -31,6 +33,7 @@ import com.bissbilanz.util.normalizeLabel
 import com.bissbilanz.util.normalizeLabels
 import com.bissbilanz.util.runHook
 import com.bissbilanz.util.serverTotalsToPerServing
+import com.bissbilanz.util.toRecipeUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -103,6 +106,8 @@ class RecipeRepository(
                             ingredients = cached?.ingredients ?: emptyList(),
                             steps = cachedStepsFor(s.stepCount, cached),
                             labels = s.labels ?: cached?.labels,
+                            rating = s.rating,
+                            ratingNote = s.ratingNote,
                         ).serverTotalsToPerServing()
                     cacheRecipe(recipe)
                 }
@@ -240,6 +245,9 @@ class RecipeRepository(
                             steps = recipe.steps?.toRecipeSteps() ?: existing.steps,
                             cookedWeight =
                                 cleared.pick(RecipeField.COOKED_WEIGHT, recipe.cookedWeight, existing.cookedWeight),
+                            rating = cleared.pick(RecipeField.RATING, recipe.rating, existing.rating),
+                            ratingNote =
+                                cleared.pick(RecipeField.RATING_NOTE, recipe.ratingNote, existing.ratingNote),
                         ).withRecomputedMacros()
                 withContext(Dispatchers.IO) { cacheRecipe(updated) }
                 updated
@@ -252,6 +260,8 @@ class RecipeRepository(
                     isFavorite = recipe.isFavorite ?: false,
                     imageUrl = recipe.imageUrl,
                     cookedWeight = recipe.cookedWeight,
+                    rating = recipe.rating,
+                    ratingNote = recipe.ratingNote,
                     calories = 0.0,
                     protein = 0.0,
                     carbs = 0.0,
@@ -268,6 +278,12 @@ class RecipeRepository(
         }
         return result
     }
+
+    /** Saves the user's stars or note, and nothing else. */
+    suspend fun rateRecipe(
+        id: String,
+        edit: RatingEdit,
+    ): RecipeDetail = updateRecipe(id, edit.toRecipeUpdate(), edit.cleared())
 
     /** The cache-side counterpart of the explicit null a partial-update request carries. */
     private fun <T> Set<RecipeField>.pick(
@@ -453,6 +469,8 @@ class RecipeRepository(
                     steps = update.steps ?: body.steps,
                     isFavorite = update.isFavorite ?: body.isFavorite,
                     cookedWeight = cleared.pick(RecipeField.COOKED_WEIGHT, update.cookedWeight, body.cookedWeight),
+                    rating = cleared.pick(RecipeField.RATING, update.rating, body.rating),
+                    ratingNote = cleared.pick(RecipeField.RATING_NOTE, update.ratingNote, body.ratingNote),
                 )
             create.copy(body = json.encodeToString(merged))
         }
@@ -489,6 +507,8 @@ class RecipeRepository(
             isFavorite = recipe.isFavorite ?: false,
             imageUrl = recipe.imageUrl,
             cookedWeight = recipe.cookedWeight,
+            rating = recipe.rating,
+            ratingNote = recipe.ratingNote,
             calories = 0.0,
             protein = 0.0,
             carbs = 0.0,
