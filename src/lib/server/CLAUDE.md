@@ -1,8 +1,9 @@
 # Server code
 
-`/api/*` and the MCP tools are a public contract (shipped Android/iOS builds, offline queues replaying old requests, MCP clients). Changes to `validation/`, `openapi.ts`, `mcp/`, `schema.ts` and `client-version.ts` fall under it.
+`/api/*` and the MCP tools are a public contract (shipped Android/iOS builds, offline queues replaying old requests, MCP clients). Changes to `validation/`, `openapi.ts`, `mcp/`, `schema.ts`, `client-version.ts` and `min-client-versions.ts` fall under it.
 
 - Additive only: never remove/rename a field, endpoint, tool or parameter; never add a required request field; never tighten validation on existing input; never change the meaning of an existing field.
+- An old build saves without the fields it does not know: absent keeps the stored value, and a list replaced as a whole keeps what its unchanged items had (`tests/fixtures/shipped/writes.json`).
 - Migrations are expand/contract: no `DROP`/`RENAME`/type change in the release that stops using the column (`-- destructive-ok: <reason>` for a reviewed one). Never `db:push`.
 - After touching routes, validation schemas or MCP tools: `bun run api:generate` (and `bun run mcp:generate` for MCP), then `scripts/api/verify.sh`. A changed sync payload also needs `bun run api:fixtures:sync` (Docker) and the regenerated `tests/fixtures/sync/` committed.
 - Throttle with `rateLimit()`: it throws `RateLimitError`, which sets `Retry-After`. An expected rejection (429, duplicate barcode, …) is a Sentry breadcrumb, never `captureException`; one throttled client otherwise floods Sentry (BISSBILANZ-49).

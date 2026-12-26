@@ -157,6 +157,19 @@ describe('supplements in the insights', () => {
 		expect(saved.ingredients[1].food.zinc).toBe(15);
 	});
 
+	it('keep the servings of an unchanged ingredient unless others are given', async () => {
+		const supplement = await create('Omega-3', [
+			{ ...pill('Omega-3', '2 capsules', { omega3: 0.6 }), servings: 2 }
+		]);
+		const servings = async (sent: Record<string, number>) => {
+			const saved = await save(supplement.id, [{ ...pill('Omega-3', '2 capsules'), ...sent }]);
+			return saved.ingredients[0].servings;
+		};
+		expect(await servings({ servings: 1 })).toBe(2);
+		expect(await servings({})).toBe(2);
+		expect(await servings({ servings: 3 })).toBe(3);
+	});
+
 	it('get the amount an old dose spells out once the supplement is saved again', async () => {
 		const supplement = await create('Calcium', [pill('Calcium', '400 mg')]);
 		const [{ foodId }] = supplement.ingredients;
