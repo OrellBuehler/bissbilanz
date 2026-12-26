@@ -7,7 +7,8 @@ import SwiftUI
 /// (the row's "+" adds one serving directly); on today Recent opens with
 /// "Fits what's left" (`BudgetSuggestions.fits`). Without a date it is the Foods
 /// tab: the same list as a catalog, where a row opens the log form and the
-/// header holds the create, share, import and merge actions.
+/// header holds the create, share, import and merge actions, with a Rated tab
+/// that groups the user's own verdicts from five stars down.
 struct FoodSearchView: View {
     /// Presented with `sheet(item:)` so the export sheet is built with the
     /// picked ids; an `isPresented` sheet captured the empty list and its
@@ -22,6 +23,7 @@ struct FoodSearchView: View {
         case favorites
         case all
         case recipes
+        case rated
     }
 
     @Environment(FoodRepository.self) private var foodRepository
@@ -62,6 +64,10 @@ struct FoodSearchView: View {
     @State private var recentFoods: [Food] = []
     @State private var recentLoaded = false
     @State private var favoriteFoods: [Food] = []
+    /// By name; nil until the Rated tab has read them.
+    @State private var ratedFoods: [Food]?
+    /// The food whose sheet is open or was the last one open.
+    @State private var openedFoodId: String?
     /// Nil until the user picks a tab: Log food opens on Recent, Foods on All.
     @State private var pickedTab: PickerTab?
     @State private var isSearching = false
@@ -124,7 +130,7 @@ struct FoodSearchView: View {
     }
 
     private var tabs: [PickerTab] {
-        isLogMode ? [.recent, .favorites, .all, .recipes] : [.all, .recent, .favorites]
+        isLogMode ? [.recent, .favorites, .all, .recipes] : [.all, .recent, .favorites, .rated]
     }
 
     private var currentTab: PickerTab {
@@ -160,6 +166,7 @@ struct FoodSearchView: View {
                 case .recent: recentTab
                 case .favorites: favoritesTab
                 case .recipes: recipesTab
+                case .rated: ratedTab
                 case .all: allTab
                 }
             }
@@ -197,7 +204,10 @@ struct FoodSearchView: View {
             showQuickEntry: $showQuickEntry,
             showAIMeal: $showAIMeal,
             toastMessage: $toastMessage,
-            onSheetDismissed: { resignSearchKeyboard() },
+            onSheetDismissed: {
+                resignSearchKeyboard()
+                Task { await refreshOpenedFood() }
+            },
             onFoodUpdated: { foodUpdated($0) },
             onFoodCreated: {
                 Task {
@@ -279,6 +289,12 @@ struct FoodSearchView: View {
             if tab == .all {
                 refreshSwiss()
             }
+            if tab == .rated {
+                Task { await loadRated() }
+            }
+        }
+        .onChange(of: selectedFood?.id) { _, opened in
+            if let opened { openedFoodId = opened }
         }
         .onChange(of: connectivity.isOnline) { _, isOnline in
             if isOnline {
@@ -322,6 +338,7 @@ struct FoodSearchView: View {
         case .favorites: L10n.favorites
         case .all: isLogMode ? L10n.ledgerAllFoods : L10n.all
         case .recipes: L10n.recipes
+        case .rated: L10n.ratingTab
         }
     }
 
@@ -430,7 +447,7 @@ struct FoodSearchView: View {
     /// Resolves the selected ids from whichever lists loaded them (the local
     /// store as a fallback for rows paged out since) and opens the review.
     private func openMergeForSelection() {
-        let loaded = allFoods + searchResults + recentFoods + favoriteFoods
+        let loaded = allFoods + searchResults + recentFoods + favoriteFoods + (ratedFoods ?? [])
         let byId = Dictionary(loaded.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let foods = selectedIds
             .compactMap { byId[$0] ?? foodRepository.food(id: $0) }
@@ -575,6 +592,54 @@ struct FoodSearchView: View {
         }
     }
 
+    /// The user's own verdicts, five stars down and by name, with their notes as
+    /// the second line. The search field narrows this list only.
+    @ViewBuilder
+    private var ratedTab: some View {
+        if let ratedFoods {
+            let groups = Rating.groups(ratedFoods.filter { matches($0) }) { $0.rating }
+            if ratedFoods.isEmpty {
+                emptyState(L10n.ratingEmptyTitle, message: L10n.ratingEmpty)
+            } else if groups.isEmpty {
+                LedgerEmptyState(title: L10n.ratingNoMatch(query)) {
+                    Button(L10n.ratingSearchAll) { pickedTab = .all }
+                        .buttonStyle(.ledgerSecondary)
+                }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 12)
+            } else {
+                List(selection: selection) {
+                    ForEach(groups, id: \.stars) { group in
+                        Section {
+                            ForEach(group.items) { food in
+                                foodRow(food, inRatedList: true)
+                            }
+                        } header: {
+                            ratedHeader(stars: group.stars, count: group.items.count)
+                        }
+                    }
+                }
+                .ledgerList()
+            }
+        } else {
+            Color.clear
+        }
+    }
+
+    private func ratedHeader(stars: Int, count: Int) -> some View {
+        LedgerSectionHeader(L10n.ratingStars(stars)) {
+            HStack(spacing: 10) {
+                RatingStars(stars: stars)
+                LedgerSectionTotal("\(count)")
+            }
+        }
+        .padding(.top, 18)
+        .padding(.horizontal, Ledger.Metric.screenPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ledger.ground)
+        .listRowInsets(EdgeInsets())
+    }
+
     /// Log food's own recipe list; the search field filters it by name and label.
     @ViewBuilder
     private var recipesTab: some View {
@@ -706,7 +771,8 @@ struct FoodSearchView: View {
                     carbs: recipe.carbsPerServing ?? 0,
                     fat: recipe.fatPerServing ?? 0,
                     imageUrl: recipe.imageUrl,
-                    isFavorite: recipe.isFavorite
+                    isFavorite: recipe.isFavorite,
+                    rating: recipe.rating
                 )
             }
             .buttonStyle(.ledgerPress)
@@ -728,6 +794,7 @@ struct FoodSearchView: View {
         var parts = [L10n.recipe, recipe.name]
         if let calories = recipe.caloriesPerServing { parts.append("\(Int(calories)) cal") }
         if recipe.isFavorite { parts.append(L10n.favorite) }
+        if let stars = Rating.stars(recipe.rating) { parts.append(L10n.ratingSpoken(stars)) }
         return parts.joined(separator: ", ")
     }
 
@@ -822,12 +889,12 @@ struct FoodSearchView: View {
     /// While selecting, a row is just its content: the list's own selection
     /// handles taps, and the log button and context menu would compete with it.
     @ViewBuilder
-    private func foodRow(_ food: Food) -> some View {
+    private func foodRow(_ food: Food, inRatedList: Bool = false) -> some View {
         if isSelecting {
-            rowContent(food)
+            rowContent(food, inRatedList: inRatedList)
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(foodAccessibilityLabel(food))
+                .accessibilityLabel(foodAccessibilityLabel(food, inRatedList: inRatedList))
                 .ledgerListRow()
         } else if isLogMode, expandedFoodId == food.id {
             FoodPickerExpandedRow(
@@ -849,11 +916,11 @@ struct FoodSearchView: View {
             .listRowBackground(Ledger.ground)
             .listRowSeparator(.hidden)
         } else {
-            actionableFoodRow(food)
+            actionableFoodRow(food, inRatedList: inRatedList)
         }
     }
 
-    private func rowContent(_ food: Food) -> some View {
+    private func rowContent(_ food: Food, inRatedList: Bool) -> some View {
         LedgerFoodRowContent(
             name: food.name,
             brand: food.brand,
@@ -862,14 +929,16 @@ struct FoodSearchView: View {
             carbs: food.carbs,
             fat: food.fat,
             imageUrl: food.imageUrl,
-            isFavorite: food.isFavorite
+            isFavorite: food.isFavorite,
+            rating: inRatedList ? nil : food.rating,
+            note: inRatedList ? food.ratingNote : nil
         )
     }
 
     /// The row and its context menu are one button with a full-width hit
     /// shape; in Log food a tap opens the row in place and the accent "+"
     /// adds one serving. In the catalog a tap opens the log form.
-    private func actionableFoodRow(_ food: Food) -> some View {
+    private func actionableFoodRow(_ food: Food, inRatedList: Bool) -> some View {
         HStack(spacing: 4) {
             Button {
                 if isLogMode {
@@ -878,12 +947,12 @@ struct FoodSearchView: View {
                     selectedFood = food
                 }
             } label: {
-                rowContent(food)
+                rowContent(food, inRatedList: inRatedList)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.ledgerPress)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(foodAccessibilityLabel(food))
+            .accessibilityLabel(foodAccessibilityLabel(food, inRatedList: inRatedList))
             .accessibilityAddTraits(.isButton)
             .contextMenu { foodContextMenu(food) }
 
@@ -919,7 +988,7 @@ struct FoodSearchView: View {
         } label: {
             Label(
                 food.isFavorite ? L10n.removeFromFavorites : L10n.addToFavorites,
-                systemImage: food.isFavorite ? "star.slash" : "star"
+                systemImage: food.isFavorite ? "heart.slash" : "heart"
             )
         }
         if canMerge {
@@ -932,11 +1001,13 @@ struct FoodSearchView: View {
         }
     }
 
-    private func foodAccessibilityLabel(_ food: Food) -> String {
+    private func foodAccessibilityLabel(_ food: Food, inRatedList: Bool) -> String {
         var parts = [food.name]
         if let brand = food.brand { parts.append(brand) }
         parts.append(MacroSpokenSummary.macros(calories: food.calories, protein: food.protein, carbs: food.carbs, fat: food.fat))
         if food.isFavorite { parts.append(L10n.favorite) }
+        if let stars = Rating.stars(food.rating) { parts.append(L10n.ratingSpoken(stars)) }
+        if inRatedList, let note = Rating.note(food.ratingNote) { parts.append(note) }
         return parts.joined(separator: ", ")
     }
 
@@ -1155,6 +1226,25 @@ struct FoodSearchView: View {
             favoriteFoods[index] = updated
         }
         refreshFits()
+        if ratedFoods != nil {
+            Task { await loadRated() }
+        }
+    }
+
+    /// The log form's detail link leads to the food's rating and favourite: the
+    /// lists show what was changed there, or drop a food deleted there.
+    private func refreshOpenedFood() async {
+        guard let id = openedFoodId else { return }
+        openedFoodId = nil
+        if let food = foodRepository.food(id: id) {
+            foodUpdated(food)
+        } else if ratedFoods != nil {
+            await loadRated()
+        }
+    }
+
+    private func loadRated() async {
+        ratedFoods = await RatedFoodsReader.read(container: modelContext.container)
     }
 
     /// The debounce checks `Task.isCancelled` before calling this, but never

@@ -57,7 +57,7 @@ enum NavigableTab: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .foods: "fork.knife"
-        case .favorites: "star"
+        case .favorites: "heart"
         case .recipes: "book"
         case .recipeSuggestions: "fork.knife.circle"
         case .insights: "chart.bar"

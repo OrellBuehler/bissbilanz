@@ -318,6 +318,15 @@ struct PendingChangeDescriberTests {
         let clearedPhoto = details(.setFoodImage(id: "f1", imageUrl: nil))
         #expect(clearedPhoto.sections.first?.fields.first?.value == L10n.pendingDetailPhotoRemoved)
 
+        let stars = details(.rateFood(id: "f1", patch: .stars(4)), lookup(foods: [try makeFood()]))
+        #expect(stars.kind == .update)
+        #expect(stars.summary.title == L10n.pendingChangeTitle(forType: "rate_food"))
+        #expect(stars.summary.subject == "Coke Zero")
+        #expect(stars.sections.first?.fields.map(\.value) == [L10n.ratingOfFive(4)])
+        let clearedNote = details(.rateRecipe(id: "r1", patch: .note(nil)), lookup(recipes: [try makeRecipe()]))
+        #expect(clearedNote.summary.subject == "Porridge")
+        #expect(clearedNote.sections.first?.fields.map(\.value) == [L10n.pendingDetailCleared])
+
         let labels = details(.setFoodLabels(id: "f1", labels: ["bottle", "soda"]))
         #expect(labels.sections.first?.fields.first?.value == "bottle, soda")
     }

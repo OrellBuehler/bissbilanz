@@ -149,6 +149,8 @@ enum PendingChangeDescriber {
         case let .setFoodImage(id, imageUrl):
             let photo = field(L10n.pendingDetailPhoto, photoText(imageUrl))
             return simple(.update, title: title, subject: lookup.foodName(id), fields: [photo])
+        case let .rateFood(id, patch):
+            return simple(.update, title: title, subject: lookup.foodName(id), fields: ratingFields(patch))
         case let .setFoodLabels(id, labels), let .addGeneratedFoodLabels(id, labels):
             let value = labels.isEmpty ? emptyDash : labels.joined(separator: ", ")
             return simple(
@@ -168,6 +170,8 @@ enum PendingChangeDescriber {
         case let .setRecipeImage(id, imageUrl):
             let photo = field(L10n.pendingDetailPhoto, photoText(imageUrl))
             return simple(.update, title: title, subject: lookup.recipeName(id), fields: [photo])
+        case let .rateRecipe(id, patch):
+            return simple(.update, title: title, subject: lookup.recipeName(id), fields: ratingFields(patch))
         case let .setRecipeLabels(id, labels), let .addGeneratedRecipeLabels(id, labels):
             let value = labels.isEmpty ? emptyDash : labels.joined(separator: ", ")
             return simple(
@@ -226,7 +230,7 @@ enum PendingChangeDescriber {
     static func kind(forType type: String) -> PendingChangeKind {
         if type.hasPrefix("create_") { return .create }
         if type.hasPrefix("delete_") || type.hasPrefix("unlog_") { return .delete }
-        let updatePrefixes = ["update_", "set_", "toggle_", "upsert_", "add_"]
+        let updatePrefixes = ["update_", "set_", "toggle_", "upsert_", "add_", "rate_"]
         if updatePrefixes.contains(where: { type.hasPrefix($0) }) { return .update }
         return .other
     }
@@ -235,10 +239,10 @@ enum PendingChangeDescriber {
     static func icon(forType type: String) -> String {
         switch type {
         case "create_food", "update_food", "delete_food", "toggle_favorite", "set_food_image",
-             "set_food_labels", "add_generated_food_labels": "fork.knife"
+             "set_food_labels", "add_generated_food_labels", "rate_food": "fork.knife"
         case "create_entry", "update_entry", "delete_entry": "plus.circle"
         case "create_recipe", "update_recipe", "delete_recipe", "set_recipe_image",
-             "set_recipe_labels", "add_generated_recipe_labels": "book"
+             "set_recipe_labels", "add_generated_recipe_labels", "rate_recipe": "book"
         case "set_goals": "target"
         case "create_weight", "update_weight", "delete_weight": "scalemass"
         case "create_sleep", "update_sleep", "delete_sleep": "bed.double"
@@ -304,6 +308,8 @@ enum PendingChangeDescriber {
             FieldSpec(key: "fiber", label: L10n.fiber, kind: .number("g")),
             FieldSpec(key: "barcode", label: L10n.barcode, kind: .text),
             FieldSpec(key: "isFavorite", label: L10n.favorite, kind: .bool),
+            FieldSpec(key: "rating", label: L10n.ratingTitle, kind: .number("")),
+            FieldSpec(key: "ratingNote", label: L10n.ratingNote, kind: .text),
             FieldSpec(key: "nutriScore", label: L10n.pendingDetailNutriScore, kind: .text),
             FieldSpec(key: "novaGroup", label: L10n.pendingDetailNova, kind: .number("")),
             FieldSpec(key: "additives", label: L10n.pendingDetailAdditives, kind: .list),
@@ -824,6 +830,17 @@ enum PendingChangeDescriber {
 
     private static func servingsText(_ value: Double) -> String {
         L10n.pendingServingsCount(MacroFormat.servings(value), plural: value != 1)
+    }
+
+    private static func ratingFields(_ patch: RatingPatch) -> [PendingChangeField] {
+        var fields: [PendingChangeField] = []
+        if let stars = patch.rating {
+            fields.append(field(L10n.ratingTitle, stars.map { L10n.ratingOfFive($0) } ?? L10n.pendingDetailCleared))
+        }
+        if let note = patch.ratingNote {
+            fields.append(field(L10n.ratingNote, note ?? L10n.pendingDetailCleared))
+        }
+        return fields
     }
 
     private static func photoText(_ imageUrl: String?) -> String {
