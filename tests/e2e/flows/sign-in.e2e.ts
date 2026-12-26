@@ -1,0 +1,156 @@
+import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import { totpCode, totpStep } from '../../../src/lib/server/local-auth/totp';
+import { gotoReady, prepare } from '../utils/app';
+import { endConfirmations } from '../utils/db';
+
+// Needs the server to run with LOCAL_ACCOUNTS_ENABLED=true.
+const PASSWORD = 'three brown horses';
+const newUsername = () => `e2e-${Date.now().toString(36)}`;
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+/** A device with a fingerprint sensor that always recognizes its owner. */
+async function addAuthenticator(context: BrowserContext, page: Page) {
+	const cdp = await context.newCDPSession(page);
+	await cdp.send('WebAuthn.enable');
+	await cdp.send('WebAuthn.addVirtualAuthenticator', {
+		options: {
+			protocol: 'ctap2',
+			transport: 'internal',
+			hasResidentKey: true,
+			hasUserVerification: true,
+			isUserVerified: true,
+			automaticPresenceSimulation: true
+		}
+	});
+}
+
+const signOut = (context: BrowserContext) => context.clearCookies();
+
+async function fillSignIn(page: Page, username: string, password = PASSWORD) {
+	await page.getByLabel('Username').fill(username);
+	await page.getByLabel('Password', { exact: true }).fill(password);
+}
+
+async function createAccount(page: Page, username: string) {
+	await gotoReady(page, '/login');
+	await page.getByRole('button', { name: 'New here? Create an account' }).click();
+	await fillSignIn(page, username);
+	await page.getByRole('button', { name: 'Create account' }).click();
+	await expect(page).toHaveURL(/\/home$/);
+}
+
+test('an account of the server’s own: create, two factors, recovery code, passkey', async ({
+	page,
+	context
+}) => {
+	const username = newUsername();
+	await prepare(page);
+	await addAuthenticator(context, page);
+	await createAccount(page, username);
+
+	await test.step('a wrong password is refused, the right one signs in', async () => {
+		await signOut(context);
+		await gotoReady(page, '/login');
+		await fillSignIn(page, username, 'not the password');
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await expect(page.getByTestId('signin-problem')).toContainText('Wrong username or password');
+		await fillSignIn(page, username);
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await expect(page).toHaveURL(/\/home$/);
+	});
+
+	let secret = '';
+	let recoveryCode = '';
+	await test.step('two-factor sign-in is set up with a code and gives recovery codes', async () => {
+		await gotoReady(page, '/settings/security');
+		const section = page.locator('#security-2fa');
+		await section.getByRole('button', { name: 'Set up' }).click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByRole('img', { name: /QR code/ })).toBeVisible();
+		secret = (await dialog.locator('code').innerText()).replaceAll(' ', '');
+		await dialog.getByLabel('Code from the app').fill(totpCode(secret, totpStep(Date.now()) - 1));
+		await dialog.getByRole('button', { name: 'Turn on' }).click();
+		const codes = dialog.getByTestId('recovery-codes').locator('li');
+		await expect(codes).toHaveCount(10);
+		recoveryCode = await codes.first().innerText();
+		await dialog.getByRole('button', { name: 'Done' }).click();
+		await expect(section.getByText('10 left')).toBeVisible();
+	});
+
+	await test.step('the code is asked for after the password', async () => {
+		await signOut(context);
+		await gotoReady(page, '/login');
+		await fillSignIn(page, username);
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+		await page.getByLabel('Code', { exact: true }).fill('000000');
+		await expect(page.getByTestId('signin-problem')).toBeVisible();
+		await page.getByLabel('Code', { exact: true }).fill(totpCode(secret, totpStep(Date.now())));
+		await expect(page).toHaveURL(/\/home$/);
+	});
+
+	await test.step('a recovery code works instead', async () => {
+		await signOut(context);
+		await gotoReady(page, '/login');
+		await fillSignIn(page, username);
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await page.getByRole('button', { name: 'Use a recovery code' }).click();
+		await page.getByLabel('Recovery code').fill(recoveryCode.toLowerCase());
+		await page.getByRole('button', { name: 'Continue' }).click();
+		await expect(page).toHaveURL(/\/home$/);
+	});
+
+	await test.step('a passkey signs in on its own', async () => {
+		await gotoReady(page, '/settings/security');
+		await page.getByTestId('add-passkey').getByRole('button').click();
+		await expect(page.getByTestId('passkey-row')).toHaveCount(1);
+		await page.getByTestId('passkey-row').getByRole('button').click();
+		await page.getByLabel('Name').fill('My phone');
+		await page.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByTestId('passkey-row')).toContainText('My phone');
+
+		await signOut(context);
+		await gotoReady(page, '/login');
+		await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+		await expect(page).toHaveURL(/\/home$/);
+	});
+
+	await test.step('an older sign-in has to confirm before a change', async () => {
+		await endConfirmations();
+		await gotoReady(page, '/settings/security');
+		await page
+			.locator('#security-2fa')
+			.getByRole('button', { name: 'Turn off two-factor sign-in' })
+			.click();
+		await page.getByRole('button', { name: 'Turn off', exact: true }).click();
+		await expect(page.getByRole('heading', { name: "Confirm it's you" })).toBeVisible();
+		await page.getByRole('button', { name: 'Use a passkey' }).click();
+		await expect(
+			page.locator('#security-2fa').getByRole('button', { name: 'Set up' })
+		).toBeVisible();
+	});
+});
+
+test('the app’s sign-in page ends in the app’s link', async ({ page }) => {
+	const username = newUsername();
+	await prepare(page);
+	await createAccount(page, username);
+
+	// Someone already signed in to this browser still gets the page.
+	await gotoReady(
+		page,
+		`/api/auth/mobile/login?provider=local&state=e2e&code_challenge=${'a'.repeat(43)}`
+	);
+	await expect(page).toHaveURL(/\/login\?app=/);
+	await expect(page.getByRole('button', { name: /Continue with/ })).toHaveCount(0);
+	await fillSignIn(page, username);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+	await expect(page.getByRole('link', { name: 'Open the app' })).toHaveAttribute(
+		'href',
+		/^bissbilanz:\/\/oauth\/callback\?code=.+&state=e2e$/
+	);
+
+	await gotoReady(page, '/login?app=unknown');
+	await expect(page.getByRole('alert')).toContainText('This sign-in has expired');
+});

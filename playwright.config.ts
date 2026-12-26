@@ -47,6 +47,7 @@ export default defineConfig({
 							process.env.INFOMANIAK_REDIRECT_URI ?? 'http://localhost:4000/oauth/callback',
 						TEST_MODE: 'true',
 						TEST_AUTH_TOKEN: 'test-integration-token',
+						LOCAL_ACCOUNTS_ENABLED: 'true',
 						PORT: '4000'
 					}
 				}
