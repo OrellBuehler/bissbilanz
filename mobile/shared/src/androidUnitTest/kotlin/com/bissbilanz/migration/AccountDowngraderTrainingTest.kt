@@ -8,6 +8,7 @@ import com.bissbilanz.api.generated.model.AccountUser
 import com.bissbilanz.api.generated.model.SupplementHistoryResponse
 import com.bissbilanz.api.generated.model.SupplementsListResponse
 import com.bissbilanz.mode.AppMode
+import com.bissbilanz.repository.TrainingRepository
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.test.TestFixtures
 import com.bissbilanz.test.appModeManager
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class AccountDowngraderTrainingTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -85,6 +87,18 @@ class AccountDowngraderTrainingTest {
             downgrader.downloadAll()
 
             assertEquals(0L, db.userDataDatabaseQueries.countTraining().executeAsOne())
+        }
+
+    @Test
+    fun theNextAccountsHistoryIsReadFromTheFirstWorkoutOn() =
+        runTest {
+            val meta = cacheDb.bissbilanzDatabaseQueries
+            coEvery { api.deleteAccount() } returns Unit
+            meta.upsertSyncMeta(TrainingRepository.SYNC_META, "2026-12-02T17:00:00.000Z")
+
+            downgrader.finalize()
+
+            assertNull(meta.selectSyncMeta(TrainingRepository.SYNC_META).executeAsOneOrNull())
         }
 
     @Test

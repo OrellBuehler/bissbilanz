@@ -146,6 +146,8 @@ class AccountDowngrader(
     private suspend fun leaveAccount() {
         try {
             syncQueue.clear()
+            // The next account's workouts are read from the first one on, not for 90 days.
+            syncQueue.forgetTrainingRefresh()
             // The account is gone: foods still waiting to be uploaded stay as local foods, but
             // there is nothing left to upload them to.
             db.userDataDatabaseQueries.clearAllBulkUploadJobs()
