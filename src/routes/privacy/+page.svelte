@@ -13,7 +13,7 @@
 	<div class="mx-auto max-w-5xl px-6 pt-12 pb-16 md:pt-16">
 		<PublicTitle title={m.privacy_page_title()}>
 			<p class="type-label text-ink-secondary">
-				<NumText text={m.privacy_effective_date({ date: 'December 8, 2026' })} />
+				<NumText text={m.privacy_effective_date({ date: 'December 26, 2026' })} />
 			</p>
 		</PublicTitle>
 		<Prose class="mt-10">
@@ -39,6 +39,13 @@
 					by the sign-in provider you choose (Infomaniak, Google or Apple). For every provider you connect,
 					the app also stores the account identifier that provider uses for you, so it can recognize you
 					on the next sign-in.
+				</li>
+				<li>
+					<strong>Passkeys and two-factor sign-in (optional):</strong> If you add a passkey, its public
+					key, the name you give it and when it was last used. Your fingerprint, face or device PIN never
+					leaves your device. If you turn on two-factor sign-in, the key your authenticator app makes
+					its codes from (encrypted) and your recovery codes (as hashes). They are deleted when you remove
+					the passkey, turn two-factor sign-in off or delete your account.
 				</li>
 				<li>
 					<strong>Food entries:</strong> What you ate, including calories, macronutrients (protein, carbs,
@@ -297,8 +304,8 @@
 				You pick which sign-in provider to use, and only that provider is involved in your sign-in —
 				the others receive nothing. Signing in tells the provider that you use Bissbilanz; it never
 				gives the provider access to your food log or any other data in the app. You can link
-				several providers to the same account, and disconnect any of them again, under Connected
-				accounts in settings.
+				several providers to the same account, and disconnect any of them again, under Security in
+				settings.
 			</p>
 			<ul class="mb-6 list-disc space-y-2 pl-6">
 				<li>

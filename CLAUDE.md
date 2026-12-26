@@ -17,7 +17,7 @@ Bissbilanz is a food tracking application that allows users to:
 - Use AI agents via MCP to assist with logging
 - Access the app offline via PWA
 
-**Authentication:** OIDC sign-in required on web (no guest access) — Infomaniak, Google, or Apple, whichever providers have credentials configured. The mobile apps additionally support an anonymous local-only mode; its data is migrated to the account on first sign-in.
+**Authentication:** sign-in required on web (no guest access) — Infomaniak, Google or Apple, whichever providers have credentials configured, and a username and password where the server has local accounts switched on (off on the official server); passkeys and two-factor sign-in for every account (see "Sign-in"). The mobile apps additionally support an anonymous local-only mode; its data is migrated to the account on first sign-in.
 
 ## Tech Stack
 
@@ -27,7 +27,7 @@ Bissbilanz is a food tracking application that allows users to:
 - **Runtime:** Bun (development and production)
 - **Database:** PostgreSQL
 - **ORM:** Drizzle ORM with drizzle-kit
-- **Authentication:** OIDC (Infomaniak, Google, Apple)
+- **Authentication:** OIDC (Infomaniak, Google, Apple), optional local accounts (Argon2id through `Bun.password`), passkeys (`@simplewebauthn/server` and `/browser`), TOTP (own code, RFC 6238)
 - **Deployment:** @sveltejs/adapter-bun (config lives in `vite.config.ts`, there is no `svelte.config.js`; CSP directives in `csp.config.ts`; public env vars declared in `src/env.ts`). It assumes https and reads the host from the `Host` header, so set `ORIGIN` when running `bun build/index.js` over plain http; `BODY_SIZE_LIMIT` and `CONNECTION_IDLE_TIMEOUT` are its env names
 
 ### UI & Styling
@@ -128,6 +128,17 @@ scripts/api/verify.sh           # Full API stability gate, same as CI (needs Doc
 
 Routes under `src/routes/api/`, `src/lib/server/validation/` and the MCP tools are a public contract: additive changes only, never remove/rename/tighten, semantic changes are breaking, and migrations are expand/contract (no `DROP`/`RENAME`/type change in the release that stops using the column). Validate inputs with Zod, regenerate with `bun run api:generate`, and run `scripts/api/verify.sh` before a PR that touches routes, schemas, MCP tools or migrations. Full rules (route conventions, response contracts, deprecation flow, deploy order, forced updates): `src/routes/api/CLAUDE.md`, `src/lib/server/CLAUDE.md` and `docs/api-stability.md`.
 
+### Sign-in
+
+The code is in `src/lib/server/local-auth/`, the pages are `/login`, `/login/verify` and Settings › Security (`src/routes/(app)/settings/security/`), the texts `messages/sign-in/` (keys `signin_*`). Operators read `docs/self-hosting.md`.
+
+- **Local accounts** exist only with `LOCAL_ACCOUNTS_ENABLED=true` (off by default, off on the official server); every path that takes a password checks `config` first. `LOCAL_SIGNUP_ENABLED` opens or closes the form for new ones; unset, it is open unless `SIGNUP_ALLOWED_EMAILS` is set, because a username proves no address. The username is an identity with `provider = 'local'` (`identities.subject`, the form `usernameKey` in `$lib/auth-rules.ts` gives), the password hash a row in `local_credentials`; the account may have no email. The server sends no mail, so passwords are reset with `scripts/account.ts` (`create`, `reset-password`, `disable-2fa`; bundled in the image as `bun cli/account.js`, next to `cli/admin.js`).
+- **Passkeys and two-factor sign-in** work for every account, provider accounts included, with no switch. Passkeys belong to the host of `PUBLIC_APP_URL` and are not offered at an IP address or without https (`passkeysAvailable`; localhost is fine). An account whose only other way in is a password cannot use its passkey while local accounts are off.
+- **One end for every sign-in:** `completeSignIn` in `local-auth/sign-in.ts`, whatever the first factor was. It asks for the second factor (authenticator code or one of ten recovery codes) after a password and after a provider, never after a passkey. A new way to sign in must go through it, or it skips the second factor.
+- **Changes to how an account signs in** (password, passkeys, two-factor, connected providers) use `securityRoute` and `requireConfirmation`: a web session only, and a proof within the last 15 minutes when the account has one to give (with two-factor on, the password alone is not one). The last way to sign in cannot be removed.
+- Refusals are `{ error, code }` with an `AuthErrorCode` (`$lib/auth-rules.ts`), which the web maps to a text. An unknown username costs the same hashing time and gets the same answer as a wrong password. The stored authenticator key is encrypted with `SESSION_SECRET`, recovery codes are hashed. Never log a password, code, ticket or key.
+- **The apps** never take a password, passkey or code themselves: `/api/auth/providers` says `localAccounts` and `passkeys` (both optional, absent on older servers), and the button "Password or passkey" (or "Continue with a passkey" where there are no local accounts) opens `/api/auth/mobile/login?provider=local` with `state` and a required S256 challenge, which ends in the app's usual callback. Native Sign in with Apple sends `state` and `code_challenge` too: for an account with a second factor the answer is 409 `two_factor_required` with a `continue_path` the app opens in the browser.
+
 ### Activity-adjusted budget
 
 With the `activityGoalAdjustment` preference on, a day's goals are raised by `activityCreditPercent` of its `activityCalories` (day properties, manual or imported from Apple Health / Health Connect). One rule on every platform: `adjustGoalsForActivity` in `$lib/utils/activity-goals.ts`, `analytics/ActivityGoals.kt` and `PhoneShared/Models/Goals.swift`, pinned by `tests/fixtures/shared/goal-rules.json`. Every screen that measures a day against its goals uses that day's adjusted goals (calendars with `adjustCalorieGoalForActivity` and the calendar's `activityCalories`). The app screens that show a raised budget say by how much ("+N kcal from workouts"); the home screen widgets and watch faces show the raised figure without naming the bonus. `/api/stats/daily` returns the base goals and each day's `activityCalories`, `/api/stats/calendar` and the MCP `get_calendar_stats` each day's `activityCalories`, and the clients adjust; `/api/goals` and `get_goals` return the base goals only, without activity; the MCP `get_daily_status` reports the adjusted day (`baseGoals`, `activityBonus`); maintenance calories ignore activity.
@@ -223,7 +234,7 @@ Open Food Facts allows 10 text searches a minute per IP address and forbids sear
 - Use Paraglide: `import * as m from '$lib/paraglide/messages'`
 - Supported locales: en (English), de (German) only
 - Paraglide output (`src/lib/paraglide/`) is gitignored — generated at build time by Vite plugin
-- Message files in `messages/en.json` and `messages/de.json`, plus per-area files registered in `project.inlang/settings.json` (`pathPattern` is a list): `messages/ledger/` (Ledger shell and shared blocks) and `messages/ledger-{foods,day,insights,settings}/` for the redesign work streams. Keys are global across files, so prefix new keys with the file's area (`ledger_foods_…`)
+- Message files in `messages/en.json` and `messages/de.json`, plus per-area files registered in `project.inlang/settings.json` (`pathPattern` is a list): `messages/sign-in/` (`signin_…`), `messages/ledger/` (Ledger shell and shared blocks) and `messages/ledger-{foods,day,insights,settings}/` for the redesign work streams. Keys are global across files, so prefix new keys with the file's area (`ledger_foods_…`)
 
 ## Security
 
