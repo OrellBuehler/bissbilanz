@@ -603,6 +603,44 @@ describe('the password as one of several ways in', () => {
 	});
 });
 
+describe('the command line of whoever runs the server', () => {
+	it('creates accounts while sign-up is closed', async () => {
+		config.localAccounts = { enabled: true, signup: false };
+		const { createAccountFor } = await import('$lib/server/local-auth/recovery');
+		const { password } = await createAccountFor(getTestDB(dbUrl), 'Gran');
+		const answer = await browser().post('login', { username: 'gran', password });
+		expect(answer.status).toBe(200);
+	});
+
+	it('replaces a forgotten password and signs the account out everywhere', async () => {
+		const { resetPassword } = await import('$lib/server/local-auth/recovery');
+		const { tab } = await signUp('anna');
+		const { username, password } = await resetPassword(getTestDB(dbUrl), 'Anna');
+		expect(username).toBe('anna');
+		expect((await tab.send('security', 'GET')).status).toBe(401);
+		const old = await browser().post('login', { username: 'anna', password: PASSWORD });
+		expect(old.status).toBe(401);
+		expect((await browser().post('login', { username: 'anna', password })).status).toBe(200);
+	});
+
+	it('refuses to reset an account that has no password', async () => {
+		const { resetPassword } = await import('$lib/server/local-auth/recovery');
+		const { findOrCreateUserByIdentity } = await import('$lib/server/auth-account');
+		const user = await findOrCreateUserByIdentity('google', { sub: 'g-1' }, 'en');
+		await expect(resetPassword(getTestDB(dbUrl), user.id)).rejects.toThrow('has no password');
+	});
+
+	it('takes two-factor sign-in off an account that lost its codes', async () => {
+		const { removeSecondFactor } = await import('$lib/server/local-auth/recovery');
+		const { tab } = await signUp('anna');
+		await turnOnSecondFactor(tab);
+		expect((await removeSecondFactor(getTestDB(dbUrl), 'anna')).removed).toBe(true);
+		expect((await removeSecondFactor(getTestDB(dbUrl), 'anna')).removed).toBe(false);
+		const answer = await browser().post('login', { username: 'anna', password: PASSWORD });
+		expect(answer.body.location).toBe('/de/home');
+	});
+});
+
 describe('signing in to the app on the server’s own page', () => {
 	const openFromApp = async (search = `?provider=local&state=s1&code_challenge=${CHALLENGE}`) => {
 		try {

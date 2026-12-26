@@ -2,8 +2,9 @@ import { eq } from 'drizzle-orm';
 import { generateToken, isValidCodeVerifier, verifyPKCE } from './oauth';
 import { getDB, oauthClients } from './db';
 import { createTtlStore } from './auth-transactions';
+import { MOBILE_CLIENT_ID } from './mobile-client';
 
-export const MOBILE_CLIENT_ID = 'bissbilanz-mobile';
+export { MOBILE_CLIENT_ID };
 
 const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const CODE_TTL_MS = 60 * 1000; // 1 minute
