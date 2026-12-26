@@ -31,15 +31,29 @@ type Spec = {
 		plateauThresholdKgPerWeek: number;
 		minPlateauSpanDays: number;
 		windowDays: number;
+		plateauWindowDays: number;
 		minWeighIns: number;
 		minCalorieDays: number;
 		roughMinWeighIns: number;
 		roughMinSpanDays: number;
 		roughMinCalorieDays: number;
+		rangeMinHalfWidthKcal: number;
+		rangeRoundKcal: number;
 	};
 	coverage: { minDayFraction: number };
-	caffeine: { defaultCutoffHour: number };
-	protein: { targetFeedingsPerDay: number; perMealGramsPerKg: number; defaultPerMealGrams: number };
+	caffeine: {
+		steps: { maxMg: number | null; hours: number }[];
+		defaultBedtimeMinutes: number;
+		bedtimeNights: number;
+	};
+	protein: {
+		targetFeedingsPerDay: number;
+		perMealGramsPerKg: number;
+		defaultPerMealGrams: number;
+		perDayBandLowGPerKg: number;
+		perDayBandHighGPerKg: number;
+		perDayScaleMaxGPerKg: number;
+	};
 	insights: {
 		defaultRangeDays: number;
 		correlationWindowDays: number;
@@ -144,14 +158,23 @@ export const EXPENDITURE_PER_KG_KCAL_PER_DAY = ${spec.energy.expenditurePerKgKca
 
 export const PLATEAU_THRESHOLD_KG_PER_WEEK = ${spec.tdee.plateauThresholdKgPerWeek};
 export const PLATEAU_MIN_SPAN_DAYS = ${spec.tdee.minPlateauSpanDays};
+export const PLATEAU_WINDOW_DAYS = ${spec.tdee.plateauWindowDays};
 
 export const MIN_NUTRIENT_COVERAGE = ${spec.coverage.minDayFraction};
 
-export const DEFAULT_CAFFEINE_CUTOFF_HOUR = ${spec.caffeine.defaultCutoffHour};
+/** Hours before bed for a dose of at most maxMg (null: anything above), smallest dose first. */
+export const CAFFEINE_STEPS: { maxMg: number | null; hours: number }[] = [
+${spec.caffeine.steps.map((s) => `\t{ maxMg: ${s.maxMg}, hours: ${s.hours} }`).join(',\n')}
+];
+export const CAFFEINE_DEFAULT_BEDTIME_MINUTES = ${spec.caffeine.defaultBedtimeMinutes};
+export const CAFFEINE_BEDTIME_NIGHTS = ${spec.caffeine.bedtimeNights};
 
 export const PROTEIN_TARGET_FEEDINGS_PER_DAY = ${spec.protein.targetFeedingsPerDay};
 export const PROTEIN_PER_MEAL_G_PER_KG = ${spec.protein.perMealGramsPerKg};
 export const PROTEIN_DEFAULT_PER_MEAL_G = ${spec.protein.defaultPerMealGrams};
+export const PROTEIN_PER_DAY_BAND_LOW_G_PER_KG = ${spec.protein.perDayBandLowGPerKg};
+export const PROTEIN_PER_DAY_BAND_HIGH_G_PER_KG = ${spec.protein.perDayBandHighGPerKg};
+export const PROTEIN_PER_DAY_SCALE_MAX_G_PER_KG = ${spec.protein.perDayScaleMaxGPerKg};
 
 export const TDEE_WINDOW_DAYS = ${spec.tdee.windowDays};
 export const TDEE_MIN_WEIGH_INS = ${spec.tdee.minWeighIns};
@@ -159,6 +182,8 @@ export const TDEE_MIN_CALORIE_DAYS = ${spec.tdee.minCalorieDays};
 export const TDEE_ROUGH_MIN_WEIGH_INS = ${spec.tdee.roughMinWeighIns};
 export const TDEE_ROUGH_MIN_SPAN_DAYS = ${spec.tdee.roughMinSpanDays};
 export const TDEE_ROUGH_MIN_CALORIE_DAYS = ${spec.tdee.roughMinCalorieDays};
+export const TDEE_RANGE_MIN_HALF_WIDTH_KCAL = ${spec.tdee.rangeMinHalfWidthKcal};
+export const TDEE_RANGE_ROUND_KCAL = ${spec.tdee.rangeRoundKcal};
 
 export const INSIGHTS_DEFAULT_RANGE_DAYS = ${spec.insights.defaultRangeDays};
 export const INSIGHT_CORRELATION_WINDOW_DAYS = ${spec.insights.correlationWindowDays};
@@ -223,14 +248,21 @@ const val EXPENDITURE_PER_KG_KCAL_PER_DAY = ${kt(spec.energy.expenditurePerKgKca
 
 const val PLATEAU_THRESHOLD_KG_PER_WEEK = ${spec.tdee.plateauThresholdKgPerWeek}
 const val PLATEAU_MIN_SPAN_DAYS = ${spec.tdee.minPlateauSpanDays}
+const val PLATEAU_WINDOW_DAYS = ${spec.tdee.plateauWindowDays}
 
 const val MIN_NUTRIENT_COVERAGE = ${spec.coverage.minDayFraction}
 
-const val DEFAULT_CAFFEINE_CUTOFF_HOUR = ${spec.caffeine.defaultCutoffHour}
+/** Hours before bed for a dose of at most maxMg (null: anything above), smallest dose first. */
+val CAFFEINE_STEPS: List<CaffeineStep> =
+    listOf(
+${spec.caffeine.steps.map((s) => `        CaffeineStep(maxMg = ${s.maxMg}, hours = ${s.hours}),`).join('\n')}
+    )
+const val CAFFEINE_DEFAULT_BEDTIME_MINUTES = ${spec.caffeine.defaultBedtimeMinutes}
+const val CAFFEINE_BEDTIME_NIGHTS = ${spec.caffeine.bedtimeNights}
 
-const val PROTEIN_TARGET_FEEDINGS_PER_DAY = ${spec.protein.targetFeedingsPerDay}
-const val PROTEIN_PER_MEAL_G_PER_KG = ${spec.protein.perMealGramsPerKg}
-const val PROTEIN_DEFAULT_PER_MEAL_G = ${kt(spec.protein.defaultPerMealGrams)}
+const val PROTEIN_PER_DAY_BAND_LOW_G_PER_KG = ${spec.protein.perDayBandLowGPerKg}
+const val PROTEIN_PER_DAY_BAND_HIGH_G_PER_KG = ${spec.protein.perDayBandHighGPerKg}
+const val PROTEIN_PER_DAY_SCALE_MAX_G_PER_KG = ${spec.protein.perDayScaleMaxGPerKg}
 
 const val TDEE_WINDOW_DAYS = ${spec.tdee.windowDays}
 const val TDEE_MIN_WEIGH_INS = ${spec.tdee.minWeighIns}
@@ -238,6 +270,8 @@ const val TDEE_MIN_CALORIE_DAYS = ${spec.tdee.minCalorieDays}
 const val TDEE_ROUGH_MIN_WEIGH_INS = ${spec.tdee.roughMinWeighIns}
 const val TDEE_ROUGH_MIN_SPAN_DAYS = ${spec.tdee.roughMinSpanDays}
 const val TDEE_ROUGH_MIN_CALORIE_DAYS = ${spec.tdee.roughMinCalorieDays}
+const val TDEE_RANGE_MIN_HALF_WIDTH_KCAL = ${kt(spec.tdee.rangeMinHalfWidthKcal)}
+const val TDEE_RANGE_ROUND_KCAL = ${kt(spec.tdee.rangeRoundKcal)}
 
 const val INSIGHTS_DEFAULT_RANGE_DAYS = ${spec.insights.defaultRangeDays}
 const val INSIGHT_CORRELATION_WINDOW_DAYS = ${spec.insights.correlationWindowDays}

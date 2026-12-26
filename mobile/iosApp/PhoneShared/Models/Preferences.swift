@@ -138,7 +138,7 @@ struct Preferences: Codable, Equatable {
         timeZone: "UTC",
         waterGoalMl: nil,
         activityGoalAdjustment: false,
-        activityCreditPercent: 100,
+        activityCreditPercent: 50,
         aiTaskProcessor: aiTaskProcessorAssistant,
         aiTaskAutoLog: false,
         aiTaskProcessorKind: nil,

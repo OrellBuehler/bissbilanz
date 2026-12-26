@@ -86,7 +86,7 @@ export const DEFAULT_PREFERENCES = {
 	biologicalSex: null as 'male' | 'female' | null,
 	waterGoalMl: 2000,
 	activityGoalAdjustment: false,
-	activityCreditPercent: 100,
+	activityCreditPercent: 50,
 	todayHeroFigure: DEFAULT_TODAY_HERO_FIGURE,
 	nutrientReferenceSet: DEFAULT_NUTRIENT_REFERENCE_SET,
 	customNutrientReferences: null as Record<string, number> | null,

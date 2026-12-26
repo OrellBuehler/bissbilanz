@@ -149,24 +149,50 @@ extension L10n {
         )
     }
 
-    static var ledgerInsightDistributionEven: String {
-        localized("ledger_insight_distribution_even", en: "Even", de: "Gleichmäßig")
+    static var ledgerInsightsProteinPerDay: String {
+        localized("ledger_insights_protein_per_day", en: "Protein per day", de: "Protein pro Tag")
     }
 
-    static var ledgerInsightDistributionMixed: String {
-        localized("ledger_insight_distribution_mixed", en: "Mixed", de: "Gemischt")
+    static var ledgerInsightsProteinPerKg: String {
+        localized("ledger_insights_protein_per_kg", en: "g per kg", de: "g pro kg")
     }
 
-    static var ledgerInsightDistributionUneven: String {
-        localized("ledger_insight_distribution_uneven", en: "Uneven", de: "Ungleichmäßig")
+    static var ledgerInsightsProteinGramsPerDay: String {
+        localized("ledger_insights_protein_grams_per_day", en: "g per day", de: "g pro Tag")
     }
 
-    static var ledgerInsightAvgPerMeal: String {
-        localized("ledger_insight_avg_per_meal", en: "Average per meal", de: "Ø pro Mahlzeit")
+    static var ledgerInsightsProteinAverage: String {
+        localized("ledger_insights_protein_average", en: "Average per day", de: "Durchschnitt pro Tag")
     }
 
-    static var ledgerInsightMealsBelowThreshold: String {
-        localized("ledger_insight_meals_below_threshold", en: "Meals below threshold", de: "Mahlzeiten unter Schwellenwert")
+    static func ledgerInsightsProteinLowestMeal(_ meal: String) -> String {
+        localized("ledger_insights_protein_lowest_meal", en: "Lowest meal: \(meal)", de: "Am wenigsten: \(meal)")
+    }
+
+    static var ledgerInsightsProteinWeightNeeded: String {
+        localized(
+            "ledger_insights_protein_weight_needed",
+            en: "Log your weight to see your protein per kg of body weight.",
+            de: "Trag dein Gewicht ein, um dein Protein pro kg Körpergewicht zu sehen."
+        )
+    }
+
+    static var ledgerInsightsProteinGuide: String {
+        localized(
+            "ledger_insights_protein_guide",
+            en: "If you lift weights, about 1.6 g per kg a day brings most of the benefit. "
+                + "Anything from 1.2 to 2.2 fits the studies.",
+            de: "Wenn du Krafttraining machst, bringen rund 1,6 g pro kg und Tag den größten Teil des Nutzens. "
+                + "Alles von 1,2 bis 2,2 passt zu den Studien."
+        )
+    }
+
+    static func ledgerInsightsProteinScale(_ value: String, max: String, low: String, high: String) -> String {
+        localized(
+            "ledger_insights_protein_scale",
+            en: "\(value) g per kg on a scale from 0 to \(max), marked from \(low) to \(high)",
+            de: "\(value) g pro kg auf einer Skala von 0 bis \(max), markiert von \(low) bis \(high)"
+        )
     }
 
     static var ledgerInsightBefore2pm: String {
@@ -206,6 +232,14 @@ extension L10n {
     }
 
     // MARK: - Insights: weight
+
+    static func ledgerInsightsLikelyRange(low: String, high: String) -> String {
+        localized(
+            "ledger_insights_likely_range",
+            en: "Likely between \(low) and \(high)",
+            de: "Wahrscheinlich zwischen \(low) und \(high)"
+        )
+    }
 
     static var ledgerInsightPlateauCause: String {
         localized("ledger_insight_plateau_cause", en: "Likely cause", de: "Ursache")
@@ -247,8 +281,63 @@ extension L10n {
         )
     }
 
-    static var ledgerInsightCaffeineCutoff: String {
-        localized("ledger_insight_caffeine_cutoff", en: "caffeine cut-off", de: "Koffein-Grenze")
+    static var ledgerInsightsCaffeineCutoff: String {
+        localized("ledger_insights_caffeine_cutoff", en: "caffeine cutoff", de: "Koffein-Grenze")
+    }
+
+    static func ledgerInsightsCaffeineUsual(_ mg: Int) -> String {
+        localized("ledger_insights_caffeine_usual", en: "for your usual \(mg) mg", de: "für deine üblichen \(mg) mg")
+    }
+
+    static func ledgerInsightsCaffeineUpTo(_ mg: Int) -> String {
+        localized("ledger_insights_caffeine_up_to", en: "Up to \(mg) mg", de: "Bis \(mg) mg")
+    }
+
+    static var ledgerInsightsCaffeineMore: String {
+        localized("ledger_insights_caffeine_more", en: "More", de: "Mehr")
+    }
+
+    static func ledgerInsightsCaffeineUntil(_ time: String) -> String {
+        localized("ledger_insights_caffeine_until", en: "until \(time)", de: "bis \(time)")
+    }
+
+    static var ledgerInsightsCaffeineEstimate: String {
+        localized("ledger_insights_caffeine_estimate", en: "estimate", de: "Schätzung")
+    }
+
+    static func ledgerInsightsCaffeineBedtime(_ time: String, nights: Int) -> String {
+        localized(
+            "ledger_insights_caffeine_bedtime",
+            en: "For a bedtime of \(time), your median of the last \(nights) nights",
+            de: "Für eine Schlafenszeit um \(time), den Median deiner letzten \(nights) Nächte"
+        )
+    }
+
+    static func ledgerInsightsCaffeineBedtimeAssumed(_ time: String) -> String {
+        localized(
+            "ledger_insights_caffeine_bedtime_assumed",
+            en: "We assume \(time), because no bedtime is logged",
+            de: "Wir nehmen \(time) an, weil keine Schlafenszeit eingetragen ist"
+        )
+    }
+
+    static var ledgerInsightsCaffeineEvidence: String {
+        localized(
+            "ledger_insights_caffeine_evidence",
+            en: "In one trial 100 mg up to 4 hours before bed did not disturb sleep, while 400 mg did even 12 hours "
+                + "before. What lies between is an estimate. Amounts within a few hours add up.",
+            de: "In einer Studie störten 100 mg bis 4 Stunden vor dem Schlafengehen den Schlaf nicht, 400 mg dagegen "
+                + "selbst 12 Stunden vorher. Was dazwischen liegt, ist eine Schätzung. Mengen innerhalb weniger "
+                + "Stunden zählen zusammen."
+        )
+    }
+
+    static var ledgerInsightsCaffeineAfterCutoff: String {
+        localized("ledger_insights_caffeine_after_cutoff", en: "after cutoff", de: "nach der Grenze")
+    }
+
+    static var analyticsCaffeineQuality: String {
+        localized("analytics_caffeine_quality", en: "Avg. sleep quality", de: "Ø Schlafqualität")
     }
 
     // MARK: - Insights: overview

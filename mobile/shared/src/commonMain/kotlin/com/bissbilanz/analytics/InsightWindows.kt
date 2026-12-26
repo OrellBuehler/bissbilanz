@@ -13,9 +13,11 @@ package com.bissbilanz.analytics
  * - Plain summaries of the range (averages, shares, scores) follow the range and
  *   show as a rough estimate from [INSIGHT_ROUGH_MIN_DAYS] days.
  * - Weekday vs weekend needs several weekends; food diversity counts weeks.
- * - The TDEE model, the plateau test and the forecast built on it look at the
- *   TDEE window only, whatever the range. Their rough tier lives in
- *   [computeAdaptiveTDEE], so the table carries none for them.
+ * - The TDEE model and the forecast built on it look at the TDEE window only,
+ *   whatever the range, and the plateau test at its own shorter one. Its deficit
+ *   still comes from the TDEE window's estimate, so its data has to cover that.
+ *   Their rough tier lives in [computeAdaptiveTDEE], so the table carries none
+ *   for them.
  * - Correlations need 7 or more pairs (or 5 nights per side) and keep their
  *   significance filters, so they get a wider window but no rough tier.
  * - NOVA counts entries (7 come within two or three days), so it follows the
@@ -49,7 +51,7 @@ enum class InsightKind(
     WEEKDAY_WEEKEND("weekday-weekend", INSIGHT_WEEKDAY_WEEKEND_WINDOW_DAYS, false, INSIGHT_ROUGH_MIN_DAYS_PER_SIDE),
     FOOD_DIVERSITY("food-diversity", INSIGHT_FOOD_DIVERSITY_WINDOW_DAYS, false, INSIGHT_ROUGH_MIN_WEEKS),
     ADAPTIVE_TDEE("adaptive-tdee", TDEE_WINDOW_DAYS, true, null),
-    PLATEAU_DETECTION("plateau-detection", TDEE_WINDOW_DAYS, true, null),
+    PLATEAU_DETECTION("plateau-detection", PLATEAU_WINDOW_DAYS, true, null),
     WEIGHT_FORECAST("weight-forecast", TDEE_WINDOW_DAYS, true, null),
     SODIUM_WEIGHT("sodium-weight", INSIGHT_CORRELATION_WINDOW_DAYS, false, null),
     CALORIC_LAG("caloric-lag", INSIGHT_CORRELATION_WINDOW_DAYS, false, null),

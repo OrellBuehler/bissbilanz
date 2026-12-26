@@ -20,7 +20,9 @@ import Testing
 @Suite("Analytics consistency with the golden vectors")
 @MainActor
 struct AnalyticsConsistencyTests {
-    private static let bridged: Set<String> = ["calculateMaintenance", "smoothedWeightChange", "weightMovingAverage"]
+    private static let bridged: Set<String> = [
+        "calculateMaintenance", "maintenanceRange", "smoothedWeightChange", "weightMovingAverage",
+    ]
 
     private struct GoldenCase {
         let fn: String
@@ -52,7 +54,7 @@ struct AnalyticsConsistencyTests {
     func bridgedAnalyticsMatchGoldenVectors() throws {
         let cases = try loadGoldenCases().filter { Self.bridged.contains($0.fn) }
         // Guards against the filter silently matching nothing (e.g. a renamed fn).
-        #expect(cases.count >= 12)
+        #expect(cases.count >= 20)
 
         var failures: [String] = []
         for goldenCase in cases {
@@ -97,12 +99,21 @@ struct AnalyticsConsistencyTests {
             ]
             return fields
 
-        case "smoothedWeightChange":
-            let weights = (input["weights"] as? [[String: Any]] ?? []).map { raw in
-                DatedWeight(weightKg: SharedFixtures.number(raw["weightKg"]) ?? 0, entryDate: raw["entryDate"] as? String)
+        case "maintenanceRange":
+            guard let range = MaintenanceKt.maintenanceRange(
+                weights: datedWeights(input),
+                maintenanceCalories: SharedFixtures.number(input["maintenanceCalories"]) ?? 0,
+                muscleRatio: SharedFixtures.number(input["muscleRatio"]) ?? 0
+            )
+            else {
+                return NSNull()
             }
+            let fields: [String: Any] = ["low": range.low, "high": range.high]
+            return fields
+
+        case "smoothedWeightChange":
             let change = MaintenanceKt.smoothedWeightChange(
-                weights: weights,
+                weights: datedWeights(input),
                 days: Int32(SharedFixtures.number(input["days"]) ?? 0)
             )
             let fields: [String: Any] = [
@@ -130,6 +141,12 @@ struct AnalyticsConsistencyTests {
 
         default:
             return NSNull()
+        }
+    }
+
+    private func datedWeights(_ input: [String: Any]) -> [DatedWeight] {
+        (input["weights"] as? [[String: Any]] ?? []).map { raw in
+            DatedWeight(weightKg: SharedFixtures.number(raw["weightKg"]) ?? 0, entryDate: raw["entryDate"] as? String)
         }
     }
 }

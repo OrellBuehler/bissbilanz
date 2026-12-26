@@ -495,18 +495,16 @@ private struct LedgerScaleTicks: View {
     let range: ClosedRange<Double>
 
     var body: some View {
-        // The first tick hugs the leading edge, the last the trailing edge,
-        // the others centre on their value.
+        // A tick at an end of the scale hugs that edge, the others centre on
+        // their value.
         ZStack(alignment: .topLeading) {
             Color.clear.frame(height: 1)
             GeometryReader { proxy in
-                ForEach(Array(ticks.enumerated()), id: \.element.id) { index, tick in
+                ForEach(ticks) { tick in
+                    let position = LedgerScaleBar.fraction(tick.value, in: range)
                     tickLabel(tick)
-                        .frame(
-                            width: proxy.size.width,
-                            alignment: alignment(index: index)
-                        )
-                        .offset(x: offset(index: index, tick: tick, width: proxy.size.width))
+                        .frame(width: proxy.size.width, alignment: alignment(at: position))
+                        .offset(x: offset(at: position, width: proxy.size.width))
                 }
             }
         }
@@ -521,15 +519,15 @@ private struct LedgerScaleTicks: View {
             .fixedSize()
     }
 
-    private func alignment(index: Int) -> Alignment {
-        if index == 0 { return .leading }
-        if index == ticks.count - 1 { return .trailing }
+    private func alignment(at position: Double) -> Alignment {
+        if position <= 0 { return .leading }
+        if position >= 1 { return .trailing }
         return .center
     }
 
-    private func offset(index: Int, tick: LedgerScaleBar.Tick, width: CGFloat) -> CGFloat {
-        guard index != 0, index != ticks.count - 1 else { return 0 }
-        return (LedgerScaleBar.fraction(tick.value, in: range) - 0.5) * width
+    private func offset(at position: Double, width: CGFloat) -> CGFloat {
+        guard position > 0, position < 1 else { return 0 }
+        return (position - 0.5) * width
     }
 }
 

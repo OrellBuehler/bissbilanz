@@ -42,10 +42,11 @@ describe('computeCaffeineSleepCutoff', () => {
 		expect(result.estimatedCutoffHour!).toBeLessThanOrEqual(18);
 		expect(result.comparisons).toBeGreaterThan(0);
 		expect(result.pValue!).toBeLessThan(0.05);
-		expect(result.defaultCutoffHour).toBe(14);
+		// The dose-based time is there beside it.
+		expect(result.usualCutoffMinutes).toBe(19 * 60);
 	});
 
-	test('three nights a side is not enough to override the literature default', () => {
+	test('three nights a side is not enough to override the dose-based time', () => {
 		const caffeineEntries = [
 			{ date: '2024-01-01', eatenAt: localHourTs('2024-01-01', 19), caffeine: 100 },
 			{ date: '2024-01-02', eatenAt: localHourTs('2024-01-02', 20), caffeine: 100 },
@@ -65,7 +66,8 @@ describe('computeCaffeineSleepCutoff', () => {
 		const result = computeCaffeineSleepCutoff(caffeineEntries, sleepData, TZ);
 		expect(result.estimatedCutoffHour).toBeNull();
 		expect(result.comparisons).toBe(0);
-		expect(result.defaultCutoffHour).toBe(14);
+		expect(result.usualDoseMg).toBe(100);
+		expect(result.usualCutoffMinutes).toBe(19 * 60);
 	});
 
 	test('early caffeine with no sleep impact gives null cutoff', () => {
@@ -113,6 +115,83 @@ describe('computeCaffeineSleepCutoff', () => {
 		const sleepData = [makeSleepData('2024-01-03', 8, 480)];
 		const result = computeCaffeineSleepCutoff(caffeineEntries, sleepData, TZ);
 		expect(result.hourlyImpact).toHaveLength(1);
+	});
+
+	test('counts back from an assumed 23:00 when no night has a bedtime', () => {
+		const result = computeCaffeineSleepCutoff([], [makeSleepData('2024-01-02', 8, 480)], 'UTC');
+		expect(result.bedtimeAssumed).toBe(true);
+		expect(result.bedtimeMinutes).toBe(23 * 60);
+		expect(result.doseCutoffs).toEqual([
+			{ maxMg: 100, cutoffMinutes: 19 * 60 },
+			{ maxMg: 200, cutoffMinutes: 14 * 60 },
+			{ maxMg: null, cutoffMinutes: 11 * 60 }
+		]);
+		expect(result.usualDoseMg).toBeNull();
+		expect(result.usualCutoffMinutes).toBeNull();
+	});
+
+	test('takes the median bedtime across midnight, in local time', () => {
+		const nights = [
+			{ ...makeSleepData('2024-01-02', 8, 480), bedtime: '2024-01-01T22:30:00Z' },
+			{ ...makeSleepData('2024-01-03', 8, 480), bedtime: '2024-01-02T23:30:00Z' },
+			{ ...makeSleepData('2024-01-04', 8, 480), bedtime: null }
+		];
+		const zurich = computeCaffeineSleepCutoff([], nights, 'Europe/Zurich');
+		expect(zurich.bedtimeAssumed).toBe(false);
+		expect(zurich.bedtimeMinutes).toBe(0);
+		expect(zurich.doseCutoffs.map((dose) => dose.cutoffMinutes)).toEqual([
+			20 * 60,
+			15 * 60,
+			12 * 60
+		]);
+		expect(computeCaffeineSleepCutoff([], nights, 'UTC').bedtimeMinutes).toBe(23 * 60);
+	});
+
+	test('reads the last 14 nights that have a bedtime', () => {
+		const nights = Array.from({ length: 20 }, (_, i) => ({
+			date: `2024-01-${String(i + 1).padStart(2, '0')}`,
+			sleepQuality: null,
+			sleepDurationMinutes: null,
+			bedtime: i === 19 ? null : `2024-01-01T${i < 12 ? '20' : '22'}:00:00Z`
+		}));
+		// Nights 6 to 19: seven at 20:00, seven at 22:00.
+		expect(computeCaffeineSleepCutoff([], nights, 'UTC').bedtimeMinutes).toBe(21 * 60);
+	});
+
+	test('wraps the cutoffs of a late bedtime at midnight', () => {
+		const night = [{ ...makeSleepData('2024-01-02', 8, 480), bedtime: '2024-01-02T03:00:00Z' }];
+		expect(
+			computeCaffeineSleepCutoff([], night, 'UTC').doseCutoffs.map((dose) => dose.cutoffMinutes)
+		).toEqual([23 * 60, 18 * 60, 15 * 60]);
+	});
+
+	test('the usual dose is the median of the last entry of each day', () => {
+		const doses = (mgs: number[]) =>
+			mgs.flatMap((mg, i) => {
+				const date = `2024-01-0${i + 1}`;
+				return [
+					{ date, eatenAt: `${date}T15:00:00Z`, caffeine: mg },
+					{ date, eatenAt: `${date}T08:00:00Z`, caffeine: 400 }
+				];
+			});
+		const usual = (mgs: number[]) => {
+			const { usualDoseMg, usualCutoffMinutes } = computeCaffeineSleepCutoff(doses(mgs), [], 'UTC');
+			return [usualDoseMg, usualCutoffMinutes! / 60];
+		};
+		expect(usual([60, 100, 180])).toEqual([100, 19]);
+		expect(usual([60, 100.6, 180])).toEqual([101, 14]);
+		expect(usual([200])).toEqual([200, 14]);
+		expect(usual([180, 240])).toEqual([210, 11]);
+	});
+
+	test('two entries at the same minute give the larger dose in any order', () => {
+		const at = '2024-01-01T09:00:00Z';
+		const pair = [
+			{ date: '2024-01-01', eatenAt: at, caffeine: 20 },
+			{ date: '2024-01-01', eatenAt: at, caffeine: 120 }
+		];
+		expect(computeCaffeineSleepCutoff(pair, [], 'UTC').usualDoseMg).toBe(120);
+		expect(computeCaffeineSleepCutoff(pair.reverse(), [], 'UTC').usualDoseMg).toBe(120);
 	});
 
 	test('confidence reflects sample size', () => {

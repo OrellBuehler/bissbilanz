@@ -12,11 +12,15 @@
 	let {
 		weightFoodData,
 		loading,
+		windowStart = null,
 		targetWeightKg = null,
 		targetDate = null
 	}: {
+		/** Covers the TDEE window, which is longer than the plateau test's own. */
 		weightFoodData: WeightFoodPoint[];
 		loading: boolean;
+		/** First day the plateau test reads; null reads its last days of whatever is there. */
+		windowStart?: string | null;
 		targetWeightKg?: number | null;
 		targetDate?: string | null;
 	} = $props();
@@ -28,7 +32,12 @@
 		const tdee = computeAdaptiveTDEE(weightSeries, calorieSeries, TDEE_WINDOW_DAYS, {
 			allowRough: true
 		});
-		return detectPlateau(weightSeries, calorieSeries, tdee.estimatedTDEE);
+		const inWindow = (d: { date: string }) => windowStart === null || d.date >= windowStart;
+		return detectPlateau(
+			weightSeries.filter(inWindow),
+			calorieSeries.filter(inWindow),
+			tdee.estimatedTDEE
+		);
 	});
 
 	const targetProjection = $derived.by(() => {

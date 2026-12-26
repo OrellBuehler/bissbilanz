@@ -181,7 +181,7 @@ class PreferencesRepository(
                 locale = null,
                 timeZone = "UTC",
                 activityGoalAdjustment = false,
-                activityCreditPercent = 100,
+                activityCreditPercent = 50,
                 aiTaskProcessor = Preferences.AiTaskProcessor.assistant,
                 aiTaskAutoLog = false,
             )

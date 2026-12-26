@@ -37,6 +37,8 @@ data class InsightsSleepRow(
     val entryDate: String,
     val durationMinutes: Int,
     val quality: Double,
+    /** ISO instant, null when the night carries none. */
+    val bedtime: String? = null,
 )
 
 data class InsightsInput(
@@ -105,7 +107,7 @@ data class InsightsBundle(
     val omega: OmegaResult,
     val dii: DIIResult,
     val tef: TEFResult,
-    val proteinDistribution: ProteinDistributionResult,
+    val proteinPerDay: ProteinPerDayResult,
     val frontLoading: FrontLoadingResult,
     val calorieCycling: CalorieCyclingResult,
     val weekdayWeekend: WeekdayWeekendResult,
@@ -220,7 +222,7 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
 
     // TDEE feeds the plateau and forecast cards too, so estimate it once, on the
     // TDEE window whatever the range, with a rough estimate below the normal
-    // thresholds.
+    // thresholds. The plateau test itself reads its own shorter window.
     val tdeeData = weightFoodAll.since(windows.of(InsightKind.ADAPTIVE_TDEE)) { it.date }
     val weightSeries = tdeeData.map { Pair(it.date, it.weightKg) }
     val calorieSeries = tdeeData.map { Pair(it.date, it.calories) }
@@ -274,11 +276,7 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 },
             ),
         tef = computeTEF(dailyData.map { TEFInput(it.protein, it.carbs, it.fat, it.calories, it.alcohol) }),
-        proteinDistribution =
-            computeProteinDistribution(
-                extData.map { Triple(it.date, it.mealType, it.protein) },
-                proteinPerMealThreshold(latestWeightKg),
-            ),
+        proteinPerDay = computeProteinPerDay(extData.map { Triple(it.date, it.mealType, it.protein) }, latestWeightKg),
         frontLoading = computeCalorieFrontLoading(extData.map { Triple(it.date, it.eatenAt, it.calories) }, tz),
         calorieCycling = computeCalorieCycling(dailyData.map { Pair(it.date, it.calories) }),
         weekdayWeekend =
@@ -294,7 +292,10 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 },
             ),
         tdee = tdee,
-        plateau = detectPlateau(weightSeries, calorieSeries, tdee.estimatedTDEE),
+        plateau =
+            weightFood(InsightKind.PLATEAU_DETECTION).let { series ->
+                detectPlateau(series.map { Pair(it.date, it.weightKg) }, series.map { Pair(it.date, it.calories) }, tdee.estimatedTDEE)
+            },
         weightForecast = projectWeight(weightSeries, tdee.weeklyRate, tdee.confidence, tdee.roughEstimate),
         sodiumWeight =
             computeSodiumWeightCorrelation(
@@ -336,7 +337,9 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 extAll.since(windows.of(InsightKind.CAFFEINE_SLEEP)) { it.date }.filter { (it.caffeine ?: 0.0) > 0.0 }.map {
                     CaffeineEntry(it.date, it.eatenAt, it.caffeine!!)
                 },
-                input.sleep.map { SleepDataPoint(it.entryDate, it.quality, it.durationMinutes.toDouble()) },
+                input.sleep.since(windows.of(InsightKind.CAFFEINE_SLEEP)) { it.entryDate }.map {
+                    SleepDataPoint(it.entryDate, it.quality, it.durationMinutes.toDouble(), it.bedtime)
+                },
                 tz,
             ),
         nutrientAdequacyDays = dailyData.size,

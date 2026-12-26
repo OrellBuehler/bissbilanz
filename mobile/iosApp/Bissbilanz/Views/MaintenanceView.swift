@@ -133,23 +133,26 @@ private struct MaintenanceShare: View {
     }
 }
 
-/// The maintenance figure and what it is made of.
+/// The maintenance figure with its likely range and what it is made of.
 private struct MaintenanceResult: View {
     let result: MaintenanceResponse
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerSectionHeader(L10n.maintenanceCalories)
-            LedgerHeroNumber(
-                value: MacroFormat.kcal(result.maintenanceCalories),
-                unit: L10n.kcalPerDay,
-                type: .display
-            )
+            VStack(alignment: .leading, spacing: 10) {
+                LedgerHeroNumber(
+                    value: MacroFormat.kcal(result.maintenanceCalories),
+                    unit: L10n.kcalPerDay,
+                    type: .display
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L10n.maintenanceCalories)
+                .accessibilityValue("\(MacroFormat.kcal(result.maintenanceCalories)) \(L10n.kcalPerDay)")
+                LikelyRangeLine(low: result.rangeLow, high: result.rangeHigh)
+            }
             .padding(.vertical, 18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L10n.maintenanceCalories)
-            .accessibilityValue("\(MacroFormat.kcal(result.maintenanceCalories)) \(L10n.kcalPerDay)")
             .ledgerDivider()
             LedgerRow(label: L10n.avgDailyIntake, value: "\(MacroFormat.kcal(result.avgDailyCalories)) kcal")
             LedgerRow(label: L10n.dailyDeficitSurplus, value: "\(MacroFormat.kcal(result.dailyDeficitSurplus)) kcal")

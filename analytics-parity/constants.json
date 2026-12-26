@@ -9,12 +9,15 @@
 	"tdee": {
 		"plateauThresholdKgPerWeek": 0.1,
 		"minPlateauSpanDays": 10,
-		"windowDays": 14,
+		"windowDays": 28,
+		"plateauWindowDays": 14,
 		"minWeighIns": 5,
 		"minCalorieDays": 10,
 		"roughMinWeighIns": 3,
 		"roughMinSpanDays": 7,
-		"roughMinCalorieDays": 5
+		"roughMinCalorieDays": 5,
+		"rangeMinHalfWidthKcal": 150,
+		"rangeRoundKcal": 50
 	},
 	"dii": {
 		"zeroValidNutrients": ["alcohol", "transFat", "caffeine"],
@@ -781,12 +784,21 @@
 		"minDayFraction": 0.7
 	},
 	"caffeine": {
-		"defaultCutoffHour": 14
+		"steps": [
+			{ "maxMg": 100, "hours": 4 },
+			{ "maxMg": 200, "hours": 9 },
+			{ "maxMg": null, "hours": 12 }
+		],
+		"defaultBedtimeMinutes": 1380,
+		"bedtimeNights": 14
 	},
 	"protein": {
 		"targetFeedingsPerDay": 3,
 		"perMealGramsPerKg": 0.4,
-		"defaultPerMealGrams": 20
+		"defaultPerMealGrams": 20,
+		"perDayBandLowGPerKg": 1.2,
+		"perDayBandHighGPerKg": 2.2,
+		"perDayScaleMaxGPerKg": 2.4
 	},
 	"insights": {
 		"defaultRangeDays": 30,

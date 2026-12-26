@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="insights_likely_range">Wahrscheinlich zwischen %1$s und %2$s</string>
     <string name="insights_based_on_days">Basierend auf den letzten %1$d Tagen</string>
     <string name="insights_rough_days">Grobe Schätzung: Daten von %1$d Tagen. Mehr Daten machen sie genauer.</string>
     <string name="insights_rough_weeks">Grobe Schätzung: Daten von %1$d Wochen. Mehr Daten machen sie genauer.</string>

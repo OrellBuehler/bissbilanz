@@ -1,6 +1,8 @@
 package com.bissbilanz.android.ui.components.insights
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
@@ -15,7 +17,7 @@ import kotlin.math.roundToInt
 
 /**
  * Adaptive TDEE: the estimated daily expenditure as the figure with the weight trend as the
- * section's status, the average intake as a bar against that expenditure, then the weekly
+ * section's status, its likely range, the average intake as a bar against that expenditure, then the weekly
  * rate of change.
  */
 @Composable
@@ -46,6 +48,7 @@ fun AdaptiveTDEECard(
             InsightNote(stringResource(R.string.insights_tdee_insufficient_weight_data))
         } else {
             InsightFigure("${tdee.roundToInt()}", stringResource(R.string.insights_kcal_per_day_unit))
+            LikelyRangeNote(result.rangeLow, result.rangeHigh, Modifier.padding(top = 6.dp))
         }
         InsightGap(8.dp)
         val intake = stringResource(R.string.insights_kcal_per_day, result.avgIntake.roundToInt())

@@ -122,21 +122,32 @@ const val EXPENDITURE_PER_KG_KCAL_PER_DAY = 22.0
 
 const val PLATEAU_THRESHOLD_KG_PER_WEEK = 0.1
 const val PLATEAU_MIN_SPAN_DAYS = 10
+const val PLATEAU_WINDOW_DAYS = 14
 
 const val MIN_NUTRIENT_COVERAGE = 0.7
 
-const val DEFAULT_CAFFEINE_CUTOFF_HOUR = 14
+/** Hours before bed for a dose of at most maxMg (null: anything above), smallest dose first. */
+val CAFFEINE_STEPS: List<CaffeineStep> =
+    listOf(
+        CaffeineStep(maxMg = 100, hours = 4),
+        CaffeineStep(maxMg = 200, hours = 9),
+        CaffeineStep(maxMg = null, hours = 12),
+    )
+const val CAFFEINE_DEFAULT_BEDTIME_MINUTES = 1380
+const val CAFFEINE_BEDTIME_NIGHTS = 14
 
-const val PROTEIN_TARGET_FEEDINGS_PER_DAY = 3
-const val PROTEIN_PER_MEAL_G_PER_KG = 0.4
-const val PROTEIN_DEFAULT_PER_MEAL_G = 20.0
+const val PROTEIN_PER_DAY_BAND_LOW_G_PER_KG = 1.2
+const val PROTEIN_PER_DAY_BAND_HIGH_G_PER_KG = 2.2
+const val PROTEIN_PER_DAY_SCALE_MAX_G_PER_KG = 2.4
 
-const val TDEE_WINDOW_DAYS = 14
+const val TDEE_WINDOW_DAYS = 28
 const val TDEE_MIN_WEIGH_INS = 5
 const val TDEE_MIN_CALORIE_DAYS = 10
 const val TDEE_ROUGH_MIN_WEIGH_INS = 3
 const val TDEE_ROUGH_MIN_SPAN_DAYS = 7
 const val TDEE_ROUGH_MIN_CALORIE_DAYS = 5
+const val TDEE_RANGE_MIN_HALF_WIDTH_KCAL = 150.0
+const val TDEE_RANGE_ROUND_KCAL = 50.0
 
 const val INSIGHTS_DEFAULT_RANGE_DAYS = 30
 const val INSIGHT_CORRELATION_WINDOW_DAYS = 14

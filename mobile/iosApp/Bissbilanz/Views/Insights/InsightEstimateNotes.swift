@@ -1,7 +1,7 @@
 import shared
 import SwiftUI
 
-/// "Based on the last 14 days" under an insight whose data covers a different
+/// "Based on the last 28 days" under an insight whose data covers a different
 /// number of days than the selected range: the TDEE model's own window, or a
 /// wider one for an insight that needs more days than the range holds. Nothing
 /// when the two agree. The counterpart of Android's `InsightBasisNote`.

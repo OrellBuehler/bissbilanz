@@ -51,7 +51,7 @@ vi.mock('$lib/server/day-properties', () => ({
 vi.mock('$lib/server/preferences', () => ({
 	getPreferences: async () => mockPreferencesResult,
 	getUserTimeZone: async () => 'UTC',
-	DEFAULT_PREFERENCES: { activityGoalAdjustment: false, activityCreditPercent: 100 }
+	DEFAULT_PREFERENCES: { activityGoalAdjustment: false, activityCreditPercent: 50 }
 }));
 
 const calendarModule = await import('../../src/routes/api/stats/calendar/+server');
@@ -290,7 +290,7 @@ describe('api/stats - extended endpoints', () => {
 			await expectResponseContract('GET', '/api/stats/daily', response);
 			const data = await response.json();
 			expect(data.activityGoalAdjustment).toBe(false);
-			expect(data.activityCreditPercent).toBe(100);
+			expect(data.activityCreditPercent).toBe(50);
 		});
 	});
 

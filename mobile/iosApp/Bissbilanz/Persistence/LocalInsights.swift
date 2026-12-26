@@ -76,12 +76,13 @@ enum LocalInsights {
                 sleep: ((try? context.fetch(sleepDescriptor)) ?? []).compactMap { row in
                     // Decoded rather than read off the typed column: the cache
                     // stores quality as an Int, and the caffeine cutoff wants the
-                    // Double the server sent.
+                    // Double the server sent, and the bedtime.
                     row.toSleepEntry().map {
                         InsightsSleepRow(
                             entryDate: $0.entryDate,
                             durationMinutes: Int32($0.durationMinutes),
-                            quality: $0.quality
+                            quality: $0.quality,
+                            bedtime: $0.bedtime
                         )
                     }
                 },

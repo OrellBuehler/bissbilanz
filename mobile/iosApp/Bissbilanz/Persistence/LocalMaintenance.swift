@@ -60,29 +60,35 @@ enum LocalMaintenance {
         let coverage = Double(dailyTotals.count) / Double(days)
         // Endpoints are 7-day smoothed anchors rescaled to the full interval,
         // the same estimator the server and Android use.
-        let change = MaintenanceKt.smoothedWeightChange(
-            weights: weights.map { DatedWeight(weightKg: $0.weightKg, entryDate: $0.entryDate) },
-            days: Int32(days)
-        )
+        let datedWeights = weights.map { DatedWeight(weightKg: $0.weightKg, entryDate: $0.entryDate) }
+        let change = MaintenanceKt.smoothedWeightChange(weights: datedWeights, days: Int32(days))
         let firstWeight = change.firstWeight
         let lastWeight = change.lastWeight
         let weightChange = change.weightChangeKg
 
+        let muscleRatio = 1 - bodyFatRatio
         guard let result = MaintenanceKt.calculateMaintenance(
             input: MaintenanceInput(
                 weightChangeKg: weightChange,
                 avgDailyCalories: avgDailyCalories,
                 days: Int32(days),
-                muscleRatio: 1 - bodyFatRatio
+                muscleRatio: muscleRatio
             )
         )
         else { return nil }
+        let range = MaintenanceKt.maintenanceRange(
+            weights: datedWeights,
+            maintenanceCalories: result.maintenanceCalories,
+            muscleRatio: muscleRatio
+        )
 
         // The shared result reports fat/muscle as unsigned masses; the screen
         // shows a directional change, so carry the sign of the weight change.
         let direction: Double = weightChange < 0 ? -1 : (weightChange > 0 ? 1 : 0)
         return MaintenanceResponse(
             maintenanceCalories: result.maintenanceCalories,
+            rangeLow: range?.low,
+            rangeHigh: range?.high,
             avgDailyCalories: result.avgDailyCalories,
             dailyDeficitSurplus: result.dailyDeficit,
             weightChange: weightChange,

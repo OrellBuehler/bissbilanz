@@ -1,0 +1,1 @@
+ALTER TABLE "user_preferences" ALTER COLUMN "activity_credit_percent" SET DEFAULT 50;

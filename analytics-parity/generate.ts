@@ -29,6 +29,7 @@ import {
 } from '../src/lib/analytics/aggregation';
 import {
 	calculateMaintenance,
+	maintenanceRange,
 	smoothedWeightChange,
 	type MaintenanceInput
 } from '../src/lib/utils/maintenance';
@@ -37,6 +38,7 @@ import {
 	welchTTest,
 	benjaminiHochberg,
 	fisherCI95,
+	studentT95,
 	studentTwoSidedP
 } from '../src/lib/analytics/stats';
 import {
@@ -54,6 +56,7 @@ import { computeFoodDiversity } from '../src/lib/analytics/food-diversity';
 import { computeCalorieCycling } from '../src/lib/analytics/calorie-patterns';
 import { computeCaloricLag } from '../src/lib/analytics/caloric-lag';
 import { computeProteinDistribution } from '../src/lib/analytics/protein-distribution';
+import { computeProteinPerDay } from '../src/lib/analytics/protein-per-day';
 import { computeSodiumWeightCorrelation } from '../src/lib/analytics/sodium-weight';
 import { computeWeekdayWeekendSplit } from '../src/lib/analytics/weekday-weekend';
 import { computeNutrientOutcomeCorrelations } from '../src/lib/analytics/nutrient-correlation';
@@ -248,6 +251,39 @@ function round(v: number, dp: number): number {
 		detectPlateau(w4, c4, 2300)
 	);
 
+	// 40 days of data: only the plateau's own 14 days count, not the longer TDEE window.
+	const longCase = (
+		name: string,
+		kg: (i: number) => number,
+		kcal: (i: number) => number,
+		estimatedTDEE: number
+	) => {
+		const weights = Array.from({ length: 40 }, (_, i) => ({
+			date: isoDay(i),
+			weightKg: round(kg(i), 4)
+		}));
+		const calories = calorieSeries(40, kcal);
+		add(
+			'detectPlateau',
+			name,
+			{ weightSeries: weights, calorieSeries: calories, estimatedTDEE },
+			detectPlateau(weights, calories, estimatedTDEE)
+		);
+	};
+	const wobble = (i: number) => 0.3 * Math.sin(i * 1.7);
+	longCase(
+		'flat_after_loss_40d',
+		(i) => 82 - 0.09 * Math.min(i, 25) + wobble(i),
+		(i) => (i < 25 && i % 2 === 0 ? 3200 : 2050),
+		2450
+	);
+	longCase(
+		'loss_after_flat_40d',
+		(i) => 80 - 0.07 * Math.max(0, i - 25) + wobble(i),
+		(i) => (i < 25 ? 2400 : 1900 + (i % 2) * 100),
+		2450
+	);
+
 	// Sparse weigh-ins regressed on the date: 0.05 kg/day over 13 days stays 0.35 kg/week.
 	const sparseDense = weightSeries(14, 80, -0.05);
 	const w5 = [sparseDense[0], sparseDense[1], sparseDense[2], sparseDense[5], sparseDense[13]];
@@ -347,6 +383,36 @@ function round(v: number, dp: number): number {
 	);
 }
 
+// --- the TDEE range over the 28-day window --------------------------------------
+{
+	const noise = (i: number) => 0.8 * Math.sin(i * 2.3) + 0.4 * Math.cos(i * 0.9);
+	const noisy = (days: number, startKg: number, dailyChangeKg: number) =>
+		weightSeries(days, startKg, dailyChangeKg).map((w, i) => ({
+			...w,
+			weightKg: round(w.weightKg + noise(i), 1)
+		}));
+	const rangeCase = (
+		name: string,
+		weights: ReturnType<typeof weightSeries>,
+		calories: ReturnType<typeof calorieSeries>,
+		allowRough = false
+	) =>
+		add(
+			'computeAdaptiveTDEE',
+			name,
+			{ weightSeries: weights, calorieSeries: calories, windowDays: 28, allowRough },
+			computeAdaptiveTDEE(weights, calories, 28, { allowRough })
+		);
+	const kcal = (days: number) => calorieSeries(days, (i) => 2000 + (i % 4) * 90);
+
+	rangeCase('range_28_daily_noisy', noisy(28, 81, -0.05), kcal(28));
+	const five = noisy(28, 81, -0.05);
+	rangeCase('range_five_weighins', [five[0], five[6], five[13], five[20], five[27]], kcal(28));
+	rangeCase('range_flat_line_minimum_width', weightSeries(28, 78, 0), kcal(28));
+	rangeCase('range_clamped_estimate', weightSeries(28, 60, 0.4), kcal(28));
+	rangeCase('range_rough_estimate_has_none', [five[0], five[6], five[13]], kcal(28), true);
+}
+
 // --- insight windows and rough floors -------------------------------------------
 {
 	for (const kind of INSIGHT_KINDS) {
@@ -418,6 +484,42 @@ function round(v: number, dp: number): number {
 			calculateMaintenance(input)
 		);
 	}
+}
+
+// --- maintenanceRange -------------------------------------------------------
+{
+	const weighIns = (days: number[]) =>
+		days.map((i) => ({
+			entryDate: isoDay(i),
+			weightKg: round(82 - 0.04 * i + 1.1 * Math.sin(i * 2.1), 1)
+		}));
+	const every = (step: number, days: number) =>
+		Array.from({ length: Math.ceil(days / step) }, (_, i) => i * step);
+	const rangeCase = (
+		name: string,
+		weights: { weightKg: number; entryDate?: string }[],
+		maintenanceCalories: number,
+		muscleRatio: number
+	) =>
+		add(
+			'maintenanceRange',
+			name,
+			{ weights, maintenanceCalories, muscleRatio },
+			maintenanceRange(weights, maintenanceCalories, muscleRatio)
+		);
+	rangeCase('daily_four_weeks', weighIns(every(1, 28)), 2324, 0.3);
+	rangeCase('twelve_weeks_minimum_width', weighIns(every(1, 84)), 2324, 0.3);
+	rangeCase('all_muscle_is_narrower', weighIns(every(4, 28)), 2324, 1);
+	rangeCase('few_weighins_fill_the_band', weighIns([0, 5, 9]), 2324, 0.3);
+	rangeCase('two_weighins', weighIns([0, 20]), 2324, 0.3);
+	rangeCase('span_under_a_week', weighIns([0, 1, 2, 3, 4, 5]), 2324, 0.3);
+	rangeCase(
+		'undated',
+		weighIns(every(1, 28)).map(({ weightKg }) => ({ weightKg })),
+		2324,
+		0.3
+	);
+	rangeCase('estimate_outside_the_band', weighIns(every(1, 28)), 5200, 0.3);
 }
 
 // --- smoothedWeightChange ---------------------------------------------------
@@ -723,6 +825,66 @@ function round(v: number, dp: number): number {
 		'insufficient_no_cutoff',
 		{ caffeineEntries: sparse, sleepData: sparseSleep, timeZone: 'Europe/Zurich' },
 		computeCaffeineSleepCutoff(sparse, sparseSleep, 'Europe/Zurich')
+	);
+
+	const night = (date: string, bedtime: string | null) => ({
+		date,
+		sleepQuality: 7,
+		sleepDurationMinutes: 450,
+		bedtime
+	});
+	const addDoses = (
+		name: string,
+		entries: { date: string; eatenAt: string | null; caffeine: number }[],
+		nights: ReturnType<typeof night>[],
+		timeZone = 'Europe/Zurich'
+	) =>
+		add(
+			'computeCaffeineSleepCutoff',
+			name,
+			{ caffeineEntries: entries, sleepData: nights, timeZone },
+			computeCaffeineSleepCutoff(entries, nights, timeZone)
+		);
+
+	// Last doses 80, 150 (the later one of two), 130 (the larger one at 16:00) → median 130 mg.
+	const doses = [
+		{ date: '2025-02-03', eatenAt: '2025-02-03T07:00:00Z', caffeine: 80 },
+		{ date: '2025-02-04', eatenAt: '2025-02-04T14:00:00Z', caffeine: 150 },
+		{ date: '2025-02-04', eatenAt: '2025-02-04T06:30:00Z', caffeine: 300 },
+		{ date: '2025-02-05', eatenAt: '2025-02-05T15:00:00Z', caffeine: 130 },
+		{ date: '2025-02-05', eatenAt: '2025-02-05T15:00:00Z', caffeine: 40 }
+	];
+	addDoses('doses_bedtime_across_midnight', doses, [
+		night('2025-02-04', '2025-02-03T22:30:00Z'), // 23:30 local
+		night('2025-02-05', '2025-02-04T23:30:00Z'), // 00:30 local
+		night('2025-02-06', null)
+	]);
+	addDoses('doses_bedtime_assumed', doses.slice(0, 1), [night('2025-02-04', null)]);
+	addDoses(
+		'doses_two_days_half_mg_no_sleep',
+		[
+			{ date: '2025-02-03', eatenAt: '2025-02-03T07:00:00Z', caffeine: 95 },
+			{ date: '2025-02-04', eatenAt: '2025-02-04T07:00:00Z', caffeine: 106 }
+		],
+		[]
+	);
+	addDoses(
+		'doses_no_caffeine_new_york',
+		[],
+		[night('2025-03-09', '2025-03-09T04:10:00Z'), night('2025-03-10', '2025-03-10T03:21:00Z')],
+		'America/New_York'
+	);
+	// 16 nights: the two oldest (20:00) fall out of the 14 the median reads. Going to
+	// bed at noon puts every cut-off on the evening and night before.
+	addDoses(
+		'doses_latest_14_nights_day_sleeper',
+		[{ date: '2025-01-10', eatenAt: '2025-01-10T01:00:00Z', caffeine: 260 }],
+		Array.from({ length: 16 }, (_, i) =>
+			night(
+				`2025-01-${String(i + 1).padStart(2, '0')}`,
+				`2025-01-${String(i + 1).padStart(2, '0')}T${i < 2 ? '19:00' : i % 2 === 0 ? '10:40' : '11:15'}:00Z`
+			)
+		)
 	);
 }
 
@@ -1035,6 +1197,84 @@ function round(v: number, dp: number): number {
 	);
 }
 
+// --- computeProteinPerDay -------------------------------------------------------
+{
+	type Row = { date: string; mealType: string; protein: number };
+	const day = (i: number) => `2025-03-${String(i + 1).padStart(2, '0')}`;
+	const days = (count: number, meals: (i: number) => [string, number][]): Row[] =>
+		Array.from({ length: count }, (_, i) =>
+			meals(i).map(([mealType, protein]) => ({ date: day(i), mealType, protein }))
+		).flat();
+	const addCase = (
+		name: string,
+		entries: Row[],
+		bodyWeightKg: number | null,
+		mealOrder?: string[]
+	) =>
+		add(
+			'computeProteinPerDay',
+			name,
+			{ entries, bodyWeightKg, ...(mealOrder ? { mealOrder } : {}) },
+			computeProteinPerDay(entries, bodyWeightKg, mealOrder)
+		);
+
+	// Two breakfast rows a day add up; snacks are the lowest but never the hint.
+	addCase(
+		'breakfast_is_lowest_snacks_never',
+		days(14, (i) => [
+			['Breakfast', 4.5 + (i % 3)],
+			['Breakfast', 3.2],
+			['Lunch', 34 + (i % 5)],
+			['Dinner', 41.5 - (i % 4)],
+			['Snacks', 2.1]
+		]),
+		77.4
+	);
+	addCase(
+		'without_a_weight',
+		days(8, () => [
+			['Lunch', 30],
+			['Dinner', 50]
+		]),
+		null
+	);
+	// The custom meal is logged on 3 of 8 days, breakfast on exactly half of them.
+	addCase(
+		'a_rare_meal_does_not_count_half_the_days_do',
+		days(8, (i) => [
+			...(i < 3 ? ([['Pre-workout', 1]] as [string, number][]) : []),
+			...(i % 2 === 0 ? ([['Breakfast', 12]] as [string, number][]) : []),
+			['Dinner', 60]
+		]),
+		80
+	);
+	addCase(
+		'one_usual_meal_has_no_lowest',
+		days(7, () => [
+			['Dinner', 90],
+			['Snacks', 10]
+		]),
+		70
+	);
+	const tied = days(7, () => [
+		['Lunch', 25],
+		['Breakfast', 25],
+		['Dinner', 60]
+	]);
+	addCase('tie_alphabetical', tied, 70);
+	addCase('tie_in_the_users_order', tied, 70, ['Dinner', 'Lunch', 'Breakfast']);
+	addCase('tie_unordered_meal_goes_last', tied, 70, ['Dinner', 'Lunch']);
+	addCase(
+		'three_days_insufficient',
+		days(3, () => [
+			['Lunch', 40],
+			['Dinner', 45]
+		]),
+		65
+	);
+	addCase('empty', [], 80);
+}
+
 // --- computeSodiumWeightCorrelation ---------------------------------------------
 {
 	// Weight rises the day after each sodium spike.
@@ -1265,6 +1505,7 @@ function round(v: number, dp: number): number {
 	add('studentTwoSidedP', 't2.228_df10', { t: 2.228, df: 10 }, studentTwoSidedP(2.228, 10));
 	add('studentTwoSidedP', 't0_df5', { t: 0, df: 5 }, studentTwoSidedP(0, 5));
 	add('studentTwoSidedP', 'df0', { t: 1, df: 0 }, studentTwoSidedP(1, 0));
+	for (const df of [1, 3, 12, 26]) add('studentT95', `df${df}`, { df }, studentT95(df));
 
 	const wa = [8, 8.2, 7.9, 8.1, 8.3, 7.8];
 	const wb = [5, 5.2, 4.9, 5.1, 5.3, 4.8];
@@ -1433,6 +1674,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const target = resolve(here, 'fixtures/golden-vectors.json');
 const jsonSource = JSON.stringify(out, null, 2) + '\n';
 
+/** No Kotlin twin (only the server's MCP tools use them): their cases stay out of the Kotlin source. */
+const TS_ONLY_FUNCTIONS = new Set(['computeProteinDistribution']);
+const kotlinCases = cases.filter((c) => !TS_ONLY_FUNCTIONS.has(c.fn));
+
 /**
  * The same cases as Kotlin source.
  *
@@ -1463,7 +1708,7 @@ internal const val GOLDEN_TOLERANCE_P_VALUE: Double = ${out.tolerances.pValue}
 /** One JSON \`{ fn, name, input, expected }\` object per case. */
 internal val GOLDEN_VECTOR_CASES: List<String> =
     listOf(
-${cases.map((c) => '        ' + kotlinLiteral(JSON.stringify(c))).join(',\n')},
+${kotlinCases.map((c) => '        ' + kotlinLiteral(JSON.stringify(c))).join(',\n')},
     )
 `;
 // `--check` is the CI guard: the Kotlin fixture is generated, so a hand-edit or a
@@ -1471,12 +1716,12 @@ ${cases.map((c) => '        ' + kotlinLiteral(JSON.stringify(c))).join(',\n')},
 // languages assert different vectors and quietly agree with nobody.
 const checkMode = process.argv.includes('--check');
 const targets = [
-	{ path: target, content: jsonSource },
-	{ path: kotlinTarget, content: kotlinSource }
+	{ path: target, content: jsonSource, count: cases.length },
+	{ path: kotlinTarget, content: kotlinSource, count: kotlinCases.length }
 ];
 
 let drift = false;
-for (const { path, content } of targets) {
+for (const { path, content, count } of targets) {
 	if (checkMode) {
 		// A missing file counts as drift.
 		const current = existsSync(path) ? readFileSync(path, 'utf-8') : '';
@@ -1487,7 +1732,7 @@ for (const { path, content } of targets) {
 	} else {
 		mkdirSync(dirname(path), { recursive: true });
 		writeFileSync(path, content);
-		console.log(`Wrote ${cases.length} cases to ${path}`);
+		console.log(`Wrote ${count} cases to ${path}`);
 	}
 }
 if (checkMode) {

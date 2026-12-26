@@ -117,11 +117,22 @@ class AnalyticsParityTest {
                 calculateMaintenance(maintenanceInputFrom(input))?.toJson() ?: JsonNull
             }
 
+            "maintenanceRange" -> {
+                maintenanceRange(
+                    datedWeightsFrom(input.getValue("weights")),
+                    input.dbl("maintenanceCalories"),
+                    input.dbl("muscleRatio"),
+                )?.let {
+                    buildJsonObject {
+                        put("low", it.low)
+                        put("high", it.high)
+                    }
+                } ?: JsonNull
+            }
+
             "smoothedWeightChange" -> {
                 smoothedWeightChange(
-                    input.getValue("weights").jsonArray.map { it.jsonObject }.map { o ->
-                        DatedWeight(weightKg = o.dbl("weightKg"), entryDate = o.optStr("entryDate"))
-                    },
+                    datedWeightsFrom(input.getValue("weights")),
                     input.getValue("days").jsonPrimitive.int,
                 ).let {
                     buildJsonObject {
@@ -135,6 +146,8 @@ class AnalyticsParityTest {
             "normalCdf" -> JsonPrimitive(normalCdf(input.dbl("z")))
 
             "studentTwoSidedP" -> JsonPrimitive(studentTwoSidedP(input.dbl("t"), input.dbl("df")))
+
+            "studentT95" -> JsonPrimitive(studentT95(input.dbl("df")))
 
             "welchTTest" -> {
                 welchTTest(doubleArrayFrom(input.getValue("a")).toList(), doubleArrayFrom(input.getValue("b")).toList()).let {
@@ -302,12 +315,13 @@ class AnalyticsParityTest {
                 ).toJson()
             }
 
-            "computeProteinDistribution" -> {
-                computeProteinDistribution(
+            "computeProteinPerDay" -> {
+                computeProteinPerDay(
                     input.getValue("entries").jsonArray.map { it.jsonObject }.map { o ->
                         Triple(o.str("date"), o.str("mealType"), o.dbl("protein"))
                     },
-                    input.optDouble("threshold") ?: 20.0,
+                    input.optDouble("bodyWeightKg"),
+                    input["mealOrder"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty(),
                 ).toJson()
             }
 
@@ -438,6 +452,8 @@ class AnalyticsParityTest {
             put("calorieDays", calorieDays)
             put("spanDays", spanDays)
             put("roughEstimate", roughEstimate)
+            putNullableDouble("rangeLow", rangeLow)
+            putNullableDouble("rangeHigh", rangeHigh)
         }
 
     private fun PlateauResult.toJson() =
@@ -574,7 +590,21 @@ class AnalyticsParityTest {
     private fun CaffeineSleepResult.toJson() =
         buildJsonObject {
             put("estimatedCutoffHour", estimatedCutoffHour?.let(::JsonPrimitive) ?: JsonNull)
-            put("defaultCutoffHour", defaultCutoffHour)
+            put("bedtimeMinutes", bedtimeMinutes)
+            put("bedtimeAssumed", bedtimeAssumed)
+            put(
+                "doseCutoffs",
+                JsonArray(
+                    doseCutoffs.map {
+                        buildJsonObject {
+                            put("maxMg", it.maxMg)
+                            put("cutoffMinutes", it.cutoffMinutes)
+                        }
+                    },
+                ),
+            )
+            put("usualDoseMg", usualDoseMg)
+            put("usualCutoffMinutes", usualCutoffMinutes)
             putNullableDouble("pValue", pValue)
             put("comparisons", comparisons)
             put("hourlyImpact", JsonArray(hourlyImpact.map { it.toJson() }))
@@ -722,14 +752,19 @@ class AnalyticsParityTest {
             )
         }
 
-    private fun ProteinDistributionResult.toJson() =
+    private fun ProteinPerDayResult.toJson() =
         buildJsonObject {
-            put("score", score)
-            put("avgPerMeal", avgPerMeal)
-            put("mealsPerDay", mealsPerDay)
-            put("mealsBelowThreshold", mealsBelowThreshold)
-            put("totalMeals", totalMeals)
-            put("threshold", threshold)
+            put("avgPerDay", avgPerDay)
+            put("perKg", perKg)
+            put(
+                "lowestMeal",
+                lowestMeal?.let {
+                    buildJsonObject {
+                        put("mealType", it.mealType)
+                        put("avgProtein", it.avgProtein)
+                    }
+                } ?: JsonNull,
+            )
             put("confidence", confidence.wire())
             put("sampleSize", sampleSize)
         }
@@ -841,6 +876,11 @@ class AnalyticsParityTest {
             muscleRatio = input.optDouble("muscleRatio") ?: DEFAULT_MUSCLE_RATIO,
         )
 
+    private fun datedWeightsFrom(el: JsonElement): List<DatedWeight> =
+        el.jsonArray.map { it.jsonObject }.map { o ->
+            DatedWeight(weightKg = o.dbl("weightKg"), entryDate = o.optStr("entryDate"))
+        }
+
     private fun tefInputsFrom(el: JsonElement): List<TEFInput> =
         el.jsonArray.map { it.jsonObject }.map { o ->
             TEFInput(
@@ -943,6 +983,7 @@ class AnalyticsParityTest {
                 date = o.str("date"),
                 sleepQuality = o.optDouble("sleepQuality"),
                 sleepDurationMinutes = o.optDouble("sleepDurationMinutes"),
+                bedtime = o.optStr("bedtime"),
             )
         }
 

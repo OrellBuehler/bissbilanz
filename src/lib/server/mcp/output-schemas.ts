@@ -43,6 +43,8 @@ const dailyStatusSchema = z.object(dailyStatusCore);
 
 const maintenanceResult = {
 	maintenanceCalories: z.number(),
+	rangeLow: z.number().nullable().optional(),
+	rangeHigh: z.number().nullable().optional(),
 	dailyDeficit: z.number(),
 	totalEnergyBalance: z.number(),
 	fatMassKg: z.number(),
@@ -134,6 +136,7 @@ export const TOOL_OUTPUT = {
 		calorieFrontLoading: opaque,
 		calorieCycling: opaque,
 		weekdayWeekend: opaque,
+		proteinPerDay: opaque,
 		proteinDistribution: opaque,
 		proteinThresholdG: z.number(),
 		mealSlots: z.array(opaque),
