@@ -33,3 +33,12 @@ func TestMergeProduct(t *testing.T) {
 		return mergeProduct(values[0].(*js.Object), product), nil
 	})
 }
+
+func TestBackoff(t *testing.T) {
+	vectors.Replay(t, "backoff", func(args vectors.Args) (any, error) {
+		var attempt int
+		var retryAfter *int
+		args.Into(&attempt, &retryAfter)
+		return backoffMillis(attempt, retryAfter), nil
+	})
+}

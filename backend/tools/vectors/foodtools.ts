@@ -1,5 +1,6 @@
 import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
 import { mergeOffProduct } from '$lib/server/food-enrichment/merge';
+import { backoffMs } from '$lib/server/food-enrichment/worker';
 import {
 	mergeSwissNutrients,
 	pickSwissMatch,
@@ -145,6 +146,14 @@ write('foods/adopt', {
 });
 
 write('enrichment', {
+	backoff: record(
+		backoffMs,
+		[1, 2, 3, 4, 5].flatMap((attempt) =>
+			[null, 0, 1, 5, 6, 119, 120, 121, 3600].map(
+				(seconds) => [attempt, seconds] as [number, number | null]
+			)
+		)
+	),
 	mergeProduct: record(
 		mergeOffProduct as (food: object, product: any) => unknown,
 		Array.from({ length: 600 }, () => [stored(), product()] as [object, object])
