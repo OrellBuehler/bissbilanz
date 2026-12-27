@@ -70,3 +70,18 @@ export async function loadSchemas(): Promise<Map<string, Schema>> {
 	}
 	return schemas;
 }
+
+/** Private to meal-plan.ts and shopping-list.ts, so they are built again here as they are there. */
+export async function addPrivateSchemas(schemas: Map<string, Schema>) {
+	const { z } = await import('zod');
+	const item = (name: string) => schemas.get(name) as any;
+	schemas.set(
+		'plannedMealsSchema',
+		z.object({ meals: z.array(item('plannedMealUpsertSchema')).min(1).max(50) }) as any
+	);
+	schemas.set(
+		'textsSchema',
+		z.object({ items: z.array(z.string().trim().min(1).max(200)).min(1).max(50) }) as any
+	);
+	schemas.set('shoppingItemsSchema', z.array(item('shoppingItemUpsertSchema')) as any);
+}
