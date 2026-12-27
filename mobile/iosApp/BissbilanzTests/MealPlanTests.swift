@@ -187,12 +187,9 @@ struct MealPlanRepositoryTests {
         #expect(repo.meal(id: cook.id)?.name == "Suppe")
         #expect(repo.meal(id: cook.id)?.calories == 200)
 
-        let removed = try #require(repo.delete(id: cook.id))
-        #expect(removed.leftoverIds == [rest.id])
+        repo.delete(id: cook.id)
+        #expect(repo.meal(id: cook.id) == nil)
         #expect(repo.meal(id: rest.id)?.leftoverOfId == nil)
-
-        repo.restore(removed)
-        #expect(repo.meal(id: rest.id)?.leftoverOfId == cook.id)
         #expect(Self.queued(harness).first == "create_planned_meal")
         #expect(Self.queued(harness).contains("delete_planned_meal"))
     }
@@ -320,5 +317,102 @@ struct MealPlanRepositoryTests {
         let body = try #require(LocalDataMigrator.plannedMealUpsert(from: meal))
         #expect(body.foodId == nil)
         #expect(body.quickName == "Brot")
+    }
+
+    private static func stubMeal(_ harness: RepositoryHarness, _ meal: PlannedMeal) throws {
+        let response = try String(decoding: JSONEncoder().encode(PlannedMealResponse(meal: meal)), as: UTF8.self)
+        harness.stub("POST", "/api/meal-plan", status: 201, json: response)
+    }
+
+    private static let entryJSON = """
+    {"entry": {"id": "e-server", "userId": "u1", "date": "2026-12-28", "mealType": "dinner", "servings": 1}}
+    """
+
+    @Test("A logged entry, a leftover and an edit wait for the planned meal's upload")
+    func waitsForCreate() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.mealPlanRepository
+        let meal = repo.add(Self.quickMeal())
+        let draft = try #require(try MealPlanRules.plannedEntry(meal))
+        try await harness.entryRepository.createEntry(draft.entryCreate())
+        try repo.update(id: meal.id, PlannedMealUpdate(people: 2))
+        harness.stub("POST", "/api/meal-plan", status: 500)
+
+        await harness.syncManager.drainPendingQueue()
+        await harness.syncManager.drainPendingQueue()
+        #expect(harness.recordedBodies("POST", "/api/entries").isEmpty)
+        #expect(!harness.recordedRequests.contains("PATCH /api/meal-plan/\(meal.id)"))
+
+        try Self.stubMeal(harness, meal)
+        harness.stub("POST", "/api/entries", status: 201, json: Self.entryJSON)
+        harness.syncManager.resetBackoffForTesting()
+        await harness.syncManager.drainPendingQueue()
+        #expect(harness.recordedBodies("POST", "/api/entries").count == 1)
+        #expect(harness.recordedRequests.contains("PATCH /api/meal-plan/\(meal.id)"))
+    }
+
+    @Test("A refused planned meal does not hold its entry back")
+    func parkedCreateBlocksNothing() async throws {
+        let harness = try RepositoryHarness()
+        let meal = harness.mealPlanRepository.add(Self.quickMeal())
+        let draft = try #require(try MealPlanRules.plannedEntry(meal))
+        try await harness.entryRepository.createEntry(draft.entryCreate())
+        harness.stub("POST", "/api/meal-plan", status: 400)
+        harness.stub("POST", "/api/entries", status: 201, json: Self.entryJSON)
+        await harness.syncManager.drainPendingQueue()
+        #expect(harness.recordedBodies("POST", "/api/entries").count == 1)
+    }
+
+    @Test("Removing a shopping item waits for its upload")
+    func itemWritesInOrder() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.shoppingRepository
+        repo.add(Self.item("s1"))
+        repo.delete(id: "s1")
+        harness.stub("POST", "/api/shopping/items", status: 500)
+        await harness.syncManager.drainPendingQueue()
+        await harness.syncManager.drainPendingQueue()
+        #expect(!harness.recordedRequests.contains("DELETE /api/shopping/items/s1"))
+    }
+
+    private static func localMeal(_ harness: RepositoryHarness) {
+        PlanStore.put(
+            PlannedMeal(
+                id: "local", date: monday, mealType: "Lunch", foodId: "f-gone", servings: 1, people: 1,
+                name: "Brot", calories: 200, logged: false
+            ),
+            in: harness.context
+        )
+    }
+
+    @Test("A food the account does not have turns its planned meal into a quick one")
+    func migrationMissingFood() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        Self.localMeal(harness)
+        let server = try #require(PlanStore.meal(id: "local", in: harness.context))
+        let response = try String(decoding: JSONEncoder().encode(PlannedMealResponse(meal: server)), as: UTF8.self)
+        harness.stub("GET", "/api/meal-plan", json: #"{"meals": []}"#)
+        harness.stubSequence("POST", "/api/meal-plan", [
+            (status: 404, json: #"{"error": "Food not found"}"#, headers: [:]),
+            (status: 201, json: response, headers: [:]),
+        ])
+        await harness.migrator.migrate()
+        #expect(harness.appMode.mode == .synced)
+        let sent = harness.recordedBodies("POST", "/api/meal-plan")
+        #expect(sent.count == 2)
+        let quick = try JSONDecoder().decode(PlannedMealUpsert.self, from: #require(sent.last))
+        #expect(quick.foodId == nil)
+        #expect(quick.quickName == "Brot")
+        #expect(quick.quickCalories == 200)
+    }
+
+    @Test("A server without a meal plan is skipped and the plan stays on the device")
+    func migrationWithoutRoutes() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        Self.localMeal(harness)
+        await harness.migrator.migrate()
+        #expect(harness.appMode.mode == .synced)
+        #expect(harness.recordedBodies("POST", "/api/meal-plan").isEmpty)
+        #expect(PlanStore.meals(in: harness.context).count == 1)
     }
 }

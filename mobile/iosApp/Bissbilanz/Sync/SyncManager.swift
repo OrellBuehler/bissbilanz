@@ -374,6 +374,13 @@ final class SyncManager {
                 continue
             }
 
+            // Waits for the older write without charging a retry.
+            if let blocker = planBlocker(of: row, operation) {
+                row.nextAttemptAt = max(blocker.nextAttemptAt, Date().addingTimeInterval(Self.backoffBase))
+                save()
+                continue
+            }
+
             // A create can reference a food/recipe that is itself still an
             // unresolved `temp_` id — the peer create is either still queued
             // behind its own backoff (this row's seq is due first because
@@ -1822,6 +1829,36 @@ final class SyncManager {
             candidates = []
         }
         return candidates
+    }
+
+    private static let planTables: Set<String> = ["meal_plan", "shopping_items", "shopping_prefs"]
+
+    /// The queued write `row` must not overtake: an older one of the same planned meal
+    /// or shopping record, or the create of the planned meal it points at, since the
+    /// server drops a link to a meal it does not know. A parked write blocks nothing.
+    private func planBlocker(of row: PendingSyncOperation, _ operation: SyncOperation) -> PendingSyncOperation? {
+        if let table = operation.affectedTable, Self.planTables.contains(table), let id = operation.affectedId,
+           let older = queuedOperations(table: table, affectedId: id)
+           .first(where: { $0.failedAt == nil && $0.seq < row.seq })
+        {
+            return older
+        }
+        guard let mealId = Self.referencedMealId(operation) else { return nil }
+        return queuedOperations(table: "meal_plan", affectedId: mealId).first { peer in
+            guard peer.id != row.id, peer.failedAt == nil, case .createPlannedMeal? = peer.operation() else {
+                return false
+            }
+            return true
+        }
+    }
+
+    private static func referencedMealId(_ operation: SyncOperation) -> String? {
+        switch operation {
+        case let .createEntry(body, _): body.plannedMealId
+        case let .createPlannedMeal(body): body.leftoverOfId
+        case let .updatePlannedMeal(_, body): body.leftoverOfId ?? nil
+        default: nil
+        }
     }
 
     private static func sourceReferences(foodId: String?, recipeId: String?) -> [(table: String, id: String)] {
