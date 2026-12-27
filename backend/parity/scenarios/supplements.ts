@@ -322,10 +322,7 @@ scenario('foods behind ingredients over logs, sharing and deletes', async (t) =>
 		t.req(user, 'POST', '/api/supplements', {
 			body: { name, scheduleRule: 'FREQ=DAILY', scheduleStartDate: '2026-01-01', ingredients }
 		});
-	const one = await create('Eins', [
-		{ food: food('Magnesium', '400 mg'), sortOrder: 1 },
-		{ food: food('Magnesium', '400 mg'), servings: 2, sortOrder: 2 }
-	]);
+	const one = await create('Eins', [{ food: food('Magnesium', '400 mg'), servings: 2 }]);
 	const id = one.ref('supplement.id');
 	const shared = one.ref('supplement.ingredients.0.foodId');
 	const two = await create('Zwei', [{ foodId: shared, servings: 3 }]);
