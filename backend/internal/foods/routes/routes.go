@@ -11,6 +11,7 @@ import (
 // Routes registers the food, recipe, diary and favorite routes.
 func Routes(r *web.Router) {
 	foodRoutes(r)
+	recipeRoutes(r)
 	entryRoutes(r)
 }
 
