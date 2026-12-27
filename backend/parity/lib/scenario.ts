@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { SIDES, type Side } from './config';
 import type { DatabasePair } from './database';
 import { newSalt, sha256 } from './ids';
-import { Known, Normalizer, describeDiff, parse } from './normalize';
+import { Known, Normalizer, describeDiff, parse, unordered } from './normalize';
 import type { Coverage } from './coverage';
 import type { Profile, Server } from './servers';
 import type { Upstream, UpstreamCall, UpstreamHandler } from './upstream';
@@ -83,6 +83,8 @@ export type Definition = {
 	profile?: Profile;
 	/** The scenario is about refused requests: answers from 400 to 499 need no `status`. */
 	refusals?: boolean;
+	/** The requests are random: any status is fine as long as both servers give it. */
+	anything?: boolean;
 };
 
 const definitions: Definition[] = [];
@@ -143,6 +145,11 @@ export class Scenario {
 
 	url(side: Side) {
 		return this.env.servers[side].url;
+	}
+
+	/** The time on the servers' clock. */
+	now() {
+		return Date.now() + this.env.shift;
 	}
 
 	get uploads(): Record<Side, string> {
@@ -310,7 +317,8 @@ export class Scenario {
 		const label = `#${this.steps} ${method} ${path}${options.note ? ` (${options.note})` : ''}`;
 		const report = (what: string) => this.diffs.push(`${label}\n    ${what}`);
 		if (options.status === undefined) {
-			const fine = this.definition.refusals ? ts.status < 500 : ts.status < 400;
+			const limit = this.definition.anything ? 600 : this.definition.refusals ? 500 : 400;
+			const fine = ts.status < limit;
 			if (!fine)
 				report(`unexpected ${ts.status} from the TypeScript server: ${ts.text.slice(0, 300)}`);
 		} else if (ts.status !== options.status) {
@@ -331,7 +339,13 @@ export class Scenario {
 			}
 		} else {
 			const [a, b] = [this.clean('ts', ts.text, options), this.clean('go', go.text, options)];
-			if (a !== b) for (const line of describeDiff(a, b)) report(line);
+			if (a === b) {
+				// The same.
+			} else if (this.definition.anything && unordered(a) === unordered(b)) {
+				this.env.coverage.reordered(method, path);
+			} else {
+				for (const line of describeDiff(a, b)) report(line);
+			}
 		}
 		if (ts.status === go.status) {
 			const sameBody = !options.compare && ts.bytes.length === go.bytes.length;
