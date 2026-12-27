@@ -33,6 +33,10 @@ scenario('list', async (t) => {
 	await list({ limit: '0x2' });
 	await list({ limit: 'Infinity' });
 	await list({ limit: 'two' });
+	// JavaScript reads a bare number as a month or a year.
+	for (const from of ['0', '2', '32', '99', '2027', '-5']) await list({ from });
+	await list({ to: '12' });
+	await list({ to: '13' }, 500);
 	await list({ limit: '2.5' }, 500);
 	await list({ from: 'yesterday' }, 500);
 	await list({ to: '2026-13-01' }, 500);
