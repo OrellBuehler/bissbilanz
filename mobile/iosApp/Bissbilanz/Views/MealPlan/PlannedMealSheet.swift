@@ -72,20 +72,7 @@ struct PlannedMealSheet: View {
                     .padding(.top, 8)
                     PlannedMealHeadline(meal: meal, servings: servings)
                     VStack(alignment: .leading, spacing: 0) {
-                        LedgerDateRow(L10n.mealPlanDay, selection: $day)
-                        LedgerChoiceRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
-                        PlannedStepperRow(
-                            label: L10n.mealPlanYourServings, value: servings, range: 0.5 ... 100, step: 0.5
-                        ) { servings = $0 }
-                        PlannedStepperRow(label: L10n.mealPlanPeople, value: Double(people), range: 1 ... 50, step: 1) {
-                            people = Int($0)
-                        }
-                        if showsCooked {
-                            PlannedStepperRow(
-                                label: L10n.mealPlanCooked, value: cookedShown, range: eaten ... max(eaten, 100),
-                                step: 0.5
-                            ) { cooked = $0 }
-                        }
+                        fieldRows
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         actionRows
@@ -137,6 +124,22 @@ struct PlannedMealSheet: View {
                 dismiss()
             }
             .ledgerSheet()
+        }
+    }
+
+    @ViewBuilder private var fieldRows: some View {
+        LedgerDateRow(L10n.mealPlanDay, selection: $day)
+        LedgerChoiceRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
+        PlannedStepperRow(label: L10n.mealPlanYourServings, value: servings, range: 0.5 ... 100, step: 0.5) {
+            servings = $0
+        }
+        PlannedStepperRow(label: L10n.mealPlanPeople, value: Double(people), range: 1 ... 50, step: 1) {
+            people = Int($0)
+        }
+        if showsCooked {
+            PlannedStepperRow(
+                label: L10n.mealPlanCooked, value: cookedShown, range: eaten ... max(eaten, 100), step: 0.5
+            ) { cooked = $0 }
         }
     }
 

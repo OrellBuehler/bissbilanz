@@ -90,35 +90,9 @@ struct ShoppingCreateSheet: View {
         let hasPlanItems = items.contains { $0.fromPlan && !$0.checked }
         return NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    LedgerScreenHeader(eyebrow: L10n.shoppingFromPlan, title: L10n.shoppingCreateTitle) {
-                        Button(L10n.close) { dismiss() }
-                            .buttonStyle(.ledgerQuiet)
-                    }
-                    .padding(.top, 8)
-                    LedgerFormSection(L10n.shoppingPeriod) {
-                        LedgerDateRow(L10n.shoppingFrom, selection: $from)
-                        LedgerDateRow(L10n.shoppingTo, selection: $to)
-                    }
-                    if isEmpty {
-                        LedgerFormNote(L10n.shoppingNothingPlanned)
-                    } else {
-                        if !rows.isEmpty {
-                            cookingSection(rows)
-                        }
-                        if !staples.isEmpty {
-                            pantrySection(staples)
-                        }
-                        if !missing.isEmpty {
-                            LedgerFormNote(
-                                L10n.shoppingLoadFailed(missing.joined(separator: ", ")), tint: Ledger.destructive
-                            )
-                        }
-                        LedgerFormNote(L10n.shoppingKeepNote)
-                    }
-                }
-                .padding(.horizontal, Ledger.Metric.screenPadding)
-                .padding(.bottom, 24)
+                content(isEmpty: isEmpty, rows: rows, staples: staples)
+                    .padding(.horizontal, Ledger.Metric.screenPadding)
+                    .padding(.bottom, 24)
             }
             .ledgerScreenBackground()
             .safeAreaInset(edge: .bottom) {
@@ -136,6 +110,36 @@ struct ShoppingCreateSheet: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .task(id: "\(fromDay)|\(toDay)") { await load() }
+    }
+
+    private func content(isEmpty: Bool, rows: [MealCookingRow], staples: [ShoppingListNeed]) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            LedgerScreenHeader(eyebrow: L10n.shoppingFromPlan, title: L10n.shoppingCreateTitle) {
+                Button(L10n.close) { dismiss() }
+                    .buttonStyle(.ledgerQuiet)
+            }
+            .padding(.top, 8)
+            LedgerFormSection(L10n.shoppingPeriod) {
+                LedgerDateRow(L10n.shoppingFrom, selection: $from)
+                LedgerDateRow(L10n.shoppingTo, selection: $to)
+            }
+            if isEmpty {
+                LedgerFormNote(L10n.shoppingNothingPlanned)
+            } else {
+                if !rows.isEmpty {
+                    cookingSection(rows)
+                }
+                if !staples.isEmpty {
+                    pantrySection(staples)
+                }
+                if !missing.isEmpty {
+                    LedgerFormNote(
+                        L10n.shoppingLoadFailed(missing.joined(separator: ", ")), tint: Ledger.destructive
+                    )
+                }
+                LedgerFormNote(L10n.shoppingKeepNote)
+            }
+        }
     }
 
     private func cookingSection(_ rows: [MealCookingRow]) -> some View {

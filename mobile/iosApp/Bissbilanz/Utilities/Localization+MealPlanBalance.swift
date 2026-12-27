@@ -236,4 +236,11 @@ extension L10n {
             de: "Fülle die Lücken in meinem Menüplan vom \(from) bis \(to) mit neuen Ideen."
         )
     }
+
+    private static func localized(_ key: String, en: String, de: String) -> String {
+        switch currentLocale {
+        case .en: en
+        case .de: de
+        }
+    }
 }

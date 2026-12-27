@@ -16,7 +16,9 @@ struct FillRulesSection: View {
         }
     }
 
-    private func binding<Value>(_ keyPath: WritableKeyPath<FillRules, Value>) -> Binding<Value> {
+    private func binding<Value: Sendable>(
+        _ keyPath: WritableKeyPath<FillRules, Value> & Sendable
+    ) -> Binding<Value> {
         Binding(
             get: { rules[keyPath: keyPath] },
             set: {
@@ -90,7 +92,7 @@ struct FillSuggestionSection: View {
                 FillPickRow(
                     slot: slot,
                     pick: pick,
-                    leftoverDay: pick?.leftoverOfId.flatMap { leftoverDays[$0] },
+                    leftoverDay: pick.flatMap(\.leftoverOfId).flatMap { leftoverDays[$0] },
                     onSwap: {
                         guard let pick else { return }
                         Task { await model.swap(pick) }

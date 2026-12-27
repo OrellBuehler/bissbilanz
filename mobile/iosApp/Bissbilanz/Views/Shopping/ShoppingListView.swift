@@ -20,57 +20,9 @@ struct ShoppingListView: View {
         let items = repository.items()
         let sections = (try? MealPlanRules.groupShoppingItems(items)) ?? []
         return List {
-            if !isPresented {
-                LedgerScreenHeader(eyebrow: ShoppingText.range(of: items), title: L10n.shoppingTitle) {
-                    actions(items: items, sections: sections)
-                }
-                .ledgerBlockRow(top: 8)
-            } else if let range = ShoppingText.range(of: items) {
-                Text(range)
-                    .ledgerType(.eyebrow)
-                    .foregroundStyle(Ledger.secondary)
-                    .ledgerBlockRow(top: 8)
-            }
-            LedgerFieldChrome(systemImage: "plus") {
-                TextField(L10n.shoppingAdd, text: $newItem, prompt: ledgerPrompt(L10n.shoppingAdd))
-                    .focused($addFieldFocused)
-                    .submitLabel(.done)
-                    .onSubmit { add() }
-            }
-            .ledgerBlockRow(top: 16)
-            if items.isEmpty {
-                LedgerEmptyState(title: L10n.shoppingEmpty) {
-                    Button(L10n.shoppingCreateFromPlan) { showCreate = true }
-                        .buttonStyle(.ledgerSecondary)
-                }
-                .ledgerBlockRow(top: 16)
-            } else {
-                HStack {
-                    Text(L10n.shoppingOpenCount(items.filter { !$0.checked }.count))
-                    Spacer(minLength: 8)
-                    Text(L10n.shoppingDoneCount(items.filter(\.checked).count))
-                }
-                .ledgerType(.label)
-                .foregroundStyle(Ledger.secondary)
-                .ledgerBlockRow(top: 10)
-            }
+            topRows(items: items, sections: sections)
             ForEach(sections) { section in
-                Section {
-                    ForEach(section.items.sorted {
-                        $0.name.localizedStandardCompare($1.name) == .orderedAscending
-                    }) { item in
-                        ShoppingItemRow(
-                            item: item,
-                            onToggle: { repository.setChecked(!item.checked, id: item.id) },
-                            onEdit: { editing = item },
-                            onStillHave: { stillHave(item) },
-                            onDelete: { repository.delete(id: item.id) }
-                        )
-                        .ledgerListRow()
-                    }
-                } header: {
-                    header(section)
-                }
+                departmentSection(section)
             }
         }
         .ledgerList()
@@ -105,6 +57,64 @@ struct ShoppingListView: View {
             Button(L10n.shoppingClear, role: .destructive) { repository.clear() }
         }
         .toast(message: $toastMessage)
+    }
+
+    @ViewBuilder
+    private func topRows(items: [ShoppingItem], sections: [ShoppingListSection]) -> some View {
+        if !isPresented {
+            LedgerScreenHeader(eyebrow: ShoppingText.range(of: items), title: L10n.shoppingTitle) {
+                actions(items: items, sections: sections)
+            }
+            .ledgerBlockRow(top: 8)
+        } else if let range = ShoppingText.range(of: items) {
+            Text(range)
+                .ledgerType(.eyebrow)
+                .foregroundStyle(Ledger.secondary)
+                .ledgerBlockRow(top: 8)
+        }
+        LedgerFieldChrome(systemImage: "plus") {
+            TextField(L10n.shoppingAdd, text: $newItem, prompt: ledgerPrompt(L10n.shoppingAdd))
+                .focused($addFieldFocused)
+                .submitLabel(.done)
+                .onSubmit { add() }
+        }
+        .ledgerBlockRow(top: 16)
+        if items.isEmpty {
+            LedgerEmptyState(title: L10n.shoppingEmpty) {
+                Button(L10n.shoppingCreateFromPlan) { showCreate = true }
+                    .buttonStyle(.ledgerSecondary)
+            }
+            .ledgerBlockRow(top: 16)
+        } else {
+            HStack {
+                Text(L10n.shoppingOpenCount(items.filter { !$0.checked }.count))
+                Spacer(minLength: 8)
+                Text(L10n.shoppingDoneCount(items.filter(\.checked).count))
+            }
+            .ledgerType(.label)
+            .foregroundStyle(Ledger.secondary)
+            .ledgerBlockRow(top: 10)
+        }
+    }
+
+    private func departmentSection(_ section: ShoppingListSection) -> some View {
+        let sorted = section.items.sorted {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }
+        return Section {
+            ForEach(sorted) { item in
+                ShoppingItemRow(
+                    item: item,
+                    onToggle: { repository.setChecked(!item.checked, id: item.id) },
+                    onEdit: { editing = item },
+                    onStillHave: { stillHave(item) },
+                    onDelete: { repository.delete(id: item.id) }
+                )
+                .ledgerListRow()
+            }
+        } header: {
+            header(section)
+        }
     }
 
     private func actions(items: [ShoppingItem], sections: [ShoppingListSection]) -> some View {
