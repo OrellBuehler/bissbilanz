@@ -1,5 +1,6 @@
 package com.bissbilanz.repository
 
+import com.bissbilanz.api.generated.model.EntryRangeItem
 import com.bissbilanz.model.Entry
 import com.bissbilanz.userdata.UserDataDatabaseQueries
 import kotlinx.serialization.encodeToString
@@ -30,9 +31,39 @@ internal fun UserDataDatabaseQueries.cacheEntryRow(
         fiber = entry.quickFiber ?: entry.food?.fiber ?: entry.fiber ?: 0.0,
         jsonData = json.encodeToString(entry),
         loggedAt = entry.loggedAtMillis(),
+        plannedMealId = entry.plannedMealId,
     )
 }
 
 /** When the entry was logged, for the recent-foods order: its creation time, else its eaten time. */
 internal fun Entry.loggedAtMillis(): Long? =
     listOfNotNull(createdAt, eatenAt).firstNotNullOfOrNull { Instant.parseOrNull(it) }?.toEpochMilliseconds()
+
+internal fun EntryRangeItem.toEntry(): Entry =
+    Entry(
+        id = id,
+        foodId = foodId,
+        recipeId = recipeId,
+        supplementId = supplementId,
+        date = date,
+        mealType = mealType,
+        servings = servings,
+        notes = notes,
+        quickName = quickName,
+        quickCalories = quickCalories,
+        quickProtein = quickProtein,
+        quickCarbs = quickCarbs,
+        quickFat = quickFat,
+        quickFiber = quickFiber,
+        quickNutrients = quickNutrients,
+        eatenAt = eatenAt,
+        foodName = foodName,
+        calories = calories,
+        protein = protein,
+        carbs = carbs,
+        fat = fat,
+        fiber = fiber,
+        servingSize = servingSize,
+        servingUnit = servingUnit?.value,
+        plannedMealId = plannedMealId,
+    )

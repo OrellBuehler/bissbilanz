@@ -61,7 +61,9 @@ internal fun SettingsDestinationSections(
         SettingNavRow(stringResource(R.string.food_search_title), { open("foods") })
         SettingNavRow(stringResource(R.string.favorites_title), { open("favorites") })
         SettingNavRow(stringResource(R.string.recipe_list_title), { open("recipes") })
-        SettingNavRow(stringResource(R.string.recipe_suggestions_title), { open("recipe-suggestions") }, divider = false)
+        SettingNavRow(stringResource(R.string.recipe_suggestions_title), { open("recipe-suggestions") })
+        SettingNavRow(stringResource(R.string.meal_plan_title), { open("meal-plan") })
+        SettingNavRow(stringResource(R.string.shopping_title), { open("shopping") }, divider = false)
     }
 
     SettingsSection(stringResource(R.string.settings_section_tracking)) {

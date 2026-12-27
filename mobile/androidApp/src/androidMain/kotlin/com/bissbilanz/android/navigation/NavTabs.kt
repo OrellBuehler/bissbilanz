@@ -28,6 +28,8 @@ object NavTabs {
             "sleep",
             "calendar",
             "fasting",
+            "meal-plan",
+            "shopping",
         )
 
     /** Tabs that only exist with an account: hidden in Local mode, but kept in storage. */

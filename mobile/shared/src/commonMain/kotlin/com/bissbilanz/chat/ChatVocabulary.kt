@@ -78,4 +78,6 @@ object ChatDomain {
     const val FASTING = "fasting"
     const val REMINDERS = "reminders"
     const val MEAL_TYPES = "mealTypes"
+    const val MEAL_PLAN = "mealPlan"
+    const val SHOPPING = "shopping"
 }

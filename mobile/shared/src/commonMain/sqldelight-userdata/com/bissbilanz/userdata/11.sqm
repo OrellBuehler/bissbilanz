@@ -1,0 +1,19 @@
+ALTER TABLE CachedEntry ADD COLUMN plannedMealId TEXT;
+
+CREATE TABLE CachedPlannedMeal (
+    id TEXT NOT NULL PRIMARY KEY,
+    date TEXT NOT NULL,
+    jsonData TEXT NOT NULL
+);
+
+CREATE INDEX idx_cached_planned_meal_date ON CachedPlannedMeal(date);
+
+CREATE TABLE CachedShoppingItem (
+    id TEXT NOT NULL PRIMARY KEY,
+    jsonData TEXT NOT NULL
+);
+
+CREATE TABLE CachedShoppingPref (
+    key TEXT NOT NULL PRIMARY KEY,
+    jsonData TEXT NOT NULL
+);

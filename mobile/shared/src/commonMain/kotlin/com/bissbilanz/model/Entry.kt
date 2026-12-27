@@ -14,6 +14,7 @@ data class Entry(
     // Carried locally so the migration back up doesn't re-upload them as ordinary
     // entries on top of the ones `logSupplement` recreates server-side.
     val supplementId: String? = null,
+    val plannedMealId: String? = null,
     val date: String = "",
     val mealType: String,
     val servings: Double,

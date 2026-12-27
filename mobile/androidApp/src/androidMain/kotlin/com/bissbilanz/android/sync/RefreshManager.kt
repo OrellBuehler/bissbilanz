@@ -5,9 +5,11 @@ import com.bissbilanz.repository.AiTaskRepository
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
+import com.bissbilanz.repository.MealPlanRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.repository.ReminderRepository
+import com.bissbilanz.repository.ShoppingRepository
 import com.bissbilanz.repository.SupplementRepository
 import com.bissbilanz.repository.WeightRepository
 import kotlinx.coroutines.coroutineScope
@@ -26,6 +28,8 @@ class RefreshManager(
     private val reminderRepo: ReminderRepository,
     private val prefsRepo: PreferencesRepository,
     private val aiTaskRepo: AiTaskRepository,
+    private val mealPlanRepo: MealPlanRepository,
+    private val shoppingRepo: ShoppingRepository,
     private val errorReporter: ErrorReporter,
 ) {
     suspend fun refreshAll(date: String = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()) {
@@ -49,6 +53,8 @@ class RefreshManager(
             launch { safeRefresh { prefsRepo.refresh() } }
             launch { safeRefresh { prefsRepo.reportTimeZone(TimeZone.currentSystemDefault().id) } }
             launch { safeRefresh { aiTaskRepo.refresh() } }
+            launch { safeRefresh { mealPlanRepo.refreshAround(Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()) } }
+            launch { safeRefresh { shoppingRepo.refresh() } }
         }
     }
 

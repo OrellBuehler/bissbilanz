@@ -212,5 +212,14 @@ private fun labelFor(op: SyncOperation): Int =
         is SyncOperation.DeleteSleep -> R.string.sync_delete_sleep
         is SyncOperation.LogSupplement -> R.string.sync_log_supplement
         is SyncOperation.SetGoals -> R.string.sync_set_goals
+        is SyncOperation.UpsertPlannedMeal,
+        is SyncOperation.UpdatePlannedMeal,
+        is SyncOperation.DeletePlannedMeal,
+        -> R.string.sync_meal_plan
+        is SyncOperation.UpsertShoppingItem,
+        is SyncOperation.UpdateShoppingItem,
+        is SyncOperation.DeleteShoppingItem,
+        is SyncOperation.SetShoppingPref,
+        -> R.string.sync_shopping_list
         else -> R.string.sync_generic_change
     }
