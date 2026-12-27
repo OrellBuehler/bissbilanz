@@ -32,6 +32,7 @@ final class FillGapsModel {
     private var seed = 0
     private var skip: [String: [String]] = [:]
     private var ids: [String] = []
+    private var generation = 0
     private var context: ModelContext?
     private let defaults: UserDefaults
 
@@ -42,7 +43,10 @@ final class FillGapsModel {
     }
 
     static func storedRules(_ defaults: UserDefaults = .standard) -> FillRules {
-        defaults.data(forKey: rulesKey).flatMap { LocalStoreCoding.decode(FillRules.self, from: $0) } ?? FillRules()
+        var rules = defaults.data(forKey: rulesKey)
+            .flatMap { LocalStoreCoding.decode(FillRules.self, from: $0) } ?? FillRules()
+        if rules.mealTypes.isEmpty { rules.mealTypes = FillRules().mealTypes }
+        return rules
     }
 
     /// The planned meals leftovers may come from, and the week's own.
@@ -114,6 +118,7 @@ final class FillGapsModel {
 
     func setRules(_ rules: FillRules) async {
         var rules = rules
+        if rules.mealTypes.isEmpty { rules.mealTypes = self.rules.mealTypes }
         rules.mealTypes.sort { MealPlanText.rank($0, in: mealTypes) < MealPlanText.rank($1, in: mealTypes) }
         self.rules = rules
         defaults.set(LocalStoreCoding.encode(rules), forKey: Self.rulesKey)
@@ -144,9 +149,11 @@ final class FillGapsModel {
 
     private func suggest() async {
         let today = DateFormatting.today
+        generation += 1
+        let current = generation
         do {
-            week = try MealPlanRules.planWeek(meals: meals, date: weekStart)
-            slots = try MealPlanRules.emptySlots(
+            let week = try MealPlanRules.planWeek(meals: meals, date: weekStart)
+            let slots = try MealPlanRules.emptySlots(
                 meals: meals, date: weekStart, today: today, mealTypes: rules.mealTypes
             )
             while ids.count < slots.count {
@@ -156,9 +163,14 @@ final class FillGapsModel {
                 date: weekStart, today: today, meals: meals, candidates: candidates, foods: sources.foods,
                 recipes: sources.recipes, rules: rules, calorieGoal: calorieGoal, seed: seed, skip: skip, ids: ids
             )
-            picks = try await Task.detached(priority: .userInitiated) {
+            let picks = try await Task.detached(priority: .userInitiated) {
                 try MealPlanRules.suggestFill(input)
             }.value
+            // A later change of the rules or a swap has its own answer coming.
+            guard current == generation else { return }
+            self.week = week
+            self.slots = slots
+            self.picks = picks
             summary = try summarize()
         } catch {
             report(error)

@@ -71,8 +71,11 @@ struct QuickEntrySheet: View {
                         fat: $fat,
                         fiber: $fiber
                     )
-                    AdditionalNutrientSection(values: $additionalValues, visibleNutrientKeys: visibleNutrientKeys)
-                    LedgerTextAreaSection(L10n.notes, text: $notes)
+                    // A planned meal keeps neither of the two.
+                    if plan == nil {
+                        AdditionalNutrientSection(values: $additionalValues, visibleNutrientKeys: visibleNutrientKeys)
+                        LedgerTextAreaSection(L10n.notes, text: $notes)
+                    }
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)
                 .padding(.bottom, 24)

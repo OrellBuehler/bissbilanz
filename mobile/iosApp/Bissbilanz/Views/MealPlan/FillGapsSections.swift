@@ -73,6 +73,8 @@ private struct FillMealsRow: View {
                 var changed = rules
                 changed.mealTypes.removeAll { MealPlanText.isSameMealType($0, type) }
                 if chosen { changed.mealTypes.append(type) }
+                // With no meal ticked there would be no gap left to open this from.
+                guard !changed.mealTypes.isEmpty else { return }
                 onChange(changed)
             }
         )

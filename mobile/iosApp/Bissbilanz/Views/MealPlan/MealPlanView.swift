@@ -119,10 +119,14 @@ struct MealPlanView: View {
             section in
             MealPlanDayView(
                 section: section,
-                onAdd: { planRequest = PlanRequest(date: section.date, mealType: $0) },
+                onAdd: { plan(on: section.date, mealType: $0) },
                 onOpen: { openedMeal = $0 }
             )
         }
+    }
+
+    private func plan(on date: String, mealType: String) {
+        planRequest = PlanRequest(date: date, mealType: FillGapsModel.name(mealType, among: mealOrder))
     }
 
     private func balanceRow(_ balance: PlanBalanceResult) -> some View {

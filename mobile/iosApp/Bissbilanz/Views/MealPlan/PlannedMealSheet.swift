@@ -21,8 +21,8 @@ struct PlannedMealSheet: View {
     @State private var cooked: Double?
     @State private var mealTypes = WidgetSnapshotWriter.standardMealTypes
     @State private var planRequest: PlanRequest?
-    /// The plan's revision when the planning sheet opened, to tell a choice from a cancel.
-    @State private var revisionBeforePlanning = 0
+    /// Set by the planning sheet, to tell a choice from a cancel.
+    @State private var didPlan = false
     @State private var showQuickEntry = false
     @State private var isLogging = false
     @State private var errorMessage: String?
@@ -110,10 +110,13 @@ struct PlannedMealSheet: View {
             mealTypes = types
         }
         .sheet(item: $planRequest, onDismiss: {
-            if repository.revision != revisionBeforePlanning { dismiss() }
+            if didPlan { dismiss() }
         }) { request in
             NavigationStack {
-                FoodSearchView(date: request.date, initialMealType: request.mealType, plan: request)
+                FoodSearchView(
+                    date: request.date, initialMealType: request.mealType, plan: request,
+                    onPlanned: { didPlan = true }
+                )
             }
             .ledgerSheet()
         }
@@ -146,7 +149,6 @@ struct PlannedMealSheet: View {
     @ViewBuilder private var actionRows: some View {
         Button {
             guard save() else { return }
-            revisionBeforePlanning = repository.revision
             planRequest = PlanRequest(date: day.isoDateString, mealType: mealType, swapMealId: meal.id)
         } label: {
             PlannedActionLabel(title: L10n.mealPlanSwap, systemImage: "arrow.left.arrow.right")
@@ -155,7 +157,6 @@ struct PlannedMealSheet: View {
         if rest > 0 {
             Button {
                 guard save() else { return }
-                revisionBeforePlanning = repository.revision
                 planRequest = PlanRequest(
                     date: MealPlanRepository.shifted(day.isoDateString, by: 1), mealType: mealType
                 )

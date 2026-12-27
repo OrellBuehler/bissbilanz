@@ -152,4 +152,77 @@ struct MealPlanBalanceTests {
         #expect(FillGapsModel.storedRules(harness.defaults).maxPerWeek == 3)
         #expect(model.picks.allSatisfy { $0.mealType != "Lunch" })
     }
+
+    @Test("The last meal stays ticked, and an empty stored list reads as the default")
+    func emptyRules() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        var empty = FillRules()
+        empty.mealTypes = []
+        empty.maxPerWeek = 3
+        harness.defaults.set(LocalStoreCoding.encode(empty), forKey: FillGapsModel.rulesKey)
+        #expect(FillGapsModel.storedRules(harness.defaults).mealTypes == ["Lunch", "Dinner"])
+        #expect(FillGapsModel.storedRules(harness.defaults).maxPerWeek == 3)
+
+        let model = try await Self.model(harness)
+        await model.setRules(empty)
+
+        #expect(model.rules.mealTypes == ["Lunch", "Dinner"])
+    }
+
+    @Test("Another dish drops what was cooked and unlinks the leftovers")
+    func changedSource() throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let repo = harness.mealPlanRepository
+        var cookBody = PlannedMealUpsert(date: "2026-12-28", mealType: "dinner", source: .quick(name: "A", calories: 1))
+        cookBody.cookedServings = 3
+        let cook = repo.add(cookBody)
+        let rest = repo.add(PlannedMealUpsert(
+            date: "2026-12-29", mealType: "lunch", source: .quick(name: "A", calories: 1), leftoverOfId: cook.id
+        ))
+        let second = repo.add(PlannedMealUpsert(
+            date: "2026-12-30", mealType: "Lunch", source: .quick(name: "A", calories: 1), leftoverOfId: rest.id
+        ))
+        #expect(cook.mealType == "Dinner")
+        #expect(rest.mealType == "Lunch")
+        #expect(second.leftoverOfId == cook.id)
+
+        try repo.update(id: cook.id, PlannedMealUpdate(quickName: .some("B")))
+
+        #expect(repo.meal(id: cook.id)?.cookedServings == nil)
+        #expect(repo.meal(id: rest.id)?.leftoverOfId == nil)
+        #expect(repo.meal(id: second.id)?.leftoverOfId == nil)
+    }
+
+    @Test("Swapping in a leftover keeps its link")
+    func swapToLeftover() throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let repo = harness.mealPlanRepository
+        let cook = repo.add(PlannedMealUpsert(
+            date: "2026-12-28", mealType: "Dinner", source: .quick(name: "A", calories: 1)
+        ))
+        let other = repo.add(PlannedMealUpsert(
+            date: "2026-12-29", mealType: "Lunch", source: .quick(name: "B", calories: 1)
+        ))
+
+        try repo.plan(
+            .quick(name: "A", calories: 1),
+            request: PlanRequest(date: other.date, mealType: "lunch", swapMealId: other.id),
+            mealType: "lunch", leftoverOfId: cook.id
+        )
+
+        #expect(repo.meal(id: other.id)?.leftoverOfId == cook.id)
+        #expect(repo.meal(id: other.id)?.mealType == "Lunch")
+    }
+
+    @Test("Copying a week finds a slot taken whatever the spelling")
+    func copyIntoTakenSlot() throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let repo = harness.mealPlanRepository
+        repo.add(PlannedMealUpsert(date: "2026-12-21", mealType: "Dinner", source: .quick(name: "A", calories: 1)))
+        repo.add(PlannedMealUpsert(date: "2026-12-28", mealType: "dinner", source: .quick(name: "B", calories: 1)))
+
+        let added = try repo.copyWeek(from: "2026-12-21", to: "2026-12-28")
+
+        #expect(added == 0)
+    }
 }

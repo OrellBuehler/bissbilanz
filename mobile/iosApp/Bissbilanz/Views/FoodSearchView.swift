@@ -50,6 +50,8 @@ struct FoodSearchView: View {
     /// Plan mode: "+" and the expanded row's button plan a meal instead of
     /// logging an entry, and the sheet closes.
     var plan: PlanRequest?
+    /// Told when a meal was planned, before the sheet closes.
+    var onPlanned: () -> Void = {}
 
     @Environment(MealPlanRepository.self) private var mealPlanRepository
     @State private var planDate: String?
@@ -284,7 +286,10 @@ struct FoodSearchView: View {
             showNote: $showPlanNote,
             note: $planNote,
             onNote: { planSource(.quick(name: $0, calories: nil)) },
-            onPlanned: { dismiss() }
+            onPlanned: {
+                onPlanned()
+                dismiss()
+            }
         ))
         .alert(L10n.error, isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button(L10n.ok, role: .cancel) {}
@@ -1166,7 +1171,7 @@ struct FoodSearchView: View {
         let meals = mealPlanRepository.mealsAround(shownPlanDate)
         let open = (try? MealPlanRules.openLeftovers(meals: meals, date: shownPlanDate)) ?? []
         let byId = Dictionary(meals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return open.compactMap { leftover in
+        return open.filter { $0.mealId != plan?.swapMealId }.compactMap { leftover in
             byId[leftover.mealId].map { PlanLeftover(meal: $0, servings: leftover.servings) }
         }
     }
@@ -1189,6 +1194,7 @@ struct FoodSearchView: View {
                 leftoverOfId: leftoverOfId
             )
             UINotificationFeedbackGenerator().notificationOccurred(.success)
+            onPlanned()
             dismiss()
         } catch {
             ErrorReporter.capture(error, context: ["operation": "FoodSearchView.planSource"])

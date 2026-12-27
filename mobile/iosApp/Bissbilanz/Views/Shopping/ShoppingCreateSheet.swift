@@ -197,10 +197,18 @@ struct ShoppingCreateSheet: View {
         }
     }
 
-    /// The ingredients of every recipe cooked in the period and the foods in
-    /// them, from the cache or else the server.
+    /// The period's plan from the server, then the ingredients of every recipe
+    /// cooked in it and the foods in them, from the cache or else the server.
     private func load() async {
         isLoading = true
+        do {
+            try await mealPlanRepository.refresh(from: fromDay, to: MealPlanRepository.shifted(toDay, by: 14))
+        } catch {
+            ErrorReporter.addBreadcrumb("Meal plan refresh failed", category: "sync", data: [
+                "reason": ErrorReporter.reason(for: error)
+            ])
+        }
+        guard !Task.isCancelled else { return }
         let cooked = cooks(in: meals)
         let sources = await PlanSourceLoader.load(
             foodIds: cooked.compactMap(\.foodId),
