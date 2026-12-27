@@ -84,3 +84,21 @@ test('a food Log food was opened for can be corrected before logging it', async 
 	await sheet.getByRole('button', { name: 'Add 150 g' }).click();
 	await expect(page.getByText(/^Apple added to /)).toBeVisible();
 });
+
+test('a food that cannot be loaded for editing says so and can be opened again', async ({
+	page
+}) => {
+	await gotoReady(page, '/foods');
+	await page.getByRole('button', { name: 'Log Apple' }).click();
+	const edit = page
+		.getByRole('dialog', { name: 'Log food' })
+		.getByRole('button', { name: 'Edit Apple' });
+
+	await page.route('**/api/foods/*', (route) => route.abort());
+	await edit.click();
+	await expect(page.getByText(/^Couldn't open this food/)).toBeVisible();
+
+	await page.unroute('**/api/foods/*');
+	await edit.click();
+	await expect(page.getByRole('dialog', { name: 'Edit food' })).toBeVisible();
+});

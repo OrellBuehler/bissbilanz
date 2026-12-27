@@ -35,18 +35,28 @@
 		const id = foodId;
 		if (!id) return;
 		let cancelled = false;
-		void foodService.fetchById(id).then(({ data, error }) => {
+		const failed = () => {
 			if (cancelled) return;
-			if (error || !data) {
-				toast.error(m.detail_save_failed());
-				onClose();
-				return;
-			}
-			editingFood = data.food;
-			imageUrl = data.food.imageUrl;
-			qualityOpen = false;
-			open = true;
-		});
+			toast.error(m.ledger_foods_edit_load_failed());
+			onClose();
+		};
+		void foodService
+			.fetchById(id)
+			.then(({ data, error }) => {
+				if (cancelled) return;
+				if (error || !data) {
+					failed();
+					return;
+				}
+				editingFood = data.food;
+				imageUrl = data.food.imageUrl;
+				qualityOpen = false;
+				open = true;
+			})
+			.catch((err) => {
+				if (navigator.onLine) Sentry.captureException(err, { extra: { foodId: id } });
+				failed();
+			});
 		return () => {
 			cancelled = true;
 		};
