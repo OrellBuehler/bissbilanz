@@ -27,6 +27,7 @@ import (
 	mcproutes "github.com/OrellBuehler/bissbilanz/backend/internal/mcp/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/outbound"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/pageserver"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/push"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	signinroutes "github.com/OrellBuehler/bissbilanz/backend/internal/signin/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/swissfoods"
@@ -79,6 +80,7 @@ func run() error {
 		{Name: "swiss-food-searches-cleanup", Run: swissfoods.Cleanup},
 	})
 	mcproutes.StartSweep(ctx)
+	push.StartScheduler(ctx)
 
 	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
 	if err := handler.ConfigureFromEnv(os.LookupEnv); err != nil {
