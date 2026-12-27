@@ -19,6 +19,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/reminders"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/sleep"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/stats"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weight"
 )
@@ -38,6 +39,7 @@ func Routes() *web.Router {
 	reminders.Routes(r)
 	mcproutes.Routes(r)
 	foodroutes.Routes(r)
+	stats.Routes(r)
 	return r
 }
 
