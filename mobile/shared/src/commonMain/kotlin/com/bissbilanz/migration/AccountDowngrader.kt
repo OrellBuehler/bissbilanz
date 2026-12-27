@@ -2,14 +2,13 @@ package com.bissbilanz.migration
 
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
-import com.bissbilanz.api.generated.model.EntryRangeItem
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mealplan.toPlan
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
-import com.bissbilanz.model.Entry
 import com.bissbilanz.repository.loggedAtMillis
+import com.bissbilanz.repository.toEntry
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.Failures
@@ -412,35 +411,6 @@ class AccountDowngrader(
             to = from.minus(DatePeriod(days = 1))
         }
     }
-
-    private fun EntryRangeItem.toEntry(): Entry =
-        Entry(
-            id = id,
-            foodId = foodId,
-            recipeId = recipeId,
-            supplementId = supplementId,
-            date = date,
-            mealType = mealType,
-            servings = servings,
-            notes = notes,
-            quickName = quickName,
-            quickCalories = quickCalories,
-            quickProtein = quickProtein,
-            quickCarbs = quickCarbs,
-            quickFat = quickFat,
-            quickFiber = quickFiber,
-            quickNutrients = quickNutrients,
-            eatenAt = eatenAt,
-            foodName = foodName,
-            calories = calories,
-            protein = protein,
-            carbs = carbs,
-            fat = fat,
-            fiber = fiber,
-            servingSize = servingSize,
-            servingUnit = servingUnit?.value,
-            plannedMealId = plannedMealId,
-        )
 
     companion object {
         private const val HTTP_STATUS_NOT_FOUND = 404

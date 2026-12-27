@@ -3,6 +3,7 @@ package com.bissbilanz.android.ui.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.android.mealplan.FillMealTypes
 import com.bissbilanz.android.mealplan.FillRulesStore
 import com.bissbilanz.api.generated.model.PlannedMeal
 import com.bissbilanz.mealplan.PlanBalance
@@ -16,7 +17,6 @@ import com.bissbilanz.model.Goals
 import com.bissbilanz.repository.GoalsRepository
 import com.bissbilanz.repository.MealPlanRepository
 import com.bissbilanz.repository.ShoppingRepository
-import com.bissbilanz.util.mealTypes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -37,12 +37,6 @@ import kotlinx.coroutines.withContext
 /** How far back a dish can have been cooked whose leftovers a week eats. */
 internal const val LEFTOVER_LOOKBACK = 3
 
-/** The meal types to fill, in the user's order: the defaults first, then the user's own. */
-internal fun orderedMealTypes(
-    selected: Set<String>,
-    custom: List<String>,
-): List<String> = (mealTypes + custom + selected).distinct().filter { it in selected }
-
 data class WeekBalance(
     val week: PlanWeek,
     val balance: PlanBalance,
@@ -56,17 +50,18 @@ internal fun weekBalance(
     mealPlanRepo: MealPlanRepository,
     shoppingRepo: ShoppingRepository,
     rules: FillRulesStore,
+    mealTypes: FillMealTypes,
     compute: CoroutineDispatcher,
 ): Flow<WeekBalance> =
     combine(
         mealPlanRepo.meals(shiftDay(monday, -LEFTOVER_LOOKBACK), shiftDay(monday, 6)).distinctUntilChanged(),
         rules.rules,
-    ) { meals, stored -> meals to stored }
-        .mapLatest { (meals, stored) ->
+        mealTypes.watch(),
+    ) { meals, stored, types -> meals to types.chosen(stored.mealTypes) }
+        .mapLatest { (meals, types) ->
             val plan = meals.map(PlannedMeal::toPlan)
             val sources = shoppingRepo.sources(plan.filter { it.date >= monday })
             withContext(compute) {
-                val types = orderedMealTypes(stored.mealTypes, emptyList())
                 WeekBalance(
                     week = planWeek(plan, monday),
                     balance = planBalance(plan, monday, sources.foods, sources.recipes),
@@ -88,6 +83,7 @@ class BalanceViewModel(
     shoppingRepo: ShoppingRepository,
     goalsRepo: GoalsRepository,
     rules: FillRulesStore,
+    mealTypes: FillMealTypes,
     private val errorReporter: ErrorReporter,
     compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -97,7 +93,7 @@ class BalanceViewModel(
         monday
             .filterNotNull()
             .flatMapLatest { start ->
-                combine(weekBalance(start, mealPlanRepo, shoppingRepo, rules, compute), goalsRepo.goals()) { week, goals ->
+                combine(weekBalance(start, mealPlanRepo, shoppingRepo, rules, mealTypes, compute), goalsRepo.goals()) { week, goals ->
                     BalanceState(week.week, week.balance, week.hasGaps, goals)
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)

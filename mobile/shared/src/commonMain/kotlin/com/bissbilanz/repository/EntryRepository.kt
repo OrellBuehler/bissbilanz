@@ -25,6 +25,7 @@ import com.bissbilanz.util.jsonKeys
 import com.bissbilanz.util.newTempId
 import com.bissbilanz.util.runHook
 import com.bissbilanz.util.withQuickValuesResolved
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -32,10 +33,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /** One logged food or recipe: what, how much, on which day and when ([loggedAt], epoch millis). */
 data class LoggedAmount(
@@ -46,6 +49,8 @@ data class LoggedAmount(
     val date: String,
     val loggedAt: Long?,
 )
+
+private val HISTORY_TIMEOUT = 4.seconds
 
 class EntryRepository(
     private val api: BissbilanzApi,
@@ -114,6 +119,28 @@ class EntryRepository(
                 .executeAsList()
                 .mapNotNull { json.decodeOrNull<Entry>(it.jsonData) }
         }
+
+    /**
+     * The diary of the range as the server has it, with what is still queued here; the cached
+     * days alone in Local mode or when the server does not answer in time. Nothing is written.
+     */
+    suspend fun historyBetween(
+        from: String,
+        to: String,
+    ): List<Entry> {
+        val cached = entriesBetween(from, to)
+        if (appModeManager.isLocal) return cached
+        val fetched =
+            try {
+                withTimeoutOrNull(HISTORY_TIMEOUT) { api.getEntriesRange(from, to) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                errorReporter.captureException(e)
+                null
+            } ?: return cached
+        val pendingIds = pendingEntryIds()
+        return fetched.filterNot { it.id in pendingIds }.map { it.toEntry() } + cached.filter { it.id in pendingIds }
+    }
 
     suspend fun entriesByDateOnce(date: String): List<Entry> =
         withContext(Dispatchers.IO) {

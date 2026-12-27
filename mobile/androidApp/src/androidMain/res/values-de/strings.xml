@@ -2115,7 +2115,6 @@
     <string name="fill_eyebrow">KW %1$d · %2$s</string>
     <string name="fill_rules">Regeln</string>
     <string name="fill_meals">Mahlzeiten</string>
-    <string name="fill_no_meals">Keine</string>
     <string name="fill_only_rated">Nur ab 4 Sternen</string>
     <string name="fill_same_dish">Gleiches Gericht</string>
     <string name="fill_per_week">höchstens %d× pro Woche</string>
@@ -2135,6 +2134,7 @@
     <string name="fill_accept">Alle übernehmen</string>
     <string name="fill_nothing">Noch nichts zum Vorschlagen. Erfasse ein paar Tage oder bewerte Gerichte mit Sternen.</string>
     <string name="fill_failed">Der Vorschlag konnte nicht erstellt werden.</string>
+    <string name="fill_assistant_draft">Fülle die Lücken in meinem Menüplan vom %1$s bis %2$s mit neuen Ideen.</string>
     <string name="fill_ask_assistant">Neue Ideen? Frag den Assistenten.</string>
     <plurals name="balance_uncounted">
         <item quantity="one">%d Eintrag ohne Lebensmittel ist nicht dabei.</item>

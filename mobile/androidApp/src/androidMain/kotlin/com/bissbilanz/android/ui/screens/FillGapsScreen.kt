@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.LocalBarRoutes
+import com.bissbilanz.android.navigation.PendingChatDraft
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
@@ -46,6 +47,7 @@ import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.LedgerDropdownMenu
 import com.bissbilanz.android.ui.components.LinkAction
+import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PickerRow
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.RatingMark
@@ -55,6 +57,7 @@ import com.bissbilanz.android.ui.components.SectionStatus
 import com.bissbilanz.android.ui.components.ToggleRow
 import com.bissbilanz.android.ui.components.ledgerMenuItemColors
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
+import com.bissbilanz.android.ui.components.planDayAndMonth
 import com.bissbilanz.android.ui.components.planWeekday
 import com.bissbilanz.android.ui.components.shortMealName
 import com.bissbilanz.android.ui.theme.Dimens
@@ -87,6 +90,10 @@ fun FillGapsScreen(
     val appModeManager: AppModeManager = koinInject()
     val mode by appModeManager.mode.collectAsStateWithLifecycle()
     val barRoutes = LocalBarRoutes.current
+    val draft =
+        state.week?.let {
+            stringResource(R.string.fill_assistant_draft, planDayAndMonth(it.start), planDayAndMonth(it.end))
+        }
 
     UiMessageSnackbar(message, snackbarHostState, viewModel::clearMessage)
     LaunchedEffect(week) { viewModel.show(week) }
@@ -109,7 +116,7 @@ fun FillGapsScreen(
                     stringResource(R.string.fill_shuffle),
                     viewModel::shuffle,
                     Modifier.weight(1f),
-                    enabled = state.canAccept,
+                    enabled = state.canShuffle,
                     large = true,
                 )
                 PrimaryButton(
@@ -123,7 +130,10 @@ fun FillGapsScreen(
         },
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
-        if (state.week == null && !state.failed) return@Scaffold
+        if (state.week == null && !state.failed) {
+            Box(modifier = Modifier.padding(padding)) { LoadingScreen() }
+            return@Scaffold
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).testTag("fillList"),
             contentPadding =
@@ -146,7 +156,10 @@ fun FillGapsScreen(
                 if (mode != AppMode.LOCAL) {
                     LinkAction(
                         stringResource(R.string.fill_ask_assistant),
-                        { navController.openDestination("chat", barRoutes) },
+                        {
+                            draft?.let(PendingChatDraft::request)
+                            navController.openDestination("chat", barRoutes)
+                        },
                     )
                 }
             }
@@ -170,13 +183,13 @@ private fun Rules(
     val rules = state.rules
     var showMeals by remember { mutableStateOf(false) }
     var showMax by remember { mutableStateOf(false) }
-    val selected = state.mealTypeOptions.filter { it in rules.mealTypes }.map { shortMealName(it) }
+    val selected = state.chosen.map { shortMealName(it) }
 
     SectionHeader(stringResource(R.string.fill_rules), modifier = Modifier.padding(top = 8.dp))
     Box {
         PickerRow(
             label = stringResource(R.string.fill_meals),
-            value = selected.joinToString(", ").ifEmpty { stringResource(R.string.fill_no_meals) },
+            value = selected.joinToString(", "),
             onClick = { showMeals = true },
             icon = Icons.Default.UnfoldMore,
             role = Role.DropdownList,
@@ -185,7 +198,7 @@ private fun Rules(
         Box(modifier = Modifier.align(Alignment.BottomEnd)) {
             LedgerDropdownMenu(expanded = showMeals, onDismissRequest = { showMeals = false }) {
                 state.mealTypeOptions.forEach { type ->
-                    val on = type in rules.mealTypes
+                    val on = type in state.chosen
                     DropdownMenuItem(
                         text = { Text(mealTypeDisplayName(type), style = Ledger.type.bodyDense) },
                         trailingIcon =
@@ -194,8 +207,11 @@ private fun Rules(
                             } else {
                                 null
                             },
+                        // The last ticked type stays.
+                        enabled = !on || state.chosen.size > 1,
                         onClick = {
-                            viewModel.setRules(rules.copy(mealTypes = if (on) rules.mealTypes - type else rules.mealTypes + type))
+                            val next = if (on) state.chosen - type else state.chosen + type
+                            viewModel.setRules(rules.copy(mealTypes = next.toSet()))
                         },
                         colors = ledgerMenuItemColors(),
                     )
@@ -268,7 +284,7 @@ private fun PickLine(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "${planWeekday(row.slot.date)},\n${shortMealName(row.slot.mealType)}",
+                "${planWeekday(row.slot.date)}\n${shortMealName(row.slot.mealType)}",
                 style = Ledger.type.label,
                 color = Ledger.colors.secondary,
                 modifier = Modifier.width(SlotColumn),

@@ -65,6 +65,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.android.R
 import com.bissbilanz.android.chat.ChatPreferences
+import com.bissbilanz.android.navigation.PendingChatDraft
 import com.bissbilanz.android.navigation.PendingChatShare
 import com.bissbilanz.android.tips.HelpSlugs
 import com.bissbilanz.android.tips.openHelp
@@ -177,6 +178,13 @@ fun ChatScreen(
     val resources = context.resources
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbarHostState.showSnackbar(resources.getString(it)) }
+    }
+
+    LaunchedEffect(viewModel) {
+        PendingChatDraft.text.filterNotNull().collect { text ->
+            PendingChatDraft.consume(text)
+            viewModel.startNew(text)
+        }
     }
 
     LaunchedEffect(viewModel) {

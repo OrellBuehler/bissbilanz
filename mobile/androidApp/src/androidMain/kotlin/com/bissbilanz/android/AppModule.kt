@@ -28,6 +28,7 @@ import com.bissbilanz.android.images.AndroidPackageImageStore
 import com.bissbilanz.android.images.FoodImageResolver
 import com.bissbilanz.android.images.FoodImageUploader
 import com.bissbilanz.android.images.LocalImageSweeper
+import com.bissbilanz.android.mealplan.FillMealTypes
 import com.bissbilanz.android.mealplan.FillRulesStore
 import com.bissbilanz.android.ratings.RatingPromptStore
 import com.bissbilanz.android.recap.FileRecapArchive
@@ -264,9 +265,10 @@ internal val appModule =
         single { ChatRunWatcher(chatRepo = get(), refresher = get(), viewedDay = get(), errorReporter = get(), scope = get()) }
 
         single { FillRulesStore(androidContext()) }
-        viewModel { MealPlanViewModel(get(), get(), get(), get(), get()) }
-        viewModel { BalanceViewModel(get(), get(), get(), get(), get()) }
-        viewModel { FillViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+        single { FillMealTypes(get(), get(), get(), get()) }
+        viewModel { MealPlanViewModel(get(), get(), get(), get(), get(), get()) }
+        viewModel { BalanceViewModel(get(), get(), get(), get(), get(), get()) }
+        viewModel { FillViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         viewModelOf(::PlanningViewModel)
         viewModelOf(::ShoppingViewModel)
         viewModelOf(::CreateListViewModel)

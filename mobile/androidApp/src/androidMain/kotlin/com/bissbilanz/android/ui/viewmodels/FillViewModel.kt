@@ -4,9 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
+import com.bissbilanz.android.mealplan.FillMealTypes
 import com.bissbilanz.android.mealplan.FillRulesStore
+import com.bissbilanz.android.mealplan.MealTypes
 import com.bissbilanz.android.mealplan.StoredFillRules
-import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.PlannedMeal
 import com.bissbilanz.mealplan.FILL_HISTORY_DAYS
 import com.bissbilanz.mealplan.FillCandidate
@@ -27,7 +28,7 @@ import com.bissbilanz.mealplan.planWeek
 import com.bissbilanz.mealplan.suggestFill
 import com.bissbilanz.mealplan.toPlan
 import com.bissbilanz.mealplan.weekStart
-import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.model.Entry
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
@@ -45,7 +46,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,6 +77,7 @@ data class FillState(
     val week: PlanWeek? = null,
     val rules: StoredFillRules = StoredFillRules(),
     val mealTypeOptions: List<String> = mealTypes,
+    val chosen: List<String> = emptyList(),
     val rows: List<FillRow> = emptyList(),
     val after: FillAfter? = null,
     val calorieGoal: Double? = null,
@@ -82,6 +88,7 @@ data class FillState(
 ) {
     val picks get() = rows.mapNotNull { it.pick }
     val canAccept get() = !loading && picks.isNotEmpty()
+    val canShuffle get() = week != null && !loading && !failed
 }
 
 private class FillData(
@@ -101,8 +108,7 @@ class FillViewModel(
     private val entryRepo: EntryRepository,
     private val goalsRepo: GoalsRepository,
     private val rulesStore: FillRulesStore,
-    private val api: BissbilanzApi,
-    private val appModeManager: AppModeManager,
+    private val mealTypesSource: FillMealTypes,
     private val errorReporter: ErrorReporter,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -113,49 +119,79 @@ class FillViewModel(
     val message: StateFlow<UiMessage?> = _message.asStateFlow()
 
     private var monday: String? = null
-    private var data: FillData? = null
+    private var types = MealTypes(null)
     private var seed = 0L
     private val skip = mutableMapOf<String, List<String>>()
-    private var custom: List<String> = emptyList()
-    private var suggesting: Job? = null
-    private var accepting = false
+    private val revision = MutableStateFlow(0)
+    private var watching: Job? = null
 
+    /** Gathers anew every time the screen is shown, and follows the plan while it is. */
     fun show(date: String) {
         val start = weekStart(date)
-        if (monday == start) return
-        monday = start
-        viewModelScope.launch {
-            guard {
-                refresh(start)
-                custom = customMealTypes()
-                data = gather(start)
-                suggest()
-            }
+        if (monday != start) {
+            seed = 0
+            skip.clear()
+            monday = start
         }
+        watching?.cancel()
+        _state.update { it.copy(loading = true, failed = false) }
+        watching =
+            viewModelScope.launch {
+                guard {
+                    refresh(start)
+                    types = mealTypesSource.current()
+                    val today = todayString()
+                    val history = entryRepo.historyBetween(shiftDay(today, 1 - FILL_HISTORY_DAYS), today)
+                    mealPlanRepo
+                        .meals(shiftDay(start, -LEFTOVER_LOOKBACK), shiftDay(start, 6))
+                        .distinctUntilChanged()
+                        .map { meals -> gather(start, meals.map(PlannedMeal::toPlan), history) }
+                        .combine(revision) { data, _ -> data }
+                        .collectLatest { data ->
+                            val stored = rulesStore.rules.value
+                            val goals = goalsRepo.goals().first()
+                            val seedNow = seed
+                            val skipped = skip.toMap()
+                            _state.value =
+                                withContext(compute) {
+                                    computed(start, data, stored, goals?.calorieGoal, seedNow, skipped)
+                                }.copy(proteinGoal = goals?.proteinGoal?.takeIf { it > 0 })
+                        }
+                }
+            }
     }
 
     fun setRules(rules: StoredFillRules) {
         rulesStore.save(rules)
-        suggest()
+        _state.update { it.copy(rules = rules, chosen = types.chosen(rules.mealTypes)) }
+        suggestAgain()
     }
 
     fun swap(row: FillRow) {
         val pick = row.pick ?: return
         val slot = "${row.slot.date}|${row.slot.mealType}"
         skip[slot] = skip[slot].orEmpty() + pick.key()
-        suggest()
+        suggestAgain()
     }
 
     fun shuffle() {
         seed = Random.nextLong(1, Int.MAX_VALUE.toLong())
         skip.clear()
-        suggest()
+        suggestAgain()
+    }
+
+    private fun suggestAgain() {
+        _state.update { it.copy(loading = true) }
+        revision.value++
     }
 
     fun accept(onDone: () -> Unit) {
+        val start = monday ?: return
         val picks = _state.value.picks
-        if (accepting || !_state.value.canAccept) return
-        accepting = true
+        if (!_state.value.canAccept) return
+        // The picks must not be recalculated while they are being saved.
+        watching?.cancel()
+        _state.update { it.copy(loading = true) }
         viewModelScope.launch {
             try {
                 mealPlanRepo.addDrafts(fillDrafts(picks))
@@ -164,7 +200,7 @@ class FillViewModel(
                 if (e is CancellationException) throw e
                 errorReporter.captureException(e)
                 _message.value = UiMessage(R.string.meal_plan_save_failed)
-                accepting = false
+                show(start)
             }
         }
     }
@@ -193,30 +229,14 @@ class FillViewModel(
         }
     }
 
-    private suspend fun customMealTypes(): List<String> {
-        if (appModeManager.isLocal) return emptyList()
-        return try {
-            api
-                .getMealTypes()
-                .mealTypes
-                .sortedBy { it.sortOrder }
-                .map { it.name }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            errorReporter.captureException(e)
-            emptyList()
-        }
-    }
-
-    private suspend fun gather(start: String): FillData {
+    private suspend fun gather(
+        start: String,
+        meals: List<PlanMeal>,
+        entries: List<Entry>,
+    ): FillData {
         val today = todayString()
-        val meals =
-            mealPlanRepo
-                .mealsOnce(shiftDay(start, -LEFTOVER_LOOKBACK), shiftDay(start, 6))
-                .map(PlannedMeal::toPlan)
         val foods = foodRepo.allCachedFoods()
         val recipes = recipeRepo.allRecipes().first()
-        val entries = entryRepo.entriesBetween(shiftDay(today, 1 - FILL_HISTORY_DAYS), today)
         val candidates =
             withContext(compute) {
                 val items =
@@ -256,32 +276,18 @@ class FillViewModel(
         return FillData(meals, candidates, shoppingRepo.sources(wanted))
     }
 
-    private fun suggest() {
-        val start = monday ?: return
-        val data = data ?: return
-        val stored = rulesStore.rules.value
-        suggesting?.cancel()
-        _state.update { it.copy(rules = stored, loading = true) }
-        suggesting =
-            viewModelScope.launch {
-                guard {
-                    val goals = goalsRepo.goals().first()
-                    val state = withContext(compute) { computed(start, data, stored, goals?.calorieGoal) }
-                    _state.value = state.copy(proteinGoal = goals?.proteinGoal?.takeIf { it > 0 })
-                }
-            }
-    }
-
     private fun computed(
         start: String,
         data: FillData,
         stored: StoredFillRules,
         calorieGoal: Double?,
+        seed: Long,
+        skip: Map<String, List<String>>,
     ): FillState {
         val today = todayString()
         val goal = calorieGoal?.takeIf { it > 0 }
-        val types = orderedMealTypes(stored.mealTypes, custom)
-        val slots = emptySlots(data.meals, start, today, types)
+        val chosen = types.chosen(stored.mealTypes)
+        val slots = emptySlots(data.meals, start, today, chosen)
         val picks =
             suggestFill(
                 FillInput(
@@ -291,10 +297,10 @@ class FillViewModel(
                     candidates = data.candidates,
                     foods = data.sources.foods,
                     recipes = data.sources.recipes,
-                    rules = FillRules(types, stored.onlyRated, stored.maxPerWeek, stored.useLeftovers),
+                    rules = FillRules(chosen, stored.onlyRated, stored.maxPerWeek, stored.useLeftovers),
                     calorieGoal = goal,
                     seed = seed,
-                    skip = skip.toMap(),
+                    skip = skip,
                     ids = slots.map { Uuid.random().toString() },
                 ),
             )
@@ -323,7 +329,8 @@ class FillViewModel(
         return FillState(
             week = planWeek(data.meals, start),
             rules = stored,
-            mealTypeOptions = (mealTypes + custom + stored.mealTypes).distinct(),
+            mealTypeOptions = types.available(stored.mealTypes),
+            chosen = chosen,
             rows =
                 slots.map { slot ->
                     val pick = picks.firstOrNull { it.date == slot.date && it.mealType == slot.mealType }
@@ -341,7 +348,7 @@ class FillViewModel(
                     )
                 },
             calorieGoal = goal,
-            nothingToSuggest = data.candidates.isEmpty(),
+            nothingToSuggest = picks.isEmpty() && data.candidates.isEmpty(),
             loading = false,
         )
     }

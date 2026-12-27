@@ -247,7 +247,8 @@ class MealPlanViewModelsTest {
     fun aFailedCopySaysSo() {
         coEvery { mealPlanRepo.copyWeek(any(), any()) } throws IllegalStateException("disk")
         every { goalsRepo.goals() } returns flowOf(null)
-        val viewModel = MealPlanViewModel(mealPlanRepo, goalsRepo, shoppingRepo, mockk(relaxed = true), errorReporter)
+        val viewModel =
+            MealPlanViewModel(mealPlanRepo, goalsRepo, shoppingRepo, mockk(relaxed = true), mockk(relaxed = true), errorReporter)
 
         viewModel.copyToNextWeek()
 

@@ -2117,7 +2117,6 @@
     <string name="fill_eyebrow">Week %1$d · %2$s</string>
     <string name="fill_rules">Rules</string>
     <string name="fill_meals">Meals</string>
-    <string name="fill_no_meals">None</string>
     <string name="fill_only_rated">4 stars and up only</string>
     <string name="fill_same_dish">Same dish</string>
     <string name="fill_per_week">at most %d× a week</string>
@@ -2137,6 +2136,7 @@
     <string name="fill_accept">Accept all</string>
     <string name="fill_nothing">Nothing to suggest yet. Log a few days or rate dishes with stars.</string>
     <string name="fill_failed">The suggestion could not be made.</string>
+    <string name="fill_assistant_draft">Fill the gaps in my meal plan from %1$s to %2$s with new ideas.</string>
     <string name="fill_ask_assistant">New ideas? Ask the assistant.</string>
     <plurals name="balance_uncounted">
         <item quantity="one">%d entry without a food is left out.</item>

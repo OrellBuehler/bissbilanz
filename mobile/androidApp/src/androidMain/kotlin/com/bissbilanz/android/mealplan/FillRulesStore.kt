@@ -35,7 +35,7 @@ class FillRulesStore(
     private fun read(): StoredFillRules {
         val defaults = StoredFillRules()
         return StoredFillRules(
-            mealTypes = prefs.getStringSet("meal_types", null)?.toSet() ?: defaults.mealTypes,
+            mealTypes = prefs.getStringSet("meal_types", null)?.toSet()?.ifEmpty { null } ?: defaults.mealTypes,
             onlyRated = prefs.getBoolean("only_rated", defaults.onlyRated),
             maxPerWeek = prefs.getInt("max_per_week", defaults.maxPerWeek),
             useLeftovers = prefs.getBoolean("use_leftovers", defaults.useLeftovers),

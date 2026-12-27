@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
+import com.bissbilanz.android.mealplan.FillMealTypes
 import com.bissbilanz.android.mealplan.FillRulesStore
 import com.bissbilanz.api.generated.model.PlannedMeal
 import com.bissbilanz.mealplan.PlanDay
@@ -125,6 +126,7 @@ class MealPlanViewModel(
     private val goalsRepo: GoalsRepository,
     shoppingRepo: ShoppingRepository,
     rules: FillRulesStore,
+    mealTypes: FillMealTypes,
     private val errorReporter: ErrorReporter,
     compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -142,7 +144,7 @@ class MealPlanViewModel(
     /** Apart from [state], so the week does not wait for ingredients. */
     val balance: StateFlow<WeekBalance?> =
         start
-            .flatMapLatest { weekBalance(it, mealPlanRepo, shoppingRepo, rules, compute) }
+            .flatMapLatest { weekBalance(it, mealPlanRepo, shoppingRepo, rules, mealTypes, compute) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _message = MutableStateFlow<UiMessage?>(null)

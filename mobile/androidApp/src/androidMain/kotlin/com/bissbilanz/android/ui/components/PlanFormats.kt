@@ -31,6 +31,15 @@ private fun planMonthDay(
         .ofPattern(if (locale.language == "de") "d. MMM" else "d MMM", locale)
         .format(LocalDate.parse(date).toJavaLocalDate())
 
+/** "28 December" / "28. Dezember", as the assistant is asked. */
+internal fun planDayAndMonth(
+    date: String,
+    locale: Locale = Locale.getDefault(),
+): String =
+    DateTimeFormatter
+        .ofPattern(if (locale.language == "de") "d. MMMM" else "d MMMM", locale)
+        .format(LocalDate.parse(date).toJavaLocalDate())
+
 /** "Mon 28 Dec" / "Mo 28. Dez." */
 internal fun planDayLabel(
     date: String,
