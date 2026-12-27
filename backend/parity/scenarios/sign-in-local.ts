@@ -60,6 +60,7 @@ scenario('providers and the signed-in user', async (t) => {
 	await t.req(null, 'GET', '/api/auth/me');
 	await t.req(null, 'GET', '/api/auth/me', { headers: { cookie: 'session=nothing' } });
 	await t.req(null, 'GET', '/api/auth/me', { headers: { cookie: 'session=' } });
+	await t.req(null, 'POST', '/api/auth/mobile/apple', { body: {}, status: 404 });
 	const user = await t.user({ empty: true });
 	await t.req(user, 'GET', '/api/auth/me', { as: 'session' });
 	await t.req(user, 'GET', '/api/auth/me', { as: 'bearer' });

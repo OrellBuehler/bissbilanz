@@ -311,7 +311,12 @@ scenario(
 			'null',
 			'{}',
 			'{"name":{"firstName":""}}',
-			'[1]'
+			'[1]',
+			'{"name":{"firstName":7,"lastName":true}}',
+			'{"name":{"firstName":{},"lastName":["a",null,["b"]]}}',
+			'{"name":{"firstName":0,"lastName":false}}',
+			'{"name":"x"}',
+			'{"name":null}'
 		].entries()) {
 			const sub = `${apple}-${i}`;
 			await signIn(t, answers, 'apple', { claims: { sub }, form: { user: raw } });
@@ -853,6 +858,77 @@ scenario(
 		await ways('linked again');
 		await disconnect('local');
 		await ways('the password is gone');
+		compareCalls(t, answers);
+	},
+	{ ...all, refusals: true }
+);
+
+scenario(
+	'too many trips to and from a provider',
+	async (t) => {
+		const answers = providers(t);
+		// An address of its own each time: the limits outlive a scenario.
+		const hammer = async (
+			path: string,
+			query: Record<string, string>,
+			times: number,
+			status?: number
+		) => {
+			const from = ip();
+			for (let i = 0; i < times; i++) {
+				await t.req(null, 'GET', path, {
+					query,
+					headers: from,
+					replace: MASKS,
+					status: i < times - 1 ? status : undefined
+				});
+			}
+		};
+		await hammer('/api/auth/login', { provider: 'google' }, 6);
+		await hammer('/api/auth/callback/google', { code: 'c', state: 's' }, 6, 500);
+		await hammer('/api/auth/mobile/login', { state: 's', provider: 'google' }, 11);
+		await hammer('/api/auth/mobile/callback/google', { code: 'c', state: 'nothing' }, 6);
+		const from = ip();
+		for (let i = 0; i < 6; i++) {
+			await t.req(null, 'POST', '/api/auth/callback/apple', {
+				raw: 'code=c&state=s',
+				headers: {
+					'content-type': 'application/x-www-form-urlencoded',
+					origin: ISSUERS.apple,
+					...from
+				},
+				status: undefined
+			});
+		}
+		compareCalls(t, answers);
+	},
+	{ ...all, refusals: true }
+);
+
+scenario(
+	'a connection started for one provider, finished at another',
+	async (t) => {
+		const answers = providers(t);
+		const user = await t.user({ empty: true });
+		const begun = await start(t, 'google', { link: '1', cookie: `session=${user.session}` });
+		const sub = who(t, 'crossed');
+		for (const side of SIDES) {
+			const nonce = location(begun, side).searchParams.get('nonce')!;
+			answers.token[`${side}:crossed`] = {
+				json: { id_token: idToken('infomaniak', { nonce, sub }), access_token: 'crossed' }
+			};
+		}
+		answers.userinfo.crossed = { json: { sub } };
+		await t.req(null, 'GET', '/api/auth/callback', {
+			query: { code: 'crossed', state: param(t, begun, 'state') },
+			headers: {
+				cookie: cookies(t, begun, 'oidc_state', 'oidc_nonce', 'oidc_verifier'),
+				...ip()
+			},
+			replace: MASKS,
+			status: 400
+		});
+		await account(t, sub);
 		compareCalls(t, answers);
 	},
 	{ ...all, refusals: true }
