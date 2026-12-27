@@ -110,6 +110,78 @@ describe('plan_meals (integration)', () => {
 	});
 });
 
+describe('swapping a dish (integration)', () => {
+	const rowOf = async (id: string) =>
+		(await db.select().from(plannedMeals)).find((row) => row.id === id);
+	const cooked = async () => {
+		const cook = await planCurry(MONDAY, { cookedServings: 4 });
+		const rest = await planCurry(TUESDAY, { leftoverOfId: cook.id });
+		return { cook, rest };
+	};
+
+	it('keeps the links when the same dish is sent again', async () => {
+		const { handleUpdatePlannedMeal } = await handlers();
+		const { cook, rest } = await cooked();
+
+		await handleUpdatePlannedMeal(userId, { id: cook.id, recipeId, servings: 2 });
+		await handleUpdatePlannedMeal(userId, { id: rest.id, recipeId });
+
+		expect(await rowOf(cook.id)).toMatchObject({ cookedServings: 4, servings: 2 });
+		expect(await rowOf(rest.id)).toMatchObject({ leftoverOfId: cook.id });
+	});
+
+	it('clears them for another dish, through PATCH and upsert', async () => {
+		const { upsertPlannedMeal } = await import('$lib/server/meal-plan');
+		const { handleUpdatePlannedMeal } = await handlers();
+		for (const swap of [
+			(id: string) => handleUpdatePlannedMeal(userId, { id, foodId: carrotId }),
+			(id: string) =>
+				upsertPlannedMeal(userId, { id, date: MONDAY, mealType: 'Dinner', foodId: carrotId })
+		]) {
+			const { cook, rest } = await cooked();
+			await swap(cook.id);
+			expect(await rowOf(cook.id)).toMatchObject({ foodId: carrotId, cookedServings: null });
+			expect(await rowOf(rest.id)).toMatchObject({ leftoverOfId: null });
+		}
+	});
+
+	it('unlinks a swapped leftover and keeps a renamed keyword meal linked', async () => {
+		const { handleUpdatePlannedMeal, handlePlanMeals } = await handlers();
+		const { rest } = await cooked();
+		await handleUpdatePlannedMeal(userId, { id: rest.id, quickName: 'Pizza' });
+		expect(await rowOf(rest.id)).toMatchObject({ leftoverOfId: null, recipeId: null });
+
+		const out: any = await handlePlanMeals(userId, {
+			meals: [{ date: MONDAY, mealType: 'Lunch', quickName: 'Suppe', cookedServings: 2 }]
+		});
+		const cookId = out.meals[0].id;
+		const eat: any = await handlePlanMeals(userId, {
+			meals: [{ date: TUESDAY, mealType: 'Lunch', quickName: 'Suppe', leftoverOfId: cookId }]
+		});
+		await handleUpdatePlannedMeal(userId, { id: cookId, quickName: 'Suppe vom Vortag' });
+		expect(await rowOf(eat.meals[0].id)).toMatchObject({ leftoverOfId: cookId });
+		await handleUpdatePlannedMeal(userId, {
+			id: cookId,
+			cookedServings: null,
+			leftoverOfId: null
+		});
+		expect(await rowOf(cookId)).toMatchObject({ cookedServings: null });
+	});
+
+	it('points a leftover of a leftover at the cook and ignores another dish', async () => {
+		const { cook, rest } = await cooked();
+
+		const third = await planCurry(TUESDAY, { leftoverOfId: rest.id });
+		const { handlePlanMeals } = await handlers();
+		const other: any = await handlePlanMeals(userId, {
+			meals: [{ date: TUESDAY, mealType: 'Lunch', foodId: carrotId, leftoverOfId: cook.id }]
+		});
+
+		expect(third.leftoverOfId).toBe(cook.id);
+		expect(other.meals[0].leftoverOfId).toBeNull();
+	});
+});
+
 describe('create_shopping_list (integration)', () => {
 	it('cooks for the people and the leftovers, also those eaten after the period', async () => {
 		const cook = await planCurry(MONDAY, { people: 2, cookedServings: 2 });
@@ -182,7 +254,8 @@ describe('log_food with a planned meal (integration)', () => {
 		const first: any = await handleLogFood(userId, payload);
 		const second: any = await handleLogFood(userId, payload);
 
-		expect(second.entryId).toBe(first.entryId);
+		expect(second).toMatchObject({ entryId: first.entryId, date: MONDAY, servings: 1 });
+		expect(second.error).toContain('already logged');
 		const plan: any = await handleGetMealPlan(userId, { from: MONDAY });
 		expect(plan.meals).toMatchObject([{ id: planned.id, logged: true }]);
 	});

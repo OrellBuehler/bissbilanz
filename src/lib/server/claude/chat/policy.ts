@@ -167,11 +167,14 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	get_daily_status: READ,
 	search_foods: READ,
 	create_food: write(({ result }) => [change('foods', { ids: [str(result?.foodId)] })]),
-	update_food: write(({ input }) => [change('foods', { ids: [str(input.foodId)] })], {
-		confirmWhen: async (input, lookup) =>
-			(has(input, FOOD_NUTRITION_FIELDS) && (await lookup.foodInUse(input.foodId))) ||
-			(await removesPhoto(input, () => lookup.photoOf('foods', input.foodId)))
-	}),
+	update_food: write(
+		({ input }) => [change('foods', { ids: [str(input.foodId)] }), change('mealPlan')],
+		{
+			confirmWhen: async (input, lookup) =>
+				(has(input, FOOD_NUTRITION_FIELDS) && (await lookup.foodInUse(input.foodId))) ||
+				(await removesPhoto(input, () => lookup.photoOf('foods', input.foodId)))
+		}
+	),
 	delete_food: confirm(({ input, result }) =>
 		blocked(result)
 			? []
@@ -194,13 +197,16 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	find_duplicate_foods: READ,
 	list_recent_foods: READ,
 	create_recipe: write(({ result }) => [change('recipes', { ids: [str(result?.recipeId)] })]),
-	update_recipe: write(({ input }) => [change('recipes', { ids: [str(input.recipeId)] })], {
-		confirmWhen: async (input, lookup) =>
-			has(input, ['ingredients', 'includeRecipes', 'steps']) ||
-			(has(input, ['totalServings', 'cookedWeight']) &&
-				(await lookup.recipeHasEntries(input.recipeId))) ||
-			(await removesPhoto(input, () => lookup.photoOf('recipes', input.recipeId)))
-	}),
+	update_recipe: write(
+		({ input }) => [change('recipes', { ids: [str(input.recipeId)] }), change('mealPlan')],
+		{
+			confirmWhen: async (input, lookup) =>
+				has(input, ['ingredients', 'includeRecipes', 'steps']) ||
+				(has(input, ['totalServings', 'cookedWeight']) &&
+					(await lookup.recipeHasEntries(input.recipeId))) ||
+				(await removesPhoto(input, () => lookup.photoOf('recipes', input.recipeId)))
+		}
+	),
 	delete_recipe: confirm(({ input, result }) =>
 		blocked(result)
 			? []
@@ -249,7 +255,7 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 		{ readsEntryBefore: true }
 	),
 	delete_entry: confirm(
-		({ entryDateBefore }) => [change('entries', { dates: [entryDateBefore] })],
+		({ entryDateBefore }) => [change('entries', { dates: [entryDateBefore] }), change('mealPlan')],
 		true
 	),
 	get_goals: READ,

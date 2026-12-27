@@ -62,6 +62,7 @@ import type {
 } from '$lib/server/recipes';
 import type {
 	createEntry,
+	getEntryOfPlannedMeal,
 	listEntriesByDate,
 	listEntriesByDateRange,
 	updateEntry,
@@ -232,6 +233,7 @@ export type HandlerDeps = {
 	expandIncludedRecipes: typeof expandIncludedRecipes;
 	// Entries
 	createEntry: typeof createEntry;
+	getEntryOfPlannedMeal: typeof getEntryOfPlannedMeal;
 	listEntriesByDate: typeof listEntriesByDate;
 	updateEntry: typeof updateEntry;
 	deleteEntry: typeof deleteEntry;
@@ -628,6 +630,20 @@ export function createHandlers(d: HandlerDeps) {
 
 	const handleLogFood = async (userId: string, payload: unknown) => {
 		try {
+			const { plannedMealId } = (payload ?? {}) as { plannedMealId?: string };
+			const logged = plannedMealId
+				? await d.getEntryOfPlannedMeal(userId, plannedMealId)
+				: undefined;
+			if (logged) {
+				return {
+					error:
+						'This planned meal is already logged; nothing was added. Change that entry with update_entry if needed.',
+					entryId: logged.id,
+					date: logged.date,
+					mealType: logged.mealType,
+					servings: logged.servings
+				};
+			}
 			const result = await d.createEntry(userId, payload);
 			if (!result.success) return errorPayload(result.error);
 			const date = result.data.date ?? (await d.todayForUser(userId));

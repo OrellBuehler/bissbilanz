@@ -3919,7 +3919,9 @@
 												},
 												"leftoverOfId": {
 													"description": "Planned meal whose leftovers this eats",
-													"type": "string"
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
 												}
 											},
 											"required": ["date", "mealType"]
@@ -4876,13 +4878,16 @@
 										"minimum": -9007199254740991,
 										"maximum": 9007199254740991
 									},
-									"cookedServings": {
-										"description": "Servings cooked, if more than eaten",
-										"type": "number"
-									},
+									"cookedServings": { "type": ["number", "null"] },
 									"leftoverOfId": {
-										"description": "Planned meal whose leftovers this eats",
-										"type": "string"
+										"anyOf": [
+											{
+												"type": "string",
+												"format": "uuid",
+												"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+											},
+											{ "type": "null" }
+										]
 									}
 								},
 								"required": ["id"]
@@ -5298,8 +5303,8 @@
 									},
 									"count": { "type": ["number", "null"] },
 									"category": {
-										"description": "produce, bakery, chilled, frozen, pantry, drinks, snacks, household, other or order:<brand>",
-										"type": "string"
+										"type": "string",
+										"pattern": "^(produce|bakery|chilled|frozen|pantry|drinks|snacks|household|other|order:.+)$"
 									},
 									"checked": { "type": "boolean" }
 								},

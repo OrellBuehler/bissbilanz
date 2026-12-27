@@ -112,13 +112,15 @@ describe('chat tool policy', () => {
 			{ domain: 'entries', dates: ['2026-11-17', '2026-11-18'] }
 		]);
 		expect(await changesOf('delete_entry', { entryId: 'x' }, {}, '2026-11-17')).toEqual([
-			{ domain: 'entries', dates: ['2026-11-17'] }
+			{ domain: 'entries', dates: ['2026-11-17'] },
+			{ domain: 'mealPlan' }
 		]);
 		expect(await changesOf('create_food', {}, { foodId: 'f1' })).toEqual([
 			{ domain: 'foods', ids: ['f1'] }
 		]);
 		expect(await changesOf('update_food', { foodId: 'f1' })).toEqual([
-			{ domain: 'foods', ids: ['f1'] }
+			{ domain: 'foods', ids: ['f1'] },
+			{ domain: 'mealPlan' }
 		]);
 		expect(await changesOf('delete_food', { foodId: 'f1' }, { blocked: true })).toEqual([]);
 		expect(
@@ -144,7 +146,8 @@ describe('chat tool policy', () => {
 			{ domain: 'recipes', ids: ['r1'] }
 		]);
 		expect(await changesOf('update_recipe', { recipeId: 'r1' })).toEqual([
-			{ domain: 'recipes', ids: ['r1'] }
+			{ domain: 'recipes', ids: ['r1'] },
+			{ domain: 'mealPlan' }
 		]);
 		expect(await changesOf('delete_recipe', { recipeId: 'r1' }, { blocked: true })).toEqual([]);
 		expect(await changesOf('delete_recipe', { recipeId: 'r1', force: true }, {})).toEqual([

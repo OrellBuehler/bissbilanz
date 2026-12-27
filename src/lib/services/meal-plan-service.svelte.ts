@@ -122,6 +122,13 @@ const NO_QUICK = {
 	quickFiber: null
 };
 
+/** As on the server, a keyword meal stays the same dish when only its text changes. */
+function swapsDish(meal: DexiePlannedMeal, patch: PlannedMealPatch): boolean {
+	if (patch.foodId) return patch.foodId !== meal.foodId;
+	if (patch.recipeId) return patch.recipeId !== meal.recipeId;
+	return !!patch.quickName && (meal.foodId !== null || meal.recipeId !== null);
+}
+
 /** A new source replaces the old one, as on the server. */
 function applyPatch(meal: DexiePlannedMeal, patch: PlannedMealPatch): DexiePlannedMeal {
 	const cleared = patch.foodId
@@ -131,20 +138,27 @@ function applyPatch(meal: DexiePlannedMeal, patch: PlannedMealPatch): DexiePlann
 			: patch.quickName
 				? { foodId: null, recipeId: null }
 				: {};
-	return { ...meal, ...cleared, ...patch } as DexiePlannedMeal;
+	const unlinked = swapsDish(meal, patch) ? { leftoverOfId: null, cookedServings: null } : {};
+	return { ...meal, ...cleared, ...unlinked, ...patch } as DexiePlannedMeal;
 }
 
 async function update(id: string, patch: PlannedMealPatch) {
 	const existing = await db.plannedMeals.get(id);
+	const swapped = !!existing && swapsDish(existing, patch);
 	if (existing) {
 		const next = applyPatch(existing, patch);
-		const swapped =
+		const described =
 			patch.foodId || patch.recipeId || Object.keys(patch).some((key) => key.startsWith('quick'));
 		await db.plannedMeals.put({
 			...next,
-			...(swapped ? await describe(next) : {}),
+			...(described ? await describe(next) : {}),
 			updatedAt: new Date().toISOString()
 		});
+	}
+	if (swapped) {
+		await db.plannedMeals
+			.filter((other) => other.leftoverOfId === id)
+			.modify({ leftoverOfId: null });
 	}
 
 	return withOfflineFallback(
@@ -155,7 +169,7 @@ async function update(id: string, patch: PlannedMealPatch) {
 			},
 			revert: () => {
 				const date = existing?.date ?? patch.date;
-				return date ? refresh(date, date) : refreshLoaded();
+				return date ? refresh(date, swapped ? shiftDate(date, 7) : date) : refreshLoaded();
 			},
 			method: 'PATCH',
 			url: `/api/meal-plan/${id}`,

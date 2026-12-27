@@ -45,6 +45,8 @@ const item = (extra: Record<string, unknown> = {}) => ({
 });
 
 const deps = {
+	createEntry: vi.fn(),
+	getEntryOfPlannedMeal: vi.fn(),
 	todayForUser: vi.fn(),
 	getGoals: vi.fn(),
 	listPlannedMeals: vi.fn(),
@@ -109,6 +111,29 @@ describe('get_meal_plan', () => {
 		});
 		expect(result.error).toBeDefined();
 		expect(deps.listPlannedMeals).not.toHaveBeenCalled();
+	});
+});
+
+describe('log_food with a planned meal', () => {
+	test('answers with the entry it already has instead of logging', async () => {
+		deps.getEntryOfPlannedMeal.mockResolvedValue({
+			id: 'e1',
+			date: '2026-12-29',
+			mealType: 'Dinner',
+			servings: 2
+		});
+
+		const result: any = await h.handleLogFood(USER, { plannedMealId: 'm1' });
+
+		expect(result).toMatchObject({
+			error: expect.stringContaining('already logged'),
+			entryId: 'e1',
+			date: '2026-12-29',
+			mealType: 'Dinner',
+			servings: 2
+		});
+		expect(result).not.toHaveProperty('success');
+		expect(deps.createEntry).not.toHaveBeenCalled();
 	});
 });
 

@@ -127,6 +127,13 @@ describe('addShoppingItems', () => {
 		expect(written('values')[0]).toHaveLength(2);
 	});
 
+	test('refuses an amount over the limit of an item', async () => {
+		shopping.getShoppingList.mockResolvedValue({ items: [], prefs: [] });
+		const result = await addShoppingItems('u', ['Milch', '9999 kg Mehl']);
+		expect(result.success).toBe(false);
+		expect(written('values')).toEqual([]);
+	});
+
 	test('refuses a blank text before writing anything', async () => {
 		const result = await addShoppingItems('u', ['Milch', '  ']);
 		expect(result.success).toBe(false);

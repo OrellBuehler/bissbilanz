@@ -16,6 +16,7 @@ import { getShoppingList, setShoppingPref, updateShoppingItem } from '$lib/serve
 import { ownShoppingItem, rebuildShoppingList } from '$lib/meal-plan/shopping';
 import type { ShoppingItem } from '$lib/meal-plan/types';
 import { withValidation } from '$lib/server/errors';
+import { shoppingItemUpsertSchema } from '$lib/server/validation/shopping';
 import type { Result } from '$lib/server/types';
 
 const itemValues = (item: ShoppingItem) => ({
@@ -88,7 +89,9 @@ export const buildShoppingList = async (
 			.select()
 			.from(shoppingItems)
 			.where(eq(shoppingItems.userId, userId))
-			.orderBy(asc(shoppingItems.createdAt), asc(shoppingItems.id));
+			.orderBy(asc(shoppingItems.createdAt), asc(shoppingItems.id))
+			// A tick that arrives now waits, so it is not overwritten with what was read here.
+			.for('update');
 
 		const changes = rebuildShoppingList({
 			...period,
@@ -148,6 +151,7 @@ export const addShoppingItems = (userId: string, texts: unknown): Promise<Result
 	withValidation(textsSchema, { items: texts }, async (data) => {
 		const { prefs } = await getShoppingList(userId);
 		const items = data.items.flatMap((text) => ownShoppingItem(text, randomUUID(), prefs) ?? []);
+		z.array(shoppingItemUpsertSchema).parse(items);
 		await getDB()
 			.insert(shoppingItems)
 			.values(items.map((item) => ({ id: item.id, userId, ...itemValues(item) })));

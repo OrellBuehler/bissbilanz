@@ -128,6 +128,7 @@ import {
 	handleSearchNutrientDatabase
 } from './handlers';
 import { ALL_NUTRIENTS } from '$lib/nutrients';
+import { DEPARTMENTS } from '$lib/meal-plan/food-groups.generated';
 import { INCLUDE_RECIPES_DOC, includeRecipesSchema } from './include-recipes';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false } as const;
@@ -2234,7 +2235,7 @@ export function createMcpServer(userId: string): McpServer {
 		servings: z.number().optional().describe('Servings the user eats'),
 		people: z.number().int().optional().describe('People eating'),
 		cookedServings: z.number().optional().describe('Servings cooked, if more than eaten'),
-		leftoverOfId: z.string().optional().describe('Planned meal whose leftovers this eats')
+		leftoverOfId: z.string().uuid().optional().describe('Planned meal whose leftovers this eats')
 	};
 
 	server.registerTool(
@@ -2270,7 +2271,9 @@ export function createMcpServer(userId: string): McpServer {
 				id: z.string().uuid(),
 				...plannedMealShape,
 				date: planDate,
-				mealType: plannedMealShape.mealType.optional()
+				mealType: plannedMealShape.mealType.optional(),
+				cookedServings: z.number().nullable().optional(),
+				leftoverOfId: z.string().uuid().nullable().optional()
 			},
 			annotations: UPDATE
 		},
@@ -2335,10 +2338,8 @@ export function createMcpServer(userId: string): McpServer {
 				count: z.number().nullable().optional(),
 				category: z
 					.string()
-					.optional()
-					.describe(
-						'produce, bakery, chilled, frozen, pantry, drinks, snacks, household, other or order:<brand>'
-					),
+					.regex(new RegExp(`^(${DEPARTMENTS.join('|')}|order:.+)$`))
+					.optional(),
 				checked: z.boolean().optional()
 			},
 			annotations: UPDATE

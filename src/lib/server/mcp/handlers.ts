@@ -21,6 +21,7 @@ import {
 } from '$lib/server/recipes';
 import {
 	createEntry,
+	getEntryOfPlannedMeal,
 	listEntriesByDate,
 	listEntriesByDateRange,
 	updateEntry,
@@ -273,6 +274,7 @@ export const {
 	getRecipe,
 	expandIncludedRecipes,
 	createEntry,
+	getEntryOfPlannedMeal,
 	listEntriesByDate,
 	updateEntry,
 	deleteEntry,

@@ -1307,11 +1307,13 @@ describe('tool calls', () => {
 				expect.objectContaining({
 					execution: 'succeeded',
 					isError: false,
-					changes: [{ domain: 'entries', dates: ['2026-11-18'] }]
+					changes: [{ domain: 'entries', dates: ['2026-11-18'] }, { domain: 'mealPlan' }]
 				})
 			]);
 			expect(h.entryDate).toHaveBeenCalledWith('user-1', 'e1');
-			expect(runChanges()).toEqual([[{ domain: 'entries', dates: ['2026-11-18'] }]]);
+			expect(runChanges()).toEqual([
+				[{ domain: 'entries', dates: ['2026-11-18'] }, { domain: 'mealPlan' }]
+			]);
 			expect(appended().map((event) => [event.type, event.partIndex])).toEqual([
 				['tool_started', 1],
 				['tool_finished', 1],
@@ -1517,7 +1519,7 @@ describe('tool calls', () => {
 			expect(h.entryDate).toHaveBeenCalledWith('user-1', 'e1');
 			expect(finishedCalls().map((set) => set.changes)).toEqual([
 				[{ domain: 'entries', dates: ['2026-11-18'] }],
-				[{ domain: 'foods', ids: ['food-2'] }]
+				[{ domain: 'foods', ids: ['food-2'] }, { domain: 'mealPlan' }]
 			]);
 			expect(runChanges()).toEqual([
 				[
@@ -1526,13 +1528,17 @@ describe('tool calls', () => {
 				],
 				[
 					{ domain: 'entries', dates: ['2026-11-18'] },
-					{ domain: 'foods', ids: ['food-1', 'food-2'] }
+					{ domain: 'foods', ids: ['food-1', 'food-2'] },
+					{ domain: 'mealPlan' }
 				]
 			]);
 			const finished = appended().filter((event) => event.type === 'tool_finished');
 			expect(finished.map((event) => [event.changed, event.changes])).toEqual([
 				[['entries'], [{ domain: 'entries', dates: ['2026-11-18'] }]],
-				[['foods'], [{ domain: 'foods', ids: ['food-2'] }]]
+				[
+					['foods', 'mealPlan'],
+					[{ domain: 'foods', ids: ['food-2'] }, { domain: 'mealPlan' }]
+				]
 			]);
 			expect(
 				appended()

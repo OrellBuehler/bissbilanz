@@ -153,6 +153,28 @@ describe('offline writes', () => {
 		expect(await db.plannedMeals.get('m1')).toMatchObject({ name: 'Pizza', calories: 800 });
 	});
 
+	test('another dish loses the leftover link, the cooked servings and its leftovers', async () => {
+		await db.plannedMeals.bulkPut([
+			meal('cook', { recipeId: 'r1', quickName: null, cookedServings: 4 }),
+			meal('rest', { recipeId: 'r1', quickName: null, leftoverOfId: 'cook' }),
+			meal('keyword', { cookedServings: 2 }),
+			meal('other', { leftoverOfId: 'keyword' })
+		]);
+
+		await mealPlanService.update('cook', { recipeId: 'r1' });
+		await mealPlanService.update('keyword', { quickName: 'Takeaway', quickCalories: 700 });
+		expect((await db.plannedMeals.get('cook'))?.cookedServings).toBe(4);
+		expect((await db.plannedMeals.get('keyword'))?.cookedServings).toBe(2);
+		expect((await db.plannedMeals.get('rest'))?.leftoverOfId).toBe('cook');
+		expect((await db.plannedMeals.get('other'))?.leftoverOfId).toBe('keyword');
+
+		await mealPlanService.update('cook', { foodId: 'f1' });
+		await mealPlanService.update('other', { foodId: 'f1' });
+		expect((await db.plannedMeals.get('cook'))?.cookedServings).toBeNull();
+		expect((await db.plannedMeals.get('rest'))?.leftoverOfId).toBeNull();
+		expect((await db.plannedMeals.get('other'))?.leftoverOfId).toBeNull();
+	});
+
 	test('removing a cooked meal frees its leftovers and can be undone', async () => {
 		await db.plannedMeals.bulkPut([meal('cook'), meal('rest', { leftoverOfId: 'cook' })]);
 

@@ -109,6 +109,9 @@ const findEntryOfPlannedMeal = async (db: TxOrDb, userId: string, plannedMealId:
 	return row;
 };
 
+export const getEntryOfPlannedMeal = (userId: string, plannedMealId: string) =>
+	findEntryOfPlannedMeal(getDB(), userId, plannedMealId);
+
 const existingPlannedMealId = async (
 	db: TxOrDb,
 	userId: string,
