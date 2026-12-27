@@ -1,0 +1,4248 @@
+{
+	"description": "Rules of the shopping list (src/lib/meal-plan/shopping.ts, food-match.ts and mobile mealplan/). Change the code and this file together.",
+	"departments": [
+		{
+			"name": "Tomate",
+			"labels": [],
+			"department": "produce",
+			"staple": false
+		},
+		{
+			"name": "Kirschtomaten",
+			"labels": [],
+			"department": "produce",
+			"staple": false
+		},
+		{
+			"name": "Rucola",
+			"labels": [],
+			"department": "produce",
+			"staple": false
+		},
+		{
+			"name": "Schweinefleisch",
+			"labels": [],
+			"department": "chilled",
+			"staple": false
+		},
+		{
+			"name": "Erdbeeren",
+			"labels": [],
+			"department": "produce",
+			"staple": false
+		},
+		{
+			"name": "Wassermelone",
+			"labels": [],
+			"department": "produce",
+			"staple": false
+		},
+		{
+			"name": "Butternusskürbis",
+			"labels": [],
+			"department": "produce",
+			"staple": false
+		},
+		{
+			"name": "Butter",
+			"labels": [],
+			"department": "chilled",
+			"staple": true
+		},
+		{
+			"name": "Teigwaren Vollkorn",
+			"labels": [],
+			"department": "pantry",
+			"staple": false
+		},
+		{
+			"name": "Jasminreis",
+			"labels": [],
+			"department": "pantry",
+			"staple": true
+		},
+		{
+			"name": "Preiselbeeren",
+			"labels": [],
+			"department": "produce",
+			"staple": false
+		},
+		{
+			"name": "Vollmilch",
+			"labels": [],
+			"department": "chilled",
+			"staple": false
+		},
+		{
+			"name": "Orangensaft",
+			"labels": [],
+			"department": "drinks",
+			"staple": false
+		},
+		{
+			"name": "TK Beeren",
+			"labels": [],
+			"department": "frozen",
+			"staple": false
+		},
+		{
+			"name": "Ruchbrot",
+			"labels": [],
+			"department": "bakery",
+			"staple": false
+		},
+		{
+			"name": "Backpapier",
+			"labels": [],
+			"department": "household",
+			"staple": false
+		},
+		{
+			"name": "Eier",
+			"labels": [],
+			"department": "chilled",
+			"staple": false
+		},
+		{
+			"name": "Eiernudeln",
+			"labels": [],
+			"department": "pantry",
+			"staple": false
+		},
+		{
+			"name": "Irgendwas",
+			"labels": [],
+			"department": "other",
+			"staple": false
+		},
+		{
+			"name": "Irgendwas",
+			"labels": ["Coconut Milk", "can"],
+			"department": "pantry",
+			"staple": false
+		},
+		{
+			"name": "Schoggi-Pudding",
+			"labels": ["chocolate", "pudding"],
+			"department": "chilled",
+			"staple": false
+		},
+		{
+			"name": "Cola",
+			"labels": ["can", "soda"],
+			"department": "drinks",
+			"staple": false
+		},
+		{
+			"name": "Kichererbsen",
+			"labels": ["can", "chickpea"],
+			"department": "pantry",
+			"staple": false
+		},
+		{
+			"name": "Olivenöl",
+			"labels": ["bottle", "olive oil"],
+			"department": "pantry",
+			"staple": true
+		},
+		{
+			"name": "Rice Bowl",
+			"labels": ["bowl", "rice"],
+			"department": "chilled",
+			"staple": true
+		}
+	],
+	"cooking": [
+		{
+			"input": {
+				"from": "2026-12-28",
+				"to": "2027-01-03",
+				"meals": [
+					{
+						"id": "s1",
+						"date": "2026-12-28",
+						"mealType": "Dinner",
+						"foodId": "f-bowl",
+						"recipeId": null,
+						"servings": 1,
+						"people": 2,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Chili sin Carne",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s2",
+						"date": "2026-12-28",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s3",
+						"date": "2026-12-29",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": 4,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s4",
+						"date": "2026-12-30",
+						"mealType": "Lunch",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": null,
+						"leftoverOfId": "s3",
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s5",
+						"date": "2026-12-30",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s6",
+						"date": "2026-12-31",
+						"mealType": "Lunch",
+						"foodId": "f-carrot2",
+						"recipeId": null,
+						"servings": 2,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Karotte",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s7",
+						"date": "2026-12-31",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": 4,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s8",
+						"date": "2027-01-01",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1.5,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s9",
+						"date": "2027-01-02",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": true
+					},
+					{
+						"id": "s10",
+						"date": "2027-01-02",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": "Auswärts",
+						"quickCalories": 800,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Auswärts",
+						"calories": 800,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s11",
+						"date": "2027-01-03",
+						"mealType": "Breakfast",
+						"foodId": "f-milk",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Vollmilch",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s12",
+						"date": "2027-01-05",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					}
+				]
+			},
+			"expected": [
+				{
+					"mealId": "s3",
+					"recipeId": "r-curry",
+					"name": "Rotes Curry",
+					"cooked": 4,
+					"eaten": [
+						{
+							"date": "2026-12-29",
+							"mealType": "Dinner",
+							"servings": 2
+						},
+						{
+							"date": "2026-12-30",
+							"mealType": "Lunch",
+							"servings": 2
+						}
+					],
+					"rest": 0
+				},
+				{
+					"mealId": "s7",
+					"recipeId": "r-soup",
+					"name": "Suppe",
+					"cooked": 4,
+					"eaten": [
+						{
+							"date": "2026-12-31",
+							"mealType": "Dinner",
+							"servings": 1
+						}
+					],
+					"rest": 3
+				}
+			]
+		}
+	],
+	"needs": [
+		{
+			"name": "a week without preferences",
+			"input": {
+				"from": "2026-12-28",
+				"to": "2027-01-03",
+				"meals": [
+					{
+						"id": "s1",
+						"date": "2026-12-28",
+						"mealType": "Dinner",
+						"foodId": "f-bowl",
+						"recipeId": null,
+						"servings": 1,
+						"people": 2,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Chili sin Carne",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s2",
+						"date": "2026-12-28",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s3",
+						"date": "2026-12-29",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": 4,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s4",
+						"date": "2026-12-30",
+						"mealType": "Lunch",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": null,
+						"leftoverOfId": "s3",
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s5",
+						"date": "2026-12-30",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s6",
+						"date": "2026-12-31",
+						"mealType": "Lunch",
+						"foodId": "f-carrot2",
+						"recipeId": null,
+						"servings": 2,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Karotte",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s7",
+						"date": "2026-12-31",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": 4,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s8",
+						"date": "2027-01-01",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1.5,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s9",
+						"date": "2027-01-02",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": true
+					},
+					{
+						"id": "s10",
+						"date": "2027-01-02",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": "Auswärts",
+						"quickCalories": 800,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Auswärts",
+						"calories": 800,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s11",
+						"date": "2027-01-03",
+						"mealType": "Breakfast",
+						"foodId": "f-milk",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Vollmilch",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s12",
+						"date": "2027-01-05",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					}
+				],
+				"foods": [
+					{
+						"id": "f-bowl",
+						"name": "Chili sin Carne",
+						"brand": "every",
+						"servingSize": 450,
+						"servingUnit": "g",
+						"labels": ["meal", "bowl"]
+					},
+					{
+						"id": "f-tofu",
+						"name": "Tofu Nature",
+						"brand": null,
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["tofu", "soy"]
+					},
+					{
+						"id": "f-carrot",
+						"name": "Karotte, roh",
+						"brand": "Schweizer Nährwertdatenbank, BLV",
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["carrot", "vegetable"]
+					},
+					{
+						"id": "f-carrot2",
+						"name": "Karotte",
+						"brand": null,
+						"servingSize": 80,
+						"servingUnit": "g",
+						"labels": ["carrot", "vegetable"]
+					},
+					{
+						"id": "f-coconut",
+						"name": "Kokosmilch",
+						"brand": null,
+						"servingSize": 400,
+						"servingUnit": "ml",
+						"labels": ["coconut milk", "can"]
+					},
+					{
+						"id": "f-paste",
+						"name": "Rote Currypaste",
+						"brand": null,
+						"servingSize": 15,
+						"servingUnit": "g",
+						"labels": ["curry paste", "jar"]
+					},
+					{
+						"id": "f-onion",
+						"name": "Zwiebel",
+						"brand": null,
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["onion", "vegetable"]
+					},
+					{
+						"id": "f-skyr",
+						"name": "Skyr Mocca",
+						"brand": "Emmi",
+						"servingSize": 180,
+						"servingUnit": "g",
+						"labels": ["skyr", "cup"]
+					},
+					{
+						"id": "f-oats",
+						"name": "Haferflocken",
+						"brand": null,
+						"servingSize": 40,
+						"servingUnit": "g",
+						"labels": ["oat", "grain"]
+					},
+					{
+						"id": "f-milk",
+						"name": "Vollmilch",
+						"brand": null,
+						"servingSize": 0.25,
+						"servingUnit": "l",
+						"labels": []
+					}
+				],
+				"recipes": [
+					{
+						"id": "r-curry",
+						"name": "Rotes Curry",
+						"totalServings": 4,
+						"ingredients": [
+							{
+								"foodId": "f-tofu",
+								"quantity": 300,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-carrot",
+								"quantity": 230,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-coconut",
+								"quantity": 40,
+								"servingUnit": "cl"
+							},
+							{
+								"foodId": "f-paste",
+								"quantity": 2,
+								"servingUnit": "tbsp"
+							},
+							{
+								"foodId": "f-onion",
+								"quantity": 0.1,
+								"servingUnit": "kg"
+							},
+							{
+								"foodId": "gone",
+								"quantity": 5,
+								"servingUnit": "g"
+							}
+						]
+					},
+					{
+						"id": "r-soup",
+						"name": "Suppe",
+						"totalServings": 3,
+						"ingredients": [
+							{
+								"foodId": "f-carrot",
+								"quantity": 500,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-onion",
+								"quantity": 100,
+								"servingUnit": "g"
+							}
+						]
+					}
+				],
+				"prefs": []
+			},
+			"expected": [
+				{
+					"key": "chili sin carne",
+					"name": "Chili sin Carne",
+					"category": "order:every",
+					"unit": "g",
+					"amount": 900,
+					"count": 2,
+					"uses": [
+						{
+							"date": "2026-12-28",
+							"mealType": "Dinner",
+							"name": null,
+							"amount": 900,
+							"count": 2
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "skyr mocca",
+					"name": "Skyr Mocca",
+					"category": "chilled",
+					"unit": "g",
+					"amount": 360,
+					"count": 2,
+					"uses": [
+						{
+							"date": "2026-12-28",
+							"mealType": "Snacks",
+							"name": null,
+							"amount": 180,
+							"count": 1
+						},
+						{
+							"date": "2026-12-30",
+							"mealType": "Snacks",
+							"name": null,
+							"amount": 180,
+							"count": 1
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "tofu nature",
+					"name": "Tofu Nature",
+					"category": "chilled",
+					"unit": "g",
+					"amount": 300,
+					"count": null,
+					"uses": [
+						{
+							"date": "2026-12-29",
+							"mealType": "Dinner",
+							"name": "Rotes Curry",
+							"amount": 300,
+							"count": null
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "karotte",
+					"name": "Karotte",
+					"category": "produce",
+					"unit": "g",
+					"amount": 1057,
+					"count": null,
+					"uses": [
+						{
+							"date": "2026-12-29",
+							"mealType": "Dinner",
+							"name": "Rotes Curry",
+							"amount": 230,
+							"count": null
+						},
+						{
+							"date": "2026-12-31",
+							"mealType": "Lunch",
+							"name": null,
+							"amount": 160,
+							"count": 2
+						},
+						{
+							"date": "2026-12-31",
+							"mealType": "Dinner",
+							"name": "Suppe",
+							"amount": 666.7,
+							"count": null
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "kokosmilch",
+					"name": "Kokosmilch",
+					"category": "pantry",
+					"unit": "ml",
+					"amount": 400,
+					"count": null,
+					"uses": [
+						{
+							"date": "2026-12-29",
+							"mealType": "Dinner",
+							"name": "Rotes Curry",
+							"amount": 400,
+							"count": null
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "rote currypaste",
+					"name": "Rote Currypaste",
+					"category": "pantry",
+					"unit": "ml",
+					"amount": 30,
+					"count": null,
+					"uses": [
+						{
+							"date": "2026-12-29",
+							"mealType": "Dinner",
+							"name": "Rotes Curry",
+							"amount": 30,
+							"count": null
+						}
+					],
+					"staple": true,
+					"pantry": true
+				},
+				{
+					"key": "zwiebel",
+					"name": "Zwiebel",
+					"category": "produce",
+					"unit": "g",
+					"amount": 234,
+					"count": null,
+					"uses": [
+						{
+							"date": "2026-12-29",
+							"mealType": "Dinner",
+							"name": "Rotes Curry",
+							"amount": 100,
+							"count": null
+						},
+						{
+							"date": "2026-12-31",
+							"mealType": "Dinner",
+							"name": "Suppe",
+							"amount": 133.3,
+							"count": null
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "haferflocken",
+					"name": "Haferflocken",
+					"category": "pantry",
+					"unit": "g",
+					"amount": 60,
+					"count": null,
+					"uses": [
+						{
+							"date": "2027-01-01",
+							"mealType": "Breakfast",
+							"name": null,
+							"amount": 60,
+							"count": null
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "vollmilch",
+					"name": "Vollmilch",
+					"category": "chilled",
+					"unit": "ml",
+					"amount": 250,
+					"count": 1,
+					"uses": [
+						{
+							"date": "2027-01-03",
+							"mealType": "Breakfast",
+							"name": null,
+							"amount": 250,
+							"count": 1
+						}
+					],
+					"staple": false,
+					"pantry": false
+				}
+			]
+		},
+		{
+			"name": "names, brands and pantry the user taught",
+			"input": {
+				"from": "2026-12-28",
+				"to": "2027-01-03",
+				"meals": [
+					{
+						"id": "s1",
+						"date": "2026-12-28",
+						"mealType": "Dinner",
+						"foodId": "f-bowl",
+						"recipeId": null,
+						"servings": 1,
+						"people": 2,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Chili sin Carne",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s2",
+						"date": "2026-12-28",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s3",
+						"date": "2026-12-29",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": 4,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s4",
+						"date": "2026-12-30",
+						"mealType": "Lunch",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": null,
+						"leftoverOfId": "s3",
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s5",
+						"date": "2026-12-30",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s6",
+						"date": "2026-12-31",
+						"mealType": "Lunch",
+						"foodId": "f-carrot2",
+						"recipeId": null,
+						"servings": 2,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Karotte",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s7",
+						"date": "2026-12-31",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": 4,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s8",
+						"date": "2027-01-01",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1.5,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s9",
+						"date": "2027-01-02",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": true
+					},
+					{
+						"id": "s10",
+						"date": "2027-01-02",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": "Auswärts",
+						"quickCalories": 800,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Auswärts",
+						"calories": 800,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s11",
+						"date": "2027-01-03",
+						"mealType": "Breakfast",
+						"foodId": "f-milk",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Vollmilch",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s12",
+						"date": "2027-01-05",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					}
+				],
+				"foods": [
+					{
+						"id": "f-bowl",
+						"name": "Chili sin Carne",
+						"brand": "every",
+						"servingSize": 450,
+						"servingUnit": "g",
+						"labels": ["meal", "bowl"]
+					},
+					{
+						"id": "f-tofu",
+						"name": "Tofu Nature",
+						"brand": null,
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["tofu", "soy"]
+					},
+					{
+						"id": "f-carrot",
+						"name": "Karotte, roh",
+						"brand": "Schweizer Nährwertdatenbank, BLV",
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["carrot", "vegetable"]
+					},
+					{
+						"id": "f-carrot2",
+						"name": "Karotte",
+						"brand": null,
+						"servingSize": 80,
+						"servingUnit": "g",
+						"labels": ["carrot", "vegetable"]
+					},
+					{
+						"id": "f-coconut",
+						"name": "Kokosmilch",
+						"brand": null,
+						"servingSize": 400,
+						"servingUnit": "ml",
+						"labels": ["coconut milk", "can"]
+					},
+					{
+						"id": "f-paste",
+						"name": "Rote Currypaste",
+						"brand": null,
+						"servingSize": 15,
+						"servingUnit": "g",
+						"labels": ["curry paste", "jar"]
+					},
+					{
+						"id": "f-onion",
+						"name": "Zwiebel",
+						"brand": null,
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["onion", "vegetable"]
+					},
+					{
+						"id": "f-skyr",
+						"name": "Skyr Mocca",
+						"brand": "Emmi",
+						"servingSize": 180,
+						"servingUnit": "g",
+						"labels": ["skyr", "cup"]
+					},
+					{
+						"id": "f-oats",
+						"name": "Haferflocken",
+						"brand": null,
+						"servingSize": 40,
+						"servingUnit": "g",
+						"labels": ["oat", "grain"]
+					},
+					{
+						"id": "f-milk",
+						"name": "Vollmilch",
+						"brand": null,
+						"servingSize": 0.25,
+						"servingUnit": "l",
+						"labels": []
+					}
+				],
+				"recipes": [
+					{
+						"id": "r-curry",
+						"name": "Rotes Curry",
+						"totalServings": 4,
+						"ingredients": [
+							{
+								"foodId": "f-tofu",
+								"quantity": 300,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-carrot",
+								"quantity": 230,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-coconut",
+								"quantity": 40,
+								"servingUnit": "cl"
+							},
+							{
+								"foodId": "f-paste",
+								"quantity": 2,
+								"servingUnit": "tbsp"
+							},
+							{
+								"foodId": "f-onion",
+								"quantity": 0.1,
+								"servingUnit": "kg"
+							},
+							{
+								"foodId": "gone",
+								"quantity": 5,
+								"servingUnit": "g"
+							}
+						]
+					},
+					{
+						"id": "r-soup",
+						"name": "Suppe",
+						"totalServings": 3,
+						"ingredients": [
+							{
+								"foodId": "f-carrot",
+								"quantity": 500,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-onion",
+								"quantity": 100,
+								"servingUnit": "g"
+							}
+						]
+					}
+				],
+				"prefs": [
+					{
+						"key": "name:zwiebel",
+						"name": "Zwiebeln",
+						"category": null,
+						"pantry": null
+					},
+					{
+						"key": "name:kokosmilch",
+						"name": null,
+						"category": null,
+						"pantry": false
+					},
+					{
+						"key": "brand:emmi",
+						"name": null,
+						"category": "order:hofladen",
+						"pantry": null
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "chili sin carne",
+					"name": "Chili sin Carne",
+					"category": "order:every",
+					"unit": "g",
+					"amount": 900,
+					"count": 2,
+					"uses": [
+						{
+							"date": "2026-12-28",
+							"mealType": "Dinner",
+							"name": null,
+							"amount": 900,
+							"count": 2
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "skyr mocca",
+					"name": "Skyr Mocca",
+					"category": "order:hofladen",
+					"unit": "g",
+					"amount": 360,
+					"count": 2,
+					"uses": [
+						{
+							"date": "2026-12-28",
+							"mealType": "Snacks",
+							"name": null,
+							"amount": 180,
+							"count": 1
+						},
+						{
+							"date": "2026-12-30",
+							"mealType": "Snacks",
+							"name": null,
+							"amount": 180,
+							"count": 1
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "tofu nature",
+					"name": "Tofu Nature",
+					"category": "chilled",
+					"unit": "g",
+					"amount": 300,
+					"count": null,
+					"uses": [
+						{
+							"date": "2026-12-29",
+							"mealType": "Dinner",
+							"name": "Rotes Curry",
+							"amount": 300,
+							"count": null
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "karotte",
+					"name": "Karotte",
+					"category": "produce",
+					"unit": "g",
+					"amount": 1057,
+					"count": null,
+					"uses": [
+						{
+							"date": "2026-12-29",
+							"mealType": "Dinner",
+							"name": "Rotes Curry",
+							"amount": 230,
+							"count": null
+						},
+						{
+							"date": "2026-12-31",
+							"mealType": "Lunch",
+							"name": null,
+							"amount": 160,
+							"count": 2
+						},
+						{
+							"date": "2026-12-31",
+							"mealType": "Dinner",
+							"name": "Suppe",
+							"amount": 666.7,
+							"count": null
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "kokosmilch",
+					"name": "Kokosmilch",
+					"category": "pantry",
+					"unit": "ml",
+					"amount": 400,
+					"count": null,
+					"uses": [
+						{
+							"date": "2026-12-29",
+							"mealType": "Dinner",
+							"name": "Rotes Curry",
+							"amount": 400,
+							"count": null
+						}
+					],
+					"staple": true,
+					"pantry": false
+				},
+				{
+					"key": "rote currypaste",
+					"name": "Rote Currypaste",
+					"category": "pantry",
+					"unit": "ml",
+					"amount": 30,
+					"count": null,
+					"uses": [
+						{
+							"date": "2026-12-29",
+							"mealType": "Dinner",
+							"name": "Rotes Curry",
+							"amount": 30,
+							"count": null
+						}
+					],
+					"staple": true,
+					"pantry": true
+				},
+				{
+					"key": "zwiebel",
+					"name": "Zwiebeln",
+					"category": "produce",
+					"unit": "g",
+					"amount": 234,
+					"count": null,
+					"uses": [
+						{
+							"date": "2026-12-29",
+							"mealType": "Dinner",
+							"name": "Rotes Curry",
+							"amount": 100,
+							"count": null
+						},
+						{
+							"date": "2026-12-31",
+							"mealType": "Dinner",
+							"name": "Suppe",
+							"amount": 133.3,
+							"count": null
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "haferflocken",
+					"name": "Haferflocken",
+					"category": "pantry",
+					"unit": "g",
+					"amount": 60,
+					"count": null,
+					"uses": [
+						{
+							"date": "2027-01-01",
+							"mealType": "Breakfast",
+							"name": null,
+							"amount": 60,
+							"count": null
+						}
+					],
+					"staple": false,
+					"pantry": false
+				},
+				{
+					"key": "vollmilch",
+					"name": "Vollmilch",
+					"category": "chilled",
+					"unit": "ml",
+					"amount": 250,
+					"count": 1,
+					"uses": [
+						{
+							"date": "2027-01-03",
+							"mealType": "Breakfast",
+							"name": null,
+							"amount": 250,
+							"count": 1
+						}
+					],
+					"staple": false,
+					"pantry": false
+				}
+			]
+		}
+	],
+	"rebuilds": [
+		{
+			"name": "a new list",
+			"input": {
+				"from": "2026-12-28",
+				"to": "2027-01-03",
+				"meals": [
+					{
+						"id": "s1",
+						"date": "2026-12-28",
+						"mealType": "Dinner",
+						"foodId": "f-bowl",
+						"recipeId": null,
+						"servings": 1,
+						"people": 2,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Chili sin Carne",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s2",
+						"date": "2026-12-28",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s3",
+						"date": "2026-12-29",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": 4,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s4",
+						"date": "2026-12-30",
+						"mealType": "Lunch",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": null,
+						"leftoverOfId": "s3",
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s5",
+						"date": "2026-12-30",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s6",
+						"date": "2026-12-31",
+						"mealType": "Lunch",
+						"foodId": "f-carrot2",
+						"recipeId": null,
+						"servings": 2,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Karotte",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s7",
+						"date": "2026-12-31",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": 4,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s8",
+						"date": "2027-01-01",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1.5,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s9",
+						"date": "2027-01-02",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": true
+					},
+					{
+						"id": "s10",
+						"date": "2027-01-02",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": "Auswärts",
+						"quickCalories": 800,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Auswärts",
+						"calories": 800,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s11",
+						"date": "2027-01-03",
+						"mealType": "Breakfast",
+						"foodId": "f-milk",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Vollmilch",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s12",
+						"date": "2027-01-05",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					}
+				],
+				"foods": [
+					{
+						"id": "f-bowl",
+						"name": "Chili sin Carne",
+						"brand": "every",
+						"servingSize": 450,
+						"servingUnit": "g",
+						"labels": ["meal", "bowl"]
+					},
+					{
+						"id": "f-tofu",
+						"name": "Tofu Nature",
+						"brand": null,
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["tofu", "soy"]
+					},
+					{
+						"id": "f-carrot",
+						"name": "Karotte, roh",
+						"brand": "Schweizer Nährwertdatenbank, BLV",
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["carrot", "vegetable"]
+					},
+					{
+						"id": "f-carrot2",
+						"name": "Karotte",
+						"brand": null,
+						"servingSize": 80,
+						"servingUnit": "g",
+						"labels": ["carrot", "vegetable"]
+					},
+					{
+						"id": "f-coconut",
+						"name": "Kokosmilch",
+						"brand": null,
+						"servingSize": 400,
+						"servingUnit": "ml",
+						"labels": ["coconut milk", "can"]
+					},
+					{
+						"id": "f-paste",
+						"name": "Rote Currypaste",
+						"brand": null,
+						"servingSize": 15,
+						"servingUnit": "g",
+						"labels": ["curry paste", "jar"]
+					},
+					{
+						"id": "f-onion",
+						"name": "Zwiebel",
+						"brand": null,
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["onion", "vegetable"]
+					},
+					{
+						"id": "f-skyr",
+						"name": "Skyr Mocca",
+						"brand": "Emmi",
+						"servingSize": 180,
+						"servingUnit": "g",
+						"labels": ["skyr", "cup"]
+					},
+					{
+						"id": "f-oats",
+						"name": "Haferflocken",
+						"brand": null,
+						"servingSize": 40,
+						"servingUnit": "g",
+						"labels": ["oat", "grain"]
+					},
+					{
+						"id": "f-milk",
+						"name": "Vollmilch",
+						"brand": null,
+						"servingSize": 0.25,
+						"servingUnit": "l",
+						"labels": []
+					}
+				],
+				"recipes": [
+					{
+						"id": "r-curry",
+						"name": "Rotes Curry",
+						"totalServings": 4,
+						"ingredients": [
+							{
+								"foodId": "f-tofu",
+								"quantity": 300,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-carrot",
+								"quantity": 230,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-coconut",
+								"quantity": 40,
+								"servingUnit": "cl"
+							},
+							{
+								"foodId": "f-paste",
+								"quantity": 2,
+								"servingUnit": "tbsp"
+							},
+							{
+								"foodId": "f-onion",
+								"quantity": 0.1,
+								"servingUnit": "kg"
+							},
+							{
+								"foodId": "gone",
+								"quantity": 5,
+								"servingUnit": "g"
+							}
+						]
+					},
+					{
+						"id": "r-soup",
+						"name": "Suppe",
+						"totalServings": 3,
+						"ingredients": [
+							{
+								"foodId": "f-carrot",
+								"quantity": 500,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-onion",
+								"quantity": 100,
+								"servingUnit": "g"
+							}
+						]
+					}
+				],
+				"prefs": [],
+				"today": "2026-12-27",
+				"items": [],
+				"ids": [
+					"n1",
+					"n2",
+					"n3",
+					"n4",
+					"n5",
+					"n6",
+					"n7",
+					"n8",
+					"n9",
+					"n10",
+					"n11",
+					"n12",
+					"n13",
+					"n14",
+					"n15",
+					"n16",
+					"n17",
+					"n18",
+					"n19",
+					"n20"
+				]
+			},
+			"expected": {
+				"create": [
+					{
+						"key": "chili sin carne",
+						"name": "Chili sin Carne",
+						"category": "order:every",
+						"unit": "g",
+						"amount": 900,
+						"count": 2,
+						"uses": [
+							{
+								"date": "2026-12-28",
+								"mealType": "Dinner",
+								"name": null,
+								"amount": 900,
+								"count": 2
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "n1"
+					},
+					{
+						"key": "skyr mocca",
+						"name": "Skyr Mocca",
+						"category": "chilled",
+						"unit": "g",
+						"amount": 360,
+						"count": 2,
+						"uses": [
+							{
+								"date": "2026-12-28",
+								"mealType": "Snacks",
+								"name": null,
+								"amount": 180,
+								"count": 1
+							},
+							{
+								"date": "2026-12-30",
+								"mealType": "Snacks",
+								"name": null,
+								"amount": 180,
+								"count": 1
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "n2"
+					},
+					{
+						"key": "tofu nature",
+						"name": "Tofu Nature",
+						"category": "chilled",
+						"unit": "g",
+						"amount": 300,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 300,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "n3"
+					},
+					{
+						"key": "karotte",
+						"name": "Karotte",
+						"category": "produce",
+						"unit": "g",
+						"amount": 1057,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 230,
+								"count": null
+							},
+							{
+								"date": "2026-12-31",
+								"mealType": "Lunch",
+								"name": null,
+								"amount": 160,
+								"count": 2
+							},
+							{
+								"date": "2026-12-31",
+								"mealType": "Dinner",
+								"name": "Suppe",
+								"amount": 666.7,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "n4"
+					},
+					{
+						"key": "kokosmilch",
+						"name": "Kokosmilch",
+						"category": "pantry",
+						"unit": "ml",
+						"amount": 400,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 400,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "n5"
+					},
+					{
+						"key": "zwiebel",
+						"name": "Zwiebel",
+						"category": "produce",
+						"unit": "g",
+						"amount": 234,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 100,
+								"count": null
+							},
+							{
+								"date": "2026-12-31",
+								"mealType": "Dinner",
+								"name": "Suppe",
+								"amount": 133.3,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "n6"
+					},
+					{
+						"key": "haferflocken",
+						"name": "Haferflocken",
+						"category": "pantry",
+						"unit": "g",
+						"amount": 60,
+						"count": null,
+						"uses": [
+							{
+								"date": "2027-01-01",
+								"mealType": "Breakfast",
+								"name": null,
+								"amount": 60,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "n7"
+					},
+					{
+						"key": "vollmilch",
+						"name": "Vollmilch",
+						"category": "chilled",
+						"unit": "ml",
+						"amount": 250,
+						"count": 1,
+						"uses": [
+							{
+								"date": "2027-01-03",
+								"mealType": "Breakfast",
+								"name": null,
+								"amount": 250,
+								"count": 1
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "n8"
+					}
+				],
+				"update": [],
+				"remove": [],
+				"open": 8
+			}
+		},
+		{
+			"name": "again after ticking and changing the plan",
+			"input": {
+				"from": "2026-12-28",
+				"to": "2027-01-03",
+				"meals": [
+					{
+						"id": "s2",
+						"date": "2026-12-28",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s3",
+						"date": "2026-12-29",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": 4,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s4",
+						"date": "2026-12-30",
+						"mealType": "Lunch",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": null,
+						"leftoverOfId": "s3",
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s5",
+						"date": "2026-12-30",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s6",
+						"date": "2026-12-31",
+						"mealType": "Lunch",
+						"foodId": "f-carrot2",
+						"recipeId": null,
+						"servings": 2,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Karotte",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s7",
+						"date": "2026-12-31",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": 6,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s8",
+						"date": "2027-01-01",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1.5,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s9",
+						"date": "2027-01-02",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": true
+					},
+					{
+						"id": "s10",
+						"date": "2027-01-02",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": "Auswärts",
+						"quickCalories": 800,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Auswärts",
+						"calories": 800,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s11",
+						"date": "2027-01-03",
+						"mealType": "Breakfast",
+						"foodId": "f-milk",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Vollmilch",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s12",
+						"date": "2027-01-05",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s13",
+						"date": "2027-01-02",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					}
+				],
+				"foods": [
+					{
+						"id": "f-bowl",
+						"name": "Chili sin Carne",
+						"brand": "every",
+						"servingSize": 450,
+						"servingUnit": "g",
+						"labels": ["meal", "bowl"]
+					},
+					{
+						"id": "f-tofu",
+						"name": "Tofu Nature",
+						"brand": null,
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["tofu", "soy"]
+					},
+					{
+						"id": "f-carrot",
+						"name": "Karotte, roh",
+						"brand": "Schweizer Nährwertdatenbank, BLV",
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["carrot", "vegetable"]
+					},
+					{
+						"id": "f-carrot2",
+						"name": "Karotte",
+						"brand": null,
+						"servingSize": 80,
+						"servingUnit": "g",
+						"labels": ["carrot", "vegetable"]
+					},
+					{
+						"id": "f-coconut",
+						"name": "Kokosmilch",
+						"brand": null,
+						"servingSize": 400,
+						"servingUnit": "ml",
+						"labels": ["coconut milk", "can"]
+					},
+					{
+						"id": "f-paste",
+						"name": "Rote Currypaste",
+						"brand": null,
+						"servingSize": 15,
+						"servingUnit": "g",
+						"labels": ["curry paste", "jar"]
+					},
+					{
+						"id": "f-onion",
+						"name": "Zwiebel",
+						"brand": null,
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["onion", "vegetable"]
+					},
+					{
+						"id": "f-skyr",
+						"name": "Skyr Mocca",
+						"brand": "Emmi",
+						"servingSize": 180,
+						"servingUnit": "g",
+						"labels": ["skyr", "cup"]
+					},
+					{
+						"id": "f-oats",
+						"name": "Haferflocken",
+						"brand": null,
+						"servingSize": 40,
+						"servingUnit": "g",
+						"labels": ["oat", "grain"]
+					},
+					{
+						"id": "f-milk",
+						"name": "Vollmilch",
+						"brand": null,
+						"servingSize": 0.25,
+						"servingUnit": "l",
+						"labels": []
+					}
+				],
+				"recipes": [
+					{
+						"id": "r-curry",
+						"name": "Rotes Curry",
+						"totalServings": 4,
+						"ingredients": [
+							{
+								"foodId": "f-tofu",
+								"quantity": 300,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-carrot",
+								"quantity": 230,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-coconut",
+								"quantity": 40,
+								"servingUnit": "cl"
+							},
+							{
+								"foodId": "f-paste",
+								"quantity": 2,
+								"servingUnit": "tbsp"
+							},
+							{
+								"foodId": "f-onion",
+								"quantity": 0.1,
+								"servingUnit": "kg"
+							},
+							{
+								"foodId": "gone",
+								"quantity": 5,
+								"servingUnit": "g"
+							}
+						]
+					},
+					{
+						"id": "r-soup",
+						"name": "Suppe",
+						"totalServings": 3,
+						"ingredients": [
+							{
+								"foodId": "f-carrot",
+								"quantity": 500,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-onion",
+								"quantity": 100,
+								"servingUnit": "g"
+							}
+						]
+					}
+				],
+				"prefs": [],
+				"today": "2026-12-29",
+				"items": [
+					{
+						"key": "chili sin carne",
+						"name": "Chili sin Carne",
+						"category": "order:every",
+						"unit": "g",
+						"amount": 900,
+						"count": 2,
+						"uses": [
+							{
+								"date": "2026-12-28",
+								"mealType": "Dinner",
+								"name": null,
+								"amount": 900,
+								"count": 2
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i1"
+					},
+					{
+						"key": "skyr mocca",
+						"name": "Skyr Mocca",
+						"category": "chilled",
+						"unit": "g",
+						"amount": 360,
+						"count": 2,
+						"uses": [
+							{
+								"date": "2026-12-28",
+								"mealType": "Snacks",
+								"name": null,
+								"amount": 180,
+								"count": 1
+							},
+							{
+								"date": "2026-12-30",
+								"mealType": "Snacks",
+								"name": null,
+								"amount": 180,
+								"count": 1
+							}
+						],
+						"fromPlan": true,
+						"checked": true,
+						"id": "i2"
+					},
+					{
+						"key": "tofu nature",
+						"name": "Tofu Nature",
+						"category": "chilled",
+						"unit": "g",
+						"amount": 300,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 300,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i3"
+					},
+					{
+						"key": "karotte",
+						"name": "Karotte",
+						"category": "produce",
+						"unit": "g",
+						"amount": 1057,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 230,
+								"count": null
+							},
+							{
+								"date": "2026-12-31",
+								"mealType": "Lunch",
+								"name": null,
+								"amount": 160,
+								"count": 2
+							},
+							{
+								"date": "2026-12-31",
+								"mealType": "Dinner",
+								"name": "Suppe",
+								"amount": 666.7,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": true,
+						"id": "i4"
+					},
+					{
+						"key": "kokosmilch",
+						"name": "Kokosmilch",
+						"category": "pantry",
+						"unit": "ml",
+						"amount": 400,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 400,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i5"
+					},
+					{
+						"key": "zwiebel",
+						"name": "Zwiebel",
+						"category": "produce",
+						"unit": "g",
+						"amount": 234,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 100,
+								"count": null
+							},
+							{
+								"date": "2026-12-31",
+								"mealType": "Dinner",
+								"name": "Suppe",
+								"amount": 133.3,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i6"
+					},
+					{
+						"key": "haferflocken",
+						"name": "Haferflocken",
+						"category": "pantry",
+						"unit": "g",
+						"amount": 60,
+						"count": null,
+						"uses": [
+							{
+								"date": "2027-01-01",
+								"mealType": "Breakfast",
+								"name": null,
+								"amount": 60,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i7"
+					},
+					{
+						"key": "vollmilch",
+						"name": "Vollmilch",
+						"category": "chilled",
+						"unit": "ml",
+						"amount": 250,
+						"count": 1,
+						"uses": [
+							{
+								"date": "2027-01-03",
+								"mealType": "Breakfast",
+								"name": null,
+								"amount": 250,
+								"count": 1
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i8"
+					},
+					{
+						"id": "own",
+						"name": "Backpapier",
+						"key": "backpapier",
+						"amount": null,
+						"unit": null,
+						"count": null,
+						"category": "household",
+						"fromPlan": false,
+						"uses": [],
+						"checked": false
+					}
+				],
+				"ids": [
+					"n1",
+					"n2",
+					"n3",
+					"n4",
+					"n5",
+					"n6",
+					"n7",
+					"n8",
+					"n9",
+					"n10",
+					"n11",
+					"n12",
+					"n13",
+					"n14",
+					"n15",
+					"n16",
+					"n17",
+					"n18",
+					"n19",
+					"n20"
+				]
+			},
+			"expected": {
+				"create": [
+					{
+						"key": "skyr mocca",
+						"name": "Skyr Mocca",
+						"category": "chilled",
+						"unit": "g",
+						"amount": 180,
+						"count": 1,
+						"uses": [
+							{
+								"date": "2027-01-02",
+								"mealType": "Snacks",
+								"name": null,
+								"amount": 180,
+								"count": 1
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "n1"
+					},
+					{
+						"key": "karotte",
+						"name": "Karotte",
+						"category": "produce",
+						"unit": "g",
+						"amount": 334,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-31",
+								"mealType": "Dinner",
+								"name": "Suppe",
+								"amount": 333.3,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "n2"
+					}
+				],
+				"update": [
+					{
+						"key": "zwiebel",
+						"name": "Zwiebel",
+						"category": "produce",
+						"unit": "g",
+						"amount": 300,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 100,
+								"count": null
+							},
+							{
+								"date": "2026-12-31",
+								"mealType": "Dinner",
+								"name": "Suppe",
+								"amount": 200,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i6"
+					}
+				],
+				"remove": ["i1"],
+				"open": 7
+			}
+		},
+		{
+			"name": "for the next week keeps what this week still needs",
+			"input": {
+				"from": "2027-01-04",
+				"to": "2027-01-10",
+				"meals": [
+					{
+						"id": "s1",
+						"date": "2026-12-28",
+						"mealType": "Dinner",
+						"foodId": "f-bowl",
+						"recipeId": null,
+						"servings": 1,
+						"people": 2,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Chili sin Carne",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s2",
+						"date": "2026-12-28",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s3",
+						"date": "2026-12-29",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": 4,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s4",
+						"date": "2026-12-30",
+						"mealType": "Lunch",
+						"foodId": null,
+						"recipeId": "r-curry",
+						"servings": 1,
+						"people": 2,
+						"cookedServings": null,
+						"leftoverOfId": "s3",
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Rotes Curry",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s5",
+						"date": "2026-12-30",
+						"mealType": "Snacks",
+						"foodId": "f-skyr",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Skyr Mocca",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s6",
+						"date": "2026-12-31",
+						"mealType": "Lunch",
+						"foodId": "f-carrot2",
+						"recipeId": null,
+						"servings": 2,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Karotte",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s7",
+						"date": "2026-12-31",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": 4,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s8",
+						"date": "2027-01-01",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1.5,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s9",
+						"date": "2027-01-02",
+						"mealType": "Breakfast",
+						"foodId": "f-oats",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Haferflocken",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": true
+					},
+					{
+						"id": "s10",
+						"date": "2027-01-02",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": "Auswärts",
+						"quickCalories": 800,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Auswärts",
+						"calories": 800,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s11",
+						"date": "2027-01-03",
+						"mealType": "Breakfast",
+						"foodId": "f-milk",
+						"recipeId": null,
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Vollmilch",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					},
+					{
+						"id": "s12",
+						"date": "2027-01-05",
+						"mealType": "Dinner",
+						"foodId": null,
+						"recipeId": "r-soup",
+						"servings": 1,
+						"people": 1,
+						"cookedServings": null,
+						"leftoverOfId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"name": "Suppe",
+						"calories": null,
+						"protein": null,
+						"carbs": null,
+						"fat": null,
+						"fiber": null,
+						"logged": false
+					}
+				],
+				"foods": [
+					{
+						"id": "f-bowl",
+						"name": "Chili sin Carne",
+						"brand": "every",
+						"servingSize": 450,
+						"servingUnit": "g",
+						"labels": ["meal", "bowl"]
+					},
+					{
+						"id": "f-tofu",
+						"name": "Tofu Nature",
+						"brand": null,
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["tofu", "soy"]
+					},
+					{
+						"id": "f-carrot",
+						"name": "Karotte, roh",
+						"brand": "Schweizer Nährwertdatenbank, BLV",
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["carrot", "vegetable"]
+					},
+					{
+						"id": "f-carrot2",
+						"name": "Karotte",
+						"brand": null,
+						"servingSize": 80,
+						"servingUnit": "g",
+						"labels": ["carrot", "vegetable"]
+					},
+					{
+						"id": "f-coconut",
+						"name": "Kokosmilch",
+						"brand": null,
+						"servingSize": 400,
+						"servingUnit": "ml",
+						"labels": ["coconut milk", "can"]
+					},
+					{
+						"id": "f-paste",
+						"name": "Rote Currypaste",
+						"brand": null,
+						"servingSize": 15,
+						"servingUnit": "g",
+						"labels": ["curry paste", "jar"]
+					},
+					{
+						"id": "f-onion",
+						"name": "Zwiebel",
+						"brand": null,
+						"servingSize": 100,
+						"servingUnit": "g",
+						"labels": ["onion", "vegetable"]
+					},
+					{
+						"id": "f-skyr",
+						"name": "Skyr Mocca",
+						"brand": "Emmi",
+						"servingSize": 180,
+						"servingUnit": "g",
+						"labels": ["skyr", "cup"]
+					},
+					{
+						"id": "f-oats",
+						"name": "Haferflocken",
+						"brand": null,
+						"servingSize": 40,
+						"servingUnit": "g",
+						"labels": ["oat", "grain"]
+					},
+					{
+						"id": "f-milk",
+						"name": "Vollmilch",
+						"brand": null,
+						"servingSize": 0.25,
+						"servingUnit": "l",
+						"labels": []
+					}
+				],
+				"recipes": [
+					{
+						"id": "r-curry",
+						"name": "Rotes Curry",
+						"totalServings": 4,
+						"ingredients": [
+							{
+								"foodId": "f-tofu",
+								"quantity": 300,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-carrot",
+								"quantity": 230,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-coconut",
+								"quantity": 40,
+								"servingUnit": "cl"
+							},
+							{
+								"foodId": "f-paste",
+								"quantity": 2,
+								"servingUnit": "tbsp"
+							},
+							{
+								"foodId": "f-onion",
+								"quantity": 0.1,
+								"servingUnit": "kg"
+							},
+							{
+								"foodId": "gone",
+								"quantity": 5,
+								"servingUnit": "g"
+							}
+						]
+					},
+					{
+						"id": "r-soup",
+						"name": "Suppe",
+						"totalServings": 3,
+						"ingredients": [
+							{
+								"foodId": "f-carrot",
+								"quantity": 500,
+								"servingUnit": "g"
+							},
+							{
+								"foodId": "f-onion",
+								"quantity": 100,
+								"servingUnit": "g"
+							}
+						]
+					}
+				],
+				"prefs": [],
+				"today": "2026-12-31",
+				"items": [
+					{
+						"key": "chili sin carne",
+						"name": "Chili sin Carne",
+						"category": "order:every",
+						"unit": "g",
+						"amount": 900,
+						"count": 2,
+						"uses": [
+							{
+								"date": "2026-12-28",
+								"mealType": "Dinner",
+								"name": null,
+								"amount": 900,
+								"count": 2
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i1"
+					},
+					{
+						"key": "skyr mocca",
+						"name": "Skyr Mocca",
+						"category": "chilled",
+						"unit": "g",
+						"amount": 360,
+						"count": 2,
+						"uses": [
+							{
+								"date": "2026-12-28",
+								"mealType": "Snacks",
+								"name": null,
+								"amount": 180,
+								"count": 1
+							},
+							{
+								"date": "2026-12-30",
+								"mealType": "Snacks",
+								"name": null,
+								"amount": 180,
+								"count": 1
+							}
+						],
+						"fromPlan": true,
+						"checked": true,
+						"id": "i2"
+					},
+					{
+						"key": "tofu nature",
+						"name": "Tofu Nature",
+						"category": "chilled",
+						"unit": "g",
+						"amount": 300,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 300,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i3"
+					},
+					{
+						"key": "karotte",
+						"name": "Karotte",
+						"category": "produce",
+						"unit": "g",
+						"amount": 1057,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 230,
+								"count": null
+							},
+							{
+								"date": "2026-12-31",
+								"mealType": "Lunch",
+								"name": null,
+								"amount": 160,
+								"count": 2
+							},
+							{
+								"date": "2026-12-31",
+								"mealType": "Dinner",
+								"name": "Suppe",
+								"amount": 666.7,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": true,
+						"id": "i4"
+					},
+					{
+						"key": "kokosmilch",
+						"name": "Kokosmilch",
+						"category": "pantry",
+						"unit": "ml",
+						"amount": 400,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 400,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i5"
+					},
+					{
+						"key": "zwiebel",
+						"name": "Zwiebel",
+						"category": "produce",
+						"unit": "g",
+						"amount": 234,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-29",
+								"mealType": "Dinner",
+								"name": "Rotes Curry",
+								"amount": 100,
+								"count": null
+							},
+							{
+								"date": "2026-12-31",
+								"mealType": "Dinner",
+								"name": "Suppe",
+								"amount": 133.3,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i6"
+					},
+					{
+						"key": "haferflocken",
+						"name": "Haferflocken",
+						"category": "pantry",
+						"unit": "g",
+						"amount": 60,
+						"count": null,
+						"uses": [
+							{
+								"date": "2027-01-01",
+								"mealType": "Breakfast",
+								"name": null,
+								"amount": 60,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i7"
+					},
+					{
+						"key": "vollmilch",
+						"name": "Vollmilch",
+						"category": "chilled",
+						"unit": "ml",
+						"amount": 250,
+						"count": 1,
+						"uses": [
+							{
+								"date": "2027-01-03",
+								"mealType": "Breakfast",
+								"name": null,
+								"amount": 250,
+								"count": 1
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i8"
+					},
+					{
+						"id": "own",
+						"name": "Backpapier",
+						"key": "backpapier",
+						"amount": null,
+						"unit": null,
+						"count": null,
+						"category": "household",
+						"fromPlan": false,
+						"uses": [],
+						"checked": false
+					},
+					{
+						"id": "old",
+						"name": "Lauch",
+						"key": "lauch",
+						"amount": 200,
+						"unit": "g",
+						"count": null,
+						"category": "produce",
+						"fromPlan": true,
+						"uses": [
+							{
+								"date": "2026-12-20",
+								"mealType": "Dinner",
+								"name": "Wähe",
+								"amount": 200,
+								"count": null
+							}
+						],
+						"checked": true
+					}
+				],
+				"ids": [
+					"n1",
+					"n2",
+					"n3",
+					"n4",
+					"n5",
+					"n6",
+					"n7",
+					"n8",
+					"n9",
+					"n10",
+					"n11",
+					"n12",
+					"n13",
+					"n14",
+					"n15",
+					"n16",
+					"n17",
+					"n18",
+					"n19",
+					"n20"
+				]
+			},
+			"expected": {
+				"create": [
+					{
+						"key": "karotte",
+						"name": "Karotte",
+						"category": "produce",
+						"unit": "g",
+						"amount": 167,
+						"count": null,
+						"uses": [
+							{
+								"date": "2027-01-05",
+								"mealType": "Dinner",
+								"name": "Suppe",
+								"amount": 166.7,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "n1"
+					}
+				],
+				"update": [
+					{
+						"key": "zwiebel",
+						"name": "Zwiebel",
+						"category": "produce",
+						"unit": "g",
+						"amount": 167,
+						"count": null,
+						"uses": [
+							{
+								"date": "2026-12-31",
+								"mealType": "Dinner",
+								"name": "Suppe",
+								"amount": 133.3,
+								"count": null
+							},
+							{
+								"date": "2027-01-05",
+								"mealType": "Dinner",
+								"name": "Suppe",
+								"amount": 33.3,
+								"count": null
+							}
+						],
+						"fromPlan": true,
+						"checked": false,
+						"id": "i6"
+					}
+				],
+				"remove": ["i1", "i2", "i3", "i5", "old"],
+				"open": 4
+			}
+		}
+	],
+	"groups": [
+		{
+			"items": [
+				{
+					"id": "own",
+					"name": "Backpapier",
+					"key": "backpapier",
+					"amount": null,
+					"unit": null,
+					"count": null,
+					"category": "household",
+					"fromPlan": false,
+					"uses": [],
+					"checked": false
+				},
+				{
+					"id": "g1",
+					"name": "Backpapier",
+					"key": "backpapier",
+					"amount": null,
+					"unit": null,
+					"count": null,
+					"category": "produce",
+					"fromPlan": false,
+					"uses": [],
+					"checked": false
+				},
+				{
+					"id": "g2",
+					"name": "Backpapier",
+					"key": "backpapier",
+					"amount": null,
+					"unit": null,
+					"count": null,
+					"category": "order:every",
+					"fromPlan": false,
+					"uses": [],
+					"checked": false
+				},
+				{
+					"id": "g3",
+					"name": "Backpapier",
+					"key": "backpapier",
+					"amount": null,
+					"unit": null,
+					"count": null,
+					"category": "sushi",
+					"fromPlan": false,
+					"uses": [],
+					"checked": false
+				},
+				{
+					"id": "g4",
+					"name": "Backpapier",
+					"key": "backpapier",
+					"amount": null,
+					"unit": null,
+					"count": null,
+					"category": "chilled",
+					"fromPlan": false,
+					"uses": [],
+					"checked": false
+				},
+				{
+					"id": "g5",
+					"name": "Backpapier",
+					"key": "backpapier",
+					"amount": null,
+					"unit": null,
+					"count": null,
+					"category": "produce",
+					"fromPlan": false,
+					"uses": [],
+					"checked": false
+				},
+				{
+					"id": "g6",
+					"name": "Backpapier",
+					"key": "backpapier",
+					"amount": null,
+					"unit": null,
+					"count": null,
+					"category": "order:",
+					"fromPlan": false,
+					"uses": [],
+					"checked": false
+				}
+			],
+			"expected": [
+				{
+					"category": "order:every",
+					"ids": ["g2"]
+				},
+				{
+					"category": "produce",
+					"ids": ["g1", "g5"]
+				},
+				{
+					"category": "chilled",
+					"ids": ["g4"]
+				},
+				{
+					"category": "household",
+					"ids": ["own"]
+				},
+				{
+					"category": "other",
+					"ids": ["g3", "g6"]
+				}
+			]
+		}
+	],
+	"amounts": [
+		{
+			"amount": 900,
+			"unit": "g",
+			"count": 2,
+			"expected": {
+				"count": 2,
+				"value": 450,
+				"unit": "g"
+			}
+		},
+		{
+			"amount": 700,
+			"unit": "g",
+			"count": null,
+			"expected": {
+				"count": null,
+				"value": 700,
+				"unit": "g"
+			}
+		},
+		{
+			"amount": null,
+			"unit": null,
+			"count": 3,
+			"expected": {
+				"count": 3,
+				"value": null,
+				"unit": null
+			}
+		},
+		{
+			"amount": null,
+			"unit": null,
+			"count": null,
+			"expected": {
+				"count": null,
+				"value": null,
+				"unit": null
+			}
+		},
+		{
+			"amount": 1130,
+			"unit": "g",
+			"count": null,
+			"expected": {
+				"count": null,
+				"value": 1.2,
+				"unit": "kg"
+			}
+		},
+		{
+			"amount": 2500,
+			"unit": "ml",
+			"count": null,
+			"expected": {
+				"count": null,
+				"value": 2.5,
+				"unit": "l"
+			}
+		},
+		{
+			"amount": 999.2,
+			"unit": "g",
+			"count": null,
+			"expected": {
+				"count": null,
+				"value": 1000,
+				"unit": "g"
+			}
+		},
+		{
+			"amount": 3000,
+			"unit": "ml",
+			"count": 2,
+			"expected": {
+				"count": 2,
+				"value": 1.5,
+				"unit": "l"
+			}
+		},
+		{
+			"amount": 40,
+			"unit": "g",
+			"count": 1,
+			"expected": {
+				"count": 1,
+				"value": 40,
+				"unit": "g"
+			}
+		}
+	],
+	"parse": [
+		{
+			"text": "2 Zitronen",
+			"expected": {
+				"name": "Zitronen",
+				"amount": null,
+				"unit": null,
+				"count": 2
+			}
+		},
+		{
+			"text": "500 g Mehl",
+			"expected": {
+				"name": "Mehl",
+				"amount": 500,
+				"unit": "g",
+				"count": null
+			}
+		},
+		{
+			"text": "500g Mehl",
+			"expected": {
+				"name": "Mehl",
+				"amount": 500,
+				"unit": "g",
+				"count": null
+			}
+		},
+		{
+			"text": "1,5 kg Kartoffeln",
+			"expected": {
+				"name": "Kartoffeln",
+				"amount": 1500,
+				"unit": "g",
+				"count": null
+			}
+		},
+		{
+			"text": "3x Milch",
+			"expected": {
+				"name": "Milch",
+				"amount": null,
+				"unit": null,
+				"count": 3
+			}
+		},
+		{
+			"text": "3 × Milch",
+			"expected": {
+				"name": "Milch",
+				"amount": null,
+				"unit": null,
+				"count": 3
+			}
+		},
+		{
+			"text": "2 dl Rahm",
+			"expected": {
+				"name": "Rahm",
+				"amount": 200,
+				"unit": "ml",
+				"count": null
+			}
+		},
+		{
+			"text": "7up",
+			"expected": {
+				"name": "7up",
+				"amount": null,
+				"unit": null,
+				"count": null
+			}
+		},
+		{
+			"text": "Backpapier",
+			"expected": {
+				"name": "Backpapier",
+				"amount": null,
+				"unit": null,
+				"count": null
+			}
+		},
+		{
+			"text": "  Brot   dunkel ",
+			"expected": {
+				"name": "Brot dunkel",
+				"amount": null,
+				"unit": null,
+				"count": null
+			}
+		},
+		{
+			"text": "",
+			"expected": null
+		},
+		{
+			"text": "0 Eier",
+			"expected": {
+				"name": "0 Eier",
+				"amount": null,
+				"unit": null,
+				"count": null
+			}
+		},
+		{
+			"text": "1 l Milch",
+			"expected": {
+				"name": "Milch",
+				"amount": 1000,
+				"unit": "ml",
+				"count": null
+			}
+		},
+		{
+			"text": "Milch 1 l",
+			"expected": {
+				"name": "Milch 1 l",
+				"amount": null,
+				"unit": null,
+				"count": null
+			}
+		},
+		{
+			"text": "2 Liter Milch",
+			"expected": {
+				"name": "Liter Milch",
+				"amount": null,
+				"unit": null,
+				"count": 2
+			}
+		}
+	]
+}

@@ -1,0 +1,8 @@
+{
+	"pref": {
+		"category": "sample-category",
+		"key": "sample-key",
+		"name": "sample-name",
+		"pantry": true
+	}
+}

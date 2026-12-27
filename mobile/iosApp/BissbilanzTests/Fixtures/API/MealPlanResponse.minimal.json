@@ -1,0 +1,36 @@
+{
+	"meals": [
+		{
+			"brand": null,
+			"calories": null,
+			"carbs": null,
+			"cookedServings": null,
+			"createdAt": "sample-createdAt",
+			"date": "sample-date",
+			"fat": null,
+			"fiber": null,
+			"foodId": null,
+			"id": "bcb8a37b-488f-4598-87c5-21f100ad11d6",
+			"imageUrl": null,
+			"leftoverOfId": null,
+			"logged": true,
+			"mealType": "sample-mealType",
+			"name": "sample-name",
+			"people": 3,
+			"protein": null,
+			"quickCalories": null,
+			"quickCarbs": null,
+			"quickFat": null,
+			"quickFiber": null,
+			"quickName": null,
+			"quickProtein": null,
+			"rating": null,
+			"recipeId": null,
+			"recipeServings": null,
+			"servingSize": null,
+			"servingUnit": null,
+			"servings": 12.5,
+			"updatedAt": "sample-updatedAt"
+		}
+	]
+}

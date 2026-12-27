@@ -17,3 +17,5 @@ export * from './push';
 export * from './stats';
 export * from './widgets';
 export * from './recaps';
+export * from './meal-plan';
+export * from './shopping';

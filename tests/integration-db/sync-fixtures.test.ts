@@ -31,7 +31,7 @@ import {
 	getTestDB,
 	runTestMigrations
 } from './helpers';
-import { DAY, EDITED_AT, PREV_DAY, ids, seedSyncWorld } from './sync-fixtures-seed';
+import { DAY, EDITED_AT, NEXT_DAY, PREV_DAY, ids, seedSyncWorld } from './sync-fixtures-seed';
 import {
 	componentSchema,
 	undocumentedPaths,
@@ -281,6 +281,31 @@ const files: FileSpec[] = [
 		]
 	},
 	{
+		file: 'sync-response-get-api-meal-plan.json',
+		method: 'GET',
+		path: '/api/meal-plan',
+		items: ['meals'],
+		phase: 'read',
+		cases: [
+			{ name: 'week', request: { query: { from: PREV_DAY, to: '2026-03-08' } } },
+			{
+				name: 'empty',
+				request: { who: 'empty', query: { from: PREV_DAY, to: '2026-03-08' } }
+			}
+		]
+	},
+	{
+		file: 'sync-response-get-api-shopping.json',
+		method: 'GET',
+		path: '/api/shopping',
+		items: ['items'],
+		phase: 'read',
+		cases: [
+			{ name: 'list', request: {} },
+			{ name: 'empty', request: { who: 'empty' } }
+		]
+	},
+	{
 		file: 'sync-response-get-api-supplements.json',
 		method: 'GET',
 		path: '/api/supplements',
@@ -395,6 +420,19 @@ const files: FileSpec[] = [
 						quickFiber: null,
 						quickNutrients: { sugar: 4.5 },
 						eatenAt: '2026-03-02T16:00:00.000Z'
+					}
+				}
+			},
+			{
+				name: 'planned_entry',
+				request: {
+					body: {
+						recipeId: ids.recipeFull,
+						mealType: 'Dinner',
+						servings: 1.5,
+						date: NEXT_DAY,
+						plannedMealId: ids.plannedCook,
+						eatenAt: '2026-03-03T18:30:00.000Z'
 					}
 				}
 			},
@@ -641,6 +679,164 @@ const files: FileSpec[] = [
 						nutrientReferenceSet: 'ch'
 					}
 				}
+			}
+		]
+	},
+	{
+		file: 'sync-response-post-api-meal-plan.json',
+		method: 'POST',
+		path: '/api/meal-plan',
+		item: 'meal',
+		phase: 'write',
+		cases: [
+			{
+				name: 'recipe',
+				request: {
+					body: {
+						id: 'b1a00000-0000-4000-8000-000000000011',
+						date: '2026-03-05',
+						mealType: 'dinner',
+						recipeId: ids.recipeHalf,
+						servings: 1,
+						people: 2,
+						cookedServings: 4
+					}
+				}
+			},
+			{
+				name: 'leftovers_of_a_deleted_meal',
+				request: {
+					body: {
+						id: 'b1a00000-0000-4000-8000-000000000012',
+						date: '2026-03-06',
+						mealType: 'Lunch',
+						recipeId: ids.recipeHalf,
+						leftoverOfId: 'b1a00000-0000-4000-8000-0000000000ff'
+					}
+				}
+			},
+			{
+				name: 'keyword',
+				request: {
+					body: {
+						id: 'b1a00000-0000-4000-8000-000000000013',
+						date: '2026-03-06',
+						mealType: 'Brunch',
+						quickName: 'Resten 🥡'
+					}
+				}
+			}
+		]
+	},
+	{
+		file: 'sync-response-patch-api-meal-plan-id.json',
+		method: 'PATCH',
+		path: '/api/meal-plan/{id}',
+		item: 'meal',
+		phase: 'write',
+		cases: [
+			{
+				name: 'moved',
+				request: {
+					path: { id: ids.plannedFood },
+					body: { date: '2026-03-07', mealType: 'Lunch', servings: 1.5, people: 3 }
+				}
+			},
+			{
+				name: 'swapped',
+				request: { path: { id: ids.plannedQuick }, body: { foodId: ids.foodMin } }
+			},
+			{
+				name: 'stale_409',
+				request: {
+					path: { id: ids.plannedCook },
+					editedAt: '2026-01-01T00:00:00.000Z',
+					body: { servings: 9 }
+				}
+			}
+		]
+	},
+	{
+		file: 'sync-response-delete-api-meal-plan-id.json',
+		method: 'DELETE',
+		path: '/api/meal-plan/{id}',
+		phase: 'write',
+		cases: [
+			{ name: 'deleted', request: { path: { id: ids.plannedKeyword } } },
+			{ name: 'already_deleted', request: { path: { id: ids.plannedKeyword } } }
+		]
+	},
+	{
+		file: 'sync-response-post-api-shopping-items.json',
+		method: 'POST',
+		path: '/api/shopping/items',
+		item: 'item',
+		phase: 'write',
+		cases: [
+			{
+				name: 'own',
+				request: {
+					body: {
+						id: '5b000000-0000-4000-8000-000000000011',
+						name: 'Zitronen 🍋',
+						key: 'zitronen 🍋',
+						count: 2,
+						category: 'produce'
+					}
+				}
+			},
+			{
+				name: 'from_the_plan',
+				request: {
+					body: {
+						id: '5b000000-0000-4000-8000-000000000012',
+						name: 'Vollmilch',
+						key: 'vollmilch',
+						amount: 250,
+						unit: 'ml',
+						count: 1,
+						category: 'chilled',
+						fromPlan: true,
+						uses: [
+							{ date: NEXT_DAY, mealType: 'Breakfast', name: null, amount: 250, count: 1 },
+							{ date: NEXT_DAY, mealType: 'Dinner', name: 'Wähe', amount: 0.1, count: null }
+						]
+					}
+				}
+			}
+		]
+	},
+	{
+		file: 'sync-response-patch-api-shopping-items-id.json',
+		method: 'PATCH',
+		path: '/api/shopping/items/{id}',
+		item: 'item',
+		phase: 'write',
+		cases: [
+			{
+				name: 'ticked',
+				request: { path: { id: ids.shoppingPlanned }, body: { checked: true } }
+			}
+		]
+	},
+	{
+		file: 'sync-response-delete-api-shopping-items-id.json',
+		method: 'DELETE',
+		path: '/api/shopping/items/{id}',
+		phase: 'write',
+		cases: [{ name: 'deleted', request: { path: { id: ids.shoppingOwn } } }]
+	},
+	{
+		file: 'sync-response-put-api-shopping-prefs.json',
+		method: 'PUT',
+		path: '/api/shopping/prefs',
+		item: 'pref',
+		phase: 'write',
+		cases: [
+			{ name: 'pantry', request: { body: { key: 'name:reis', pantry: true } } },
+			{
+				name: 'keeps_the_rest',
+				request: { body: { key: 'name:olivenöl', category: 'pantry', name: null } }
 			}
 		]
 	},

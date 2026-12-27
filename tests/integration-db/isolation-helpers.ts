@@ -10,6 +10,9 @@ import {
 	customMealTypes,
 	dayProperties,
 	fastingSessions,
+	plannedMeals,
+	shoppingItems,
+	shoppingPrefs,
 	yearRecaps,
 	favoriteMealTimeframes,
 	foodEntries,
@@ -279,6 +282,23 @@ export const seeders = {
 		w.a.fast = row.id;
 	},
 
+	mealPlan: async (w: World) => {
+		const [row] = await w.db
+			.insert(plannedMeals)
+			.values({ userId: w.A, date: D1, mealType: 'Dinner', quickName: 'isoA-planned' })
+			.returning();
+		w.a.planned = row.id;
+	},
+
+	shopping: async (w: World) => {
+		const [row] = await w.db
+			.insert(shoppingItems)
+			.values({ userId: w.A, name: 'isoA-item', key: 'isoa-item', category: 'other' })
+			.returning();
+		w.a.shoppingItem = row.id;
+		await w.db.insert(shoppingPrefs).values({ userId: w.A, key: 'name:isoa-item', pantry: true });
+	},
+
 	recaps: async (w: World) => {
 		await w.db.insert(yearRecaps).values({
 			userId: w.A,
@@ -402,6 +422,9 @@ const snapshotQueries = (w: World) => {
 		reminders: db.select().from(reminders).where(own(reminders)),
 		dayProperties: db.select().from(dayProperties).where(own(dayProperties)),
 		fastingSessions: db.select().from(fastingSessions).where(own(fastingSessions)),
+		plannedMeals: db.select().from(plannedMeals).where(own(plannedMeals)),
+		shoppingItems: db.select().from(shoppingItems).where(own(shoppingItems)),
+		shoppingPrefs: db.select().from(shoppingPrefs).where(own(shoppingPrefs)),
 		yearRecaps: db.select().from(yearRecaps).where(own(yearRecaps)),
 		weightEntries: db.select().from(weightEntries).where(own(weightEntries)),
 		sleepEntries: db.select().from(sleepEntries).where(own(sleepEntries)),
@@ -518,7 +541,9 @@ export const collectAIds = async (w: World) => {
 		aiTasks,
 		reminders,
 		customMealTypes,
-		fastingSessions
+		fastingSessions,
+		plannedMeals,
+		shoppingItems
 	];
 	for (const table of tables) {
 		const rows = await w.db

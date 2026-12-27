@@ -47,6 +47,7 @@ import kotlinx.serialization.encoding.*
  * @param servingSize
  * @param servingUnit
  * @param createdAt
+ * @param plannedMealId
  */
 @Serializable
 data class EntryListItem(
@@ -74,4 +75,5 @@ data class EntryListItem(
     @SerialName(value = "servingSize") @Required val servingSize: kotlin.Double?,
     @SerialName(value = "servingUnit") @Required val servingUnit: ServingUnit?,
     @SerialName(value = "createdAt") val createdAt: kotlin.String? = null,
+    @SerialName(value = "plannedMealId") val plannedMealId: kotlin.String? = null,
 )
