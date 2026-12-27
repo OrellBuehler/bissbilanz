@@ -46,17 +46,21 @@ struct LogFoodSheet: View {
 /// (`closable`) it draws Close and its actions itself.
 struct LogFoodForm: View {
     @Environment(EntryRepository.self) private var entryRepository
+    @Environment(FoodRepository.self) private var foodRepository
     @Environment(AppModeManager.self) private var appMode
     @Environment(\.modelContext) private var modelContext
 
-    let food: Food
+    /// State, not a constant: the editor and the food's page, both reachable
+    /// from here, can change the food while it is being logged.
+    @State private var food: Food
     /// Fired after a successful log; the enclosing flow dismisses (or pops)
     /// from here.
     var onLogged: () -> Void
-    /// Offers a link through to the food's detail page. Only for flows that
-    /// reach this form without passing the detail page on the way in — the
-    /// detail page presents this form itself, so linking back from there
-    /// would let the two stack on each other indefinitely.
+    /// Offers the food's editor and a link through to its detail page. Only
+    /// for flows that reach this form without passing the detail page on the
+    /// way in — the detail page has its own Edit and presents this form
+    /// itself, so linking back from there would let the two stack on each
+    /// other indefinitely.
     var showsDetailsLink = false
     /// Set by `LogFoodSheet`: the form is the root of a sheet, hides the
     /// navigation bar and puts Close in its own top line.
@@ -75,10 +79,12 @@ struct LogFoodForm: View {
     @State private var notes = ""
     @State private var isLogging = false
     @State private var showShareSheet = false
+    @State private var editingFood: Food?
+    @State private var hasAppeared = false
     @State private var errorMessage: String?
 
     init(food: Food, date: String, showsDetailsLink: Bool = false, onLogged: @escaping () -> Void = {}) {
-        self.food = food
+        _food = State(initialValue: food)
         self.onLogged = onLogged
         self.showsDetailsLink = showsDetailsLink
         _logDate = State(initialValue: DateFormatting.date(from: date) ?? Date())
@@ -98,6 +104,8 @@ struct LogFoodForm: View {
     /// A food that hasn't synced yet has a `temp_` id the server can't export;
     /// on-device export works off the local store whatever the id looks like.
     private var canShare: Bool { appMode.isLocal || !LocalStore.isTempId(food.id) }
+
+    private var storedFood: Food { foodRepository.food(id: food.id) ?? food }
 
     /// Loaded once in `.task` rather than computed in `body`: it reads the
     /// store, and `body` re-evaluates on every servings tick.
@@ -150,6 +158,11 @@ struct LogFoodForm: View {
             }
         }
         .task { loadMealTypes() }
+        .onAppear {
+            // Back from the food's page, where it may have been edited.
+            if hasAppeared { food = storedFood }
+            hasAppeared = true
+        }
         .navigationTitle(L10n.logFood)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(onClose == nil ? .automatic : .hidden, for: .navigationBar)
@@ -164,6 +177,10 @@ struct LogFoodForm: View {
             FoodPackageExportView(foodIds: [food.id])
                 .ledgerSheet()
         }
+        .sheet(item: $editingFood) { stored in
+            FoodEditSheet(food: stored) { food = $0 }
+                .ledgerSheet()
+        }
         .alert(
             L10n.error,
             isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
@@ -174,16 +191,18 @@ struct LogFoodForm: View {
         }
     }
 
-    /// Logging is the fast path, but the full detail — and the edit action on
-    /// it — stays one tap away. Logging from the detail page completes this
-    /// flow the same way logging here does.
+    /// Logging is the fast path, but correcting the food (a wrong serving size
+    /// from the barcode lookup) and its full detail stay one tap away. Saving
+    /// the correction comes back to this form; logging from the detail page
+    /// completes this flow the same way logging here does.
     private var actions: some View {
         LogFoodActions(
             food: food,
             showsDetailsLink: showsDetailsLink,
             canShare: canShare,
             onLogged: onLogged,
-            onShare: { showShareSheet = true }
+            onShare: { showShareSheet = true },
+            onEdit: { editingFood = storedFood }
         )
     }
 
@@ -215,13 +234,14 @@ struct LogFoodForm: View {
     }
 }
 
-/// The detail link and share button of the log form, as 44-point icons.
+/// The detail link, share and edit buttons of the log form, as 44-point icons.
 private struct LogFoodActions: View {
     let food: Food
     let showsDetailsLink: Bool
     let canShare: Bool
     let onLogged: () -> Void
     let onShare: () -> Void
+    let onEdit: () -> Void
 
     var body: some View {
         HStack(spacing: 2) {
@@ -239,6 +259,13 @@ private struct LogFoodActions: View {
                     systemImage: "square.and.arrow.up",
                     accessibilityLabel: L10n.foodPackageShare,
                     action: onShare
+                )
+            }
+            if showsDetailsLink {
+                LedgerIconButton(
+                    systemImage: "pencil",
+                    accessibilityLabel: L10n.editFood,
+                    action: onEdit
                 )
             }
         }

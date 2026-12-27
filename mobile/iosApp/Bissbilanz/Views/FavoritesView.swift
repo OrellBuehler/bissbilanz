@@ -55,7 +55,7 @@ struct FavoritesView: View {
             .ledgerNavigationBar(isRoot: !isPresented)
             .refreshable { await loadFavorites() }
             .toast(message: $toastMessage)
-            .sheet(item: $selectedFood) { food in
+            .sheet(item: $selectedFood, onDismiss: { Task { await loadFavorites() } }) { food in
                 LogFoodSheet(food: food, date: DateFormatting.today, showsDetailsLink: true)
                     .ledgerSheet()
             }
