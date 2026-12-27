@@ -2,6 +2,7 @@ package imports
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,7 +32,7 @@ const (
 
 var (
 	numeric  = regexp.MustCompile(`^` + leading + `-?([0-9]+)` + sep + `([0-9]{1,2})` + sep + `([0-9]+)` + `\.?` + tail)
-	dayFirst = regexp.MustCompile(`^` + leading + `([0-9]{1,2})(?:\. *|/|-| +)` + month + `(?:\.|/|-| +)([0-9]+)` + tail)
+	dayFirst = regexp.MustCompile(`^` + leading + `([0-9]+)(?:\. *|/|-| +)` + month + `(?:\.|/|-| +)([0-9]+)` + tail)
 	monFirst = regexp.MustCompile(`^` + leading + month + `\.? +([0-9]{1,2})(?:, *| +)([0-9]+)` + tail)
 
 	// One number beside another or a month name, or alone.
@@ -62,6 +63,12 @@ func atoi(s string) int {
 	return n
 }
 
+func namesMonth(words string) bool {
+	return slices.ContainsFunc(strings.Fields(words), func(word string) bool {
+		return len(word) >= 3 && monthNumber(word) > 0
+	})
+}
+
 // oneBesideMonth reads a number beside a month name as its day where it can be one.
 func oneBesideMonth(n, mon int) (year, month, day int) {
 	if n >= 1 && n <= 31 {
@@ -89,6 +96,11 @@ func parseCellDate(s string) (time.Time, bool) {
 	var year, mon, day int
 	var rest []string
 	if m := numeric.FindStringSubmatch(s); m != nil {
+		// A month name before a numeric date makes new Date read the numbers
+		// another way; such a cell is invalid here.
+		if namesMonth(s[:strings.IndexAny(s, "0123456789")]) {
+			return time.Time{}, false
+		}
 		a, b, c := atoi(m[1]), atoi(m[2]), atoi(m[3])
 		if a > 31 || a == 0 {
 			year, mon, day = a, b, c
@@ -98,6 +110,9 @@ func parseCellDate(s string) (time.Time, bool) {
 		rest = m[4:]
 	} else if m := dayFirst.FindStringSubmatch(s); m != nil {
 		day, mon, year = atoi(m[1]), monthNumber(m[2]), atoi(m[3])
+		if day > 31 {
+			day, year = year, day
+		}
 		rest = m[4:]
 	} else if m := monFirst.FindStringSubmatch(s); m != nil {
 		mon, day, year = monthNumber(m[1]), atoi(m[2]), atoi(m[3])
@@ -173,5 +188,8 @@ func parseCellDate(s string) (time.Time, bool) {
 		}
 	}
 	t := time.Date(year, time.Month(mon), day, hour, minute-offset, second, millis*int(time.Millisecond), time.UTC)
+	if t.UnixMilli() > 8.64e15 {
+		return time.Time{}, false
+	}
 	return t, true
 }

@@ -46,3 +46,13 @@ func TestVectors(t *testing.T) {
 		vectors.Replay(t, name, fn)
 	}
 }
+
+// new Date reads these as another day than the numbers say (2003 for the first),
+// so they are refused.
+func TestMonthNameBeforeNumericDate(t *testing.T) {
+	for _, cell := range []string{"Mar 05.03.2026", "Sept 05.03.2026 22:45", "Mar 5 22.45"} {
+		if got, ok := imports.ParseTimeCell(cell); ok {
+			t.Errorf("%q read as %s", cell, got)
+		}
+	}
+}
