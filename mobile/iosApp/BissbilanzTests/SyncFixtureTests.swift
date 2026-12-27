@@ -135,21 +135,6 @@ struct SyncFixtureTests {
         case "sync-response-get-api-meal-types.json":
             harness.stub("GET", "/api/meal-types", json: payload)
             return try await api.getMealTypes().count
-        case "sync-response-get-api-meal-plan.json":
-            let from = fixtureCase.query["from"] ?? ""
-            let to = fixtureCase.query["to"] ?? ""
-            harness.stub("GET", "/api/meal-plan", json: payload)
-            let repo = harness.mealPlanRepository
-            try await repo.refresh(from: from, to: to)
-            return try Stored(
-                model: "PlannedMeal", key: "meals",
-                rows: repo.meals(from: from, to: to).map { try Self.encoded($0) }
-            )
-        case "sync-response-get-api-shopping.json":
-            harness.stub("GET", "/api/shopping", json: payload)
-            let repo = harness.shoppingRepository
-            try await repo.refresh()
-            return try Stored(model: "ShoppingItem", key: "items", rows: repo.items().map { try Self.encoded($0) })
         case "sync-response-get-api-goals.json":
             harness.stub("GET", "/api/goals", json: payload)
             return try await api.getGoals() == nil ? 0 : 1
@@ -321,6 +306,21 @@ struct SyncFixtureTests {
             let repo = harness.reminderRepository
             try await repo.refresh()
             return try Stored(model: "Reminder", key: "reminders", rows: repo.reminders().map { try Self.encoded($0) })
+        case "sync-response-get-api-meal-plan.json":
+            let from = fixtureCase.query["from"] ?? ""
+            let to = fixtureCase.query["to"] ?? ""
+            harness.stub("GET", "/api/meal-plan", json: payload)
+            let repo = harness.mealPlanRepository
+            try await repo.refresh(from: from, to: to)
+            return try Stored(
+                model: "PlannedMeal", key: "meals",
+                rows: repo.meals(from: from, to: to).map { try Self.encoded($0) }
+            )
+        case "sync-response-get-api-shopping.json":
+            harness.stub("GET", "/api/shopping", json: payload)
+            let repo = harness.shoppingRepository
+            try await repo.refresh()
+            return try Stored(model: "ShoppingItem", key: "items", rows: repo.items().map { try Self.encoded($0) })
         case "sync-response-get-api-goals.json":
             harness.stub("GET", "/api/goals", json: payload)
             let repo = harness.goalsRepository
