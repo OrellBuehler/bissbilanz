@@ -200,7 +200,8 @@ enum PendingChangeDescriber {
             fields += genericFields(of: patch)
             return simple(.update, title: title, subject: nil, fields: fields, extras: [dateText(date)])
         case let .deleteWeight(id), let .deleteSleep(id), let .deleteSupplement(id),
-             let .deleteReminder(id), let .deleteFast(id), let .deletePlannedMeal(id):
+             let .deleteReminder(id), let .deleteFast(id), let .deletePlannedMeal(id),
+             let .deleteShoppingItem(id):
             return deletion(title: title, subject: nil, label: nil, id: id, notes: [])
         case let .createWeight(body, _):
             return generic(
@@ -224,6 +225,10 @@ enum PendingChangeDescriber {
         case let .updateReminder(_, body): return generic(kind: .update, title: title, value: body)
         case let .upsertFast(_, body): return generic(kind: .update, title: title, value: body)
         case let .updatePlannedMeal(_, body): return generic(kind: .update, title: title, value: body)
+        case let .createPlannedMeal(body): return generic(kind: .create, title: title, value: body)
+        case let .upsertShoppingItem(body): return generic(kind: .update, title: title, value: body)
+        case let .updateShoppingItem(_, body): return generic(kind: .update, title: title, value: body)
+        case let .setShoppingPref(body): return generic(kind: .update, title: title, value: body)
         }
     }
 
@@ -251,7 +256,8 @@ enum PendingChangeDescriber {
              "log_supplement", "unlog_supplement": "pills"
         case "set_day_properties", "delete_day_properties": "calendar"
         case "upsert_fast", "delete_fast": "timer"
-        case "update_planned_meal", "delete_planned_meal": "calendar"
+        case "create_planned_meal", "update_planned_meal", "delete_planned_meal": "calendar"
+        case "upsert_shopping_item", "update_shopping_item", "delete_shopping_item", "set_shopping_pref": "cart"
         case "update_preferences": "gearshape"
         default: "arrow.triangle.2.circlepath"
         }

@@ -19,7 +19,9 @@ struct ChatDataRefresherTests {
             preferencesRepository: harness.preferencesRepository,
             fastingManager: FastingTimerManager(
                 entryRepository: harness.entryRepository, syncManager: harness.syncManager, api: harness.api
-            )
+            ),
+            mealPlanRepository: harness.mealPlanRepository,
+            shoppingRepository: harness.shoppingRepository
         )
     }
 

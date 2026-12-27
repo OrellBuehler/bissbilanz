@@ -12,7 +12,7 @@ import SwiftData
 /// payload bytes), so every device picks the same one and the deletions
 /// propagate through CloudKit until all devices converge on a single row.
 ///
-/// Only the four collision-prone models need this — the rest are keyed by a
+/// Only the collision-prone models need this — the rest are keyed by a
 /// per-creation UUID, which never collides across devices. Runs only in Local
 /// mode (the only mode that uses CloudKit) and is safe to call repeatedly.
 enum LocalDedup {
@@ -22,6 +22,9 @@ enum LocalDedup {
         collapse(LocalPreferences.self, key: \.id, modifiedAt: \.modifiedAt, payload: \.jsonData, in: context)
         collapse(LocalSupplementLog.self, key: \.id, modifiedAt: \.modifiedAt, payload: \.jsonData, in: context)
         collapse(LocalDayProperties.self, key: \.date, modifiedAt: \.modifiedAt, payload: \.jsonData, in: context)
+        collapse(
+            LocalPlanDocument.self, key: \.dedupKey, modifiedAt: \.modifiedAt, payload: \.jsonData, in: context
+        )
         context.saveReportingFailure("LocalDedup.save")
     }
 

@@ -23,6 +23,10 @@ struct ChatRefreshPlan: Equatable, Sendable {
     /// Finished fasts; the running timer lives on this device and is left alone.
     var fasting = false
     var reminders = false
+    var mealPlanDates: Set<String> = []
+    /// The meal plan changed somewhere unknown: the weeks around today are re-pulled.
+    var recentMealPlan = false
+    var shopping = false
 
     /// More ids than this are cheaper as one incremental mirror or list pull.
     static let maxScopedIds = 20
@@ -71,6 +75,9 @@ struct ChatRefreshPlan: Equatable, Sendable {
         preferences = preferences || other.preferences
         fasting = fasting || other.fasting
         reminders = reminders || other.reminders
+        mealPlanDates.formUnion(other.mealPlanDates)
+        recentMealPlan = recentMealPlan || other.recentMealPlan
+        shopping = shopping || other.shopping
         normalize()
     }
 
@@ -123,6 +130,14 @@ struct ChatRefreshPlan: Equatable, Sendable {
             fasting = true
         case "reminders":
             reminders = true
+        case "mealPlan":
+            if dates.isEmpty {
+                recentMealPlan = true
+            } else {
+                mealPlanDates.formUnion(dates)
+            }
+        case "shopping":
+            shopping = true
         default:
             // Unknown, and `mealTypes`: the app keeps no copy of the custom
             // meal types (the screens that list them read them each time),

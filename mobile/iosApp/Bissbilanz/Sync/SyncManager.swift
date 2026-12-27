@@ -102,6 +102,10 @@ final class SyncManager {
     /// How long an operation waits for a food to reach the server before the drain looks again.
     private static let bulkUploadWait: TimeInterval = 20
 
+    /// Invoked once per drain that uploaded a planned meal or an entry logging one, with
+    /// the days touched, so the plan is pulled again and shows what the server made of it.
+    @ObservationIgnored var onMealPlanSynced: ((Set<String>) async -> Void)?
+
     /// Test seam: when false, `scheduleDrain` becomes a no-op so tests
     /// control drain timing explicitly via `drainPendingQueue`.
     @ObservationIgnored var autoDrain = true
@@ -148,6 +152,20 @@ final class SyncManager {
         save()
         refreshCounts()
         scheduleDrain()
+    }
+
+    /// Affected ids with a queued write for `table` that is not on the server, parked
+    /// ones included: the local copy may be the only one, so a refresh leaves it alone.
+    func unsyncedIds(table: String) -> Set<String> {
+        let descriptor = FetchDescriptor<PendingSyncOperation>(predicate: #Predicate { $0.affectedTable == table })
+        return Set(((try? context.fetch(descriptor)) ?? []).compactMap(\.affectedId))
+    }
+
+    /// Drops the refused writes of a record that is being deleted anyway.
+    func removeParked(table: String, affectedId: String) {
+        for row in queuedOperations(table: table, affectedId: affectedId) where row.failedAt != nil {
+            remove(row)
+        }
     }
 
     /// Affected ids that still have an un-uploaded queued write for `table`. A
@@ -309,6 +327,7 @@ final class SyncManager {
         /// has — collected so the caller can prune them from the local food
         /// mirror once, after the drain, rather than per-operation.
         var missingFoodIds: Set<String> = []
+        var planDates: Set<String> = []
         ErrorReporter.addBreadcrumb("drain start", category: "sync", data: ["sync.pending": pendingCount])
         defer {
             isSyncing = false
@@ -451,6 +470,7 @@ final class SyncManager {
                     remove(row)
                 }
                 forgetEntrySnapshot(operation)
+                planDates.formUnion(mealPlanDates(for: operation))
                 processed += 1
             } catch {
                 let kind = Self.classify(error, isOnline: connectivity.isOnline)
@@ -599,6 +619,9 @@ final class SyncManager {
         if !missingFoodIds.isEmpty {
             await onFoodReferenceMissing?(missingFoodIds)
         }
+        if !planDates.isEmpty {
+            await onMealPlanSynced?(planDates)
+        }
         return processed
     }
 
@@ -621,8 +644,24 @@ final class SyncManager {
             return [date]
         case let .logSupplement(_, date), let .unlogSupplement(_, date):
             return [date]
+        case let .createPlannedMeal(body):
+            return [body.date]
+        case let .updatePlannedMeal(id, body):
+            guard let date = body.date ?? PlanStore.meal(id: id, in: context)?.date else { return [] }
+            return [date]
         default:
             return []
+        }
+    }
+
+    private func mealPlanDates(for operation: SyncOperation) -> Set<String> {
+        switch operation {
+        case let .createEntry(body, _):
+            body.plannedMealId == nil ? [] : [body.date]
+        case .createPlannedMeal, .updatePlannedMeal:
+            dayKeys(for: operation)
+        default:
+            []
         }
     }
 
@@ -1568,6 +1607,27 @@ final class SyncManager {
         case let .updatePreferences(body):
             _ = try await api.updatePreferences(body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
 
+        case let .createPlannedMeal(body):
+            _ = try await api.upsertPlannedMeal(
+                body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt
+            )
+
+        case let .upsertShoppingItem(body):
+            _ = try await api.upsertShoppingItem(
+                body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt
+            )
+
+        case let .updateShoppingItem(id, body):
+            _ = try await api.updateShoppingItem(
+                id: id, body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt
+            )
+
+        case let .deleteShoppingItem(id):
+            try await api.deleteShoppingItem(id: id, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
+
+        case let .setShoppingPref(body):
+            _ = try await api.setShoppingPref(body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
+
         case let .updatePlannedMeal(id, body):
             _ = try await api.updatePlannedMeal(
                 id: id,
@@ -1697,7 +1757,7 @@ final class SyncManager {
         switch operation {
         case .deleteFood, .deleteEntry, .deleteRecipe, .deleteWeight,
              .deleteSupplement, .deleteSleep, .deleteDayProperties,
-             .deleteFast, .unlogSupplement, .deleteReminder, .deletePlannedMeal:
+             .deleteFast, .unlogSupplement, .deleteReminder, .deletePlannedMeal, .deleteShoppingItem:
             true
         default:
             false
@@ -1710,7 +1770,7 @@ final class SyncManager {
     private func isCreateOperation(_ operation: SyncOperation) -> Bool {
         switch operation {
         case .createFood, .createEntry, .createRecipe, .createWeight, .createSleep, .createSupplement,
-             .createReminder:
+             .createReminder, .createPlannedMeal:
             true
         default:
             false
@@ -1754,10 +1814,21 @@ final class SyncManager {
             }
         case let .completeAiTask(_, localEntryIds, _, _, _):
             candidates = localEntryIds.map { (table: "entries", id: $0) }
+        case let .createPlannedMeal(body):
+            candidates = Self.sourceReferences(foodId: body.foodId, recipeId: body.recipeId)
+        case let .updatePlannedMeal(_, body):
+            candidates = Self.sourceReferences(foodId: body.foodId ?? nil, recipeId: body.recipeId ?? nil)
         default:
             candidates = []
         }
         return candidates
+    }
+
+    private static func sourceReferences(foodId: String?, recipeId: String?) -> [(table: String, id: String)] {
+        var refs: [(table: String, id: String)] = []
+        if let foodId { refs.append((table: "foods", id: foodId)) }
+        if let recipeId { refs.append((table: "recipes", id: recipeId)) }
+        return refs
     }
 
     // MARK: - Backoff
@@ -2070,8 +2141,21 @@ final class SyncManager {
         case .updatePreferences:
             break
 
+        case let .createPlannedMeal(body):
+            ids["sync.planned_meal_id"] = body.id
+
         case let .updatePlannedMeal(id, _), let .deletePlannedMeal(id):
             ids["sync.planned_meal_id"] = id
+
+        case let .upsertShoppingItem(body):
+            ids["sync.shopping_item_id"] = body.id
+
+        case let .updateShoppingItem(id, _), let .deleteShoppingItem(id):
+            ids["sync.shopping_item_id"] = id
+
+        // The key carries a food or brand name.
+        case .setShoppingPref:
+            break
 
         case let .completeAiTask(taskId, localEntryIds, _, _, _):
             ids["sync.ai_task_id"] = taskId
