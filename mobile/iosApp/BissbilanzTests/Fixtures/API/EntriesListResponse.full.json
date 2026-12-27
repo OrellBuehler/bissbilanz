@@ -13,6 +13,7 @@
 			"imageUrl": "sample-imageUrl",
 			"mealType": "sample-mealType",
 			"notes": "sample-notes",
+			"plannedMealId": "1ae2e3b2-e1a7-4f03-8288-8e80768fdcb9",
 			"protein": 30,
 			"quickCalories": 12.5,
 			"quickCarbs": 12.5,

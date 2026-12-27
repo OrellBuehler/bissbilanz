@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import * as Sentry from '@sentry/sveltekit';
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
@@ -12,6 +12,9 @@ import {
 	customMealTypes,
 	dayProperties,
 	fastingSessions,
+	plannedMeals,
+	shoppingItems,
+	shoppingPrefs,
 	favoriteMealTimeframes,
 	foodEntries,
 	foods,
@@ -190,6 +193,7 @@ const loadEntries = (tx: Tx, userId: string, ids: string[]) => {
 			foodId: foodEntries.foodId,
 			recipeId: foodEntries.recipeId,
 			supplementId: foodEntries.supplementId,
+			plannedMealId: foodEntries.plannedMealId,
 			quickName: foodEntries.quickName,
 			quickCalories: foodEntries.quickCalories,
 			quickProtein: foodEntries.quickProtein,
@@ -545,6 +549,56 @@ async function writeData(tx: Tx, userId: string, add: AddZipEntry): Promise<Set<
 		['id', 'started_at', 'ended_at', 'target_hours'],
 		fastingRows.map((fast) => [fast.id, fast.startedAt, fast.endedAt, fast.targetHours])
 	);
+
+	const plannedMealRows = await tx
+		.select({
+			...getTableColumns(plannedMeals),
+			name: sql<string>`COALESCE(${plannedMeals.quickName}, ${foods.name}, ${recipes.name})`
+		})
+		.from(plannedMeals)
+		.leftJoin(foods, and(eq(plannedMeals.foodId, foods.id), eq(foods.userId, userId)))
+		.leftJoin(recipes, and(eq(plannedMeals.recipeId, recipes.id), eq(recipes.userId, userId)))
+		.where(eq(plannedMeals.userId, userId))
+		.orderBy(asc(plannedMeals.date), asc(plannedMeals.createdAt));
+	await json.field('plannedMeals', stripUserId(plannedMealRows));
+	await writeCsv(
+		'meal-plan.csv',
+		['date', 'meal', 'name', 'servings', 'people', 'cooked_servings'],
+		plannedMealRows.map((meal) => [
+			meal.date,
+			meal.mealType,
+			meal.name,
+			meal.servings,
+			meal.people,
+			meal.cookedServings
+		])
+	);
+
+	const shoppingItemRows = await tx
+		.select()
+		.from(shoppingItems)
+		.where(eq(shoppingItems.userId, userId))
+		.orderBy(asc(shoppingItems.createdAt));
+	await json.field('shoppingItems', stripUserId(shoppingItemRows));
+	await writeCsv(
+		'shopping-list.csv',
+		['name', 'amount', 'unit', 'count', 'category', 'checked'],
+		shoppingItemRows.map((item) => [
+			item.name,
+			item.amount,
+			item.unit,
+			item.count,
+			item.category,
+			item.checked
+		])
+	);
+
+	const shoppingPrefRows = await tx
+		.select()
+		.from(shoppingPrefs)
+		.where(eq(shoppingPrefs.userId, userId))
+		.orderBy(asc(shoppingPrefs.key));
+	await json.field('shoppingPrefs', stripUserId(shoppingPrefRows));
 
 	const reminderRows = await tx
 		.select()

@@ -36,6 +36,7 @@ import kotlinx.serialization.encoding.*
  * @param quickFiber
  * @param quickNutrients
  * @param eatenAt
+ * @param plannedMealId
  */
 @Serializable
 data class EntryCreate(
@@ -53,4 +54,5 @@ data class EntryCreate(
     @SerialName(value = "quickFiber") val quickFiber: kotlin.Double? = null,
     @SerialName(value = "quickNutrients") val quickNutrients: kotlin.collections.Map<kotlin.String, kotlin.Double>? = null,
     @SerialName(value = "eatenAt") val eatenAt: kotlin.String? = null,
+    @SerialName(value = "plannedMealId") val plannedMealId: kotlin.String? = null,
 )

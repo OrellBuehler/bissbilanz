@@ -2,6 +2,8 @@ package com.bissbilanz.sync
 
 import com.bissbilanz.api.generated.model.EntryCreate
 import com.bissbilanz.api.generated.model.EntryUpdate
+import com.bissbilanz.api.generated.model.PlannedMealUpdate
+import com.bissbilanz.api.generated.model.PlannedMealUpsert
 import com.bissbilanz.api.generated.model.RecipeCreate
 import com.bissbilanz.api.generated.model.RecipeUpdate
 import com.bissbilanz.api.generated.model.SupplementCreate
@@ -14,7 +16,7 @@ import kotlinx.serialization.json.Json
  * server id once the create that owns the temp id has drained. Covers:
  *
  * - `UpdateX`/`DeleteX` operations whose own id is a temp id,
- * - `foodId`/`recipeId` inside queued `CreateEntry`/`UpdateEntry` bodies,
+ * - `foodId`/`recipeId` inside queued `CreateEntry`/`UpdateEntry` and planned meal bodies,
  * - ingredient `foodId`s inside queued recipe and supplement create/update bodies,
  * - `supplementId` in `Log`/`UnlogSupplement` operations.
  *
@@ -130,6 +132,14 @@ internal fun remapTempIds(
             op.copy(body = remapSupplementCreateBody(op.body, remaps, json))
         }
 
+        is SyncOperation.UpsertPlannedMeal -> {
+            op.copy(body = remapPlannedMealUpsertBody(op.body, remaps, json))
+        }
+
+        is SyncOperation.UpdatePlannedMeal -> {
+            op.copy(body = remapPlannedMealUpdateBody(op.body, remaps, json))
+        }
+
         else -> {
             op
         }
@@ -203,6 +213,34 @@ private fun remapSupplementCreateBody(
     return if (updated == supplement) body else json.encodeToString(updated)
 }
 
+private fun remapPlannedMealUpsertBody(
+    body: String,
+    remaps: Map<String, String>,
+    json: Json,
+): String {
+    val meal = json.decodeOrNull<PlannedMealUpsert>(body) ?: return body
+    val updated =
+        meal.copy(
+            foodId = meal.foodId?.let { remaps[it] ?: it },
+            recipeId = meal.recipeId?.let { remaps[it] ?: it },
+        )
+    return if (updated == meal) body else json.encodeToString(updated)
+}
+
+private fun remapPlannedMealUpdateBody(
+    body: String,
+    remaps: Map<String, String>,
+    json: Json,
+): String {
+    val meal = json.decodeOrNull<PlannedMealUpdate>(body) ?: return body
+    val updated =
+        meal.copy(
+            foodId = meal.foodId?.let { remaps[it] ?: it },
+            recipeId = meal.recipeId?.let { remaps[it] ?: it },
+        )
+    return if (updated == meal) body else json.encodeToString(updated)
+}
+
 /** Ids of foods a queued operation points at, for the ones that carry a body with food references. */
 internal fun referencedFoodIds(
     op: SyncOperation,
@@ -211,6 +249,8 @@ internal fun referencedFoodIds(
     when (op) {
         is SyncOperation.CreateEntry -> listOfNotNull(json.decodeOrNull<EntryCreate>(op.body)?.foodId).toSet()
         is SyncOperation.UpdateEntry -> listOfNotNull(json.decodeOrNull<EntryUpdate>(op.body)?.foodId).toSet()
+        is SyncOperation.UpsertPlannedMeal -> listOfNotNull(json.decodeOrNull<PlannedMealUpsert>(op.body)?.foodId).toSet()
+        is SyncOperation.UpdatePlannedMeal -> listOfNotNull(json.decodeOrNull<PlannedMealUpdate>(op.body)?.foodId).toSet()
         is SyncOperation.CreateRecipe ->
             json
                 .decodeOrNull<RecipeCreate>(op.body)

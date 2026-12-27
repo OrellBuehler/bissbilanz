@@ -5,6 +5,7 @@ import {
 	recipeIngredients,
 	recipes,
 	foodLabels,
+	plannedMeals,
 	supplements,
 	supplementIngredients
 } from '$lib/server/schema';
@@ -243,6 +244,15 @@ export async function mergeFoods(
 					.update(foodEntries)
 					.set({ foodId: keeperId, servings: sql`${foodEntries.servings} * ${factor}` })
 					.where(and(eq(foodEntries.userId, userId), eq(foodEntries.foodId, source.id)));
+
+				await tx
+					.update(plannedMeals)
+					.set({
+						foodId: keeperId,
+						servings: sql`${plannedMeals.servings} * ${factor}`,
+						cookedServings: sql`${plannedMeals.cookedServings} * ${factor}`
+					})
+					.where(and(eq(plannedMeals.userId, userId), eq(plannedMeals.foodId, source.id)));
 
 				// Scope to the user's supplements — supplement_ingredients has no
 				// user_id column. foodId has an onDelete: 'restrict' FK, so this must

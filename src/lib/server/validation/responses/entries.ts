@@ -2,6 +2,10 @@ import 'zod-openapi';
 import { z } from 'zod';
 import { servingUnitSchema } from '$lib/units';
 
+const plannedMealIdSchema = z.string().uuid().nullable().optional().meta({
+	description: 'The planned meal this entry was logged from; null for any other entry.'
+});
+
 const entryListItemSchema = z
 	.object({
 		id: z.string().uuid(),
@@ -26,6 +30,7 @@ const entryListItemSchema = z
 		imageUrl: z.string().nullable(),
 		eatenAt: z.string(),
 		createdAt: z.string().optional(),
+		plannedMealId: plannedMealIdSchema,
 		servingSize: z.number().nullable(),
 		servingUnit: servingUnitSchema.nullable()
 	})
@@ -51,6 +56,7 @@ const entryRawSchema = z
 		eatenAt: z.string(),
 		createdAt: z.string().optional(),
 		updatedAt: z.string().optional(),
+		plannedMealId: plannedMealIdSchema,
 		supplementId: z.string().uuid().nullable().optional().meta({
 			description:
 				'The supplement whose log created this entry; null for any other entry and once that supplement is deleted.'
@@ -70,6 +76,7 @@ const entryRangeSchema = z
 		supplementId: z.string().uuid().nullable(),
 		eatenAt: z.string(),
 		createdAt: z.string().nullable().optional(),
+		plannedMealId: plannedMealIdSchema,
 		quickName: z.string().nullable(),
 		quickCalories: z.number().nullable(),
 		quickProtein: z.number().nullable(),

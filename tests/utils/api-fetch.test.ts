@@ -6,6 +6,22 @@ import { describe, expect, test, beforeEach, vi } from 'vitest';
 import { urlToMeta, isQueued } from '../../src/lib/utils/api';
 
 describe('urlToMeta', () => {
+	test('names the meal plan and shopping tables', () => {
+		expect(urlToMeta('/api/meal-plan/m1')).toEqual({
+			affectedTable: 'plannedMeals',
+			affectedId: 'm1'
+		});
+		expect(urlToMeta('/api/shopping/items/i1')).toEqual({
+			affectedTable: 'shoppingItems',
+			affectedId: 'i1'
+		});
+		expect(urlToMeta('/api/shopping/prefs', { key: 'name:reis' })).toEqual({
+			affectedTable: 'shoppingPrefs',
+			affectedId: 'name:reis'
+		});
+		expect(urlToMeta('/api/shopping')).toBeUndefined();
+	});
+
 	test('maps /api/foods to foods table', () => {
 		expect(urlToMeta('/api/foods')).toEqual({ affectedTable: 'foods', affectedId: undefined });
 	});

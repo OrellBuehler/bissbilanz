@@ -775,6 +775,111 @@ export interface paths {
 		patch: operations['updateWeightEntry'];
 		trace?: never;
 	};
+	'/api/meal-plan': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Returns the planned meals from one day to another, both included (at most 400 days), with name and nutrition per serving resolved. */
+		get: operations['listPlannedMeals'];
+		put?: never;
+		/** @description Create or replace a planned meal: a food, a recipe, or a name with an optional estimate. The client may supply the id so retries land on the same row. */
+		post: operations['upsertPlannedMeal'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/meal-plan/{id}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Delete a planned meal. A diary entry logged from it stays. */
+		delete: operations['deletePlannedMeal'];
+		options?: never;
+		head?: never;
+		/** @description Update a planned meal. A new food, recipe or name replaces the one it had. */
+		patch: operations['updatePlannedMeal'];
+		trace?: never;
+	};
+	'/api/shopping': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Returns the shopping list and what it remembers per food name (`name:`) and brand (`brand:`). */
+		get: operations['getShoppingList'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/shopping/items': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Create or replace an item. The client may supply the id so retries land on the same row. */
+		post: operations['upsertShoppingItem'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/shopping/items/{id}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Delete an item. */
+		delete: operations['deleteShoppingItem'];
+		options?: never;
+		head?: never;
+		/** @description Update an item, for example to tick it off. */
+		patch: operations['updateShoppingItem'];
+		trace?: never;
+	};
+	'/api/shopping/prefs': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Remember something about a food name or brand: another name, its department, or that it is in the pantry. An absent field keeps its value, null clears it. */
+		put: operations['setShoppingPref'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/fasts': {
 		parameters: {
 			query?: never;
@@ -2252,6 +2357,8 @@ export interface components {
 			} | null;
 			/** Format: date-time */
 			eatenAt?: string;
+			/** @description The planned meal this logs. A meal is logged once: the entry it already has is returned instead of a second one. An id that no longer exists is ignored. */
+			plannedMealId?: string | null;
 		};
 		EntryUpdate: {
 			/** Format: uuid */
@@ -2395,6 +2502,97 @@ export interface components {
 			weightKg?: number;
 			entryDate?: string;
 			notes?: string | null;
+		};
+		PlannedMealUpsert: {
+			/** Format: uuid */
+			id?: string;
+			/** Format: date */
+			date: string;
+			mealType: string;
+			foodId?: string | null;
+			recipeId?: string | null;
+			/** @default 1 */
+			servings: number;
+			/** @default 1 */
+			people: number;
+			/** @description Servings cooked in one go when that is more than this meal eats; null when only this meal is cooked. */
+			cookedServings?: number | null;
+			/** @description The planned meal that cooked this one. Leftovers are not cooked or bought again. An id that no longer exists is stored as null. */
+			leftoverOfId?: string | null;
+			quickName?: string | null;
+			quickCalories?: number | null;
+			quickProtein?: number | null;
+			quickCarbs?: number | null;
+			quickFat?: number | null;
+			quickFiber?: number | null;
+		};
+		PlannedMealUpdate: {
+			/** Format: date */
+			date?: string;
+			mealType?: string;
+			foodId?: string | null;
+			recipeId?: string | null;
+			servings?: number;
+			people?: number;
+			/** @description Servings cooked in one go when that is more than this meal eats; null when only this meal is cooked. */
+			cookedServings?: number | null;
+			/** @description The planned meal that cooked this one. Leftovers are not cooked or bought again. An id that no longer exists is stored as null. */
+			leftoverOfId?: string | null;
+			quickName?: string | null;
+			quickCalories?: number | null;
+			quickProtein?: number | null;
+			quickCarbs?: number | null;
+			quickFat?: number | null;
+			quickFiber?: number | null;
+		};
+		ShoppingItemUpsert: {
+			/** Format: uuid */
+			id?: string;
+			name: string;
+			/** @description Normalized name of the food it stands for; what the list remembers goes by it. */
+			key: string;
+			/** @description Grams or millilitres in all. */
+			amount?: number | null;
+			unit?: ('g' | 'ml') | null;
+			/** @description Number of servings or pieces. */
+			count?: number | null;
+			/** @description Department (produce, bakery, chilled, frozen, pantry, drinks, snacks, household, other) or order:<brand>. Clients show an unknown one as other. */
+			category: string;
+			/** @default false */
+			fromPlan: boolean;
+			/** @default [] */
+			uses: components['schemas']['ShoppingUseInput'][];
+			/** @default false */
+			checked: boolean;
+		};
+		ShoppingUseInput: {
+			/** Format: date */
+			date: string;
+			mealType: string;
+			name: string | null;
+			amount: number | null;
+			count: number | null;
+		};
+		ShoppingItemUpdate: {
+			name?: string;
+			/** @description Normalized name of the food it stands for; what the list remembers goes by it. */
+			key?: string;
+			/** @description Grams or millilitres in all. */
+			amount?: number | null;
+			unit?: ('g' | 'ml') | null;
+			/** @description Number of servings or pieces. */
+			count?: number | null;
+			/** @description Department (produce, bakery, chilled, frozen, pantry, drinks, snacks, household, other) or order:<brand>. Clients show an unknown one as other. */
+			category?: string;
+			fromPlan?: boolean;
+			uses?: components['schemas']['ShoppingUseInput'][];
+			checked?: boolean;
+		};
+		ShoppingPrefSet: {
+			key: string;
+			name?: string | null;
+			category?: string | null;
+			pantry?: boolean | null;
 		};
 		FastingSessionUpsert: {
 			/** Format: uuid */
@@ -3213,6 +3411,8 @@ export interface components {
 			imageUrl: string | null;
 			eatenAt: string;
 			createdAt?: string;
+			/** @description The planned meal this entry was logged from; null for any other entry. */
+			plannedMealId?: string | null;
 			servingSize: number | null;
 			servingUnit: components['schemas']['ServingUnit'] | null;
 		};
@@ -3242,6 +3442,8 @@ export interface components {
 			eatenAt: string;
 			createdAt?: string;
 			updatedAt?: string;
+			/** @description The planned meal this entry was logged from; null for any other entry. */
+			plannedMealId?: string | null;
 			/** @description The supplement whose log created this entry; null for any other entry and once that supplement is deleted. */
 			supplementId?: string | null;
 		};
@@ -3264,6 +3466,8 @@ export interface components {
 			supplementId: string | null;
 			eatenAt: string;
 			createdAt?: string | null;
+			/** @description The planned meal this entry was logged from; null for any other entry. */
+			plannedMealId?: string | null;
 			quickName: string | null;
 			quickCalories: number | null;
 			quickProtein: number | null;
@@ -3614,6 +3818,88 @@ export interface components {
 		};
 		WeightLatestResponse: {
 			entry: components['schemas']['WeightEntry'] | null;
+		};
+		MealPlanResponse: {
+			meals: components['schemas']['PlannedMeal'][];
+		};
+		PlannedMeal: {
+			/** Format: uuid */
+			id: string;
+			date: string;
+			mealType: string;
+			foodId: string | null;
+			recipeId: string | null;
+			servings: number;
+			people: number;
+			cookedServings: number | null;
+			leftoverOfId: string | null;
+			quickName: string | null;
+			quickCalories: number | null;
+			quickProtein: number | null;
+			quickCarbs: number | null;
+			quickFat: number | null;
+			quickFiber: number | null;
+			name: string;
+			brand: string | null;
+			/** @description Per serving, like the other nutrients. Null when unknown, as for a keyword without calories. */
+			calories: number | null;
+			protein: number | null;
+			carbs: number | null;
+			fat: number | null;
+			fiber: number | null;
+			servingSize: number | null;
+			servingUnit: components['schemas']['ServingUnit'] | null;
+			/** @description Servings the recipe makes; null for anything else. */
+			recipeServings: number | null;
+			imageUrl: string | null;
+			rating: number | null;
+			/** @description A diary entry was logged from this meal. */
+			logged: boolean;
+			createdAt: string;
+			updatedAt: string;
+		};
+		PlannedMealResponse: {
+			meal: components['schemas']['PlannedMeal'];
+		};
+		ShoppingListResponse: {
+			items: components['schemas']['ShoppingItem'][];
+			prefs: components['schemas']['ShoppingPref'][];
+		};
+		ShoppingItem: {
+			/** Format: uuid */
+			id: string;
+			name: string;
+			key: string;
+			amount: number | null;
+			/** @description g or ml */
+			unit: string | null;
+			count: number | null;
+			category: string;
+			fromPlan: boolean;
+			uses: components['schemas']['ShoppingItemUse'][];
+			checked: boolean;
+			createdAt: string;
+			updatedAt: string;
+		};
+		ShoppingItemUse: {
+			date: string;
+			mealType: string;
+			/** @description The recipe it is for; null for a food planned as such. */
+			name: string | null;
+			amount: number | null;
+			count: number | null;
+		};
+		ShoppingPref: {
+			key: string;
+			name: string | null;
+			category: string | null;
+			pantry: boolean | null;
+		};
+		ShoppingItemResponse: {
+			item: components['schemas']['ShoppingItem'];
+		};
+		ShoppingPrefResponse: {
+			pref: components['schemas']['ShoppingPref'];
 		};
 		FastingSessionsResponse: {
 			sessions: components['schemas']['FastingSession'][];
@@ -6775,6 +7061,232 @@ export interface operations {
 			400: components['responses']['ValidationErrorResponse'];
 			401: components['responses']['UnauthorizedResponse'];
 			404: components['responses']['NotFoundResponse'];
+		};
+	};
+	listPlannedMeals: {
+		parameters: {
+			query: {
+				from: string;
+				to: string;
+			};
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Planned meals */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['MealPlanResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+		};
+	};
+	upsertPlannedMeal: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['PlannedMealUpsert'];
+			};
+		};
+		responses: {
+			/** @description Created or replaced */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['PlannedMealResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	deletePlannedMeal: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			204: components['responses']['DeletedResponse'];
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	updatePlannedMeal: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['PlannedMealUpdate'];
+			};
+		};
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['PlannedMealResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	getShoppingList: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Shopping list */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ShoppingListResponse'];
+				};
+			};
+			401: components['responses']['UnauthorizedResponse'];
+		};
+	};
+	upsertShoppingItem: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['ShoppingItemUpsert'];
+			};
+		};
+		responses: {
+			/** @description Created or replaced */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ShoppingItemResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	deleteShoppingItem: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			204: components['responses']['DeletedResponse'];
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	updateShoppingItem: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['ShoppingItemUpdate'];
+			};
+		};
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ShoppingItemResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+		};
+	};
+	setShoppingPref: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['ShoppingPrefSet'];
+			};
+		};
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ShoppingPrefResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
 		};
 	};
 	listFastingSessions: {

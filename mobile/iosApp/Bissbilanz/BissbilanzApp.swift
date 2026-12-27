@@ -47,6 +47,8 @@ struct BissbilanzApp: App {
     @State private var foodRepository: FoodRepository
     @State private var foodEnrichment: FoodEnrichmentController
     @State private var recipeRepository: RecipeRepository
+    @State private var mealPlanRepository: MealPlanRepository
+    @State private var shoppingRepository: ShoppingRepository
     @State private var weightRepository: WeightRepository
     @State private var sleepRepository: SleepRepository
     @State private var supplementRepository: SupplementRepository
@@ -260,6 +262,10 @@ struct BissbilanzApp: App {
             container: container
         ))
         _recipeRepository = State(wrappedValue: recipeRepo)
+        let mealPlanRepo = MealPlanRepository(context: context, api: api, appMode: appMode, syncManager: sync)
+        _mealPlanRepository = State(wrappedValue: mealPlanRepo)
+        let shoppingRepo = ShoppingRepository(context: context, api: api, appMode: appMode, syncManager: sync)
+        _shoppingRepository = State(wrappedValue: shoppingRepo)
         _weightRepository = State(wrappedValue: weightRepo)
         _sleepRepository = State(wrappedValue: sleepRepo)
         let supplementRepo = SupplementRepository(
@@ -331,7 +337,9 @@ struct BissbilanzApp: App {
             supplementRepository: supplementRepo,
             reminderRepository: reminderRepo,
             preferencesRepository: preferencesRepo,
-            fastingManager: fastingTimer
+            fastingManager: fastingTimer,
+            mealPlanRepository: mealPlanRepo,
+            shoppingRepository: shoppingRepo
         )
         chat.prepareToSend = {
             _ = await sync.drainPendingQueue()
@@ -495,6 +503,15 @@ struct BissbilanzApp: App {
             try? await sleepRepo.refresh()
             try? await foodRepo.refreshFavorites()
             try? await reminderRepo.refresh()
+            for monday in Set(conflictDates.union([DateFormatting.today]).map { MealPlanRepository.weekStart($0) }) {
+                try? await mealPlanRepo.refresh(from: monday, to: MealPlanRepository.shifted(monday, by: 6))
+            }
+            try? await shoppingRepo.refresh()
+        }
+        sync.onMealPlanSynced = { dates in
+            for monday in Set(dates.map { MealPlanRepository.weekStart($0) }) {
+                try? await mealPlanRepo.refresh(from: monday, to: MealPlanRepository.shifted(monday, by: 6))
+            }
         }
 
         // A dropped createEntry named a foodId the server no longer has (see
@@ -592,6 +609,8 @@ struct BissbilanzApp: App {
             .environment(foodRepository)
             .environment(foodEnrichment)
             .environment(recipeRepository)
+            .environment(mealPlanRepository)
+            .environment(shoppingRepository)
             .environment(weightRepository)
             .environment(sleepRepository)
             .environment(supplementRepository)

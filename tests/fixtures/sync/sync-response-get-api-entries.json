@@ -36,6 +36,7 @@
 						"imageUrl": "/uploads/fixture-food.webp",
 						"eatenAt": "2026-03-02T07:30:00.000Z",
 						"createdAt": "2026-03-02T07:30:00.000Z",
+						"plannedMealId": null,
 						"servingSize": 150,
 						"servingUnit": "g"
 					},
@@ -62,6 +63,7 @@
 						"imageUrl": "/uploads/fixture-recipe.webp",
 						"eatenAt": "2026-03-02T12:15:00.000Z",
 						"createdAt": "2026-03-02T12:15:00.000Z",
+						"plannedMealId": null,
 						"servingSize": null,
 						"servingUnit": null
 					},
@@ -88,6 +90,7 @@
 						"imageUrl": null,
 						"eatenAt": "2026-03-02T15:00:00.000Z",
 						"createdAt": "2026-03-02T15:00:00.000Z",
+						"plannedMealId": null,
 						"servingSize": null,
 						"servingUnit": null
 					},
@@ -114,6 +117,7 @@
 						"imageUrl": null,
 						"eatenAt": "2026-03-02T10:00:00.000Z",
 						"createdAt": "2026-03-02T10:00:00.000Z",
+						"plannedMealId": null,
 						"servingSize": 0.5,
 						"servingUnit": "cup"
 					},
@@ -140,6 +144,7 @@
 						"imageUrl": null,
 						"eatenAt": "2026-03-02T23:59:59.999Z",
 						"createdAt": "2026-03-02T23:59:59.999Z",
+						"plannedMealId": null,
 						"servingSize": 16777216,
 						"servingUnit": "kg"
 					},
@@ -166,6 +171,7 @@
 						"imageUrl": "/uploads/fixture-supplement.webp",
 						"eatenAt": "2026-03-02T08:00:00.000Z",
 						"createdAt": "2026-03-02T08:00:00.000Z",
+						"plannedMealId": null,
 						"servingSize": 1,
 						"servingUnit": "g"
 					}
@@ -178,7 +184,7 @@
 			"variant": "server",
 			"request": { "query": { "date": "2026-03-01" } },
 			"status": 200,
-			"count": 1,
+			"count": 2,
 			"body": {
 				"entries": [
 					{
@@ -204,11 +210,39 @@
 						"imageUrl": null,
 						"eatenAt": "2026-03-01T08:30:00.000Z",
 						"createdAt": "2026-03-01T08:30:00.000Z",
+						"plannedMealId": null,
+						"servingSize": 250,
+						"servingUnit": "ml"
+					},
+					{
+						"id": "e0000000-0000-4000-8000-000000000009",
+						"mealType": "Dinner",
+						"servings": 1,
+						"notes": null,
+						"foodId": "f00d0000-0000-4000-8000-000000000002",
+						"recipeId": null,
+						"quickName": null,
+						"quickCalories": null,
+						"quickProtein": null,
+						"quickCarbs": null,
+						"quickFat": null,
+						"quickFiber": null,
+						"quickNutrients": null,
+						"foodName": "Wasser",
+						"calories": 0,
+						"protein": 0,
+						"carbs": 0,
+						"fat": 0,
+						"fiber": 0,
+						"imageUrl": null,
+						"eatenAt": "2026-03-01T18:30:00.000Z",
+						"createdAt": "2026-03-01T09:00:00.000Z",
+						"plannedMealId": "b1a00000-0000-4000-8000-000000000006",
 						"servingSize": 250,
 						"servingUnit": "ml"
 					}
 				],
-				"total": 1
+				"total": 2
 			}
 		},
 		{
@@ -251,6 +285,7 @@
 						"imageUrl": "/uploads/fixture-food.webp",
 						"eatenAt": "2026-03-02T07:30:00.000Z",
 						"createdAt": "2026-03-02T07:30:00.000Z",
+						"plannedMealId": null,
 						"servingSize": 150,
 						"servingUnit": "g",
 						"zzFutureField": { "addedIn": "9.9.9", "nested": [1, "two", null, { "deep": true }] }
@@ -278,6 +313,7 @@
 						"imageUrl": "/uploads/fixture-recipe.webp",
 						"eatenAt": "2026-03-02T12:15:00.000Z",
 						"createdAt": "2026-03-02T12:15:00.000Z",
+						"plannedMealId": null,
 						"servingSize": null,
 						"servingUnit": null,
 						"zzFutureField": { "addedIn": "9.9.9", "nested": [1, "two", null, { "deep": true }] }
@@ -305,6 +341,7 @@
 						"imageUrl": null,
 						"eatenAt": "2026-03-02T15:00:00.000Z",
 						"createdAt": "2026-03-02T15:00:00.000Z",
+						"plannedMealId": null,
 						"servingSize": null,
 						"servingUnit": null,
 						"zzFutureField": { "addedIn": "9.9.9", "nested": [1, "two", null, { "deep": true }] }
@@ -332,6 +369,7 @@
 						"imageUrl": null,
 						"eatenAt": "2026-03-02T10:00:00.000Z",
 						"createdAt": "2026-03-02T10:00:00.000Z",
+						"plannedMealId": null,
 						"servingSize": 0.5,
 						"servingUnit": "cup",
 						"zzFutureField": { "addedIn": "9.9.9", "nested": [1, "two", null, { "deep": true }] }
@@ -359,6 +397,7 @@
 						"imageUrl": null,
 						"eatenAt": "2026-03-02T23:59:59.999Z",
 						"createdAt": "2026-03-02T23:59:59.999Z",
+						"plannedMealId": null,
 						"servingSize": 16777216,
 						"servingUnit": "kg",
 						"zzFutureField": { "addedIn": "9.9.9", "nested": [1, "two", null, { "deep": true }] }
@@ -386,6 +425,7 @@
 						"imageUrl": "/uploads/fixture-supplement.webp",
 						"eatenAt": "2026-03-02T08:00:00.000Z",
 						"createdAt": "2026-03-02T08:00:00.000Z",
+						"plannedMealId": null,
 						"servingSize": 1,
 						"servingUnit": "g",
 						"zzFutureField": { "addedIn": "9.9.9", "nested": [1, "two", null, { "deep": true }] }

@@ -1,5 +1,5 @@
 import { getDB } from '$lib/server/db';
-import { foodEntries, foods, recipes, customMealTypes } from '$lib/server/schema';
+import { foodEntries, foods, recipes, customMealTypes, plannedMeals } from '$lib/server/schema';
 import { entryCreateSchema, entryUpdateSchema } from '$lib/server/validation';
 import { and, count, eq, gte, lte, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import type { Result } from '$lib/server/types';
@@ -84,6 +84,7 @@ export const listEntriesByDate = async (
 				),
 				eatenAt: foodEntries.eatenAt,
 				createdAt: foodEntries.createdAt,
+				plannedMealId: foodEntries.plannedMealId,
 				servingSize: foods.servingSize,
 				servingUnit: foods.servingUnit
 			})
@@ -98,6 +99,27 @@ export const listEntriesByDate = async (
 	]);
 
 	return roundNutrition({ items, total: countResult[0]?.total ?? 0 });
+};
+
+const findEntryOfPlannedMeal = async (db: TxOrDb, userId: string, plannedMealId: string) => {
+	const [row] = await db
+		.select()
+		.from(foodEntries)
+		.where(and(eq(foodEntries.plannedMealId, plannedMealId), eq(foodEntries.userId, userId)));
+	return row;
+};
+
+const existingPlannedMealId = async (
+	db: TxOrDb,
+	userId: string,
+	plannedMealId: string | null | undefined
+): Promise<string | null> => {
+	if (!plannedMealId) return null;
+	const [row] = await db
+		.select({ id: plannedMeals.id })
+		.from(plannedMeals)
+		.where(and(eq(plannedMeals.id, plannedMealId), eq(plannedMeals.userId, userId)));
+	return row?.id ?? null;
 };
 
 export const createEntry = async (
@@ -123,9 +145,11 @@ export const createEntry = async (
 		// Reject references to foods/recipes the caller doesn't own (IDOR).
 		if (result.data.foodId) await assertFoodOwned(db, userId, result.data.foodId);
 		if (result.data.recipeId) await assertRecipeOwned(db, userId, result.data.recipeId);
+		const plannedMealId = await existingPlannedMealId(db, userId, result.data.plannedMealId);
 		const insert = db.insert(foodEntries).values({
 			...(internal?.id ? { id: internal.id } : {}),
 			userId,
+			plannedMealId,
 			foodId: result.data.foodId ?? null,
 			recipeId: result.data.recipeId ?? null,
 			mealType: result.data.mealType,
@@ -145,9 +169,10 @@ export const createEntry = async (
 			// otherwise out-date that edit and reject it as "server newer".
 			updatedAt: lwwStamp(clientEditedAt)
 		});
-		const [inserted] = internal?.id
-			? await insert.onConflictDoNothing({ target: foodEntries.id }).returning()
-			: await insert.returning();
+		const [inserted] =
+			internal?.id || plannedMealId
+				? await insert.onConflictDoNothing().returning()
+				: await insert.returning();
 		const created =
 			inserted ??
 			(internal?.id
@@ -157,7 +182,8 @@ export const createEntry = async (
 							.from(foodEntries)
 							.where(and(eq(foodEntries.id, internal.id), eq(foodEntries.userId, userId)))
 					)[0]
-				: undefined);
+				: undefined) ??
+			(plannedMealId ? await findEntryOfPlannedMeal(db, userId, plannedMealId) : undefined);
 		if (!created) {
 			return { success: false, error: new Error('Failed to create entry') };
 		}
@@ -343,6 +369,7 @@ export const listEntriesByDateRangeDetailed = async (
 			// range response landed last, and loggedAt (eatenAt ?? createdAt) would lose
 			// the time of any entry logged without an explicit eatenAt.
 			createdAt: foodEntries.createdAt,
+			plannedMealId: foodEntries.plannedMealId,
 			quickName: foodEntries.quickName,
 			quickCalories: foodEntries.quickCalories,
 			quickProtein: foodEntries.quickProtein,

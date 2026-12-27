@@ -177,8 +177,16 @@ export function urlToMeta(
 		weight: 'weightEntries',
 		sleep: 'sleepEntries',
 		reminders: 'reminders',
-		fasts: 'fastingSessions'
+		fasts: 'fastingSessions',
+		'meal-plan': 'plannedMeals'
 	};
+
+	// The shopping list's rows sit one level deeper; a remembered name or department goes by its key.
+	if (parts[1] === 'shopping') {
+		if (parts[2] === 'items') return { affectedTable: 'shoppingItems', affectedId: parts[3] };
+		const key = typeof body?.key === 'string' ? body.key : undefined;
+		return parts[2] === 'prefs' ? { affectedTable: 'shoppingPrefs', affectedId: key } : undefined;
+	}
 
 	const table = tableMap[parts[1]];
 	if (!table) return undefined;

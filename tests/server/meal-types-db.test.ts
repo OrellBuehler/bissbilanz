@@ -125,12 +125,12 @@ describe('meal-types-db', () => {
 
 		test('renames and carries reminders, time windows and the meal order in one transaction', async () => {
 			const renamed = { ...TEST_MEAL_TYPE, name: 'Gym', sortOrder: 4 };
-			queueResults([[{ name: 'Pre-Workout' }], [renamed], [], [], []]);
+			queueResults([[{ name: 'Pre-Workout' }], [renamed], [], [], [], []]);
 			expect(
 				await renameMealType(TEST_USER.id, TEST_MEAL_TYPE.id, { name: 'Gym', sortOrder: 4 })
 			).toEqual({ success: true, data: renamed });
 			expect(getCalls()[0]?.method).toBe('transaction');
-			expect(writes()).toHaveLength(4);
+			expect(writes()).toHaveLength(5);
 		});
 
 		test('a same-name update writes only the meal type', async () => {
