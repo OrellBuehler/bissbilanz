@@ -249,3 +249,17 @@ scenario(
 	},
 	{ serial: true, profile: { name: 'swiss-limit', env: {} }, refusals: true }
 );
+
+scenario(
+	'swiss foods: a search later than its budget',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		const api = fake(t, { search: () => ({ json: eggs, delayMs: 7600 }) });
+		await search(t, user, { q: 'spaet', lang: 'de' });
+		await Bun.sleep(900);
+		api.search = () => ({ status: 500 });
+		await search(t, user, { q: 'spaet', lang: 'de' });
+		await cache(t);
+	},
+	{ serial: true, profile: { name: 'swiss-late', env: {} } }
+);
