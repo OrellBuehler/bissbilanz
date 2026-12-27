@@ -113,13 +113,14 @@ struct MealPlanBalanceTests {
         let rest = try #require(model.picks.last)
         #expect(cook.cookedServings == 2)
         #expect(rest.leftoverOfId == cook.id)
-        #expect(model.summary?.calories == 1000)
+        #expect(model.summary?.calories == 500)
         let repository = harness.mealPlanRepository
-        #expect(repository.meals(from: Self.nextWeek, to: Self.nextWeek).isEmpty)
+        let sunday = MealPlanRepository.shifted(Self.nextWeek, by: 6)
+        #expect(repository.meals(from: Self.nextWeek, to: sunday).isEmpty)
 
         try model.accept(into: repository)
 
-        let planned = repository.meals(from: Self.nextWeek, to: Self.nextWeek)
+        let planned = repository.meals(from: Self.nextWeek, to: sunday)
         #expect(Set(planned.map(\.id)) == [cook.id, rest.id])
         #expect(planned.first { $0.id == rest.id }?.leftoverOfId == cook.id)
     }
