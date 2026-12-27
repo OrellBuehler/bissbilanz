@@ -93,7 +93,7 @@ func claimed(e *web.Event, resolve web.Resolve, userID, key string) (*web.Respon
 	}
 
 	response := resolve(e)
-	if response.Header.Get(web.NotReplayable) != "" || response.Status >= 500 || response.Status == methodNotAllowed ||
+	if e.TooLarge() || response.Header.Get(web.NotReplayable) != "" || response.Status >= 500 || response.Status == methodNotAllowed ||
 		response.Header.Get("X-Sync-Conflict") != "" {
 		if _, err := db.Exec(ctx, app.DB(), db.F("delete from idempotency_keys where ?", ownKey(userID, key))); err != nil {
 			report.Error(ctx, err)

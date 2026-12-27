@@ -40,6 +40,7 @@ type Event struct {
 
 	server  *Server
 	route   *route
+	limit   *limitedBody
 	headers http.Header
 	body    []byte
 	bodyErr error
@@ -97,6 +98,10 @@ func (e *Event) Text() (string, error) {
 	}
 	return js.DecodeText(b), nil
 }
+
+// TooLarge reports whether the body turned out to be longer than the server
+// takes. The client gets a bare 413 then, whatever the handler answers.
+func (e *Event) TooLarge() bool { return e.limit != nil && e.limit.over }
 
 // JSON is request.json().
 func (e *Event) JSON() (any, error) {

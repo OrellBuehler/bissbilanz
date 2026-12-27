@@ -83,7 +83,7 @@ func run() error {
 			return err
 		}
 	}
-	return serve(ctx, handler)
+	return serve(ctx, stop, handler)
 }
 
 func unexpected(e *web.Event, err error) {
@@ -91,11 +91,16 @@ func unexpected(e *web.Event, err error) {
 	report.Error(e.Ctx(), err)
 }
 
-func serve(ctx context.Context, handler http.Handler) error {
+func serve(ctx context.Context, stop func(), handler *web.Server) error {
 	idle, err := web.IdleTimeout(os.LookupEnv)
 	if err != nil {
 		return err
 	}
+	patience, err := web.ShutdownTimeout(os.LookupEnv)
+	if err != nil {
+		return err
+	}
+	handler.Idle = idle
 	server := &http.Server{Handler: handler, IdleTimeout: idle, ReadHeaderTimeout: idle}
 
 	network, address := "tcp", net.JoinHostPort(envOr("HOST", "0.0.0.0"), envOr("PORT", "3000"))
@@ -120,7 +125,9 @@ func serve(ctx context.Context, handler http.Handler) error {
 		return err
 	case <-ctx.Done():
 	}
-	deadline, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// A second signal ends the process at once.
+	stop()
+	deadline, cancel := context.WithTimeout(context.Background(), patience)
 	defer cancel()
 	if err := server.Shutdown(deadline); err != nil && !errors.Is(err, context.DeadlineExceeded) {
 		return err

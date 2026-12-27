@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"math"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -40,6 +41,9 @@ type Server struct {
 	XFFDepth                                              int
 	// BodyLimit is the largest body accepted, in bytes; 0 is no limit.
 	BodyLimit int64
+	// Idle is how long a connection may stand still while a body is read or an
+	// answer is written; 0 is for ever.
+	Idle time.Duration
 }
 
 var (
@@ -208,7 +212,8 @@ func delocalize(path string) (string, string) {
 	return path, "en"
 }
 
-func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ServeHTTP(raw http.ResponseWriter, r *http.Request) {
+	w := s.pace(raw, r)
 	if s.BodyLimit > 0 && r.ContentLength > s.BodyLimit {
 		tooLarge(w)
 		return
@@ -220,7 +225,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path, locale := delocalize(u.Pathname)
-	found, params := s.Router.find(path)
+	var found *route
+	var params map[string]string
+	if !strings.HasSuffix(path, "/__data.json") {
+		found, params = s.Router.find(path)
+	}
 	if found == nil {
 		if s.Pages == nil {
 			s.write(w, r, Text(http.StatusNotImplemented, "not ported: "+path))
@@ -248,6 +257,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = body
 	e := &Event{
+		limit:   body,
 		Request: r, Method: r.Method, URL: u, Params: params, RouteID: found.id, Locale: locale,
 		server: s, route: found, headers: http.Header{},
 	}
@@ -259,10 +269,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		tooLarge(w)
 		return
 	}
+	if w.body != nil && w.body.stalled {
+		panic(http.ErrAbortHandler)
+	}
 	s.write(w, r, notModified(e, response))
 }
 
-func tooLarge(w http.ResponseWriter) {
+func tooLarge(w *pacedWriter) {
 	w.Header().Set("Connection", "close")
 	w.Header()["Date"] = nil
 	w.WriteHeader(http.StatusRequestEntityTooLarge)
@@ -335,14 +348,7 @@ func notModified(e *Event, r *Response) *Response {
 	return out
 }
 
-type streamWriter struct {
-	http.ResponseWriter
-	c *http.ResponseController
-}
-
-func (w streamWriter) Flush() error { return w.c.Flush() }
-
-func (s *Server) write(w http.ResponseWriter, r *http.Request, response *Response) {
+func (s *Server) write(w *pacedWriter, r *http.Request, response *Response) {
 	h := w.Header()
 	for name, values := range response.Header {
 		h[http.CanonicalHeaderKey(name)] = values
@@ -362,8 +368,7 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, response *Respons
 		if r.Method == http.MethodHead {
 			return
 		}
-		out := streamWriter{w, http.NewResponseController(w)}
-		if err := response.Stream(r.Context(), out); err != nil && !errors.Is(err, context.Canceled) {
+		if err := response.Stream(r.Context(), streamWriter{w}); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("stream failed: %v", err)
 			panic(http.ErrAbortHandler)
 		}
@@ -385,11 +390,19 @@ func NewPages(target string) (http.Handler, error) {
 	if err != nil || u.Host == "" {
 		return nil, fmt.Errorf("invalid page server address %q", target)
 	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy, transport.DisableCompression = nil, true
+	transport.MaxIdleConnsPerHost = 32
 	return &httputil.ReverseProxy{
 		FlushInterval: -1,
+		Transport:     transport,
 		Rewrite: func(p *httputil.ProxyRequest) {
 			p.Out.URL.Scheme, p.Out.URL.Host = u.Scheme, u.Host
+			p.Out.URL.RawQuery = p.In.URL.RawQuery
 			p.Out.Host = p.In.Host
+			if host, _, err := net.SplitHostPort(p.In.RemoteAddr); err == nil {
+				p.Out.Header.Set("X-Forwarded-For", host)
+			}
 			for _, name := range []string{"X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "Forwarded"} {
 				if v, ok := p.In.Header[name]; ok {
 					p.Out.Header[name] = v

@@ -83,6 +83,9 @@ scenario(
 			'/sitemap.xml',
 			'/robots.txt',
 			'/weight/__data.json',
+			'/api/weight/__data.json',
+			'/login?z=1&a=x;y&b=%zz',
+			'/authorize?b=2&a=1;z&c=%zz',
 			'/_app/version.json',
 			'/api/nowhere'
 		]) {
@@ -232,19 +235,18 @@ scenario(
 			const start = '{"weightKg":70,"entryDate":"2026-04-01","notes":"';
 			return `${start}${'x'.repeat(length - start.length - 2)}"}`;
 		};
+		const chunked = (length: number) => () =>
+			new ReadableStream({
+				start(controller) {
+					const bytes = new TextEncoder().encode(of(length));
+					for (let i = 0; i < bytes.length; i += 500) controller.enqueue(bytes.slice(i, i + 500));
+					controller.close();
+				}
+			});
 		for (const length of [1023, 1024, 1025, 5000]) {
 			await t.req(user, 'POST', '/api/weight', { raw: of(length), note: `${length} bytes` });
 			await t.req(user, 'POST', '/api/weight', {
-				raw: () =>
-					new ReadableStream({
-						start(controller) {
-							const bytes = new TextEncoder().encode(of(length));
-							for (let i = 0; i < bytes.length; i += 500) {
-								controller.enqueue(bytes.slice(i, i + 500));
-							}
-							controller.close();
-						}
-					}),
+				raw: chunked(length),
 				note: `${length} bytes, chunked`
 			});
 			await t.req(user, 'PUT', '/api/weight', { raw: of(length), note: `${length} bytes, PUT` });
@@ -385,12 +387,12 @@ scenario('too many writes', async (t) => {
 	await t.req(user, 'GET', '/api/weight', { note: 'reads are not limited' });
 });
 
-const rawRequest = (url: string, text: string) =>
+const rawRequest = (url: string, text: string, timeoutMs = 3000) =>
 	new Promise<string>((resolve, reject) => {
 		const { hostname, port } = new URL(url);
 		const socket = connect(Number(port), hostname, () => socket.write(text));
 		let out = '';
-		socket.setTimeout(3000, () => socket.end());
+		socket.setTimeout(timeoutMs, () => socket.end());
 		socket.on('data', (chunk) => (out += chunk.toString('latin1')));
 		socket.on('close', () => resolve(out));
 		socket.on('error', reject);
@@ -430,3 +432,29 @@ scenario('raw requests', async (t) => {
 		t.same(text.slice(0, 70), ts, go);
 	}
 });
+
+scenario(
+	'stalled clients',
+	async (t) => {
+		const user = await t.user();
+		const head = `POST /api/weight HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n`;
+		const answers = await Promise.all(
+			SIDES.map((side) =>
+				Promise.all(
+					[`${head}\r\n`, `${head}Authorization: Bearer ${user.token}\r\n\r\n{`].map(
+						async (text) => {
+							const started = performance.now();
+							const answer = await rawRequest(t.url(side), text, 6000);
+							return {
+								status: answer.split('\r\n')[0],
+								dropped: performance.now() - started < 5500
+							};
+						}
+					)
+				)
+			)
+		);
+		t.same('without a token, and with one', answers[0], answers[1]);
+	},
+	{ profile: { name: 'short idle', env: { CONNECTION_IDLE_TIMEOUT: '2' } } }
+);
