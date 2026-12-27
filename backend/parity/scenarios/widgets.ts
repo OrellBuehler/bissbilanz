@@ -151,9 +151,9 @@ scenario('a widget token from before token families', async (t) => {
 	);
 	await t.req(user, 'DELETE', installation(t.id('one')), {
 		as: 'none',
-		headers: bearer(`narrow-${t.salt}`),
-		status: 403
+		headers: bearer(`narrow-${t.salt}`)
 	});
+	await t.compareRows();
 });
 
 scenario('removing an installation', async (t) => {
