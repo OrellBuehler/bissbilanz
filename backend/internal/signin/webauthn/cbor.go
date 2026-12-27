@@ -277,7 +277,7 @@ func encode(out []byte, value any) []byte {
 	case float64:
 		if v == math.Trunc(v) && math.Abs(v) <= maxSafeInteger {
 			if v < 0 {
-				return appendHead(out, 1, uint64(-v))
+				return appendHead(out, 1, uint64(-v)-1)
 			}
 			return appendHead(out, 0, uint64(v))
 		}
@@ -287,8 +287,7 @@ func encode(out []byte, value any) []byte {
 		return binary.BigEndian.AppendUint64(append(out, 0xfb), math.Float64bits(v))
 	case bigInteger:
 		if v.negative {
-			// The negated value is encoded without the offset of one.
-			return appendHead(out, 1, v.argument+1)
+			return appendHead(out, 1, v.argument)
 		}
 		return appendHead(out, 0, v.argument)
 	case string:

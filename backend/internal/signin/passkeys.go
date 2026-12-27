@@ -141,7 +141,7 @@ func AddPasskey(ctx context.Context, userID string, response *js.Object, name st
 
 // RenamePasskey gives nil when the account has no passkey of that id.
 func RenamePasskey(ctx context.Context, userID, id, name string) (*db.PasskeysRow, error) {
-	return db.One[db.PasskeysRow](ctx, app.DB(), db.UpdateSet(db.Passkeys, js.NewObject().Set("name", name)).
+	return db.One[db.PasskeysRow](ctx, app.DB(), db.F("update passkeys set ?", db.UpdateSet(db.Passkeys, js.NewObject().Set("name", name))).
 		Append(db.F(" where id = ? and user_id = ?", id, userID), db.Passkeys.Returning()))
 }
 
@@ -190,11 +190,10 @@ func verifyAssertion(ctx context.Context, passkey db.PasskeysRow, response *js.O
 	if err != nil || !verified {
 		return passkeyFailed(ctx, err)
 	}
-	_, err = db.Exec(ctx, app.DB(), db.UpdateSet(db.Passkeys, js.NewObject().
+	_, err = db.Exec(ctx, app.DB(), db.F("update passkeys set ? where id = ?", db.UpdateSet(db.Passkeys, js.NewObject().
 		Set("counter", float64(assertion.Counter)).
 		Set("backedUp", assertion.BackedUp).
-		Set("lastUsedAt", clock.Now())).
-		Append(db.F(" where id = ?", passkey.ID)))
+		Set("lastUsedAt", clock.Now())), passkey.ID))
 	return err
 }
 

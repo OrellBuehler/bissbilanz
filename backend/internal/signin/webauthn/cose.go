@@ -15,6 +15,8 @@ import (
 	"math"
 	"math/big"
 	"slices"
+
+	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 )
 
 const (
@@ -55,7 +57,7 @@ func isCOSEAlg(value any) bool {
 // truthy is JavaScript's truth of a decoded value.
 func truthy(value any) bool {
 	switch v := value.(type) {
-	case nil, undefined:
+	case nil, undefined, js.Undefined:
 		return false
 	case bool:
 		return v

@@ -162,9 +162,9 @@ func AddAllowedRedirectURI(ctx context.Context, clientID, redirectURI string) (*
 	if slices.Contains(client.AllowedRedirectUris, uri) {
 		return client, nil
 	}
-	return db.One[db.OauthClientsRow](ctx, app.DB(), db.UpdateSet(db.OauthClients, js.NewObject(
-		"allowedRedirectUris", append(slices.Clone(client.AllowedRedirectUris), uri))).
-		Append(db.F(" where client_id = ?", clientID), db.OauthClients.Returning()))
+	set := db.UpdateSet(db.OauthClients, js.NewObject("allowedRedirectUris", append(slices.Clone(client.AllowedRedirectUris), uri)))
+	return db.One[db.OauthClientsRow](ctx, app.DB(), db.F("update oauth_clients set ? where client_id = ? ?",
+		set, clientID, db.OauthClients.Returning()))
 }
 
 func loopbackKey(uri string) (string, bool) {

@@ -58,7 +58,7 @@ func updateProfile(ctx context.Context, q db.Q, userID string, p Profile) (*db.U
 		}
 	}
 	values.Set("updatedAt", clock.Now())
-	return db.One[db.UsersRow](ctx, q, db.UpdateSet(db.Users, values).Append(db.F(" where id = ?", userID), db.Users.Returning()))
+	return db.One[db.UsersRow](ctx, q, db.F("update users set ? where id = ? ?", db.UpdateSet(db.Users, values), userID, db.Users.Returning()))
 }
 
 // FindOrCreateUser is findOrCreateUserByIdentity.
