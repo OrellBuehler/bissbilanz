@@ -186,6 +186,33 @@ class MealPlanRepositoryTest {
         }
 
     @Test
+    fun anotherDishUnlinksLeftoversAndALeftoverOfALeftoverPointsToTheCook() =
+        runBlocking {
+            val cook =
+                meals.add(PlannedMealUpsert(date = MONDAY, mealType = "Dinner", quickName = "Curry", cookedServings = 4.0))
+            val rest =
+                meals.add(
+                    PlannedMealUpsert(date = "2026-12-29", mealType = "Lunch", quickName = "Curry", leftoverOfId = cook.id),
+                )
+            val again =
+                meals.add(
+                    PlannedMealUpsert(date = "2026-12-30", mealType = "Lunch", quickName = "Curry", leftoverOfId = rest.id),
+                )
+            assertEquals(cook.id, again.leftoverOfId)
+
+            // A new text for a note is still the same dish.
+            val renamed = meals.update(cook.id, PlannedMealUpdate(quickName = "Red curry", quickCalories = 500.0))!!
+            assertEquals(4.0, renamed.cookedServings)
+            assertEquals(cook.id, meals.meal(rest.id)!!.leftoverOfId)
+
+            cacheFood()
+            val swapped = meals.update(cook.id, PlannedMealUpdate(foodId = "f1"))!!
+            assertNull(swapped.cookedServings)
+            assertNull(meals.meal(rest.id)!!.leftoverOfId)
+            assertNull(meals.meal(again.id)!!.leftoverOfId)
+        }
+
+    @Test
     fun copyingAWeekFillsOnlyEmptySlots() =
         runBlocking {
             meals.add(PlannedMealUpsert(date = MONDAY, mealType = "Dinner", quickName = "Curry"))

@@ -115,8 +115,6 @@ class MealPlanRepository(
         }
     }
 
-    /** Plans a meal. [body] names one source: a food, a recipe or a quick name. */
-    @OptIn(ExperimentalUuidApi::class)
     /** The week of [date] with the one before and after it, which is what the screens show. */
     suspend fun refreshAround(date: String) {
         val monday = LocalDate.parse(weekStart(date))
@@ -126,12 +124,15 @@ class MealPlanRepository(
         )
     }
 
+    /** Plans a meal. [body] names one source: a food, a recipe or a quick name. */
+    @OptIn(ExperimentalUuidApi::class)
     suspend fun add(body: PlannedMealUpsert): PlannedMeal {
         val resolved =
             body.copy(
                 id = body.id ?: Uuid.random().toString(),
                 foodId = body.foodId?.let { resolveId(it) },
                 recipeId = body.recipeId?.let { resolveId(it) },
+                leftoverOfId = body.leftoverOfId?.let { cookOf(it) },
             )
         val now = Clock.System.now().toString()
         val meal =
@@ -187,7 +188,10 @@ class MealPlanRepository(
         return meal
     }
 
-    /** Changes a meal. A new food, recipe or quick name replaces the source it had. */
+    /**
+     * Changes a meal. A new food, recipe or quick name replaces the source it had; another dish
+     * is neither leftovers nor cooked ahead unless the change says so, and its leftovers are unlinked.
+     */
     suspend fun update(
         id: String,
         update: PlannedMealUpdate,
@@ -197,10 +201,15 @@ class MealPlanRepository(
             update.copy(
                 foodId = update.foodId?.let { resolveId(it) },
                 recipeId = update.recipeId?.let { resolveId(it) },
+                leftoverOfId = update.leftoverOfId?.let { cookOf(it) },
             )
         val result =
             withContext(Dispatchers.IO) {
                 val existing = meal(id) ?: return@withContext null
+                val otherDish =
+                    (resolved.foodId != null && resolved.foodId != existing.foodId) ||
+                        (resolved.recipeId != null && resolved.recipeId != existing.recipeId) ||
+                        (resolved.quickName != null && (existing.foodId != null || existing.recipeId != null))
                 var next =
                     existing.copy(
                         date = resolved.date ?: existing.date,
@@ -208,9 +217,17 @@ class MealPlanRepository(
                         servings = resolved.servings ?: existing.servings,
                         people = resolved.people ?: existing.people,
                         cookedServings =
-                            if (PlannedMealField.COOKED_SERVINGS in cleared) null else resolved.cookedServings ?: existing.cookedServings,
+                            if (PlannedMealField.COOKED_SERVINGS in cleared) {
+                                null
+                            } else {
+                                resolved.cookedServings ?: existing.cookedServings.takeUnless { otherDish }
+                            },
                         leftoverOfId =
-                            if (PlannedMealField.LEFTOVER_OF_ID in cleared) null else resolved.leftoverOfId ?: existing.leftoverOfId,
+                            if (PlannedMealField.LEFTOVER_OF_ID in cleared) {
+                                null
+                            } else {
+                                resolved.leftoverOfId ?: existing.leftoverOfId.takeUnless { otherDish }
+                            },
                         updatedAt = Clock.System.now().toString(),
                     )
                 val newSource = resolved.foodId != null || resolved.recipeId != null || resolved.quickName != null
@@ -229,6 +246,7 @@ class MealPlanRepository(
                         existing.quickName != null -> next.withSource(null, null, existing.quickName, quick)
                         else -> next
                     }
+                if (otherDish) unlinkLeftovers(id)
                 next.also(::cache)
             } ?: return null
         syncQueue.enqueue(SyncOperation.UpdatePlannedMeal(id, json.encodeToString(resolved), cleared.jsonKeys()))
@@ -239,18 +257,25 @@ class MealPlanRepository(
         withContext(Dispatchers.IO) {
             queries.transaction {
                 queries.deletePlannedMeal(id)
-                queries
-                    .selectAllPlannedMeals()
-                    .executeAsList()
-                    .mapNotNull { decode(it.jsonData) }
-                    .filter { it.leftoverOfId == id }
-                    .forEach { cache(it.copy(leftoverOfId = null)) }
+                unlinkLeftovers(id)
             }
         }
         // Changes still waiting for this meal are moot, and a parked one would linger.
         syncQueue.removeByAffected(TABLE, id)
         syncQueue.enqueue(SyncOperation.DeletePlannedMeal(id))
     }
+
+    private fun unlinkLeftovers(id: String) {
+        queries
+            .selectAllPlannedMeals()
+            .executeAsList()
+            .mapNotNull { decode(it.jsonData) }
+            .filter { it.leftoverOfId == id }
+            .forEach { cache(it.copy(leftoverOfId = null)) }
+    }
+
+    /** A leftover of a leftover belongs to the meal that cooked it. */
+    private suspend fun cookOf(id: String): String = withContext(Dispatchers.IO) { meal(id)?.leftoverOfId ?: id }
 
     /** Fills the empty slots of the week of [to] with the meals of the week of [from]. */
     @OptIn(ExperimentalUuidApi::class)

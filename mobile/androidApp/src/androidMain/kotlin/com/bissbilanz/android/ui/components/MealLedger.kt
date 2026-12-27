@@ -23,6 +23,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.formatIsoTime
 import com.bissbilanz.android.util.formatLocalizedNumber
+import com.bissbilanz.api.generated.model.PlannedMeal
 import com.bissbilanz.model.Entry
 import com.bissbilanz.util.formatAsInt
 import com.bissbilanz.util.resolvedCalories
@@ -33,6 +34,7 @@ import kotlinx.datetime.TimeZone
  * One meal of a day as a ledger: the meal name and its kcal total over a rule (with an
  * accent "+" that logs to this meal), then one 40dp row per entry with its servings suffix
  * ("1.2×"), the time it was eaten and its calories. A meal with nothing logged is just its header.
+ * Planned meals not eaten yet follow the entries in grey.
  */
 @Composable
 fun MealLedger(
@@ -41,11 +43,15 @@ fun MealLedger(
     onEntryClick: (Entry) -> Unit,
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier,
+    planned: List<PlannedMeal> = emptyList(),
+    onPlannedClick: (PlannedMeal) -> Unit = {},
+    onPlannedLog: (PlannedMeal) -> Unit = {},
 ) {
     val name = mealTypeDisplayName(mealType)
     Column(modifier = modifier.fillMaxWidth()) {
         val total = entries.sumOf { it.resolvedCalories() }
         val add: @Composable () -> Unit = {
+            PlannedStatus(planned)
             SectionIconAction(
                 Icons.Default.Add,
                 stringResource(R.string.dashboard_add_to_meal, name),
@@ -66,8 +72,13 @@ fun MealLedger(
                     entry = entry,
                     suffix = entry.servings.takeIf { it != 1.0 }?.let { "${formatServings(it)}×" },
                     onClick = { onEntryClick(entry) },
-                    divider = index != entries.lastIndex,
+                    divider = index != entries.lastIndex || planned.isNotEmpty(),
                 )
+            }
+        }
+        planned.forEachIndexed { index, meal ->
+            key(meal.id) {
+                PlannedRow(meal, { onPlannedClick(meal) }, { onPlannedLog(meal) }, divider = index != planned.lastIndex)
             }
         }
     }

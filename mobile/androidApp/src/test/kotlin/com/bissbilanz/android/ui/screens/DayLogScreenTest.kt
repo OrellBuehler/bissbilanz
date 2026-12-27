@@ -14,16 +14,21 @@ import com.bissbilanz.android.chat.ViewedDiaryDay
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.DayLogViewModel
+import com.bissbilanz.android.ui.viewmodels.PlanningViewModel
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Entry
 import com.bissbilanz.repository.EntryRepository
+import com.bissbilanz.repository.FoodRepository
+import com.bissbilanz.repository.MealPlanRepository
+import com.bissbilanz.repository.RecipeRepository
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -79,6 +84,10 @@ class DayLogScreenTest {
                     single<AppModeManager> { appModeManager }
                     single { ViewedDiaryDay() }
                     viewModelOf(::DayLogViewModel)
+                    single<FoodRepository> { mockk(relaxed = true) }
+                    single<RecipeRepository> { mockk(relaxed = true) }
+                    single<MealPlanRepository> { mockk(relaxed = true) { every { meals(any(), any()) } returns flowOf(emptyList()) } }
+                    viewModelOf(::PlanningViewModel)
                 },
             )
         }
