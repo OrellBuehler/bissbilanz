@@ -212,8 +212,32 @@ func delocalize(path string) (string, string) {
 	return path, "en"
 }
 
+// Bun refuses a request whose line and headers are longer, or has more headers,
+// before any application code.
+const (
+	maxHeadBytes = 16 * 1024
+	maxHeaders   = 198
+)
+
+func headTooLarge(r *http.Request) bool {
+	size := len(r.Method) + len(" ") + len(r.RequestURI) + len(" HTTP/1.1\r\n") + len("Host: \r\n") + len(r.Host) + len("\r\n")
+	count := 1
+	for name, values := range r.Header {
+		for _, value := range values {
+			size += len(name) + len(": ") + len(value) + len("\r\n")
+			count++
+		}
+	}
+	return size > maxHeadBytes || count > maxHeaders
+}
+
 func (s *Server) ServeHTTP(raw http.ResponseWriter, r *http.Request) {
 	w := s.pace(raw, r)
+	if headTooLarge(r) {
+		w.Header().Set("Connection", "close")
+		w.WriteHeader(http.StatusRequestHeaderFieldsTooLarge)
+		return
+	}
 	if s.BodyLimit > 0 && r.ContentLength > s.BodyLimit {
 		tooLarge(w)
 		return

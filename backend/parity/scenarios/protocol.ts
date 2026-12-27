@@ -475,3 +475,19 @@ scenario(
 	},
 	{ profile: { name: 'short idle', env: { CONNECTION_IDLE_TIMEOUT: '2' } } }
 );
+
+scenario('a request head above the limit', async (t) => {
+	const user = await t.user({ empty: true });
+	for (const n of [15_000, 17_000, 100_000]) {
+		const status = n > 15_000 ? 431 : 400;
+		await t.req(user, 'DELETE', `/api/sleep/${'a'.repeat(n)}`, { status });
+	}
+	await t.req(user, 'GET', '/api/weight', {
+		headers: { 'x-long': 'a'.repeat(17_000) },
+		status: 431
+	});
+	const many = (n: number) =>
+		Object.fromEntries(Array.from({ length: n }, (_, i) => [`x-${i}`, '1']));
+	await t.req(user, 'GET', '/api/weight', { headers: many(150) });
+	await t.req(user, 'GET', '/api/weight', { headers: many(250), status: 431 });
+});
