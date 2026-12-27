@@ -1,5 +1,6 @@
 // Package routes answers /api/foods, /api/recipes, /api/entries and
-// /api/favorites.
+// /api/favorites, and the food tools: merge, duplicates, bulk, the catalog and
+// saving from the food databases.
 package routes
 
 import (
@@ -14,6 +15,7 @@ func Routes(r *web.Router) {
 	recipeRoutes(r)
 	entryRoutes(r)
 	favoriteRoutes(r)
+	toolRoutes(r)
 }
 
 var (

@@ -6,6 +6,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
@@ -286,6 +287,43 @@ func TestParseReason(t *testing.T) {
 	for _, body := range []string{"nope", "\ufeff{}", "{"} {
 		if _, err := parseReason([]byte(body)); err == nil {
 			t.Errorf("%q is no JSON", body)
+		}
+	}
+}
+
+// The names are those of jose's errors for the same keys.
+func TestKeys(t *testing.T) {
+	wrap := func(key any) string {
+		der, err := x509.MarshalPKCS8PrivateKey(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
+	}
+	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := testKeys(t)
+	armoured := func(body string) string { return pemBegin + "\n" + body + "\n" + pemEnd }
+	for key, want := range map[string]string{
+		keys["good"]: "", keys["junk"]: "DataError", keys["prefixed"]: "TypeError", armoured("!!!!"): "SyntaxError",
+		wrap(p384): "DataError", wrap(other): "DataError",
+	} {
+		_, err := importKey(key)
+		got := ""
+		if err != nil {
+			got = errorCode(err)
+		}
+		if got != want {
+			t.Errorf("%.40q: %q, want %q", key, got, want)
+		}
+		if CheckKey(APNsConfig{PrivateKey: key}) != (want == "") {
+			t.Errorf("CheckKey %.40q", key)
 		}
 	}
 }
