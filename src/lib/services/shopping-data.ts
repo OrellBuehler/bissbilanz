@@ -13,9 +13,13 @@ export type ShoppingData = {
 
 /**
  * The recipes and foods the planned meals need. Recipes are reloaded where possible,
- * as the cache only holds the ingredients of the ones opened before.
+ * as the cache only holds the ingredients of the ones opened before; `missingOnly`
+ * reloads only those without any.
  */
-export async function loadShoppingData(meals: PlannedMeal[]): Promise<ShoppingData> {
+export async function loadShoppingData(
+	meals: Pick<PlannedMeal, 'foodId' | 'recipeId' | 'name'>[],
+	{ missingOnly = false } = {}
+): Promise<ShoppingData> {
 	const missing = new Set<string>();
 	const recipes: PlanRecipe[] = [];
 	const foodIds = new Map<string, string>();
@@ -27,7 +31,9 @@ export async function loadShoppingData(meals: PlannedMeal[]): Promise<ShoppingDa
 
 	const pending = await pendingIdsFor('recipes');
 	for (const [id, name] of recipeNames) {
-		if (navigator.onLine && !pending.has(id)) await recipeService.refreshById(id);
+		const cached =
+			missingOnly && (await db.recipeIngredients.where('recipeId').equals(id).count()) > 0;
+		if (navigator.onLine && !pending.has(id) && !cached) await recipeService.refreshById(id);
 		const recipe = await db.recipes.get(id);
 		const ingredients = await db.recipeIngredients.where('recipeId').equals(id).toArray();
 		if (!recipe || ingredients.length === 0) {

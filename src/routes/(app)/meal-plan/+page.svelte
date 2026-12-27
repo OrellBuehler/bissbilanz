@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as Sentry from '@sentry/sveltekit';
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -21,7 +22,14 @@
 	import PlannedMealSheet from '$lib/components/meal-plan/PlannedMealSheet.svelte';
 	import ShoppingCreateSheet from '$lib/components/meal-plan/ShoppingCreateSheet.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import { planBalance } from '$lib/meal-plan/balance';
+	import { emptySlots } from '$lib/meal-plan/fill';
 	import { planWeek, weekStart } from '$lib/meal-plan/plan';
+	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
+	import { loadShoppingData, type ShoppingData } from '$lib/services/shopping-data';
+	import { chosenMealTypes, FILL_RULES_KEY, parseFillRules } from '$lib/utils/fill-rules';
+	import { orderMealTypes } from '$lib/utils/meals';
 	import { mealPlanService } from '$lib/services/meal-plan-service.svelte';
 	import { goalsService } from '$lib/services/goals-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
@@ -66,6 +74,43 @@
 		void foodService.refresh();
 		void recipeService.refresh();
 	});
+
+	let data = $state.raw<ShoppingData | null>(null);
+	const sources = $derived(
+		weekMeals.map((meal) => `${meal.foodId ?? ''}|${meal.recipeId ?? ''}`).join()
+	);
+	let loads = 0;
+	$effect(() => {
+		void sources;
+		const run = ++loads;
+		void untrack(() => loadShoppingData(weekMeals, { missingOnly: true }))
+			.then((loaded) => {
+				if (run === loads) data = loaded;
+			})
+			.catch((err) => Sentry.captureException(err, { extra: { context: 'meal-plan.balance' } }));
+	});
+	const balance = $derived(
+		data ? planBalance({ meals: weekMeals, date: start, ...data }) : undefined
+	);
+
+	const customQuery = useLiveQuery(() => mealTypeService.mealTypes(), []);
+	const gaps = $derived(
+		emptySlots(
+			meals,
+			start,
+			today(),
+			chosenMealTypes(
+				parseFillRules(
+					typeof localStorage === 'undefined' ? null : localStorage.getItem(FILL_RULES_KEY)
+				),
+				orderMealTypes(
+					customQuery.value.map((type) => type.name),
+					mealOrder
+				)
+			)
+		).length
+	);
+	const fill = () => goto(`/meal-plan/fill?week=${start}`);
 
 	let sheetOpen = $state(false);
 	let sheetId = $state<string | null>(null);
@@ -214,6 +259,9 @@
 						{@render menuItems()}
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
+				{#if gaps > 0}
+					<Button variant="outline" onclick={fill}>{m.mealplan_fill()}</Button>
+				{/if}
 				<Button onclick={openShopping}>{m.shopping_button()}</Button>
 			</div>
 		{/snippet}
@@ -254,7 +302,29 @@
 		</div>
 	{/if}
 
-	<Button size="lg" class="w-full lg:hidden" onclick={openShopping}>{m.shopping_button()}</Button>
+	{#if balance && balance.groups.length > 0}
+		<div class="lg:max-w-sm">
+			<LedgerRow
+				label={m.mealplan_balance()}
+				labelSize="body"
+				density="comfortable"
+				value={m.mealplan_balance_met({ met: balance.met, total: balance.groups.length })}
+				valueFont="text"
+				valueTone="ink"
+				chevron
+				href="/meal-plan/balance?week={start}"
+			/>
+		</div>
+	{/if}
+
+	<div class="flex gap-2.5 lg:hidden">
+		{#if gaps > 0}
+			<Button variant="outline" size="lg" class="min-w-0 flex-1" onclick={fill}>
+				{m.mealplan_fill()}
+			</Button>
+		{/if}
+		<Button size="lg" class="min-w-0 flex-1" onclick={openShopping}>{m.shopping_button()}</Button>
+	</div>
 
 	{#if weekMeals.length === 0 && !mealsQuery.loading}
 		<EmptyState title={m.mealplan_empty_title()} message={m.mealplan_empty_hint()} class="py-0">
