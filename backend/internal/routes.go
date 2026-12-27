@@ -28,6 +28,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/swissfoods"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weight"
+	widgetroutes "github.com/OrellBuehler/bissbilanz/backend/internal/widgets/routes"
 )
 
 func Routes() *web.Router {
@@ -52,6 +53,7 @@ func Routes() *web.Router {
 	signinroutes.Routes(r)
 	supplements.Routes(r)
 	push.Routes(r)
+	widgetroutes.Routes(r)
 	return r
 }
 
