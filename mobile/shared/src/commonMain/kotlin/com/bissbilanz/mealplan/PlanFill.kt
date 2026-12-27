@@ -80,7 +80,8 @@ private class Ranked(
  * One dish for every empty slot of the week, from what the user eats: leftovers first,
  * then what is liked, usual for the meal, still missing for a balanced week and close to
  * the calories the day has left. Dishes with one or two stars and sweets are never
- * suggested, and a dish not twice a day. A slot nothing fits stays empty.
+ * suggested, and a dish not twice a day. What is cooked is what the picks eat of it. A
+ * slot nothing fits stays empty.
  */
 fun suggestFill(input: FillInput): List<FillPick> {
     val rules = input.rules
@@ -96,14 +97,6 @@ fun suggestFill(input: FillInput): List<FillPick> {
     fun add(pick: FillPick) {
         picks += pick
         planned += asMeal(pick)
-    }
-
-    fun isEarlier(
-        mealType: String,
-        other: String,
-    ): Boolean {
-        val at = rules.mealTypes.indexOf(mealType)
-        return at >= 0 && at < rules.mealTypes.indexOf(other)
     }
     val amountsOf =
         input.candidates.associate { candidate ->
@@ -122,18 +115,28 @@ fun suggestFill(input: FillInput): List<FillPick> {
         fun valueOf(group: String) = balance.find { it.group == group }?.value ?: 0.0
 
         fun isMissing(group: String) = (balance.find { it.group == group }?.verdict ?: "below") == "below"
+        val week = planned.filter { it.date >= start && it.date <= end }
+
+        fun eaten(key: String) = week.count { keyOf(it) == key }
+        val ofDay = planned.filter { it.date == slot.date }
+
+        fun fits(key: String) = ofDay.none { keyOf(it) == key } && eaten(key) < rules.maxPerWeek && key !in skipped
 
         if (rules.useLeftovers && isMainMeal(slot.mealType)) {
             val cook =
                 openLeftovers(planned, slot.date)
                     .map { rest -> rest to planned.first { it.id == rest.mealId } }
                     .firstOrNull { (rest, cook) ->
-                        rest.servings >= 1 &&
-                            (cook.date < slot.date || isEarlier(cook.mealType, slot.mealType)) &&
-                            (keyOf(cook) ?: "") !in skipped
+                        val key = keyOf(cook)
+                        key != null &&
+                            cook.date < slot.date &&
+                            isMainMeal(cook.mealType) &&
+                            rest.servings >= cook.servings &&
+                            (byKey[key]?.rating ?: 3) >= 3 &&
+                            fits(key)
                     }?.second
             if (cook != null) {
-                val amounts = groupAmounts(cook.foodId, cook.recipeId, 1.0, lookup)
+                val amounts = groupAmounts(cook.foodId, cook.recipeId, cook.servings, lookup)
                 val brings = WANTED.filter { isMissing(it) && (amounts?.get(it) ?: 0.0) > 0 }
                 add(
                     FillPick(
@@ -142,7 +145,7 @@ fun suggestFill(input: FillInput): List<FillPick> {
                         foodId = cook.foodId,
                         recipeId = cook.recipeId,
                         name = cook.name,
-                        servings = 1.0,
+                        servings = cook.servings,
                         cookedServings = null,
                         leftoverOfId = cook.id,
                         calories = cook.calories,
@@ -155,15 +158,11 @@ fun suggestFill(input: FillInput): List<FillPick> {
             }
         }
 
-        val week = planned.filter { it.date >= start && it.date <= end }
-
-        fun eaten(key: String) = week.count { keyOf(it) == key }
         val near =
             planned
                 .filter { it.date == shiftDate(slot.date, -1) || it.date == shiftDate(slot.date, 1) }
                 .map(::keyOf)
                 .toSet()
-        val ofDay = planned.filter { it.date == slot.date }
         val openToday = slots.drop(index).count { it.date == slot.date }
         val target =
             input.calorieGoal?.let { goal ->
@@ -179,9 +178,7 @@ fun suggestFill(input: FillInput): List<FillPick> {
                         (if (rules.onlyRated) (rating ?: 0) >= 4 else rating == null || rating >= 3) &&
                         ((candidate.meals[slot.mealType] ?: 0) > 0 || ((rating ?: 0) >= 4 && isMainMeal(slot.mealType))) &&
                         !(isMainMeal(slot.mealType) && isSweet(candidate.key)) &&
-                        ofDay.none { keyOf(it) == candidate.key } &&
-                        eaten(candidate.key) < rules.maxPerWeek &&
-                        candidate.key !in skipped
+                        fits(candidate.key)
                 }.map { candidate ->
                     val count = candidate.meals[slot.mealType] ?: 0
                     val kcal = candidate.calories * candidate.servings
@@ -240,7 +237,11 @@ fun suggestFill(input: FillInput): List<FillPick> {
             ),
         )
     }
-    return picks
+    return picks.map { pick ->
+        val leftovers = picks.filter { it.leftoverOfId == pick.id }
+        if (leftovers.isEmpty()) return@map pick.copy(cookedServings = null)
+        pick.copy(cookedServings = leftovers.fold(pick.servings) { total, other -> total + other.servings })
+    }
 }
 
 /** The planned meals the picks become. */

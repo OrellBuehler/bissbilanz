@@ -106,7 +106,8 @@ export const emptySlots = (
  * One dish for every empty slot of the week, from what the user eats: leftovers first,
  * then what is liked, usual for the meal, still missing for a balanced week and close to
  * the calories the day has left. Dishes with one or two stars and sweets are never
- * suggested, and a dish not twice a day. A slot nothing fits stays empty.
+ * suggested, and a dish not twice a day. What is cooked is what the picks eat of it. A
+ * slot nothing fits stays empty.
  */
 export const suggestFill = (input: FillInput): FillPick[] => {
 	const { rules, seed } = input;
@@ -123,10 +124,6 @@ export const suggestFill = (input: FillInput): FillPick[] => {
 		const withId = { ...pick, id: input.ids[picks.length] };
 		picks.push(withId);
 		planned.push(asMeal(withId));
-	};
-	const isEarlier = (mealType: string, other: string) => {
-		const at = rules.mealTypes.indexOf(mealType);
-		return at >= 0 && at < rules.mealTypes.indexOf(other);
 	};
 	const inWeek = () => planned.filter((meal) => meal.date >= start && meal.date <= end);
 	const amountsOf = new Map(
@@ -148,26 +145,38 @@ export const suggestFill = (input: FillInput): FillPick[] => {
 		const valueOf = (group: BalanceGroup) => balance.find((row) => row.group === group)?.value ?? 0;
 		const isMissing = (group: BalanceGroup) =>
 			(balance.find((row) => row.group === group)?.verdict ?? 'below') === 'below';
+		const week = inWeek();
+		const eaten = (key: string) => week.filter((meal) => keyOf(meal) === key).length;
+		const ofDay = planned.filter((meal) => meal.date === slot.date);
+		const fits = (key: string) =>
+			!ofDay.some((meal) => keyOf(meal) === key) &&
+			eaten(key) < rules.maxPerWeek &&
+			!skipped.includes(key);
 
 		if (rules.useLeftovers && isMainMeal(slot.mealType)) {
 			const leftover = openLeftovers(planned, slot.date)
 				.map((rest) => ({ rest, cook: planned.find((meal) => meal.id === rest.mealId)! }))
-				.find(
-					({ rest, cook }) =>
-						rest.servings >= 1 &&
-						(cook.date < slot.date || isEarlier(cook.mealType, slot.mealType)) &&
-						!skipped.includes(keyOf(cook) ?? '')
-				);
+				.find(({ rest, cook }) => {
+					const key = keyOf(cook);
+					return (
+						key !== null &&
+						cook.date < slot.date &&
+						isMainMeal(cook.mealType) &&
+						rest.servings >= cook.servings &&
+						(byKey.get(key)?.rating ?? 3) >= 3 &&
+						fits(key)
+					);
+				});
 			if (leftover) {
 				const { cook } = leftover;
-				const amounts = groupAmounts({ ...cook, servings: 1 }, lookup);
+				const amounts = groupAmounts(cook, lookup);
 				const brings = WANTED.filter((group) => isMissing(group) && (amounts?.[group] ?? 0) > 0);
 				add({
 					...slot,
 					foodId: cook.foodId,
 					recipeId: cook.recipeId,
 					name: cook.name,
-					servings: 1,
+					servings: cook.servings,
 					cookedServings: null,
 					leftoverOfId: cook.id,
 					calories: cook.calories,
@@ -178,8 +187,6 @@ export const suggestFill = (input: FillInput): FillPick[] => {
 			}
 		}
 
-		const week = inWeek();
-		const eaten = (key: string) => week.filter((meal) => keyOf(meal) === key).length;
 		const near = new Set(
 			planned
 				.filter(
@@ -187,7 +194,6 @@ export const suggestFill = (input: FillInput): FillPick[] => {
 				)
 				.map(keyOf)
 		);
-		const ofDay = planned.filter((meal) => meal.date === slot.date);
 		const openToday = slots.slice(index).filter((other) => other.date === slot.date).length;
 		const target =
 			input.calorieGoal === null
@@ -207,9 +213,7 @@ export const suggestFill = (input: FillInput): FillPick[] => {
 					((candidate.meals[slot.mealType] ?? 0) > 0 ||
 						((candidate.rating ?? 0) >= 4 && isMainMeal(slot.mealType))) &&
 					!(isMainMeal(slot.mealType) && isSweet(candidate.key)) &&
-					!ofDay.some((meal) => keyOf(meal) === candidate.key) &&
-					eaten(candidate.key) < rules.maxPerWeek &&
-					!skipped.includes(candidate.key)
+					fits(candidate.key)
 			)
 			.map((candidate) => {
 				const count = candidate.meals[slot.mealType] ?? 0;
@@ -277,7 +281,12 @@ export const suggestFill = (input: FillInput): FillPick[] => {
 			reasons
 		});
 	}
-	return picks;
+	return picks.map((pick) => {
+		const leftovers = picks.filter((other) => other.leftoverOfId === pick.id);
+		if (leftovers.length === 0) return { ...pick, cookedServings: null };
+		const cooked = leftovers.reduce((total, other) => total + other.servings, pick.servings);
+		return { ...pick, cookedServings: cooked };
+	});
 };
 
 /** The planned meals the picks become. */

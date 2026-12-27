@@ -255,6 +255,51 @@
 			"name": "Emmi Caffè Latte",
 			"labels": ["coffee", "drink"],
 			"expected": []
+		},
+		{
+			"name": "Tortellini Ricotta",
+			"labels": [],
+			"expected": []
+		},
+		{
+			"name": "Sesamöl",
+			"labels": [],
+			"expected": []
+		},
+		{
+			"name": "Kürbiskernöl",
+			"labels": [],
+			"expected": []
+		},
+		{
+			"name": "Kürbiskerne",
+			"labels": [],
+			"expected": ["nuts"]
+		},
+		{
+			"name": "Thunfischsteak",
+			"labels": [],
+			"expected": ["fish"]
+		},
+		{
+			"name": "Sellerieschnitzel",
+			"labels": [],
+			"expected": ["produce"]
+		},
+		{
+			"name": "Maisstärke",
+			"labels": [],
+			"expected": []
+		},
+		{
+			"name": "Traubenzucker",
+			"labels": [],
+			"expected": []
+		},
+		{
+			"name": "Avocadoöl",
+			"labels": [],
+			"expected": []
 		}
 	],
 	"foods": [
@@ -2397,34 +2442,6 @@
 					"date": "2026-12-30",
 					"mealType": "Dinner",
 					"foodId": null,
-					"recipeId": "r-curry",
-					"name": "Rotes Curry",
-					"servings": 1,
-					"cookedServings": null,
-					"leftoverOfId": "p2",
-					"calories": 410,
-					"rating": 4,
-					"reasons": ["leftover", "produce"],
-					"id": "n02"
-				},
-				{
-					"date": "2026-12-31",
-					"mealType": "Lunch",
-					"foodId": null,
-					"recipeId": "r-curry",
-					"name": "Rotes Curry",
-					"servings": 1,
-					"cookedServings": null,
-					"leftoverOfId": "p2",
-					"calories": 410,
-					"rating": 4,
-					"reasons": ["leftover", "produce"],
-					"id": "n03"
-				},
-				{
-					"date": "2027-01-01",
-					"mealType": "Lunch",
-					"foodId": null,
 					"recipeId": "r-salmon",
 					"name": "Lachs mit Reis",
 					"servings": 1,
@@ -2433,24 +2450,24 @@
 					"calories": 610,
 					"rating": 5,
 					"reasons": ["fish", "rated"],
-					"id": "n04"
+					"id": "n02"
 				},
 				{
-					"date": "2027-01-01",
-					"mealType": "Dinner",
+					"date": "2026-12-31",
+					"mealType": "Lunch",
 					"foodId": null,
 					"recipeId": "r-salmon",
 					"name": "Lachs mit Reis",
 					"servings": 1,
 					"cookedServings": null,
-					"leftoverOfId": "n04",
+					"leftoverOfId": "n02",
 					"calories": 610,
 					"rating": 5,
 					"reasons": ["leftover", "produce"],
-					"id": "n05"
+					"id": "n03"
 				},
 				{
-					"date": "2027-01-02",
+					"date": "2027-01-01",
 					"mealType": "Lunch",
 					"foodId": "f-chili",
 					"recipeId": null,
@@ -2461,7 +2478,21 @@
 					"calories": 520,
 					"rating": 5,
 					"reasons": ["produce", "rated"],
-					"id": "n06"
+					"id": "n04"
+				},
+				{
+					"date": "2027-01-01",
+					"mealType": "Dinner",
+					"foodId": "f-steak",
+					"recipeId": null,
+					"name": "Rindssteak",
+					"servings": 1,
+					"cookedServings": null,
+					"leftoverOfId": null,
+					"calories": 400,
+					"rating": 3,
+					"reasons": ["usual"],
+					"id": "n05"
 				},
 				{
 					"date": "2027-01-02",
@@ -2475,7 +2506,7 @@
 					"calories": 380,
 					"rating": null,
 					"reasons": ["usual"],
-					"id": "n07"
+					"id": "n06"
 				},
 				{
 					"date": "2027-01-03",
@@ -2485,11 +2516,11 @@
 					"name": "Dal",
 					"servings": 1,
 					"cookedServings": null,
-					"leftoverOfId": "n07",
+					"leftoverOfId": "n06",
 					"calories": 380,
 					"rating": null,
 					"reasons": ["leftover", "produce"],
-					"id": "n08"
+					"id": "n07"
 				},
 				{
 					"date": "2027-01-03",
@@ -2503,7 +2534,7 @@
 					"calories": 400,
 					"rating": 3,
 					"reasons": ["usual"],
-					"id": "n09"
+					"id": "n08"
 				}
 			]
 		},
@@ -3296,15 +3327,15 @@
 				{
 					"date": "2026-12-30",
 					"mealType": "Dinner",
-					"foodId": null,
-					"recipeId": "r-curry",
-					"name": "Rotes Curry",
+					"foodId": "f-chili",
+					"recipeId": null,
+					"name": "Chili sin Carne",
 					"servings": 1,
 					"cookedServings": null,
-					"leftoverOfId": "p2",
-					"calories": 410,
-					"rating": 4,
-					"reasons": ["leftover", "produce"],
+					"leftoverOfId": null,
+					"calories": 520,
+					"rating": 5,
+					"reasons": ["produce", "rated"],
 					"id": "n07"
 				},
 				{
@@ -3352,6 +3383,20 @@
 				{
 					"date": "2027-01-01",
 					"mealType": "Lunch",
+					"foodId": null,
+					"recipeId": "r-curry",
+					"name": "Rotes Curry",
+					"servings": 1,
+					"cookedServings": null,
+					"leftoverOfId": "p2",
+					"calories": 410,
+					"rating": 4,
+					"reasons": ["leftover", "produce"],
+					"id": "n11"
+				},
+				{
+					"date": "2027-01-01",
+					"mealType": "Dinner",
 					"foodId": "f-chili",
 					"recipeId": null,
 					"name": "Chili sin Carne",
@@ -3361,20 +3406,6 @@
 					"calories": 520,
 					"rating": 5,
 					"reasons": ["produce", "rated"],
-					"id": "n11"
-				},
-				{
-					"date": "2027-01-01",
-					"mealType": "Dinner",
-					"foodId": null,
-					"recipeId": "r-dal",
-					"name": "Dal",
-					"servings": 1,
-					"cookedServings": 4,
-					"leftoverOfId": null,
-					"calories": 380,
-					"rating": null,
-					"reasons": ["usual"],
 					"id": "n12"
 				},
 				{
@@ -3395,14 +3426,14 @@
 					"date": "2027-01-02",
 					"mealType": "Lunch",
 					"foodId": null,
-					"recipeId": "r-dal",
-					"name": "Dal",
+					"recipeId": "r-salmon",
+					"name": "Lachs mit Reis",
 					"servings": 1,
-					"cookedServings": null,
-					"leftoverOfId": "n12",
-					"calories": 380,
-					"rating": null,
-					"reasons": ["leftover", "produce"],
+					"cookedServings": 2,
+					"leftoverOfId": null,
+					"calories": 610,
+					"rating": 5,
+					"reasons": ["produce", "rated"],
 					"id": "n14"
 				},
 				{
@@ -3412,11 +3443,11 @@
 					"recipeId": "r-dal",
 					"name": "Dal",
 					"servings": 1,
-					"cookedServings": null,
-					"leftoverOfId": "n12",
+					"cookedServings": 2,
+					"leftoverOfId": null,
 					"calories": 380,
 					"rating": null,
-					"reasons": ["leftover", "produce"],
+					"reasons": ["usual"],
 					"id": "n15"
 				},
 				{
@@ -3437,28 +3468,28 @@
 					"date": "2027-01-03",
 					"mealType": "Lunch",
 					"foodId": null,
-					"recipeId": "r-dal",
-					"name": "Dal",
+					"recipeId": "r-salmon",
+					"name": "Lachs mit Reis",
 					"servings": 1,
 					"cookedServings": null,
-					"leftoverOfId": "n12",
-					"calories": 380,
-					"rating": null,
+					"leftoverOfId": "n14",
+					"calories": 610,
+					"rating": 5,
 					"reasons": ["leftover", "produce"],
 					"id": "n17"
 				},
 				{
 					"date": "2027-01-03",
 					"mealType": "Dinner",
-					"foodId": "f-chili",
-					"recipeId": null,
-					"name": "Chili sin Carne",
+					"foodId": null,
+					"recipeId": "r-dal",
+					"name": "Dal",
 					"servings": 1,
 					"cookedServings": null,
-					"leftoverOfId": null,
-					"calories": 520,
-					"rating": 5,
-					"reasons": ["produce", "rated"],
+					"leftoverOfId": "n15",
+					"calories": 380,
+					"rating": null,
+					"reasons": ["leftover", "produce"],
 					"id": "n18"
 				}
 			]
@@ -4342,48 +4373,6 @@
 				{
 					"date": "2026-12-30",
 					"mealType": "Dinner",
-					"foodId": null,
-					"recipeId": "r-curry",
-					"name": "Rotes Curry",
-					"servings": 1,
-					"cookedServings": null,
-					"leftoverOfId": "p2",
-					"calories": 410,
-					"rating": 4,
-					"reasons": ["leftover", "produce"],
-					"id": "n04"
-				},
-				{
-					"date": "2026-12-31",
-					"mealType": "Lunch",
-					"foodId": null,
-					"recipeId": "r-curry",
-					"name": "Rotes Curry",
-					"servings": 1,
-					"cookedServings": null,
-					"leftoverOfId": "p2",
-					"calories": 410,
-					"rating": 4,
-					"reasons": ["leftover", "produce"],
-					"id": "n05"
-				},
-				{
-					"date": "2027-01-01",
-					"mealType": "Lunch",
-					"foodId": null,
-					"recipeId": "r-curry",
-					"name": "Rotes Curry",
-					"servings": 1,
-					"cookedServings": null,
-					"leftoverOfId": "p2",
-					"calories": 410,
-					"rating": 4,
-					"reasons": ["leftover", "produce"],
-					"id": "n06"
-				},
-				{
-					"date": "2027-01-01",
-					"mealType": "Dinner",
 					"foodId": "f-chili",
 					"recipeId": null,
 					"name": "Chili sin Carne",
@@ -4393,7 +4382,21 @@
 					"calories": 520,
 					"rating": 5,
 					"reasons": ["produce", "rated"],
-					"id": "n07"
+					"id": "n04"
+				},
+				{
+					"date": "2027-01-01",
+					"mealType": "Dinner",
+					"foodId": "f-steak",
+					"recipeId": null,
+					"name": "Rindssteak",
+					"servings": 1,
+					"cookedServings": null,
+					"leftoverOfId": null,
+					"calories": 400,
+					"rating": 3,
+					"reasons": ["usual"],
+					"id": "n05"
 				},
 				{
 					"date": "2027-01-02",
@@ -4407,7 +4410,7 @@
 					"calories": 380,
 					"rating": null,
 					"reasons": ["usual"],
-					"id": "n08"
+					"id": "n06"
 				},
 				{
 					"date": "2027-01-03",
@@ -4417,11 +4420,11 @@
 					"name": "Dal",
 					"servings": 1,
 					"cookedServings": null,
-					"leftoverOfId": "n08",
+					"leftoverOfId": "n06",
 					"calories": 380,
 					"rating": null,
 					"reasons": ["leftover", "produce"],
-					"id": "n09"
+					"id": "n07"
 				},
 				{
 					"date": "2027-01-03",
@@ -4435,7 +4438,334 @@
 					"calories": 400,
 					"rating": 3,
 					"reasons": ["usual"],
-					"id": "n10"
+					"id": "n08"
+				}
+			]
+		},
+		{
+			"name": "no leftovers of a breakfast, an estimate or a disliked dish",
+			"date": "2026-12-30",
+			"today": "2026-12-27",
+			"meals": [
+				{
+					"id": "w1",
+					"date": "2026-12-28",
+					"mealType": "Breakfast",
+					"foodId": null,
+					"recipeId": "r-dal",
+					"servings": 1,
+					"people": 1,
+					"cookedServings": 3,
+					"leftoverOfId": null,
+					"quickName": null,
+					"quickCalories": null,
+					"quickProtein": null,
+					"quickCarbs": null,
+					"quickFat": null,
+					"quickFiber": null,
+					"name": "Dal",
+					"calories": 380,
+					"protein": null,
+					"carbs": null,
+					"fat": null,
+					"fiber": null,
+					"logged": false
+				},
+				{
+					"id": "w2",
+					"date": "2026-12-28",
+					"mealType": "Lunch",
+					"foodId": null,
+					"recipeId": null,
+					"servings": 1,
+					"people": 1,
+					"cookedServings": 3,
+					"leftoverOfId": null,
+					"quickName": "Eintopf",
+					"quickCalories": 500,
+					"quickProtein": null,
+					"quickCarbs": null,
+					"quickFat": null,
+					"quickFiber": null,
+					"name": "Eintopf",
+					"calories": 500,
+					"protein": null,
+					"carbs": null,
+					"fat": null,
+					"fiber": null,
+					"logged": false
+				},
+				{
+					"id": "w3",
+					"date": "2026-12-28",
+					"mealType": "Dinner",
+					"foodId": null,
+					"recipeId": "r-curry",
+					"servings": 1,
+					"people": 1,
+					"cookedServings": 3,
+					"leftoverOfId": null,
+					"quickName": null,
+					"quickCalories": null,
+					"quickProtein": null,
+					"quickCarbs": null,
+					"quickFat": null,
+					"quickFiber": null,
+					"name": "Rotes Curry",
+					"calories": 410,
+					"protein": null,
+					"carbs": null,
+					"fat": null,
+					"fiber": null,
+					"logged": false
+				}
+			],
+			"candidates": [
+				{
+					"key": "food:f-chili",
+					"name": "Chili sin Carne",
+					"calories": 520,
+					"protein": 24,
+					"rating": 5,
+					"servings": 1,
+					"meals": {
+						"Lunch": 3,
+						"Dinner": 1
+					}
+				},
+				{
+					"key": "recipe:r-curry",
+					"name": "Rotes Curry",
+					"calories": 410,
+					"protein": 30,
+					"rating": 2,
+					"servings": 1,
+					"meals": {
+						"Dinner": 1
+					}
+				},
+				{
+					"key": "recipe:r-dal",
+					"name": "Dal",
+					"calories": 380,
+					"protein": 20,
+					"rating": null,
+					"servings": 1,
+					"meals": {
+						"Dinner": 3
+					}
+				},
+				{
+					"key": "recipe:r-salmon",
+					"name": "Lachs mit Reis",
+					"calories": 610,
+					"protein": 38,
+					"rating": 5,
+					"servings": 1,
+					"meals": {}
+				},
+				{
+					"key": "food:f-steak",
+					"name": "Rindssteak",
+					"calories": 400,
+					"protein": 50,
+					"rating": 3,
+					"servings": 1,
+					"meals": {
+						"Dinner": 4
+					}
+				},
+				{
+					"key": "food:f-planted",
+					"name": "Planted Chicken",
+					"calories": 300,
+					"protein": 40,
+					"rating": 2,
+					"servings": 1,
+					"meals": {
+						"Dinner": 2
+					}
+				},
+				{
+					"key": "food:f-oats",
+					"name": "Haferflocken",
+					"calories": 185,
+					"protein": 7,
+					"rating": null,
+					"servings": 1.5,
+					"meals": {
+						"Breakfast": 5
+					}
+				},
+				{
+					"key": "food:f-choc",
+					"name": "Milchschokolade",
+					"calories": 135,
+					"protein": 2,
+					"rating": 5,
+					"servings": 2,
+					"meals": {
+						"Dinner": 1
+					}
+				}
+			],
+			"rules": {
+				"mealTypes": ["Lunch", "Dinner"],
+				"onlyRated": false,
+				"maxPerWeek": 2,
+				"useLeftovers": true
+			},
+			"calorieGoal": 2000,
+			"seed": 0,
+			"skip": {},
+			"slots": [
+				{
+					"date": "2026-12-29",
+					"mealType": "Lunch"
+				},
+				{
+					"date": "2026-12-29",
+					"mealType": "Dinner"
+				},
+				{
+					"date": "2026-12-30",
+					"mealType": "Lunch"
+				},
+				{
+					"date": "2026-12-30",
+					"mealType": "Dinner"
+				},
+				{
+					"date": "2026-12-31",
+					"mealType": "Lunch"
+				},
+				{
+					"date": "2026-12-31",
+					"mealType": "Dinner"
+				},
+				{
+					"date": "2027-01-01",
+					"mealType": "Lunch"
+				},
+				{
+					"date": "2027-01-01",
+					"mealType": "Dinner"
+				},
+				{
+					"date": "2027-01-02",
+					"mealType": "Lunch"
+				},
+				{
+					"date": "2027-01-02",
+					"mealType": "Dinner"
+				},
+				{
+					"date": "2027-01-03",
+					"mealType": "Lunch"
+				},
+				{
+					"date": "2027-01-03",
+					"mealType": "Dinner"
+				}
+			],
+			"expected": [
+				{
+					"date": "2026-12-29",
+					"mealType": "Lunch",
+					"foodId": null,
+					"recipeId": "r-salmon",
+					"name": "Lachs mit Reis",
+					"servings": 1,
+					"cookedServings": 2,
+					"leftoverOfId": null,
+					"calories": 610,
+					"rating": 5,
+					"reasons": ["fish", "rated"],
+					"id": "n01"
+				},
+				{
+					"date": "2026-12-29",
+					"mealType": "Dinner",
+					"foodId": "f-chili",
+					"recipeId": null,
+					"name": "Chili sin Carne",
+					"servings": 1,
+					"cookedServings": null,
+					"leftoverOfId": null,
+					"calories": 520,
+					"rating": 5,
+					"reasons": ["produce", "rated"],
+					"id": "n02"
+				},
+				{
+					"date": "2026-12-30",
+					"mealType": "Lunch",
+					"foodId": null,
+					"recipeId": "r-salmon",
+					"name": "Lachs mit Reis",
+					"servings": 1,
+					"cookedServings": null,
+					"leftoverOfId": "n01",
+					"calories": 610,
+					"rating": 5,
+					"reasons": ["leftover", "produce"],
+					"id": "n03"
+				},
+				{
+					"date": "2026-12-30",
+					"mealType": "Dinner",
+					"foodId": "f-steak",
+					"recipeId": null,
+					"name": "Rindssteak",
+					"servings": 1,
+					"cookedServings": null,
+					"leftoverOfId": null,
+					"calories": 400,
+					"rating": 3,
+					"reasons": ["usual"],
+					"id": "n04"
+				},
+				{
+					"date": "2026-12-31",
+					"mealType": "Lunch",
+					"foodId": "f-chili",
+					"recipeId": null,
+					"name": "Chili sin Carne",
+					"servings": 1,
+					"cookedServings": null,
+					"leftoverOfId": null,
+					"calories": 520,
+					"rating": 5,
+					"reasons": ["produce", "rated"],
+					"id": "n05"
+				},
+				{
+					"date": "2026-12-31",
+					"mealType": "Dinner",
+					"foodId": null,
+					"recipeId": "r-dal",
+					"name": "Dal",
+					"servings": 1,
+					"cookedServings": null,
+					"leftoverOfId": null,
+					"calories": 380,
+					"rating": null,
+					"reasons": ["usual"],
+					"id": "n06"
+				},
+				{
+					"date": "2027-01-01",
+					"mealType": "Dinner",
+					"foodId": "f-steak",
+					"recipeId": null,
+					"name": "Rindssteak",
+					"servings": 1,
+					"cookedServings": null,
+					"leftoverOfId": null,
+					"calories": 400,
+					"rating": 3,
+					"reasons": ["usual"],
+					"id": "n07"
 				}
 			]
 		},
@@ -4689,7 +5019,7 @@
 					"recipeId": "r-dal",
 					"name": "Dal",
 					"servings": 1,
-					"cookedServings": 2,
+					"cookedServings": null,
 					"leftoverOfId": null,
 					"calories": 380,
 					"rating": null,
@@ -4846,34 +5176,6 @@
 					"rating": null,
 					"reasons": ["leftover", "produce"],
 					"id": "n01"
-				},
-				{
-					"date": "2026-12-30",
-					"mealType": "Dinner",
-					"foodId": null,
-					"recipeId": "r-curry",
-					"name": "Rotes Curry",
-					"servings": 1,
-					"cookedServings": null,
-					"leftoverOfId": "p2",
-					"calories": 410,
-					"rating": null,
-					"reasons": ["leftover", "produce"],
-					"id": "n02"
-				},
-				{
-					"date": "2026-12-31",
-					"mealType": "Lunch",
-					"foodId": null,
-					"recipeId": "r-curry",
-					"name": "Rotes Curry",
-					"servings": 1,
-					"cookedServings": null,
-					"leftoverOfId": "p2",
-					"calories": 410,
-					"rating": null,
-					"reasons": ["leftover", "produce"],
-					"id": "n03"
 				}
 			]
 		},
