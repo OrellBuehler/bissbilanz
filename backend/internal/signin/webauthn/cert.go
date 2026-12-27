@@ -569,13 +569,15 @@ func isRevoked(ctx context.Context, c, issuer *certificate) (bool, error) {
 		if id := authorityKeyIDOf(list.Extensions).keyID; fromExtension && len(id) > 0 && !bytes.Equal(id, issuerID) {
 			return false, errors.New("revocation list names another authority key")
 		}
+		// The original's parser reads no entries from a list without nextUpdate.
+		if list.NextUpdate.IsZero() {
+			continue
+		}
 		var serials []string
 		for _, entry := range list.Revoked {
 			serials = append(serials, string(entry.Serial.Bytes))
 		}
-		if !list.NextUpdate.IsZero() {
-			revocationCache.Store(key, revocations{serials, list.NextUpdate})
-		}
+		revocationCache.Store(key, revocations{serials, list.NextUpdate})
 		if slices.Contains(serials, serial) {
 			return true, nil
 		}

@@ -10,7 +10,7 @@ const head = (major: number, n: number) =>
 			? [(major << 5) | 24, n]
 			: [(major << 5) | 25, n >> 8, n & 0xff];
 
-/** Just the CBOR an authenticator writes: integers, strings, bytes and maps. */
+/** Just the CBOR an authenticator writes: integers, strings, bytes, lists and maps. */
 export const cbor = (value: unknown): Buffer => {
 	if (typeof value === 'number') {
 		return Buffer.from(value < 0 ? head(1, -value - 1) : head(0, value));
@@ -20,6 +20,9 @@ export const cbor = (value: unknown): Buffer => {
 	}
 	if (value instanceof Uint8Array) {
 		return Buffer.concat([Buffer.from(head(2, value.length)), value]);
+	}
+	if (Array.isArray(value)) {
+		return Buffer.concat([Buffer.from(head(4, value.length)), ...value.map(cbor)]);
 	}
 	const entries =
 		value instanceof Map ? [...value] : Object.entries(value as Record<string, unknown>);
