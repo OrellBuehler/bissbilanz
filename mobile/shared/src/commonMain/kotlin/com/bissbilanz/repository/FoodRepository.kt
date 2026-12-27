@@ -735,6 +735,8 @@ class FoodRepository(
      * reads the local cache instead of asking the server.
      */
     suspend fun whereUsed(id: String): WhereUsed {
+        @Suppress("NAME_SHADOWING")
+        val id = resolveId(id)
         if (appModeManager.isLocal || isLocalOnly(id)) {
             val usage = localFoodUsage(id)
             return WhereUsed(
@@ -887,7 +889,9 @@ class FoodRepository(
         sourceIds: List<String>,
     ): Food {
         requireOnline()
-        val merged = api.mergeFoods(keeperId, sourceIds)
+        @Suppress("NAME_SHADOWING")
+        val sourceIds = sourceIds.map { resolveId(it) }
+        val merged = api.mergeFoods(resolveId(keeperId), sourceIds)
         withContext(ioDispatcher) {
             cacheFood(merged)
             sourceIds.forEach { id ->

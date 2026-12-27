@@ -13,6 +13,7 @@ import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.api.generated.model.FoodEnrichResponse
 import com.bissbilanz.api.generated.model.FoodEnrichmentJob
 import com.bissbilanz.api.generated.model.FoodEnrichmentStatusResponse
+import com.bissbilanz.api.generated.model.FoodUsageResponse
 import com.bissbilanz.api.generated.model.FoodsListResponse
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.api.generated.model.OpenFoodFactsSearchResponse
@@ -1084,6 +1085,27 @@ class FoodRepositoryTest {
             coEvery { api.getFood("srv-1") } returns TestFixtures.food(id = "srv-1", name = "Skyr")
 
             assertEquals("srv-1", repository.getFood("temp_f1").id)
+        }
+
+    @Test
+    fun mergingAFoodByItsTempIdSendsItsServerIdOnceUploaded() =
+        runTest {
+            coEvery { syncQueue.resolveId("temp_f1") } returns "srv-1"
+            seedFoodInCache(TestFixtures.food(id = "srv-1", name = "Skyr"))
+            coEvery { api.mergeFoods("keeper", listOf("srv-1")) } returns TestFixtures.food(id = "keeper", name = "Skyr nature")
+
+            repository.mergeFoods(keeperId = "keeper", sourceIds = listOf("temp_f1"))
+
+            assertNull(repository.getFoodCached("srv-1"))
+        }
+
+    @Test
+    fun whereUsedAsksTheServerForAFoodOpenedByItsTempIdOnceUploaded() =
+        runTest {
+            coEvery { syncQueue.resolveId("temp_f1") } returns "srv-1"
+            coEvery { api.getFoodUsage("srv-1") } returns FoodUsageResponse(emptyList(), 3, emptyList(), emptyList())
+
+            assertEquals(3, repository.whereUsed("temp_f1").totalEntries)
         }
 
     @Test
