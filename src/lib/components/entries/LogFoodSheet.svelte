@@ -66,7 +66,8 @@
 	import { mealPlanService } from '$lib/services/meal-plan-service.svelte';
 	import { LEFTOVER_DAYS, openLeftovers } from '$lib/meal-plan/plan';
 	import type { PlannedMealDraft } from '$lib/meal-plan/types';
-	import { mealShortLabel, planDayLabel, shortWeekday } from '$lib/utils/meal-plan-view';
+	import { mealShortLabel } from '$lib/utils/meal-plan-view';
+	import { planDayLabel, shortWeekday } from '$lib/utils/ledger-dates';
 	import { formatServings } from '$lib/utils/number';
 	import { shiftDate } from '$lib/utils/dates';
 	import type { DexiePlannedMeal } from '$lib/db/types';
@@ -96,6 +97,8 @@
 	let quickName = $state('');
 	let plannedMealId = $state<string | null>(null);
 	let note = $state('');
+	// A second tap while a meal is being planned would plan it twice.
+	let planSaving = $state(false);
 	let tab = $state<Tab>('recent');
 	let query = $state('');
 	let dayPickerOpen = $state(false);
@@ -128,6 +131,7 @@
 		quickName = request.quickName ?? '';
 		plannedMealId = request.plannedMealId ?? null;
 		note = '';
+		planSaving = false;
 		people = 1;
 		dayPickerOpen = false;
 		expandedKey = null;
@@ -209,6 +213,8 @@
 	);
 
 	async function savePlanned(source: Partial<PlannedMealDraft>, name: string) {
+		if (planSaving) return;
+		planSaving = true;
 		const meal: PlannedMealDraft = {
 			id: crypto.randomUUID(),
 			date,
@@ -216,7 +222,7 @@
 			foodId: null,
 			recipeId: null,
 			servings: 1,
-			people,
+			people: 1,
 			cookedServings: null,
 			leftoverOfId: null,
 			quickName: null,
@@ -242,7 +248,7 @@
 								quickFat: patch.quickFat,
 								quickFiber: patch.quickFiber
 							};
-				await mealPlanService.update(swapId, {
+				const result = await mealPlanService.update(swapId, {
 					...sourceOf,
 					date,
 					mealType,
@@ -250,13 +256,23 @@
 					cookedServings: null,
 					leftoverOfId: null
 				});
+				// The service has said why.
+				if (result.status === 'error') {
+					planSaving = false;
+					return;
+				}
 				toast.success(m.mealplan_swapped({ name }));
 			} else {
-				await mealPlanService.create(meal);
+				const result = await mealPlanService.create(meal);
+				if (result.status === 'error') {
+					planSaving = false;
+					return;
+				}
 				toast.success(m.mealplan_added({ name }));
 			}
 			logFood.open = false;
 		} catch (err) {
+			planSaving = false;
 			Sentry.captureException(err, { extra: { context: 'LogFoodSheet.savePlanned' } });
 			toast.error(m.mealplan_add_failed({ name }));
 		}
@@ -274,8 +290,7 @@
 				quickFat: cook.quickFat,
 				quickFiber: cook.quickFiber,
 				leftoverOfId: cook.id,
-				servings: Math.min(1, rest),
-				people: 1
+				servings: Math.min(1, rest)
 			},
 			cook.name
 		);
@@ -605,7 +620,7 @@
 		people = 1;
 	}
 
-	async function log(item: LogFoodItem, amount: number) {
+	async function log(item: LogFoodItem, amount: number, forPeople = 1) {
 		busyKey = item.key;
 		try {
 			const resolved = await resolve(item);
@@ -613,8 +628,8 @@
 			if (planning) {
 				await savePlanned(
 					resolved.kind === 'recipe'
-						? { recipeId: resolved.id, servings: amount }
-						: { foodId: resolved.id, servings: amount },
+						? { recipeId: resolved.id, servings: amount, people: forPeople }
+						: { foodId: resolved.id, servings: amount, people: forPeople },
 					resolved.name
 				);
 				return;
@@ -668,6 +683,13 @@
 			Sentry.captureException(err, { extra: { context: 'LogFoodSheet.logQuick' } });
 			toast.error(m.ledger_log_failed({ name: payload.quickName ?? m.add_food_tab_quick() }));
 		}
+	}
+
+	// Leaving the quick entry of a planned keyword drops the meal it was opened for.
+	function back() {
+		view = 'list';
+		plannedMealId = null;
+		quickName = '';
 	}
 
 	function setTab(next: string) {
@@ -760,11 +782,11 @@
 		expanded={expandedKey === item.key}
 		{servings}
 		{remainingKcal}
-		busy={busyKey === item.key}
+		busy={busyKey === item.key || (planSaving && expandedKey === item.key)}
 		onToggle={() => toggle(item)}
 		onQuickAdd={() => log(item, 1)}
 		onServingsChange={(v) => (servings = v)}
-		onAdd={() => log(item, servings)}
+		onAdd={() => log(item, servings, people)}
 		onDetails={() => (logFood.open = false)}
 		plan={planning
 			? { people, onPeopleChange: swapId ? undefined : (value) => (people = value) }
@@ -839,7 +861,7 @@
 		</div>
 		<div class="-mr-3 flex shrink-0 items-center">
 			{#if view !== 'list'}
-				<HeaderTextAction dismiss onclick={() => (view = 'list')}>
+				<HeaderTextAction dismiss onclick={back}>
 					<ChevronLeft class="-ml-1 size-4" />{m.common_back()}
 				</HeaderTextAction>
 			{:else if !planning}
@@ -880,6 +902,7 @@
 				initialName={quickName}
 				submitLabel={planning ? m.mealplan_add_to_plan() : undefined}
 				withTime={!planning}
+				disabled={planSaving}
 			/>
 		{/key}
 	{:else if view === 'note'}
@@ -891,7 +914,7 @@
 				bind:value={note}
 				onkeydown={(event: KeyboardEvent) => event.key === 'Enter' && planNote()}
 			/>
-			<Button size="lg" class="w-full" disabled={!note.trim()} onclick={planNote}>
+			<Button size="lg" class="w-full" disabled={!note.trim() || planSaving} onclick={planNote}>
 				{m.mealplan_add_to_plan()}
 			</Button>
 		</div>
@@ -963,6 +986,7 @@
 								})}
 								calories={cook.calories === null ? null : cook.calories * Math.min(1, rest)}
 								onAdd={() => planLeftover(cook, rest)}
+								busy={planSaving}
 								addLabel={m.mealplan_plan_item({ name: cook.name })}
 							/>
 						{/each}

@@ -2,34 +2,11 @@ import { eatenServings, leftoverRest } from '$lib/meal-plan/plan';
 import { orderBrand, knownCategory } from '$lib/meal-plan/food-match';
 import { shoppingAmount, type CookingRow, type ShoppingGroup } from '$lib/meal-plan/shopping';
 import type { PlannedMeal, PlanWeek, ShoppingItem, ShoppingUse } from '$lib/meal-plan/types';
-import { appLocale } from '$lib/utils/ledger-dates';
+import { rangeText, shortWeekday } from '$lib/utils/ledger-dates';
 import { orderMealTypes } from '$lib/utils/meals';
 import { mealLabel } from '$lib/utils/meal-label';
 import { formatNumber, formatServings } from '$lib/utils/number';
 import * as m from '$lib/paraglide/messages';
-
-const format = (date: string, options: Intl.DateTimeFormatOptions) =>
-	new Intl.DateTimeFormat(appLocale(), { ...options, timeZone: 'UTC' }).format(
-		new Date(`${date}T00:00:00Z`)
-	);
-
-/** "Di" / "Tue". */
-export const shortWeekday = (date: string): string =>
-	format(date, { weekday: 'short' }).replace('.', '');
-
-/** "Mo 28" / "Mon 28". */
-export const weekdayDayLabel = (date: string): string =>
-	`${shortWeekday(date)} ${format(date, { day: 'numeric' })}`;
-
-const dayMonth = (date: string): string => format(date, { day: 'numeric', month: 'short' });
-
-/** "Mo 28. Dez." / "Mon 28 Dec". */
-export const planDayLabel = (date: string): string => `${shortWeekday(date)} ${dayMonth(date)}`;
-
-export const rangeText = (from: string, to: string) => ({
-	from: dayMonth(from),
-	to: dayMonth(to)
-});
 
 export const weekEyebrow = (week: Pick<PlanWeek, 'isoWeek' | 'start' | 'end'>): string =>
 	m.mealplan_week_eyebrow({ week: week.isoWeek, ...rangeText(week.start, week.end) });

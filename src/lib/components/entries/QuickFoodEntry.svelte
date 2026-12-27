@@ -33,9 +33,16 @@
 		/** Replaces "Add": the form also plans meals, which have no time. */
 		submitLabel?: string;
 		withTime?: boolean;
+		disabled?: boolean;
 	};
 
-	let { onSubmit, initialName = '', submitLabel, withTime = true }: Props = $props();
+	let {
+		onSubmit,
+		initialName = '',
+		submitLabel,
+		withTime = true,
+		disabled = false
+	}: Props = $props();
 
 	let eatenTime = $state(currentTime24h());
 
@@ -185,7 +192,7 @@
 	<Button
 		size="lg"
 		class="w-full"
-		disabled={quickCalories == null || quickCalories <= 0}
+		disabled={disabled || quickCalories == null || quickCalories <= 0}
 		onclick={submit}
 	>
 		{submitLabel ?? m.quick_log_add()}

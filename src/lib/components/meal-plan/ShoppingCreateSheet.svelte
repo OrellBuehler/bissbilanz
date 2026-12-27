@@ -11,6 +11,7 @@
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import Stepper from '$lib/components/ledger/Stepper.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import {
@@ -26,12 +27,8 @@
 	import { goto } from '$lib/i18n';
 	import { shiftDate, today } from '$lib/utils/dates';
 	import { defaultShoppingPeriod } from '$lib/utils/meal-plan-period';
-	import {
-		amountText,
-		cookingCaption,
-		planDayLabel,
-		storedCookedServings
-	} from '$lib/utils/meal-plan-view';
+	import { amountText, cookingCaption, storedCookedServings } from '$lib/utils/meal-plan-view';
+	import { planDayLabel } from '$lib/utils/ledger-dates';
 	import type { DexiePlannedMeal, DexieShoppingItem, DexieShoppingPref } from '$lib/db/types';
 	import * as m from '$lib/paraglide/messages';
 
@@ -51,6 +48,8 @@
 	let data = $state.raw<ShoppingData | null>(null);
 	let loading = $state(false);
 	let saving = $state(false);
+	let listSynced = $state(false);
+	let failed = $state(false);
 	// Ids for the items a rebuild creates; the same ones while the sheet is open.
 	let ids: string[] = [];
 
@@ -67,7 +66,10 @@
 			ticks = {};
 			data = null;
 			ids = [];
-			void shoppingService.refresh();
+			// Items and pantry choices of the server come first, or a new device
+			// would create its items again. Offline the refresh gives up.
+			listSynced = false;
+			void shoppingService.refresh().then(() => (listSynced = true));
 		});
 	});
 
@@ -111,11 +113,17 @@
 		void sources;
 		const run = ++loads;
 		loading = true;
+		failed = false;
 		void untrack(() => loadShoppingData(cooking))
 			.then((loaded) => {
 				if (run === loads) data = loaded;
 			})
-			.catch((err) => Sentry.captureException(err, { extra: { context: 'shopping-create.load' } }))
+			.catch((err) => {
+				Sentry.captureException(err, { extra: { context: 'shopping-create.load' } });
+				if (run !== loads) return;
+				data = null;
+				failed = true;
+			})
 			.finally(() => {
 				if (run === loads) loading = false;
 			});
@@ -154,12 +162,26 @@
 		return rebuildShoppingList({ ...input, today: today(), items: itemsQuery.value, ids });
 	});
 	const updating = $derived(itemsQuery.value.some((item) => item.fromPlan && !item.checked));
+	const edited = $derived.by(() => {
+		if (!input) return false;
+		const stored = shoppingNeeds({ ...input, meals, prefs: prefsQuery.value as ShoppingPref[] });
+		return (
+			staples.some((need) =>
+				stored.some(
+					(other) => nameKey(other.key) === nameKey(need.key) && other.pantry !== need.pantry
+				)
+			) || adjusted.some((meal, index) => meal.cookedServings !== meals[index].cookedServings)
+		);
+	});
 	const hasChanges = $derived(
-		!!changes && changes.create.length + changes.update.length + changes.remove.length > 0
+		!!changes &&
+			(edited || changes.create.length + changes.update.length + changes.remove.length > 0)
 	);
-	const missing = $derived(data?.missing ?? []);
+	const missing = $derived(
+		failed ? [...new Set(cooking.map((meal) => meal.name))] : (data?.missing ?? [])
+	);
 	const ready = $derived(
-		synced === span.join('|') && !loading && !!changes && missing.length === 0
+		synced === span.join('|') && listSynced && !loading && !!changes && missing.length === 0
 	);
 
 	async function create() {
@@ -267,7 +289,9 @@
 						<div class="flex min-h-15 items-center gap-3 border-b border-hairline py-2">
 							<div class="flex min-w-0 flex-1 flex-col gap-[3px]">
 								<span class="type-body break-words text-ink">{row.name}</span>
-								<span class="type-label text-ink-secondary">{cookingCaption(row, value)}</span>
+								<span class="type-label text-ink-secondary"
+									><NumText text={cookingCaption(row, value)} /></span
+								>
 							</div>
 							<Stepper
 								{value}

@@ -237,10 +237,12 @@ async function copy(from: string, to: string): Promise<number> {
 	// A meal that is eaten as leftovers needs the one that cooks it to exist first.
 	const ordered = drafts.sort((a, b) => Number(!!a.leftoverOfId) - Number(!!b.leftoverOfId));
 	const start = Date.now();
+	let copied = 0;
 	for (const [index, draft] of ordered.entries()) {
-		await create(draft, new Date(start + index).toISOString());
+		const result = await create(draft, new Date(start + index).toISOString());
+		if (result.status !== 'error') copied += 1;
 	}
-	return ordered.length;
+	return copied;
 }
 
 export const mealPlanService = {

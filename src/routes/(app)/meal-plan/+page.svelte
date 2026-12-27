@@ -31,13 +31,8 @@
 	import { goto } from '$lib/i18n';
 	import { isValidIsoDate, shiftDate, today } from '$lib/utils/dates';
 	import { formatKcal } from '$lib/utils/number';
-	import {
-		mealShortLabel,
-		planDayLabel,
-		planMealTypes,
-		weekEyebrow,
-		weekdayDayLabel
-	} from '$lib/utils/meal-plan-view';
+	import { mealShortLabel, planMealTypes, weekEyebrow } from '$lib/utils/meal-plan-view';
+	import { planDayLabel, weekdayDayLabel } from '$lib/utils/ledger-dates';
 	import type { DexiePlannedMeal } from '$lib/db/types';
 	import * as m from '$lib/paraglide/messages';
 

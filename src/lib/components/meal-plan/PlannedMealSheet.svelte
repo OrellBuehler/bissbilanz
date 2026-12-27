@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as Sentry from '@sentry/sveltekit';
+	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { parseDate, type DateValue } from '@internationalized/date';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -19,7 +20,8 @@
 	import { goto } from '$lib/i18n';
 	import { DEFAULT_MEAL_TYPES, orderMealTypes } from '$lib/utils/meals';
 	import { mealLabel } from '$lib/utils/meal-label';
-	import { mealKcal, planDayLabel, storedCookedServings } from '$lib/utils/meal-plan-view';
+	import { mealKcal, storedCookedServings } from '$lib/utils/meal-plan-view';
+	import { planDayLabel } from '$lib/utils/ledger-dates';
 	import { formatKcal } from '$lib/utils/number';
 	import { shiftDate, today } from '$lib/utils/dates';
 	import { logPlannedMeal } from './log-planned';
@@ -41,16 +43,18 @@
 	let people = $state(1);
 	let cooked = $state<number | null>(null);
 	let dayPickerOpen = $state(false);
-	let edited: string | null = null;
+	// The meal as it was opened: only what the user changed since then is written,
+	// so a change from another device is not undone.
+	let opened = $state.raw<DexiePlannedMeal | null>(null);
 
 	// Only opening another meal resets the fields, not a background refresh of this one.
 	$effect.pre(() => {
 		if (!open) {
-			edited = null;
+			opened = null;
 			return;
 		}
-		if (!meal || edited === meal.id) return;
-		edited = meal.id;
+		if (!meal || untrack(() => opened?.id) === meal.id) return;
+		opened = meal;
 		date = meal.date;
 		mealType = meal.mealType;
 		servings = meal.servings;
@@ -91,30 +95,32 @@
 	const canLog = $derived(!!meal && !meal.logged && date <= today());
 
 	function changes(): PlannedMealPatch {
-		if (!meal || !draft) return {};
+		if (!meal || !draft || !opened) return {};
 		const patch: PlannedMealPatch = {};
-		if (date !== meal.date) patch.date = date;
-		if (mealType !== meal.mealType) patch.mealType = mealType;
-		if (servings !== meal.servings) patch.servings = servings;
-		if (people !== meal.people) patch.people = people;
-		if (cooks) {
+		if (date !== opened.date) patch.date = date;
+		if (mealType !== opened.mealType) patch.mealType = mealType;
+		if (servings !== opened.servings) patch.servings = servings;
+		if (people !== opened.people) patch.people = people;
+		if (cooks && (cooked !== opened.cookedServings || servings !== opened.servings)) {
 			const stored = storedCookedServings(others, draft, cookedShown);
 			if (stored !== meal.cookedServings) patch.cookedServings = stored;
 		}
 		return patch;
 	}
 
-	async function save(): Promise<boolean> {
-		if (!meal) return false;
+	/** Returns the meal as it now is, or null when it could not be saved. */
+	async function save(): Promise<DexiePlannedMeal | null> {
+		if (!meal) return null;
 		const patch = changes();
-		if (Object.keys(patch).length === 0) return true;
+		const saved = { ...meal, ...patch } as DexiePlannedMeal;
+		if (Object.keys(patch).length === 0) return saved;
 		try {
-			await mealPlanService.update(meal.id, patch);
-			return true;
+			const result = await mealPlanService.update(meal.id, patch);
+			return result.status === 'error' ? null : saved;
 		} catch (err) {
 			Sentry.captureException(err, { extra: { context: 'PlannedMealSheet.save' } });
 			toast.error(m.mealplan_save_failed());
-			return false;
+			return null;
 		}
 	}
 
@@ -124,9 +130,8 @@
 
 	/** Saves what was changed, closes, and goes on with the meal as it now is. */
 	async function then(next: (saved: DexiePlannedMeal) => unknown) {
-		if (!meal || !draft) return;
-		const saved = draft;
-		if (!(await save())) return;
+		const saved = await save();
+		if (!saved) return;
 		open = false;
 		await next(saved);
 	}

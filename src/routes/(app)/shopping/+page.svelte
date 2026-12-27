@@ -25,10 +25,10 @@
 		amountText,
 		categoryTitle,
 		openUseRange,
-		rangeText,
 		shareText,
 		usesCaption
 	} from '$lib/utils/meal-plan-view';
+	import { rangeText } from '$lib/utils/ledger-dates';
 	import { cn } from '$lib/utils';
 	import type { DexieShoppingItem } from '$lib/db/types';
 	import * as m from '$lib/paraglide/messages';

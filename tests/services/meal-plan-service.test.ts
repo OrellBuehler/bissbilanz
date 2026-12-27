@@ -288,3 +288,14 @@ describe('refresh', () => {
 		expect((await db.plannedMeals.get('b'))?.recipeId).toBe('realr');
 	});
 });
+
+// Last, as the refused create reloads its day, which the service remembers.
+describe('copying online', () => {
+	test('a meal the server refuses is not counted as copied', async () => {
+		await db.plannedMeals.put(meal('m1', { date: '2026-12-21' }));
+		vi.stubGlobal('navigator', { onLine: true });
+		h.answers.set('POST /api/meal-plan', { status: 400 });
+
+		expect(await mealPlanService.copy('2026-12-21', '2026-12-28')).toBe(0);
+	});
+});

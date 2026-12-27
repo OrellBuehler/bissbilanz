@@ -9,15 +9,13 @@ import {
 	mealKcal,
 	mealShortLabel,
 	openUseRange,
-	planDayLabel,
 	planMealTypes,
-	rangeText,
 	shareText,
 	storedCookedServings,
 	usesCaption,
-	weekdayDayLabel,
 	weekEyebrow
 } from '$lib/utils/meal-plan-view';
+import { planDayLabel, rangeText, weekdayDayLabel } from '$lib/utils/ledger-dates';
 
 const meal = (id: string, over: Partial<PlannedMeal> = {}) =>
 	({
