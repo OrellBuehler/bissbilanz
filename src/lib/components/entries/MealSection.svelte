@@ -73,6 +73,12 @@
 	const label = $derived(mealLabel(title));
 	const kcal = (entry: Entry) => (entry.calories ?? 0) * entry.servings;
 	const total = $derived(entries.reduce((sum, entry) => sum + kcal(entry), 0));
+	const totalText = $derived(entries.length > 0 ? formatKcal(total) : undefined);
+	const plannedStatus = $derived(
+		planned.length > 0 && plannedCalories(planned) > 0
+			? m.mealplan_planned_status({ value: formatKcal(plannedCalories(planned)) })
+			: undefined
+	);
 
 	const editable = (entry: Entry): EditableEntry => ({
 		id: entry.id,
@@ -110,13 +116,7 @@
 
 <!-- A meal is a Ledger group: name and total on an ink rule, one row per entry. -->
 <section class="flex flex-col" aria-label={label}>
-	<SectionHeader
-		title={label}
-		total={entries.length > 0 ? formatKcal(total) : undefined}
-		status={planned.length > 0 && plannedCalories(planned) > 0
-			? m.mealplan_planned_status({ value: formatKcal(plannedCalories(planned)) })
-			: undefined}
-	>
+	<SectionHeader title={label} total={totalText} status={plannedStatus}>
 		{#snippet trailing()}
 			{#if !readonly && onAdd}
 				<SectionAction label={m.ledger_add_to_meal({ meal: label })} icon={Plus} onclick={onAdd} />
