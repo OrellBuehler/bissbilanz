@@ -15,7 +15,13 @@ import { BASE_ENV, PUBLIC_ORIGIN, ROOT, WORK_DIR, type Side } from './config';
 import { urlOf } from './database';
 import type { Upstream } from './upstream';
 
-export type Profile = { name: string; env?: Record<string, string | undefined>; now?: string };
+export type Profile = {
+	name: string;
+	env?: Record<string, string | undefined>;
+	now?: string;
+	/** Puts a page server behind the Go server, as in production; without one, what is not ported answers 501. */
+	pages?: boolean;
+};
 
 const newest = (dir: string): number => {
 	let latest = 0;
@@ -85,7 +91,8 @@ export class Server {
 		readonly url: string,
 		readonly logFile: string,
 		readonly uploads: string,
-		private readonly child: ChildProcess
+		private readonly child: ChildProcess,
+		private readonly pages?: Server
 	) {}
 
 	static async start(
@@ -93,13 +100,25 @@ export class Server {
 		run: string,
 		database: string,
 		upstream: Upstream,
-		profile: Profile
-	) {
+		profile: Profile,
+		role = side as string
+	): Promise<Server> {
+		const pages =
+			profile.pages && side === 'go'
+				? await Server.start(
+						'ts',
+						run,
+						database,
+						upstream,
+						{ ...profile, env: { ...profile.env, PAGES_ONLY: 'true' } },
+						'pages'
+					)
+				: undefined;
 		const port = freePort();
 		const dir = join(WORK_DIR, 'runs', run);
-		const uploads = join(dir, `uploads-${side}-${profile.name}`);
+		const uploads = join(dir, `uploads-${role}-${profile.name}`);
 		mkdirSync(uploads, { recursive: true });
-		const logFile = join(dir, `${side}-${profile.name}.log`);
+		const logFile = join(dir, `${role}-${profile.name}.log`);
 		const log = openSync(logFile, 'w');
 		const env: Record<string, string | undefined> = {
 			PATH: process.env.PATH,
@@ -113,6 +132,7 @@ export class Server {
 			PARITY_UPSTREAM: upstream.url[side],
 			PARITY_UPSTREAM_H2: upstream.h2[side],
 			PARITY_NOW: profile.now,
+			PAGES_URL: pages?.url,
 			...profile.env
 		};
 		const [command, args] =
@@ -132,7 +152,7 @@ export class Server {
 			env: env as NodeJS.ProcessEnv,
 			stdio: ['ignore', log, log]
 		});
-		const server = new Server(side, `http://127.0.0.1:${port}`, logFile, uploads, child);
+		const server = new Server(side, `http://127.0.0.1:${port}`, logFile, uploads, child, pages);
 		await server.ready();
 		return server;
 	}
@@ -165,5 +185,6 @@ export class Server {
 
 	stop() {
 		this.child.kill('SIGTERM');
+		this.pages?.stop();
 	}
 }

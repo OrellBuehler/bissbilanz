@@ -130,6 +130,10 @@ export class Scenario {
 		return this.env.db;
 	}
 
+	url(side: Side) {
+		return this.env.servers[side].url;
+	}
+
 	get uploads(): Record<Side, string> {
 		return { ts: this.env.servers.ts.uploads, go: this.env.servers.go.uploads };
 	}
@@ -260,6 +264,7 @@ export class Scenario {
 			);
 		}
 		for (const [pattern, replacement] of o.replace ?? []) out = out.replace(pattern, replacement);
+		out = out.replace(/nonce(=\\?"|-)[\w+/]{22}==/g, 'nonce$1<nonce>');
 		return this.normalizer.text(side, out);
 	}
 
@@ -268,7 +273,9 @@ export class Scenario {
 		answer.headers.forEach((value, name) => {
 			if (IGNORED_HEADERS.has(name)) return;
 			// A masked or labelled body may differ in length; an equal one may not.
-			if (name === 'content-length' && !sameBody) return;
+			if (name === 'content-length' && (!sameBody || value === '0')) return;
+			// The hash of a page covers its script nonce.
+			if (name === 'etag' && answer.headers.get('content-type')?.startsWith('text/html')) return;
 			lines.push(`${name}: ${this.clean(side, value, o)}`);
 		});
 		return lines.sort();

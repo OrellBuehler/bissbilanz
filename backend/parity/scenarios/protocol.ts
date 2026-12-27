@@ -1,0 +1,432 @@
+import { connect } from 'node:net';
+import { SIDES } from '../lib/config';
+import { scenario, type RequestOptions, type Scenario, type User } from '../lib/scenario';
+
+const WEIGHT = { weightKg: 70, entryDate: '2026-04-01' };
+
+const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
+const each = async (
+	t: Scenario,
+	user: User | null,
+	method: string,
+	path: string,
+	cases: RequestOptions[]
+) => {
+	for (const options of cases) await t.req(user, method, path, options);
+};
+
+scenario('methods', async (t) => {
+	const user = await t.user();
+	for (const method of ['GET', 'HEAD', 'OPTIONS', 'PUT', 'PATCH', 'DELETE', 'POST', 'PROPFIND']) {
+		for (const path of ['/api/weight', '/api/health', `/api/weight/${t.id('missing')}`]) {
+			const body = ['PUT', 'PATCH', 'POST', 'DELETE'].includes(method) ? {} : undefined;
+			await t.req(user, method, path, { body });
+			await t.req(user, method, path, { body, as: 'session' });
+			await t.req(null, method, path, { body });
+		}
+	}
+});
+
+const PAGES = { profile: { name: 'pages', pages: true } };
+
+scenario(
+	'paths',
+	async (t) => {
+		const user = await t.user();
+		for (const path of [
+			'/api/weight/',
+			'/api/weight/?limit=1&x=%20',
+			'/api/weight//',
+			'/api//weight',
+			'/api/%77eight',
+			'/api/weight%2Flatest',
+			'/api/weight/latest/',
+			'/api/weight/%E4',
+			'/api/Weight',
+			'/de/api/weight',
+			'/de/api/weight/',
+			'/en/api/weight',
+			'/api/weight?x-sveltekit-invalidated=1',
+			'/api/weight?x-sveltekit-trailing-slash=1',
+			'/api/weight?limit=1&limit=2',
+			'/api/weight?limit=%zz',
+			'/api/weight?limit=+1',
+			'/api/weight?limit',
+			'/api/health/',
+			'/api/health?x=1'
+		]) {
+			await t.req(user, 'GET', path);
+			await t.req(user, 'GET', path, { as: 'session' });
+			await t.req(null, 'GET', path);
+		}
+		await t.req(user, 'POST', '/api/weight/', { body: WEIGHT });
+		await t.req(user, 'DELETE', '/de/api/weight/latest');
+	},
+	PAGES
+);
+
+scenario(
+	'pages',
+	async (t) => {
+		const user = await t.user();
+		for (const path of [
+			'/',
+			'/de',
+			'/de/',
+			'/today',
+			'/weight',
+			'/de/weight',
+			'/nowhere',
+			'/login',
+			'/privacy/',
+			'/sitemap.xml',
+			'/robots.txt',
+			'/weight/__data.json',
+			'/_app/version.json',
+			'/api/nowhere'
+		]) {
+			await t.req(user, 'GET', path, { as: 'session' });
+			await t.req(null, 'GET', path);
+			await t.req(null, 'HEAD', path);
+		}
+	},
+	PAGES
+);
+
+scenario('who is asking', async (t) => {
+	const user = await t.user();
+	await t.addToken(user.id, `narrow-${t.salt}`, ['widgets:read']);
+	await t.addToken(user.id, `none-${t.salt}`, []);
+	await t.db.both(
+		`INSERT INTO oauth_tokens (id, client_id, user_id, access_token_hash, expires_at, scopes, created_at, family_id)
+		 VALUES ($1, 'bissbilanz-mobile', $2, encode(sha256($3::bytea), 'hex'), $5, '{mcp:access}', now(), $4)`,
+		[t.id('expired'), user.id, `expired-${t.salt}`, t.id('expired family'), minutesFromNow(-60)]
+	);
+	const bearer = (token: string): RequestOptions => ({
+		as: 'none',
+		headers: { authorization: token }
+	});
+	await each(t, user, 'GET', '/api/weight', [
+		bearer(`Bearer narrow-${t.salt}`),
+		bearer(`Bearer none-${t.salt}`),
+		bearer(`Bearer expired-${t.salt}`),
+		bearer(`Bearer ${user.token} `),
+		bearer(`bearer ${user.token}`),
+		bearer(`Bearer  ${user.token}`),
+		bearer('Bearer unknown'),
+		bearer('Bearer '),
+		bearer('Basic eDp5'),
+		{ as: 'none', headers: { cookie: 'session=unknown' } },
+		{ as: 'none', headers: { cookie: `a=1; session=${user.session}; b="2"` } },
+		{ as: 'none', headers: { cookie: `session="${user.session}"` } },
+		{ as: 'none', headers: { cookie: `session=${user.session}x; session=${user.session}` } },
+		{
+			as: 'none',
+			headers: { cookie: 'session=unknown', authorization: `Bearer ${user.token}` },
+			note: 'a stale cookie beside a good token'
+		}
+	]);
+	await t.req(user, 'POST', '/api/weight', { ...bearer(`Bearer narrow-${t.salt}`), body: WEIGHT });
+});
+
+scenario('sessions near their end', async (t) => {
+	const user = await t.user();
+	for (const [name, minutes] of [
+		['gone', -1],
+		['soon', 60],
+		['half', 60 * 24 * 3]
+	] as const) {
+		await t.db.both(
+			`INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at)
+			 VALUES ($1, $2, encode(sha256($3::bytea), 'hex'), $4, $5)`,
+			[
+				t.id(name),
+				user.id,
+				`${name}-${t.salt}`,
+				minutesFromNow(minutes),
+				minutesFromNow(-60 * 24 * 20)
+			]
+		);
+		await t.req(user, 'GET', '/api/weight', {
+			as: 'none',
+			headers: { cookie: `session=${name}-${t.salt}` },
+			note: name
+		});
+	}
+});
+
+scenario('cross-site requests', async (t) => {
+	const user = await t.user();
+	for (const method of ['POST', 'DELETE', 'GET']) {
+		const path = method === 'DELETE' ? `/api/weight/${t.id('missing')}` : '/api/weight';
+		const body = method === 'POST' ? WEIGHT : undefined;
+		for (const headers of [
+			{ 'sec-fetch-site': 'cross-site' },
+			{ 'sec-fetch-site': 'same-site' },
+			{ 'sec-fetch-site': 'none' },
+			{ 'sec-fetch-site': '', origin: 'https://evil.example' },
+			{ 'sec-fetch-site': '', origin: 'http://parity.test' },
+			{ 'sec-fetch-site': '', origin: 'null' },
+			{ 'sec-fetch-site': 'cross-site', origin: 'http://parity.test' },
+			{ 'sec-fetch-site': 'same-origin', origin: 'https://evil.example' },
+			{ 'sec-fetch-site': '', referer: 'https://evil.example/x' }
+		] as Record<string, string>[]) {
+			await t.req(user, method, path, { as: 'session', headers, body });
+			await t.req(user, method, path, { headers, body });
+		}
+	}
+	await t.req(user, 'POST', '/api/weight', {
+		as: 'session',
+		raw: 'weightKg=70&entryDate=2026-04-01',
+		headers: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': '' }
+	});
+	await t.req(user, 'POST', '/api/weight', {
+		raw: 'weightKg=70',
+		headers: { 'content-type': 'text/plain' }
+	});
+});
+
+scenario('bodies', async (t) => {
+	const user = await t.user({ empty: true });
+	const text = JSON.stringify(WEIGHT);
+	for (const raw of [
+		'',
+		' ',
+		'{',
+		'{"weightKg":70,}',
+		`\uFEFF${text}`,
+		`${text} x`,
+		`${text}\n`,
+		'{"weightKg":70,"weightKg":71,"entryDate":"2026-04-01"}',
+		'{"__proto__":{"weightKg":70},"entryDate":"2026-04-01"}',
+		'{"weightKg":70,"entryDate":"2026-04-01","notes":"\\ud800"}',
+		'{"weightKg":70,"entryDate":"2026-04-01","notes":"a\\u0000b"}',
+		'{"weightKg":7e1,"entryDate":"2026-04-01"}',
+		'{"weightKg":70,"entryDate":"2026-04-01","notes":"\t"}',
+		'NaN',
+		'"x"'
+	]) {
+		await t.req(user, 'POST', '/api/weight', { raw });
+		await t.req(user, 'POST', '/api/weight', {
+			raw,
+			headers: { 'content-type': 'application/json' }
+		});
+	}
+	await t.req(user, 'POST', '/api/weight', { note: 'no body' });
+	await t.req(user, 'POST', '/api/weight', {
+		raw: new Uint8Array([0x7b, 0xff, 0x7d]),
+		note: 'not UTF-8'
+	});
+	await t.req(user, 'POST', '/api/weight', {
+		raw: `{"weightKg":70,"entryDate":"2026-04-01","notes":"${'x'.repeat(600_000)}"}`,
+		note: 'long, but allowed'
+	});
+});
+
+scenario(
+	'too large bodies',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		const of = (length: number) => {
+			const start = '{"weightKg":70,"entryDate":"2026-04-01","notes":"';
+			return `${start}${'x'.repeat(length - start.length - 2)}"}`;
+		};
+		for (const length of [1023, 1024, 1025, 5000]) {
+			await t.req(user, 'POST', '/api/weight', { raw: of(length), note: `${length} bytes` });
+			await t.req(user, 'POST', '/api/weight', {
+				raw: () =>
+					new ReadableStream({
+						start(controller) {
+							const bytes = new TextEncoder().encode(of(length));
+							for (let i = 0; i < bytes.length; i += 500) {
+								controller.enqueue(bytes.slice(i, i + 500));
+							}
+							controller.close();
+						}
+					}),
+				note: `${length} bytes, chunked`
+			});
+			await t.req(user, 'PUT', '/api/weight', { raw: of(length), note: `${length} bytes, PUT` });
+			await t.req(null, 'POST', '/api/weight', { raw: of(length), note: `${length} bytes` });
+		}
+	},
+	{ profile: { name: 'small bodies', env: { BODY_SIZE_LIMIT: '1K' } } }
+);
+
+scenario('error pages', async (t) => {
+	const user = await t.user();
+	for (const accept of [
+		'text/html',
+		'application/json',
+		'*/*',
+		'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+		'application/json, text/html;q=0.9',
+		'text/*',
+		'image/png',
+		''
+	]) {
+		await t.req(user, 'POST', '/api/weight', { raw: '{', headers: { accept } });
+		await t.req(user, 'PUT', '/api/weight', { body: {}, headers: { accept } });
+	}
+});
+
+scenario('app versions', async (t) => {
+	const user = await t.user();
+	for (const headers of [
+		{ 'x-client-platform': 'android', 'x-client-version': '0.0.1' },
+		{ 'x-client-platform': 'ios', 'x-client-version': '1.0' },
+		{ 'x-client-platform': 'ios', 'x-client-version': '99.0.0' },
+		{ 'x-client-platform': 'ios', 'x-client-version': 'abc' },
+		{ 'x-client-platform': 'windows', 'x-client-version': '1.0.0' },
+		{ 'x-client-platform': 'web' },
+		{ 'x-client-version': '1.0.0' },
+		{ 'x-client-platform': 'android', 'x-client-version': '1.2.3-beta', 'x-client-build': '12' }
+	] as Record<string, string>[]) {
+		await t.req(user, 'GET', '/api/weight/latest', { headers });
+		await t.req(user, 'POST', '/api/weight', { headers, body: WEIGHT });
+	}
+});
+
+scenario('repeated writes', async (t) => {
+	const user = await t.user();
+	const other = await t.user();
+	const key = (name: string) => ({ 'idempotency-key': t.id(name) });
+	const first = await t.req(user, 'POST', '/api/weight', { headers: key('a'), body: WEIGHT });
+	await t.req(user, 'POST', '/api/weight', { headers: key('a'), body: WEIGHT, note: 'again' });
+	await t.req(user, 'POST', '/api/weight', {
+		headers: key('a'),
+		body: { ...WEIGHT, weightKg: 71 },
+		note: 'same key, other body'
+	});
+	await t.req(user, 'PATCH', `/api/weight/${first.ref('entry.id')}`, {
+		headers: key('a'),
+		body: { weightKg: 72 },
+		note: 'same key, other route'
+	});
+	await t.req(other, 'POST', '/api/weight', { headers: key('a'), body: WEIGHT });
+	await t.req(user, 'POST', '/api/weight', { headers: key('bad'), body: { weightKg: -1 } });
+	await t.req(user, 'POST', '/api/weight', { headers: key('bad'), body: WEIGHT, note: 'retry' });
+	await t.req(user, 'DELETE', `/api/weight/${first.ref('entry.id')}`, { headers: key('d') });
+	await t.req(user, 'DELETE', `/api/weight/${first.ref('entry.id')}`, { headers: key('d') });
+	for (const value of ['', 'short', 'x'.repeat(300), 'a b c d e f g h', 'ümlaut-12345678']) {
+		await t.req(user, 'POST', '/api/weight', {
+			headers: { 'idempotency-key': encodeURI(value) },
+			body: WEIGHT
+		});
+	}
+	await t.req(null, 'POST', '/api/weight', { headers: key('n'), body: WEIGHT });
+	await t.req(user, 'GET', '/api/weight', { headers: key('g') });
+	for (const at of ['2026-05-01T00:00:00Z', 'yesterday', '2999-01-01T00:00:00Z', '1770000000000']) {
+		await t.req(user, 'POST', '/api/weight', {
+			headers: { ...key(at), 'x-client-edited-at': at },
+			body: WEIGHT
+		});
+	}
+});
+
+scenario('at the same time', async (t) => {
+	const user = await t.user();
+	const headers = { 'idempotency-key': t.id('race') };
+	const answers = await Promise.all(
+		SIDES.map(async (side) => {
+			const url = `${t.url(side)}/api/weight`;
+			const all = await Promise.all(
+				Array.from({ length: 6 }, () =>
+					fetch(url, {
+						method: 'POST',
+						headers: {
+							...headers,
+							authorization: `Bearer ${user.token}`,
+							'content-type': 'application/json'
+						},
+						body: JSON.stringify(WEIGHT)
+					})
+				)
+			);
+			const rows = await t.db.sql[side].unsafe(
+				`SELECT count(*)::int AS n FROM weight_entries WHERE user_id = $1 AND entry_date = $2`,
+				[user.id, WEIGHT.entryDate]
+			);
+			return {
+				rows: rows[0].n,
+				statuses: [...new Set(all.map((r) => r.status))].filter((s) => s !== 503)
+			};
+		})
+	);
+	t.same('one row for one key', answers[0], answers[1]);
+});
+
+scenario('too many writes', async (t) => {
+	const user = await t.user({ empty: true });
+	const missing = `/api/weight/${t.id('missing')}`;
+	const statuses = await Promise.all(
+		SIDES.map(async (side) => {
+			const seen: number[] = [];
+			for (let i = 0; i < 400; i += 25) {
+				const batch = await Promise.all(
+					Array.from({ length: 25 }, () =>
+						fetch(t.url(side) + missing, {
+							method: 'DELETE',
+							headers: { authorization: `Bearer ${user.token}` }
+						})
+					)
+				);
+				seen.push(...batch.map((r) => r.status));
+			}
+			return seen.filter((s) => s === 429).length;
+		})
+	);
+	t.same('refused of 400', statuses[0], statuses[1]);
+	await t.req(user, 'DELETE', missing, {
+		replace: [[/^\d+$/, '<seconds>']],
+		note: 'over the limit'
+	});
+	await t.req(user, 'GET', '/api/weight', { note: 'reads are not limited' });
+});
+
+const rawRequest = (url: string, text: string) =>
+	new Promise<string>((resolve, reject) => {
+		const { hostname, port } = new URL(url);
+		const socket = connect(Number(port), hostname, () => socket.write(text));
+		let out = '';
+		socket.setTimeout(3000, () => socket.end());
+		socket.on('data', (chunk) => (out += chunk.toString('latin1')));
+		socket.on('close', () => resolve(out));
+		socket.on('error', reject);
+	});
+
+scenario('raw requests', async (t) => {
+	const user = await t.user();
+	const auth = `Authorization: Bearer ${user.token}\r\nConnection: close\r\n`;
+	const body = JSON.stringify(WEIGHT);
+	for (const text of [
+		`GET /api/weight/latest HTTP/1.1\r\nHost: other.example\r\n${auth}\r\n`,
+		`GET http://other.example/api/weight/latest HTTP/1.1\r\nHost: x\r\n${auth}\r\n`,
+		`GET /api/../api/weight/latest HTTP/1.1\r\nHost: x\r\n${auth}\r\n`,
+		`GET /api/weight/latest#x HTTP/1.1\r\nHost: x\r\n${auth}\r\n`,
+		`GET /api/weight/./latest HTTP/1.1\r\nHost: x\r\n${auth}\r\n`,
+		`POST /api/weight HTTP/1.1\r\nHost: x\r\n${auth}Transfer-Encoding: chunked\r\n\r\n${body.length.toString(16)}\r\n${body}\r\n0\r\n\r\n`,
+		`GET /api/weight/latest HTTP/1.1\r\nHost: x\r\nX-Client-Platform: ios\r\nX-Client-Platform: ios\r\nX-Client-Version: 1.0.0\r\n${auth}\r\n`,
+		`GET /api/weight/latest HTTP/1.1\r\nHost: x\r\nCookie: session=${user.session}\r\nCookie: a=b\r\nConnection: close\r\n\r\n`
+	]) {
+		const [ts, go] = await Promise.all(
+			SIDES.map(async (side) => {
+				const answer = await rawRequest(t.url(side), text);
+				const [head, ...rest] = answer.split('\r\n\r\n');
+				const [status, ...headers] = head.split('\r\n');
+				return {
+					status,
+					headers: headers
+						.map((h) => h.replace(/^[^:]+/, (name) => name.toLowerCase()))
+						.filter(
+							(h) => !/^(date|connection|keep-alive|transfer-encoding|content-length):/.test(h)
+						)
+						.sort(),
+					body: rest.join('\r\n\r\n').replace(/^[0-9a-f]+\r\n|\r\n0\r\n(\r\n)?$/g, '')
+				};
+			})
+		);
+		t.same(text.slice(0, 70), ts, go);
+	}
+});

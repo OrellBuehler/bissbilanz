@@ -73,6 +73,9 @@ async function startServer() {
 	if (problems.length > 0) {
 		throw new Error(`Invalid environment configuration:\n- ${problems.join('\n- ')}`);
 	}
+	// Behind the Go server this process only renders pages; migrations, clean-ups
+	// and the background workers run there.
+	if (process.env.PAGES_ONLY === 'true') return;
 	if (!migrationsRan) {
 		await runMigrations();
 		migrationsRan = true;

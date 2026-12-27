@@ -1,0 +1,137 @@
+// Command server is the backend. It answers the API and passes the pages on to
+// the SvelteKit server named by PAGES_URL.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/OrellBuehler/bissbilanz/backend/internal"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/auth"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/config"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/hooks"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/jobs"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/outbound"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
+)
+
+func main() {
+	if err := run(); err != nil {
+		log.Printf("[startup] Failed: %v", err)
+		report.Error(context.Background(), err, report.Job("startup"))
+		report.Flush(2 * time.Second)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	if problems := config.Validate(nil); len(problems) > 0 {
+		return fmt.Errorf("invalid environment configuration:\n- %s", strings.Join(problems, "\n- "))
+	}
+	cfg := config.Load(nil)
+	if err := report.Start(cfg.Public.SentryDSN, cfg.Public.SentryEnvironment, cfg.App.Version); err != nil {
+		return err
+	}
+	if !cfg.TestNow.IsZero() {
+		clock.Shift(time.Until(cfg.TestNow))
+	}
+	if cfg.TestUpstream != "" {
+		if err := outbound.Redirect(cfg.TestUpstream); err != nil {
+			return err
+		}
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	database, err := db.Open(ctx, cfg.Database)
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	app.Start(cfg, database)
+	if err := database.Migrate(ctx, ""); err != nil {
+		return fmt.Errorf("migration failed: %w", err)
+	}
+	if err := auth.EnsureMobileClient(ctx); err != nil {
+		return err
+	}
+	jobs.Hourly(ctx, []jobs.Job{
+		{Name: "session-cleanup", Run: auth.CleanExpiredSessions},
+		{Name: "idempotency-cleanup", Run: hooks.CleanupIdempotencyKeys},
+		{Name: "oauth-cleanup", Run: auth.CleanupExpiredOAuthData},
+	})
+
+	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
+	if err := handler.ConfigureFromEnv(os.LookupEnv); err != nil {
+		return err
+	}
+	if target := os.Getenv("PAGES_URL"); target != "" {
+		if handler.Pages, err = web.NewPages(target); err != nil {
+			return err
+		}
+	}
+	return serve(ctx, handler)
+}
+
+func unexpected(e *web.Event, err error) {
+	log.Printf("%s %s: %v", e.Method, e.RouteID, err)
+	report.Error(e.Ctx(), err)
+}
+
+func serve(ctx context.Context, handler http.Handler) error {
+	idle, err := web.IdleTimeout(os.LookupEnv)
+	if err != nil {
+		return err
+	}
+	server := &http.Server{Handler: handler, IdleTimeout: idle, ReadHeaderTimeout: idle}
+
+	network, address := "tcp", net.JoinHostPort(envOr("HOST", "0.0.0.0"), envOr("PORT", "3000"))
+	if socket := os.Getenv("SOCKET_PATH"); socket != "" {
+		network, address = "unix", socket
+		if info, err := os.Stat(socket); err == nil && info.Size() == 0 {
+			if err := os.Remove(socket); err != nil {
+				return err
+			}
+		}
+	}
+	listener, err := net.Listen(network, address)
+	if err != nil {
+		return err
+	}
+	log.Printf("Listening on %s", listener.Addr())
+
+	failed := make(chan error, 1)
+	go func() { failed <- server.Serve(listener) }()
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+	}
+	deadline, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := server.Shutdown(deadline); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	report.Flush(2 * time.Second)
+	return server.Close()
+}
+
+func envOr(name, fallback string) string {
+	if v, ok := os.LookupEnv(name); ok {
+		return v
+	}
+	return fallback
+}
