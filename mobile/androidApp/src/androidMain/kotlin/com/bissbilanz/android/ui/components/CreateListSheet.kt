@@ -35,6 +35,7 @@ import com.bissbilanz.mealplan.CookingRow
 import com.bissbilanz.mealplan.ShoppingNeed
 import kotlinx.datetime.LocalDate
 import org.koin.androidx.compose.koinViewModel
+import java.util.UUID
 
 /** Makes the shopping list from the plan: the period, how much is cooked and what is still at home. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,7 +50,8 @@ fun CreateListSheet(
     var pickingFrom by rememberSaveable { mutableStateOf(false) }
     var pickingTo by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(shownWeek) { viewModel.open(shownWeek) }
+    val sheet = rememberSaveable { UUID.randomUUID().toString() }
+    LaunchedEffect(sheet) { viewModel.open(sheet, shownWeek) }
 
     if (pickingFrom || pickingTo) {
         LedgerDatePickerDialog(

@@ -57,6 +57,7 @@ import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LedgerCheckbox
 import com.bissbilanz.android.ui.components.LedgerDropdownMenu
 import com.bissbilanz.android.ui.components.LedgerSearchField
+import com.bissbilanz.android.ui.components.NAME_INPUT_LIMIT
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.SectionTextAction
@@ -152,7 +153,7 @@ fun ShoppingScreen(
             item(key = "add") {
                 LedgerSearchField(
                     value = text,
-                    onValueChange = { text = it },
+                    onValueChange = { text = it.take(NAME_INPUT_LIMIT) },
                     placeholder = stringResource(R.string.shopping_add),
                     leadingIcon = Icons.Default.Add,
                     keyboardOptions =

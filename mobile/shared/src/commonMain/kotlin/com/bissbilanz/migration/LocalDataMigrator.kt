@@ -40,6 +40,7 @@ import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.EntryCreate
+import com.bissbilanz.repository.NAME_LIMIT
 import com.bissbilanz.repository.remapPlannedMealSources
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.userdata.CachedEntry
@@ -738,7 +739,7 @@ class LocalDataMigrator(
                     people = meal.people,
                     cookedServings = meal.cookedServings,
                     leftoverOfId = meal.leftoverOfId,
-                    quickName = if (quick) meal.quickName ?: meal.name else null,
+                    quickName = if (quick) (meal.quickName ?: meal.name).take(NAME_LIMIT) else null,
                     quickCalories = if (quick) meal.quickCalories ?: meal.calories else null,
                     quickProtein = if (quick) meal.quickProtein ?: meal.protein else null,
                     quickCarbs = if (quick) meal.quickCarbs ?: meal.carbs else null,
@@ -767,14 +768,14 @@ class LocalDataMigrator(
             val body =
                 ShoppingItemUpsert(
                     id = item.id,
-                    name = item.name,
-                    key = item.key,
+                    name = item.name.take(NAME_LIMIT),
+                    key = item.key.take(NAME_LIMIT),
                     category = item.category,
                     amount = item.amount,
                     unit = item.unit?.let { unit -> ShoppingItemUpsert.Unit.entries.firstOrNull { it.value == unit } },
                     count = item.count,
                     fromPlan = item.fromPlan,
-                    uses = item.uses.map { it.toInput() },
+                    uses = item.uses.map { it.copy(name = it.name?.take(NAME_LIMIT)).toInput() },
                     checked = item.checked,
                 )
             unlessMissing { api.upsertShoppingItem(body, uploadKey(item.id)) }
@@ -782,7 +783,7 @@ class LocalDataMigrator(
         }
         for (row in queries.selectAllShoppingPrefs().executeAsList()) {
             val pref = json.decodeOrNull<PlanPref>(row.jsonData) ?: continue
-            unlessMissing { api.setShoppingPref(ShoppingPrefSet(pref.key, pref.name, pref.category, pref.pantry)) }
+            unlessMissing { api.setShoppingPref(ShoppingPrefSet(pref.key, pref.name?.take(NAME_LIMIT), pref.category, pref.pantry)) }
         }
         return done
     }

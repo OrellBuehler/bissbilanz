@@ -336,6 +336,7 @@ fun AddFoodSheet(
                             plan =
                                 planning?.let {
                                     PlanPicker(
+                                        showPeople = it.swapMealId == null,
                                         people = people,
                                         onPeople = { people = it },
                                         leftovers = leftovers,
@@ -380,6 +381,7 @@ private class PickerState(
 )
 
 private class PlanPicker(
+    val showPeople: Boolean,
     val people: Int,
     val onPeople: (Int) -> Unit,
     val leftovers: List<OpenLeftover>,
@@ -728,7 +730,7 @@ private fun PlanNoteSheet(
         ) {
             LedgerTextField(
                 value = text,
-                onValueChange = { text = it },
+                onValueChange = { text = it.take(NAME_INPUT_LIMIT) },
                 label = stringResource(R.string.plan_note_label),
                 placeholder = stringResource(R.string.plan_note_hint),
                 modifier = Modifier.fillMaxWidth(),
@@ -1191,7 +1193,7 @@ private fun ExpandedPick(
                     )
                 }
             }
-            picker.plan?.let { plan ->
+            picker.plan?.takeIf { it.showPeople }?.let { plan ->
                 StepperLine(
                     label = stringResource(R.string.plan_people),
                     value = plan.people.toString(),
@@ -1328,7 +1330,7 @@ internal fun QuickEntrySheet(
         ) {
             LedgerTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { name = if (onPlan != null) it.take(NAME_INPUT_LIMIT) else it },
                 label = stringResource(R.string.food_form_name),
                 modifier = Modifier.fillMaxWidth(),
             )

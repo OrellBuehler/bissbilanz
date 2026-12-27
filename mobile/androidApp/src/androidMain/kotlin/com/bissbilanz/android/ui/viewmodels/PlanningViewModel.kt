@@ -107,15 +107,18 @@ class PlanningViewModel(
         onDone()
     }
 
-    /** Puts another food, recipe or quick meal in the place of a planned one. */
+    /** Puts another food, recipe or quick meal in the place of a planned one; who eats it stays. */
     fun swap(
         id: String,
         source: PlannedMealUpsert,
         onDone: () -> Unit = {},
     ) = run(R.string.meal_plan_save_failed) {
+        val quick = source.quickName != null
         mealPlanRepo.update(
             id,
             PlannedMealUpdate(
+                date = source.date,
+                mealType = source.mealType,
                 foodId = source.foodId,
                 recipeId = source.recipeId,
                 quickName = source.quickName,
@@ -130,42 +133,60 @@ class PlanningViewModel(
             setOfNotNull(
                 PlannedMealField.COOKED_SERVINGS,
                 PlannedMealField.LEFTOVER_OF_ID.takeIf { source.leftoverOfId == null || source.leftoverOfId == id },
+                PlannedMealField.QUICK_CALORIES.takeIf { !quick || source.quickCalories == null },
+                PlannedMealField.QUICK_PROTEIN.takeIf { !quick || source.quickProtein == null },
+                PlannedMealField.QUICK_CARBS.takeIf { !quick || source.quickCarbs == null },
+                PlannedMealField.QUICK_FAT.takeIf { !quick || source.quickFat == null },
+                PlannedMealField.QUICK_FIBER.takeIf { !quick || source.quickFiber == null },
             ),
         )
         onDone()
     }
 
+    /** Saves what differs between [before], what the sheet opened with, and [edit]. */
     fun save(
         id: String,
+        before: PlannedMealEdit,
         edit: PlannedMealEdit,
         onDone: () -> Unit = {},
     ) = run(R.string.meal_plan_save_failed) {
-        mealPlanRepo.update(
-            id,
-            PlannedMealUpdate(
-                date = edit.date,
-                mealType = edit.mealType,
-                servings = edit.servings,
-                people = edit.people,
-                cookedServings = edit.cooked,
-            ),
-            if (edit.cooked == null) setOf(PlannedMealField.COOKED_SERVINGS) else emptySet(),
-        )
+        if (edit != before) {
+            mealPlanRepo.update(
+                id,
+                PlannedMealUpdate(
+                    date = edit.date.takeIf { it != before.date },
+                    mealType = edit.mealType.takeIf { it != before.mealType },
+                    servings = edit.servings.takeIf { it != before.servings },
+                    people = edit.people.takeIf { it != before.people },
+                    cookedServings = edit.cooked.takeIf { it != before.cooked },
+                ),
+                if (edit.cooked == null && before.cooked != null) setOf(PlannedMealField.COOKED_SERVINGS) else emptySet(),
+            )
+        }
         onDone()
     }
 
+    /** [onDone] gets the meals that ate its leftovers, for [restore]. */
     fun remove(
-        id: String,
-        onDone: () -> Unit = {},
+        meal: PlannedMeal,
+        onDone: (leftoverIds: List<String>) -> Unit = {},
     ) = run(R.string.meal_plan_save_failed) {
-        mealPlanRepo.delete(id)
-        onDone()
+        val leftovers =
+            mealPlanRepo
+                .mealsOnce(meal.date, shiftDay(meal.date, 14))
+                .filter { it.leftoverOfId == meal.id }
+                .map { it.id }
+        mealPlanRepo.delete(meal.id)
+        onDone(leftovers)
     }
 
     /** Puts a removed meal back under a new id, so the queued delete cannot take it again. */
-    fun restore(meal: PlannedMeal) =
-        run(R.string.meal_plan_save_failed) {
-            val quick = meal.foodId == null && meal.recipeId == null
+    fun restore(
+        meal: PlannedMeal,
+        leftoverIds: List<String> = emptyList(),
+    ) = run(R.string.meal_plan_save_failed) {
+        val quick = meal.foodId == null && meal.recipeId == null
+        val restored =
             mealPlanRepo.add(
                 PlannedMealUpsert(
                     date = meal.date,
@@ -184,7 +205,8 @@ class PlanningViewModel(
                     quickFiber = meal.quickFiber.takeIf { quick },
                 ),
             )
-        }
+        leftoverIds.forEach { mealPlanRepo.update(it, PlannedMealUpdate(leftoverOfId = restored.id)) }
+    }
 
     /**
      * Logs a planned meal as it is. A note without calories has nothing to log yet:

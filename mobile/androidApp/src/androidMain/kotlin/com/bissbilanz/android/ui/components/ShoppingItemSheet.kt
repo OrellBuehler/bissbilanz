@@ -71,7 +71,7 @@ fun ShoppingItemSheet(
         ) {
             LedgerTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { name = it.take(NAME_INPUT_LIMIT) },
                 label = stringResource(R.string.shopping_name),
                 modifier = Modifier.fillMaxWidth(),
             )

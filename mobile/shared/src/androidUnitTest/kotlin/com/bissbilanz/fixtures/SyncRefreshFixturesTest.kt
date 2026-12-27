@@ -233,7 +233,8 @@ class SyncRefreshFixturesTest {
     private suspend fun shopping() {
         val case = serverCases("sync-response-get-api-shopping.json").first()
         routes["GET /api/shopping"] = case.getValue("body")
-        val repository = ShoppingRepository(api, db, queue, json, reporter, mode)
+        val repository =
+            ShoppingRepository(api, db, queue, json, reporter, mode, RecipeRepository(api, db, cacheDb, queue, json, reporter, mode))
         repository.refresh()
         compareRows("shopping_item", items(case, "items"), repository.itemsOnce().map { encode(it) })
         val prefs = repository.prefsOnce().associateBy { it.key }

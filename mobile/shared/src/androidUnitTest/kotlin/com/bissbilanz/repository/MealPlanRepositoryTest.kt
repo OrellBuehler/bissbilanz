@@ -4,6 +4,9 @@ import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.EntryCreate
 import com.bissbilanz.api.generated.model.PlannedMealUpdate
 import com.bissbilanz.api.generated.model.PlannedMealUpsert
+import com.bissbilanz.api.generated.model.RecipeDetail
+import com.bissbilanz.api.generated.model.RecipeIngredient
+import com.bissbilanz.mealplan.PlanMeal
 import com.bissbilanz.mealplan.rebuildShoppingList
 import com.bissbilanz.mealplan.toPlan
 import com.bissbilanz.mode.AppMode
@@ -60,7 +63,8 @@ class MealPlanRepositoryTest {
     private val queue = SyncQueue(cacheDb, json, synced)
     private val meals = MealPlanRepository(api, db, queue, json, NoopErrorReporter(), synced)
     private val entries = EntryRepository(api, db, cacheDb, queue, json, NoopErrorReporter(), synced)
-    private val shopping = ShoppingRepository(api, db, queue, json, NoopErrorReporter(), synced)
+    private val recipes = RecipeRepository(api, db, cacheDb, queue, json, NoopErrorReporter(), synced)
+    private val shopping = ShoppingRepository(api, db, queue, json, NoopErrorReporter(), synced, recipes)
 
     private fun cacheFood() {
         val food = TestFixtures.food("f1", "Skyr").copy(calories = 100.0, servingSize = 180.0)
@@ -249,7 +253,7 @@ class MealPlanRepositoryTest {
             val local = appModeManager(AppMode.LOCAL)
             val localQueue = SyncQueue(cacheDb, json, local)
             val plan = MealPlanRepository(api, db, localQueue, json, NoopErrorReporter(), local)
-            val list = ShoppingRepository(api, db, localQueue, json, NoopErrorReporter(), local)
+            val list = ShoppingRepository(api, db, localQueue, json, NoopErrorReporter(), local, recipes)
 
             plan.add(PlannedMealUpsert(date = MONDAY, mealType = "Dinner", quickName = "Curry"))
             plan.refresh(MONDAY, SUNDAY)
@@ -276,6 +280,73 @@ class MealPlanRepositoryTest {
             // The meal failed with a 500, so the entry must not go ahead of it.
             assertEquals(listOf("POST /api/meal-plan"), requests.map { it.first })
             assertEquals(2, queue.all().size)
+        }
+
+    @Test
+    fun aPlannedMealIsLoggedOnce() =
+        runBlocking {
+            val meal = meals.add(PlannedMealUpsert(date = MONDAY, mealType = "Dinner", quickName = "Curry"))
+            val entry =
+                EntryCreate(mealType = "Dinner", servings = 1.0, date = MONDAY, quickName = "Curry", plannedMealId = meal.id)
+
+            val first = entries.createEntry(entry)
+            val second = entries.createEntry(entry)
+
+            assertEquals(first.id, second.id)
+            assertEquals(1, operations().filterIsInstance<SyncOperation.CreateEntry>().size)
+        }
+
+    @Test
+    fun namesAreCutToWhatTheServerTakes() =
+        runBlocking {
+            val meal = meals.add(PlannedMealUpsert(date = MONDAY, mealType = "Dinner", quickName = "x".repeat(300)))
+            val item = shopping.addOwn("y".repeat(300))!!
+
+            assertEquals(200, meal.quickName!!.length)
+            assertEquals(200, item.name.length)
+            assertEquals(200, item.key.length)
+        }
+
+    @Test
+    fun theListAsksForTheRecipeAsItIsNow() =
+        runBlocking {
+            cacheFood()
+            val recipe =
+                RecipeDetail(
+                    id = "r1",
+                    userId = "u",
+                    name = "Bowl",
+                    totalServings = 2.0,
+                    isFavorite = false,
+                    imageUrl = null,
+                    calories = 100.0,
+                    protein = 0.0,
+                    carbs = 0.0,
+                    fat = 0.0,
+                    fiber = 0.0,
+                    ingredients = listOf(RecipeIngredient("f1", 100.0, RecipeIngredient.ServingUnit.g, 0)),
+                )
+            db.userDataDatabaseQueries.insertRecipe(
+                id = recipe.id,
+                name = recipe.name,
+                totalServings = recipe.totalServings,
+                isFavorite = 0L,
+                calories = recipe.calories,
+                protein = recipe.protein,
+                carbs = recipe.carbs,
+                fat = recipe.fat,
+                fiber = recipe.fiber,
+                jsonData = json.encodeToString(recipe),
+            )
+            responses["GET /api/recipes/r1"] = HttpStatusCode.InternalServerError to """{"error":"down"}"""
+            val meal = PlanMeal(id = "m", date = MONDAY, mealType = "Dinner", recipeId = "r1", name = "Bowl")
+
+            shopping.sources(listOf(meal))
+            assertTrue(requests.isEmpty())
+            val offline = shopping.sources(listOf(meal), fresh = true)
+
+            assertEquals(listOf("GET /api/recipes/r1"), requests.map { it.first })
+            assertEquals(listOf("r1"), offline.recipes.map { it.id })
         }
 
     @Test

@@ -10,6 +10,9 @@ import kotlinx.datetime.toJavaLocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** The server's limit for a planned note and a shopping item. */
+internal const val NAME_INPUT_LIMIT = 200
+
 /** "Mon" / "Di", without the dot German puts after it. */
 internal fun planWeekday(
     date: String,

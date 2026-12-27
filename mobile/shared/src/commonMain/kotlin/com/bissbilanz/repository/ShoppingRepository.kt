@@ -27,7 +27,6 @@ import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.decodeOrNull
-import com.bissbilanz.util.serverTotalsToPerServing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -48,6 +47,9 @@ data class ShoppingSources(
 private const val ITEMS = "shopping_items"
 private const val PREFS = "shopping_prefs"
 
+/** The server's limit for a name. */
+internal const val NAME_LIMIT = 200
+
 /** The account's one shopping list and what it remembers, offline first like the meal plan. */
 class ShoppingRepository(
     private val api: BissbilanzApi,
@@ -56,6 +58,7 @@ class ShoppingRepository(
     private val json: Json,
     private val errorReporter: ErrorReporter,
     private val appModeManager: AppModeManager,
+    private val recipeRepo: RecipeRepository,
 ) {
     private val queries get() = db.userDataDatabaseQueries
 
@@ -116,7 +119,8 @@ class ShoppingRepository(
     /** Adds what the user typed; null when there is nothing to read. */
     @OptIn(ExperimentalUuidApi::class)
     suspend fun addOwn(text: String): PlanItem? {
-        val item = ownShoppingItem(text, Uuid.random().toString(), prefsOnce()) ?: return null
+        val parsed = ownShoppingItem(text, Uuid.random().toString(), prefsOnce()) ?: return null
+        val item = parsed.copy(name = parsed.name.take(NAME_LIMIT), key = parsed.key.take(NAME_LIMIT))
         upsert(item)
         return item
     }
@@ -194,11 +198,11 @@ class ShoppingRepository(
         category: String,
     ) {
         val current = withContext(Dispatchers.IO) { item(id) } ?: return
-        val trimmed = name.trim().ifEmpty { current.name }
+        val trimmed = name.trim().take(NAME_LIMIT).ifEmpty { current.name }
         val next =
             current.copy(
                 name = trimmed,
-                key = if (current.fromPlan) current.key else normalizeText(trimmed),
+                key = if (current.fromPlan) current.key else normalizeText(trimmed).take(NAME_LIMIT),
                 amount = amount,
                 unit = unit.takeIf { amount != null },
                 count = count,
@@ -267,12 +271,15 @@ class ShoppingRepository(
     }
 
     /** The foods and recipes [meals] need, from this device or else from the server. */
-    suspend fun sources(meals: List<PlanMeal>): ShoppingSources =
+    suspend fun sources(
+        meals: List<PlanMeal>,
+        fresh: Boolean = false,
+    ): ShoppingSources =
         withContext(Dispatchers.IO) {
             val missing = mutableListOf<String>()
             val recipes =
                 meals.filter { it.recipeId != null }.distinctBy { it.recipeId }.mapNotNull { meal ->
-                    recipe(meal.recipeId!!).also { if (it == null) missing += meal.name }
+                    recipe(meal.recipeId!!, fresh).also { if (it == null) missing += meal.name }
                 }
             val foodIds =
                 meals.mapNotNull { it.foodId } + recipes.flatMap { recipe -> recipe.ingredients.map { it.foodId } }
@@ -288,11 +295,15 @@ class ShoppingRepository(
             ShoppingSources(foods.map { it.toPlanFood() }, recipes.map { it.toPlanRecipe() }, missing.distinct())
         }
 
-    private suspend fun recipe(id: String): Recipe? {
+    /** [fresh] asks the server even for a recipe this device has, since its ingredients may have changed since. */
+    private suspend fun recipe(
+        id: String,
+        fresh: Boolean,
+    ): Recipe? {
         val cached = queries.selectRecipeById(id).executeAsOneOrNull()?.let { json.decodeOrNull<Recipe>(it.jsonData) }
         // The recipe list carries no ingredients, so a cached recipe without any was never opened.
-        if (cached != null && cached.ingredients.isNotEmpty()) return cached
-        return fetch { api.getRecipe(id).serverTotalsToPerServing() }
+        if (cached != null && cached.ingredients.isNotEmpty() && !fresh) return cached
+        return fetch { recipeRepo.getRecipe(id) }?.takeIf { it.ingredients.isNotEmpty() } ?: cached?.takeIf { it.ingredients.isNotEmpty() }
     }
 
     private suspend fun food(id: String): Food? =

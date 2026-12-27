@@ -70,10 +70,19 @@ fun PlannedMealSheet(
     val canCook = !quick && meal.leftoverOfId == null
     val cookedShown = maxOf(cooked ?: 0.0, eaten)
     val edit = PlannedMealEdit(date, mealType, servings, people, cooked.takeIf { canCook && (it ?: 0.0) > eaten })
+    val before =
+        PlannedMealEdit(
+            meal.date,
+            meal.mealType,
+            meal.servings,
+            meal.people,
+            meal.cookedServings?.takeIf { canCook && it > meal.servings * meal.people + state.eatenElsewhere },
+        )
+    val rest = if (canCook) cookedShown - eaten else 0.0
     val edited = meal.copy(date = date, mealType = mealType, servings = servings, people = people, cookedServings = edit.cooked)
     val canLog = date <= todayString() && !meal.logged
 
-    fun save(then: () -> Unit) = viewModel.save(mealId, edit, then)
+    fun save(then: () -> Unit) = viewModel.save(mealId, before, edit, then)
 
     if (showDate) {
         LedgerDatePickerDialog(
@@ -153,10 +162,10 @@ fun PlannedMealSheet(
                 minHeight = Dimens.FieldHeight,
                 onClick = { save { onPlan(PlanTarget(date, mealType, swapMealId = mealId)) } },
             )
-            if (state.rest > 0) {
+            if (rest > 0) {
                 LedgerRow(
                     label = stringResource(R.string.planned_leftovers),
-                    value = planNumber(state.rest),
+                    value = planNumber(rest),
                     minHeight = Dimens.FieldHeight,
                     onClick = { save { onPlan(PlanTarget(shiftDay(date, 1), mealType)) } },
                 )

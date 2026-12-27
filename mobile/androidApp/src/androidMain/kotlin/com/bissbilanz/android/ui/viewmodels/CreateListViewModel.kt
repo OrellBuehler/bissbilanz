@@ -79,7 +79,15 @@ class CreateListViewModel(
     private var sources = ShoppingSources(emptyList(), emptyList(), emptyList())
     private var loading: Job? = null
 
-    fun open(shownWeek: String?) {
+    private var opened: String? = null
+
+    /** [sheet] stands for one opening of the sheet, so a recreated screen keeps what was chosen. */
+    fun open(
+        sheet: String,
+        shownWeek: String?,
+    ) {
+        if (sheet == opened) return
+        opened = sheet
         cooked.clear()
         pantry.clear()
         val (from, to) = defaultPeriod(todayString(), shownWeek)
@@ -101,7 +109,7 @@ class CreateListViewModel(
                 try {
                     refresh(from, to)
                     meals = mealPlanRepo.mealsOnce(shiftDay(from, -LEFTOVER_DAYS), shiftDay(to, LEFTOVER_DAYS)).map { it.toPlan() }
-                    sources = shoppingRepo.sources(cookingMeals(from, to))
+                    sources = shoppingRepo.sources(cookingMeals(from, to), fresh = true)
                     recompute()
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e

@@ -3,12 +3,15 @@ package com.bissbilanz.android.ui.viewmodels
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.api.generated.model.PlannedMeal
+import com.bissbilanz.api.generated.model.PlannedMealUpdate
+import com.bissbilanz.api.generated.model.PlannedMealUpsert
 import com.bissbilanz.mealplan.PlanItem
 import com.bissbilanz.mealplan.ShoppingUse
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
 import com.bissbilanz.repository.MealPlanRepository
+import com.bissbilanz.repository.PlannedMealField
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.repository.ShoppingRepository
 import com.bissbilanz.repository.ShoppingSources
@@ -16,6 +19,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -165,7 +169,7 @@ class MealPlanViewModelsTest {
             var done = false
             val viewModel = planning()
 
-            viewModel.remove("x") { done = true }
+            viewModel.remove(meal("x", "2026-12-01")) { done = true }
 
             assertFalse(done)
             assertEquals(R.string.meal_plan_save_failed, viewModel.message.value?.res)
@@ -183,12 +187,12 @@ class MealPlanViewModelsTest {
     fun theListIsOfferedFromThisDeviceWhenTheServerIsAway() {
         coEvery { mealPlanRepo.refresh(any(), any()) } throws IllegalStateException("offline")
         coEvery { mealPlanRepo.mealsOnce(any(), any()) } returns emptyList()
-        coEvery { shoppingRepo.sources(any()) } returns ShoppingSources(emptyList(), emptyList(), emptyList())
+        coEvery { shoppingRepo.sources(any(), any()) } returns ShoppingSources(emptyList(), emptyList(), emptyList())
         coEvery { shoppingRepo.itemsOnce() } returns emptyList()
         coEvery { shoppingRepo.prefsOnce() } returns emptyList()
         val viewModel = CreateListViewModel(mealPlanRepo, shoppingRepo, errorReporter)
 
-        viewModel.open(null)
+        viewModel.open("a", null)
 
         assertFalse(viewModel.state.value.loading)
         assertFalse(viewModel.state.value.failed)
@@ -201,9 +205,42 @@ class MealPlanViewModelsTest {
         coEvery { mealPlanRepo.mealsOnce(any(), any()) } throws IllegalStateException("disk")
         val viewModel = CreateListViewModel(mealPlanRepo, shoppingRepo, errorReporter)
 
-        viewModel.open(null)
+        viewModel.open("a", null)
 
         assertTrue(viewModel.state.value.failed)
+    }
+
+    @Test
+    fun swappingAQuickMealForAnotherForgetsItsOldNumbers() {
+        val cleared = slot<Set<PlannedMealField>>()
+        coEvery { mealPlanRepo.update("x", any(), capture(cleared)) } returns null
+
+        planning().swap("x", PlannedMealUpsert(date = "2026-12-01", mealType = "Lunch", quickName = "Salad"))
+
+        assertTrue(PlannedMealField.QUICK_CALORIES in cleared.captured)
+        assertTrue(PlannedMealField.QUICK_FIBER in cleared.captured)
+    }
+
+    @Test
+    fun doneSendsOnlyWhatWasChanged() {
+        val update = slot<PlannedMealUpdate>()
+        coEvery { mealPlanRepo.update("x", capture(update), any()) } returns null
+        val before = PlannedMealEdit("2026-12-01", "Dinner", 1.0, 1, null)
+
+        planning().save("x", before, before)
+        coVerify(exactly = 0) { mealPlanRepo.update(any(), any(), any()) }
+        planning().save("x", before, before.copy(people = 3))
+
+        assertEquals(PlannedMealUpdate(people = 3), update.captured)
+    }
+
+    @Test
+    fun aRestoredMealGetsItsLeftoversBack() {
+        coEvery { mealPlanRepo.add(any()) } returns meal("new", "2026-12-01")
+
+        planning().restore(meal("old", "2026-12-01"), listOf("rest"))
+
+        coVerify { mealPlanRepo.update("rest", PlannedMealUpdate(leftoverOfId = "new"), any()) }
     }
 
     @Test

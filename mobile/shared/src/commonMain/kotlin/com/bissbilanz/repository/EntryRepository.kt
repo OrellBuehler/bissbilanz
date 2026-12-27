@@ -29,6 +29,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.encodeToString
@@ -161,6 +163,14 @@ class EntryRepository(
         errorReporter.runHook { onEntriesRefreshed?.invoke(date) }
     }
 
+    private val plannedLog = Mutex()
+
+    private fun entryOfPlannedMeal(mealId: String): Entry? =
+        db.userDataDatabaseQueries
+            .selectEntryByPlannedMealId(mealId)
+            .executeAsOneOrNull()
+            ?.let { json.decodeOrNull<Entry>(it.jsonData) }
+
     suspend fun createEntry(
         entry: EntryCreate,
         food: Food? = null,
@@ -175,10 +185,19 @@ class EntryRepository(
                 eatenAt = entry.eatenAt ?: eatenAtIfOn(entry.date, clock.now(), TimeZone.currentSystemDefault()),
             )
         val tempEntry = entryCreateToEntry(resolved, food, recipe)
-        withContext(Dispatchers.IO) {
-            cacheEntry(tempEntry)
-            resolved.plannedMealId?.let { setPlannedMealLogged(it, true) }
-        }
+        // A planned meal is logged once: a second tap gets the entry the first one made.
+        val existing =
+            plannedLog.withLock {
+                withContext(Dispatchers.IO) {
+                    resolved.plannedMealId?.let { entryOfPlannedMeal(it) }
+                        ?: run {
+                            cacheEntry(tempEntry)
+                            resolved.plannedMealId?.let { setPlannedMealLogged(it, true) }
+                            null
+                        }
+                }
+            }
+        if (existing != null) return existing
         syncQueue.enqueue(SyncOperation.CreateEntry(json.encodeToString(resolved), localId = tempEntry.id))
         errorReporter.runHook { onEntryChanged?.invoke() }
         errorReporter.runHook { onEntryCreated?.invoke() }

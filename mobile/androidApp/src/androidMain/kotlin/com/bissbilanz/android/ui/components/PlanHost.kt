@@ -106,7 +106,7 @@ fun rememberPlanHost(
             },
             onRemove = { meal ->
                 mealId = null
-                viewModel.remove(meal.id) {
+                viewModel.remove(meal) { leftoverIds ->
                     scope.launch {
                         // The server forgets a logged meal's link, so undoing would let it be logged twice.
                         val result =
@@ -115,7 +115,7 @@ fun rememberPlanHost(
                                 actionLabel = if (meal.logged) null else context.getString(R.string.undo),
                                 duration = SnackbarDuration.Short,
                             )
-                        if (result == SnackbarResult.ActionPerformed) viewModel.restore(meal)
+                        if (result == SnackbarResult.ActionPerformed) viewModel.restore(meal, leftoverIds)
                     }
                 }
             },

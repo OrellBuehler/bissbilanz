@@ -133,6 +133,7 @@ class MealPlanRepository(
                 foodId = body.foodId?.let { resolveId(it) },
                 recipeId = body.recipeId?.let { resolveId(it) },
                 leftoverOfId = body.leftoverOfId?.let { cookOf(it) },
+                quickName = body.quickName?.take(NAME_LIMIT),
             )
         val now = Clock.System.now().toString()
         val meal =
@@ -202,6 +203,7 @@ class MealPlanRepository(
                 foodId = update.foodId?.let { resolveId(it) },
                 recipeId = update.recipeId?.let { resolveId(it) },
                 leftoverOfId = update.leftoverOfId?.let { cookOf(it) },
+                quickName = update.quickName?.take(NAME_LIMIT),
             )
         val result =
             withContext(Dispatchers.IO) {
