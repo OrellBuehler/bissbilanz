@@ -8,6 +8,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/dayproperties"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/fasting"
+	foodroutes "github.com/OrellBuehler/bissbilanz/backend/internal/foods/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/goals"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/mealtypes"
@@ -30,6 +31,7 @@ func Routes() *web.Router {
 	sleep.Routes(r)
 	mealtypes.Routes(r)
 	reminders.Routes(r)
+	foodroutes.Routes(r)
 	return r
 }
 
