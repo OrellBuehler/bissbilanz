@@ -17,6 +17,9 @@ import type {
 	DexieDayProperties,
 	DexieFastingSession,
 	DexieReminder,
+	DexiePlannedMeal,
+	DexieShoppingItem,
+	DexieShoppingPref,
 	DexieTrainingExercise,
 	DexieTrainingGoal,
 	DexieTrainingMeasurement,
@@ -42,6 +45,9 @@ type BissbilanzDB = Dexie & {
 	dayProperties: EntityTable<DexieDayProperties, 'date'>;
 	fastingSessions: EntityTable<DexieFastingSession, 'id'>;
 	reminders: EntityTable<DexieReminder, 'id'>;
+	plannedMeals: EntityTable<DexiePlannedMeal, 'id'>;
+	shoppingItems: EntityTable<DexieShoppingItem, 'id'>;
+	shoppingPrefs: EntityTable<DexieShoppingPref, 'key'>;
 	trainingSessions: EntityTable<DexieTrainingSession, 'id'>;
 	trainingPlans: EntityTable<DexieTrainingPlan, 'id'>;
 	trainingGoals: EntityTable<DexieTrainingGoal, 'id'>;
@@ -179,9 +185,17 @@ db.version(13).stores({
 		'id, name, barcode, isFavorite, kind, updatedAt, brand, *labels, favKey, [kind+name], rating'
 });
 
-// v14: workouts, plans, goals, own exercises and measurements. The running workout is
-// not stored here: it stays in localStorage until it is finished, like the running fast.
+// v14: the meal plan and shopping list; entries are looked up by the planned meal they log.
 db.version(14).stores({
+	foodEntries: 'id, date, mealType, foodId, recipeId, createdAt, plannedMealId',
+	plannedMeals: 'id, date, foodId, recipeId',
+	shoppingItems: 'id',
+	shoppingPrefs: 'key'
+});
+
+// v15: workouts, plans, goals, own exercises and measurements. The running workout is
+// not stored here: it stays in localStorage until it is finished, like the running fast.
+db.version(15).stores({
 	trainingSessions: 'id, date, startedAt',
 	trainingPlans: 'id',
 	trainingGoals: 'id, startDate',

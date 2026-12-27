@@ -46,6 +46,8 @@ final class SnapshotApp {
     private let entryRepository: EntryRepository
     private let foodRepository: FoodRepository
     private let foodEnrichment: FoodEnrichmentController
+    private let mealPlanRepository: MealPlanRepository
+    private let shoppingRepository: ShoppingRepository
     private let recipeRepository: RecipeRepository
     private let weightRepository: WeightRepository
     private let sleepRepository: SleepRepository
@@ -136,6 +138,8 @@ final class SnapshotApp {
             container: container,
             defaults: defaults
         )
+        mealPlanRepository = MealPlanRepository(context: context, api: api, appMode: appMode, syncManager: syncManager)
+        shoppingRepository = ShoppingRepository(context: context, api: api, appMode: appMode, syncManager: syncManager)
         recipeRepository = RecipeRepository(context: context, api: api, appMode: appMode, syncManager: syncManager)
         weightRepository = WeightRepository(
             context: context, api: api, appMode: appMode, syncManager: syncManager,
@@ -201,6 +205,8 @@ final class SnapshotApp {
             .environment(foodRepository)
             .environment(foodEnrichment)
             .environment(recipeRepository)
+            .environment(mealPlanRepository)
+            .environment(shoppingRepository)
             .environment(weightRepository)
             .environment(sleepRepository)
             .environment(trainingRepository)

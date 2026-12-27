@@ -40,6 +40,7 @@ import kotlinx.serialization.encoding.*
  * @param eatenAt
  * @param createdAt
  * @param updatedAt
+ * @param plannedMealId
  * @param supplementId
  */
 @Serializable
@@ -62,5 +63,6 @@ data class Entry(
     @SerialName(value = "eatenAt") @Required val eatenAt: kotlin.String,
     @SerialName(value = "createdAt") val createdAt: kotlin.String? = null,
     @SerialName(value = "updatedAt") val updatedAt: kotlin.String? = null,
+    @SerialName(value = "plannedMealId") val plannedMealId: kotlin.String? = null,
     @SerialName(value = "supplementId") val supplementId: kotlin.String? = null,
 )

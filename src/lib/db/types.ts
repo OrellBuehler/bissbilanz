@@ -3,6 +3,7 @@
  * These mirror the server API response shapes — not the raw DB schema —
  * so cached data can be served directly without transformation.
  */
+import type { components } from '$lib/api/generated/schema';
 
 // ── Foods ──────────────────────────────────────────────────────────
 export type DexieFood = {
@@ -88,6 +89,13 @@ export type DexieFood = {
 	updatedAt: string | null;
 };
 
+// ── Meal Plan & Shopping List ──────────────────────────────────────
+export type DexiePlannedMeal = components['schemas']['PlannedMeal'];
+export type DexieShoppingItem = Omit<components['schemas']['ShoppingItem'], 'unit'> & {
+	unit: 'g' | 'ml' | null;
+};
+export type DexieShoppingPref = components['schemas']['ShoppingPref'];
+
 // ── Food Entries (denormalized from server JOINs) ──────────────────
 export type DexieFoodEntry = {
 	id: string;
@@ -107,6 +115,8 @@ export type DexieFoodEntry = {
 	servingSize: number | null;
 	servingUnit: string | null;
 	quickNutrients?: Record<string, number> | null;
+	// The planned meal this entry logs.
+	plannedMealId?: string | null;
 	// Thumbnail of the referenced food or recipe; not indexed, so no Dexie
 	// version bump.
 	imageUrl?: string | null;

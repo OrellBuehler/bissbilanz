@@ -9,10 +9,12 @@ import { fastingService } from '$lib/services/fasting-service.svelte';
 import { favoritesService } from '$lib/services/favorites-service.svelte';
 import { foodService } from '$lib/services/food-service.svelte';
 import { goalsService } from '$lib/services/goals-service.svelte';
+import { mealPlanService } from '$lib/services/meal-plan-service.svelte';
 import { mealTypeService } from '$lib/services/meal-type-service.svelte';
 import { preferencesService } from '$lib/services/preferences-service.svelte';
 import { recipeService } from '$lib/services/recipe-service.svelte';
 import { reminderService } from '$lib/services/reminder-service.svelte';
+import { shoppingService } from '$lib/services/shopping-service.svelte';
 import { sleepService } from '$lib/services/sleep-service.svelte';
 import { supplementService } from '$lib/services/supplement-service.svelte';
 import { weightService } from '$lib/services/weight-service.svelte';
@@ -37,7 +39,9 @@ export const ChatDomain = {
 	preferences: 'preferences',
 	fasting: 'fasting',
 	reminders: 'reminders',
-	mealTypes: 'mealTypes'
+	mealTypes: 'mealTypes',
+	mealPlan: 'mealPlan',
+	shopping: 'shopping'
 } as const;
 
 const safely = async (context: string, task: () => unknown): Promise<void> => {
@@ -178,6 +182,17 @@ export async function refreshChatChanges(
 	}
 	if (scopeOf(plan, ChatDomain.fasting)) run('fasting', () => fastingService.refresh());
 	if (scopeOf(plan, ChatDomain.reminders)) run('reminders', () => reminderService.refresh());
+
+	const mealPlan = scopeOf(plan, ChatDomain.mealPlan);
+	if (mealPlan) {
+		const dates = [...mealPlan.dates].sort();
+		run('meal-plan', () =>
+			mealPlan.everything || dates.length === 0
+				? mealPlanService.refreshLoaded()
+				: mealPlanService.refresh(dates[0], dates[dates.length - 1])
+		);
+	}
+	if (scopeOf(plan, ChatDomain.shopping)) run('shopping', () => shoppingService.refresh());
 
 	await Promise.all(tasks);
 }

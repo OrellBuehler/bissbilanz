@@ -15,7 +15,8 @@ import {
 	uniqueIndex,
 	unique,
 	check,
-	numeric
+	numeric,
+	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
 import type { Recap } from '../recap/types';
 import { sql } from 'drizzle-orm';
@@ -491,6 +492,9 @@ export const foodEntries = pgTable(
 		foodId: uuid('food_id').references(() => foods.id, { onDelete: 'restrict' }),
 		recipeId: uuid('recipe_id').references(() => recipes.id, { onDelete: 'restrict' }),
 		supplementId: uuid('supplement_id').references(() => supplements.id, { onDelete: 'set null' }),
+		plannedMealId: uuid('planned_meal_id').references((): AnyPgColumn => plannedMeals.id, {
+			onDelete: 'set null'
+		}),
 		date: date('date').notNull(),
 		mealType: text('meal_type').notNull(),
 		servings: real('servings').notNull(),
@@ -518,6 +522,10 @@ export const foodEntries = pgTable(
 		uniqueIndex('idx_food_entries_supplement_day_food_unique')
 			.on(table.userId, table.supplementId, table.date, table.foodId)
 			.where(sql`supplement_id IS NOT NULL`),
+		// A planned meal is eaten once: two devices logging it offline end up with one entry.
+		uniqueIndex('idx_food_entries_planned_meal_unique')
+			.on(table.plannedMealId)
+			.where(sql`planned_meal_id IS NOT NULL`),
 		index('idx_food_entries_created_at').on(table.createdAt),
 		check('food_entries_servings_positive', sql`${table.servings} > 0`),
 		check(
@@ -529,6 +537,112 @@ export const foodEntries = pgTable(
 			sql`length(${table.mealType}) > 0 AND length(${table.mealType}) <= 50`
 		)
 	]
+);
+
+// Meal plan: what the user means to eat. It counts only once it is logged, and the
+// diary entry then carries `planned_meal_id`, so deleting the entry reopens it.
+export const plannedMeals = pgTable(
+	'planned_meals',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		date: date('date').notNull(),
+		mealType: text('meal_type').notNull(),
+		foodId: uuid('food_id').references(() => foods.id, { onDelete: 'cascade' }),
+		recipeId: uuid('recipe_id').references(() => recipes.id, { onDelete: 'cascade' }),
+		servings: real('servings').notNull().default(1),
+		// How many people eat it; only cooking and shopping multiply by it.
+		people: integer('people').notNull().default(1),
+		// Servings cooked in one go when that is more than what this meal eats.
+		cookedServings: real('cooked_servings'),
+		leftoverOfId: uuid('leftover_of_id').references((): AnyPgColumn => plannedMeals.id, {
+			onDelete: 'set null'
+		}),
+		quickName: text('quick_name'),
+		quickCalories: real('quick_calories'),
+		quickProtein: real('quick_protein'),
+		quickCarbs: real('quick_carbs'),
+		quickFat: real('quick_fat'),
+		quickFiber: real('quick_fiber'),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index('idx_planned_meals_user_date').on(table.userId, table.date),
+		index('idx_planned_meals_food_id').on(table.foodId),
+		index('idx_planned_meals_recipe_id').on(table.recipeId),
+		index('idx_planned_meals_leftover_of_id').on(table.leftoverOfId),
+		check('planned_meals_servings_positive', sql`${table.servings} > 0`),
+		check('planned_meals_people_range', sql`${table.people} BETWEEN 1 AND 50`),
+		check(
+			'planned_meals_cooked_positive',
+			sql`${table.cookedServings} IS NULL OR ${table.cookedServings} > 0`
+		),
+		check(
+			'planned_meals_has_source',
+			sql`${table.foodId} IS NOT NULL OR ${table.recipeId} IS NOT NULL OR ${table.quickName} IS NOT NULL`
+		),
+		check(
+			'planned_meals_meal_type_length',
+			sql`length(${table.mealType}) > 0 AND length(${table.mealType}) <= 50`
+		)
+	]
+);
+
+export type ShoppingUse = {
+	date: string;
+	mealType: string;
+	name: string | null;
+	amount: number | null;
+	count: number | null;
+};
+
+export const shoppingItems = pgTable(
+	'shopping_items',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		// The normalized name of the food it stands for; what `shopping_prefs` remember goes by it.
+		key: text('key').notNull(),
+		// Grams or millilitres in all; `count` is the number of servings or pieces.
+		amount: real('amount'),
+		unit: text('unit'),
+		count: real('count'),
+		category: text('category').notNull(),
+		fromPlan: boolean('from_plan').notNull().default(false),
+		// The planned meals it is for, empty for what the user added.
+		uses: jsonb('uses').$type<ShoppingUse[]>().notNull().default([]),
+		checked: boolean('checked').notNull().default(false),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index('idx_shopping_items_user_id').on(table.userId),
+		check('shopping_items_name_length', sql`length(${table.name}) BETWEEN 1 AND 200`),
+		check('shopping_items_unit_valid', sql`${table.unit} IS NULL OR ${table.unit} IN ('g', 'ml')`)
+	]
+);
+
+// What the user taught the shopping list, by food name (`name:olivenöl`) or brand
+// (`brand:every`): another name, another department, "I still have that".
+export const shoppingPrefs = pgTable(
+	'shopping_prefs',
+	{
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		name: text('name'),
+		category: text('category'),
+		pantry: boolean('pantry'),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.key] })]
 );
 
 // User Goals

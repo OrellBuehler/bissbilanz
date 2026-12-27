@@ -75,6 +75,10 @@ vi.mock('$lib/services/training-service.svelte', async (importOriginal) => {
 	return { isTrainingWrite, trainingService };
 });
 vi.mock('$lib/services/entry-service.svelte', () => ({ entryService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/meal-plan-service.svelte', () => ({
+	mealPlanService: { refreshLoaded: vi.fn() }
+}));
+vi.mock('$lib/services/shopping-service.svelte', () => ({ shoppingService: { refresh: vi.fn() } }));
 vi.mock('$lib/services/day-properties-service.svelte', () => ({
 	dayPropertiesService: { refresh: vi.fn() }
 }));
@@ -98,6 +102,8 @@ const ROW_TABLES = [
 	'customMealTypes',
 	'fastingSessions',
 	'reminders',
+	'plannedMeals',
+	'shoppingItems',
 	'trainingSessions',
 	'trainingExercises'
 ];
@@ -189,6 +195,22 @@ const writes: Record<string, Write> = {
 	},
 	'sync-response-patch-api-reminders-id.json': { table: 'reminders', affectedId: pathId },
 	'sync-response-delete-api-reminders-id.json': { table: 'reminders', affectedId: pathId },
+	'sync-response-post-api-meal-plan.json': {
+		table: 'plannedMeals',
+		affectedId: (c) => c.request.body.id
+	},
+	'sync-response-patch-api-meal-plan-id.json': { table: 'plannedMeals', affectedId: pathId },
+	'sync-response-delete-api-meal-plan-id.json': { table: 'plannedMeals', affectedId: pathId },
+	'sync-response-post-api-shopping-items.json': {
+		table: 'shoppingItems',
+		affectedId: (c) => c.request.body.id
+	},
+	'sync-response-patch-api-shopping-items-id.json': { table: 'shoppingItems', affectedId: pathId },
+	'sync-response-delete-api-shopping-items-id.json': { table: 'shoppingItems', affectedId: pathId },
+	'sync-response-put-api-shopping-prefs.json': {
+		table: 'shoppingPrefs',
+		affectedId: (c) => c.request.body.key
+	},
 	'sync-response-put-api-training-sessions-id.json': {
 		table: 'trainingSessions',
 		affectedId: pathId
@@ -212,6 +234,8 @@ const ERROR_OUTCOMES: Record<
 	'sync-response-delete-api-recipes-id.json in_use': { queue: 'parked' },
 	'sync-response-delete-api-weight-id.json already_deleted': { queue: 'removed' },
 	'sync-response-patch-api-reminders-id.json stale': { queue: 'removed', conflict: true },
+	'sync-response-patch-api-meal-plan-id.json stale_409': { queue: 'removed', conflict: true },
+	'sync-response-delete-api-meal-plan-id.json already_deleted': { queue: 'removed' },
 	'sync-response-put-api-training-sessions-id.json stale': { queue: 'removed', conflict: true },
 	'sync-response-delete-api-training-sessions-id.json already_deleted': { queue: 'removed' }
 };

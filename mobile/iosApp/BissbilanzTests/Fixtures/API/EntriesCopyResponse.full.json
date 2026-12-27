@@ -9,6 +9,7 @@
 			"id": "875f01fb-d930-4218-87da-e4719a33e256",
 			"mealType": "sample-mealType",
 			"notes": "sample-notes",
+			"plannedMealId": "1ae2e3b2-e1a7-4f03-8288-8e80768fdcb9",
 			"quickCalories": 12.5,
 			"quickCarbs": 12.5,
 			"quickFat": 12.5,

@@ -74,6 +74,15 @@ enum SyncOperation: Codable {
     case upsertTraining(kind: TrainingKind, id: String, body: Data)
     case deleteTraining(kind: TrainingKind, id: String)
     case updatePreferences(body: PreferencesUpdate)
+    /// The client's UUID is the meal's id, so no temp-id remap is involved. The same
+    /// goes for shopping items.
+    case createPlannedMeal(body: PlannedMealUpsert)
+    case updatePlannedMeal(id: String, body: PlannedMealUpdate)
+    case deletePlannedMeal(id: String)
+    case upsertShoppingItem(body: ShoppingItemUpsert)
+    case updateShoppingItem(id: String, body: ShoppingItemUpdate)
+    case deleteShoppingItem(id: String)
+    case setShoppingPref(body: ShoppingPrefSet)
     /// Marks an `AiTask` `AiTaskProcessor` resolved as completed, once the
     /// entries it logged exist server-side. `localEntryIds` starts as the
     /// `temp_` ids `EntryRepository.createEntry` returned and is rewritten to
@@ -137,6 +146,13 @@ enum SyncOperation: Codable {
         case .upsertTraining: "upsert_training"
         case .deleteTraining: "delete_training"
         case .updatePreferences: "update_preferences"
+        case .createPlannedMeal: "create_planned_meal"
+        case .updatePlannedMeal: "update_planned_meal"
+        case .deletePlannedMeal: "delete_planned_meal"
+        case .upsertShoppingItem: "upsert_shopping_item"
+        case .updateShoppingItem: "update_shopping_item"
+        case .deleteShoppingItem: "delete_shopping_item"
+        case .setShoppingPref: "set_shopping_pref"
         case .completeAiTask: "complete_ai_task"
         }
     }
@@ -158,6 +174,9 @@ enum SyncOperation: Codable {
         case .upsertFast, .deleteFast: "fasts"
         case let .upsertTraining(kind, _, _), let .deleteTraining(kind, _): kind.queueTable
         case .updatePreferences: "preferences"
+        case .createPlannedMeal, .updatePlannedMeal, .deletePlannedMeal: "meal_plan"
+        case .upsertShoppingItem, .updateShoppingItem, .deleteShoppingItem: "shopping_items"
+        case .setShoppingPref: "shopping_prefs"
         case .completeAiTask: "ai_tasks"
         }
     }
@@ -180,8 +199,16 @@ enum SyncOperation: Codable {
              let .updateSupplement(id, _), let .deleteSupplement(id),
              let .updateReminder(id, _), let .deleteReminder(id),
              let .upsertFast(id, _), let .deleteFast(id),
+             let .updatePlannedMeal(id, _), let .deletePlannedMeal(id),
+             let .updateShoppingItem(id, _), let .deleteShoppingItem(id),
              let .upsertTraining(_, id, _), let .deleteTraining(_, id):
             id
+        case let .createPlannedMeal(body):
+            body.id
+        case let .upsertShoppingItem(body):
+            body.id
+        case let .setShoppingPref(body):
+            body.key
         case let .completeAiTask(taskId, _, _, _, _):
             taskId
         case let .logSupplement(supplementId, _), let .unlogSupplement(supplementId, _):
@@ -329,6 +356,19 @@ enum SyncOperation: Codable {
         case let .deleteReminder(id) where id == oldId:
             return .deleteReminder(id: newId)
 
+        case let .createPlannedMeal(body) where body.foodId == oldId || body.recipeId == oldId:
+            var patched = body
+            if patched.foodId == oldId { patched.foodId = newId }
+            if patched.recipeId == oldId { patched.recipeId = newId }
+            return .createPlannedMeal(body: patched)
+
+        case let .updatePlannedMeal(id, body):
+            var patched = body
+            if body.foodId == .some(.some(oldId)) { patched.foodId = .some(newId) }
+            if body.recipeId == .some(.some(oldId)) { patched.recipeId = .some(newId) }
+            guard body.foodId == .some(.some(oldId)) || body.recipeId == .some(.some(oldId)) else { return nil }
+            return .updatePlannedMeal(id: id, body: patched)
+
         case let .completeAiTask(taskId, localEntryIds, resultSummary, processedBy, clientEditedAt)
             where localEntryIds.contains(oldId):
             let rewritten = localEntryIds.map { $0 == oldId ? newId : $0 }
@@ -412,6 +452,13 @@ enum SyncOperation: Codable {
         case let .upsertTraining(kind, id, _): "save training \(kind.rawValue) \(id)"
         case let .deleteTraining(kind, id): "delete training \(kind.rawValue) \(id)"
         case .updatePreferences: "update preferences"
+        case .createPlannedMeal: "plan meal"
+        case let .updatePlannedMeal(id, _): "update planned meal \(id)"
+        case let .deletePlannedMeal(id): "delete planned meal \(id)"
+        case let .upsertShoppingItem(body): "add shopping item \(body.id)"
+        case let .updateShoppingItem(id, _): "update shopping item \(id)"
+        case let .deleteShoppingItem(id): "delete shopping item \(id)"
+        case .setShoppingPref: "set shopping preference"
         case let .completeAiTask(taskId, _, _, _, _): "complete ai task \(taskId)"
         }
     }

@@ -130,7 +130,7 @@ final class TrainingRepository {
         isInWindow: (String?) -> Bool = { _ in true },
         store: (Document) -> Void
     ) where Document.ID == String {
-        let unsynced = syncManager.unsyncedDocumentIds(table: kind.queueTable).union(changed)
+        let unsynced = syncManager.unsyncedIds(table: kind.queueTable).union(changed)
         let serverIds = Set(documents.map(\.id))
         var stored: [String: Data] = [:]
         for row in TrainingStore.rows(kind, in: context) {
@@ -190,7 +190,7 @@ final class TrainingRepository {
     }
 
     private func isUnsent(_ sessionId: String) -> Bool {
-        syncManager.unsyncedDocumentIds(table: TrainingKind.session.queueTable).contains(sessionId)
+        syncManager.unsyncedIds(table: TrainingKind.session.queueTable).contains(sessionId)
     }
 
     func save(_ exercise: TrainingExercise) {

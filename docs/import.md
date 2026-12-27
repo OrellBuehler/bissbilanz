@@ -18,7 +18,8 @@ ingredients, food entries, weight, sleep, fasting days, workouts, own exercises 
 other training documents (plans, training goals, range of motion checks).
 
 Deliberately not restored: your profile and linked sign-in providers, app preferences
-and goals, AI tasks, and uploaded images (imported foods and recipes come back without
+and goals, AI tasks, the meal plan and the shopping list (both are in the export, as
+`plannedMeals`, `shoppingItems` and `shoppingPrefs`), and uploaded images (imported foods and recipes come back without
 their photo). Rows that reference a food, recipe or supplement that is neither in the
 file nor already in your account are reported in the preview and skipped.
 

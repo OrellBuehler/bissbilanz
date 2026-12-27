@@ -264,6 +264,16 @@ class SyncWriteFixturesTest {
         fun editedSupplement(request: JsonObject) =
             edited(request, "sync-response-get-api-supplements.json") { it.getValue("supplements").jsonArray }
 
+        fun bodyText(
+            request: JsonObject,
+            key: String,
+        ): String =
+            request
+                .getValue("body")
+                .jsonObject
+                .getValue(key)
+                .jsonPrimitive.content
+
         fun date(request: JsonObject): String =
             (
                 request["path"]?.jsonObject?.get("date") ?: request["query"]?.jsonObject?.get("date")
@@ -329,6 +339,17 @@ class SyncWriteFixturesTest {
                 Sample("sync-response-post-api-reminders.json") { SyncOperation.CreateReminder(it.body, "temp_reminder") },
                 Sample("sync-response-patch-api-reminders-id.json") { SyncOperation.UpdateReminder(it.id, it.body) },
                 Sample("sync-response-delete-api-reminders-id.json") { SyncOperation.DeleteReminder(it.id) },
+                Sample("sync-response-post-api-meal-plan.json") { SyncOperation.UpsertPlannedMeal(bodyText(it, "id"), it.body) },
+                Sample("sync-response-patch-api-meal-plan-id.json") { SyncOperation.UpdatePlannedMeal(it.id, it.body, it.cleared) },
+                Sample("sync-response-delete-api-meal-plan-id.json") { SyncOperation.DeletePlannedMeal(it.id) },
+                Sample("sync-response-post-api-shopping-items.json") { SyncOperation.UpsertShoppingItem(bodyText(it, "id"), it.body) },
+                Sample("sync-response-patch-api-shopping-items-id.json") {
+                    SyncOperation.UpdateShoppingItem(it.id, it.body, it.cleared)
+                },
+                Sample("sync-response-delete-api-shopping-items-id.json") { SyncOperation.DeleteShoppingItem(it.id) },
+                Sample("sync-response-put-api-shopping-prefs.json") {
+                    SyncOperation.SetShoppingPref(bodyText(it, "key"), it.body, it.cleared)
+                },
             )
 
         /** How each generated error response must end, as `file case` to outcome. */
@@ -338,6 +359,8 @@ class SyncWriteFixturesTest {
                 "sync-response-delete-api-recipes-id.json in_use" to "parked: ${ParkReason.CONFLICT}",
                 "sync-response-delete-api-weight-id.json already_deleted" to "removed",
                 "sync-response-patch-api-reminders-id.json stale" to "removed with a conflict notice",
+                "sync-response-patch-api-meal-plan-id.json stale_409" to "removed with a conflict notice",
+                "sync-response-delete-api-meal-plan-id.json already_deleted" to "removed",
                 "sync-response-put-api-training-sessions-id.json stale" to "removed with a conflict notice",
                 "sync-response-delete-api-training-sessions-id.json already_deleted" to "removed",
             )

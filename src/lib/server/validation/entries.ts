@@ -29,6 +29,12 @@ export const entryBaseSchema = z.object({
 });
 
 export const entryCreateSchema = entryBaseSchema
+	.extend({
+		plannedMealId: z.string().uuid().nullish().meta({
+			description:
+				'The planned meal this logs. A meal is logged once: the entry it already has is returned instead of a second one. An id that no longer exists is ignored.'
+		})
+	})
 	.meta({ id: 'EntryCreate' })
 	.refine(
 		(val) => val.foodId || val.recipeId || (val.quickCalories != null && val.quickCalories > 0),

@@ -451,4 +451,86 @@ sealed class SyncOperation {
         override val affectedId get() = id
         override val description get() = "delete reminder $id"
     }
+
+    /** [body] is a `PlannedMealUpsert` carrying the client-minted [id], so a retry lands on the same row. */
+    @Serializable
+    @SerialName("upsert_planned_meal")
+    data class UpsertPlannedMeal(
+        val id: String,
+        val body: String,
+    ) : SyncOperation() {
+        override val affectedTable = "meal_plan"
+        override val affectedId get() = id
+        override val description get() = "plan meal $id"
+    }
+
+    /** See [UpdateEntry] for [clearedKeys]. */
+    @Serializable
+    @SerialName("update_planned_meal")
+    data class UpdatePlannedMeal(
+        val id: String,
+        val body: String,
+        val clearedKeys: List<String> = emptyList(),
+    ) : SyncOperation() {
+        override val affectedTable = "meal_plan"
+        override val affectedId get() = id
+        override val description get() = "update planned meal $id"
+    }
+
+    @Serializable
+    @SerialName("delete_planned_meal")
+    data class DeletePlannedMeal(
+        val id: String,
+    ) : SyncOperation() {
+        override val affectedTable = "meal_plan"
+        override val affectedId get() = id
+        override val description get() = "delete planned meal $id"
+    }
+
+    @Serializable
+    @SerialName("upsert_shopping_item")
+    data class UpsertShoppingItem(
+        val id: String,
+        val body: String,
+    ) : SyncOperation() {
+        override val affectedTable = "shopping_items"
+        override val affectedId get() = id
+        override val description get() = "add shopping item $id"
+    }
+
+    /** See [UpdateEntry] for [clearedKeys]. */
+    @Serializable
+    @SerialName("update_shopping_item")
+    data class UpdateShoppingItem(
+        val id: String,
+        val body: String,
+        val clearedKeys: List<String> = emptyList(),
+    ) : SyncOperation() {
+        override val affectedTable = "shopping_items"
+        override val affectedId get() = id
+        override val description get() = "update shopping item $id"
+    }
+
+    @Serializable
+    @SerialName("delete_shopping_item")
+    data class DeleteShoppingItem(
+        val id: String,
+    ) : SyncOperation() {
+        override val affectedTable = "shopping_items"
+        override val affectedId get() = id
+        override val description get() = "delete shopping item $id"
+    }
+
+    /** [body] is a `ShoppingPrefSet`; a key in [clearedKeys] is forgotten. */
+    @Serializable
+    @SerialName("set_shopping_pref")
+    data class SetShoppingPref(
+        val key: String,
+        val body: String,
+        val clearedKeys: List<String> = emptyList(),
+    ) : SyncOperation() {
+        override val affectedTable = "shopping_prefs"
+        override val affectedId get() = key
+        override val description get() = "remember $key"
+    }
 }

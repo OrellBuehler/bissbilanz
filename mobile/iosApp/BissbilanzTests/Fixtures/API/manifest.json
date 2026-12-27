@@ -636,6 +636,18 @@
 				}
 			]
 		},
+		"MealPlanResponse": {
+			"enumVariants": [],
+			"full": "MealPlanResponse.full.json",
+			"minimal": "MealPlanResponse.minimal.json",
+			"operations": [
+				{
+					"method": "GET",
+					"operationId": "listPlannedMeals",
+					"path": "/api/meal-plan"
+				}
+			]
+		},
 		"MealTypeResponse": {
 			"enumVariants": [],
 			"full": "MealTypeResponse.full.json",
@@ -691,6 +703,23 @@
 					"method": "GET",
 					"operationId": "searchOpenFoodFacts",
 					"path": "/api/openfoodfacts/search"
+				}
+			]
+		},
+		"PlannedMealResponse": {
+			"enumVariants": [],
+			"full": "PlannedMealResponse.full.json",
+			"minimal": "PlannedMealResponse.minimal.json",
+			"operations": [
+				{
+					"method": "POST",
+					"operationId": "upsertPlannedMeal",
+					"path": "/api/meal-plan"
+				},
+				{
+					"method": "PATCH",
+					"operationId": "updatePlannedMeal",
+					"path": "/api/meal-plan/{id}"
 				}
 			]
 		},
@@ -806,6 +835,47 @@
 					"method": "GET",
 					"operationId": "listReminders",
 					"path": "/api/reminders"
+				}
+			]
+		},
+		"ShoppingItemResponse": {
+			"enumVariants": [],
+			"full": "ShoppingItemResponse.full.json",
+			"minimal": "ShoppingItemResponse.minimal.json",
+			"operations": [
+				{
+					"method": "POST",
+					"operationId": "upsertShoppingItem",
+					"path": "/api/shopping/items"
+				},
+				{
+					"method": "PATCH",
+					"operationId": "updateShoppingItem",
+					"path": "/api/shopping/items/{id}"
+				}
+			]
+		},
+		"ShoppingListResponse": {
+			"enumVariants": [],
+			"full": "ShoppingListResponse.full.json",
+			"minimal": "ShoppingListResponse.minimal.json",
+			"operations": [
+				{
+					"method": "GET",
+					"operationId": "getShoppingList",
+					"path": "/api/shopping"
+				}
+			]
+		},
+		"ShoppingPrefResponse": {
+			"enumVariants": [],
+			"full": "ShoppingPrefResponse.full.json",
+			"minimal": "ShoppingPrefResponse.minimal.json",
+			"operations": [
+				{
+					"method": "PUT",
+					"operationId": "setShoppingPref",
+					"path": "/api/shopping/prefs"
 				}
 			]
 		},

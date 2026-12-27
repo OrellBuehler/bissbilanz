@@ -16,6 +16,8 @@ struct Entry: Codable, Identifiable {
     /// the ones `logSupplement` recreates server-side. `var` with a default so
     /// the memberwise init stays source-compatible with existing call sites.
     var supplementId: String? = nil
+    /// The planned meal this entry was logged from. Defaulted like `supplementId`.
+    var plannedMealId: String? = nil
     let quickName: String?
     let quickCalories: Double?
     let quickProtein: Double?
@@ -102,6 +104,7 @@ struct EntryCreate: Codable {
     var quickFiber: Double?
     var quickNutrients: [String: Double]?
     var eatenAt: String?
+    var plannedMealId: String?
 
     /// An entry logged for today carries the moment it was logged as its
     /// `eatenAt`: without one the server takes the time the upload arrives,

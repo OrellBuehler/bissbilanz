@@ -473,6 +473,36 @@ final class LocalDayProperties {
     }
 }
 
+// MARK: - Meal plan and shopping list
+
+/// One planned meal, shopping item or shopping preference as the JSON the server
+/// answers it with. `key` is the id, a preference's being its `name:` or `brand:` key;
+/// `date` is the planned meal's day and empty for the rest.
+@Model
+final class LocalPlanDocument {
+    var key: String = ""
+    var kind: String = ""
+    var date: String = ""
+    var jsonData: Data = Data()
+    var modifiedAt: Double = 0
+
+    var dedupKey: String { "\(kind)/\(key)" }
+
+    init(kind: String, key: String, date: String, jsonData: Data) {
+        self.kind = kind
+        self.key = key
+        self.date = date
+        self.jsonData = jsonData
+        modifiedAt = Date().timeIntervalSince1970
+    }
+
+    func update(date: String, jsonData: Data) {
+        self.date = date
+        self.jsonData = jsonData
+        modifiedAt = Date().timeIntervalSince1970
+    }
+}
+
 // MARK: - Training
 
 /// A workout, an own exercise or another document of the training module, kept as the JSON

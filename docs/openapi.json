@@ -2587,6 +2587,370 @@
 				}
 			}
 		},
+		"/api/meal-plan": {
+			"get": {
+				"operationId": "listPlannedMeals",
+				"tags": ["Meal plan"],
+				"description": "Returns the planned meals from one day to another, both included (at most 400 days), with name and nutrition per serving resolved.",
+				"parameters": [
+					{
+						"in": "query",
+						"name": "from",
+						"schema": {
+							"type": "string",
+							"format": "date",
+							"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+						},
+						"required": true
+					},
+					{
+						"in": "query",
+						"name": "to",
+						"schema": {
+							"type": "string",
+							"format": "date",
+							"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Planned meals",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MealPlanResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					}
+				}
+			},
+			"post": {
+				"operationId": "upsertPlannedMeal",
+				"tags": ["Meal plan"],
+				"description": "Create or replace a planned meal: a food, a recipe, or a name with an optional estimate. The client may supply the id so retries land on the same row.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/PlannedMealUpsert"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "Created or replaced",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PlannedMealResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
+		"/api/meal-plan/{id}": {
+			"patch": {
+				"operationId": "updatePlannedMeal",
+				"tags": ["Meal plan"],
+				"description": "Update a planned meal. A new food, recipe or name replaces the one it had.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/PlannedMealUpdate"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PlannedMealResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deletePlannedMeal",
+				"tags": ["Meal plan"],
+				"description": "Delete a planned meal. A diary entry logged from it stays.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"204": {
+						"$ref": "#/components/responses/DeletedResponse"
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
+		"/api/shopping": {
+			"get": {
+				"operationId": "getShoppingList",
+				"tags": ["Shopping list"],
+				"description": "Returns the shopping list and what it remembers per food name (`name:`) and brand (`brand:`).",
+				"responses": {
+					"200": {
+						"description": "Shopping list",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ShoppingListResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					}
+				}
+			}
+		},
+		"/api/shopping/items": {
+			"post": {
+				"operationId": "upsertShoppingItem",
+				"tags": ["Shopping list"],
+				"description": "Create or replace an item. The client may supply the id so retries land on the same row.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ShoppingItemUpsert"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "Created or replaced",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ShoppingItemResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
+		"/api/shopping/items/{id}": {
+			"patch": {
+				"operationId": "updateShoppingItem",
+				"tags": ["Shopping list"],
+				"description": "Update an item, for example to tick it off.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ShoppingItemUpdate"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ShoppingItemResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteShoppingItem",
+				"tags": ["Shopping list"],
+				"description": "Delete an item.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"204": {
+						"$ref": "#/components/responses/DeletedResponse"
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
+		"/api/shopping/prefs": {
+			"put": {
+				"operationId": "setShoppingPref",
+				"tags": ["Shopping list"],
+				"description": "Remember something about a food name or brand: another name, its department, or that it is in the pantry. An absent field keeps its value, null clears it.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ShoppingPrefSet"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ShoppingPrefResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
 		"/api/fasts": {
 			"get": {
 				"operationId": "listFastingSessions",
@@ -10128,6 +10492,19 @@
 						"type": "string",
 						"format": "date-time",
 						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+					},
+					"plannedMealId": {
+						"description": "The planned meal this logs. A meal is logged once: the entry it already has is returned instead of a second one. An id that no longer exists is ignored.",
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
 					}
 				},
 				"required": ["mealType", "servings", "date"]
@@ -10892,6 +11269,541 @@
 						]
 					}
 				}
+			},
+			"PlannedMealUpsert": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"date": {
+						"type": "string",
+						"format": "date",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+					},
+					"mealType": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 50
+					},
+					"foodId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"recipeId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"servings": {
+						"default": 1,
+						"type": "number",
+						"exclusiveMinimum": 0,
+						"maximum": 1000
+					},
+					"people": {
+						"default": 1,
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 50
+					},
+					"cookedServings": {
+						"description": "Servings cooked in one go when that is more than this meal eats; null when only this meal is cooked.",
+						"anyOf": [
+							{
+								"type": "number",
+								"exclusiveMinimum": 0,
+								"maximum": 1000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"leftoverOfId": {
+						"description": "The planned meal that cooked this one. Leftovers are not cooked or bought again. An id that no longer exists is stored as null.",
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickName": {
+						"anyOf": [
+							{
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 200
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickCalories": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickProtein": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickCarbs": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickFat": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickFiber": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": ["date", "mealType"]
+			},
+			"PlannedMealUpdate": {
+				"type": "object",
+				"properties": {
+					"date": {
+						"type": "string",
+						"format": "date",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+					},
+					"mealType": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 50
+					},
+					"foodId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"recipeId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"servings": {
+						"type": "number",
+						"exclusiveMinimum": 0,
+						"maximum": 1000
+					},
+					"people": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 50
+					},
+					"cookedServings": {
+						"description": "Servings cooked in one go when that is more than this meal eats; null when only this meal is cooked.",
+						"anyOf": [
+							{
+								"type": "number",
+								"exclusiveMinimum": 0,
+								"maximum": 1000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"leftoverOfId": {
+						"description": "The planned meal that cooked this one. Leftovers are not cooked or bought again. An id that no longer exists is stored as null.",
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickName": {
+						"anyOf": [
+							{
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 200
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickCalories": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickProtein": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickCarbs": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickFat": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickFiber": {
+						"anyOf": [
+							{
+								"type": "number",
+								"minimum": 0
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
+			"ShoppingItemUpsert": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200
+					},
+					"key": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"description": "Normalized name of the food it stands for; what the list remembers goes by it."
+					},
+					"amount": {
+						"description": "Grams or millilitres in all.",
+						"anyOf": [
+							{
+								"type": "number",
+								"exclusiveMinimum": 0,
+								"maximum": 1000000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"unit": {
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": ["g", "ml"]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"count": {
+						"description": "Number of servings or pieces.",
+						"anyOf": [
+							{
+								"type": "number",
+								"exclusiveMinimum": 0,
+								"maximum": 1000000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"category": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 100,
+						"description": "Department (produce, bakery, chilled, frozen, pantry, drinks, snacks, household, other) or order:<brand>. Clients show an unknown one as other."
+					},
+					"fromPlan": {
+						"default": false,
+						"type": "boolean"
+					},
+					"uses": {
+						"default": [],
+						"maxItems": 200,
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ShoppingUseInput"
+						}
+					},
+					"checked": {
+						"default": false,
+						"type": "boolean"
+					}
+				},
+				"required": ["name", "key", "category"]
+			},
+			"ShoppingUseInput": {
+				"type": "object",
+				"properties": {
+					"date": {
+						"type": "string",
+						"format": "date",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+					},
+					"mealType": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 50
+					},
+					"name": {
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 200
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"amount": {
+						"anyOf": [
+							{
+								"type": "number",
+								"exclusiveMinimum": 0,
+								"maximum": 1000000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"count": {
+						"anyOf": [
+							{
+								"type": "number",
+								"exclusiveMinimum": 0,
+								"maximum": 1000000
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": ["date", "mealType", "name", "amount", "count"]
+			},
+			"ShoppingItemUpdate": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200
+					},
+					"key": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"description": "Normalized name of the food it stands for; what the list remembers goes by it."
+					},
+					"amount": {
+						"description": "Grams or millilitres in all.",
+						"anyOf": [
+							{
+								"type": "number",
+								"exclusiveMinimum": 0,
+								"maximum": 1000000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"unit": {
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": ["g", "ml"]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"count": {
+						"description": "Number of servings or pieces.",
+						"anyOf": [
+							{
+								"type": "number",
+								"exclusiveMinimum": 0,
+								"maximum": 1000000
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"category": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 100,
+						"description": "Department (produce, bakery, chilled, frozen, pantry, drinks, snacks, household, other) or order:<brand>. Clients show an unknown one as other."
+					},
+					"fromPlan": {
+						"type": "boolean"
+					},
+					"uses": {
+						"maxItems": 200,
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ShoppingUseInput"
+						}
+					},
+					"checked": {
+						"type": "boolean"
+					}
+				}
+			},
+			"ShoppingPrefSet": {
+				"type": "object",
+				"properties": {
+					"key": {
+						"type": "string",
+						"minLength": 6,
+						"maxLength": 210,
+						"pattern": "^(name|brand):\\S"
+					},
+					"name": {
+						"anyOf": [
+							{
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 200
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"category": {
+						"anyOf": [
+							{
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 100
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"pantry": {
+						"type": ["boolean", "null"]
+					}
+				},
+				"required": ["key"]
 			},
 			"FastingSessionUpsert": {
 				"type": "object",
@@ -15245,6 +16157,19 @@
 					"createdAt": {
 						"type": "string"
 					},
+					"plannedMealId": {
+						"description": "The planned meal this entry was logged from; null for any other entry.",
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"servingSize": {
 						"type": ["number", "null"]
 					},
@@ -15388,6 +16313,19 @@
 					"updatedAt": {
 						"type": "string"
 					},
+					"plannedMealId": {
+						"description": "The planned meal this entry was logged from; null for any other entry.",
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"supplementId": {
 						"description": "The supplement whose log created this entry; null for any other entry and once that supplement is deleted.",
 						"anyOf": [
@@ -15514,6 +16452,19 @@
 					},
 					"createdAt": {
 						"type": ["string", "null"]
+					},
+					"plannedMealId": {
+						"description": "The planned meal this entry was logged from; null for any other entry.",
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
 					},
 					"quickName": {
 						"type": ["string", "null"]
@@ -16845,6 +17796,350 @@
 					}
 				},
 				"required": ["entry"],
+				"additionalProperties": false
+			},
+			"MealPlanResponse": {
+				"type": "object",
+				"properties": {
+					"meals": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PlannedMeal"
+						}
+					}
+				},
+				"required": ["meals"],
+				"additionalProperties": false
+			},
+			"PlannedMeal": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"date": {
+						"type": "string"
+					},
+					"mealType": {
+						"type": "string"
+					},
+					"foodId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"recipeId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"servings": {
+						"type": "number"
+					},
+					"people": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"cookedServings": {
+						"type": ["number", "null"]
+					},
+					"leftoverOfId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"quickName": {
+						"type": ["string", "null"]
+					},
+					"quickCalories": {
+						"type": ["number", "null"]
+					},
+					"quickProtein": {
+						"type": ["number", "null"]
+					},
+					"quickCarbs": {
+						"type": ["number", "null"]
+					},
+					"quickFat": {
+						"type": ["number", "null"]
+					},
+					"quickFiber": {
+						"type": ["number", "null"]
+					},
+					"name": {
+						"type": "string"
+					},
+					"brand": {
+						"type": ["string", "null"]
+					},
+					"calories": {
+						"description": "Per serving, like the other nutrients. Null when unknown, as for a keyword without calories.",
+						"type": ["number", "null"]
+					},
+					"protein": {
+						"type": ["number", "null"]
+					},
+					"carbs": {
+						"type": ["number", "null"]
+					},
+					"fat": {
+						"type": ["number", "null"]
+					},
+					"fiber": {
+						"type": ["number", "null"]
+					},
+					"servingSize": {
+						"type": ["number", "null"]
+					},
+					"servingUnit": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/ServingUnit"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"recipeServings": {
+						"description": "Servings the recipe makes; null for anything else.",
+						"type": ["number", "null"]
+					},
+					"imageUrl": {
+						"type": ["string", "null"]
+					},
+					"rating": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"logged": {
+						"type": "boolean",
+						"description": "A diary entry was logged from this meal."
+					},
+					"createdAt": {
+						"type": "string"
+					},
+					"updatedAt": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"date",
+					"mealType",
+					"foodId",
+					"recipeId",
+					"servings",
+					"people",
+					"cookedServings",
+					"leftoverOfId",
+					"quickName",
+					"quickCalories",
+					"quickProtein",
+					"quickCarbs",
+					"quickFat",
+					"quickFiber",
+					"name",
+					"brand",
+					"calories",
+					"protein",
+					"carbs",
+					"fat",
+					"fiber",
+					"servingSize",
+					"servingUnit",
+					"recipeServings",
+					"imageUrl",
+					"rating",
+					"logged",
+					"createdAt",
+					"updatedAt"
+				],
+				"additionalProperties": false
+			},
+			"PlannedMealResponse": {
+				"type": "object",
+				"properties": {
+					"meal": {
+						"$ref": "#/components/schemas/PlannedMeal"
+					}
+				},
+				"required": ["meal"],
+				"additionalProperties": false
+			},
+			"ShoppingListResponse": {
+				"type": "object",
+				"properties": {
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ShoppingItem"
+						}
+					},
+					"prefs": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ShoppingPref"
+						}
+					}
+				},
+				"required": ["items", "prefs"],
+				"additionalProperties": false
+			},
+			"ShoppingItem": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"name": {
+						"type": "string"
+					},
+					"key": {
+						"type": "string"
+					},
+					"amount": {
+						"type": ["number", "null"]
+					},
+					"unit": {
+						"description": "g or ml",
+						"type": ["string", "null"]
+					},
+					"count": {
+						"type": ["number", "null"]
+					},
+					"category": {
+						"type": "string"
+					},
+					"fromPlan": {
+						"type": "boolean"
+					},
+					"uses": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ShoppingItemUse"
+						}
+					},
+					"checked": {
+						"type": "boolean"
+					},
+					"createdAt": {
+						"type": "string"
+					},
+					"updatedAt": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"key",
+					"amount",
+					"unit",
+					"count",
+					"category",
+					"fromPlan",
+					"uses",
+					"checked",
+					"createdAt",
+					"updatedAt"
+				],
+				"additionalProperties": false
+			},
+			"ShoppingItemUse": {
+				"type": "object",
+				"properties": {
+					"date": {
+						"type": "string"
+					},
+					"mealType": {
+						"type": "string"
+					},
+					"name": {
+						"description": "The recipe it is for; null for a food planned as such.",
+						"type": ["string", "null"]
+					},
+					"amount": {
+						"type": ["number", "null"]
+					},
+					"count": {
+						"type": ["number", "null"]
+					}
+				},
+				"required": ["date", "mealType", "name", "amount", "count"],
+				"additionalProperties": false
+			},
+			"ShoppingPref": {
+				"type": "object",
+				"properties": {
+					"key": {
+						"type": "string"
+					},
+					"name": {
+						"type": ["string", "null"]
+					},
+					"category": {
+						"type": ["string", "null"]
+					},
+					"pantry": {
+						"type": ["boolean", "null"]
+					}
+				},
+				"required": ["key", "name", "category", "pantry"],
+				"additionalProperties": false
+			},
+			"ShoppingItemResponse": {
+				"type": "object",
+				"properties": {
+					"item": {
+						"$ref": "#/components/schemas/ShoppingItem"
+					}
+				},
+				"required": ["item"],
+				"additionalProperties": false
+			},
+			"ShoppingPrefResponse": {
+				"type": "object",
+				"properties": {
+					"pref": {
+						"$ref": "#/components/schemas/ShoppingPref"
+					}
+				},
+				"required": ["pref"],
 				"additionalProperties": false
 			},
 			"FastingSessionsResponse": {

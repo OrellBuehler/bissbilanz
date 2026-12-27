@@ -84,6 +84,8 @@ const { supplementService } = await import('$lib/services/supplement-service.sve
 const { dayPropertiesService } = await import('$lib/services/day-properties-service.svelte');
 const { favoritesService } = await import('$lib/services/favorites-service.svelte');
 const { reminderService } = await import('$lib/services/reminder-service.svelte');
+const { mealPlanService } = await import('$lib/services/meal-plan-service.svelte');
+const { shoppingService } = await import('$lib/services/shopping-service.svelte');
 
 const FUTURE_FIELD = 'zzFutureField';
 const SEEDED = '2026-03-01T09:00:00.000Z';
@@ -722,7 +724,73 @@ const readers: Record<string, Reader | Skip> = {
 		'DELETE /api/reminders/{id}',
 		() => db.reminders,
 		reminderService.delete
-	)
+	),
+	'sync-response-get-api-meal-plan.json': {
+		apply: async (c) => {
+			route('GET /api/meal-plan', always(c));
+			await mealPlanService.refresh(c.request.query!.from, c.request.query!.to);
+		},
+		rows: () => db.plannedMeals.toArray()
+	},
+	'sync-response-post-api-meal-plan.json': {
+		apply: async (c) => {
+			route('POST /api/meal-plan', always(c));
+			await mealPlanService.create(c.request.body);
+		},
+		rows: () => db.plannedMeals.toArray()
+	},
+	'sync-response-patch-api-meal-plan-id.json': patchReader(
+		'PATCH /api/meal-plan/{id}',
+		() => db.plannedMeals,
+		mealPlanService.update
+	),
+	'sync-response-delete-api-meal-plan-id.json': deleteReader(
+		'DELETE /api/meal-plan/{id}',
+		() => db.plannedMeals,
+		mealPlanService.delete
+	),
+	'sync-response-get-api-shopping.json': {
+		apply: async (c) => {
+			route('GET /api/shopping', always(c));
+			await shoppingService.refresh();
+		},
+		rows: () => db.shoppingItems.toArray(),
+		check: async (c) => {
+			expect(await db.shoppingPrefs.toArray()).toEqual(
+				expect.arrayContaining(
+					c.body.prefs.map((pref: object) => expect.objectContaining(strip(pref)))
+				)
+			);
+			expect(await db.shoppingPrefs.count()).toBe(c.body.prefs.length);
+		}
+	},
+	'sync-response-post-api-shopping-items.json': {
+		apply: async (c) => {
+			route('POST /api/shopping/items', always(c));
+			await shoppingService.create(c.request.body);
+		},
+		rows: () => db.shoppingItems.toArray()
+	},
+	'sync-response-patch-api-shopping-items-id.json': patchReader(
+		'PATCH /api/shopping/items/{id}',
+		() => db.shoppingItems,
+		shoppingService.update
+	),
+	'sync-response-delete-api-shopping-items-id.json': deleteReader(
+		'DELETE /api/shopping/items/{id}',
+		() => db.shoppingItems,
+		shoppingService.delete
+	),
+	'sync-response-put-api-shopping-prefs.json': {
+		apply: async (c) => {
+			const { key, ...patch } = c.request.body;
+			route('PUT /api/shopping/prefs', always(c));
+			await shoppingService.setPref(key, patch);
+		},
+		rows: () => db.shoppingPrefs.toArray(),
+		itemKey: (pref: any) => pref.key,
+		rowKey: (pref: any) => pref.key
+	}
 };
 
 function backingFoods(supplements: any[] = []): any[] {

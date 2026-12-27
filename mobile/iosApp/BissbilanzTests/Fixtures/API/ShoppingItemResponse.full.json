@@ -1,0 +1,24 @@
+{
+	"item": {
+		"amount": 12.5,
+		"category": "sample-category",
+		"checked": true,
+		"count": 3,
+		"createdAt": "sample-createdAt",
+		"fromPlan": true,
+		"id": "f2a36926-1301-4967-8c2f-13148d5367bd",
+		"key": "sample-key",
+		"name": "sample-name",
+		"unit": "sample-unit",
+		"updatedAt": "sample-updatedAt",
+		"uses": [
+			{
+				"amount": 12.5,
+				"count": 3,
+				"date": "sample-date",
+				"mealType": "sample-mealType",
+				"name": "sample-name"
+			}
+		]
+	}
+}

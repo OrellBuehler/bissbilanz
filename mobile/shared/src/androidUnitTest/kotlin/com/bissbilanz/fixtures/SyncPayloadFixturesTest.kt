@@ -15,14 +15,19 @@ import com.bissbilanz.api.generated.model.FoodResponse
 import com.bissbilanz.api.generated.model.FoodsListResponse
 import com.bissbilanz.api.generated.model.GoalsResponse
 import com.bissbilanz.api.generated.model.GoalsSetResponse
+import com.bissbilanz.api.generated.model.MealPlanResponse
 import com.bissbilanz.api.generated.model.MealTypeResponse
 import com.bissbilanz.api.generated.model.MealTypesListResponse
+import com.bissbilanz.api.generated.model.PlannedMealResponse
 import com.bissbilanz.api.generated.model.PreferencesResponse
 import com.bissbilanz.api.generated.model.RecipeLabelsSetResponse
 import com.bissbilanz.api.generated.model.RecipeResponse
 import com.bissbilanz.api.generated.model.RecipesListResponse
 import com.bissbilanz.api.generated.model.ReminderResponse
 import com.bissbilanz.api.generated.model.RemindersListResponse
+import com.bissbilanz.api.generated.model.ShoppingItemResponse
+import com.bissbilanz.api.generated.model.ShoppingListResponse
+import com.bissbilanz.api.generated.model.ShoppingPrefResponse
 import com.bissbilanz.api.generated.model.SleepEntriesResponse
 import com.bissbilanz.api.generated.model.SleepEntryResponse
 import com.bissbilanz.api.generated.model.SupplementChecklistResponse
@@ -116,6 +121,11 @@ class SyncPayloadFixturesTest {
             "TrainingSessionsResponse" to TrainingSessionsResponse.serializer(),
             "WeightEntriesResponse" to WeightEntriesResponse.serializer(),
             "WeightEntryResponse" to WeightEntryResponse.serializer(),
+            "ShoppingPrefResponse" to ShoppingPrefResponse.serializer(),
+            "ShoppingListResponse" to ShoppingListResponse.serializer(),
+            "ShoppingItemResponse" to ShoppingItemResponse.serializer(),
+            "PlannedMealResponse" to PlannedMealResponse.serializer(),
+            "MealPlanResponse" to MealPlanResponse.serializer(),
         )
 
     @Test

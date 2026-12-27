@@ -7,11 +7,14 @@ import {
 	foodEntries,
 	foodLabels,
 	foods,
+	plannedMeals,
 	recipeIngredients,
 	recipeLabels,
 	recipeSteps,
 	recipes,
 	reminders,
+	shoppingItems,
+	shoppingPrefs,
 	sleepEntries,
 	supplementIngredients,
 	supplements,
@@ -33,6 +36,7 @@ const uuid = (prefix: string, n: number) =>
 
 export const DAY = '2026-03-02';
 export const PREV_DAY = '2026-03-01';
+export const NEXT_DAY = '2026-03-03';
 export const EDITED_AT = '2026-03-02T18:00:00.000Z';
 const at = (day: string, time: string) => new Date(`${day}T${time}Z`);
 const SEEDED = at(PREV_DAY, '09:00:00.000');
@@ -77,6 +81,16 @@ export const ids = {
 	exerciseNew: uuid('7e000000', 3),
 	fastShort: uuid('fa000000', 1),
 	fastMax: uuid('fa000000', 2),
+	plannedCook: uuid('b1a00000', 1),
+	plannedLeftover: uuid('b1a00000', 2),
+	plannedFood: uuid('b1a00000', 3),
+	plannedQuick: uuid('b1a00000', 4),
+	plannedKeyword: uuid('b1a00000', 5),
+	plannedLogged: uuid('b1a00000', 6),
+	entryPlanned: uuid('e0000000', 9),
+	shoppingPlanned: uuid('5b000000', 1),
+	shoppingOrder: uuid('5b000000', 2),
+	shoppingOwn: uuid('5b000000', 3),
 	reminderWeight: uuid('7e000000', 1),
 	reminderMeal: uuid('7e000000', 2),
 	reminderSleep: uuid('7e000000', 3),
@@ -569,6 +583,86 @@ export async function seedSyncWorld(db: TestDB) {
 			endedAt: at('2026-02-27', '08:00:00.000'),
 			targetHours: 168
 		}
+	]);
+
+	const planned = (id: string, minute: number, rest: object) => ({
+		...owned,
+		id,
+		date: NEXT_DAY,
+		mealType: 'Dinner',
+		createdAt: at(PREV_DAY, `09:${minute}:00.000`),
+		...rest
+	});
+	await db.insert(plannedMeals).values([
+		planned(ids.plannedCook, 10, {
+			recipeId: ids.recipeFull,
+			servings: 1.5,
+			people: 2,
+			cookedServings: 4
+		}),
+		planned(ids.plannedLeftover, 11, {
+			date: '2026-03-04',
+			mealType: 'Lunch',
+			recipeId: ids.recipeFull,
+			leftoverOfId: ids.plannedCook
+		}),
+		planned(ids.plannedFood, 12, { mealType: 'Breakfast', foodId: ids.foodFull, servings: 2 }),
+		planned(ids.plannedQuick, 13, {
+			mealType: 'Nachmittagsjause 🍵',
+			quickName: 'Fondue bei Eltern 🫕',
+			quickCalories: 900,
+			quickProtein: 45
+		}),
+		planned(ids.plannedKeyword, 14, { mealType: 'Snacks', quickName: 'Resten' }),
+		planned(ids.plannedLogged, 15, { date: PREV_DAY, foodId: ids.foodMin })
+	]);
+	await db.insert(foodEntries).values({
+		...owned,
+		id: ids.entryPlanned,
+		foodId: ids.foodMin,
+		plannedMealId: ids.plannedLogged,
+		date: PREV_DAY,
+		mealType: 'Dinner',
+		servings: 1,
+		eatenAt: at(PREV_DAY, '18:30:00.000')
+	});
+
+	await db.insert(shoppingItems).values([
+		{
+			...owned,
+			id: ids.shoppingPlanned,
+			name: 'Crème fraîche',
+			key: 'crème fraîche',
+			amount: 133,
+			unit: 'g',
+			category: 'chilled',
+			fromPlan: true,
+			uses: [{ date: NEXT_DAY, mealType: 'Dinner', name: 'Käsekuchen', amount: 132.5, count: null }]
+		},
+		{
+			...owned,
+			id: ids.shoppingOrder,
+			name: 'Chili sin Carne',
+			key: 'chili sin carne',
+			amount: 900,
+			unit: 'g',
+			count: 2,
+			category: 'order:every',
+			fromPlan: true,
+			uses: [{ date: NEXT_DAY, mealType: 'Lunch', name: null, amount: 900, count: 2 }],
+			checked: true
+		},
+		{
+			...owned,
+			id: ids.shoppingOwn,
+			name: 'Backpapier 🧻',
+			key: 'backpapier 🧻',
+			category: 'household'
+		}
+	]);
+	await db.insert(shoppingPrefs).values([
+		{ userId: ids.user, key: 'brand:emmi', category: 'order:hofladen', updatedAt: SEEDED },
+		{ userId: ids.user, key: 'name:olivenöl', name: 'Öl', pantry: true, updatedAt: SEEDED }
 	]);
 
 	await db.insert(dayProperties).values([

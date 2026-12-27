@@ -25,6 +25,7 @@
 					"foodId": "f00d0000-0000-4000-8000-000000000002",
 					"recipeId": null,
 					"supplementId": null,
+					"plannedMealId": null,
 					"date": "2026-03-02",
 					"mealType": "Breakfast",
 					"servings": 2,
@@ -69,6 +70,7 @@
 					"foodId": null,
 					"recipeId": null,
 					"supplementId": null,
+					"plannedMealId": null,
 					"date": "2026-03-02",
 					"mealType": "Snacks",
 					"servings": 1,
@@ -81,6 +83,46 @@
 					"quickFiber": null,
 					"quickNutrients": { "sugar": 4.5 },
 					"eatenAt": "2026-03-02T16:00:00.000Z",
+					"createdAt": "2026-03-02T18:00:05.000Z",
+					"updatedAt": "2026-03-02T18:00:00.000Z"
+				}
+			}
+		},
+		{
+			"name": "planned_entry",
+			"variant": "server",
+			"request": {
+				"body": {
+					"recipeId": "ec1e0000-0000-4000-8000-000000000001",
+					"mealType": "Dinner",
+					"servings": 1.5,
+					"date": "2026-03-03",
+					"plannedMealId": "b1a00000-0000-4000-8000-000000000001",
+					"eatenAt": "2026-03-03T18:30:00.000Z"
+				}
+			},
+			"status": 201,
+			"count": 1,
+			"body": {
+				"entry": {
+					"id": "c0000000-0000-4000-8000-000000000001",
+					"userId": "0000000a-0000-4000-8000-000000000001",
+					"foodId": null,
+					"recipeId": "ec1e0000-0000-4000-8000-000000000001",
+					"supplementId": null,
+					"plannedMealId": "b1a00000-0000-4000-8000-000000000001",
+					"date": "2026-03-03",
+					"mealType": "Dinner",
+					"servings": 1.5,
+					"notes": null,
+					"quickName": null,
+					"quickCalories": null,
+					"quickProtein": null,
+					"quickCarbs": null,
+					"quickFat": null,
+					"quickFiber": null,
+					"quickNutrients": null,
+					"eatenAt": "2026-03-03T18:30:00.000Z",
 					"createdAt": "2026-03-02T18:00:05.000Z",
 					"updatedAt": "2026-03-02T18:00:00.000Z"
 				}
@@ -108,6 +150,7 @@
 					"foodId": null,
 					"recipeId": "ec1e0000-0000-4000-8000-000000000002",
 					"supplementId": null,
+					"plannedMealId": null,
 					"date": "2026-03-02",
 					"mealType": "Brunch",
 					"servings": 0.25,
@@ -157,6 +200,7 @@
 					"foodId": "f00d0000-0000-4000-8000-000000000002",
 					"recipeId": null,
 					"supplementId": null,
+					"plannedMealId": null,
 					"date": "2026-03-02",
 					"mealType": "Breakfast",
 					"servings": 2,

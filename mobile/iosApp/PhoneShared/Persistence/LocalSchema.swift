@@ -11,7 +11,7 @@ import SwiftData
 /// of the first, `LegacyLocalModels` freezes the second, and the live classes are reused
 /// for the rest, which are identical in every version. The next change to an existing
 /// model freezes its old shape in a new nested type the same way, and adds a
-/// `LocalSchemaV7` and a `MigrationStage`. `LocalStore.dataModels` belongs to the newest
+/// `LocalSchemaV8` and a `MigrationStage`. `LocalStore.dataModels` belongs to the newest
 /// version only: a new model goes there, and the older versions keep their own lists.
 enum LocalSchemaV1: VersionedSchema {
     static var versionIdentifier: Schema.Version {
@@ -93,11 +93,6 @@ enum LocalSchemaV4: VersionedSchema {
         Schema.Version(4, 0, 0)
     }
 
-    static var models: [any PersistentModel.Type] {
-        dataModels + [LocalSchemaV2.PendingSyncOperation.self, BulkUploadJob.self]
-    }
-
-    /// The data models of V4 and V5, before the training documents.
     static var dataModels: [any PersistentModel.Type] {
         [
             LocalEntry.self,
@@ -113,10 +108,14 @@ enum LocalSchemaV4: VersionedSchema {
             LocalDayProperties.self,
         ]
     }
+
+    static var models: [any PersistentModel.Type] {
+        dataModels + [LocalSchemaV2.PendingSyncOperation.self, BulkUploadJob.self]
+    }
 }
 
-/// V4 plus `PendingSyncOperation.sentPayload`. An optional attribute is all that changed, so
-/// the step from V4 is lightweight.
+/// V4 plus `PendingSyncOperation.sentPayload`. An optional attribute is
+/// all that changed, so the step from V4 is lightweight.
 enum LocalSchemaV5: VersionedSchema {
     static var versionIdentifier: Schema.Version {
         Schema.Version(5, 0, 0)
@@ -127,11 +126,23 @@ enum LocalSchemaV5: VersionedSchema {
     }
 }
 
-/// The current models: V5 plus the workouts and own exercises. A new model is all that
+/// V5 plus the documents of the meal plan and shopping list. A new model is all that
 /// changed, so the step from V5 is lightweight.
 enum LocalSchemaV6: VersionedSchema {
     static var versionIdentifier: Schema.Version {
         Schema.Version(6, 0, 0)
+    }
+
+    static var models: [any PersistentModel.Type] {
+        LocalSchemaV4.dataModels + [LocalPlanDocument.self, PendingSyncOperation.self, BulkUploadJob.self]
+    }
+}
+
+/// The current models: V6 plus the workouts and own exercises. A new model is all that
+/// changed, so the step from V6 is lightweight.
+enum LocalSchemaV7: VersionedSchema {
+    static var versionIdentifier: Schema.Version {
+        Schema.Version(7, 0, 0)
     }
 
     static var models: [any PersistentModel.Type] {
@@ -179,7 +190,7 @@ enum LocalMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
         [
             LocalSchemaV1.self, LocalSchemaV2.self, LocalSchemaV3.self, LocalSchemaV4.self, LocalSchemaV5.self,
-            LocalSchemaV6.self,
+            LocalSchemaV6.self, LocalSchemaV7.self,
         ]
     }
 
@@ -190,6 +201,7 @@ enum LocalMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: LocalSchemaV3.self, toVersion: LocalSchemaV4.self),
             .lightweight(fromVersion: LocalSchemaV4.self, toVersion: LocalSchemaV5.self),
             .lightweight(fromVersion: LocalSchemaV5.self, toVersion: LocalSchemaV6.self),
+            .lightweight(fromVersion: LocalSchemaV6.self, toVersion: LocalSchemaV7.self),
         ]
     }
 }

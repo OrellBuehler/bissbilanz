@@ -3,6 +3,7 @@ import { ApiError, withValidation } from '$lib/server/errors';
 import {
 	customMealTypes,
 	favoriteMealTimeframes,
+	plannedMeals,
 	reminders,
 	userPreferences
 } from '$lib/server/schema';
@@ -66,8 +67,8 @@ const mealTypeRenameSchema = z.object({
 
 /**
  * Renames a custom meal type and, in the same transaction, everything that
- * refers to it by name: meal reminders, its favourite time windows and its
- * place in the meal order. Diary entries keep the name they were logged with.
+ * refers to it by name: meal reminders, planned meals, its favourite time windows
+ * and its place in the meal order. Diary entries keep the name they were logged with.
  */
 export const renameMealType = (
 	userId: string,
@@ -98,6 +99,10 @@ export const renameMealType = (
 						eq(reminders.mealType, current.name)
 					)
 				);
+			await tx
+				.update(plannedMeals)
+				.set({ mealType: data.name, updatedAt: now })
+				.where(and(eq(plannedMeals.userId, userId), eq(plannedMeals.mealType, current.name)));
 			await tx
 				.update(favoriteMealTimeframes)
 				.set({ mealType: data.name, updatedAt: now })

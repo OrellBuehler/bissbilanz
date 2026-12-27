@@ -19,6 +19,21 @@ import {
 import { reminderCreateSchema, reminderUpdateSchema } from './validation/reminders';
 import { weightCreateSchema, weightUpdateSchema } from './validation/weight';
 import { fastingSessionUpsertSchema, fastingSessionUpdateSchema } from './validation/fasting';
+import { plannedMealUpdateSchema, plannedMealUpsertSchema } from './validation/meal-plan';
+import {
+	mealPlanResponseSchema,
+	plannedMealResponseSchema
+} from './validation/responses/meal-plan';
+import {
+	shoppingItemUpdateSchema,
+	shoppingItemUpsertSchema,
+	shoppingPrefSetSchema
+} from './validation/shopping';
+import {
+	shoppingItemResponseSchema,
+	shoppingListResponseSchema,
+	shoppingPrefResponseSchema
+} from './validation/responses/shopping';
 import {
 	trainingExerciseWriteSchema,
 	trainingGoalWriteSchema,
@@ -1651,6 +1666,176 @@ export const apiPaths = {
 				'204': res204,
 				'401': res401,
 				'404': res404
+			}
+		}
+	},
+
+	// ── Meal plan ─────────────────────────────────────────
+	'/api/meal-plan': {
+		get: {
+			operationId: 'listPlannedMeals',
+			tags: ['Meal plan'],
+			description:
+				'Returns the planned meals from one day to another, both included (at most 400 days), with name and nutrition per serving resolved.',
+			requestParams: { query: z.object({ from: z.iso.date(), to: z.iso.date() }) },
+			responses: {
+				'200': {
+					description: 'Planned meals',
+					content: { 'application/json': { schema: mealPlanResponseSchema } }
+				},
+				'400': res400,
+				'401': res401
+			}
+		},
+		post: {
+			operationId: 'upsertPlannedMeal',
+			tags: ['Meal plan'],
+			description:
+				'Create or replace a planned meal: a food, a recipe, or a name with an optional estimate. The client may supply the id so retries land on the same row.',
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: plannedMealUpsertSchema } }
+			},
+			responses: {
+				'201': {
+					description: 'Created or replaced',
+					content: { 'application/json': { schema: plannedMealResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'404': res404,
+				'409': res409
+			}
+		}
+	},
+	'/api/meal-plan/{id}': {
+		patch: {
+			operationId: 'updatePlannedMeal',
+			tags: ['Meal plan'],
+			description: 'Update a planned meal. A new food, recipe or name replaces the one it had.',
+			requestParams: { path: uuidPathId },
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: plannedMealUpdateSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: plannedMealResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'404': res404,
+				'409': res409
+			}
+		},
+		delete: {
+			operationId: 'deletePlannedMeal',
+			tags: ['Meal plan'],
+			description: 'Delete a planned meal. A diary entry logged from it stays.',
+			requestParams: { path: uuidPathId },
+			responses: {
+				'204': res204,
+				'400': res400,
+				'401': res401,
+				'404': res404,
+				'409': res409
+			}
+		}
+	},
+
+	// ── Shopping list ─────────────────────────────────────
+	'/api/shopping': {
+		get: {
+			operationId: 'getShoppingList',
+			tags: ['Shopping list'],
+			description:
+				'Returns the shopping list and what it remembers per food name (`name:`) and brand (`brand:`).',
+			responses: {
+				'200': {
+					description: 'Shopping list',
+					content: { 'application/json': { schema: shoppingListResponseSchema } }
+				},
+				'401': res401
+			}
+		}
+	},
+	'/api/shopping/items': {
+		post: {
+			operationId: 'upsertShoppingItem',
+			tags: ['Shopping list'],
+			description:
+				'Create or replace an item. The client may supply the id so retries land on the same row.',
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: shoppingItemUpsertSchema } }
+			},
+			responses: {
+				'201': {
+					description: 'Created or replaced',
+					content: { 'application/json': { schema: shoppingItemResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'404': res404,
+				'409': res409
+			}
+		}
+	},
+	'/api/shopping/items/{id}': {
+		patch: {
+			operationId: 'updateShoppingItem',
+			tags: ['Shopping list'],
+			description: 'Update an item, for example to tick it off.',
+			requestParams: { path: uuidPathId },
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: shoppingItemUpdateSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: shoppingItemResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'404': res404,
+				'409': res409
+			}
+		},
+		delete: {
+			operationId: 'deleteShoppingItem',
+			tags: ['Shopping list'],
+			description: 'Delete an item.',
+			requestParams: { path: uuidPathId },
+			responses: {
+				'204': res204,
+				'400': res400,
+				'401': res401,
+				'404': res404,
+				'409': res409
+			}
+		}
+	},
+	'/api/shopping/prefs': {
+		put: {
+			operationId: 'setShoppingPref',
+			tags: ['Shopping list'],
+			description:
+				'Remember something about a food name or brand: another name, its department, or that it is in the pantry. An absent field keeps its value, null clears it.',
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: shoppingPrefSetSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: shoppingPrefResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'404': res404,
+				'409': res409
 			}
 		}
 	},

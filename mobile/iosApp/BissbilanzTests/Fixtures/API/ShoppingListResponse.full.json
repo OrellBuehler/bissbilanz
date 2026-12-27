@@ -1,0 +1,34 @@
+{
+	"items": [
+		{
+			"amount": 12.5,
+			"category": "sample-category",
+			"checked": true,
+			"count": 3,
+			"createdAt": "sample-createdAt",
+			"fromPlan": true,
+			"id": "aff27817-839e-4404-871b-2ded40def422",
+			"key": "sample-key",
+			"name": "sample-name",
+			"unit": "sample-unit",
+			"updatedAt": "sample-updatedAt",
+			"uses": [
+				{
+					"amount": 12.5,
+					"count": 3,
+					"date": "sample-date",
+					"mealType": "sample-mealType",
+					"name": "sample-name"
+				}
+			]
+		}
+	],
+	"prefs": [
+		{
+			"category": "sample-category",
+			"key": "sample-key",
+			"name": "sample-name",
+			"pantry": true
+		}
+	]
+}

@@ -2451,6 +2451,31 @@ enum L10n {
                 en: "Updated settings",
                 de: "Einstellungen aktualisiert"
             )
+        case "create_planned_meal": localized(
+                "sync_create_planned_meal", en: "Planned a meal", de: "Mahlzeit eingeplant"
+            )
+        case "upsert_shopping_item": localized(
+                "sync_upsert_shopping_item", en: "Added to the shopping list", de: "Auf die Einkaufsliste gesetzt"
+            )
+        case "update_shopping_item": localized(
+                "sync_update_shopping_item", en: "Edited shopping item", de: "Einkauf bearbeitet"
+            )
+        case "delete_shopping_item": localized(
+                "sync_delete_shopping_item", en: "Removed from the shopping list", de: "Von der Einkaufsliste entfernt"
+            )
+        case "set_shopping_pref": localized(
+                "sync_set_shopping_pref", en: "Remembered for the shopping list", de: "Für die Einkaufsliste gemerkt"
+            )
+        case "update_planned_meal": localized(
+                "sync_update_planned_meal",
+                en: "Edited planned meal",
+                de: "Geplante Mahlzeit bearbeitet"
+            )
+        case "delete_planned_meal": localized(
+                "sync_delete_planned_meal",
+                en: "Removed planned meal",
+                de: "Geplante Mahlzeit entfernt"
+            )
         default: localized("sync_generic_change", en: "Pending change", de: "Ausstehende Änderung")
         }
     }
@@ -3217,6 +3242,8 @@ enum L10n {
             localized("migration_step_foods", en: "Uploading foods", de: "Lebensmittel hochladen")
         case .recipes:
             localized("migration_step_recipes", en: "Uploading recipes", de: "Rezepte hochladen")
+        case .mealPlan:
+            localized("migration_step_meal_plan", en: "Uploading the meal plan", de: "Menüplan hochladen")
         case .entries:
             localized("migration_step_entries", en: "Uploading entries", de: "Einträge hochladen")
         case .weights:

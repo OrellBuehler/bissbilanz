@@ -1218,6 +1218,125 @@ const resources: Resource[] = [
 		]
 	},
 	{
+		name: 'meal plan',
+		seed: seeders.mealPlan,
+		probes: [
+			{
+				name: 'list',
+				attack: () => ({
+					route: 'api/meal-plan',
+					method: 'GET',
+					query: { from: '2026-01-01', to: '2026-12-31' }
+				}),
+				expect: [200],
+				emptyLike: true
+			},
+			{
+				name: 'PATCH',
+				attack: idCall('api/meal-plan/[id]', 'PATCH', (w) => w.a.planned, {
+					body: { servings: 9 }
+				}),
+				expect: [404]
+			},
+			{
+				name: 'PATCH with a client edit time',
+				attack: idCall('api/meal-plan/[id]', 'PATCH', (w) => w.a.planned, {
+					body: { servings: 9 },
+					headers: { [CLIENT_EDITED_AT_HEADER]: EDITED_AT }
+				}),
+				expect: [404, 409]
+			},
+			{
+				name: 'DELETE',
+				attack: idCall('api/meal-plan/[id]', 'DELETE', (w) => w.a.planned),
+				expect: [404]
+			},
+			{
+				name: 'upsert onto an id another user owns',
+				attack: (w) => ({
+					route: 'api/meal-plan',
+					method: 'POST',
+					body: { id: w.a.planned, date: D1, mealType: 'Lunch', quickName: 'isoB-planned' }
+				}),
+				expect: [404, 409],
+				controlExpect: [201]
+			},
+			{
+				name: 'leftovers of a meal another user planned',
+				attack: (w) => ({
+					route: 'api/meal-plan',
+					method: 'POST',
+					body: {
+						date: D1,
+						mealType: 'Lunch',
+						quickName: 'isoB-planned',
+						leftoverOfId: w.a.planned
+					}
+				}),
+				expect: [201]
+			},
+			{
+				name: 'an entry logged from a meal another user planned',
+				attack: (w) => ({
+					route: 'api/entries',
+					method: 'POST',
+					body: {
+						date: D1,
+						mealType: 'Lunch',
+						servings: 1,
+						quickName: 'isoB-entry',
+						quickCalories: 100,
+						plannedMealId: w.a.planned
+					}
+				}),
+				expect: [201]
+			}
+		]
+	},
+	{
+		name: 'shopping',
+		seed: seeders.shopping,
+		probes: [
+			{
+				name: 'list',
+				attack: () => ({ route: 'api/shopping', method: 'GET' }),
+				expect: [200],
+				emptyLike: true
+			},
+			{
+				name: 'PATCH',
+				attack: idCall('api/shopping/items/[id]', 'PATCH', (w) => w.a.shoppingItem, {
+					body: { checked: true }
+				}),
+				expect: [404]
+			},
+			{
+				name: 'DELETE',
+				attack: idCall('api/shopping/items/[id]', 'DELETE', (w) => w.a.shoppingItem),
+				expect: [404]
+			},
+			{
+				name: 'upsert onto an id another user owns',
+				attack: (w) => ({
+					route: 'api/shopping/items',
+					method: 'POST',
+					body: { id: w.a.shoppingItem, name: 'isoB', key: 'isob', category: 'other' }
+				}),
+				expect: [404, 409],
+				controlExpect: [201]
+			},
+			{
+				name: 'PUT the same preference key',
+				attack: () => ({
+					route: 'api/shopping/prefs',
+					method: 'PUT',
+					body: { key: 'name:isoa-item', pantry: false }
+				}),
+				expect: [200]
+			}
+		]
+	},
+	{
 		name: 'training',
 		seed: seeders.training,
 		probes: Object.entries(trainingBodies).flatMap(([kind, [id, body]]): Probe[] => [

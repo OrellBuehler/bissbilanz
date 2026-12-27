@@ -234,6 +234,9 @@ final class EntryRepository {
         let recipe = recipe.map { resolvedRecipe($0) }
         let temp = Self.makeEntry(from: create, id: LocalStore.makeTempId(), food: food, recipe: recipe)
         upsert(temp, date: create.date)
+        if let mealId = create.plannedMealId {
+            PlanStore.setLogged(true, mealId: mealId, in: context)
+        }
         save()
         syncManager.enqueue(.createEntry(body: create, localId: temp.id))
         syncDayToHealth(create.date, knownFood: food)
@@ -317,8 +320,13 @@ final class EntryRepository {
     }
 
     func deleteEntry(id: String) async throws {
-        let date = fetchRow(id: id)?.date
+        let row = fetchRow(id: id)
+        let date = row?.date
+        let plannedMealId = row?.toEntry()?.plannedMealId
         deleteRow(id: id)
+        if let plannedMealId {
+            PlanStore.setLogged(false, mealId: plannedMealId, in: context)
+        }
         save()
         if LocalStore.isTempId(id) {
             syncManager.removeQueued(table: "entries", affectedId: id)
@@ -376,6 +384,7 @@ final class EntryRepository {
                 "id": tempId,
                 "date": toDate,
                 "createdAt": DateFormatting.isoDateTimeString(from: Date()),
+                "plannedMealId": NSNull(),
             ]
             if let eatenAt { patch["eatenAt"] = eatenAt }
             let copy = (try? JSONPatch.merged(Entry.self, base: entry, patch: patch)) ?? Self.makeEntry(from: create, id: tempId, food: nil, recipe: nil)
@@ -554,6 +563,7 @@ final class EntryRepository {
             foodId: server.foodId ?? local.foodId,
             recipeId: server.recipeId ?? local.recipeId,
             supplementId: server.supplementId ?? local.supplementId,
+            plannedMealId: server.plannedMealId ?? local.plannedMealId,
             quickName: server.quickName ?? local.quickName,
             quickCalories: server.quickCalories ?? local.quickCalories,
             quickProtein: server.quickProtein ?? local.quickProtein,

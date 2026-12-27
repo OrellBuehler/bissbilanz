@@ -239,7 +239,7 @@ class SyncManager(
                     // a server error): running this one first would apply the edits out of
                     // order, or hit a record that does not exist yet. Wait for it without
                     // charging a retry.
-                    val blocker = olderPendingChangeToSameRecord(req, op)
+                    val blocker = olderPendingChangeToSameRecord(req, op) ?: pendingPlannedMeal(req, op)
                     if (blocker != null) {
                         syncQueue.setNextAttemptAt(
                             req.id,
@@ -752,6 +752,46 @@ class SyncManager(
             is SyncOperation.DeleteReminder -> {
                 api.deleteReminder(op.id, idempotencyKey, clientEditedAt)
             }
+
+            is SyncOperation.UpsertPlannedMeal -> {
+                api.upsertPlannedMeal(json.decodeFromString<PlannedMealUpsert>(op.body), idempotencyKey, clientEditedAt)
+            }
+
+            is SyncOperation.UpdatePlannedMeal -> {
+                api.updatePlannedMeal(
+                    op.id,
+                    json.decodeFromString<PlannedMealUpdate>(op.body),
+                    idempotencyKey,
+                    clientEditedAt,
+                    op.clearedKeys,
+                )
+            }
+
+            is SyncOperation.DeletePlannedMeal -> {
+                api.deletePlannedMeal(op.id, idempotencyKey, clientEditedAt)
+            }
+
+            is SyncOperation.UpsertShoppingItem -> {
+                api.upsertShoppingItem(json.decodeFromString<ShoppingItemUpsert>(op.body), idempotencyKey, clientEditedAt)
+            }
+
+            is SyncOperation.UpdateShoppingItem -> {
+                api.updateShoppingItem(
+                    op.id,
+                    json.decodeFromString<ShoppingItemUpdate>(op.body),
+                    idempotencyKey,
+                    clientEditedAt,
+                    op.clearedKeys,
+                )
+            }
+
+            is SyncOperation.DeleteShoppingItem -> {
+                api.deleteShoppingItem(op.id, idempotencyKey, clientEditedAt)
+            }
+
+            is SyncOperation.SetShoppingPref -> {
+                api.setShoppingPref(json.decodeFromString<ShoppingPrefSet>(op.body), idempotencyKey, clientEditedAt, op.clearedKeys)
+            }
         }
         return null
     }
@@ -1084,7 +1124,9 @@ class SyncManager(
             op is SyncOperation.DeleteSleep ||
             op is SyncOperation.DeleteDayProperties ||
             op is SyncOperation.UnlogSupplement ||
-            op is SyncOperation.DeleteReminder
+            op is SyncOperation.DeleteReminder ||
+            op is SyncOperation.DeletePlannedMeal ||
+            op is SyncOperation.DeleteShoppingItem
 
     private fun isDocumentWrite(op: SyncOperation): Boolean = op is SyncOperation.UpsertTraining || op is SyncOperation.DeleteTraining
 
@@ -1100,7 +1142,8 @@ class SyncManager(
             op is SyncOperation.CreateWeight ||
             op is SyncOperation.CreateSleep ||
             op is SyncOperation.CreateSupplement ||
-            op is SyncOperation.CreateReminder
+            op is SyncOperation.CreateReminder ||
+            op is SyncOperation.UpsertPlannedMeal
 
     /**
      * An older, non-parked queued change to the same record as [req] — one that is
@@ -1121,12 +1164,32 @@ class SyncManager(
     }
 
     /**
+     * The not yet uploaded planned meal [op] points at. The server drops a link to a meal it
+     * does not know, so an entry or a leftover has to wait for it.
+     */
+    private suspend fun pendingPlannedMeal(
+        req: QueuedRequest,
+        op: SyncOperation,
+    ): QueuedRequest? {
+        val mealId =
+            when (op) {
+                is SyncOperation.CreateEntry -> json.decodeOrNull<EntryCreate>(op.body)?.plannedMealId
+                is SyncOperation.UpsertPlannedMeal -> json.decodeOrNull<PlannedMealUpsert>(op.body)?.leftoverOfId
+                is SyncOperation.UpdatePlannedMeal -> json.decodeOrNull<PlannedMealUpdate>(op.body)?.leftoverOfId
+                else -> null
+            } ?: return null
+        return syncQueue.findByAffected("meal_plan", mealId).firstOrNull {
+            it.id != req.id && it.failedAt == null && it.operation is SyncOperation.UpsertPlannedMeal
+        }
+    }
+
+    /**
      * The first still-`temp_` foodId/recipeId [op]'s payload references, paired with
      * the queue table it would have been created under, or null when every reference
      * is already a resolved server id (or the op carries none, or its body can no
      * longer be decoded — [execute] will hit that same decode failure right after and
-     * report it through the normal payload-failure path). Only
-     * CreateEntry/CreateRecipe/CreateSupplement point at another entity.
+     * report it through the normal payload-failure path). Only entries, recipes, supplements
+     * and planned meals point at another entity.
      */
     private fun unresolvedReference(op: SyncOperation): Pair<String, String>? {
         val candidates: List<Pair<String, String>> =
@@ -1147,6 +1210,16 @@ class SyncManager(
                 is SyncOperation.CreateSupplement -> {
                     val supplement = json.decodeOrNull<SupplementCreate>(op.body) ?: return null
                     supplement.ingredients.mapNotNull { ingredient -> ingredient.foodId?.let { "foods" to it } }
+                }
+
+                is SyncOperation.UpsertPlannedMeal -> {
+                    val meal = json.decodeOrNull<PlannedMealUpsert>(op.body) ?: return null
+                    listOfNotNull(meal.foodId?.let { "foods" to it }, meal.recipeId?.let { "recipes" to it })
+                }
+
+                is SyncOperation.UpdatePlannedMeal -> {
+                    val meal = json.decodeOrNull<PlannedMealUpdate>(op.body) ?: return null
+                    listOfNotNull(meal.foodId?.let { "foods" to it }, meal.recipeId?.let { "recipes" to it })
                 }
 
                 else -> emptyList()

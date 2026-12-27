@@ -1,12 +1,13 @@
 /**
- * Generates the cross-language analytics constants from constants.json — the
- * single source of truth shared by the TS server/web and the Kotlin mobile
- * analytics. Run with `bun run constants:generate`; `bun run constants:check`
+ * Generates the cross-language analytics constants from constants.json and the
+ * food word lists of the meal plan from food-groups.json — the single sources of
+ * truth shared by the TS server/web and the Kotlin mobile code. Run with `bun run constants:generate`; `bun run constants:check`
  * (CI-enforced) fails when the generated files drift from the source.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import prettier from 'prettier';
 
 type RdaRow = {
 	nutrientKey: string;
@@ -283,7 +284,81 @@ const val INSIGHT_ROUGH_MIN_WEEKS = ${spec.insights.roughMinWeeks}
 `;
 }
 
+type FoodGroupTerms = { labels: string[]; words: string[] };
+type FoodGroups = {
+	departments: string[];
+	orderBrands: string[];
+	shopping: ({ department: string } & FoodGroupTerms)[];
+	staples: FoodGroupTerms;
+};
+const foodGroups: FoodGroups = JSON.parse(readFileSync(resolve(here, 'food-groups.json'), 'utf-8'));
+for (const group of foodGroups.shopping) {
+	if (!foodGroups.departments.includes(group.department))
+		throw new Error(`food-groups: unknown department ${group.department}`);
+}
+
+const FOOD_GROUPS_HEADER = HEADER.replace('constants.json', 'food-groups.json');
+
+function foodGroupsTs(): string {
+	const list = (values: string[]) => `[${values.map((v) => `'${v}'`).join(', ')}]`;
+	const terms = (t: FoodGroupTerms) => `labels: ${list(t.labels)}, words: ${list(t.words)}`;
+	return `${FOOD_GROUPS_HEADER}
+export type FoodTerms = { labels: string[]; words: string[] };
+
+export const DEPARTMENTS = ${list(foodGroups.departments)} as const;
+
+export const ORDER_BRANDS: string[] = ${list(foodGroups.orderBrands)};
+
+export const SHOPPING_GROUPS: ({ department: string } & FoodTerms)[] = [
+${foodGroups.shopping.map((g) => `\t{ department: '${g.department}', ${terms(g)} }`).join(',\n')}
+];
+
+export const PANTRY_STAPLES: FoodTerms = { ${terms(foodGroups.staples)} };
+`;
+}
+
+function foodGroupsKt(): string {
+	const list = (values: string[], indent: string) =>
+		`listOf(\n${values.map((v) => `${indent}    "${v}",`).join('\n')}\n${indent})`;
+	const terms = (t: FoodGroupTerms, indent: string) =>
+		`${indent}labels =\n${indent}    ${list(t.labels, `${indent}    `)},\n${indent}words =\n${indent}    ${list(t.words, `${indent}    `)},`;
+	return `${FOOD_GROUPS_HEADER}package com.bissbilanz.mealplan
+
+val DEPARTMENTS: List<String> =
+    ${list(foodGroups.departments, '    ')}
+
+val ORDER_BRANDS: List<String> = listOf(${foodGroups.orderBrands.map((b) => `"${b}"`).join(', ')})
+
+val SHOPPING_GROUPS: List<ShoppingGroup> =
+    listOf(
+${foodGroups.shopping
+	.map(
+		(g) =>
+			`        ShoppingGroup(\n            department = "${g.department}",\n${terms(g, '            ')}\n        ),`
+	)
+	.join('\n')}
+    )
+
+val PANTRY_STAPLES: FoodTerms =
+    FoodTerms(
+${terms(foodGroups.staples, '        ')}
+    )
+`;
+}
+
+const foodGroupsPath = resolve(here, '../src/lib/meal-plan/food-groups.generated.ts');
+const formatted = async (path: string, content: string) =>
+	prettier.format(content, { ...(await prettier.resolveConfig(path)), filepath: path });
+
 const targets = [
+	{ path: foodGroupsPath, content: await formatted(foodGroupsPath, foodGroupsTs()) },
+	{
+		path: resolve(
+			here,
+			'../mobile/shared/src/commonMain/kotlin/com/bissbilanz/mealplan/GeneratedFoodGroups.kt'
+		),
+		content: foodGroupsKt()
+	},
 	{ path: resolve(here, '../src/lib/analytics/constants.generated.ts'), content: tsFile() },
 	{
 		path: resolve(
@@ -311,5 +386,5 @@ for (const { path, content } of targets) {
 }
 if (checkMode) {
 	if (drift) process.exit(1);
-	console.log('Generated analytics constants are up to date.');
+	console.log('Generated constants are up to date.');
 }

@@ -48,6 +48,7 @@ import kotlinx.serialization.encoding.*
  * @param fat
  * @param fiber
  * @param createdAt
+ * @param plannedMealId
  */
 @Serializable
 data class EntryRangeItem(
@@ -76,4 +77,5 @@ data class EntryRangeItem(
     @SerialName(value = "fat") @Required val fat: kotlin.Double,
     @SerialName(value = "fiber") @Required val fiber: kotlin.Double,
     @SerialName(value = "createdAt") val createdAt: kotlin.String? = null,
+    @SerialName(value = "plannedMealId") val plannedMealId: kotlin.String? = null,
 )
