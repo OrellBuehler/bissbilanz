@@ -197,44 +197,23 @@ struct ShoppingCreateSheet: View {
     /// them, from the cache or else the server.
     private func load() async {
         isLoading = true
-        var names: [String] = []
-        var loadedRecipes: [String: ShoppingRecipe] = [:]
-        var loadedFoods: [String: ShoppingFood] = [:]
-        for meal in cooks(in: meals) {
-            if let id = meal.recipeId {
-                if recipeRepository.recipe(id: id)?.ingredients == nil {
-                    do {
-                        try await recipeRepository.refreshRecipe(id: id)
-                    } catch {
-                        report(error)
-                    }
-                }
-                if let recipe = recipeRepository.recipe(id: id), recipe.ingredients != nil {
-                    loadedRecipes[id] = ShoppingRecipe(recipe: recipe)
-                } else {
-                    names.append(meal.name)
-                }
-            }
-        }
-        let foodIds = cooks(in: meals).compactMap(\.foodId)
-            + loadedRecipes.values.flatMap { $0.ingredients.map(\.foodId) }
-        for id in Set(foodIds) {
-            if foodRepository.food(id: id) == nil {
-                do {
-                    try await foodRepository.refreshFood(id: id)
-                } catch {
-                    report(error)
-                }
-            }
-            if let food = foodRepository.food(id: id) {
-                loadedFoods[id] = ShoppingFood(food: food)
-            } else {
-                names.append(meals.first { $0.foodId == id }?.name ?? ingredientName(id))
-            }
-        }
+        let cooked = cooks(in: meals)
+        let sources = await PlanSourceLoader.load(
+            foodIds: cooked.compactMap(\.foodId),
+            recipeIds: cooked.compactMap(\.recipeId),
+            foods: foodRepository,
+            recipes: recipeRepository
+        )
         guard !Task.isCancelled else { return }
-        recipes = Array(loadedRecipes.values)
-        foods = Array(loadedFoods.values)
+        var names = cooked.filter { meal in
+            meal.recipeId.map { sources.missingRecipeIds.contains($0) } ?? false
+        }
+        .map(\.name)
+        names += sources.missingFoodIds.map { id in
+            meals.first { $0.foodId == id }?.name ?? ingredientName(id)
+        }
+        recipes = sources.recipes
+        foods = sources.foods
         missing = Array(Set(names)).sorted()
         isLoading = false
     }
@@ -250,12 +229,6 @@ struct ShoppingCreateSheet: View {
             }
         }
         return foodId
-    }
-
-    private func report(_ error: Error) {
-        ErrorReporter.addBreadcrumb("Shopping list ingredient not loaded", category: "sync", data: [
-            "reason": ErrorReporter.reason(for: error)
-        ])
     }
 
     private func create(_ changes: ShoppingListChanges, meals: [PlannedMeal]) {

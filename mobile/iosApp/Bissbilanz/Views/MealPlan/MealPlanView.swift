@@ -7,6 +7,8 @@ import SwiftUI
 struct MealPlanView: View {
     @Environment(MealPlanRepository.self) private var repository
     @Environment(GoalsRepository.self) private var goalsRepository
+    @Environment(FoodRepository.self) private var foodRepository
+    @Environment(RecipeRepository.self) private var recipeRepository
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     /// Pushed (Settings, Today) rather than a tab root: the native bar stays
@@ -19,6 +21,9 @@ struct MealPlanView: View {
     @State private var openedMeal: PlannedMeal?
     @State private var showList = false
     @State private var showCreateList = false
+    @State private var balance: PlanBalanceResult?
+    @State private var showBalance = false
+    @State private var showFill = false
     @State private var toastMessage: String?
 
     private var currentWeekStart: String {
@@ -26,39 +31,11 @@ struct MealPlanView: View {
     }
 
     var body: some View {
-        let meals = repository.mealsAround(weekStart)
-        let week = try? MealPlanRules.planWeek(meals: meals, date: weekStart)
-        let weekMeals = week.map { week in meals.filter { $0.date >= week.start && $0.date <= week.end } } ?? []
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                header(week)
-                if let week {
-                    if let average = week.average {
-                        MealPlanHero(calories: average.calories, goal: goalsRepository.goals()?.calorieGoal)
-                    }
-                    Button(L10n.shoppingTitle) { openShopping(weekMeals) }
-                        .buttonStyle(.ledgerPrimaryWide)
-                        .controlSize(.large)
-                    if weekMeals.isEmpty, hasMeals(meals, weekOf: MealPlanRepository.shifted(weekStart, by: -7)) {
-                        LedgerEmptyState(title: L10n.mealPlanEmptyWeek) {
-                            Button(L10n.mealPlanCopyPrevious) { copy(fromOffset: -7, toOffset: 0) }
-                                .buttonStyle(.ledgerSecondary)
-                        }
-                    }
-                    ForEach(MealPlanText.sections(
-                        week: week, meals: meals, today: DateFormatting.today, mealOrder: mealOrder
-                    )) { section in
-                        MealPlanDayView(
-                            section: section,
-                            onAdd: { planRequest = PlanRequest(date: section.date, mealType: $0) },
-                            onOpen: { openedMeal = $0 }
-                        )
-                    }
-                }
-            }
-            .padding(.horizontal, Ledger.Metric.screenPadding)
-            .padding(.top, isPresented ? 12 : 8)
-            .padding(.bottom, 32)
+        ScrollView {
+            content
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, isPresented ? 12 : 8)
+                .padding(.bottom, 32)
         }
         .ledgerScreenBackground()
         .ledgerStatusBarBackground()
@@ -75,6 +52,7 @@ struct MealPlanView: View {
             mealOrder = WidgetSnapshotWriter.mealTypes(context: modelContext)
             await refresh()
         }
+        .task(id: "\(weekStart)|\(repository.revision)") { await loadBalance() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task { await refresh() }
@@ -82,6 +60,13 @@ struct MealPlanView: View {
         }
         .navigationDestination(isPresented: $showList) {
             ShoppingListView()
+        }
+        .navigationDestination(isPresented: $showBalance) {
+            MealPlanBalanceView(weekStart: weekStart)
+        }
+        .sheet(isPresented: $showFill) {
+            FillGapsSheet(weekStart: weekStart)
+                .ledgerSheet()
         }
         .sheet(item: $planRequest) { request in
             NavigationStack {
@@ -101,6 +86,88 @@ struct MealPlanView: View {
             .ledgerSheet()
         }
         .toast(message: $toastMessage)
+    }
+
+    private var content: some View {
+        let meals = repository.mealsAround(weekStart)
+        let week = try? MealPlanRules.planWeek(meals: meals, date: weekStart)
+        return VStack(alignment: .leading, spacing: 22) {
+            header(week)
+            if let week {
+                weekContent(week, meals: meals)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func weekContent(_ week: MealPlanWeek, meals: [PlannedMeal]) -> some View {
+        let weekMeals = meals.filter { $0.date >= week.start && $0.date <= week.end }
+        if let average = week.average {
+            MealPlanHero(calories: average.calories, goal: goalsRepository.goals()?.calorieGoal)
+        }
+        if let balance, !balance.groups.isEmpty {
+            balanceRow(balance)
+        }
+        actionButtons(weekMeals: weekMeals, meals: meals)
+        if weekMeals.isEmpty, hasMeals(meals, weekOf: MealPlanRepository.shifted(weekStart, by: -7)) {
+            LedgerEmptyState(title: L10n.mealPlanEmptyWeek) {
+                Button(L10n.mealPlanCopyPrevious) { copy(fromOffset: -7, toOffset: 0) }
+                    .buttonStyle(.ledgerSecondary)
+            }
+        }
+        ForEach(MealPlanText.sections(week: week, meals: meals, today: DateFormatting.today, mealOrder: mealOrder)) {
+            section in
+            MealPlanDayView(
+                section: section,
+                onAdd: { planRequest = PlanRequest(date: section.date, mealType: $0) },
+                onOpen: { openedMeal = $0 }
+            )
+        }
+    }
+
+    private func balanceRow(_ balance: PlanBalanceResult) -> some View {
+        Button {
+            showBalance = true
+        } label: {
+            LedgerRowFrame {
+                HStack(spacing: 8) {
+                    LedgerRowLabel(label: L10n.balanceTitle)
+                    LedgerRowValue(text: L10n.balanceScore(balance.met, of: balance.groups.count), isNumeric: true)
+                    LedgerRowMark(systemImage: "chevron.right")
+                }
+            }
+        }
+        .buttonStyle(.ledgerPress)
+    }
+
+    private func actionButtons(weekMeals: [PlannedMeal], meals: [PlannedMeal]) -> some View {
+        HStack(spacing: 12) {
+            Button(L10n.shoppingTitle) { openShopping(weekMeals) }
+                .buttonStyle(.ledgerPrimaryWide)
+            if hasGaps(meals) {
+                Button(L10n.fillTitle) { showFill = true }
+                    .buttonStyle(.ledgerSecondaryWide)
+            }
+        }
+        .controlSize(.large)
+    }
+
+    private func hasGaps(_ meals: [PlannedMeal]) -> Bool {
+        let types = FillGapsModel.storedRules().mealTypes
+        let slots = try? MealPlanRules.emptySlots(
+            meals: FillGapsModel.named(meals, mealTypes: types), date: weekStart, today: DateFormatting.today,
+            mealTypes: types
+        )
+        return !(slots ?? []).isEmpty
+    }
+
+    private func loadBalance() async {
+        let meals = FillGapsModel.planned(repository, weekStart: weekStart)
+        let result = await MealPlanBalanceView.balance(
+            meals: meals, weekStart: weekStart, foods: foodRepository, recipes: recipeRepository
+        )
+        guard !Task.isCancelled else { return }
+        balance = result
     }
 
     private func header(_ week: MealPlanWeek?) -> some View {

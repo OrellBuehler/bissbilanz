@@ -169,6 +169,100 @@ struct ShoppingAmountParts: Codable, Equatable {
     let unit: String?
 }
 
+struct PlanBalanceRow: Codable, Equatable, Identifiable {
+    let group: String
+    /// Portions a day (`produce`, `sweets`), meals a week (`legumes`, `meat`, `fish`) or days (`nuts`).
+    let value: Double
+    let verdict: String
+
+    var id: String { group }
+}
+
+struct PlanBalanceResult: Codable, Equatable {
+    let days: Int
+    /// Meals without a known food.
+    let uncounted: Int
+    let groups: [PlanBalanceRow]
+    let met: Int
+}
+
+struct PlanSlot: Codable, Hashable, Identifiable {
+    let date: String
+    let mealType: String
+
+    var id: String { "\(date)|\(mealType)" }
+}
+
+struct FillPoolItem: Codable, Equatable {
+    /// `food:<id>` or `recipe:<id>`
+    let key: String
+    let name: String
+    let calories: Double
+    let protein: Double
+    var rating: Int?
+}
+
+struct FillHistoryEntry: Codable, Equatable {
+    /// Nil for an estimate, which still counts for its meal's calories.
+    var key: String?
+    let date: String
+    var mealType: String
+    let servings: Double
+    let calories: Double
+}
+
+struct FillCandidate: Codable, Equatable {
+    let key: String
+    let name: String
+    let calories: Double
+    let protein: Double
+    var rating: Int?
+    let servings: Double
+    let meals: [String: Int]
+}
+
+struct FillRules: Codable, Equatable {
+    var mealTypes = ["Lunch", "Dinner"]
+    var onlyRated = false
+    var maxPerWeek = 2
+    var useLeftovers = true
+}
+
+struct FillPick: Codable, Equatable, Identifiable {
+    let date: String
+    let mealType: String
+    var foodId: String?
+    var recipeId: String?
+    let name: String
+    let servings: Double
+    var cookedServings: Double?
+    var leftoverOfId: String?
+    var calories: Double?
+    var rating: Int?
+    let reasons: [String]
+    let id: String
+
+    var key: String? {
+        BudgetSuggestions.key(foodId: foodId, recipeId: recipeId)
+    }
+}
+
+struct FillInput: Codable {
+    var date: String
+    var today: String
+    var meals: [PlannedMeal]
+    var candidates: [FillCandidate]
+    var foods: [ShoppingFood]
+    var recipes: [ShoppingRecipe]
+    var rules: FillRules
+    var calorieGoal: Double?
+    /// 0 for the first suggestion; any other number shuffles it.
+    var seed = 0
+    /// Dishes swapped away, by slot (`PlanSlot.id`).
+    var skip: [String: [String]] = [:]
+    var ids: [String]
+}
+
 /// The meal plan and shopping rules of the shared module (`MealPlanBridge`), which
 /// takes and answers JSON.
 enum MealPlanRules {
@@ -211,6 +305,26 @@ enum MealPlanRules {
         let today: String
         let items: [ShoppingItem]
         let ids: [String]
+    }
+
+    private struct Balance: Encodable {
+        let meals: [PlannedMeal]
+        let date: String
+        let foods: [ShoppingFood]
+        let recipes: [ShoppingRecipe]
+    }
+
+    private struct Slots: Encodable {
+        let meals: [PlannedMeal]
+        let date: String
+        let today: String
+        let mealTypes: [String]
+    }
+
+    private struct Candidates: Encodable {
+        let today: String
+        let items: [FillPoolItem]
+        let history: [FillHistoryEntry]
     }
 
     private struct Amount: Encodable {
@@ -289,6 +403,38 @@ enum MealPlanRules {
     /// Nil when there is nothing to add.
     static func ownShoppingItem(text: String, id: String, prefs: [ShoppingPref]) throws -> ShoppingItem? {
         try call(Own(text: text, id: id, prefs: prefs)) { try MealPlanBridge.shared.ownShoppingItem(json: $0) }
+    }
+
+    static func planBalance(
+        meals: [PlannedMeal], date: String, foods: [ShoppingFood], recipes: [ShoppingRecipe]
+    ) throws -> PlanBalanceResult {
+        try call(Balance(meals: meals, date: date, foods: foods, recipes: recipes)) {
+            try MealPlanBridge.shared.planBalance(json: $0)
+        }
+    }
+
+    static func emptySlots(
+        meals: [PlannedMeal], date: String, today: String, mealTypes: [String]
+    ) throws -> [PlanSlot] {
+        try call(Slots(meals: meals, date: date, today: today, mealTypes: mealTypes)) {
+            try MealPlanBridge.shared.emptySlots(json: $0)
+        }
+    }
+
+    static func fillCandidates(
+        today: String, items: [FillPoolItem], history: [FillHistoryEntry]
+    ) throws -> [FillCandidate] {
+        try call(Candidates(today: today, items: items, history: history)) {
+            try MealPlanBridge.shared.fillCandidates(json: $0)
+        }
+    }
+
+    static func suggestFill(_ input: FillInput) throws -> [FillPick] {
+        try call(input) { try MealPlanBridge.shared.suggestFill(json: $0) }
+    }
+
+    static func fillDrafts(_ picks: [FillPick]) throws -> [PlannedMealUpsert] {
+        try call(picks) { try MealPlanBridge.shared.fillDrafts(json: $0) }
     }
 
     private static func call<Output: Decodable>(

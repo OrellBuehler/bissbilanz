@@ -88,6 +88,26 @@ extension SnapshotTests {
             }
         }
 
+        @Test func mealPlanBalance() async throws {
+            try await snapshotScreen(whole: true, prepare: { $0.seedPlan() }) { BalanceHost() }
+        }
+
+        @Test func mealPlanBalanceGerman() async throws {
+            try await snapshotScreen(locale: .de, styles: [.light], whole: true, prepare: { $0.seedPlan() }) {
+                BalanceHost()
+            }
+        }
+
+        @Test func fillGaps() async throws {
+            try await snapshotScreen(prepare: { $0.seedPlan() }) { FillGapsSheet(weekStart: "2026-06-08") }
+        }
+
+        @Test func fillGapsGerman() async throws {
+            try await snapshotScreen(locale: .de, styles: [.light], prepare: { $0.seedPlan() }) {
+                FillGapsSheet(weekStart: "2026-06-08")
+            }
+        }
+
         @Test func shoppingList() async throws {
             try await snapshotScreen(prepare: { $0.seedPlan() }) { NavigableTab.shopping.tabRoot }
         }
@@ -137,6 +157,14 @@ extension SnapshotTests {
                     column: column
                 )
             }
+        }
+    }
+}
+
+private struct BalanceHost: View {
+    var body: some View {
+        NavigationStack {
+            MealPlanBalanceView(weekStart: "2026-06-08")
         }
     }
 }
