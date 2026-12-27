@@ -149,3 +149,37 @@ scenario('labels: seeded from the categories of a product', async (t) => {
 		status: 409
 	});
 });
+
+scenario('labels: a batch the database refuses', async (t) => {
+	const user = await t.user();
+	const items = [
+		{ foodId: user.ids.foodFull, labels: ['bread', 'a "quote", comma'] },
+		{ foodId: t.id('none'), labels: ['bread'] },
+		{ foodId: user.ids.foodMin, labels: [] }
+	];
+	await t.req(user, 'POST', '/api/foods/labels', {
+		body: { confidence: 1e-50, items: [{ foodId: user.ids.foodFull, labels: ['bread', 'loaf'] }] }
+	});
+	await t.req(user, 'PUT', `/api/foods/${user.ids.foodFull}/labels`, {
+		body: { labels: ['bread'] }
+	});
+	await t.req(user, 'POST', '/api/foods/labels', {
+		body: {
+			confidence: 1e-50,
+			mode: 'extend',
+			items: [{ foodId: user.ids.foodFull, labels: ['bread', 'loaf'] }]
+		}
+	});
+	for (const extra of [{}, { source: 'catalog' }, { mode: 'extend', source: 'llm' }]) {
+		await t.req(user, 'POST', '/api/foods/labels', {
+			body: { ...extra, confidence: 1e-50, items }
+		});
+		await t.req(user, 'POST', '/api/recipes/labels', {
+			body: {
+				...extra,
+				confidence: 1e-50,
+				items: [{ recipeId: user.ids.recipeFull, labels: ['soup', 'stew'] }]
+			}
+		});
+	}
+});

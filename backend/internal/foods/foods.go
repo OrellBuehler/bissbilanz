@@ -258,11 +258,24 @@ func listDelta(ctx context.Context, where db.Frag, o ListOptions) (ListResult, e
 	return out, nil
 }
 
+// isDuplicateBarcode is isDuplicateBarcodeError. The failed statement always
+// names the barcode column, so any failure with "unique constraint" among its
+// values counts as well.
+func isDuplicateBarcode(err error) bool {
+	var failed *failedQuery
+	if errors.As(err, &failed) {
+		if msg := failed.Error(); strings.Contains(msg, "unique constraint") && strings.Contains(msg, "barcode") {
+			return true
+		}
+	}
+	return db.IsUnique(err, "barcode")
+}
+
 // barcodeConflict is handleBarcodeConflict: a duplicate barcode names the food
 // that has it, any other error stays.
 func barcodeConflict(ctx context.Context, err error, userID string, barcode any, q db.Q) error {
 	code, _ := barcode.(string)
-	if !db.IsUnique(err, "barcode") || code == "" {
+	if !isDuplicateBarcode(err) || code == "" {
 		return err
 	}
 	existing, lookup := FindByBarcode(ctx, userID, code, q)
@@ -295,9 +308,10 @@ func Create(ctx context.Context, userID string, payload any, q db.Q, editedAt *t
 
 func create(ctx context.Context, q db.Q, userID string, data *js.Object, editedAt *time.Time) (*Food, error) {
 	row := ToInsert(userID, data).Set("updatedAt", lww.Stamp(editedAt))
-	created, err := db.One[db.FoodsRow](ctx, q, db.InsertInto(db.Foods, row).Append(db.Foods.Returning()))
+	insert := db.InsertInto(db.Foods, row).Append(db.Foods.Returning())
+	created, err := db.One[db.FoodsRow](ctx, q, insert)
 	if err != nil {
-		return nil, err
+		return nil, queryFailed(insert, err)
 	}
 	if created == nil {
 		return nil, errors.New("Failed to create food")
@@ -373,11 +387,15 @@ func update(ctx context.Context, userID, id string, data *js.Object, editedAt *t
 	if !server.KeepUpdatedAt {
 		set.Set("updatedAt", lww.Stamp(editedAt))
 	}
-	updated, err := db.One[Food](ctx, q, db.F("update foods set ? where ? returning ?", db.UpdateSet(db.Foods, set),
+	stmt := db.F("update foods set ? where ? returning ?", db.UpdateSet(db.Foods, set),
 		db.And(db.F("foods.id = ?", id), db.F("foods.user_id = ?", userID), lww.Guard("foods.updated_at", editedAt), server.Where),
-		Columns()))
-	if err != nil || updated == nil {
-		return nil, err
+		Columns())
+	updated, err := db.One[Food](ctx, q, stmt)
+	if err != nil {
+		return nil, queryFailed(stmt, err)
+	}
+	if updated == nil {
+		return nil, nil
 	}
 	// Only once the write landed, and only when the image really changed.
 	if previous != nil && *previous != "" && (updated.ImageURL == nil || *previous != *updated.ImageURL) {
@@ -475,9 +493,11 @@ func Delete(ctx context.Context, userID, id string, force bool) (DeleteResult, e
 				return err
 			}
 		}
-		deleted, err := db.One[*string](ctx, tx, db.F("delete from foods where id = ? and user_id = ? returning image_url", id, userID))
+		// Spelled as Drizzle writes it: a batch delete sends a failure's text.
+		stmt := db.F(`delete from "foods" where ("foods"."id" = ? and "foods"."user_id" = ?) returning "image_url"`, id, userID)
+		deleted, err := db.One[*string](ctx, tx, stmt)
 		if err != nil {
-			return err
+			return queryFailed(stmt, err)
 		}
 		if deleted != nil {
 			image = *deleted

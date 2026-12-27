@@ -118,13 +118,16 @@ func WriteLabels(ctx context.Context, q db.Q, s LabelSubject, userID, id string,
 			for i, label := range values {
 				insert[i] = js.NewObject(s.rowKey, id, "userId", userID, "label", label, "source", source, "confidence", confidence)
 			}
-			conflict := db.F("on conflict (?, label) do nothing", db.Raw(s.fk))
+			// Spelled as Drizzle writes it: a failure's text reaches the client.
+			target := db.Raw(`on conflict ("` + s.fk + `","label")`)
+			conflict := db.F("? do nothing", target)
 			if source == "user" {
-				conflict = db.F("on conflict (?, label) do update set ?", db.Raw(s.fk),
+				conflict = db.F("? do update set ?", target,
 					db.UpdateSet(s.table, js.NewObject("source", "user", "confidence", confidence, "updatedAt", now())))
 			}
-			if _, err := db.Exec(ctx, tx, db.InsertInto(s.table, insert...).Append(conflict)); err != nil {
-				return err
+			stmt := db.InsertInto(s.table, insert...).Append(conflict)
+			if _, err := db.Exec(ctx, tx, stmt); err != nil {
+				return queryFailed(stmt, err)
 			}
 		}
 		out.Labels = append(existing, inserted...)

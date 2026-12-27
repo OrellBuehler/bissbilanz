@@ -352,3 +352,63 @@ scenario('foods: signed out and malformed ids', async (t) => {
 	}
 	await t.req(user, 'GET', '/api/foods/abc/usage', { status: 400 });
 });
+
+const refused = {
+	name: 'x',
+	servingSize: 100,
+	servingUnit: 'g',
+	calories: 1,
+	protein: 1,
+	carbs: 1,
+	fat: 1,
+	fiber: 1
+};
+
+scenario('foods: failed writes that mention the barcode', async (t) => {
+	const user = await t.user();
+	const post = (body: Record<string, unknown>, status: number) =>
+		t.req(user, 'POST', '/api/foods', { body: { ...refused, ...body }, status });
+	await post({ barcode: '40000001', name: 'has it' }, 201);
+	await post({ barcode: '40000001', name: 'unique constraint', calories: 1e39 }, 409);
+	await post({ barcode: '40000002', name: 'unique constraint', calories: 1e39 }, 409);
+	await post({ barcode: '40000002', brand: 'a unique constraint\u0000' }, 409);
+	await post({ barcode: 'unique constraint\u0000' }, 409);
+	await post({ name: 'unique constraint', calories: 1e39 }, 500);
+	await post({ barcode: '', name: 'unique constraint', calories: 1e39 }, 500);
+	await post({ barcode: '40000002', name: 'Unique Constraint barcode', calories: 1e39 }, 500);
+	await post({ barcode: '40000002', additives: ['unique constraint'], calories: 1e39 }, 409);
+	const path = `/api/foods/${user.ids.foodFull}`;
+	await t.req(user, 'PATCH', path, {
+		body: { barcode: '40000001', ratingNote: 'unique constraint', calories: 1e39 },
+		status: 409
+	});
+	await t.req(user, 'PATCH', path, {
+		body: { ratingNote: 'unique constraint', calories: 1e39 },
+		status: 500
+	});
+});
+
+scenario(
+	'foods: a batch delete the database refuses',
+	async (t) => {
+		const user = await t.user();
+		await t.sql(`CREATE OR REPLACE FUNCTION parity_refuse_delete() RETURNS trigger LANGUAGE plpgsql
+			AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$`);
+		await t.sql(`CREATE TRIGGER parity_refuse BEFORE DELETE ON foods FOR EACH ROW
+			WHEN (OLD.name = 'parity refuses this') EXECUTE FUNCTION parity_refuse_delete()`);
+		try {
+			const created = await t.req(user, 'POST', '/api/foods', {
+				body: { ...refused, name: 'parity refuses this' }
+			});
+			const id = created.ref('food.id');
+			await t.req(user, 'POST', '/api/foods/batch', {
+				body: { action: 'delete', ids: [id], payload: { force: true } }
+			});
+			await t.req(user, 'DELETE', `/api/foods/${id}`, { query: { force: true }, status: 500 });
+		} finally {
+			await t.sql(`DROP TRIGGER parity_refuse ON foods`);
+			await t.sql(`DROP FUNCTION parity_refuse_delete()`);
+		}
+	},
+	{ serial: true }
+);
