@@ -482,7 +482,7 @@ final class LocalDataMigrator {
 
     /// The meal plan and shopping list, after the foods and recipes they point at and
     /// before the entries that log planned meals. A server from before the meal plan
-    /// has no routes for them.
+    /// has no routes for them; the rows then stay on the device.
     private func uploadMealPlan(done startDone: Int, total: Int) async throws -> Int {
         var done = startDone
         let meals = PlanStore.meals(in: context).sorted { $0.leftoverOfId == nil && $1.leftoverOfId != nil }
@@ -491,38 +491,53 @@ final class LocalDataMigrator {
         let count = meals.count + items.count + prefs.count
         guard count > 0 else { return done }
         progress(done, total, .mealPlan)
-        do {
-            for meal in meals {
-                if let body = Self.plannedMealUpsert(from: meal) {
-                    _ = try await api.upsertPlannedMeal(body, idempotencyKey: Self.migrationKey("meal", meal.id))
-                }
-                done += 1
-                progress(done, total, .mealPlan)
-            }
-            for item in items {
-                _ = try await api.upsertShoppingItem(
-                    ShoppingItemUpsert(item: item),
-                    idempotencyKey: Self.migrationKey("shopping-item", item.id)
-                )
-                done += 1
-                progress(done, total, .mealPlan)
-            }
-            for pref in prefs {
-                // Only what is set is sent: an absent field keeps what the account has.
-                _ = try await api.setShoppingPref(ShoppingPrefSet(
-                    key: pref.key,
-                    name: pref.name.map { .some($0) },
-                    category: pref.category.map { .some($0) },
-                    pantry: pref.pantry.map { .some($0) }
-                ))
-                done += 1
-                progress(done, total, .mealPlan)
-            }
-        } catch APIError.notFound {
-            ErrorReporter.addBreadcrumb("sign-in upload: server has no meal plan", category: "sync")
-            done = startDone + count
+        guard try await serverHasMealPlan() else { return done + count }
+        for meal in meals {
+            try await uploadPlannedMeal(meal)
+            done += 1
+            progress(done, total, .mealPlan)
+        }
+        for item in items {
+            _ = try await api.upsertShoppingItem(
+                ShoppingItemUpsert(item: item),
+                idempotencyKey: Self.migrationKey("shopping-item", item.id)
+            )
+            done += 1
+            progress(done, total, .mealPlan)
+        }
+        for pref in prefs {
+            // Only what is set is sent: an absent field keeps what the account has.
+            _ = try await api.setShoppingPref(ShoppingPrefSet(
+                key: pref.key,
+                name: pref.name.map { .some($0) },
+                category: pref.category.map { .some($0) },
+                pantry: pref.pantry.map { .some($0) }
+            ))
+            done += 1
+            progress(done, total, .mealPlan)
         }
         return done
+    }
+
+    private func serverHasMealPlan() async throws -> Bool {
+        do {
+            _ = try await api.getMealPlan(from: DateFormatting.today, to: DateFormatting.today)
+            return true
+        } catch APIError.notFound {
+            ErrorReporter.addBreadcrumb("sign-in upload: server has no meal plan", category: "sync")
+            return false
+        }
+    }
+
+    /// A food or recipe the account does not have ("Food not found") leaves a quick meal.
+    private func uploadPlannedMeal(_ meal: PlannedMeal) async throws {
+        guard let body = Self.plannedMealUpsert(from: meal) else { return }
+        do {
+            _ = try await api.upsertPlannedMeal(body, idempotencyKey: Self.migrationKey("meal", meal.id))
+        } catch APIError.notFound where body.foodId != nil || body.recipeId != nil {
+            guard let quick = Self.quickMeal(body, from: meal) else { return }
+            _ = try await api.upsertPlannedMeal(quick, idempotencyKey: Self.migrationKey("meal-quick", meal.id))
+        }
     }
 
     /// A food or recipe that never reached the server (deleted on this device) leaves
@@ -532,7 +547,13 @@ final class LocalDataMigrator {
         let orphanFood = body.foodId.map { LocalStore.isTempId($0) } ?? false
         let orphanRecipe = body.recipeId.map { LocalStore.isTempId($0) } ?? false
         guard orphanFood || orphanRecipe else { return body }
+        return quickMeal(body, from: meal)
+    }
+
+    /// `body` as a keyword meal of what the plan knew; nil when it knew no name.
+    private static func quickMeal(_ body: PlannedMealUpsert, from meal: PlannedMeal) -> PlannedMealUpsert? {
         guard !meal.name.isEmpty else { return nil }
+        var body = body
         body.foodId = nil
         body.recipeId = nil
         body.cookedServings = nil

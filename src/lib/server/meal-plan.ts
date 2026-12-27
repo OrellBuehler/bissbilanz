@@ -152,11 +152,17 @@ export const upsertPlannedMeal = (
 		const db = getDB();
 		await assertPlannable(db, userId, data);
 		const stamp = lwwStamp(clientEditedAt);
+		const source = sourcePatch(data);
 		const values = {
 			userId,
-			foodId: null,
-			recipeId: null,
-			...sourcePatch(data),
+			foodId: source.foodId ?? null,
+			recipeId: source.recipeId ?? null,
+			quickName: source.quickName ?? null,
+			quickCalories: source.quickCalories ?? null,
+			quickProtein: source.quickProtein ?? null,
+			quickCarbs: source.quickCarbs ?? null,
+			quickFat: source.quickFat ?? null,
+			quickFiber: source.quickFiber ?? null,
 			date: data.date,
 			mealType: data.mealType,
 			servings: data.servings,

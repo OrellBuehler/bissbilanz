@@ -129,7 +129,7 @@ function applyPatch(meal: DexiePlannedMeal, patch: PlannedMealPatch): DexiePlann
 		: patch.recipeId
 			? { ...NO_QUICK, foodId: null }
 			: patch.quickName
-				? { ...NO_QUICK, foodId: null, recipeId: null }
+				? { foodId: null, recipeId: null }
 				: {};
 	return { ...meal, ...cleared, ...patch } as DexiePlannedMeal;
 }
@@ -138,7 +138,8 @@ async function update(id: string, patch: PlannedMealPatch) {
 	const existing = await db.plannedMeals.get(id);
 	if (existing) {
 		const next = applyPatch(existing, patch);
-		const swapped = patch.foodId || patch.recipeId || patch.quickName;
+		const swapped =
+			patch.foodId || patch.recipeId || Object.keys(patch).some((key) => key.startsWith('quick'));
 		await db.plannedMeals.put({
 			...next,
 			...(swapped ? await describe(next) : {}),
