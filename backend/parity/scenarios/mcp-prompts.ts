@@ -16,10 +16,10 @@ scenario('every prompt', async (t) => {
 			date: '2026-03-01'
 		},
 		daily_review: { date: '2026-03-01' },
-		label_foods: { batchSize: '25' },
+		label_foods: { limit: '25', minLabels: '3' },
 		process_ai_tasks: {},
-		weekly_review: { startDate: '2026-03-01', endDate: '2026-03-07', focus: 'protein' },
-		meal_plan: { date: '2026-03-01', preferences: 'vegetarian', days: '3' }
+		weekly_review: { endDate: '2026-03-07' },
+		meal_plan: { startDate: '2026-03-01', days: '3', focus: 'vegetarian' }
 	};
 	for (const [name, args] of Object.entries(full)) {
 		await client.prompt(name, args);
@@ -35,10 +35,11 @@ scenario('every prompt', async (t) => {
 		['log_meal', { description: 'x', mealType: 'My own meal' }],
 		['log_meal', { description: 5 }],
 		['daily_review', { date: null, other: 'x' }],
-		['label_foods', { batchSize: 'many' }],
-		['label_foods', { batchSize: '0' }],
+		['label_foods', { limit: 'many', minLabels: 'x' }],
+		['label_foods', { limit: '500', minLabels: '99' }],
+		['label_foods', { minLabels: '0' }],
 		['meal_plan', { days: '99' }],
-		['meal_plan', { days: '1' }],
+		['meal_plan', { days: 'x' }],
 		['weekly_review', 'x'],
 		['weekly_review', []],
 		['nope', {}],

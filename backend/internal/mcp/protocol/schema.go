@@ -45,12 +45,13 @@ func parsedType(v any) string {
 
 func invalidType(out *issues, expected string, v any, path []any) {
 	o := js.NewObject("expected", expected, "code", "invalid_type")
-	if f, ok := v.(float64); ok && math.IsInf(f, 0) {
-		o.Set("received", "Infinity")
-	}
 	received := parsedType(v)
 	if f, ok := v.(float64); ok && math.IsInf(f, -1) {
 		received = "-Infinity"
+	}
+	// Only a number schema names what it got.
+	if f, ok := v.(float64); ok && math.IsInf(f, 0) && expected == "number" {
+		o.Set("received", received)
 	}
 	*out = append(*out, o.Set("path", path).Set("message", "Invalid input: expected "+expected+", received "+received))
 }

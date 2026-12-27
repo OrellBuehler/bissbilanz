@@ -200,6 +200,18 @@ scenario(
 		await post(JSON.stringify([rpc(2, 'ping'), rpc(3, 'initialize', initParams('x'))]), {}, 400);
 		await post(`"${'x'.repeat(4 * 1024 * 1024)}"`, {}, 413);
 		await client.get({ headers: { accept: 'application/json' }, status: 406 });
+		// Without a Content-Length the body itself is measured.
+		await client.post(undefined, {
+			raw: () =>
+				new ReadableStream({
+					start(controller) {
+						const part = new TextEncoder().encode(' '.repeat(1024 * 1024));
+						for (let i = 0; i < 5; i++) controller.enqueue(part);
+						controller.close();
+					}
+				}),
+			status: 413
+		});
 
 		const fresh = mcp(t, await t.user({ empty: true }));
 		await fresh.post([rpc(1, 'initialize', initParams('2025-11-25')), rpc(2, 'ping')], {
@@ -249,6 +261,8 @@ scenario('batches, notifications and responses', async (t) => {
 	]);
 	await client.post([rpc(1, 'ping'), rpc('1', 'ping'), rpc(-0, 'ping')]);
 	await client.post([rpc('a', 'ping'), rpc(2, 'nope')]);
+	await client.post([rpc(7, 'ping'), rpc(7, 'ping')]);
+	await client.post([rpc(8, 'tools/call', { name: 'get_weight' }), rpc(8, 'ping')]);
 });
 
 scenario('cancelled requests', async (t) => {
@@ -384,6 +398,11 @@ scenario('refused params and unknown methods', async (t) => {
 	] as const) {
 		const invalid = typeof params === 'string' || (params && '_meta' in params);
 		await client.request(method, params, invalid ? { status: 400 } : {});
+	}
+	for (const cursor of ['1e400', '-1e400']) {
+		await client.post(undefined, {
+			raw: `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"cursor":${cursor}}}`
+		});
 	}
 });
 
