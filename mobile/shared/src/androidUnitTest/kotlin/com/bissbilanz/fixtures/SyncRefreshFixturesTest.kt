@@ -6,7 +6,9 @@ import com.bissbilanz.mode.AppMode
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
+import com.bissbilanz.repository.MealPlanRepository
 import com.bissbilanz.repository.RecipeRepository
+import com.bissbilanz.repository.ShoppingRepository
 import com.bissbilanz.repository.SleepRepository
 import com.bissbilanz.repository.SupplementRepository
 import com.bissbilanz.repository.TrainingRepository
@@ -94,6 +96,8 @@ class SyncRefreshFixturesTest {
             sleep()
             supplements()
             goals()
+            mealPlan()
+            shopping()
             training()
             if (reporter.captured.isNotEmpty()) failures += "reported ${reporter.captured}"
             val stale = NOT_STORED.keys - dropped
@@ -210,6 +214,36 @@ class SyncRefreshFixturesTest {
                 .getValue("goals")
                 .jsonObject
         compareRows("goals", listOf(sent), listOfNotNull(stored?.let { encode(it) }))
+    }
+
+    private suspend fun mealPlan() {
+        val case = serverCase("sync-response-get-api-meal-plan.json", "week")
+        val query =
+            case
+                .getValue("request")
+                .jsonObject
+                .getValue("query")
+                .jsonObject
+        val from = query.getValue("from").jsonPrimitive.content
+        val to = query.getValue("to").jsonPrimitive.content
+        routes["GET /api/meal-plan"] = case.getValue("body")
+        val repository = MealPlanRepository(api, db, queue, json, reporter, mode)
+        repository.refresh(from, to)
+        compareRows("planned_meal", items(case, "meals"), repository.mealsOnce(from, to).map { encode(it) })
+    }
+
+    private suspend fun shopping() {
+        val case = serverCases("sync-response-get-api-shopping.json").first()
+        routes["GET /api/shopping"] = case.getValue("body")
+        val repository =
+            ShoppingRepository(api, db, queue, json, reporter, mode, RecipeRepository(api, db, cacheDb, queue, json, reporter, mode))
+        repository.refresh()
+        compareRows("shopping_item", items(case, "items"), repository.itemsOnce().map { encode(it) })
+        val prefs = repository.prefsOnce().associateBy { it.key }
+        for (sent in items(case, "prefs")) {
+            val stored = prefs[sent.getValue("key").jsonPrimitive.content]
+            compare("shopping_pref", sent, stored?.let { encode(it) }, "")
+        }
     }
 
     private suspend fun training() {
@@ -346,6 +380,8 @@ class SyncRefreshFixturesTest {
                     "the list's step count only decides whether cached steps are kept; RecipeDetail carries the steps",
                 "goals:userId" to "the goals row is the signed-in user's own",
                 "goals:updatedAt" to "goals carry no last-write-wins stamp locally; the queue stamps the edit time",
+                "shopping_item:createdAt" to "the list is shown by department and name",
+                "shopping_item:updatedAt" to "the queue stamps the edit time",
             )
     }
 }

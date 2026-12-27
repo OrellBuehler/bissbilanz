@@ -119,6 +119,9 @@ extension DashboardView {
         async let trendTask: Void = refreshTrendWindow()
         async let favoritesTask: Void = refreshFavoritesWidget()
         async let recipeSuggestionsTask: Void = refreshRecipeSuggestionsWidget()
+        async let planTask: Void? = try? mealPlanRepository.refresh(
+            from: MealPlanRepository.shifted(dateString, by: -3), to: dateString
+        )
 
         let (entriesFailReason, _, _, _, _, _, _, _) = await (
             entriesFailureReason, goalsTask, prefsTask, dayPropsTask, suppListTask, weightTask, sleepTask, tzTask
@@ -126,6 +129,7 @@ extension DashboardView {
         await trendTask
         await favoritesTask
         await recipeSuggestionsTask
+        _ = await planTask
         let checklist = await supplementsTask
 
         guard generation == loadGeneration, dateString == loadDate else { return }

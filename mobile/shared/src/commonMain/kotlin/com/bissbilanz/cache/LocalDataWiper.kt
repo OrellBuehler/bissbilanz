@@ -48,6 +48,9 @@ class LocalDataWiper(
                 queries.clearAllPreferences()
                 queries.clearAllDayProperties()
                 queries.clearAllBulkUploadJobs()
+                queries.clearAllPlannedMeals()
+                queries.clearAllShoppingItems()
+                queries.clearAllShoppingPrefs()
             }
             val cacheQueries = cacheDb.bissbilanzDatabaseQueries
             cacheQueries.transaction {

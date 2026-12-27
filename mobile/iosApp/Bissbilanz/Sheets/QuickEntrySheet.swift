@@ -3,9 +3,16 @@ import SwiftUI
 struct QuickEntrySheet: View {
     @Environment(EntryRepository.self) private var entryRepository
     @Environment(PreferencesRepository.self) private var preferencesRepository
+    @Environment(MealPlanRepository.self) private var mealPlanRepository: MealPlanRepository?
     @Environment(\.dismiss) private var dismiss
 
     let date: String
+    /// Set when this form estimates a meal to plan instead of logging one.
+    var plan: PlanRequest?
+    var initialName: String?
+    var initialMealType: String?
+    /// The keyword of the plan this entry logs.
+    var plannedMealId: String?
     let onSaved: () -> Void
 
     @State private var name = ""
@@ -26,7 +33,10 @@ struct QuickEntrySheet: View {
     /// loaded yet or none configured) falls back to showing every nutrient.
     @State private var visibleNutrientKeys: Set<String>?
 
-    private let mealTypes = ["Breakfast", "Lunch", "Dinner", "Snacks"]
+    private var mealTypes: [String] {
+        let standard = ["Breakfast", "Lunch", "Dinner", "Snacks"]
+        return standard.contains(mealType) ? standard : standard + [mealType]
+    }
 
     /// A quick entry carries no food or recipe, so the server's
     /// `entryCreateSchema` requires a positive `quickCalories`. A create it
@@ -61,8 +71,11 @@ struct QuickEntrySheet: View {
                         fat: $fat,
                         fiber: $fiber
                     )
-                    AdditionalNutrientSection(values: $additionalValues, visibleNutrientKeys: visibleNutrientKeys)
-                    LedgerTextAreaSection(L10n.notes, text: $notes)
+                    // A planned meal keeps neither of the two.
+                    if plan == nil {
+                        AdditionalNutrientSection(values: $additionalValues, visibleNutrientKeys: visibleNutrientKeys)
+                        LedgerTextAreaSection(L10n.notes, text: $notes)
+                    }
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)
                 .padding(.bottom, 24)
@@ -71,7 +84,7 @@ struct QuickEntrySheet: View {
             .ledgerScreenBackground()
             .safeAreaInset(edge: .bottom) {
                 LedgerBottomBar {
-                    Button(L10n.ledgerLogToMeal(L10n.mealName(mealType))) {
+                    Button(plan == nil ? L10n.ledgerLogToMeal(L10n.mealName(mealType)) : L10n.mealPlanAdd) {
                         Task { await save() }
                     }
                     .buttonStyle(.ledgerPrimaryWide)
@@ -91,7 +104,11 @@ struct QuickEntrySheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .task { loadVisibleNutrients() }
+        .task {
+            if let initialName, name.isEmpty { name = initialName }
+            if let initialMealType = initialMealType ?? plan?.mealType { mealType = initialMealType }
+            loadVisibleNutrients()
+        }
     }
 
     private func loadVisibleNutrients() {
@@ -102,6 +119,10 @@ struct QuickEntrySheet: View {
     private func save() async {
         guard canSave else { return }
         isSaving = true
+        if let plan {
+            savePlanned(plan)
+            return
+        }
         let parsedNutrients = additionalValues.compactMapValues { Double.parseUserInput($0) }
         let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         let entry = EntryCreate(
@@ -115,10 +136,31 @@ struct QuickEntrySheet: View {
             quickCarbs: Double.parseUserInput(carbs),
             quickFat: Double.parseUserInput(fat),
             quickFiber: Double.parseUserInput(fiber),
-            quickNutrients: parsedNutrients.isEmpty ? nil : parsedNutrients
+            quickNutrients: parsedNutrients.isEmpty ? nil : parsedNutrients,
+            plannedMealId: plannedMealId
         )
         do {
             try await entryRepository.createEntry(entry)
+            onSaved()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isSaving = false
+    }
+
+    private func savePlanned(_ plan: PlanRequest) {
+        guard let mealPlanRepository else { return }
+        let source = PlannedMealSource.quick(
+            name: name,
+            calories: Double.parseUserInput(calories),
+            protein: Double.parseUserInput(protein),
+            carbs: Double.parseUserInput(carbs),
+            fat: Double.parseUserInput(fat),
+            fiber: Double.parseUserInput(fiber)
+        )
+        do {
+            try mealPlanRepository.plan(source, request: plan, mealType: mealType)
             onSaved()
             dismiss()
         } catch {

@@ -442,6 +442,7 @@ class LocalFoodPackageServiceTest {
                 fiber = 0.0,
                 jsonData = "{}",
                 loggedAt = null,
+                plannedMealId = null,
             )
             putRecipe("temp_r1", "porridge", ing(mine.id, 10.0))
 

@@ -8,9 +8,11 @@ import com.bissbilanz.chat.ChatRefreshPlan
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
+import com.bissbilanz.repository.MealPlanRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.repository.ReminderRepository
+import com.bissbilanz.repository.ShoppingRepository
 import com.bissbilanz.repository.SleepRepository
 import com.bissbilanz.repository.SupplementRepository
 import com.bissbilanz.repository.WeightRepository
@@ -39,6 +41,8 @@ class ChatDataRefresherTest {
     private val supplementRepo: SupplementRepository = mockk(relaxed = true)
     private val prefsRepo: PreferencesRepository = mockk(relaxed = true)
     private val reminderRepo: ReminderRepository = mockk(relaxed = true)
+    private val mealPlanRepo: MealPlanRepository = mockk(relaxed = true)
+    private val shoppingRepo: ShoppingRepository = mockk(relaxed = true)
     private val fastingManager: FastingManager = mockk(relaxed = true)
     private val syncManager: SyncManager = mockk(relaxed = true)
     private val syncQueue: SyncQueue = mockk(relaxed = true)
@@ -59,6 +63,8 @@ class ChatDataRefresherTest {
             supplementRepo,
             prefsRepo,
             reminderRepo,
+            mealPlanRepo,
+            shoppingRepo,
             fastingManager,
             syncManager,
             syncQueue,
@@ -68,6 +74,28 @@ class ChatDataRefresherTest {
         )
 
     private fun plan(vararg changes: ChatChange) = ChatRefreshPlan.of(null, changes.toList())
+
+    @Test
+    fun planAndListChangesReloadTheirWeeksAndTheList() =
+        runTest {
+            refresher().refresh(
+                plan(
+                    ChatChange(domain = "mealPlan", dates = listOf("2026-12-28", "2026-12-30")),
+                    ChatChange(domain = "shopping"),
+                ),
+            )
+
+            coVerify(exactly = 1) { mealPlanRepo.refreshAround("2026-12-28") }
+            coVerify(exactly = 1) { shoppingRepo.refresh() }
+        }
+
+    @Test
+    fun aPlanChangeWithoutDaysReloadsTheWeekOfToday() =
+        runTest {
+            refresher().refresh(plan(ChatChange(domain = "mealPlan")))
+
+            coVerify(exactly = 1) { mealPlanRepo.refreshAround("2026-11-16") }
+        }
 
     @Test
     fun scopedChangesRefreshOnlyTheirDays() =

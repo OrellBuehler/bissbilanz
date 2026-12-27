@@ -5,6 +5,7 @@ import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.AccountDataRange
 import com.bissbilanz.api.generated.model.AccountResponse
 import com.bissbilanz.api.generated.model.AccountUser
+import com.bissbilanz.api.generated.model.ShoppingListResponse
 import com.bissbilanz.api.generated.model.SupplementHistoryResponse
 import com.bissbilanz.api.generated.model.SupplementsListResponse
 import com.bissbilanz.mode.AppMode
@@ -45,6 +46,8 @@ class AccountDowngraderTrainingTest {
             coEvery { getWeightEntries() } returns emptyList()
             coEvery { getGoals() } returns null
             coEvery { getPreferences() } returns TestFixtures.preferences()
+            coEvery { getMealPlan(any(), any()) } returns emptyList()
+            coEvery { getShoppingList() } returns ShoppingListResponse(emptyList(), emptyList())
         }
     private val downgrader =
         AccountDowngrader(

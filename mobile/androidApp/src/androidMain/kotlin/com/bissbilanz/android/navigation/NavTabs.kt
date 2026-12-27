@@ -31,6 +31,8 @@ object NavTabs {
             "sleep",
             "calendar",
             "fasting",
+            "meal-plan",
+            "shopping",
             TRAINING,
         )
 

@@ -572,7 +572,7 @@ final class LocalDataMigrator {
         body.foodId = nil
         body.recipeId = nil
         body.cookedServings = nil
-        body.quickName = meal.name
+        body.quickName = String(meal.name.prefix(ShoppingText.maxNameLength))
         body.quickCalories = meal.calories
         body.quickProtein = meal.protein
         body.quickCarbs = meal.carbs

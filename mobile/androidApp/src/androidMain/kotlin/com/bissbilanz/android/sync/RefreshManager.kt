@@ -5,9 +5,11 @@ import com.bissbilanz.repository.AiTaskRepository
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
+import com.bissbilanz.repository.MealPlanRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.repository.ReminderRepository
+import com.bissbilanz.repository.ShoppingRepository
 import com.bissbilanz.repository.SupplementRepository
 import com.bissbilanz.repository.TrainingRepository
 import com.bissbilanz.repository.WeightRepository
@@ -28,6 +30,8 @@ class RefreshManager(
     private val reminderRepo: ReminderRepository,
     private val prefsRepo: PreferencesRepository,
     private val aiTaskRepo: AiTaskRepository,
+    private val mealPlanRepo: MealPlanRepository,
+    private val shoppingRepo: ShoppingRepository,
     private val trainingRepo: TrainingRepository,
     private val errorReporter: ErrorReporter,
 ) {
@@ -55,6 +59,8 @@ class RefreshManager(
             }
             launch { safeRefresh { prefsRepo.reportTimeZone(TimeZone.currentSystemDefault().id) } }
             launch { safeRefresh { aiTaskRepo.refresh() } }
+            launch { safeRefresh { mealPlanRepo.refreshAround(Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()) } }
+            launch { safeRefresh { shoppingRepo.refresh() } }
         }
     }
 

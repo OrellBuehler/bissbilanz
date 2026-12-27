@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
+import com.bissbilanz.analytics.caloriesLeft
 import com.bissbilanz.analytics.todayHero
 import com.bissbilanz.android.R
 import com.bissbilanz.android.chat.ChatDataRefresher
@@ -77,6 +78,7 @@ import com.bissbilanz.android.ui.components.CalorieTrendWidget
 import com.bissbilanz.android.ui.components.DashboardSkeleton
 import com.bissbilanz.android.ui.components.FastingCard
 import com.bissbilanz.android.ui.components.FavoritesQuickLogWidget
+import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.MacroColumn
@@ -90,16 +92,19 @@ import com.bissbilanz.android.ui.components.RecapBanner
 import com.bissbilanz.android.ui.components.RecipeSuggestionsWidget
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SleepWidget
+import com.bissbilanz.android.ui.components.StillPlannedRow
 import com.bissbilanz.android.ui.components.SupplementsWidget
 import com.bissbilanz.android.ui.components.TodayHeadline
 import com.bissbilanz.android.ui.components.ToggleRow
 import com.bissbilanz.android.ui.components.TopFoodsWidget
 import com.bissbilanz.android.ui.components.WaterCard
 import com.bissbilanz.android.ui.components.WeightWidget
+import com.bissbilanz.android.ui.components.rememberPlanHost
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.DashboardViewModel
+import com.bissbilanz.android.ui.viewmodels.PlanningViewModel
 import com.bissbilanz.android.ui.viewmodels.RatingPromptViewModel
 import com.bissbilanz.android.ui.viewmodels.RatingQuestion
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
@@ -112,6 +117,8 @@ import com.bissbilanz.android.util.millisUntilNextDay
 import com.bissbilanz.android.util.resolveDashboardSections
 import com.bissbilanz.android.widget.DayOverviewWidgetReceiver
 import com.bissbilanz.chat.ChatDomain
+import com.bissbilanz.mealplan.plannedCalories
+import com.bissbilanz.mealplan.toPlan
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.util.DefaultGoals
@@ -131,6 +138,7 @@ import kotlinx.datetime.todayIn
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import java.time.format.TextStyle
+import kotlin.math.roundToInt
 import kotlin.time.Clock
 
 /**
@@ -170,6 +178,10 @@ fun DashboardScreen(navController: NavController) {
     val haptic = rememberHaptic()
 
     UiMessageSnackbar(snackbarMessage, snackbarHostState, viewModel::clearSnackbar)
+    val planning: PlanningViewModel = koinViewModel()
+    val plan = rememberPlanHost(navController, snackbarHostState, onLogged = viewModel::loadData)
+    val planned by remember(selectedDate) { planning.openMeals(selectedDate.toString()) }.collectAsStateWithLifecycle(emptyList())
+    LaunchedEffect(selectedDate) { planning.refresh(selectedDate.toString()) }
     val ratingPrompt: RatingPromptViewModel = koinViewModel()
     val ratingQuestion by ratingPrompt.question.collectAsStateWithLifecycle()
     RatingAnswerSnackbar(ratingPrompt, snackbarHostState, onAddNote = { navController.navigate(it.route) })
@@ -341,6 +353,16 @@ fun DashboardScreen(navController: NavController) {
                     onSetGoal = { navController.openDestination(NavTabs.SETTINGS, barRoutes) },
                     modifier = if (heroFigure == null) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier,
                 )
+                if (planned.isNotEmpty() && selectedDate >= today) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HairlineRule()
+                    val goal = effectiveGoals?.calorieGoal ?: DefaultGoals.CALORIES
+                    StillPlannedRow(
+                        planned = plannedCalories(planned.map { it.toPlan() }).toInt(),
+                        caloriesLeft = caloriesLeft(totalCalories, goal).takeIf { goal.roundToInt() > 0 },
+                        onClick = { navController.openDestination("meal-plan", barRoutes) },
+                    )
+                }
                 val activity = activityCalories
                 if (activity != null && activity > 0) {
                     Spacer(modifier = Modifier.height(6.dp))
@@ -495,7 +517,9 @@ fun DashboardScreen(navController: NavController) {
                                         }
 
                                         DashboardSection.DAYLOG -> {
-                                            val meals = mealTypes + mealGroups.keys.filter { it !in mealTypes }
+                                            val plannedGroups = planned.groupBy { normalizeMealType(it.mealType) }
+                                            val meals =
+                                                (mealTypes + mealGroups.keys + plannedGroups.keys).distinct()
                                             meals.forEach { meal ->
                                                 Spacer(modifier = Modifier.height(18.dp))
                                                 MealLedger(
@@ -506,6 +530,9 @@ fun DashboardScreen(navController: NavController) {
                                                     },
                                                     onAddClick = { openLogFood(meal, selectedDate.toString()) },
                                                     modifier = Modifier.testTag(DashboardTestTags.meal(meal)),
+                                                    planned = plannedGroups[meal].orEmpty(),
+                                                    onPlannedClick = { plan.open(it.id) },
+                                                    onPlannedLog = plan.log,
                                                 )
                                             }
 

@@ -73,6 +73,8 @@ import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LedgerSearchField
 import com.bissbilanz.android.ui.components.MacroChipRow
+import com.bissbilanz.android.ui.components.PlannedRow
+import com.bissbilanz.android.ui.components.PlannedStatus
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.ReviewSheetRequest
 import com.bissbilanz.android.ui.components.SecondaryButton
@@ -80,16 +82,19 @@ import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.SectionIconAction
 import com.bissbilanz.android.ui.components.horizontalBleed
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
+import com.bissbilanz.android.ui.components.rememberPlanHost
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.DayLogViewModel
+import com.bissbilanz.android.ui.viewmodels.PlanningViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.android.util.displayName
 import com.bissbilanz.android.util.formatHeaderDay
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.android.util.formatShortDate
+import com.bissbilanz.api.generated.model.PlannedMeal
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Entry
@@ -126,6 +131,7 @@ private sealed interface DayLogItem {
     data class MealHeader(
         val meal: String,
         val entries: List<Entry>,
+        val planned: List<PlannedMeal>,
     ) : DayLogItem {
         override val key = "header-$meal"
     }
@@ -135,6 +141,13 @@ private sealed interface DayLogItem {
         val last: Boolean,
     ) : DayLogItem {
         override val key = entry.id
+    }
+
+    data class Planned(
+        val meal: PlannedMeal,
+        val last: Boolean,
+    ) : DayLogItem {
+        override val key = "planned-${meal.id}"
     }
 
     data class MealFooter(
@@ -199,6 +212,10 @@ fun DayLogScreen(
     }
 
     UiMessageSnackbar(snackbarMessage, snackbarHostState, viewModel::clearSnackbar)
+    val planning: PlanningViewModel = koinViewModel()
+    val plan = rememberPlanHost(navController, snackbarHostState, onLogged = { viewModel.loadEntries(date, force = true) })
+    val planned by remember(date) { planning.openMeals(date) }.collectAsStateWithLifecycle(emptyList())
+    LaunchedEffect(date) { planning.refresh(date) }
 
     // Debug-only: the design review screenshots open the edit sheet on the first entry.
     ReviewSheetRequest("entry-edit", ready = visibleEntries.isNotEmpty()) {
@@ -233,22 +250,30 @@ fun DayLogScreen(
             }
         }
     val items =
-        remember(visibleEntries, matchingEntries, searchQuery) {
+        remember(visibleEntries, matchingEntries, searchQuery, planned) {
             buildList {
                 add(DayLogItem.Totals)
                 if (visibleEntries.isNotEmpty() || searchQuery.isNotEmpty()) add(DayLogItem.Search)
                 val groups = matchingEntries.groupBy { normalizeMealType(it.mealType) }
+                val plannedGroups =
+                    planned
+                        .filter { searchQuery.isBlank() || it.name.contains(searchQuery.trim(), ignoreCase = true) }
+                        .groupBy { normalizeMealType(it.mealType) }
                 // Without a search every meal is listed, like Today, so each has its "+".
                 val meals =
                     if (searchQuery.isBlank()) {
-                        mealTypes + groups.keys.filter { it !in mealTypes }
+                        (mealTypes + groups.keys + plannedGroups.keys).distinct()
                     } else {
-                        mealTypes.filter { groups.containsKey(it) } + groups.keys.filter { it !in mealTypes }
+                        (mealTypes.filter { it in groups || it in plannedGroups } + groups.keys + plannedGroups.keys).distinct()
                     }
                 meals.forEach { meal ->
                     val mealEntries = groups[meal].orEmpty()
-                    add(DayLogItem.MealHeader(meal, mealEntries))
-                    mealEntries.forEachIndexed { index, entry -> add(DayLogItem.Row(entry, last = index == mealEntries.lastIndex)) }
+                    val mealPlanned = plannedGroups[meal].orEmpty()
+                    add(DayLogItem.MealHeader(meal, mealEntries, mealPlanned))
+                    mealEntries.forEachIndexed { index, entry ->
+                        add(DayLogItem.Row(entry, last = index == mealEntries.lastIndex && mealPlanned.isEmpty()))
+                    }
+                    mealPlanned.forEachIndexed { index, it -> add(DayLogItem.Planned(it, last = index == mealPlanned.lastIndex)) }
                     if (mealEntries.isNotEmpty()) add(DayLogItem.MealFooter(meal, mealEntries))
                 }
                 if (matchingEntries.isEmpty()) add(DayLogItem.Empty)
@@ -449,6 +474,7 @@ fun DayLogScreen(
                             is DayLogItem.MealHeader -> {
                                 val name = mealTypeDisplayName(item.meal)
                                 val add: @Composable () -> Unit = {
+                                    PlannedStatus(item.planned)
                                     SectionIconAction(
                                         Icons.Default.Add,
                                         stringResource(R.string.dashboard_add_to_meal, name),
@@ -496,6 +522,15 @@ fun DayLogScreen(
                                         divider = !item.last,
                                     )
                                 }
+                            }
+
+                            is DayLogItem.Planned -> {
+                                PlannedRow(
+                                    item.meal,
+                                    onClick = { plan.open(item.meal.id) },
+                                    onLog = { plan.log(item.meal) },
+                                    divider = !item.last,
+                                )
                             }
 
                             is DayLogItem.MealFooter -> {

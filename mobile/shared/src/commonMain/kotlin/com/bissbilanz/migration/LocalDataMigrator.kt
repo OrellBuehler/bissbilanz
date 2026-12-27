@@ -9,6 +9,8 @@ import com.bissbilanz.api.generated.model.FavoriteMealTimeframeInput
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.api.generated.model.Goals
+import com.bissbilanz.api.generated.model.PlannedMeal
+import com.bissbilanz.api.generated.model.PlannedMealUpsert
 import com.bissbilanz.api.generated.model.Preferences
 import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.api.generated.model.RecipeCreate
@@ -18,6 +20,8 @@ import com.bissbilanz.api.generated.model.RecipeStepInput
 import com.bissbilanz.api.generated.model.Reminder
 import com.bissbilanz.api.generated.model.ReminderCreate
 import com.bissbilanz.api.generated.model.ServingUnit
+import com.bissbilanz.api.generated.model.ShoppingItemUpsert
+import com.bissbilanz.api.generated.model.ShoppingPrefSet
 import com.bissbilanz.api.generated.model.SleepCreate
 import com.bissbilanz.api.generated.model.SleepEntry
 import com.bissbilanz.api.generated.model.Supplement
@@ -29,10 +33,15 @@ import com.bissbilanz.api.generated.model.WeightCreate
 import com.bissbilanz.api.generated.model.WeightEntry
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.cache.LocalDataWiper
+import com.bissbilanz.mealplan.PlanItem
+import com.bissbilanz.mealplan.PlanPref
+import com.bissbilanz.mealplan.toInput
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.EntryCreate
+import com.bissbilanz.repository.NAME_LIMIT
+import com.bissbilanz.repository.remapPlannedMealSources
 import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.training.TrainingKind
@@ -70,11 +79,14 @@ data class MigrationPlan(
     val training: Int,
     val hasGoals: Boolean,
     val hasPreferences: Boolean,
+    val plannedMeals: Int = 0,
+    val shoppingItems: Int = 0,
 ) {
     val total: Int
         get() =
             foods + recipes + entries + weights + sleepEntries + supplements +
-                supplementLogs + reminders + dayProperties + training + (if (hasGoals) 1 else 0) + (if (hasPreferences) 1 else 0)
+                supplementLogs + reminders + dayProperties + training + plannedMeals + shoppingItems +
+                (if (hasGoals) 1 else 0) + (if (hasPreferences) 1 else 0)
 }
 
 sealed class MigrationState {
@@ -172,6 +184,8 @@ class LocalDataMigrator(
             training = queries.countTraining().executeAsOne().toInt(),
             hasGoals = queries.selectGoals().executeAsOneOrNull() != null,
             hasPreferences = queries.selectPreferences().executeAsOneOrNull() != null,
+            plannedMeals = queries.selectAllPlannedMeals().executeAsList().size,
+            shoppingItems = queries.selectAllShoppingItems().executeAsList().size,
         )
 
     /** True when the account already has foods or logged entries (cheap API checks). */
@@ -218,6 +232,8 @@ class LocalDataMigrator(
             var done = uploadedCount()
             done = uploadFoods(done, total)
             done = uploadRecipes(done, total)
+            done = uploadMealPlan(done, total)
+            done = uploadShoppingList(done, total)
             done = uploadEntries(done, total)
             done = uploadWeights(done, total)
             done = uploadSleep(done, total)
@@ -255,6 +271,8 @@ class LocalDataMigrator(
             normalizeWeights()
             normalizeSleep()
             normalizeReminders()
+            normalizeMealPlan()
+            normalizeShoppingList()
         }
         // The marker lives in the cache DB, so it cannot be committed atomically with
         // the normalization above. Written only after the commit: a crash in between
@@ -385,6 +403,35 @@ class LocalDataMigrator(
         }
     }
 
+    /**
+     * Planned meals and list items keep client UUIDs rather than temp ids. They get fresh ones,
+     * since an id left from another account on the same server could not be written again.
+     */
+    @OptIn(ExperimentalUuidApi::class)
+    private fun normalizeMealPlan() {
+        val meals = queries.selectAllPlannedMeals().executeAsList().mapNotNull { json.decodeOrNull<PlannedMeal>(it.jsonData) }
+        val ids = meals.associate { it.id to Uuid.random().toString() }
+        for (meal in meals) {
+            val moved = meal.copy(id = ids.getValue(meal.id), leftoverOfId = meal.leftoverOfId?.let { ids[it] })
+            queries.deletePlannedMeal(meal.id)
+            queries.insertPlannedMeal(moved.id, moved.date, json.encodeToString(moved))
+        }
+        for (row in queries.selectAllEntries().executeAsList()) {
+            val newId = row.plannedMealId?.let { ids[it] } ?: continue
+            val entry = json.decodeOrNull<Entry>(row.jsonData)?.copy(plannedMealId = newId)
+            insertEntryRow(row, plannedMealId = newId, jsonData = entry?.let { json.encodeToString(it) } ?: row.jsonData)
+        }
+    }
+
+    @OptIn(ExperimentalUuidApi::class)
+    private fun normalizeShoppingList() {
+        for (row in queries.selectAllShoppingItems().executeAsList()) {
+            val item = json.decodeOrNull<PlanItem>(row.jsonData)?.copy(id = Uuid.random().toString()) ?: continue
+            queries.deleteShoppingItem(row.id)
+            queries.insertShoppingItem(item.id, json.encodeToString(item))
+        }
+    }
+
     // ---------------------------------------------------------------------------------
     // Reference rewriting
     // ---------------------------------------------------------------------------------
@@ -403,6 +450,7 @@ class LocalDataMigrator(
                 jsonData = updated?.let { json.encodeToString(it) } ?: row.jsonData,
             )
         }
+        queries.remapPlannedMealSources(oldId, newId, json)
         for (row in queries.selectAllRecipes().executeAsList()) {
             val recipe = json.decodeOrNull<RecipeDetail>(row.jsonData) ?: continue
             if (recipe.ingredients.none { it.foodId == oldId }) continue
@@ -444,6 +492,7 @@ class LocalDataMigrator(
         oldId: String,
         newId: String,
     ) {
+        queries.remapPlannedMealSources(oldId, newId, json)
         for (row in queries.selectEntriesByRecipeId(oldId).executeAsList()) {
             val entry = json.decodeOrNull<Entry>(row.jsonData)
             val updated = entry?.copy(recipeId = newId, recipe = entry.recipe?.copy(id = newId))
@@ -485,6 +534,7 @@ class LocalDataMigrator(
         foodId: String? = row.foodId,
         recipeId: String? = row.recipeId,
         jsonData: String = row.jsonData,
+        plannedMealId: String? = row.plannedMealId,
     ) {
         queries.insertEntry(
             id = id,
@@ -501,6 +551,7 @@ class LocalDataMigrator(
             fiber = row.fiber,
             jsonData = jsonData,
             loggedAt = row.loggedAt,
+            plannedMealId = plannedMealId,
         )
     }
 
@@ -672,6 +723,89 @@ class LocalDataMigrator(
             progress(++done, total, STEP_RECIPES)
         }
         return done
+    }
+
+    /** Meals that cook go first, since the server forgets a leftover of a meal it does not know. */
+    private suspend fun uploadMealPlan(
+        startDone: Int,
+        total: Int,
+    ): Int {
+        var done = startDone
+        progress(done, total, STEP_MEAL_PLAN)
+        val meals = queries.selectAllPlannedMeals().executeAsList().mapNotNull { json.decodeOrNull<PlannedMeal>(it.jsonData) }
+        for (meal in meals.sortedBy { it.leftoverOfId != null }) {
+            val foodId = meal.foodId?.takeUnless { it.isTempId() }
+            val recipeId = meal.recipeId?.takeUnless { it.isTempId() }
+            // A food or recipe deleted on this device leaves the meal as a quick one.
+            val quick = foodId == null && recipeId == null
+            val body =
+                PlannedMealUpsert(
+                    id = meal.id,
+                    date = meal.date,
+                    mealType = meal.mealType,
+                    foodId = foodId,
+                    recipeId = recipeId,
+                    servings = meal.servings,
+                    people = meal.people,
+                    cookedServings = meal.cookedServings,
+                    leftoverOfId = meal.leftoverOfId,
+                    quickName = if (quick) (meal.quickName ?: meal.name).take(NAME_LIMIT) else null,
+                    quickCalories = if (quick) meal.quickCalories ?: meal.calories else null,
+                    quickProtein = if (quick) meal.quickProtein ?: meal.protein else null,
+                    quickCarbs = if (quick) meal.quickCarbs ?: meal.carbs else null,
+                    quickFat = if (quick) meal.quickFat ?: meal.fat else null,
+                    quickFiber = if (quick) meal.quickFiber ?: meal.fiber else null,
+                )
+            if (!quick || !body.quickName.isNullOrBlank()) {
+                unlessMissing {
+                    val server = api.upsertPlannedMeal(body, uploadKey(meal.id))
+                    queries.insertPlannedMeal(server.id, server.date, json.encodeToString(server))
+                }
+            }
+            progress(++done, total, STEP_MEAL_PLAN)
+        }
+        return done
+    }
+
+    private suspend fun uploadShoppingList(
+        startDone: Int,
+        total: Int,
+    ): Int {
+        var done = startDone
+        progress(done, total, STEP_SHOPPING)
+        for (row in queries.selectAllShoppingItems().executeAsList()) {
+            val item = json.decodeOrNull<PlanItem>(row.jsonData) ?: continue
+            val body =
+                ShoppingItemUpsert(
+                    id = item.id,
+                    name = item.name.take(NAME_LIMIT),
+                    key = item.key.take(NAME_LIMIT),
+                    category = item.category,
+                    amount = item.amount,
+                    unit = item.unit?.let { unit -> ShoppingItemUpsert.Unit.entries.firstOrNull { it.value == unit } },
+                    count = item.count,
+                    fromPlan = item.fromPlan,
+                    uses = item.uses.map { it.copy(name = it.name?.take(NAME_LIMIT)).toInput() },
+                    checked = item.checked,
+                )
+            unlessMissing { api.upsertShoppingItem(body, uploadKey(item.id)) }
+            progress(++done, total, STEP_SHOPPING)
+        }
+        for (row in queries.selectAllShoppingPrefs().executeAsList()) {
+            val pref = json.decodeOrNull<PlanPref>(row.jsonData) ?: continue
+            unlessMissing { api.setShoppingPref(ShoppingPrefSet(pref.key, pref.name?.take(NAME_LIMIT), pref.category, pref.pantry)) }
+        }
+        return done
+    }
+
+    /** A self-hosted server older than the meal plan answers 404; the sign-in goes on without it. */
+    private suspend fun unlessMissing(upload: suspend () -> Unit) {
+        try {
+            upload()
+        } catch (e: ApiException) {
+            if (e.statusCode != HTTP_STATUS_NOT_FOUND) throw e
+            errorReporter.captureException(e)
+        }
     }
 
     private suspend fun uploadEntries(
@@ -1152,6 +1286,7 @@ class LocalDataMigrator(
             quickFiber = quickFiber ?: if (orphan) food?.fiber ?: recipe?.fiber ?: fiber else null,
             quickNutrients = quickNutrients,
             eatenAt = eatenAt,
+            plannedMealId = plannedMealId,
         )
     }
 
@@ -1239,14 +1374,17 @@ class LocalDataMigrator(
         internal const val NORMALIZED_MARKER = "migration_normalized"
         internal const val MIGRATION_ID_MARKER = "migration_id"
         private const val HTTP_STATUS_CONFLICT = 409
+        private const val HTTP_STATUS_NOT_FOUND = 404
         private const val HTTP_STATUS_BAD_REQUEST = 400
 
         /** Bad request, unknown route, too large. */
-        private val REFUSED_FOR_GOOD = setOf(HTTP_STATUS_BAD_REQUEST, 404, 413)
+        private val REFUSED_FOR_GOOD = setOf(HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_NOT_FOUND, 413)
 
         const val STEP_PREPARE = "prepare"
         const val STEP_FOODS = "foods"
         const val STEP_RECIPES = "recipes"
+        const val STEP_MEAL_PLAN = "meal_plan"
+        const val STEP_SHOPPING = "shopping"
 
         /** `POST /api/images/upload` purpose that keeps a step photo's aspect ratio. */
         const val RECIPE_STEP_PHOTO_PURPOSE = "recipe_step"

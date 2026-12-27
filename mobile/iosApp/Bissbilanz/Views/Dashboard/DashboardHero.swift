@@ -9,6 +9,8 @@ struct DashboardHeroCard: View {
     let activityBonus: Int
     let activityCalories: Int?
     let heroFigure: String?
+    /// The calories still planned for the day, nil when nothing is open.
+    var planned: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -19,6 +21,13 @@ struct DashboardHeroCard: View {
                 activityBonus: activityBonus
             ))
             DashboardActivityLine(activityBonus: activityBonus, activityCalories: activityCalories)
+            if let planned, CaloriesLeft(eaten: totals.calories, goal: goals.calorieGoal).hasGoal {
+                StillPlannedRow(
+                    planned: planned,
+                    left: CaloriesLeft(eaten: totals.calories, goal: goals.calorieGoal).left
+                )
+                .padding(.top, -10)
+            }
             LedgerMacroColumns(columns: DashboardMacroColumns.columns(totals: totals, goals: goals))
         }
         .frame(maxWidth: .infinity, alignment: .leading)

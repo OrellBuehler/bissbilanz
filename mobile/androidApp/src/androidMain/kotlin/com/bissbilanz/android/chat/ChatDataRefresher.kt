@@ -5,12 +5,15 @@ import com.bissbilanz.android.fasting.FastingManager
 import com.bissbilanz.chat.ChatChangeScope
 import com.bissbilanz.chat.ChatDomain
 import com.bissbilanz.chat.ChatRefreshPlan
+import com.bissbilanz.mealplan.weekStart
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
+import com.bissbilanz.repository.MealPlanRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.repository.ReminderRepository
+import com.bissbilanz.repository.ShoppingRepository
 import com.bissbilanz.repository.SleepRepository
 import com.bissbilanz.repository.SupplementRepository
 import com.bissbilanz.repository.WeightRepository
@@ -50,6 +53,8 @@ class ChatDataRefresher(
     private val supplementRepo: SupplementRepository,
     private val prefsRepo: PreferencesRepository,
     private val reminderRepo: ReminderRepository,
+    private val mealPlanRepo: MealPlanRepository,
+    private val shoppingRepo: ShoppingRepository,
     private val fastingManager: FastingManager,
     private val syncManager: SyncManager,
     private val syncQueue: SyncQueue,
@@ -147,6 +152,14 @@ class ChatDataRefresher(
             plan[ChatDomain.FASTING]?.let { scope -> launch { safely { fastingManager.refreshHistory(scope.ids) } } }
             // Re-caching the reminders fires their change hook, which reschedules the alarms.
             if (plan[ChatDomain.REMINDERS] != null) launch { safely { reminderRepo.refresh() } }
+            plan[ChatDomain.MEAL_PLAN]?.let { scope ->
+                (scope.dates + today().takeIf { scope.everything || scope.dates.isEmpty() })
+                    .filterNotNull()
+                    .map { weekStart(it) }
+                    .distinct()
+                    .forEach { monday -> launch { safely { mealPlanRepo.refreshAround(monday) } } }
+            }
+            if (plan[ChatDomain.SHOPPING] != null) launch { safely { shoppingRepo.refresh() } }
         }
         _refreshed.tryEmit(plan)
     }

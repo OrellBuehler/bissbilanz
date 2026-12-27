@@ -1832,6 +1832,7 @@ class FoodRepositoryTest {
             0.0,
             json.encodeToString(entry),
             null,
+            null,
         )
 
     private fun log(

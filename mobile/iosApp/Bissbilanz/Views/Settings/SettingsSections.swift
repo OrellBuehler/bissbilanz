@@ -145,6 +145,8 @@ struct SettingsScreenSections: View {
             SettingsScreenLink(tab: .favorites)
             SettingsScreenLink(tab: .recipes)
             SettingsScreenLink(tab: .recipeSuggestions)
+            SettingsScreenLink(tab: .mealPlan)
+            SettingsScreenLink(tab: .shopping)
             SettingsEnhanceFoodsRow()
         }
 

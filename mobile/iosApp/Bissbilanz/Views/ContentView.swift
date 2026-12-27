@@ -11,6 +11,8 @@ extension NavigableTab {
         case .favorites: FavoritesView()
         case .recipes: RecipeListView()
         case .recipeSuggestions: RecipeSuggestionsView()
+        case .mealPlan: MealPlanView()
+        case .shopping: ShoppingListView()
         case .insights: InsightsView()
         case .calendar: CalendarView()
         case .weight: WeightView()
@@ -44,7 +46,7 @@ extension NavigableTab {
         switch self {
         case .favorites, .recipes, .recipeSuggestions, .insights, .weight, .sleep, .supplements:
             true
-        case .foods, .calendar, .fasting, .aiTasks, .chat, .training:
+        case .foods, .mealPlan, .shopping, .calendar, .fasting, .aiTasks, .chat, .training:
             false
         }
     }
@@ -57,6 +59,7 @@ extension NavigableTab {
         switch self {
         case .supplements: L10n.ledgerTabSupplements
         case .recipeSuggestions: L10n.ledgerTabSuggestions
+        case .shopping: L10n.shoppingTab
         default: label
         }
     }

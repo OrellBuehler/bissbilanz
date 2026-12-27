@@ -70,6 +70,20 @@ fun Intent.sharedStreams(): List<Uri> {
 
 fun Intent.incomingShare(): IncomingShare = classifyShare(action, type, sharedStreams(), data)
 
+/** A text another screen wants to start a new chat with; the chat takes it once. */
+object PendingChatDraft {
+    private val _text = MutableStateFlow<String?>(null)
+    val text: StateFlow<String?> = _text.asStateFlow()
+
+    fun request(text: String) {
+        _text.value = text
+    }
+
+    fun consume(text: String) {
+        _text.compareAndSet(text, null)
+    }
+}
+
 /**
  * Images shared to the assistant chat, decoded and waiting for the chat screen to claim them as
  * the attachments of a new conversation.

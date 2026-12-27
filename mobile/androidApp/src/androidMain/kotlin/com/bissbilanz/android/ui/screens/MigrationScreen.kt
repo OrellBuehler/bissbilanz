@@ -189,6 +189,8 @@ private fun stepLabel(step: String): String =
         LocalDataMigrator.STEP_PREPARE -> stringResource(R.string.migration_step_preparing)
         LocalDataMigrator.STEP_FOODS -> stringResource(R.string.migration_step_uploading_foods)
         LocalDataMigrator.STEP_RECIPES -> stringResource(R.string.migration_step_uploading_recipes)
+        LocalDataMigrator.STEP_MEAL_PLAN -> stringResource(R.string.migration_step_uploading_meal_plan)
+        LocalDataMigrator.STEP_SHOPPING -> stringResource(R.string.migration_step_uploading_shopping)
         LocalDataMigrator.STEP_ENTRIES -> stringResource(R.string.migration_step_uploading_entries)
         LocalDataMigrator.STEP_WEIGHTS -> stringResource(R.string.migration_step_uploading_weights)
         LocalDataMigrator.STEP_SLEEP -> stringResource(R.string.migration_step_uploading_sleep)

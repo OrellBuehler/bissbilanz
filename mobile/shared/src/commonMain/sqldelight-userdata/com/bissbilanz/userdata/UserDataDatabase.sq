@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS CachedEntry (
     jsonData TEXT NOT NULL,
     -- Epoch millis the entry was logged (createdAt, else eatenAt); the recent-foods
     -- order. NULL on rows cached before it existed, which fall back to their date.
-    loggedAt INTEGER
+    loggedAt INTEGER,
+    plannedMealId TEXT
 );
 
 CREATE TABLE IF NOT EXISTS CachedFood (
@@ -184,6 +185,24 @@ CREATE INDEX IF NOT EXISTS idx_cached_training_started ON CachedTraining(kind, s
 -- "legacy user data copied out of bissbilanz.db" marker written by
 -- LegacyUserDataMigration; being part of userdata.db it survives backup/restore,
 -- which is exactly right (a restored device must not re-copy from a fresh cache DB).
+CREATE TABLE IF NOT EXISTS CachedPlannedMeal (
+    id TEXT NOT NULL PRIMARY KEY,
+    date TEXT NOT NULL,
+    jsonData TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_cached_planned_meal_date ON CachedPlannedMeal(date);
+
+CREATE TABLE IF NOT EXISTS CachedShoppingItem (
+    id TEXT NOT NULL PRIMARY KEY,
+    jsonData TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS CachedShoppingPref (
+    key TEXT NOT NULL PRIMARY KEY,
+    jsonData TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS LocalMeta (
     key TEXT NOT NULL PRIMARY KEY,
     value TEXT NOT NULL
@@ -212,6 +231,9 @@ SELECT * FROM CachedEntry WHERE date = ?;
 selectEntryById:
 SELECT * FROM CachedEntry WHERE id = ? LIMIT 1;
 
+selectEntryByPlannedMealId:
+SELECT * FROM CachedEntry WHERE plannedMealId = ? LIMIT 1;
+
 selectEntriesByDateRange:
 SELECT * FROM CachedEntry WHERE date >= ? AND date <= ? ORDER BY date;
 
@@ -232,8 +254,11 @@ selectMealTypesSince:
 SELECT DISTINCT mealType FROM CachedEntry WHERE date >= ?;
 
 insertEntry:
-INSERT OR REPLACE INTO CachedEntry(id, date, mealType, servings, foodId, recipeId, foodName, calories, protein, carbs, fat, fiber, jsonData, loggedAt)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO CachedEntry(id, date, mealType, servings, foodId, recipeId, foodName, calories, protein, carbs, fat, fiber, jsonData, loggedAt, plannedMealId)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectLoggedPlannedMealIds:
+SELECT DISTINCT plannedMealId FROM CachedEntry WHERE plannedMealId IS NOT NULL;
 
 selectEntriesWithoutLoggedAt:
 SELECT id, jsonData FROM CachedEntry WHERE loggedAt IS NULL AND foodId IS NOT NULL;
@@ -546,6 +571,53 @@ INSERT OR REPLACE INTO CachedDayProperties(date, isFastingDay, notes, waterMl, a
 
 deleteDayProperties:
 DELETE FROM CachedDayProperties WHERE date = ?;
+
+-- Meal plan
+selectPlannedMealsBetween:
+SELECT * FROM CachedPlannedMeal WHERE date >= ? AND date <= ? ORDER BY date;
+
+selectAllPlannedMeals:
+SELECT * FROM CachedPlannedMeal ORDER BY date;
+
+selectPlannedMeal:
+SELECT * FROM CachedPlannedMeal WHERE id = ?;
+
+insertPlannedMeal:
+INSERT OR REPLACE INTO CachedPlannedMeal(id, date, jsonData) VALUES (?, ?, ?);
+
+deletePlannedMeal:
+DELETE FROM CachedPlannedMeal WHERE id = ?;
+
+clearAllPlannedMeals:
+DELETE FROM CachedPlannedMeal;
+
+-- Shopping list
+selectAllShoppingItems:
+SELECT * FROM CachedShoppingItem;
+
+selectShoppingItem:
+SELECT * FROM CachedShoppingItem WHERE id = ?;
+
+insertShoppingItem:
+INSERT OR REPLACE INTO CachedShoppingItem(id, jsonData) VALUES (:id, :jsonData);
+
+deleteShoppingItem:
+DELETE FROM CachedShoppingItem WHERE id = ?;
+
+clearAllShoppingItems:
+DELETE FROM CachedShoppingItem;
+
+selectAllShoppingPrefs:
+SELECT * FROM CachedShoppingPref ORDER BY key;
+
+selectShoppingPref:
+SELECT * FROM CachedShoppingPref WHERE key = ?;
+
+insertShoppingPref:
+INSERT OR REPLACE INTO CachedShoppingPref(key, jsonData) VALUES (?, ?);
+
+clearAllShoppingPrefs:
+DELETE FROM CachedShoppingPref;
 
 -- Training
 selectTrainingByKind:

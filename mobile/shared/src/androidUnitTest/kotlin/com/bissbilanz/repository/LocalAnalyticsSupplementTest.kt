@@ -34,6 +34,7 @@ class LocalAnalyticsSupplementTest {
             fiber = 0.0,
             jsonData = json.encodeToString(entry),
             loggedAt = null,
+            plannedMealId = null,
         )
     }
 

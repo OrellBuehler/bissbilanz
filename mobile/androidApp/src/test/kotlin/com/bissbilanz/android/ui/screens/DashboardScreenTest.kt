@@ -16,6 +16,7 @@ import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.DashboardViewModel
+import com.bissbilanz.android.ui.viewmodels.PlanningViewModel
 import com.bissbilanz.android.ui.viewmodels.RatingPromptViewModel
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.Preferences
@@ -28,6 +29,7 @@ import com.bissbilanz.recap.RecapYear
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
+import com.bissbilanz.repository.MealPlanRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
 import io.mockk.coEvery
@@ -135,6 +137,8 @@ class DashboardScreenTest {
                     single { ViewedDiaryDay() }
                     single<ChatDataRefresher> { mockk(relaxed = true) { every { refreshed } returns MutableSharedFlow() } }
                     viewModelOf(::DashboardViewModel)
+                    single<MealPlanRepository> { mockk(relaxed = true) { every { meals(any(), any()) } returns flowOf(emptyList()) } }
+                    viewModelOf(::PlanningViewModel)
                     single { RatingPromptStore(ApplicationProvider.getApplicationContext()) }
                     viewModelOf(::RatingPromptViewModel)
                 },

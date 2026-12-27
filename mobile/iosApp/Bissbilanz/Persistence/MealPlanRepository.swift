@@ -114,18 +114,18 @@ final class MealPlanRepository {
         return meals(from: range.from, to: range.to)
     }
 
-    static func weeksAround(_ date: String) -> (from: String, to: String) {
+    nonisolated static func weeksAround(_ date: String) -> (from: String, to: String) {
         let monday = weekStart(date)
         return (shifted(monday, by: -7), shifted(monday, by: 13))
     }
 
-    static func weekStart(_ date: String) -> String {
+    nonisolated static func weekStart(_ date: String) -> String {
         guard let day = DateFormatting.date(from: date) else { return date }
         let weekday = Calendar(identifier: .gregorian).component(.weekday, from: day)
         return shifted(date, by: -((weekday + 5) % 7))
     }
 
-    static func shifted(_ date: String, by days: Int) -> String {
+    nonisolated static func shifted(_ date: String, by days: Int) -> String {
         DateFormatting.date(from: date)?.adding(days: days).isoDateString ?? date
     }
 
@@ -162,6 +162,8 @@ final class MealPlanRepository {
         var body = upsert
         if let foodId = body.foodId { body.foodId = TempIdMap.resolved(foodId) }
         if let recipeId = body.recipeId { body.recipeId = TempIdMap.resolved(recipeId) }
+        body.mealType = userMealType(body.mealType)
+        body.leftoverOfId = body.leftoverOfId.map(cookId)
         let meal = PlanStore.describing(Self.makeMeal(body), in: context)
         PlanStore.put(meal, in: context)
         save()
@@ -175,6 +177,8 @@ final class MealPlanRepository {
         var body = update
         if case let .some(.some(foodId)) = body.foodId { body.foodId = .some(TempIdMap.resolved(foodId)) }
         if case let .some(.some(recipeId)) = body.recipeId { body.recipeId = .some(TempIdMap.resolved(recipeId)) }
+        if let mealType = body.mealType { body.mealType = userMealType(mealType) }
+        if case let .some(.some(cook)) = body.leftoverOfId { body.leftoverOfId = .some(cookId(cook)) }
         let patch = try JSONPatch.dictionary(of: body)
         var meal = try JSONPatch.merged(PlannedMeal.self, base: existing, patch: patch)
         let sourceKeys = [
@@ -183,6 +187,14 @@ final class MealPlanRepository {
         ]
         if sourceKeys.contains(where: { patch[$0] != nil }) {
             meal = PlanStore.describing(meal, in: context)
+        }
+        // What was cooked or left over belongs to the old dish.
+        if meal.foodId != existing.foodId || meal.recipeId != existing.recipeId
+            || meal.quickName != existing.quickName
+        {
+            if body.leftoverOfId == nil { meal.leftoverOfId = nil }
+            if body.cookedServings == nil { meal.cookedServings = nil }
+            unlinkLeftovers(of: id)
         }
         meal.updatedAt = DateFormatting.isoDateTimeString(from: Date())
         PlanStore.put(meal, in: context)
@@ -193,14 +205,39 @@ final class MealPlanRepository {
 
     func delete(id: String) {
         guard PlanStore.meal(id: id, in: context) != nil else { return }
-        for var other in PlanStore.meals(in: context) where other.leftoverOfId == id {
-            other.leftoverOfId = nil
-            PlanStore.put(other, in: context)
-        }
+        unlinkLeftovers(of: id)
         PlanStore.delete(.meal, key: id, in: context)
         save()
         syncManager.removeParked(table: "meal_plan", affectedId: id)
         syncManager.enqueue(.deletePlannedMeal(id: id))
+    }
+
+    /// Plans `source` where `request` points to: a new meal, or another dish for the
+    /// swapped one.
+    func plan(
+        _ source: PlannedMealSource,
+        request: PlanRequest,
+        mealType: String,
+        date: String? = nil,
+        servings: Double = 1,
+        people: Int? = nil,
+        leftoverOfId: String? = nil
+    ) throws {
+        let date = date ?? request.date
+        if let id = request.swapMealId {
+            var change = PlannedMealUpdate.swap(to: source)
+            change.date = date
+            change.mealType = mealType
+            change.servings = servings
+            change.people = people
+            if let leftoverOfId { change.leftoverOfId = .some(leftoverOfId) }
+            try update(id: id, change)
+        } else {
+            add(PlannedMealUpsert(
+                date: date, mealType: mealType, source: source, servings: servings, people: people ?? 1,
+                leftoverOfId: leftoverOfId
+            ))
+        }
     }
 
     /// Fills the empty slots of the week of `to` with the meals of the week of
@@ -212,7 +249,9 @@ final class MealPlanRepository {
         let sourceMeals = meals(from: source, to: Self.shifted(source, by: 6))
         let targetMeals = meals(from: target, to: Self.shifted(target, by: 6))
         let drafts = try MealPlanRules.copyWeek(
-            meals: sourceMeals + targetMeals,
+            meals: FillGapsModel.named(
+                sourceMeals + targetMeals, mealTypes: WidgetSnapshotWriter.mealTypes(context: context)
+            ),
             from: source,
             to: target,
             ids: sourceMeals.map { _ in UUID().uuidString.lowercased() }
@@ -225,6 +264,28 @@ final class MealPlanRepository {
     }
 
     // MARK: - Helpers
+
+    /// The user's own name of a meal type, so "lunch" does not stand beside "Lunch".
+    private func userMealType(_ mealType: String) -> String {
+        FillGapsModel.name(mealType, among: WidgetSnapshotWriter.mealTypes(context: context))
+    }
+
+    /// The meal that cooked what `id` eats: a leftover of a leftover points there.
+    private func cookId(_ id: String) -> String {
+        var cook = id
+        var seen: Set<String> = []
+        while seen.insert(cook).inserted, let next = PlanStore.meal(id: cook, in: context)?.leftoverOfId {
+            cook = next
+        }
+        return cook
+    }
+
+    private func unlinkLeftovers(of id: String) {
+        for var other in PlanStore.meals(in: context) where other.leftoverOfId == id {
+            other.leftoverOfId = nil
+            PlanStore.put(other, in: context)
+        }
+    }
 
     private static func makeMeal(_ body: PlannedMealUpsert) -> PlannedMeal {
         let now = DateFormatting.isoDateTimeString(from: Date())
