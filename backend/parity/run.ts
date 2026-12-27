@@ -27,7 +27,8 @@ import { fuzzScenarios } from './lib/fuzz';
 import { clearLines, untouchedLines } from './lib/lines';
 import { Known, Normalizer } from './lib/normalize';
 import { Scenario, loadScenarios, type Definition, type Env } from './lib/scenario';
-import { Server, buildGoServer, prepareTsServer, type Profile } from './lib/servers';
+import { Server, buildGoServer, type Profile } from './lib/servers';
+import { tsBuild } from './lib/ts-build';
 import { Upstream } from './lib/upstream';
 import { registerDefaults } from './lib/upstream-defaults';
 
@@ -54,7 +55,7 @@ if (selected.length === 0) {
 	process.exit(2);
 }
 
-prepareTsServer();
+tsBuild();
 const lines = flag('lines');
 if (lines !== undefined) clearLines();
 if (!tsOnly) buildGoServer(lines !== undefined);
