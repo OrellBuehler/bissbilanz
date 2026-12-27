@@ -6,6 +6,19 @@ import { loadSchemas, root } from './zod-load';
 const schemas = await loadSchemas();
 const out = join(root, 'backend/internal');
 
+// Private to meal-plan.ts and shopping-list.ts, so they are built again here as they are there.
+const { z } = await import('zod');
+const exportedSchema = (name: string) => schemas.get(name) as any;
+schemas.set(
+	'plannedMealsSchema',
+	z.object({ meals: z.array(exportedSchema('plannedMealUpsertSchema')).min(1).max(50) }) as any
+);
+schemas.set(
+	'textsSchema',
+	z.object({ items: z.array(z.string().trim().min(1).max(200)).min(1).max(50) }) as any
+);
+schemas.set('shoppingItemsSchema', z.array(exportedSchema('shoppingItemUpsertSchema')) as any);
+
 const exported: Record<string, unknown> = {};
 for (const [name, schema] of schemas) exported[name] = node(schema, name);
 writeFileSync(join(out, 'zod/schemas.json'), JSON.stringify(exported) + '\n');
