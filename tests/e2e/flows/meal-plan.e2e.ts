@@ -112,3 +112,39 @@ test('a second tap does not plan twice', async ({ page }) => {
 	const listed = await page.request.get(`/api/meal-plan?from=${today()}&to=${nextWeek()}`);
 	expect((await listed.json()).meals).toHaveLength(1);
 });
+
+test('planning and the list work offline and sync after reconnecting', async ({
+	page,
+	context
+}) => {
+	const openList = async () => {
+		await page.getByRole('button', { name: 'More options' }).click();
+		await page.getByRole('menuitem', { name: 'Open shopping list' }).click();
+		await expect(page).toHaveURL(/\/shopping$/);
+	};
+	await gotoReady(page, `/meal-plan?week=${nextWeek()}`);
+	// The dev server has no service worker: the list's code is loaded while online.
+	await openList();
+	await page.waitForLoadState('networkidle');
+	await page.goBack();
+	await expect(page).toHaveURL(/\/meal-plan\?week=/);
+	await context.setOffline(true);
+
+	await plan(page, /^Plan Lunch for Mon /, 'Apple');
+	await openList();
+	await page.getByPlaceholder('Add something').fill('Napkins');
+	await page.keyboard.press('Enter');
+	await page.getByRole('checkbox', { name: /Napkins/ }).click();
+	await expect(page.getByText('1 done')).toBeVisible();
+
+	await context.setOffline(false);
+	const synced = async () => {
+		const meals = await page.request.get(`/api/meal-plan?from=${today()}&to=${nextWeek()}`);
+		const list = await page.request.get('/api/shopping');
+		return [
+			(await meals.json()).meals.length,
+			(await list.json()).items.map((item: { checked: boolean }) => item.checked)
+		];
+	};
+	await expect.poll(synced, { timeout: 20_000 }).toEqual([1, [true]]);
+});
