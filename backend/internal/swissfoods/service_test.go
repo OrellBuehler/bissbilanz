@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
 	"testing"
 	"time"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
-	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/config"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 )
@@ -64,28 +64,30 @@ func emptyCache(t *testing.T) {
 // Once the server's own budget is used up, no further record is asked for, so
 // the user's budget is charged only for the two already taken off the queue.
 func TestRecordsStopWhenTheServerIsOverItsBudget(t *testing.T) {
-	emptyCache(t)
-	// Later tests need the server's budget again: a day later it starts anew.
-	t.Cleanup(func() {
-		clock.Shift(24 * time.Hour)
-		defer clock.Shift(0)
-		if err := api.RateLimit("swiss-food-api", globalRequestsPerHour, hour); err != nil {
-			t.Error(err)
+	// The server's budget is one per process, so it is used up in a process of
+	// its own.
+	if os.Getenv("SWISS_BUDGET_USED") == "" {
+		child := exec.Command(os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v")
+		child.Env = append(os.Environ(), "SWISS_BUDGET_USED=1")
+		out, err := child.CombinedOutput()
+		if err != nil {
+			t.Errorf("%v\n%s", err, out)
 		}
-	})
+		return
+	}
+	emptyCache(t)
 	for api.RateLimit("swiss-food-api", globalRequestsPerHour, hour) == nil {
 	}
 	hits := make([]Hit, 10)
 	for i := range hits {
 		hits[i] = Hit{FoodID: float64(i + 1), DBID: float64(i + 1), Name: "x"}
 	}
-	user := fmt.Sprint(time.Now().UnixNano())
-	result, err := Records(context.Background(), hits, "de", Options{UserID: user, Budget: NoBudget})
+	result, err := Records(context.Background(), hits, "de", Options{UserID: "u", Budget: NoBudget})
 	if err != nil || !result.Unavailable || len(result.Foods) != 0 {
 		t.Fatalf("%v %+v", err, result)
 	}
 	// Each worker may take one more before the first refusal is in.
-	if err := api.RateLimit("swiss-foods:"+user, 5, hour); err != nil {
+	if err := api.RateLimit("swiss-foods:u", 5, hour); err != nil {
 		t.Error("more records were charged to the user than were asked for")
 	}
 }
