@@ -59,15 +59,8 @@ func csvCell(value any) string {
 		text = strconv.FormatBool(v)
 	case float64:
 		text = js.NumberString(v)
-	case int:
-		text = strconv.Itoa(v)
 	case string:
 		text = v
-	case *string:
-		if v == nil {
-			return ""
-		}
-		text = *v
 	}
 	if strings.ContainsAny(text, "\",\n\r") {
 		return `"` + strings.ReplaceAll(text, `"`, `""`) + `"`

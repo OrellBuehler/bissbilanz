@@ -48,24 +48,37 @@ const isText = (name: string) => /\.(txt|json|csv)$/.test(name);
  * same method, day and contents, and the same packed bytes wherever the contents are
  * byte for byte the same.
  */
-export const sameArchives = (t: Scenario) => (ts: Answer, go: Answer) => {
-	if (ts.status !== 200) return ts.text === go.text ? [] : [`ts: ${ts.text}\n    go: ${go.text}`];
-	const [a, b] = [readArchive(ts.bytes), readArchive(go.bytes)];
-	const directory = (entries: ArchiveEntry[]) =>
-		entries.map((e) => [e.name, e.method, e.flag, e.day]);
-	const layout = (entries: ArchiveEntry[]) =>
-		[...entries].sort((x, y) => x.offset - y.offset).map((e) => e.name);
-	t.same('directory of the archive', directory(a), directory(b));
-	t.same('order of the data in the archive', layout(a), layout(b));
-	const lines: string[] = [];
-	for (const left of a) {
-		const right = b.find((e) => e.name === left.name);
-		if (!right) continue;
-		if (isText(left.name)) t.same(left.name, left.data.toString(), right.data.toString());
-		else if (hash(left.data) !== hash(right.data)) lines.push(`${left.name}: contents differ`);
-		if (left.data.equals(right.data) && !left.packed.equals(right.packed)) {
-			lines.push(`${left.name}: the same contents, packed differently`);
+export const sameArchives =
+	(t: Scenario, o: { anyImageOrder?: boolean } = {}) =>
+	(ts: Answer, go: Answer) => {
+		if (ts.status !== 200) return ts.text === go.text ? [] : [`ts: ${ts.text}\n    go: ${go.text}`];
+		const [a, b] = [readArchive(ts.bytes), readArchive(go.bytes)];
+		// Files read at once reach the archive in the order the reads finish in.
+		const sorted = <T>(rows: T[], name: (row: T) => string) => {
+			if (!o.anyImageOrder) return rows;
+			const images = rows.filter((row) => name(row).startsWith('images/'));
+			images.sort((x, y) => name(x).localeCompare(name(y)));
+			let next = 0;
+			return rows.map((row) => (name(row).startsWith('images/') ? images[next++] : row));
+		};
+		const directory = (entries: ArchiveEntry[]) =>
+			sorted(entries, (e) => e.name).map((e) => [e.name, e.method, e.flag, e.day]);
+		const layout = (entries: ArchiveEntry[]) =>
+			sorted(
+				[...entries].sort((x, y) => x.offset - y.offset).map((e) => e.name),
+				(name) => name
+			);
+		t.same('directory of the archive', directory(a), directory(b));
+		t.same('order of the data in the archive', layout(a), layout(b));
+		const lines: string[] = [];
+		for (const left of a) {
+			const right = b.find((e) => e.name === left.name);
+			if (!right) continue;
+			if (isText(left.name)) t.same(left.name, left.data.toString(), right.data.toString());
+			else if (hash(left.data) !== hash(right.data)) lines.push(`${left.name}: contents differ`);
+			if (left.data.equals(right.data) && !left.packed.equals(right.packed)) {
+				lines.push(`${left.name}: the same contents, packed differently`);
+			}
 		}
-	}
-	return lines;
-};
+		return lines;
+	};

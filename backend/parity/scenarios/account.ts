@@ -76,8 +76,9 @@ const fill = async (t: Scenario, user: User) => {
 		]
 	);
 	await t.sql(
-		`INSERT INTO chat_queued_messages (id, conversation_id, user_id, text, image_urls, context, created_at)
-		 VALUES ($1, $2, $3, 'later', $4, '{}', '2026-03-02T08:05:00Z')`,
+		`INSERT INTO chat_queued_messages (id, conversation_id, user_id, text, image_urls, context, created_at, hold_reason)
+		 VALUES ($1, $2, $3, 'later', $4, '{}', '2026-03-02T08:05:00Z',
+				 'chat_unavailable')`,
 		[t.id('queuedmessage'), t.id('conversation'), user.id, [url(queued)]]
 	);
 	await t.sql(

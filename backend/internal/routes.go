@@ -11,6 +11,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/dayproperties"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/fasting"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/foodpackage"
 	foodroutes "github.com/OrellBuehler/bissbilanz/backend/internal/foods/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/goals"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/images"
@@ -54,6 +55,7 @@ func Routes() *web.Router {
 	supplements.Routes(r)
 	push.Routes(r)
 	account.Routes(r)
+	foodpackage.Routes(r)
 	return r
 }
 

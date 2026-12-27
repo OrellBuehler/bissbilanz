@@ -148,8 +148,6 @@ func issuePath(issue *js.Object) string {
 			parts[i] = v
 		case float64:
 			parts[i] = js.NumberString(v)
-		case int:
-			parts[i] = js.NumberString(float64(v))
 		}
 	}
 	if joined := strings.Join(parts, "."); joined != "" {
