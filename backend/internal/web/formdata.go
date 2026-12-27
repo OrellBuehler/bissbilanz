@@ -32,7 +32,8 @@ func ParseForm(contentType string, r io.Reader) (Form, error) {
 	}
 	if urlencoded {
 		var form Form
-		for _, p := range weburl.ParseParams(js.DecodeText(data)) {
+		// Unlike URLSearchParams, a leading question mark is part of the first name.
+		for _, p := range weburl.ParseParams("?" + js.DecodeText(data)) {
 			form = append(form, Field{Name: p.Key, Text: p.Value})
 		}
 		return form, nil
@@ -109,6 +110,7 @@ func parseMultipart(input, boundary string) (Form, error) {
 					k = strings.Trim(k, " ;\t")
 					var field string
 					field, value = dispositionValue(strings.TrimPrefix(rest, `"`))
+					field = inlined(field)
 					switch {
 					case strings.EqualFold(k, "name"):
 						name = field
@@ -145,6 +147,16 @@ func parseMultipart(input, boundary string) (Form, error) {
 		form = append(form, field)
 	}
 	return form, nil
+}
+
+// inlined is what survives of a name in Bun: up to eight bytes are stored in the
+// string value itself, which ends at a NUL, unless the eighth has the high bit.
+func inlined(s string) string {
+	if len(s) > 8 || len(s) == 8 && s[7] >= 0x80 {
+		return s
+	}
+	s, _, _ = strings.Cut(s, "\x00")
+	return s
 }
 
 // dispositionValue cuts a value at the first quote that no backslash escapes.
