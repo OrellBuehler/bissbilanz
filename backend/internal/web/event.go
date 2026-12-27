@@ -6,8 +6,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"mime"
-	"mime/multipart"
 	"net"
 	"net/http"
 	"strings"
@@ -121,7 +119,7 @@ func (e *Event) Body() io.Reader {
 	return e.Request.Body
 }
 
-// File is an uploaded file. Type is what the part said, or application/octet-stream.
+// File is an uploaded file. Type is "" when neither the part nor the name says.
 type File struct {
 	Name, Type string
 	Bytes      []byte
@@ -164,8 +162,6 @@ func (f Form) All(name string) []Field {
 	return out
 }
 
-var ErrForm = errors.New("the body is not form data")
-
 // Form is request.formData().
 func (e *Event) Form() (Form, error) {
 	b, err := e.Bytes()
@@ -173,61 +169,6 @@ func (e *Event) Form() (Form, error) {
 		return nil, err
 	}
 	return ParseForm(e.Header("Content-Type"), bytes.NewReader(b))
-}
-
-// ParseForm reads form data of the given content type.
-func ParseForm(contentType string, r io.Reader) (Form, error) {
-	kind, params, err := mime.ParseMediaType(contentType)
-	if err != nil {
-		return nil, ErrForm
-	}
-	switch kind {
-	case "application/x-www-form-urlencoded":
-		b, err := io.ReadAll(r)
-		if err != nil {
-			return nil, err
-		}
-		var form Form
-		for _, p := range weburl.ParseParams(js.DecodeText(b)) {
-			form = append(form, Field{Name: p.Key, Text: p.Value})
-		}
-		return form, nil
-	case "multipart/form-data":
-		if params["boundary"] == "" {
-			return nil, ErrForm
-		}
-		reader := multipart.NewReader(r, params["boundary"])
-		var form Form
-		for {
-			part, err := reader.NextRawPart()
-			if err == io.EOF {
-				return form, nil
-			}
-			if err != nil {
-				return nil, errors.Join(ErrForm, err)
-			}
-			data, err := io.ReadAll(part)
-			if err != nil {
-				return nil, errors.Join(ErrForm, err)
-			}
-			_, disposition, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
-			if err != nil {
-				return nil, errors.Join(ErrForm, err)
-			}
-			field := Field{Name: disposition["name"]}
-			if name, isFile := disposition["filename"]; isFile {
-				kind := part.Header.Get("Content-Type")
-				if kind == "" {
-					kind = "application/octet-stream"
-				}
-				field.File = &File{Name: name, Type: kind, Bytes: data}
-			} else {
-				field.Text = js.DecodeText(data)
-			}
-			form = append(form, field)
-		}
-	}
-	return nil, ErrForm
 }
 
 // ClientAddress is getClientAddress().

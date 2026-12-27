@@ -22,6 +22,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/config"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/hooks"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/images"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/jobs"
 	mcproutes "github.com/OrellBuehler/bissbilanz/backend/internal/mcp/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/outbound"
@@ -70,6 +71,7 @@ func run() error {
 	jobs.Hourly(ctx, []jobs.Job{
 		{Name: "session-cleanup", Run: auth.CleanExpiredSessions},
 		{Name: "idempotency-cleanup", Run: hooks.CleanupIdempotencyKeys},
+		{Name: "image-cleanup", Run: images.CleanupOrphanedImages},
 		{Name: "oauth-cleanup", Run: auth.CleanupExpiredOAuthData},
 	})
 	mcproutes.StartSweep(ctx)
