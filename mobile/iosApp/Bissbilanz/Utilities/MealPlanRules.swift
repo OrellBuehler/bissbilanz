@@ -355,7 +355,7 @@ enum MealPlanRules {
         meals: [PlannedMeal], from: String, to: String, ids: [String]
     ) throws -> [PlannedMealUpsert] {
         try call(Copy(meals: meals, from: from, to: to, ids: ids)) {
-            try MealPlanBridge.shared.copyWeek(json: $0)
+            try MealPlanBridge.shared.weekCopy(json: $0)
         }
     }
 

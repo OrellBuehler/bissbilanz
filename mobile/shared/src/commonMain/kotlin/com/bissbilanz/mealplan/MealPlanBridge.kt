@@ -140,8 +140,9 @@ object MealPlanBridge {
             leftoverRest(input.meals, input.meals.first { it.id == input.mealId })
         }
 
+    /** Not `copyWeek`: Kotlin exports a name that starts with "copy" to Swift as `doCopyWeek`. */
     @Throws(Exception::class)
-    fun copyWeek(json: String): String =
+    fun weekCopy(json: String): String =
         call(json, Copy.serializer(), ListSerializer(PlanMealDraft.serializer())) { copyWeek(it.meals, it.from, it.to, it.ids) }
 
     @Throws(Exception::class)
