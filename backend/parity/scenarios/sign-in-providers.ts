@@ -2,7 +2,7 @@ import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:cryp
 import { SIDES, type Side } from '../lib/config';
 import { scenario, type RequestOptions, type Scenario, type Step } from '../lib/scenario';
 import { totp } from '../lib/authenticator';
-import { cookies, page, SECRETS } from '../lib/signin';
+import { cookies, page, SECRETS, username } from '../lib/signin';
 import type { UpstreamReply } from '../lib/upstream';
 
 const signing = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -791,9 +791,11 @@ scenario(
 		await signIn(t, answers, 'google', google('allowed@example.com', false, `${sub}-3`));
 		await signIn(t, answers, 'google', google('someone@open.example', true, `${sub}-4`));
 		await signIn(t, answers, 'google', google(undefined, true, `${sub}-5`));
+		await signIn(t, answers, 'google', google('open.example', true, `${sub}-8`));
+		await signIn(t, answers, 'google', google('@open.example', true, `${sub}-9`));
 		// Someone who has an account keeps it.
 		await signIn(t, answers, 'google', google('nobody@example.com', true, `${sub}-2`));
-		for (let i = 1; i <= 5; i++) await account(t, `${sub}-${i}`);
+		for (const i of [1, 2, 3, 4, 5, 8, 9]) await account(t, `${sub}-${i}`);
 
 		const begun = await mobileStart(t, 'google');
 		await mobileBack(t, answers, 'google', begun, { sub: `${sub}-6` });
@@ -801,4 +803,57 @@ scenario(
 		compareCalls(t, answers);
 	},
 	closed
+);
+
+scenario(
+	'disconnecting the ways in',
+	async (t) => {
+		const answers = providers(t);
+		// An account from before identities, which only the old column names.
+		const old = who(t, 'old');
+		await t.sql(`INSERT INTO users (id, infomaniak_sub) VALUES ($1, $2)`, [t.id(old), old]);
+		const claims = { sub: old, email: `${old}@example.org`, email_verified: true };
+		const infomaniak = () =>
+			signIn(t, answers, 'infomaniak', { claims: { sub: old }, userinfo: claims });
+		const cookie = cookies(t, await infomaniak(), 'session');
+		const ways = async (name: string) => {
+			const { ts, go } = await t.sql(
+				`SELECT u.id = $1 AS adopted, u.infomaniak_sub,
+				   (SELECT string_agg(provider, ',' ORDER BY provider) FROM identities WHERE user_id = u.id) AS ways,
+				   (SELECT count(*)::int FROM local_credentials WHERE user_id = u.id) AS passwords
+				 FROM users u WHERE u.id = $1 OR u.infomaniak_sub = $2 ORDER BY 1`,
+				[t.id(old), old]
+			);
+			t.same(name, ts, go);
+		};
+		await ways('adopted');
+
+		const disconnect = async (provider: string, options: RequestOptions = {}) => {
+			const listed = await page(t, 'GET', '/api/auth/identities', { cookie });
+			const path = (side: Side) =>
+				listed[side].json.identities.find((i: { provider: string }) => i.provider === provider)
+					.id as string;
+			const id = t.refOf({ ts: path('ts'), go: path('go') });
+			return page(t, 'DELETE', `/api/auth/identities/${id}`, { cookie, ...options });
+		};
+		await disconnect('infomaniak', { status: 409, note: 'the only way in' });
+		await page(t, 'PUT', '/api/auth/security/password', {
+			cookie,
+			body: { username: username(t), password: 'correct horse battery staple' }
+		});
+		await disconnect('infomaniak');
+		await ways('the old column is cleared');
+		await infomaniak();
+		await signIn(t, answers, 'infomaniak', {
+			link: '1',
+			cookie,
+			claims: { sub: `${old}-2` },
+			userinfo: { sub: `${old}-2` }
+		});
+		await ways('linked again');
+		await disconnect('local');
+		await ways('the password is gone');
+		compareCalls(t, answers);
+	},
+	{ ...all, refusals: true }
 );
