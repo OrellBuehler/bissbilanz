@@ -45,6 +45,9 @@
 	import RecapBanner from '$lib/components/recap/RecapBanner.svelte';
 	import HintCard from '$lib/components/help/HintCard.svelte';
 	import { isDismissed } from '$lib/stores/hints.svelte';
+	import { mealPlanService } from '$lib/services/meal-plan-service.svelte';
+	import { openPlannedMeals, plannedCalories } from '$lib/meal-plan/plan';
+	import type { DexiePlannedMeal } from '$lib/db/types';
 
 	let { data } = $props();
 	const activeDate = $derived(data.date);
@@ -73,6 +76,17 @@
 		})
 	);
 	let calendarOpen = $state(false);
+	const planQuery = useLiveQuery(
+		() => mealPlanService.planned(activeDate, activeDate),
+		[] as DexiePlannedMeal[]
+	);
+	const stillPlanned = $derived.by(() => {
+		if (activeDate < today()) return null;
+		const open = openPlannedMeals(planQuery.value, activeDate, []);
+		return open.length > 0
+			? { calories: plannedCalories(open), href: `/meal-plan?week=${activeDate}` }
+			: null;
+	});
 
 	const isToday = $derived(activeDate === today());
 	const dayTitle = $derived.by(() => {
@@ -320,6 +334,7 @@
 						goals={effectiveGoals}
 						activityBonus={effectiveGoals?.activityBonus ?? 0}
 						figure={userPrefs?.todayHeroFigure}
+						planned={stillPlanned}
 					/>
 				{/if}
 				{#if isToday}

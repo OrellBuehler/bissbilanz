@@ -21,6 +21,7 @@ import {
 } from '$lib/server/recipes';
 import {
 	createEntry,
+	getEntryOfPlannedMeal,
 	listEntriesByDate,
 	listEntriesByDateRange,
 	updateEntry,
@@ -126,6 +127,15 @@ import {
 } from '$lib/server/day-properties';
 import { getCalendarStats } from '$lib/server/stats';
 import { listAiTasks, getAiTask, updateAiTask, dismissAiTaskByAgent } from '$lib/server/ai-tasks';
+import {
+	listPlannedMeals,
+	getPlannedMeal,
+	planMeals,
+	updatePlannedMeal,
+	deletePlannedMeal
+} from '$lib/server/meal-plan';
+import { getShoppingList, deleteShoppingItem } from '$lib/server/shopping';
+import { buildShoppingList, addShoppingItems, editShoppingItem } from '$lib/server/shopping-list';
 import { createHandlers } from './create-handlers';
 
 export { createHandlers, type HandlerDeps } from './create-handlers';
@@ -136,6 +146,15 @@ export const {
 	handleCreateFood,
 	handleCreateRecipe,
 	handleLogFood,
+	handleGetMealPlan,
+	handlePlanMeals,
+	handleUpdatePlannedMeal,
+	handleDeletePlannedMeal,
+	handleGetShoppingList,
+	handleCreateShoppingList,
+	handleAddShoppingItems,
+	handleUpdateShoppingItem,
+	handleDeleteShoppingItem,
 	handleGetSupplementStatus,
 	handleLogSupplement,
 	handleListEntries,
@@ -223,6 +242,16 @@ export const {
 	handleSearchNutrientDatabase,
 	handleSearchSwissFoodDatabase
 } = createHandlers({
+	listPlannedMeals,
+	getPlannedMeal,
+	planMeals,
+	updatePlannedMeal,
+	deletePlannedMeal,
+	getShoppingList,
+	buildShoppingList,
+	addShoppingItems,
+	editShoppingItem,
+	deleteShoppingItem,
 	listFoods,
 	createFood,
 	updateFood,
@@ -245,6 +274,7 @@ export const {
 	getRecipe,
 	expandIncludedRecipes,
 	createEntry,
+	getEntryOfPlannedMeal,
 	listEntriesByDate,
 	updateEntry,
 	deleteEntry,

@@ -548,7 +548,10 @@ describe('confirmations', () => {
 
 		const run = await runOf(accepted.run.id);
 		expect(run.status).toBe('completed');
-		expect(run.changes).toEqual([{ domain: 'entries', dates: ['2026-11-18'] }]);
+		expect(run.changes).toEqual([
+			{ domain: 'entries', dates: ['2026-11-18'] },
+			{ domain: 'mealPlan' }
+		]);
 		expect(await db.select().from(foodEntries).where(eq(foodEntries.id, entry.id))).toHaveLength(0);
 		const [result] = toolResultsOf(fake.calls[1]!);
 		expect(result!.tool_use_id).toBe(remove.id);

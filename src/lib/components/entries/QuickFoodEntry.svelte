@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import NumberInput from '$lib/components/shared/NumberInput.svelte';
@@ -28,13 +29,24 @@
 	type Props = {
 		/** Called with the entry and the HH:MM time it was eaten at. */
 		onSubmit: (payload: QuickLogPayload, eatenTime: string) => void;
+		initialName?: string;
+		/** Replaces "Add": the form also plans meals, which have no time. */
+		submitLabel?: string;
+		withTime?: boolean;
+		disabled?: boolean;
 	};
 
-	let { onSubmit }: Props = $props();
+	let {
+		onSubmit,
+		initialName = '',
+		submitLabel,
+		withTime = true,
+		disabled = false
+	}: Props = $props();
 
 	let eatenTime = $state(currentTime24h());
 
-	let quickName = $state('');
+	let quickName = $state(untrack(() => initialName));
 	let quickCalories = $state<number | null>(null);
 	let quickProtein = $state<number | null>(null);
 	let quickCarbs = $state<number | null>(null);
@@ -114,6 +126,7 @@
 		class="h-12"
 		aria-label={m.quick_log_name_placeholder()}
 		placeholder={m.quick_log_name_placeholder()}
+		maxlength={withTime ? undefined : 200}
 		bind:value={quickName}
 	/>
 	<div class="flex flex-col">
@@ -139,45 +152,50 @@
 			</p>
 		{/if}
 	</div>
-	<div class="flex flex-col">
-		<button
-			type="button"
-			class="flex min-h-11 items-center justify-between gap-2 text-left"
-			aria-expanded={quickNutrientsOpen}
-			onclick={() => (quickNutrientsOpen = !quickNutrientsOpen)}
-		>
-			<span class="text-[0.9375rem] font-medium text-ink">{m.quick_log_nutrients()}</span>
-			<ChevronDown
-				class="size-4 text-ink-secondary transition-transform {quickNutrientsOpen
-					? 'rotate-180'
-					: ''}"
-			/>
-		</button>
-		{#if quickNutrientsOpen}
-			<div class="space-y-2 pt-2">
-				<NutrientCategoryInputs
-					values={quickNutrients}
-					onChange={setQuickNutrient}
-					{visibleNutrients}
-					idPrefix="quick-"
+	<!-- A planned meal stores calories and macros only. -->
+	{#if withTime}
+		<div class="flex flex-col">
+			<button
+				type="button"
+				class="flex min-h-11 items-center justify-between gap-2 text-left"
+				aria-expanded={quickNutrientsOpen}
+				onclick={() => (quickNutrientsOpen = !quickNutrientsOpen)}
+			>
+				<span class="text-[0.9375rem] font-medium text-ink">{m.quick_log_nutrients()}</span>
+				<ChevronDown
+					class="size-4 text-ink-secondary transition-transform {quickNutrientsOpen
+						? 'rotate-180'
+						: ''}"
 				/>
-			</div>
-		{/if}
-	</div>
-	<LedgerRow labelSize="body" class="min-h-14" divider={false}>
-		{#snippet labelContent()}
-			<label for={`${formId}-input-6`} class="type-body text-ink">{m.add_food_time()}</label>
-		{/snippet}
-		{#snippet valueContent()}
-			<Input id={`${formId}-input-6`} type="time" class="w-36" bind:value={eatenTime} />
-		{/snippet}
-	</LedgerRow>
+			</button>
+			{#if quickNutrientsOpen}
+				<div class="space-y-2 pt-2">
+					<NutrientCategoryInputs
+						values={quickNutrients}
+						onChange={setQuickNutrient}
+						{visibleNutrients}
+						idPrefix="quick-"
+					/>
+				</div>
+			{/if}
+		</div>
+	{/if}
+	{#if withTime}
+		<LedgerRow labelSize="body" class="min-h-14" divider={false}>
+			{#snippet labelContent()}
+				<label for={`${formId}-input-6`} class="type-body text-ink">{m.add_food_time()}</label>
+			{/snippet}
+			{#snippet valueContent()}
+				<Input id={`${formId}-input-6`} type="time" class="w-36" bind:value={eatenTime} />
+			{/snippet}
+		</LedgerRow>
+	{/if}
 	<Button
 		size="lg"
 		class="w-full"
-		disabled={quickCalories == null || quickCalories <= 0}
+		disabled={disabled || quickCalories == null || quickCalories <= 0}
 		onclick={submit}
 	>
-		{m.quick_log_add()}
+		{submitLabel ?? m.quick_log_add()}
 	</Button>
 </div>

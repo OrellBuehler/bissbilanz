@@ -158,7 +158,8 @@ async function putRecipeWithIngredients(
 				foodId: ing.foodId,
 				quantity: ing.quantity,
 				servingUnit: ing.servingUnit,
-				sortOrder: ing.sortOrder
+				sortOrder: ing.sortOrder,
+				recipeUpdatedAt: recipeData.updatedAt as string | null | undefined
 			}))
 		);
 	}

@@ -99,7 +99,14 @@ export const NON_WIDGET_WRITE_TOOLS = new Set([
 	'set_recipe_labels',
 	'set_recipe_labels_batch',
 	'complete_ai_task',
-	'dismiss_ai_task'
+	'dismiss_ai_task',
+	'plan_meals',
+	'update_planned_meal',
+	'delete_planned_meal',
+	'create_shopping_list',
+	'add_shopping_items',
+	'update_shopping_item',
+	'delete_shopping_item'
 ]);
 
 type ToolCallback = (...args: never[]) => Promise<{ isError?: boolean }>;
