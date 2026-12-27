@@ -62,7 +62,7 @@ describe('Today (Ledger) structure', () => {
 	test('a meal is a section header on an ink rule with its entries as rows', () => {
 		const source = read('src/lib/components/entries/MealSection.svelte');
 
-		expect(source).toContain('<SectionHeader title={label}');
+		expect(source).toMatch(/<SectionHeader\s+title=\{label\}/);
 		expect(source).toContain('m.ledger_add_to_meal({ meal: label })');
 		expect(source).toContain('const label = $derived(mealLabel(title));');
 	});
