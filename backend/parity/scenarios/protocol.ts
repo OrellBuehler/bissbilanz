@@ -475,3 +475,12 @@ scenario(
 	},
 	{ profile: { name: 'short idle', env: { CONNECTION_IDLE_TIMEOUT: '2' } } }
 );
+
+scenario('oversized request heads', async (t) => {
+	const user = await t.user({ empty: true });
+	for (const length of [15_000, 17_000, 60_000]) {
+		const status = length > 16_000 ? 431 : 200;
+		await t.req(user, 'GET', '/api/weight', { query: { x: 'a'.repeat(length) }, status });
+		await t.req(user, 'GET', '/api/weight', { headers: { 'x-long': 'a'.repeat(length) }, status });
+	}
+});

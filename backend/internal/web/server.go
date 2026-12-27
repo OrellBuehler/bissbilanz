@@ -212,7 +212,29 @@ func delocalize(path string) (string, string) {
 	return path, "en"
 }
 
+// Bun answers a request whose line and headers take more than this with a bare
+// 431 before the application sees it.
+const maxHeadSize = 16 * 1024
+
+// headSize is the length of the request line and headers as they were sent, not
+// counting optional spaces.
+func headSize(r *http.Request) int {
+	size := len(r.Method) + len(" ") + len(r.RequestURI) + len(" HTTP/1.1\r\n") +
+		len("Host: ") + len(r.Host) + len("\r\n") + len("\r\n")
+	for name, values := range r.Header {
+		for _, value := range values {
+			size += len(name) + len(": ") + len(value) + len("\r\n")
+		}
+	}
+	return size
+}
+
 func (s *Server) ServeHTTP(raw http.ResponseWriter, r *http.Request) {
+	if headSize(r) > maxHeadSize {
+		raw.Header().Set("Connection", "close")
+		raw.WriteHeader(http.StatusRequestHeaderFieldsTooLarge)
+		return
+	}
 	w := s.pace(raw, r)
 	if s.BodyLimit > 0 && r.ContentLength > s.BodyLimit {
 		tooLarge(w)
