@@ -51,4 +51,27 @@ final class BarcodeWorkflowTests: WorkflowUITestCase {
         waitFor(mealOnToday(meal, containing: muesli.name), "\(muesli.name) under \(meal) on Today")
         awaitDayTotals(muesli.totals(2))
     }
+
+    /// Delete the scanned food on its page: the log form it was opened from goes with it, since
+    /// logging or editing there would bring the deleted food back.
+    func testDeletingAScannedFoodClosesItsLogForm() throws {
+        let barcode = "2912345678932"
+        let quark = TestFood(name: "Test Quark", calories: 70, protein: 12, carbs: 4, fat: 0.2, fiber: 0, barcode: barcode)
+        try launch(foods: [quark], scannedBarcode: barcode)
+        awaitToday()
+
+        openLogFood()
+        tap(button(labeled: "Scan Barcode"), "Scan Barcode in Log food")
+        tap(button(labeled: "Details"), "Details on the scanned food's log form")
+        // The More tab below the sheets has the same label.
+        let menu = app.buttons
+            .matching(NSPredicate(format: "label == 'More' AND NOT identifier BEGINSWITH 'tab.'")).firstMatch
+        tap(menu, "the food page's More menu")
+        tap(button(labeled: "Delete"), "Delete in the More menu")
+        waitUntilGone(button(labelStartingWith: "Log with details"), "the More menu")
+        tap(button(labeled: "Delete"), "Delete in the confirmation")
+
+        // Both the food's page and the log form have a "Log to" button.
+        waitUntilGone(button(labelStartingWith: "Log to "), "the deleted food's page and log form")
+    }
 }

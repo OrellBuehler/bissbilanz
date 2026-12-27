@@ -25,7 +25,7 @@ struct LogFoodSheet: View {
 
     var body: some View {
         NavigationStack {
-            LogFoodForm(food: food, date: date, showsDetailsLink: showsDetailsLink) {
+            LogFoodForm(food: food, date: date, showsDetailsLink: showsDetailsLink, onFoodRemoved: { dismiss() }) {
                 dismiss()
                 onLogged?()
             }
@@ -56,6 +56,9 @@ struct LogFoodForm: View {
     /// Fired after a successful log; the enclosing flow dismisses (or pops)
     /// from here.
     var onLogged: () -> Void
+    /// The food was deleted, or merged into another one, on its page: there is
+    /// nothing left to log or edit, so the enclosing flow closes this form.
+    var onFoodRemoved: (() -> Void)?
     /// Offers the food's editor and a link through to its detail page. Only
     /// for flows that reach this form without passing the detail page on the
     /// way in — the detail page has its own Edit and presents this form
@@ -83,9 +86,16 @@ struct LogFoodForm: View {
     @State private var hasAppeared = false
     @State private var errorMessage: String?
 
-    init(food: Food, date: String, showsDetailsLink: Bool = false, onLogged: @escaping () -> Void = {}) {
+    init(
+        food: Food,
+        date: String,
+        showsDetailsLink: Bool = false,
+        onFoodRemoved: (() -> Void)? = nil,
+        onLogged: @escaping () -> Void = {}
+    ) {
         _food = State(initialValue: food)
         self.onLogged = onLogged
+        self.onFoodRemoved = onFoodRemoved
         self.showsDetailsLink = showsDetailsLink
         _logDate = State(initialValue: DateFormatting.date(from: date) ?? Date())
         // The quick-log path picks the meal from the clock; this form defaulted
@@ -201,6 +211,7 @@ struct LogFoodForm: View {
             showsDetailsLink: showsDetailsLink,
             canShare: canShare,
             onLogged: onLogged,
+            onFoodRemoved: onFoodRemoved,
             onShare: { showShareSheet = true },
             onEdit: { editingFood = storedFood }
         )
@@ -240,6 +251,7 @@ private struct LogFoodActions: View {
     let showsDetailsLink: Bool
     let canShare: Bool
     let onLogged: () -> Void
+    let onFoodRemoved: (() -> Void)?
     let onShare: () -> Void
     let onEdit: () -> Void
 
@@ -247,7 +259,12 @@ private struct LogFoodActions: View {
         HStack(spacing: 2) {
             if showsDetailsLink {
                 NavigationLink {
-                    FoodDetailView(foodId: food.id, onLogged: onLogged, initialFood: food)
+                    FoodDetailView(
+                        foodId: food.id,
+                        onLogged: onLogged,
+                        initialFood: food,
+                        onRemoved: onFoodRemoved
+                    )
                 } label: {
                     LedgerIconGlyph(systemImage: "info.circle")
                 }
