@@ -229,14 +229,12 @@ scenario(
 			 custom_nutrient_references = '{"vitaminB3": 1500, "molybdenum": 4000}' where user_id = $1`,
 			[user.id]
 		);
-		await t.sql(`update foods set molybdenum = null, vitamin_b3 = 0.5 where user_id = $1`, [
-			user.id
-		]);
-		await t.sql(`update foods set molybdenum = 50 where id = $1`, [written.foods[20]]);
 		await t.sql(
-			`delete from food_entries where user_id = $1 and food_id is null and recipe_id is null`,
+			`update foods set molybdenum = null, vitamin_b3 = 0.5, protein = 0.1 where user_id = $1`,
 			[user.id]
 		);
+		await t.sql(`update foods set molybdenum = 50 where id = $1`, [written.foods[20]]);
+		await t.sql(`delete from food_entries where user_id = $1 and food_id is null`, [user.id]);
 		await call({ maxGapNutrients: 31 });
 		await call({ maxGapNutrients: 20 });
 		await client.call('get_nutrient_gaps', {});
