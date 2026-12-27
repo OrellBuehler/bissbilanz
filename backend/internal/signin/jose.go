@@ -369,12 +369,35 @@ func importPublicJWK(jwk *js.Object, alg string, entry jwsAlgorithm) (crypto.Pub
 		}
 		public = key
 	}
-	d, _ := jwk.Get("d").(string)
-	priv, _ := jwk.Get("priv").(string)
-	if d != "" || priv != "" {
-		return nil, jose("JSON Web Key Set members must be public keys")
+	if jwk.Has("d") || jwk.Has("priv") {
+		if isPrivateKey(jwk, entry) {
+			return nil, jose("JSON Web Key Set members must be public keys")
+		}
+		return nil, errKey
 	}
 	return public, nil
+}
+
+// isPrivateKey tells a complete private key, which jose refuses itself, from
+// one the import already fails on.
+func isPrivateKey(jwk *js.Object, entry jwsAlgorithm) bool {
+	names := []string{"d"}
+	switch entry.kty {
+	case "RSA":
+		names = []string{"d", "p", "q", "dp", "dq", "qi"}
+	case "AKP":
+		names = []string{"priv"}
+	}
+	for _, name := range names {
+		if _, err := jwkBytes(jwk, name); err != nil {
+			return false
+		}
+	}
+	if d, _ := jwkBytes(jwk, "d"); entry.kty == "EC" || entry.kty == "OKP" {
+		x, _ := jwkBytes(jwk, "x")
+		return len(d) == len(x)
+	}
+	return true
 }
 
 var errModulus = errors.New("requires key modulusLength to be 2048 bits or larger")
