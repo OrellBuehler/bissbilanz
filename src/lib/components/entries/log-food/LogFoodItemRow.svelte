@@ -22,6 +22,8 @@
 		onAdd: () => void;
 		/** Opening the food's detail page (the sheet closes). */
 		onDetails?: () => void;
+		/** Set in plan mode: how many eat, and the row plans instead of logging. */
+		plan?: { people: number; onPeopleChange?: (people: number) => void };
 	};
 
 	let {
@@ -34,7 +36,8 @@
 		onQuickAdd,
 		onServingsChange,
 		onAdd,
-		onDetails
+		onDetails,
+		plan
 	}: Props = $props();
 
 	const known = $derived(item.calories !== null);
@@ -80,6 +83,19 @@
 				<span class="type-emphasis shrink-0 text-ledger-accent">{formatKcal(entryKcal)}</span>
 			{/if}
 		</div>
+		{#if plan?.onPeopleChange}
+			<div class="flex items-center justify-between gap-3">
+				<span class="type-body-dense text-ink">{m.mealplan_people()}</span>
+				<Stepper
+					value={plan.people}
+					onChange={plan.onPeopleChange}
+					step={1}
+					min={1}
+					max={50}
+					label={m.mealplan_people()}
+				/>
+			</div>
+		{/if}
 		<div class="flex items-center gap-2.5">
 			<Stepper
 				value={servings}
@@ -95,7 +111,9 @@
 			/>
 			<Button class="min-w-0 flex-1" disabled={busy} onclick={onAdd}>
 				<span class="truncate">
-					{#if item.servingSize && item.servingUnit}
+					{#if plan}
+						{m.mealplan_add_to_plan()}
+					{:else if item.servingSize && item.servingUnit}
 						{m.ledger_add_amount({ amount: amountLabel(item, servings) })}
 					{:else}
 						{m.add_food_add()}
@@ -108,7 +126,7 @@
 				protein={(item.protein ?? 0) * servings}
 				carbs={(item.carbs ?? 0) * servings}
 				fat={(item.fat ?? 0) * servings}
-				extra={leaves}
+				extra={plan ? undefined : leaves}
 			/>
 		{/if}
 	</ExpandedRow>
@@ -122,7 +140,9 @@
 		expanded={false}
 		onclick={onToggle}
 		onAdd={onQuickAdd}
-		addLabel={m.ledger_add_one({ name: item.name })}
+		addLabel={plan
+			? m.mealplan_plan_item({ name: item.name })
+			: m.ledger_add_one({ name: item.name })}
 		{busy}
 	/>
 {/if}

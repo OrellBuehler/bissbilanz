@@ -61,6 +61,15 @@
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
 	import { refreshLogFoodDay, remainingKcalForDay } from './log-food/day';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import { mealPlanService } from '$lib/services/meal-plan-service.svelte';
+	import { LEFTOVER_DAYS, openLeftovers } from '$lib/meal-plan/plan';
+	import type { PlannedMealDraft } from '$lib/meal-plan/types';
+	import { mealShortLabel, planDayLabel, shortWeekday } from '$lib/utils/meal-plan-view';
+	import { formatServings } from '$lib/utils/number';
+	import { shiftDate } from '$lib/utils/dates';
+	import type { DexiePlannedMeal } from '$lib/db/types';
 	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
 	import { filterRecipes } from '$lib/components/foods/foodFilters';
 	import { api } from '$lib/api/client';
@@ -79,7 +88,14 @@
 	// ── Request ────────────────────────────────────────────────────────
 	let mealType = $state(getCurrentMealByTime());
 	let date = $state(today());
-	let view = $state<'list' | 'quick'>('list');
+	let view = $state<'list' | 'quick' | 'note'>('list');
+	// Plan mode (see LogFoodRequest.plan).
+	let planning = $state(false);
+	let swapId = $state<string | null>(null);
+	let people = $state(1);
+	let quickName = $state('');
+	let plannedMealId = $state<string | null>(null);
+	let note = $state('');
 	let tab = $state<Tab>('recent');
 	let query = $state('');
 	let dayPickerOpen = $state(false);
@@ -107,6 +123,12 @@
 		mealType = request.mealType ?? getCurrentMealByTime();
 		date = request.date ?? today();
 		view = request.quick ? 'quick' : 'list';
+		planning = request.plan ?? false;
+		swapId = request.swapId ?? null;
+		quickName = request.quickName ?? '';
+		plannedMealId = request.plannedMealId ?? null;
+		note = '';
+		people = 1;
 		dayPickerOpen = false;
 		expandedKey = null;
 		pinned = null;
@@ -123,6 +145,7 @@
 		void loadRecent();
 		void goalsService.refresh();
 		refreshLogFoodDay(date);
+		if (planning) refreshPlan(date);
 		mealTypeService.refresh();
 	}
 
@@ -157,6 +180,132 @@
 		pinned = item;
 		expandedKey = item.key;
 		servings = item.lastServings ?? 1;
+		people = 1;
+	}
+
+	// ── Plan mode ──────────────────────────────────────────────────────
+	// Leftovers come from the days before, and are used up by meals after them.
+	const planSpan = (day: string) => [shiftDate(day, -LEFTOVER_DAYS), shiftDate(day, 7)] as const;
+
+	function refreshPlan(day: string) {
+		void mealPlanService.refresh(...planSpan(day));
+	}
+
+	const planQuery = useLiveQuery(
+		() =>
+			logFood.open && planning
+				? mealPlanService.planned(...planSpan(date))
+				: liveQuery(async (): Promise<DexiePlannedMeal[]> => []),
+		[] as DexiePlannedMeal[]
+	);
+
+	const leftovers = $derived(
+		planning && !swapId && !query.trim()
+			? openLeftovers(planQuery.value, date).flatMap((leftover) => {
+					const cook = planQuery.value.find((meal) => meal.id === leftover.mealId);
+					return cook ? [{ cook, rest: leftover.servings }] : [];
+				})
+			: []
+	);
+
+	async function savePlanned(source: Partial<PlannedMealDraft>, name: string) {
+		const meal: PlannedMealDraft = {
+			id: crypto.randomUUID(),
+			date,
+			mealType,
+			foodId: null,
+			recipeId: null,
+			servings: 1,
+			people,
+			cookedServings: null,
+			leftoverOfId: null,
+			quickName: null,
+			quickCalories: null,
+			quickProtein: null,
+			quickCarbs: null,
+			quickFat: null,
+			quickFiber: null,
+			...source
+		};
+		try {
+			if (swapId) {
+				const { id: _id, people: _people, ...patch } = meal;
+				const sourceOf = source.foodId
+					? { foodId: source.foodId }
+					: source.recipeId
+						? { recipeId: source.recipeId }
+						: {
+								quickName: patch.quickName,
+								quickCalories: patch.quickCalories,
+								quickProtein: patch.quickProtein,
+								quickCarbs: patch.quickCarbs,
+								quickFat: patch.quickFat,
+								quickFiber: patch.quickFiber
+							};
+				await mealPlanService.update(swapId, {
+					...sourceOf,
+					date,
+					mealType,
+					servings: meal.servings,
+					cookedServings: null,
+					leftoverOfId: null
+				});
+				toast.success(m.mealplan_swapped({ name }));
+			} else {
+				await mealPlanService.create(meal);
+				toast.success(m.mealplan_added({ name }));
+			}
+			logFood.open = false;
+		} catch (err) {
+			Sentry.captureException(err, { extra: { context: 'LogFoodSheet.savePlanned' } });
+			toast.error(m.mealplan_add_failed({ name }));
+		}
+	}
+
+	function planLeftover(cook: DexiePlannedMeal, rest: number) {
+		return savePlanned(
+			{
+				foodId: cook.foodId,
+				recipeId: cook.recipeId,
+				quickName: cook.quickName,
+				quickCalories: cook.quickCalories,
+				quickProtein: cook.quickProtein,
+				quickCarbs: cook.quickCarbs,
+				quickFat: cook.quickFat,
+				quickFiber: cook.quickFiber,
+				leftoverOfId: cook.id,
+				servings: Math.min(1, rest),
+				people: 1
+			},
+			cook.name
+		);
+	}
+
+	function planNote() {
+		const name = note.trim();
+		if (name) void savePlanned({ quickName: name }, name);
+	}
+
+	function planQuick(payload: QuickLogPayload) {
+		const name = payload.quickName ?? m.mealplan_eating_out();
+		void savePlanned(
+			{
+				quickName: name,
+				quickCalories: payload.quickCalories,
+				quickProtein: payload.quickProtein ?? null,
+				quickCarbs: payload.quickCarbs ?? null,
+				quickFat: payload.quickFat ?? null,
+				quickFiber: payload.quickFiber ?? null
+			},
+			name
+		);
+	}
+
+	function pickDay(day: string) {
+		date = day;
+		dayPickerOpen = false;
+		refreshLogFoodDay(date);
+		if (planning) refreshPlan(date);
 	}
 
 	// ── Data ───────────────────────────────────────────────────────────
@@ -197,12 +346,14 @@
 	const dayPropsQuery = useLiveQuery(() => dayPropertiesService.watch(date), undefined);
 
 	const remainingKcal = $derived(
-		remainingKcalForDay(
-			goalsQuery.value?.calorieGoal,
-			dayPropsQuery.value?.activityCalories,
-			prefsQuery.value,
-			entriesQuery.value
-		)
+		planning
+			? null
+			: remainingKcalForDay(
+					goalsQuery.value?.calorieGoal,
+					dayPropsQuery.value?.activityCalories,
+					prefsQuery.value,
+					entriesQuery.value
+				)
 	);
 
 	// What the user logged lately, on this device: the usual amounts and how
@@ -399,7 +550,7 @@
 	// Today's suggestions sit above the recents, out of the way of a search or
 	// a food the sheet was opened for.
 	const fits = $derived(
-		tab === 'recent' && !query.trim() && !pinned
+		!planning && tab === 'recent' && !query.trim() && !pinned
 			? fitSuggestions({
 					date,
 					today: today(),
@@ -451,6 +602,7 @@
 		}
 		expandedKey = item.key;
 		servings = item.lastServings ?? 1;
+		people = 1;
 	}
 
 	async function log(item: LogFoodItem, amount: number) {
@@ -458,6 +610,15 @@
 		try {
 			const resolved = await resolve(item);
 			if (!resolved) return;
+			if (planning) {
+				await savePlanned(
+					resolved.kind === 'recipe'
+						? { recipeId: resolved.id, servings: amount }
+						: { foodId: resolved.id, servings: amount },
+					resolved.name
+				);
+				return;
+			}
 			await entryService.create(
 				entryRequest(resolved, {
 					mealType,
@@ -489,7 +650,8 @@
 				servings: 1,
 				date,
 				eatenAt: timeToIsoString(eatenTime, date) ?? undefined,
-				...payload
+				...payload,
+				...(plannedMealId ? { plannedMealId } : {})
 			});
 			toast.success(
 				m.ledger_logged({
@@ -497,6 +659,10 @@
 					meal: mealLabel(mealType)
 				})
 			);
+			if (plannedMealId) {
+				plannedMealId = null;
+				logFood.open = false;
+			}
 			view = 'list';
 		} catch (err) {
 			Sentry.captureException(err, { extra: { context: 'LogFoodSheet.logQuick' } });
@@ -567,8 +733,18 @@
 	const dayValue = $derived(parseDate(date));
 	const isToday = $derived(date === today());
 	const eyebrow = $derived(
-		isToday ? m.ledger_log_to() : `${m.ledger_log_to()} · ${headerDayLabel(date)}`
+		planning
+			? swapId
+				? m.mealplan_swap_title()
+				: m.mealplan_plan_title()
+			: isToday
+				? m.ledger_log_to()
+				: `${m.ledger_log_to()} · ${headerDayLabel(date)}`
 	);
+	const headerTitle = $derived(
+		planning ? `${planDayLabel(date)}, ${mealShortLabel(mealType)}` : mealLabel(mealType)
+	);
+	const sheetTitle = $derived(planning ? m.mealplan_plan_title() : m.ledger_log_food());
 
 	const tabs = $derived([
 		{ id: 'recent', label: m.add_food_tab_recent() },
@@ -590,6 +766,9 @@
 		onServingsChange={(v) => (servings = v)}
 		onAdd={() => log(item, servings)}
 		onDetails={() => (logFood.open = false)}
+		plan={planning
+			? { people, onPeopleChange: swapId ? undefined : (value) => (people = value) }
+			: undefined}
 	/>
 {/snippet}
 
@@ -617,10 +796,14 @@
 	<div class="flex items-start justify-between gap-2">
 		<div class="flex min-w-0 flex-col gap-0.5">
 			<p class="type-eyebrow truncate text-ink-secondary">
-				{view === 'quick' ? `${eyebrow} · ${mealLabel(mealType)}` : eyebrow}
+				{view === 'list' ? eyebrow : `${eyebrow} · ${headerTitle}`}
 			</p>
-			{#if view === 'quick'}
-				<p class="type-title truncate text-ink">{m.ledger_quick_entry()}</p>
+			{#if view === 'note'}
+				<p class="type-title truncate text-ink">{m.mealplan_note()}</p>
+			{:else if view === 'quick'}
+				<p class="type-title truncate text-ink">
+					{planning ? m.mealplan_estimate() : m.ledger_quick_entry()}
+				</p>
 			{:else}
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger>
@@ -629,9 +812,11 @@
 								{...props}
 								type="button"
 								class="type-title -ml-1 flex h-8 min-w-0 items-center gap-1.5 rounded-md px-1 text-ink hover:bg-raised"
-								aria-label="{m.ledger_pick_meal()}: {mealLabel(mealType)}"
+								aria-label="{planning
+									? m.mealplan_pick_day_meal()
+									: m.ledger_pick_meal()}: {headerTitle}"
 							>
-								<span class="truncate">{mealLabel(mealType)}</span>
+								<span class="truncate">{headerTitle}</span>
 								<ChevronDown class="size-[18px] shrink-0" strokeWidth={2} />
 							</button>
 						{/snippet}
@@ -642,16 +827,22 @@
 								<DropdownMenu.RadioItem value={option}>{mealLabel(option)}</DropdownMenu.RadioItem>
 							{/each}
 						</DropdownMenu.RadioGroup>
+						{#if planning}
+							<DropdownMenu.Separator />
+							<DropdownMenu.Item onclick={() => (dayPickerOpen = !dayPickerOpen)}>
+								<span class="flex-1">{m.ledger_choose_date()}</span>
+							</DropdownMenu.Item>
+						{/if}
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
 			{/if}
 		</div>
 		<div class="-mr-3 flex shrink-0 items-center">
-			{#if view === 'quick'}
+			{#if view !== 'list'}
 				<HeaderTextAction dismiss onclick={() => (view = 'list')}>
 					<ChevronLeft class="-ml-1 size-4" />{m.common_back()}
 				</HeaderTextAction>
-			{:else}
+			{:else if !planning}
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger>
 						{#snippet child({ props })}
@@ -681,9 +872,29 @@
 	</div>
 {/snippet}
 
-<ResponsiveModal bind:open={logFood.open} title={m.ledger_log_food()} openFull {header}>
+<ResponsiveModal bind:open={logFood.open} title={sheetTitle} openFull {header}>
 	{#if view === 'quick'}
-		<QuickFoodEntry onSubmit={logQuick} />
+		{#key logFood.seq}
+			<QuickFoodEntry
+				onSubmit={planning ? planQuick : logQuick}
+				initialName={quickName}
+				submitLabel={planning ? m.mealplan_add_to_plan() : undefined}
+				withTime={!planning}
+			/>
+		{/key}
+	{:else if view === 'note'}
+		<div class="flex flex-col gap-4">
+			<Input
+				class="h-12"
+				aria-label={m.mealplan_note_label()}
+				placeholder={m.mealplan_note_hint()}
+				bind:value={note}
+				onkeydown={(event: KeyboardEvent) => event.key === 'Enter' && planNote()}
+			/>
+			<Button size="lg" class="w-full" disabled={!note.trim()} onclick={planNote}>
+				{m.mealplan_add_to_plan()}
+			</Button>
+		</div>
 	{:else}
 		<div class="flex flex-col gap-[18px]">
 			{#if dayPickerOpen}
@@ -692,10 +903,7 @@
 						type="single"
 						value={dayValue}
 						onValueChange={(value: DateValue | undefined) => {
-							if (!value) return;
-							date = value.toString();
-							dayPickerOpen = false;
-							refreshLogFoodDay(date);
+							if (value) pickDay(value.toString());
 						}}
 					/>
 				</div>
@@ -711,14 +919,16 @@
 					bind:ref={searchField}
 					oninput={onSearchInput}
 				></OutlinedField>
-				<button
-					type="button"
-					class="flex size-12 shrink-0 items-center justify-center rounded-[10px] bg-ink text-on-ink transition-colors hover:bg-ink/88"
-					aria-label={m.ledger_scan()}
-					onclick={() => startScan()}
-				>
-					<ScanBarcode class="size-[22px]" strokeWidth={2} />
-				</button>
+				{#if !planning}
+					<button
+						type="button"
+						class="flex size-12 shrink-0 items-center justify-center rounded-[10px] bg-ink text-on-ink transition-colors hover:bg-ink/88"
+						aria-label={m.ledger_scan()}
+						onclick={() => startScan()}
+					>
+						<ScanBarcode class="size-[22px]" strokeWidth={2} />
+					</button>
+				{/if}
 			</div>
 
 			<UnderlineTabs
@@ -735,6 +945,29 @@
 				id="log-food-panel-{tab}"
 				aria-labelledby="log-food-tab-{tab}"
 			>
+				{#if leftovers.length > 0}
+					<LedgerSection
+						id="log-food-leftovers"
+						title={m.mealplan_leftovers_title()}
+						level={3}
+						class="pt-3 pb-[22px]"
+					>
+						{#each leftovers as { cook, rest } (cook.id)}
+							<PickRow
+								name={cook.name}
+								meta={(rest === 1
+									? m.mealplan_leftovers_caption_one
+									: m.mealplan_leftovers_caption)({
+									value: formatServings(rest),
+									day: shortWeekday(cook.date)
+								})}
+								calories={cook.calories === null ? null : cook.calories * Math.min(1, rest)}
+								onAdd={() => planLeftover(cook, rest)}
+								addLabel={m.mealplan_plan_item({ name: cook.name })}
+							/>
+						{/each}
+					</LedgerSection>
+				{/if}
 				{#if fits.length > 0}
 					<LedgerSection
 						id="log-food-fits"
@@ -771,9 +1004,11 @@
 								: m.ledger_no_matches_hint()}
 						>
 							{#snippet actions()}
-								<Button variant="outline" size="sm" onclick={() => startScan()}
-									>{m.ledger_scan()}</Button
-								>
+								{#if !planning}
+									<Button variant="outline" size="sm" onclick={() => startScan()}
+										>{m.ledger_scan()}</Button
+									>
+								{/if}
 								<Button variant="outline" size="sm" onclick={createFood}>
 									{m.ledger_create_food()}
 								</Button>
@@ -833,6 +1068,37 @@
 							{m.add_food_off_unavailable()}
 						</p>
 					{/if}
+				{/if}
+
+				{#if planning}
+					<LedgerSection
+						id="log-food-without"
+						title={m.mealplan_without_food()}
+						level={3}
+						class="pt-[22px]"
+					>
+						<LedgerRow
+							label={m.mealplan_eating_out()}
+							labelSize="body"
+							class="min-h-12"
+							value={m.mealplan_estimate()}
+							valueFont="text"
+							chevron
+							onclick={() => {
+								quickName = m.mealplan_eating_out();
+								view = 'quick';
+							}}
+						/>
+						<LedgerRow
+							label={m.mealplan_note()}
+							labelSize="body"
+							class="min-h-12"
+							value={m.mealplan_note_hint()}
+							valueFont="text"
+							chevron
+							onclick={() => (view = 'note')}
+						/>
+					</LedgerSection>
 				{/if}
 			</div>
 		</div>

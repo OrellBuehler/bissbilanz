@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import NumberInput from '$lib/components/shared/NumberInput.svelte';
@@ -28,13 +29,17 @@
 	type Props = {
 		/** Called with the entry and the HH:MM time it was eaten at. */
 		onSubmit: (payload: QuickLogPayload, eatenTime: string) => void;
+		initialName?: string;
+		/** Replaces "Add": the form also plans meals, which have no time. */
+		submitLabel?: string;
+		withTime?: boolean;
 	};
 
-	let { onSubmit }: Props = $props();
+	let { onSubmit, initialName = '', submitLabel, withTime = true }: Props = $props();
 
 	let eatenTime = $state(currentTime24h());
 
-	let quickName = $state('');
+	let quickName = $state(untrack(() => initialName));
 	let quickCalories = $state<number | null>(null);
 	let quickProtein = $state<number | null>(null);
 	let quickCarbs = $state<number | null>(null);
@@ -164,20 +169,22 @@
 			</div>
 		{/if}
 	</div>
-	<LedgerRow labelSize="body" class="min-h-14" divider={false}>
-		{#snippet labelContent()}
-			<label for={`${formId}-input-6`} class="type-body text-ink">{m.add_food_time()}</label>
-		{/snippet}
-		{#snippet valueContent()}
-			<Input id={`${formId}-input-6`} type="time" class="w-36" bind:value={eatenTime} />
-		{/snippet}
-	</LedgerRow>
+	{#if withTime}
+		<LedgerRow labelSize="body" class="min-h-14" divider={false}>
+			{#snippet labelContent()}
+				<label for={`${formId}-input-6`} class="type-body text-ink">{m.add_food_time()}</label>
+			{/snippet}
+			{#snippet valueContent()}
+				<Input id={`${formId}-input-6`} type="time" class="w-36" bind:value={eatenTime} />
+			{/snippet}
+		</LedgerRow>
+	{/if}
 	<Button
 		size="lg"
 		class="w-full"
 		disabled={quickCalories == null || quickCalories <= 0}
 		onclick={submit}
 	>
-		{m.quick_log_add()}
+		{submitLabel ?? m.quick_log_add()}
 	</Button>
 </div>

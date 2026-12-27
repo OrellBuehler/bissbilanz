@@ -16,6 +16,14 @@ export type LogFoodRequest = {
 	quick?: boolean;
 	/** Opens the barcode scanner first; a found food opens expanded. */
 	scan?: boolean;
+	/** Plan mode: the picked food becomes a planned meal of `date` instead of an entry. */
+	plan?: boolean;
+	/** Plan mode: the planned meal whose food is replaced. */
+	swapId?: string;
+	/** The name quick entry starts with. */
+	quickName?: string | null;
+	/** The planned meal the logged entry comes from. */
+	plannedMealId?: string;
 };
 
 export const logFood = $state<{ open: boolean; request: LogFoodRequest; seq: number }>({
