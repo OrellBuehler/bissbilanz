@@ -246,6 +246,10 @@ scenario(
 		for (let i = 0; i < 16; i++)
 			await search(t, user, { q: `kakao ${i}`, limit: '20', lang: 'de' });
 		await get(t, user, 1, 429);
+		// The routes' own limits, 30 a minute each.
+		for (let i = 16; i < 31; i++)
+			await search(t, user, { q: 'kakao 0', limit: '1', lang: 'de' }, i < 30 ? 200 : 429);
+		for (let i = 1; i < 31; i++) await get(t, user, 'abc', i < 30 ? 400 : 429);
 	},
 	{ serial: true, profile: { name: 'swiss-limit', env: {} }, refusals: true }
 );
