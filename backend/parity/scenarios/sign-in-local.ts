@@ -47,7 +47,13 @@ const secure = (
 	t.req(user, method, `/api/auth/security${path}`, { as: 'session', replace: SECRETS, ...options });
 
 /** The secret each server drew, and the codes for it `steps` periods from now. */
-const codes = (step: Step) => (side: Side, steps: number) => totp(step[side].json.secret, steps);
+/** Codes counted from one moment, taken early enough in a time step to stay in it. */
+const codes = async (step: Step) => {
+	const left = 30_000 - (Date.now() % 30_000);
+	if (left < 10_000) await Bun.sleep(left);
+	const now = Date.now();
+	return (side: Side, steps: number) => totp(step[side].json.secret, steps, now);
+};
 
 scenario('providers and the signed-in user', async (t) => {
 	await t.req(null, 'GET', '/api/auth/providers');
@@ -198,7 +204,7 @@ scenario(
 		await security('DELETE', '/totp', { status: 200, note: 'nothing to disable' });
 		await security('POST', '/totp/enable', { body: { code: '123456' }, status: 401 });
 		const setup = await security('POST', '/totp');
-		const code = codes(setup);
+		const code = await codes(setup);
 		await security('GET', '');
 		await security('POST', '/totp/enable', { body: { code: '12' }, status: 400 });
 		await security('POST', '/totp/enable', { body: { code: 'abcdef' }, status: 401 });
