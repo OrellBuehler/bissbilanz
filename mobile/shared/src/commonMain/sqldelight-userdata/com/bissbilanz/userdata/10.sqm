@@ -1,0 +1,3 @@
+ALTER TABLE CachedFood ADD COLUMN rating INTEGER;
+
+CREATE INDEX IF NOT EXISTS idx_cached_food_rating ON CachedFood(rating);

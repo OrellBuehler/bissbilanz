@@ -13,7 +13,7 @@
 	import HintCard from '$lib/components/help/HintCard.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
-	import Star from '@lucide/svelte/icons/star';
+	import Heart from '@lucide/svelte/icons/heart';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import * as m from '$lib/paraglide/messages';
@@ -31,7 +31,7 @@
 	import { perServing } from '$lib/utils/recipe-serving';
 	import { formatNumber } from '$lib/utils/number';
 
-	type Sort = 'name' | 'recent' | 'calories';
+	type Sort = 'name' | 'rating' | 'recent' | 'calories';
 
 	let packageExportOpen = $state(false);
 	let packageImportOpen = $state(false);
@@ -47,18 +47,21 @@
 
 	const visibleRecipes = $derived(
 		[...filterRecipes(recipes, query)].sort((a, b) => {
+			const byName = a.name.localeCompare(b.name);
+			if (sortBy === 'rating') return (b.rating ?? 0) - (a.rating ?? 0) || byName;
 			if (sortBy === 'calories') return perServing(a).calories - perServing(b).calories;
 			if (sortBy === 'recent') {
 				const aTime = a.updatedAt ?? a.createdAt ?? '';
 				const bTime = b.updatedAt ?? b.createdAt ?? '';
 				return bTime.localeCompare(aTime);
 			}
-			return a.name.localeCompare(b.name);
+			return byName;
 		})
 	);
 
 	const sortOptions = $derived<{ value: Sort; label: string }[]>([
 		{ value: 'name', label: m.recipes_sort_name() },
+		{ value: 'rating', label: m.ledger_rating() },
 		{ value: 'recent', label: m.recipes_sort_recent() },
 		{ value: 'calories', label: m.recipes_sort_calories() }
 	]);
@@ -204,6 +207,7 @@
 						<li class="min-w-0">
 							<PickRow
 								name={recipe.name}
+								rating={recipe.rating}
 								macros={recipe.calories != null ? per : null}
 								meta={recipe.calories == null
 									? m.recipes_servings({ count: formatNumber(recipe.totalServings) })
@@ -215,7 +219,7 @@
 							>
 								{#snippet badge()}
 									{#if recipe.isFavorite}
-										<Star
+										<Heart
 											class="size-3.5 shrink-0 text-ink-secondary"
 											fill="currentColor"
 											strokeWidth={1.6}

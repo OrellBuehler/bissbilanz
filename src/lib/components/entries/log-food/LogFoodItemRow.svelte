@@ -115,6 +115,7 @@
 {:else}
 	<PickRow
 		name={item.name}
+		rating={item.rating}
 		macros={known ? item : null}
 		meta={known ? undefined : unknownMeta}
 		calories={item.calories}

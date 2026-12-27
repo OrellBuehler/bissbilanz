@@ -31,6 +31,7 @@
 		protein: number;
 		carbs: number;
 		fat: number;
+		rating?: number | null;
 		type: 'food' | 'recipe';
 	};
 
@@ -60,6 +61,7 @@
 				protein: f.protein,
 				carbs: f.carbs,
 				fat: f.fat,
+				rating: f.rating,
 				type: 'food' as const
 			}))
 			.sort((a, b) => a.name.localeCompare(b.name))
@@ -79,6 +81,7 @@
 					protein: per.protein,
 					carbs: per.carbs,
 					fat: per.fat,
+					rating: r.rating,
 					type: 'recipe' as const
 				};
 			})
@@ -235,6 +238,7 @@
 							<li class="min-w-0">
 								<PickRow
 									name={item.name}
+									rating={item.rating}
 									brand={item.brand}
 									macros={item}
 									calories={item.calories}

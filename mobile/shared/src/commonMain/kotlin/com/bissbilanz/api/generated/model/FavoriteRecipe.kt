@@ -35,6 +35,8 @@ import kotlinx.serialization.encoding.*
  * @param isFavorite
  * @param type
  * @param cookedWeight
+ * @param rating
+ * @param ratingNote
  */
 @Serializable
 data class FavoriteRecipe(
@@ -51,6 +53,8 @@ data class FavoriteRecipe(
     @SerialName(value = "isFavorite") @Required val isFavorite: kotlin.Boolean,
     @SerialName(value = "type") @Required val type: FavoriteRecipe.Type,
     @SerialName(value = "cookedWeight") val cookedWeight: kotlin.Double? = null,
+    @SerialName(value = "rating") val rating: kotlin.Int? = null,
+    @SerialName(value = "ratingNote") val ratingNote: kotlin.String? = null,
 ) {
     /**
      *

@@ -100,6 +100,7 @@ struct FavoritesView: View {
                         carbs: food.carbs,
                         fat: food.fat,
                         imageUrl: food.imageUrl,
+                        rating: food.rating,
                         onTap: { selectedFood = food },
                         onQuickLog: { Task { await quickLogFood(food) } }
                     )
@@ -119,7 +120,7 @@ struct FavoritesView: View {
                         Button {
                             Task { await removeFavorite(food) }
                         } label: {
-                            Label(L10n.removeFromFavorites, systemImage: "star.slash")
+                            Label(L10n.removeFromFavorites, systemImage: "heart.slash")
                         }
                     }
                     .ledgerListRow()
@@ -144,6 +145,7 @@ struct FavoritesView: View {
                         carbs: recipe.carbsPerServing ?? 0,
                         fat: recipe.fatPerServing ?? 0,
                         imageUrl: recipe.imageUrl,
+                        rating: recipe.rating,
                         onTap: { selectedRecipe = recipe },
                         onQuickLog: { Task { await quickLogRecipe(recipe) } }
                     )
@@ -234,6 +236,7 @@ struct FavoriteRow: View {
     let carbs: Double
     let fat: Double
     var imageUrl: String?
+    var rating: Int?
     let onTap: () -> Void
     let onQuickLog: () -> Void
 
@@ -247,7 +250,8 @@ struct FavoriteRow: View {
                     protein: protein,
                     carbs: carbs,
                     fat: fat,
-                    imageUrl: imageUrl
+                    imageUrl: imageUrl,
+                    rating: rating
                 )
                 .contentShape(Rectangle())
             }
@@ -265,6 +269,7 @@ struct FavoriteRow: View {
         var parts = [name]
         if let brand, !brand.isEmpty { parts.append(brand) }
         parts.append(MacroSpokenSummary.macros(calories: calories, protein: protein, carbs: carbs, fat: fat))
+        if let stars = Rating.stars(rating) { parts.append(L10n.ratingSpoken(stars)) }
         return parts.joined(separator: ", ")
     }
 }

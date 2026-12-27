@@ -31,6 +31,9 @@ struct Recipe: Codable, Identifiable, Hashable {
     /// foods: the list and detail endpoints both send them, older servers and
     /// caches don't. `var` with a nil default keeps the memberwise initializer.
     var labels: [String]? = nil
+    /// The user's stars and note, like `Food.rating` and `Food.ratingNote`.
+    var rating: Int? = nil
+    var ratingNote: String? = nil
 
     /// `calories`/`protein`/etc. are whole-recipe totals (matching the server and the
     /// list/detail endpoints) — divide by `totalServings` for a one-serving preview.
@@ -165,6 +168,8 @@ struct RecipeCreate: Codable {
     var cookedWeight: Double? = nil
     // Optional cooking steps; nil is omitted from the body (no steps).
     var steps: [RecipeStepInput]? = nil
+    var rating: Int? = nil
+    var ratingNote: String? = nil
 }
 
 struct RecipeIngredientInput: Codable {

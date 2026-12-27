@@ -15,6 +15,8 @@ enum SyncOperation: Codable {
     case toggleFavorite(id: String, isFavorite: Bool)
     /// Attaches or, with a nil `imageUrl`, removes a food's image.
     case setFoodImage(id: String, imageUrl: String?)
+    /// Changes the stars or the note of a food, and nothing else of it.
+    case rateFood(id: String, patch: RatingPatch)
     /// Replaces the user's labels for a food. Labels live in their own table
     /// server-side and never ride on a food body, so this is its own operation.
     case setFoodLabels(id: String, labels: [String])
@@ -35,6 +37,8 @@ enum SyncOperation: Codable {
     /// nil optionals, so a removal sent on a normal update body would be
     /// dropped and the old image would stay.
     case setRecipeImage(id: String, imageUrl: String?)
+    /// See `rateFood`.
+    case rateRecipe(id: String, patch: RatingPatch)
     /// Replaces the user's labels for a recipe — `setFoodLabels`' counterpart
     /// (`PUT /api/recipes/{id}/labels`; labels never ride on a recipe body).
     case setRecipeLabels(id: String, labels: [String])
@@ -93,6 +97,7 @@ enum SyncOperation: Codable {
         case .deleteFood: "delete_food"
         case .toggleFavorite: "toggle_favorite"
         case .setFoodImage: "set_food_image"
+        case .rateFood: "rate_food"
         case .setFoodLabels: "set_food_labels"
         case .addGeneratedFoodLabels: "add_generated_food_labels"
         case .createEntry: "create_entry"
@@ -101,6 +106,7 @@ enum SyncOperation: Codable {
         case .createRecipe: "create_recipe"
         case .updateRecipe: "update_recipe"
         case .setRecipeImage: "set_recipe_image"
+        case .rateRecipe: "rate_recipe"
         case .setRecipeLabels: "set_recipe_labels"
         case .addGeneratedRecipeLabels: "add_generated_recipe_labels"
         case .deleteRecipe: "delete_recipe"
@@ -131,10 +137,10 @@ enum SyncOperation: Codable {
     var affectedTable: String? {
         switch self {
         case .createFood, .updateFood, .deleteFood, .toggleFavorite, .setFoodImage, .setFoodLabels,
-             .addGeneratedFoodLabels: "foods"
+             .addGeneratedFoodLabels, .rateFood: "foods"
         case .createEntry, .updateEntry, .deleteEntry: "entries"
         case .createRecipe, .updateRecipe, .setRecipeImage, .setRecipeLabels, .addGeneratedRecipeLabels,
-             .deleteRecipe: "recipes"
+             .deleteRecipe, .rateRecipe: "recipes"
         case .setGoals: "goals"
         case .createWeight, .updateWeight, .deleteWeight: "weight"
         case .createSleep, .updateSleep, .deleteSleep: "sleep"
@@ -157,6 +163,7 @@ enum SyncOperation: Codable {
             localId
         case let .updateFood(id, _), let .deleteFood(id, _), let .toggleFavorite(id, _),
              let .setFoodImage(id, _), let .setFoodLabels(id, _), let .addGeneratedFoodLabels(id, _),
+             let .rateFood(id, _), let .rateRecipe(id, _),
              let .updateEntry(id, _), let .deleteEntry(id),
              let .updateRecipe(id, _), let .setRecipeImage(id, _), let .deleteRecipe(id, _),
              let .setRecipeLabels(id, _), let .addGeneratedRecipeLabels(id, _),
@@ -198,6 +205,9 @@ enum SyncOperation: Codable {
         case let .setFoodImage(id, imageUrl) where id == oldId:
             return .setFoodImage(id: newId, imageUrl: imageUrl)
 
+        case let .rateFood(id, patch) where id == oldId:
+            return .rateFood(id: newId, patch: patch)
+
         case let .setFoodLabels(id, labels) where id == oldId:
             return .setFoodLabels(id: newId, labels: labels)
 
@@ -227,7 +237,9 @@ enum SyncOperation: Codable {
                 isFavorite: body.isFavorite,
                 imageUrl: body.imageUrl,
                 cookedWeight: body.cookedWeight,
-                steps: body.steps
+                steps: body.steps,
+                rating: body.rating,
+                ratingNote: body.ratingNote
             )
             return .createRecipe(body: patched, localId: localId)
 
@@ -242,6 +254,9 @@ enum SyncOperation: Codable {
 
         case let .setRecipeImage(id, imageUrl) where id == oldId:
             return .setRecipeImage(id: newId, imageUrl: imageUrl)
+
+        case let .rateRecipe(id, patch) where id == oldId:
+            return .rateRecipe(id: newId, patch: patch)
 
         case let .setRecipeLabels(id, labels) where id == oldId:
             return .setRecipeLabels(id: newId, labels: labels)
@@ -353,6 +368,7 @@ enum SyncOperation: Codable {
         case let .deleteFood(id, _): "delete food \(id)"
         case let .toggleFavorite(id, _): "toggle favorite \(id)"
         case let .setFoodImage(id, _): "set food image \(id)"
+        case let .rateFood(id, _): "rate food \(id)"
         case let .setFoodLabels(id, _): "set food labels \(id)"
         case let .addGeneratedFoodLabels(id, _): "add generated food labels \(id)"
         case .createEntry: "create entry"
@@ -361,6 +377,7 @@ enum SyncOperation: Codable {
         case .createRecipe: "create recipe"
         case let .updateRecipe(id, _): "update recipe \(id)"
         case let .setRecipeImage(id, _): "set recipe image \(id)"
+        case let .rateRecipe(id, _): "rate recipe \(id)"
         case let .setRecipeLabels(id, _): "set recipe labels \(id)"
         case let .addGeneratedRecipeLabels(id, _): "add generated recipe labels \(id)"
         case let .deleteRecipe(id, _): "delete recipe \(id)"

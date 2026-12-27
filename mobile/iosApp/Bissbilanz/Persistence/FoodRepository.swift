@@ -858,6 +858,29 @@ final class FoodRepository {
         return patched
     }
 
+    /// Changes the stars or the note (`RatingPatch`), as a partial PATCH like
+    /// `toggleFavorite`; what the patch leaves out stays as it is.
+    @discardableResult
+    func rate(id: String, _ rating: RatingPatch) async throws -> Food {
+        let id = TempIdMap.resolved(id)
+        guard let row = fetchRow(id: id), let current = row.toFood(),
+              let patch = try? JSONPatch.dictionary(of: rating),
+              let patched = try? JSONPatch.merged(Food.self, base: current, patch: patch)
+        else {
+            throw APIError.notFound
+        }
+        row.update(from: patched)
+        save()
+        if LocalStore.isTempId(id) {
+            coalesceQueuedCreate(tempId: id) { body in
+                (try? JSONPatch.merged(FoodCreate.self, base: body, patch: patch)) ?? body
+            }
+        } else {
+            syncManager.enqueue(.rateFood(id: id, patch: rating))
+        }
+        return patched
+    }
+
     /// Replaces the food's labels — the English nouns search matches against.
     /// Optimistic like every other edit. Labels never ride on a food body, so a
     /// temp-id food gets its own queued op; the temp-id remap that follows the
@@ -1248,7 +1271,9 @@ fileprivate extension Array {
 /// rest of the local data (`LocalDataMigrator.wipeLocalData`), so the next
 /// account starts from a fresh sync.
 enum FoodMirrorState {
-    static let checkpointKey = "food_mirror_checkpoint"
+    /// Renamed when foods gained their rating: builds before it stored rows without one,
+    /// so every food is read once more.
+    static let checkpointKey = "food_mirror_checkpoint_rating"
     static let prunedAtKey = "food_mirror_pruned_at"
 
     static func reset(_ defaults: UserDefaults) {

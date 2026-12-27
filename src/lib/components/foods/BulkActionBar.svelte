@@ -2,8 +2,8 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import BottomActionBar from '$lib/components/ledger/BottomActionBar.svelte';
 	import NumText from '$lib/components/ledger/NumText.svelte';
-	import Star from '@lucide/svelte/icons/star';
-	import StarOff from '@lucide/svelte/icons/star-off';
+	import Heart from '@lucide/svelte/icons/heart';
+	import HeartOff from '@lucide/svelte/icons/heart-off';
 	import Tag from '@lucide/svelte/icons/tag';
 	import Share2 from '@lucide/svelte/icons/share-2';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -51,7 +51,7 @@
 			title={m.foods_bulk_favorite()}
 			onclick={() => onFavorite(true)}
 		>
-			<Star class="size-5" /><span class="hidden sm:inline">{m.foods_bulk_favorite()}</span>
+			<Heart class="size-5" /><span class="hidden sm:inline">{m.foods_bulk_favorite()}</span>
 		</Button>
 		<Button
 			variant="ghost"
@@ -61,7 +61,7 @@
 			title={m.foods_bulk_unfavorite()}
 			onclick={() => onFavorite(false)}
 		>
-			<StarOff class="size-5" /><span class="hidden sm:inline">{m.foods_bulk_unfavorite()}</span>
+			<HeartOff class="size-5" /><span class="hidden sm:inline">{m.foods_bulk_unfavorite()}</span>
 		</Button>
 		<Button
 			variant="ghost"

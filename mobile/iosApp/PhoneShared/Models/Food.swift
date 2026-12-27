@@ -76,6 +76,10 @@ struct Food: Codable, Identifiable, Hashable {
     var offCheckedAt: String? = nil
     /// "food" or "supplement"; an open set (`x-extensible-enum`), so a String.
     var kind: String? = nil
+    /// The user's stars (1 to 5, read through `Rating.stars(_:)`) and note; absent while
+    /// unrated and in copies cached by older builds.
+    var rating: Int? = nil
+    var ratingNote: String? = nil
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
@@ -234,6 +238,10 @@ struct FoodCreate: Codable, Equatable {
     /// Raw Open Food Facts `categories_tags` from the proxy, forwarded verbatim
     /// so the server can seed the food's labels. Never stored on the food.
     var categoriesTags: [String]?
+    /// Only a create carries the verdict (a food rated before its upload). An edit never
+    /// sends it, which keeps the server's; `RatingPatch` changes it.
+    var rating: Int? = nil
+    var ratingNote: String? = nil
     /// Fields an edit emptied. A nil optional is left out of the body, which a
     /// PATCH reads as "keep it"; these go out as an explicit null instead, and
     /// decoding reads a null back into this set, so a queued edit keeps them.
@@ -252,12 +260,13 @@ extension FoodCreate {
         case vitaminB1, vitaminB2, vitaminB3, vitaminB5, vitaminB6, vitaminB7, vitaminB9, vitaminB12
         case caffeine, alcohol, water, salt
         case barcode, isFavorite, nutriScore, novaGroup, additives, ingredientsText, imageUrl, categoriesTags
+        case rating, ratingNote
     }
 
     private static var textFields: [(CodingKeys, WritableKeyPath<FoodCreate, String?>)] {
         [
             (.brand, \.brand), (.barcode, \.barcode), (.nutriScore, \.nutriScore),
-            (.ingredientsText, \.ingredientsText), (.imageUrl, \.imageUrl)
+            (.ingredientsText, \.ingredientsText), (.imageUrl, \.imageUrl), (.ratingNote, \.ratingNote)
         ]
     }
 
@@ -321,6 +330,7 @@ extension FoodCreate {
         }
         isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite)
         novaGroup = try container.decodeIfPresent(Int.self, forKey: .novaGroup)
+        rating = try container.decodeIfPresent(Int.self, forKey: .rating)
         additives = try container.decodeIfPresent([String].self, forKey: .additives)
         categoriesTags = try container.decodeIfPresent([String].self, forKey: .categoriesTags)
         for key in Self.clearableKeys where container.contains(key) {
@@ -350,6 +360,7 @@ extension FoodCreate {
         try encodeClearable(novaGroup, forKey: .novaGroup, in: &container)
         try encodeClearable(additives, forKey: .additives, in: &container)
         try container.encodeIfPresent(categoriesTags, forKey: .categoriesTags)
+        try container.encodeIfPresent(rating, forKey: .rating)
     }
 
     private func encodeClearable<Value: Encodable>(

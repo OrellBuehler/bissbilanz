@@ -20,9 +20,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -76,6 +76,7 @@ import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.util.cookedWeightServingSize
 import com.bissbilanz.util.formatAsInt
+import com.bissbilanz.util.ratingOrNull
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -329,7 +330,7 @@ private fun SortMenu(
 }
 
 /**
- * A recipe as a Log food picker row: name (with a star when it is a favorite) over its
+ * A recipe as a Log food picker row: name (with a heart when it is a favorite) over its
  * per-serving macros, the mono calories per serving and the accent "+" that opens the log
  * sheet. Long-press offers logging and [onDuplicate].
  */
@@ -357,7 +358,7 @@ fun RecipeListItem(
                 if (recipe.isFavorite) {
                     {
                         Icon(
-                            Icons.Default.Star,
+                            Icons.Default.Favorite,
                             contentDescription = stringResource(R.string.action_favorite),
                             tint = Ledger.colors.secondary,
                             modifier = Modifier.size(14.dp),
@@ -366,6 +367,7 @@ fun RecipeListItem(
                 } else {
                     null
                 },
+            rating = recipe.rating,
         )
         if (onDuplicate != null) {
             LedgerDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
@@ -405,4 +407,10 @@ private enum class RecipeSort(
 
     // The cached recipe already carries per-serving macros.
     CALORIES(R.string.recipe_list_sort_calories, compareBy { it.calories }),
+
+    // Best first, unrated last.
+    RATING(
+        R.string.recipe_list_sort_rating,
+        compareByDescending<Recipe> { ratingOrNull(it.rating) ?: 0 }.thenBy { it.name.lowercase() },
+    ),
 }

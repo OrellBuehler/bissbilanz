@@ -146,6 +146,12 @@ describe('bounded mirror reads', () => {
 		expect(rows.map((r) => r.id)).toEqual(['f2']);
 	});
 
+	test('rated lists the rated foods', async () => {
+		await db.foods.update('f1', { rating: 4 });
+		const rows = await firstValue<DexieFood[]>(foodService.rated());
+		expect(rows.map((r) => r.id)).toEqual(['f1']);
+	});
+
 	test('foodsByIds fetches only the requested regular foods', async () => {
 		const rows = await firstValue<DexieFood[]>(foodService.foodsByIds(['f1', 's1', 'nope']));
 		expect(rows.map((r) => r.id)).toEqual(['f1']);

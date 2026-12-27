@@ -279,6 +279,18 @@ describe('foodUpdateSchema', () => {
 		expect(foodUpdateSchema.safeParse({ servingSize: 0 }).success).toBe(false);
 	});
 
+	test('takes a rating of 1 to 5 stars, null to clear it', () => {
+		for (const rating of [1, 5, '3', null]) {
+			expect(foodUpdateSchema.safeParse({ rating }).success, String(rating)).toBe(true);
+		}
+		for (const rating of [0, 6, 2.5, -1, 'good']) {
+			expect(foodUpdateSchema.safeParse({ rating }).success, String(rating)).toBe(false);
+		}
+		expect(foodUpdateSchema.safeParse({ ratingNote: 'x'.repeat(500) }).success).toBe(true);
+		expect(foodUpdateSchema.safeParse({ ratingNote: 'x'.repeat(501) }).success).toBe(false);
+		expect(foodUpdateSchema.parse({ name: 'A' })).not.toHaveProperty('rating');
+	});
+
 	test('coerces provided numeric fields', () => {
 		const result = foodUpdateSchema.safeParse({ calories: '150' });
 		expect(result.success).toBe(true);

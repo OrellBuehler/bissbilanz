@@ -6,6 +6,7 @@ import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.HTTP_STATUS_UPDATE_REQUIRED
 import com.bissbilanz.api.UnauthorizedException
 import com.bissbilanz.api.generated.model.*
+import com.bissbilanz.api.generated.model.FoodUpdate
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.cacheEntryRow
 import com.bissbilanz.userdata.UserDataDatabase
@@ -507,6 +508,10 @@ class SyncManager(
                 api.updateFood(op.id, json.decodeFromString<FoodCreate>(op.body), idempotencyKey, clientEditedAt, op.clearedKeys)
             }
 
+            is SyncOperation.PatchFood -> {
+                api.patchFood(op.id, json.decodeFromString<FoodUpdate>(op.body), idempotencyKey, clientEditedAt, op.clearedKeys)
+            }
+
             is SyncOperation.DeleteFood -> {
                 api.deleteFood(op.id, op.force, idempotencyKey, clientEditedAt)
             }
@@ -826,12 +831,29 @@ class SyncManager(
                 val sent = json.decodeOrNull<FoodCreate>(sentBody) ?: return emptyList()
                 val edited = json.decodeOrNull<FoodCreate>(currentBody) ?: return emptyList()
                 buildList {
-                    // The favourite flag and the photo have their own partial operations.
-                    if (edited.copy(isFavorite = sent.isFavorite, imageUrl = sent.imageUrl) != sent) {
+                    // The favourite flag, the photo and the rating have their own partial operations.
+                    val form =
+                        edited.copy(
+                            isFavorite = sent.isFavorite,
+                            imageUrl = sent.imageUrl,
+                            rating = sent.rating,
+                            ratingNote = sent.ratingNote,
+                        )
+                    if (form != sent) {
                         add(SyncOperation.UpdateFood(serverId, json.encodeToString(edited), json.clearedFoodKeys(sent, edited)))
                     }
                     if (edited.isFavorite != sent.isFavorite) add(SyncOperation.ToggleFavorite(serverId, edited.isFavorite == true))
                     if (edited.imageUrl != sent.imageUrl) add(SyncOperation.SetFoodImage(serverId, edited.imageUrl))
+                    if (edited.rating != sent.rating || edited.ratingNote != sent.ratingNote) {
+                        val rating = FoodUpdate(rating = edited.rating, ratingNote = edited.ratingNote)
+                        add(
+                            SyncOperation.PatchFood(
+                                serverId,
+                                json.encodeToString(rating),
+                                listOfNotNull("rating".takeIf { edited.rating == null }, "ratingNote".takeIf { edited.ratingNote == null }),
+                            ),
+                        )
+                    }
                 }
             }
 
@@ -848,8 +870,15 @@ class SyncManager(
                                 isFavorite = edited.isFavorite,
                                 cookedWeight = edited.cookedWeight,
                                 steps = edited.steps,
+                                rating = edited.rating,
+                                ratingNote = edited.ratingNote,
                             )
-                        val cleared = if (sent.cookedWeight != null && edited.cookedWeight == null) listOf("cookedWeight") else emptyList()
+                        val cleared =
+                            buildList {
+                                if (sent.cookedWeight != null && edited.cookedWeight == null) add("cookedWeight")
+                                if (sent.rating != null && edited.rating == null) add("rating")
+                                if (sent.ratingNote != null && edited.ratingNote == null) add("ratingNote")
+                            }
                         add(SyncOperation.UpdateRecipe(serverId, json.encodeToString(update), cleared))
                     }
                     if (edited.imageUrl != sent.imageUrl) add(SyncOperation.SetRecipeImage(serverId, edited.imageUrl))
@@ -1184,6 +1213,7 @@ class SyncManager(
                 isFavorite = if (server.isFavorite) 1L else 0L,
                 barcode = server.barcode,
                 jsonData = json.encodeToString(server),
+                rating = server.rating?.toLong(),
             )
         }
     }

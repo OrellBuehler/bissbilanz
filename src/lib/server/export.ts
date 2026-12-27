@@ -146,6 +146,8 @@ const FOOD_CSV_HEADERS = [
 	...ALL_NUTRIENT_KEYS,
 	'barcode',
 	'is_favorite',
+	'rating',
+	'rating_note',
 	'nutri_score',
 	'nova_group',
 	'image',
@@ -166,6 +168,8 @@ const foodCsvRow = (food: Omit<typeof foods.$inferSelect, 'userId'>): CsvValue[]
 	...ALL_NUTRIENT_KEYS.map((key) => (food as Record<string, CsvValue>)[key]),
 	food.barcode,
 	food.isFavorite,
+	food.rating,
+	food.ratingNote,
 	food.nutriScore,
 	food.novaGroup,
 	imageName(food.imageUrl),
@@ -313,11 +317,22 @@ async function writeData(tx: Tx, userId: string, add: AddZipEntry): Promise<Set<
 	await json.field('recipes', stripUserId(recipeRows));
 	await writeCsv(
 		'recipes.csv',
-		['name', 'total_servings', 'is_favorite', 'cooked_weight_g', 'image', 'created_at'],
+		[
+			'name',
+			'total_servings',
+			'is_favorite',
+			'rating',
+			'rating_note',
+			'cooked_weight_g',
+			'image',
+			'created_at'
+		],
 		recipeRows.map((recipe) => [
 			recipe.name,
 			recipe.totalServings,
 			recipe.isFavorite,
+			recipe.rating,
+			recipe.ratingNote,
 			recipe.cookedWeight,
 			imageName(recipe.imageUrl),
 			recipe.createdAt

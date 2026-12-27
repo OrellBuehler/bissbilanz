@@ -43,11 +43,14 @@ CREATE TABLE IF NOT EXISTS CachedFood (
     barcode TEXT,
     jsonData TEXT NOT NULL,
     servingUnit TEXT,
-    updatedAt TEXT
+    updatedAt TEXT,
+    -- The user's stars, 1 to 5; NULL while unrated.
+    rating INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_cached_food_name ON CachedFood(name, id);
 CREATE INDEX IF NOT EXISTS idx_cached_food_barcode ON CachedFood(barcode);
+CREATE INDEX IF NOT EXISTS idx_cached_food_rating ON CachedFood(rating);
 
 -- One row per (food, label), mirrored from Food.labels on every cache write so
 -- the offline search can match "bread" against a food named "Vollkornbrot"
@@ -284,6 +287,9 @@ SELECT * FROM CachedFood WHERE barcode = ? LIMIT 1;
 selectFavorites:
 SELECT * FROM CachedFood WHERE isFavorite = 1 ORDER BY name;
 
+selectRatedFoods:
+SELECT * FROM CachedFood WHERE rating BETWEEN 1 AND 5 ORDER BY name COLLATE NOCASE, id;
+
 -- Same tiers as the server: name, then English label, then brand. The inner query ranks
 -- and limits on id/name only so a broad pattern never sorts whole rows (jsonData included).
 searchFoods:
@@ -329,8 +335,8 @@ ORDER BY recent.lastLogged DESC, CachedFood.id
 LIMIT ?;
 
 insertFood:
-INSERT OR REPLACE INTO CachedFood(id, name, brand, calories, protein, carbs, fat, fiber, isFavorite, barcode, jsonData)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO CachedFood(id, name, brand, calories, protein, carbs, fat, fiber, isFavorite, barcode, jsonData, rating)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteFood:
 DELETE FROM CachedFood WHERE id = ?;

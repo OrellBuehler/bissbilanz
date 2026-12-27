@@ -218,6 +218,37 @@ export async function seedCalciumDays(dates: string[], calciumPerServing: number
 	}
 }
 
+const FOOD_CURRY = '00000000-0000-4000-8000-000000000108';
+const FOOD_CHILI = '00000000-0000-4000-8000-000000000109';
+
+// Two ready meals: the curry rated with a note, the chili unrated and eaten on `chiliDate`.
+export async function seedReadyMeals(chiliDate: string) {
+	const client = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+	try {
+		const db = drizzle(client);
+		await db.insert(foods).values([
+			{
+				...food(FOOD_CURRY, 'Red Lentil Curry', 480, 22, 61, 14, 12),
+				brand: 'Every',
+				rating: 5,
+				ratingNote: 'Creamy, order again'
+			},
+			{ ...food(FOOD_CHILI, 'Chili sin Carne', 520, 27, 58, 16, 15), brand: 'Every' }
+		]);
+		await db.insert(foodEntries).values({
+			userId: TEST_USER_ID,
+			foodId: FOOD_CHILI,
+			date: chiliDate,
+			mealType: 'Dinner',
+			servings: 1,
+			eatenAt: new Date(`${chiliDate}T18:30:00Z`),
+			createdAt: new Date(`${chiliDate}T18:30:00Z`)
+		});
+	} finally {
+		await client.end();
+	}
+}
+
 /** As if everyone had signed in a while ago: the next security change asks who it is. */
 export async function endConfirmations() {
 	const client = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });

@@ -351,6 +351,113 @@
 			"changes": {
 				"quality": 8
 			}
+		},
+		{
+			"name": "food_edit_without_rating",
+			"client": "ios 2.7.2",
+			"before": [
+				{
+					"operation": "PATCH /api/foods/{id}",
+					"path": {
+						"id": "f00d0000-0000-4000-8000-000000000004"
+					},
+					"body": {
+						"rating": 2,
+						"ratingNote": "Zu süss"
+					}
+				}
+			],
+			"operation": "PATCH /api/foods/{id}",
+			"path": {
+				"id": "f00d0000-0000-4000-8000-000000000004"
+			},
+			"body": {
+				"name": "Vorratspackung",
+				"servingSize": 16777216,
+				"servingUnit": "kg",
+				"calories": 16777216,
+				"protein": 16777216,
+				"carbs": 16777216,
+				"fat": 16777216,
+				"fiber": 16777216,
+				"barcode": "9999999999994",
+				"isFavorite": false
+			},
+			"changes": {
+				"name": "Vorratspackung"
+			}
+		},
+		{
+			"name": "food_favorite_without_rating",
+			"client": "android 2.7.2",
+			"before": [
+				{
+					"operation": "PATCH /api/foods/{id}",
+					"path": {
+						"id": "f00d0000-0000-4000-8000-000000000004"
+					},
+					"body": {
+						"rating": 2,
+						"ratingNote": "Zu süss"
+					}
+				}
+			],
+			"operation": "PATCH /api/foods/{id}",
+			"path": {
+				"id": "f00d0000-0000-4000-8000-000000000004"
+			},
+			"body": {
+				"isFavorite": true
+			},
+			"changes": {
+				"isFavorite": true
+			}
+		},
+		{
+			"name": "recipe_edit_without_rating",
+			"client": "ios 2.7.2",
+			"before": [
+				{
+					"operation": "PATCH /api/recipes/{id}",
+					"path": {
+						"id": "ec1e0000-0000-4000-8000-000000000001"
+					},
+					"body": {
+						"rating": 2,
+						"ratingNote": "Zu süss"
+					}
+				}
+			],
+			"operation": "PATCH /api/recipes/{id}",
+			"path": {
+				"id": "ec1e0000-0000-4000-8000-000000000001"
+			},
+			"body": {
+				"name": "Overnight Oats",
+				"totalServings": 3,
+				"ingredients": [
+					{
+						"foodId": "f00d0000-0000-4000-8000-000000000001",
+						"quantity": 150,
+						"servingUnit": "g"
+					},
+					{
+						"foodId": "f00d0000-0000-4000-8000-000000000003",
+						"quantity": 0.5,
+						"servingUnit": "cup"
+					},
+					{
+						"foodId": "f00d0000-0000-4000-8000-000000000002",
+						"quantity": 0.2,
+						"servingUnit": "l"
+					}
+				],
+				"isFavorite": true,
+				"cookedWeight": 600
+			},
+			"changes": {
+				"name": "Overnight Oats"
+			}
 		}
 	]
 }

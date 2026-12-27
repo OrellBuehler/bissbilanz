@@ -33,6 +33,19 @@ sealed class SyncOperation {
         override val description get() = "update food $id"
     }
 
+    /** [body] is a `FoodUpdate` with only the fields to change; see [UpdateEntry] for [clearedKeys]. */
+    @Serializable
+    @SerialName("patch_food")
+    data class PatchFood(
+        val id: String,
+        val body: String,
+        val clearedKeys: List<String> = emptyList(),
+    ) : SyncOperation() {
+        override val affectedTable = "foods"
+        override val affectedId get() = id
+        override val description get() = "patch food $id"
+    }
+
     @Serializable
     @SerialName("delete_food")
     data class DeleteFood(

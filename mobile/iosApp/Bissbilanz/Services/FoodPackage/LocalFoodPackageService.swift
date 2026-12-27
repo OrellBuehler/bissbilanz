@@ -765,6 +765,8 @@ final class LocalFoodPackageService {
         )
         built.steps = base?.steps
         built.stepCount = base?.stepCount
+        built.rating = base?.rating
+        built.ratingNote = base?.ratingNote
         return built
     }
 

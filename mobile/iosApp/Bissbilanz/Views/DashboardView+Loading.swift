@@ -157,6 +157,18 @@ extension DashboardView {
             }
         }
         if let checklist { supplementChecklist = checklist }
+        await loadRatingPrompt()
+    }
+
+    private func loadRatingPrompt() async {
+        guard selectedDate.isToday else { return }
+        await ratingPrompt.load(
+            now: AppClock.now,
+            entries: entryRepository,
+            foods: foodRepository,
+            recipes: recipeRepository,
+            container: modelContext.container
+        )
     }
 
     /// Pulls the day's entries. Returns `nil` on success, or a short failure

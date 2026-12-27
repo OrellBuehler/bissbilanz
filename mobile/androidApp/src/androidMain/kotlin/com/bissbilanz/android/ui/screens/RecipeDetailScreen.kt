@@ -78,6 +78,7 @@ import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.RatingSection
 import com.bissbilanz.android.ui.components.RecipeDeleteBlockedDialog
 import com.bissbilanz.android.ui.components.RecipeEditSheet
 import com.bissbilanz.android.ui.components.SecondaryButton
@@ -91,6 +92,8 @@ import com.bissbilanz.android.ui.components.unitLabel
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
+import com.bissbilanz.android.ui.viewmodels.UiMessage
+import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.api.generated.model.RecipeStep
 import com.bissbilanz.model.EntryCreate
@@ -99,11 +102,14 @@ import com.bissbilanz.repository.DeleteOutcome
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.RecipeRepository
+import com.bissbilanz.util.RatingEdit
 import com.bissbilanz.util.caloriesPerHundredGrams
 import com.bissbilanz.util.cookedWeightServingSize
 import com.bissbilanz.util.formatAsInt
 import com.bissbilanz.util.mealForCurrentTime
 import com.bissbilanz.util.toLocalizedDoubleOrNull
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -151,8 +157,11 @@ fun RecipeDetailScreen(
     // A recipe opened right after it was created (e.g. a duplicate) still has its temp id;
     // once loaded, its row carries the server id the create got.
     val currentId = recipe?.id ?: recipeId
+    var ratingMessage by remember { mutableStateOf<UiMessage?>(null) }
     val scope = rememberCoroutineScope()
+    val appScope: CoroutineScope = koinInject()
     val snackbarHostState = remember { SnackbarHostState() }
+    UiMessageSnackbar(ratingMessage, snackbarHostState) { ratingMessage = null }
 
     val loadFailedMessage = stringResource(R.string.recipe_detail_load_failed)
     val refreshFailedMessage = stringResource(R.string.recipe_detail_refresh_failed)
@@ -234,6 +243,19 @@ fun RecipeDetailScreen(
             if (food != null) resolved[id] = food.name
         }
         foodNames = resolved
+    }
+
+    // The app's scope, not the screen's: a note typed just before leaving is saved after it is gone.
+    fun rate(edit: RatingEdit) {
+        appScope.launch(Dispatchers.Main) {
+            try {
+                recipe = recipeRepo.rateRecipe(currentId, edit)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                errorReporter.captureException(e)
+                ratingMessage = UiMessage(R.string.rating_save_failed)
+            }
+        }
     }
 
     if (showEditSheet) {
@@ -557,6 +579,9 @@ fun RecipeDetailScreen(
                             fat = r.fat * servings,
                             fiber = r.fiber * servings,
                         )
+
+                        Spacer(modifier = Modifier.height(Dimens.CardGap))
+                        RatingSection(rating = r.rating, note = r.ratingNote, onEdit = ::rate)
 
                         val steps = r.steps.orEmpty().sortedBy { it.sortOrder }
                         if (steps.isNotEmpty()) {

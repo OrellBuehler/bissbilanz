@@ -34,6 +34,12 @@ class FoodSearchViewModel(
             .favorites()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Every rated food, by name; null until the device's copy has been read. */
+    val ratedFoods: StateFlow<List<Food>?> =
+        foodRepo
+            .ratedFoods()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     private val _allFoods = MutableStateFlow<List<Food>>(emptyList())
     val allFoods: StateFlow<List<Food>> = _allFoods.asStateFlow()
 
@@ -161,8 +167,15 @@ class FoodSearchViewModel(
         _isLoadingMore.value = false
     }
 
-    /** The Swiss Food Composition Database is asked like on the web's Foods page: when the own foods are few. */
+    /**
+     * The Swiss Food Composition Database is asked like on the web's Foods page: when the own foods
+     * are few. On the Rated tab the query only narrows that list, so nothing is searched.
+     */
     fun updateQuery(newQuery: String) {
+        if (_selectedTab.value == TAB_RATED) {
+            search.setQuery(newQuery)
+            return
+        }
         val external = openFoodFactsFallback && (!hitsOnAllTabOnly || _selectedTab.value == TAB_ALL)
         search.update(
             newQuery,
@@ -179,8 +192,10 @@ class FoodSearchViewModel(
     }
 
     fun selectTab(index: Int) {
+        val leavesRated = _selectedTab.value == TAB_RATED && index != TAB_RATED
         _selectedTab.value = index
         val query = search.query.value
+        if (leavesRated && query.isNotEmpty()) updateQuery(query)
         if (index == TAB_ALL && hitsOnAllTabOnly && openFoodFactsFallback && query.trim().length >= 2 && !search.swissConsidered(query)) {
             updateQuery(query)
         }
@@ -235,6 +250,12 @@ class FoodSearchViewModel(
         }
     }
 
+    /** A search opened from elsewhere, which the Rated tab would only match against itself. */
+    fun openSearch(query: String) {
+        if (_selectedTab.value == TAB_RATED) _selectedTab.value = TAB_ALL
+        updateQuery(query)
+    }
+
     private fun List<Food>.withFavorite(
         id: String,
         isFavorite: Boolean,
@@ -272,5 +293,6 @@ class FoodSearchViewModel(
         const val TAB_ALL = 0
         const val TAB_RECENT = 1
         const val TAB_FAVORITES = 2
+        const val TAB_RATED = 3
     }
 }

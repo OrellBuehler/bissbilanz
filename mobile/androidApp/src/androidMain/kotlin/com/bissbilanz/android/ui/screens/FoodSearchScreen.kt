@@ -17,14 +17,16 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.JoinFull
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,8 +44,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,14 +69,18 @@ import com.bissbilanz.android.ui.components.LedgerLoadingRow
 import com.bissbilanz.android.ui.components.LedgerPickRow
 import com.bissbilanz.android.ui.components.LedgerProgressBar
 import com.bissbilanz.android.ui.components.LedgerSearchField
+import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.RatingStars
 import com.bissbilanz.android.ui.components.RecipeEditSheet
+import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.SwissFoodListItem
 import com.bissbilanz.android.ui.components.UnderlineTabs
 import com.bissbilanz.android.ui.components.ledgerMenuItemColors
 import com.bissbilanz.android.ui.components.macroLine
+import com.bissbilanz.android.ui.components.matchingQuery
 import com.bissbilanz.android.ui.components.openFoodFactsSection
 import com.bissbilanz.android.ui.components.rememberJsonStateSaver
 import com.bissbilanz.android.ui.components.swissFoodsSection
@@ -85,6 +93,7 @@ import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.model.Food
 import com.bissbilanz.util.formatAsInt
+import com.bissbilanz.util.groupByRating
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -104,6 +113,10 @@ fun FoodSearchScreen(
     var showExportSheet by remember { mutableStateOf(false) }
     val recentFoods by viewModel.recentFoods.collectAsStateWithLifecycle()
     val favoriteFoods by viewModel.favoriteFoods.collectAsStateWithLifecycle()
+    val ratedFoods by viewModel.ratedFoods.collectAsStateWithLifecycle()
+    // The rated foods on the device say which rows carry stars: the lists themselves are read
+    // once and would keep a rating changed since.
+    val ratings = remember(ratedFoods) { ratedFoods.orEmpty().associate { it.id to it.rating } }
     val allFoods by viewModel.allFoods.collectAsStateWithLifecycle()
     val isLoadingMore by viewModel.isLoadingMore.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -135,7 +148,7 @@ fun FoodSearchScreen(
 
     LaunchedEffect(Unit) {
         PendingNavigation.foodQuery.filterNotNull().collect {
-            PendingNavigation.consumeFoodQuery()?.let { viewModel.updateQuery(it) }
+            PendingNavigation.consumeFoodQuery()?.let { viewModel.openSearch(it) }
         }
     }
 
@@ -343,13 +356,41 @@ fun FoodSearchScreen(
                             },
                             onEdit = { foodToEditId = food.id },
                             onToggleFavorite = { viewModel.toggleFavorite(food) },
+                            rating = ratings[food.id],
                             modifier = Modifier.animateItem(),
                         )
                     }
                 }
+                val ratedGroups: LazyListScope.(List<Food>) -> Unit = { foods ->
+                    groupByRating(foods) { it.rating }.forEachIndexed { index, (stars, group) ->
+                        item(key = "stars-$stars") {
+                            SectionHeader(
+                                pluralStringResource(R.plurals.rating_stars, stars, stars),
+                                modifier = Modifier.animateItem().padding(top = if (index == 0) Dimens.HeaderGap else Dimens.CardGap),
+                            ) {
+                                RatingStars(stars)
+                                Text(group.size.toString(), style = Ledger.type.rowTotal, color = Ledger.colors.ink, maxLines = 1)
+                            }
+                        }
+                        items(group, key = { it.id }) { food ->
+                            FoodListItem(
+                                food = food,
+                                onClick = { navController.navigate("food/${food.id}") },
+                                onQuickLog = {
+                                    haptic(HapticFeedbackType.LongPress)
+                                    foodToLog = food
+                                },
+                                onEdit = { foodToEditId = food.id },
+                                onToggleFavorite = { viewModel.toggleFavorite(food) },
+                                note = food.ratingNote,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+                }
                 val listPadding = PaddingValues(bottom = Dimens.ScreenPadding)
 
-                if (query.length >= 2) {
+                if (query.length >= 2 && selectedTab != FoodSearchViewModel.TAB_RATED) {
                     Spacer(modifier = Modifier.height(Dimens.HeaderGap - 2.dp))
                     val external = swissResults.isNotEmpty() || offResults.isNotEmpty()
                     if (isSearching && searchResults.isEmpty() && !external) {
@@ -390,6 +431,7 @@ fun FoodSearchScreen(
                                 stringResource(R.string.food_search_tab_all),
                                 stringResource(R.string.food_search_tab_recent),
                                 stringResource(R.string.food_search_tab_favorites),
+                                stringResource(R.string.rating_tab),
                             ),
                         selectedIndex = selectedTab,
                         onSelect = { viewModel.selectTab(it) },
@@ -423,6 +465,26 @@ fun FoodSearchScreen(
                             }
                         }
 
+                        FoodSearchViewModel.TAB_RATED -> {
+                            val rated = ratedFoods
+                            val shown = remember(rated, query) { rated.orEmpty().matchingQuery(query) }
+                            when {
+                                rated == null -> LedgerLoadingRow()
+
+                                rated.isEmpty() -> PullableEmptyState(stringResource(R.string.rating_empty), Icons.Default.StarBorder)
+
+                                shown.isEmpty() ->
+                                    PullableEmptyState(stringResource(R.string.rating_no_match, query.trim()), Icons.Default.StarBorder) {
+                                        LinkAction(
+                                            stringResource(R.string.rating_search_all),
+                                            { viewModel.selectTab(FoodSearchViewModel.TAB_ALL) },
+                                        )
+                                    }
+
+                                else -> LazyColumn(contentPadding = listPadding) { ratedGroups(shown) }
+                            }
+                        }
+
                         else -> {
                             if (allFoods.isEmpty() && !isLoadingMore) {
                                 PullableEmptyState(stringResource(R.string.food_search_no_foods))
@@ -446,15 +508,20 @@ fun FoodSearchScreen(
 
 /** An empty state inside a scrollable, so pull-to-refresh still reaches it. */
 @Composable
-private fun PullableEmptyState(message: String) {
+private fun PullableEmptyState(
+    message: String,
+    icon: ImageVector = Icons.Outlined.Inbox,
+    action: (@Composable () -> Unit)? = null,
+) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        item { Box(modifier = Modifier.fillParentMaxSize()) { EmptyState(message) } }
+        item { Box(modifier = Modifier.fillParentMaxSize()) { EmptyState(message, icon, action) } }
     }
 }
 
 /**
  * A food as a Log food picker row: name over brand and macros, the mono calories per
- * serving and, with [onQuickLog], the accent "+" that opens the log sheet. Long-press opens
+ * serving and, with [onQuickLog], the accent "+" that opens the log sheet. [rating] marks the
+ * user's stars; [note] shows the note on them instead of brand and macros. Long-press opens
  * a named menu rather than jumping straight into editing, so tap (open) and long-press
  * (manage) are both discoverable.
  */
@@ -465,6 +532,8 @@ fun FoodListItem(
     onQuickLog: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onToggleFavorite: (() -> Unit)? = null,
+    rating: Int? = null,
+    note: String? = null,
     modifier: Modifier = Modifier,
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -480,6 +549,8 @@ fun FoodListItem(
             onLongClickLabel = stringResource(R.string.food_detail_more_actions),
             onAdd = onQuickLog,
             addDescription = stringResource(R.string.food_search_quick_log),
+            rating = rating,
+            note = note,
         )
 
         LedgerDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
@@ -519,7 +590,7 @@ fun FoodListItem(
                         )
                     },
                     leadingIcon = {
-                        Icon(if (food.isFavorite) Icons.Default.StarBorder else Icons.Default.Star, null)
+                        Icon(if (food.isFavorite) Icons.Default.FavoriteBorder else Icons.Default.Favorite, null)
                     },
                     onClick = {
                         showMenu = false

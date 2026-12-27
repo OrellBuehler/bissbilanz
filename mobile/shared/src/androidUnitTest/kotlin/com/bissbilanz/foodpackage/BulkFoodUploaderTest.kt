@@ -94,7 +94,7 @@ class BulkFoodUploaderTest {
     ) {
         val food = TestFixtures.food(id = id, name = name).copy(imageUrl = imageUrl, barcode = barcode, labels = labels)
         labels?.forEach { queries.insertFoodLabel(id, it) }
-        queries.insertFood(id, name, null, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, barcode, json.encodeToString(food))
+        queries.insertFood(id, name, null, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, barcode, json.encodeToString(food), null)
         queries.insertBulkJob(id, user)
     }
 
@@ -345,7 +345,7 @@ class BulkFoodUploaderTest {
             queue("big", imageUrl = "file:///img/big.webp")
             queue("remote").also {
                 val remote = food("remote").copy(imageUrl = "https://images.openfoodfacts.org/x.jpg")
-                queries.insertFood("remote", remote.name, null, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, null, json.encodeToString(remote))
+                queries.insertFood("remote", remote.name, null, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, null, json.encodeToString(remote), null)
             }
             images.files["file:///img/a.webp"] = BulkPackageFixtures.webp
             images.files["file:///img/big.webp"] = ByteArray(BULK_UPLOAD_IMAGE_BYTES + 1)

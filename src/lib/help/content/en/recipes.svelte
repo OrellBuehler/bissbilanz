@@ -29,8 +29,8 @@
 <h2 class="mb-3 mt-8 text-xl font-semibold">Logging a recipe</h2>
 <p class="mb-6">
 	A recipe shows up in the <strong>Recipes</strong> tab of the add-entry sheet, and in Favorites if you've
-	starred it. Logging it records one entry for the number of servings you choose — the calories and macros
-	for that many servings are calculated automatically.
+	marked it with the heart. Logging it records one entry for the number of servings you choose — the calories
+	and macros for that many servings are calculated automatically.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Recipe suggestions</h2>

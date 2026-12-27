@@ -18,6 +18,12 @@ export const imageUrlSchema = z
 		message: 'Must be a relative path or absolute URL'
 	});
 
+/** The user's own verdict: 1 to 5 stars and a short note. null clears, absent keeps. */
+export const ratingFields = {
+	rating: z.coerce.number().int().min(1).max(5).optional().nullable(),
+	ratingNote: z.string().max(500).optional().nullable()
+};
+
 /** Build the nutrient fields object from the catalog */
 const nutrientFields = Object.fromEntries(ALL_NUTRIENT_KEYS.map((key) => [key, optNutrient]));
 
@@ -36,6 +42,7 @@ export const foodCreateSchema = z
 		...nutrientFields,
 		barcode: z.string().max(64).optional().nullable(),
 		isFavorite: z.coerce.boolean().optional(),
+		...ratingFields,
 		// Open Food Facts quality data
 		nutriScore: z.enum(['a', 'b', 'c', 'd', 'e']).optional().nullable(),
 		novaGroup: z.coerce.number().int().min(1).max(4).optional().nullable(),

@@ -11,10 +11,12 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.chat.ChatDataRefresher
 import com.bissbilanz.android.chat.ViewedDiaryDay
 import com.bissbilanz.android.fasting.FastingManager
+import com.bissbilanz.android.ratings.RatingPromptStore
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.DashboardViewModel
+import com.bissbilanz.android.ui.viewmodels.RatingPromptViewModel
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.Preferences
 import com.bissbilanz.mode.AppMode
@@ -35,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -109,8 +112,18 @@ class DashboardScreenTest {
                     single<EntryRepository> { entryRepo }
                     // The meal card resolves each row's thumbnail from the cached
                     // food/recipe; nothing in these tests carries an image.
-                    single<FoodRepository> { mockk(relaxed = true) { every { getFoodCached(any()) } returns null } }
-                    single<RecipeRepository> { mockk(relaxed = true) { every { getRecipeCached(any()) } returns null } }
+                    single<FoodRepository> {
+                        mockk(relaxed = true) {
+                            every { getFoodCached(any()) } returns null
+                            every { ratedFoods() } returns flowOf(emptyList())
+                        }
+                    }
+                    single<RecipeRepository> {
+                        mockk(relaxed = true) {
+                            every { getRecipeCached(any()) } returns null
+                            every { allRecipes() } returns flowOf(emptyList())
+                        }
+                    }
                     single<GoalsRepository> { goalsRepo }
                     single<PreferencesRepository> { prefsRepo }
                     single<RefreshManager> { refreshManager }
@@ -122,6 +135,8 @@ class DashboardScreenTest {
                     single { ViewedDiaryDay() }
                     single<ChatDataRefresher> { mockk(relaxed = true) { every { refreshed } returns MutableSharedFlow() } }
                     viewModelOf(::DashboardViewModel)
+                    single { RatingPromptStore(ApplicationProvider.getApplicationContext()) }
+                    viewModelOf(::RatingPromptViewModel)
                 },
             )
         }

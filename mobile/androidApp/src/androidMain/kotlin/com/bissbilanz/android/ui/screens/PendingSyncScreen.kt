@@ -201,6 +201,7 @@ private fun labelFor(op: SyncOperation): Int =
         is SyncOperation.DeleteEntry -> R.string.sync_delete_entry
         is SyncOperation.CreateFood -> R.string.sync_create_food
         is SyncOperation.UpdateFood -> R.string.sync_update_food
+        is SyncOperation.PatchFood -> R.string.sync_update_food
         is SyncOperation.DeleteFood -> R.string.sync_delete_food
         is SyncOperation.ToggleFavorite -> R.string.sync_toggle_favorite
         is SyncOperation.CreateRecipe -> R.string.sync_create_recipe

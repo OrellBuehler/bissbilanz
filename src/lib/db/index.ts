@@ -162,6 +162,12 @@ db.version(12).stores({
 	recipes: 'id, name, isFavorite, updatedAt, *labels'
 });
 
+// v13: `rating` serves the Rated tab; unrated foods (null or absent) are not in the index.
+db.version(13).stores({
+	foods:
+		'id, name, barcode, isFavorite, kind, updatedAt, brand, *labels, favKey, [kind+name], rating'
+});
+
 db.foods.hook('creating', (_primKey, obj) => {
 	obj.kind ||= 'food';
 	if (obj.isFavorite) obj.favKey = 1;

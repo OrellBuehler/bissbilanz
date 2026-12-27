@@ -42,6 +42,20 @@ extension BissbilanzAPI {
         return response.recipe
     }
 
+    /// See `rateFood`.
+    func rateRecipe(
+        id: String,
+        _ rating: RatingPatch,
+        idempotencyKey: String? = nil,
+        clientEditedAt: String? = nil
+    ) async throws -> Recipe {
+        let response: RecipeResponse = try await patch(
+            "/api/recipes/\(id)", body: rating,
+            idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt
+        )
+        return response.recipe
+    }
+
     /// Sets a recipe's labels, shared with foods. Same source/mode semantics
     /// as `setFoodLabels`: with both nil this is a user write that replaces
     /// everything; `source: "llm", mode: "extend"` only adds. A 409 means a

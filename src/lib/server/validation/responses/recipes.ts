@@ -2,6 +2,7 @@ import 'zod-openapi';
 import { z } from 'zod';
 import { servingUnitValues } from '$lib/units';
 import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
+import { ratingResponseFields } from './foods';
 
 const extendedNutrientsSchema = z
 	.object(Object.fromEntries(ALL_NUTRIENT_KEYS.map((key) => [key, z.number().nullable()])))
@@ -13,6 +14,7 @@ const recipeSummarySchema = z
 		name: z.string(),
 		totalServings: z.number(),
 		isFavorite: z.boolean(),
+		...ratingResponseFields,
 		imageUrl: z.string().nullable(),
 		cookedWeight: z.number().nullable().optional(),
 		calories: z.number(),
@@ -57,6 +59,7 @@ const recipeDetailSchema = z
 		name: z.string(),
 		totalServings: z.number(),
 		isFavorite: z.boolean(),
+		...ratingResponseFields,
 		imageUrl: z.string().nullable(),
 		cookedWeight: z.number().nullable().optional(),
 		calories: z.number(),

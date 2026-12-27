@@ -419,7 +419,9 @@ final class LocalDataMigrator {
                 isFavorite: recipe.isFavorite,
                 imageUrl: await uploadableImageUrl(recipe.imageUrl),
                 cookedWeight: recipe.cookedWeight,
-                steps: steps.isEmpty ? nil : steps
+                steps: steps.isEmpty ? nil : steps,
+                rating: recipe.rating,
+                ratingNote: recipe.ratingNote
             )
             let server = try await api.createRecipe(
                 create,

@@ -1,0 +1,313 @@
+{
+	"$comment": "Which of yesterday's entries Today asks 'How was it?' about: the biggest one (at least 250 kcal, a tie goes to the smaller entry id) of a food or recipe without a rating that was not asked about before. Nobody who has not rated anything yet is asked, and only once a day. expected is the entry id or null. See 'Ratings' in CLAUDE.md.",
+	"implementations": {
+		"ratingPrompt": ["web", "kotlin", "swift"]
+	},
+	"cases": [
+		{
+			"fn": "ratingPrompt",
+			"name": "asks_about_yesterdays_unrated_meal",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": [],
+				"hasRatings": true,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 520
+					},
+					{
+						"id": "e2",
+						"itemId": "apple",
+						"kcal": 95
+					}
+				]
+			},
+			"expected": "e1"
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "asks_about_the_biggest_one",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": [],
+				"hasRatings": true,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 520
+					},
+					{
+						"id": "e2",
+						"itemId": "every-chili",
+						"kcal": 610.5
+					}
+				]
+			},
+			"expected": "e2"
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "equal_calories_go_to_the_smaller_entry_id",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": [],
+				"hasRatings": true,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": [
+					{
+						"id": "e2",
+						"itemId": "every-chili",
+						"kcal": 520
+					},
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 520
+					}
+				]
+			},
+			"expected": "e1"
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "the_same_item_twice_is_the_bigger_entry",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": [],
+				"hasRatings": true,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 300
+					},
+					{
+						"id": "e2",
+						"itemId": "every-curry",
+						"kcal": 600
+					}
+				]
+			},
+			"expected": "e2"
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "a_rated_item_is_skipped",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": [],
+				"hasRatings": true,
+				"unrated": ["every-chili"],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 700
+					},
+					{
+						"id": "e2",
+						"itemId": "every-chili",
+						"kcal": 400
+					}
+				]
+			},
+			"expected": "e2"
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "an_item_asked_about_before_is_skipped",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": ["every-curry"],
+				"hasRatings": true,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 700
+					},
+					{
+						"id": "e2",
+						"itemId": "every-chili",
+						"kcal": 400
+					}
+				]
+			},
+			"expected": "e2"
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "exactly_250_kcal_counts",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": [],
+				"hasRatings": true,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 250
+					}
+				]
+			},
+			"expected": "e1"
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "a_snack_below_250_kcal_does_not",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": [],
+				"hasRatings": true,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 249.9
+					}
+				]
+			},
+			"expected": null
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "a_quick_entry_is_never_asked_about",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": [],
+				"hasRatings": true,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": null,
+						"kcal": 900
+					}
+				]
+			},
+			"expected": null
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "a_supplement_or_an_unknown_item_is_not_in_unrated",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": [],
+				"hasRatings": true,
+				"unrated": [],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 520
+					}
+				]
+			},
+			"expected": null
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "no_question_before_the_first_rating",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": [],
+				"hasRatings": false,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 520
+					},
+					{
+						"id": "e2",
+						"itemId": "apple",
+						"kcal": 95
+					}
+				]
+			},
+			"expected": null
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "one_question_a_day",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": "2026-12-26",
+				"asked": [],
+				"hasRatings": true,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 520
+					},
+					{
+						"id": "e2",
+						"itemId": "apple",
+						"kcal": 95
+					}
+				]
+			},
+			"expected": null
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "an_answer_on_an_earlier_day_does_not_count",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": "2026-12-25",
+				"asked": [],
+				"hasRatings": true,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": [
+					{
+						"id": "e1",
+						"itemId": "every-curry",
+						"kcal": 520
+					},
+					{
+						"id": "e2",
+						"itemId": "apple",
+						"kcal": 95
+					}
+				]
+			},
+			"expected": "e1"
+		},
+		{
+			"fn": "ratingPrompt",
+			"name": "nothing_logged_yesterday",
+			"input": {
+				"today": "2026-12-26",
+				"answeredOn": null,
+				"asked": [],
+				"hasRatings": true,
+				"unrated": ["every-curry", "every-chili"],
+				"yesterday": []
+			},
+			"expected": null
+		}
+	]
+}

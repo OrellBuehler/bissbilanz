@@ -193,6 +193,7 @@ fun FavoritesScreen(
                                         name = food.name,
                                         meta = macroLine(food.protein, food.carbs, food.fat),
                                         brand = food.brand,
+                                        rating = food.rating,
                                         calories = food.calories.formatAsInt(),
                                         logLabel = logLabel,
                                         onQuickLog = {
@@ -228,6 +229,7 @@ fun FavoritesScreen(
                                     FavoriteRow(
                                         name = recipe.name,
                                         meta = macroLine(recipe.protein, recipe.carbs, recipe.fat),
+                                        rating = recipe.rating,
                                         calories = recipe.calories.formatAsInt(),
                                         logLabel = logLabel,
                                         onQuickLog = {
@@ -307,6 +309,7 @@ fun FavoriteRow(
     onQuickLog: () -> Unit,
     modifier: Modifier = Modifier,
     brand: String? = null,
+    rating: Int? = null,
 ) {
     LedgerPickRow(
         name = name,
@@ -316,6 +319,7 @@ fun FavoriteRow(
         onClickLabel = logLabel,
         modifier = modifier,
         brand = brand,
+        rating = rating,
         trailing = { PickRowAddMark() },
     )
 }

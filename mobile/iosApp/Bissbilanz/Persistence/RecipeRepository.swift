@@ -89,7 +89,7 @@ final class RecipeRepository {
     }
 
     /// Copies a recipe (ingredients, servings, cooked weight, steps) under a new
-    /// name, not favorited, without its cover image — two recipes must never
+    /// name, not favorited and not rated, without its cover image — two recipes must never
     /// share one `imageUrl`, since the server's upload cleanup has no reference
     /// count for covers and would delete the file out from under whichever
     /// recipe keeps it once the other's image changes or is deleted. Step photos
@@ -201,6 +201,28 @@ final class RecipeRepository {
         }
         if let previous = current.imageUrl, previous != imageUrl {
             LocalImageStore.evict(previous)
+        }
+        return patched
+    }
+
+    /// Changes the stars or the note (`RatingPatch`), like `FoodRepository.rate`.
+    @discardableResult
+    func rate(id: String, _ rating: RatingPatch) async throws -> Recipe {
+        let id = TempIdMap.resolved(id)
+        guard let row = fetchRow(id: id), let current = row.toRecipe(),
+              let patch = try? JSONPatch.dictionary(of: rating),
+              let patched = try? JSONPatch.merged(Recipe.self, base: current, patch: patch)
+        else {
+            throw APIError.notFound
+        }
+        row.update(from: patched)
+        save()
+        if LocalStore.isTempId(id) {
+            coalesceQueuedCreate(tempId: id) { body in
+                (try? JSONPatch.merged(RecipeCreate.self, base: body, patch: patch)) ?? body
+            }
+        } else {
+            syncManager.enqueue(.rateRecipe(id: id, patch: rating))
         }
         return patched
     }
@@ -371,7 +393,9 @@ final class RecipeRepository {
             updatedAt: nil,
             ingredients: ingredients,
             steps: steps,
-            stepCount: steps.count
+            stepCount: steps.count,
+            rating: create.rating,
+            ratingNote: create.ratingNote
         )
     }
 
@@ -500,6 +524,8 @@ final class RecipeRepository {
         result.steps = recipe.steps
         result.stepCount = recipe.stepCount
         result.labels = recipe.labels
+        result.rating = recipe.rating
+        result.ratingNote = recipe.ratingNote
         return result
     }
 

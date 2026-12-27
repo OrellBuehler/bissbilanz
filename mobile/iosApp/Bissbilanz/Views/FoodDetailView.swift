@@ -64,6 +64,7 @@ struct FoodDetailView: View {
                     food: food,
                     servings: servings,
                     showsHeader: showsCloseButton,
+                    onRate: { patch in Task { await rate(patch) } },
                     header: { headerRow(food) }
                 )
             }
@@ -272,6 +273,15 @@ struct FoodDetailView: View {
         isTogglingFavorite = false
     }
 
+    private func rate(_ patch: RatingPatch) async {
+        do {
+            food = try await foodRepository.rate(id: foodId, patch)
+        } catch {
+            ErrorReporter.captureWarning("Rating a food failed", context: ["reason": ErrorReporter.reason(for: error)])
+            toastMessage = L10n.ratingSaveFailed
+        }
+    }
+
     private func enrich() async {
         guard !isEnriching else { return }
         guard connectivity.isOnline else {
@@ -336,7 +346,7 @@ struct FoodDetailView: View {
     }
 }
 
-/// Favourite star, "Edit", and the overflow menu (log with details, Open Food
+/// Favourite heart, "Edit", and the overflow menu (log with details, Open Food
 /// Facts, share, merge, delete).
 private struct FoodDetailActions: View {
     let food: Food
@@ -357,7 +367,7 @@ private struct FoodDetailActions: View {
     var body: some View {
         HStack(spacing: 2) {
             LedgerIconButton(
-                systemImage: food.isFavorite ? "star.fill" : "star",
+                systemImage: food.isFavorite ? "heart.fill" : "heart",
                 accessibilityLabel: food.isFavorite ? L10n.removeFromFavorites : L10n.addToFavorites,
                 action: onToggleFavorite
             )
@@ -457,12 +467,14 @@ struct FoodDetailLogBar: View {
 /// The scrolling page: eyebrow (brand and amount) over the name, the calorie
 /// figure, the macro split and columns, then the nutrient ledgers. Values of
 /// the Swiss Food Composition Database name it under the figures, not in the
-/// eyebrow.
+/// eyebrow. The user's rating sits under the figures too, for a food of their own
+/// (`onRate`).
 struct FoodDetailContent<Header: View>: View {
     let food: Food
     let servings: Double
     let showsHeader: Bool
     var sourceURL = SwissFoodSource.defaultURL
+    var onRate: ((RatingPatch) -> Void)?
     @ViewBuilder let header: () -> Header
 
     var body: some View {
@@ -479,6 +491,9 @@ struct FoodDetailContent<Header: View>: View {
                         url: sourceURL,
                         perHundredGrams: SwissFoodSource.isPerHundredGrams(food)
                     )
+                }
+                if let onRate {
+                    RatingSection(rating: food.rating, note: food.ratingNote, onEdit: onRate)
                 }
                 FoodDetailLedgers(food: food, servings: servings)
             }

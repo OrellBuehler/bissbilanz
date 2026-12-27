@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The two-line picker row: name (16) over a mono macro line ("P 34 · C 0 ·
-/// F 2", led by the brand when there is one; `meta` replaces the macros),
-/// mono calories on the right. Content only — callers put it in a `Button`
+/// F 2", led by the brand when there is one; `meta` replaces the macros and
+/// `note`, the user's own words, the whole line), mono calories on the right.
+/// `rating` marks the user's stars beside the name. Content only — callers put it in a `Button`
 /// or a list row of their own.
 struct LedgerFoodRowContent: View {
     let name: String
@@ -14,6 +15,8 @@ struct LedgerFoodRowContent: View {
     var imageUrl: String?
     var isFavorite = false
     var meta: String?
+    var rating: Int?
+    var note: String?
 
     @ScaledMetric(relativeTo: .body) private var thumbnail: CGFloat = 36
 
@@ -32,13 +35,24 @@ struct LedgerFoodRowContent: View {
                         .foregroundStyle(Ledger.ink)
                         .lineLimit(2)
                     if isFavorite {
-                        Image(systemName: "star.fill")
+                        Image(systemName: "heart.fill")
                             .font(.ledger(.caption2))
                             .foregroundStyle(Ledger.tertiary)
                             .accessibilityHidden(true)
                     }
+                    if let stars = Rating.stars(rating) {
+                        RatingMark(stars: stars)
+                    }
                 }
-                LedgerMacroLine(brand: brand, protein: protein, carbs: carbs, fat: fat, meta: meta)
+                if let note = Rating.note(note) {
+                    Text(L10n.ratingNoteQuote(note))
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                } else {
+                    LedgerMacroLine(brand: brand, protein: protein, carbs: carbs, fat: fat, meta: meta)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(MacroFormat.kcal(calories))

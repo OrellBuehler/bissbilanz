@@ -549,6 +549,37 @@ struct SharedFixtureTests {
         #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
     }
 
+    // MARK: - Ratings
+
+    @Test("What Today asks a rating for matches the shared fixtures")
+    func ratingPrompt() throws {
+        let failures = try SharedFixtures.check("rating-prompt") { fixtureCase in
+            guard fixtureCase.fn == "ratingPrompt" else {
+                throw SharedFixtureError.malformed("no Swift harness for fn \(fixtureCase.fn)")
+            }
+            let input = fixtureCase.input
+            let yesterday = (input["yesterday"] as? [[String: Any]] ?? []).map { raw in
+                RatingPromptEntry(
+                    id: raw["id"] as? String ?? "",
+                    itemId: raw["itemId"] as? String,
+                    kcal: SharedFixtures.number(raw["kcal"]) ?? 0
+                )
+            }
+            let picked = RatingPrompt.pick(RatingPromptInput(
+                today: input["today"] as? String ?? "",
+                answeredOn: input["answeredOn"] as? String,
+                asked: Set(input["asked"] as? [String] ?? []),
+                hasRatings: input["hasRatings"] as? Bool ?? false,
+                unrated: Set(input["unrated"] as? [String] ?? []),
+                yesterday: yesterday
+            ))
+            return Self.orNull(picked)
+        }
+        let fixture = try SharedFixtures.load("rating-prompt")
+        #expect(!fixture.cases.isEmpty, "swift is missing from the fixture's implementations")
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
     // MARK: - Sign in with Apple
 
     @Test("The server-bound Apple nonce matches the shared fixtures")

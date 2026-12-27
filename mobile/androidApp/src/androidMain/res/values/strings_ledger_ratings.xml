@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ratings of foods and recipes: stars, the note, the Rated tab and "How was it?" on Today. -->
+<resources>
+
+    <string name="rating_title">Rating</string>
+    <plurals name="rating_stars">
+        <item quantity="one">%1$d star</item>
+        <item quantity="other">%1$d stars</item>
+    </plurals>
+    <string name="rating_of_five">%1$d of 5</string>
+    <string name="rating_spoken">Rated %1$d of 5</string>
+    <string name="rating_note">Note</string>
+    <string name="rating_note_placeholder">What was good, what wasn\'t?</string>
+    <string name="rating_note_quote">“%1$s”</string>
+    <string name="rating_save_failed">Couldn\'t save the rating</string>
+
+    <!-- Foods: the Rated tab. -->
+    <string name="rating_tab">Rated</string>
+    <string name="rating_empty">Nothing rated yet.\nOpen a food and tap its stars. Everything you rate is listed here, best first.</string>
+    <string name="rating_no_match">No rated food matches “%1$s”</string>
+    <string name="rating_search_all">Search all foods</string>
+
+    <!-- Today: the question about yesterday. -->
+    <string name="rating_prompt_title">How was it?</string>
+    <string name="rating_prompt_dismiss">Don\'t ask about %1$s again</string>
+    <string name="rating_saved">%1$s: %2$d of 5 stars</string>
+    <string name="rating_add_note">Add note</string>
+
+    <!-- Recipes: the sort order. -->
+    <string name="recipe_list_sort_rating">Rating</string>
+
+</resources>

@@ -1953,6 +1953,8 @@ export interface components {
 			salt?: number | null;
 			barcode?: string | null;
 			isFavorite?: boolean;
+			rating?: number | null;
+			ratingNote?: string | null;
 			nutriScore?: ('a' | 'b' | 'c' | 'd' | 'e') | null;
 			novaGroup?: number | null;
 			additives?: string[] | null;
@@ -2028,6 +2030,8 @@ export interface components {
 			salt?: number | null;
 			barcode?: string | null;
 			isFavorite?: boolean;
+			rating?: number | null;
+			ratingNote?: string | null;
 			nutriScore?: ('a' | 'b' | 'c' | 'd' | 'e') | null;
 			novaGroup?: number | null;
 			additives?: string[] | null;
@@ -2132,6 +2136,8 @@ export interface components {
 				salt?: number | null;
 				barcode?: string | null;
 				isFavorite?: boolean;
+				rating?: number | null;
+				ratingNote?: string | null;
 				nutriScore?: ('a' | 'b' | 'c' | 'd' | 'e') | null;
 				novaGroup?: number | null;
 				additives?: string[] | null;
@@ -2216,6 +2222,8 @@ export interface components {
 			salt?: number | null;
 			barcode?: string | null;
 			isFavorite?: boolean;
+			rating?: number | null;
+			ratingNote?: string | null;
 			nutriScore?: ('a' | 'b' | 'c' | 'd' | 'e') | null;
 			novaGroup?: number | null;
 			additives?: string[] | null;
@@ -2272,6 +2280,8 @@ export interface components {
 			totalServings: number;
 			ingredients: components['schemas']['RecipeIngredientInput'][];
 			isFavorite?: boolean;
+			rating?: number | null;
+			ratingNote?: string | null;
 			imageUrl?: string | null;
 			cookedWeight?: number | null;
 			steps?: components['schemas']['RecipeStepInput'][];
@@ -2291,6 +2301,8 @@ export interface components {
 			totalServings?: number;
 			ingredients?: components['schemas']['RecipeIngredientInput'][];
 			isFavorite?: boolean;
+			rating?: number | null;
+			ratingNote?: string | null;
 			imageUrl?: string | null;
 			cookedWeight?: number | null;
 			steps?: components['schemas']['RecipeStepInput'][];
@@ -2798,6 +2810,9 @@ export interface components {
 			barcode: string | null;
 			/** @default false */
 			isFavorite: boolean;
+			/** @description The user's own verdict, 1 to 5 stars; null while unrated. */
+			rating?: number | null;
+			ratingNote?: string | null;
 			nutriScore: string | null;
 			novaGroup: number | null;
 			additives: string[] | null;
@@ -2833,6 +2848,9 @@ export interface components {
 			fiber: number;
 			barcode: string | null;
 			isFavorite: boolean;
+			/** @description The user's own verdict, 1 to 5 stars; null while unrated. */
+			rating?: number | null;
+			ratingNote?: string | null;
 			imageUrl: string | null;
 			lastServings: number;
 			lastUsedAt: string | null;
@@ -3274,6 +3292,9 @@ export interface components {
 			name: string;
 			totalServings: number;
 			isFavorite: boolean;
+			/** @description The user's own verdict, 1 to 5 stars; null while unrated. */
+			rating?: number | null;
+			ratingNote?: string | null;
 			imageUrl: string | null;
 			cookedWeight?: number | null;
 			calories: number;
@@ -3295,6 +3316,9 @@ export interface components {
 			name: string;
 			totalServings: number;
 			isFavorite: boolean;
+			/** @description The user's own verdict, 1 to 5 stars; null while unrated. */
+			rating?: number | null;
+			ratingNote?: string | null;
 			imageUrl: string | null;
 			cookedWeight?: number | null;
 			calories: number;
@@ -3494,6 +3518,9 @@ export interface components {
 			salt?: number | null;
 			barcode?: string | null;
 			isFavorite?: boolean;
+			/** @description The user's own verdict, 1 to 5 stars; null while unrated. */
+			rating?: number | null;
+			ratingNote?: string | null;
 			nutriScore?: string | null;
 			novaGroup?: number | null;
 			additives?: string[] | null;
@@ -3892,6 +3919,9 @@ export interface components {
 			barcode: string | null;
 			/** @default false */
 			isFavorite: boolean;
+			/** @description The user's own verdict, 1 to 5 stars; null while unrated. */
+			rating?: number | null;
+			ratingNote?: string | null;
 			nutriScore: string | null;
 			novaGroup: number | null;
 			additives: string[] | null;
@@ -3921,6 +3951,9 @@ export interface components {
 			logCount: number;
 			totalServings: number;
 			isFavorite: boolean;
+			/** @description The user's own verdict, 1 to 5 stars; null while unrated. */
+			rating?: number | null;
+			ratingNote?: string | null;
 			/** @constant */
 			type: 'recipe';
 		};

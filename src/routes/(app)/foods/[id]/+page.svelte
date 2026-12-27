@@ -4,10 +4,11 @@
 	import { browser } from '$app/env';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
-	import Star from '@lucide/svelte/icons/star';
+	import Heart from '@lucide/svelte/icons/heart';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import RatingSection from '$lib/components/ratings/RatingSection.svelte';
 	import FoodQualityPanel from '$lib/components/quality/FoodQualityPanel.svelte';
 	import MergeFoodDialog from '$lib/components/foods/MergeFoodDialog.svelte';
 	import FoodEditDialog from '$lib/components/foods/FoodEditDialog.svelte';
@@ -32,6 +33,7 @@
 	import { foodService } from '$lib/services/food-service.svelte';
 	import { entryService } from '$lib/services/entry-service.svelte';
 	import { openLogFood } from '$lib/stores/log-food.svelte';
+	import type { RatingPatch } from '$lib/utils/rating';
 	import * as m from '$lib/paraglide/messages';
 	import type { components } from '$lib/api/generated/schema';
 
@@ -193,6 +195,15 @@
 		}
 	};
 
+	const saveRating = async (id: string, patch: RatingPatch) => {
+		try {
+			await foodService.update(id, patch);
+		} catch (err) {
+			Sentry.captureException(err, { extra: { foodId: id } });
+			toast.error(m.detail_save_failed());
+		}
+	};
+
 	const enrichFood = async () => {
 		if (!food?.barcode) return;
 		enriching = true;
@@ -232,7 +243,7 @@
 			{#snippet actions()}
 				<HeaderAction
 					label={isFavorite ? m.ledger_favorite_remove() : m.ledger_favorite_add()}
-					icon={Star}
+					icon={Heart}
 					filled={isFavorite}
 					aria-pressed={isFavorite}
 					onclick={toggleFavorite}
@@ -296,6 +307,12 @@
 					/>
 					<MacroColumns {columns} />
 				</div>
+				<RatingSection
+					itemId={food.id}
+					rating={food.rating}
+					note={food.ratingNote}
+					onSave={saveRating}
+				/>
 			</div>
 
 			<div class="flex min-w-0 flex-col gap-5 md:gap-6">

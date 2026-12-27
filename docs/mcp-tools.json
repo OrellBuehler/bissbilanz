@@ -319,6 +319,17 @@
 										"description": "Barcode number"
 									},
 									"isFavorite": { "description": "Mark as favorite", "type": "boolean" },
+									"rating": {
+										"anyOf": [
+											{ "type": "integer", "minimum": 1, "maximum": 5 },
+											{ "type": "null" }
+										],
+										"description": "Stars 1-5 (null to clear)"
+									},
+									"ratingNote": {
+										"anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }],
+										"description": "Note on the rating"
+									},
 									"nutriScore": {
 										"anyOf": [
 											{ "type": "string", "enum": ["a", "b", "c", "d", "e"] },
@@ -465,6 +476,17 @@
 										}
 									},
 									"isFavorite": { "description": "Mark as favorite", "type": "boolean" },
+									"rating": {
+										"anyOf": [
+											{ "type": "integer", "minimum": 1, "maximum": 5 },
+											{ "type": "null" }
+										],
+										"description": "Stars 1-5 (null to clear)"
+									},
+									"ratingNote": {
+										"anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }],
+										"description": "Note on the rating"
+									},
 									"imageUrl": {
 										"anyOf": [{ "type": "string", "maxLength": 2048 }, { "type": "null" }],
 										"description": "Image URL or relative path (null to clear)"
@@ -4389,6 +4411,14 @@
 										"anyOf": [{ "type": "string", "maxLength": 64 }, { "type": "null" }]
 									},
 									"isFavorite": { "description": "Mark as favorite", "type": "boolean" },
+									"rating": {
+										"description": "Stars 1-5 (null to clear)",
+										"anyOf": [{ "type": "integer", "minimum": 1, "maximum": 5 }, { "type": "null" }]
+									},
+									"ratingNote": {
+										"description": "Note on the rating",
+										"anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }]
+									},
 									"nutriScore": {
 										"description": "Nutri-Score grade (null to clear)",
 										"anyOf": [
@@ -4809,6 +4839,14 @@
 										}
 									},
 									"isFavorite": { "description": "Mark as favorite", "type": "boolean" },
+									"rating": {
+										"description": "Stars 1-5 (null to clear)",
+										"anyOf": [{ "type": "integer", "minimum": 1, "maximum": 5 }, { "type": "null" }]
+									},
+									"ratingNote": {
+										"description": "Note on the rating",
+										"anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }]
+									},
 									"imageUrl": {
 										"description": "Image URL or relative path (null to clear)",
 										"anyOf": [{ "type": "string", "maxLength": 2048 }, { "type": "null" }]

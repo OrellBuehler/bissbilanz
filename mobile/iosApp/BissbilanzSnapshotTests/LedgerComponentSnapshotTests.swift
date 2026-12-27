@@ -197,7 +197,7 @@ extension SnapshotTests {
                 HStack(spacing: 16) {
                     LedgerSwitch(isOn: true)
                     LedgerSwitch(isOn: false)
-                    LedgerIconButton(systemImage: "star", accessibilityLabel: "Favorite") {}
+                    LedgerIconButton(systemImage: "heart", accessibilityLabel: "Favorite") {}
                     LedgerIconButton(systemImage: "ellipsis", accessibilityLabel: "More") {}
                 }
                 TextField("Search foods", text: .constant("Yogurt"))

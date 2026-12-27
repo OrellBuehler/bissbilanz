@@ -606,6 +606,7 @@ class SyncManagerTest {
                 isFavorite = 0L,
                 barcode = null,
                 jsonData = json.encodeToString(TestFixtures.food(id = "temp_f1", name = "Rice")),
+                rating = null,
             )
             syncQueue.enqueue(SyncOperation.CreateFood(json.encodeToString(foodCreate()), localId = "temp_f1"))
             coEvery { api.createFood(any(), any(), any()) } returns TestFixtures.food(id = "srv-food-1", name = "Rice")
@@ -1376,6 +1377,7 @@ class SyncManagerTest {
                     isFavorite = 0L,
                     barcode = null,
                     jsonData = json.encodeToString(TestFixtures.food(id = id, name = name)),
+                    rating = null,
                 )
             }
             syncQueue.enqueue(SyncOperation.CreateFood(json.encodeToString(foodCreate()), localId = "temp_f1"))
@@ -1556,6 +1558,7 @@ class SyncManagerTest {
                 json.encodeToString(
                     TestFixtures.food(id = id, name = name).copy(calories = 130.0, protein = 2.7, carbs = 28.0, fat = 0.3, fiber = 0.4),
                 ),
+            rating = null,
         )
     }
 
