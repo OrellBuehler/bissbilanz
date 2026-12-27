@@ -35,14 +35,18 @@ const maxDateMillis = 8.64e15
 
 // ParseDate is Date.parse, false for NaN. It reads the ISO 8601 forms of
 // ECMAScript as JavaScriptCore does, PostgreSQL's text form of a timestamptz and
-// the common RFC 1123 forms; the server runs in UTC, so a local time is UTC. The
-// engine's guesses for other free text ("0", "Mar 2 10 PM") are not reproduced:
-// every client sends ISO 8601.
+// the common RFC 1123 forms; the server runs in UTC, so a local time is UTC. A
+// whole number is read too ("2" is February 2001); the engine's guesses for
+// other free text ("1.5", "Mar 2 10 PM") are not reproduced: every client sends
+// ISO 8601.
 func ParseDate(s string) (time.Time, bool) {
 	if t, ok := parseISO(s); ok {
 		return t, true
 	}
 	s = strings.TrimSpace(s)
+	if t, ok, is := parseNumberDate(s); is {
+		return t, ok
+	}
 	for _, layout := range []string{
 		time.RFC1123, time.RFC1123Z, "Mon, _2 Jan 2006 15:04:05 MST", "Mon, _2 Jan 2006 15:04:05 -0700",
 		"_2 Jan 2006 15:04:05 -0700", "_2 Jan 2006 15:04:05 MST", "_2 Jan 2006 15:04:05", "_2 Jan 2006",
@@ -56,6 +60,37 @@ func ParseDate(s string) (time.Time, bool) {
 		}
 	}
 	return time.Time{}, false
+}
+
+// parseNumberDate is JavaScriptCore's reading of a whole number, sign ignored: a
+// month of 2001 up to 12, then a year, with the century added below 100.
+func parseNumberDate(s string) (t time.Time, ok, is bool) {
+	digits := s
+	if digits != "" && (digits[0] == '+' || digits[0] == '-') {
+		digits = digits[1:]
+	}
+	if digits == "" || strings.Trim(digits, "0123456789") != "" {
+		return time.Time{}, false, false
+	}
+	// Past the last year of a Date, and past an int.
+	v, err := strconv.Atoi(digits)
+	if err != nil || v > 275760 {
+		return time.Time{}, false, true
+	}
+	year, month := v, 1
+	switch {
+	case v == 0:
+		year = 2000
+	case v <= 12:
+		year, month = 2001, v
+	case v < 32:
+		return time.Time{}, false, true
+	case v < 50:
+		year = 2000 + v
+	case v < 100:
+		year = 1900 + v
+	}
+	return time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.UTC), true, true
 }
 
 func digitsAt(s string, i, n int) (int, bool) {
