@@ -592,7 +592,35 @@ export const SHOPPING_GROUPS: ({ department: string } & FoodTerms)[] = [
 			'kiwi',
 			'erdbeer',
 			'himbeer',
-			'heidelbeer'
+			'heidelbeer',
+			'brokkoli',
+			'aprikose',
+			'zwetschge',
+			'pflaume',
+			'kirsche',
+			'nektarine',
+			'radieschen',
+			'randen',
+			'wirz',
+			'mangold',
+			'spargel',
+			'lattich',
+			'pak choi',
+			'schnittlauch',
+			'peperoncini',
+			'feigen',
+			'sprossen',
+			'artischocke',
+			'rhabarber',
+			'kefen',
+			'kresse',
+			'pastinake',
+			'chicorée',
+			'endivie',
+			'cicorino',
+			'edamame',
+			'grüne bohnen',
+			'buschbohnen'
 		]
 	}
 ];
@@ -791,7 +819,19 @@ export const BALANCE_TERMS = {
 			'zwetschge',
 			'aprikose',
 			'kirschen',
-			'pflaume'
+			'pflaume',
+			'brokkoli',
+			'nektarine',
+			'wirz',
+			'mangold',
+			'lattich',
+			'pak choi',
+			'artischocke',
+			'rhabarber',
+			'pastinake',
+			'chicorée',
+			'endivie',
+			'cicorino'
 		],
 		not: {
 			labels: [
