@@ -1,5 +1,5 @@
 // Run from the repository root:
-//   bun --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/mealplan.ts
+//   backend/tools/bun.sh --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/mealplan.ts
 import planFixture from '../../../tests/fixtures/shared/meal-plan.json';
 import listFixture from '../../../tests/fixtures/shared/shopping-list.json';
 import { shiftDate } from '../../../src/lib/analytics/date-utils';
