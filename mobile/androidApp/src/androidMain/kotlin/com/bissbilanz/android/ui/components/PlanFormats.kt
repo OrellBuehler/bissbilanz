@@ -1,6 +1,7 @@
 package com.bissbilanz.android.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.bissbilanz.android.R
 import com.bissbilanz.android.util.formatLocalizedNumber
@@ -53,7 +54,7 @@ internal fun planRangeLabel(
     to: String,
     compact: Boolean = false,
 ): String {
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val first = planMonthDay(from, locale)
     return if (from ==
         to

@@ -10,7 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -43,7 +43,7 @@ fun rememberPlanHost(
     onLogged: () -> Unit = {},
 ): PlanHost {
     val viewModel: PlanningViewModel = koinViewModel()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var targetDate by rememberSaveable { mutableStateOf<String?>(null) }
     var targetMeal by rememberSaveable { mutableStateOf("") }
@@ -65,8 +65,8 @@ fun rememberPlanHost(
             scope.launch {
                 val result =
                     snackbarHostState.showSnackbar(
-                        message = context.getString(R.string.food_detail_logged, meal.name),
-                        actionLabel = context.getString(R.string.undo),
+                        message = resources.getString(R.string.food_detail_logged, meal.name),
+                        actionLabel = resources.getString(R.string.undo),
                         duration = SnackbarDuration.Short,
                     )
                 if (result == SnackbarResult.ActionPerformed) {
@@ -112,7 +112,7 @@ fun rememberPlanHost(
                         val result =
                             snackbarHostState.showSnackbar(
                                 message = removed,
-                                actionLabel = if (meal.logged) null else context.getString(R.string.undo),
+                                actionLabel = if (meal.logged) null else resources.getString(R.string.undo),
                                 duration = SnackbarDuration.Short,
                             )
                         if (result == SnackbarResult.ActionPerformed) viewModel.restore(meal, leftoverIds)
@@ -135,7 +135,7 @@ fun rememberPlanHost(
                 keyword = null
                 addFood.clearSnackbar()
                 onLogged()
-                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.food_detail_logged, meal.name)) }
+                scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.food_detail_logged, meal.name)) }
             },
         )
     }
