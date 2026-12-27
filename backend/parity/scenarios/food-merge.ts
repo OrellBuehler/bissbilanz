@@ -362,6 +362,54 @@ scenario(
 );
 
 scenario(
+	'bulk: a row the database refuses, and rows another request takes first',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		const stranger = await t.user({ empty: true });
+		const red = await picture('#f00');
+		await bulk(
+			t,
+			user,
+			[item(t, 'nul', { name: 'a\u0000b' })],
+			{ [`image.${t.id('nul')}`]: red },
+			{ status: 500 }
+		);
+		// What another request does between the lookups and the insert.
+		await t.sql(
+			`CREATE FUNCTION parity_race() RETURNS trigger LANGUAGE plpgsql AS $$
+			BEGIN
+				IF pg_trigger_depth() > 1 THEN RETURN NEW; END IF;
+				IF NEW.name = 'race barcode' THEN RETURN NULL; END IF;
+				IF NEW.name = 'race foreign' THEN NEW.user_id := '${stranger.id}'; END IF;
+				INSERT INTO foods VALUES (NEW.*);
+				IF NEW.name = 'race foreign' THEN RETURN NULL; END IF;
+				RETURN NEW;
+			END $$`
+		);
+		await t.sql(
+			`CREATE TRIGGER parity_race BEFORE INSERT ON foods FOR EACH ROW
+			 WHEN (NEW.name LIKE 'race %') EXECUTE FUNCTION parity_race()`
+		);
+		await bulk(
+			t,
+			user,
+			[item(t, 'race own'), item(t, 'race foreign'), item(t, 'race barcode'), item(t, 'unraced')],
+			{ [`image.${t.id('race own')}`]: red, [`image.${t.id('unraced')}`]: red }
+		);
+		await t.sql(`DROP TRIGGER parity_race ON foods`);
+		await t.sql(`DROP FUNCTION parity_race`);
+
+		await bulk(t, user, [
+			item(t, 'keeper', { labels: ['banana', 'fruit'] }),
+			item(t, 'source', { labels: ['banana', 'yellow'] })
+		]);
+		await merge(t, user, { keeperId: t.id('keeper'), sourceIds: [t.id('source')] });
+		await t.req(user, 'GET', '/api/foods');
+	},
+	{ serial: true, refusals: true }
+);
+
+scenario(
 	'bulk: refusals',
 	async (t) => {
 		const user = await t.user({ empty: true });

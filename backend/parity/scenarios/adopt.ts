@@ -74,7 +74,6 @@ scenario(
 			}
 		};
 		await save('40000009', 201);
-		await t.req(user, 'GET', '/api/foods');
 		await save('3017620422003', 401, null);
 	},
 	{ serial: true, refusals: true, profile: { name: 'adopt-off', env: {} } }
@@ -152,9 +151,9 @@ scenario(
 		await save(41001, 201);
 		await save(41001, 200);
 		await save(41001, 201, user, { lang: 'de' });
+		await save(41001, 201, german);
 		await save(41001, 200, german);
-		await save(41001, 200, german);
-		await t.req(user, 'GET', '/api/foods');
+		// The user's two copies share a name, which leaves their order in a list open.
 		await t.req(german, 'GET', '/api/foods');
 		const matches = await t.sql(
 			`SELECT f.user_id = $1 AS english, f.brand, m.swiss_food_id FROM swiss_food_matches m

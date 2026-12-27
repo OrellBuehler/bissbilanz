@@ -88,7 +88,7 @@ func startJob(ctx context.Context, userID string) (Status, bool, error) {
 	)
 	row := fresh.Clone().Set("userId", userID)
 	started, err := db.One[db.FoodEnrichmentJobsRow](ctx, app.DB(), db.InsertInto(db.FoodEnrichmentJobs, row).Append(
-		db.F(`on conflict ("user_id") do update set ? where ? returning ?`,
+		db.F(`on conflict ("user_id") do update set ? where ? ?`,
 			db.UpdateSet(db.FoodEnrichmentJobs, fresh),
 			db.NotIn(db.Raw("food_enrichment_jobs.state"), active),
 			db.FoodEnrichmentJobs.Returning())))
@@ -129,7 +129,7 @@ func claimJob(ctx context.Context, userID, instance string) (*db.FoodEnrichmentJ
 	set := js.NewObject("state", "running", "leaseOwner", instance, "leaseExpiresAt", leaseUntil,
 		"startedAt", db.Raw("COALESCE(food_enrichment_jobs.started_at, now())"), "updatedAt", sqlNow)
 	return db.One[db.FoodEnrichmentJobsRow](ctx, app.DB(),
-		updateJob(set, ofUser(userID), claimable()).Append(db.F("returning ?", db.FoodEnrichmentJobs.Returning())))
+		updateJob(set, ofUser(userID), claimable()).Append(db.FoodEnrichmentJobs.Returning()))
 }
 
 func renewLease(ctx context.Context, userID, instance string) (bool, error) {

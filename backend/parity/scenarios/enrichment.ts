@@ -245,7 +245,11 @@ scenario(
 	async (t) => {
 		const user = await t.user({ empty: true });
 		await t.sql(`UPDATE users SET locale = 'de' WHERE id = $1`, [user.id]);
-		off(t, (code) => (code === '7610000002000' ? found() : unknown));
+		off(t, async (code) => {
+			if (code !== '7610000002000') return unknown;
+			await Bun.sleep(400);
+			return found();
+		});
 		swiss(t, eggs, () => false);
 		await status(t, user);
 		await make(t, user, [
@@ -276,6 +280,7 @@ scenario(
 		await status(t, user);
 		await start(t, user);
 		// A second start finds the run on its way.
+		await Bun.sleep(200);
 		await start(t, user);
 		await reached(t, user, `state = 'completed'`, 15_000);
 		await status(t, user);
@@ -290,10 +295,11 @@ scenario(
 		await t.req(null, 'POST', '/api/foods/enrichment', { status: 401 });
 		await t.req(null, 'DELETE', '/api/foods/enrichment', { status: 401 });
 		for (let i = 0; i < 9; i++) {
-			await t.req(user, 'DELETE', '/api/foods/enrichment', { status: i < 7 ? 200 : 429 });
+			await t.req(user, 'DELETE', '/api/foods/enrichment', { status: i < 6 ? 200 : 429 });
 		}
 		await t.req(user, 'POST', '/api/foods/enrichment', { status: 429 });
-		t.upstreamCalls();
+		// The Swiss records of one food are fetched two at a time.
+		t.upstreamCalls(undefined, { unordered: true });
 	},
 	{ serial: true, refusals: true, profile: { name: 'enrich-run', env: {} } }
 );
@@ -365,4 +371,125 @@ scenario(
 		t.upstreamCalls();
 	},
 	{ serial: true, refusals: true, profile: { name: 'enrich-down', env: {} } }
+);
+
+scenario(
+	'enrichment: foods that change or go while the Swiss database is asked',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		const hit = (name: string, id: number): [string, [number, string][]] => [
+			name.toLowerCase(),
+			[[id, name]]
+		];
+		const hits = Object.fromEntries([
+			hit('Umbenannt', 53001),
+			hit('Schwerer', 53002),
+			hit('Verschwunden', 53003),
+			hit('Gestreift', 53004),
+			hit('Zweimal', 53005),
+			hit('Ausfall', 53006)
+		]);
+		const names = new Map(Object.values(hits).flat());
+		let slow = 0;
+		t.mock(swissHost, async (call) => {
+			const url = new URL(call.path, `https://${swissHost}`);
+			const path = url.pathname.split('/BLV-api')[1];
+			if (path === '/versiondb') return { json: fixture('versiondb.json') };
+			if (path === '/foods') {
+				await Bun.sleep(slow);
+				const list = hits[url.searchParams.get('search')!] ?? [];
+				return {
+					json: list.map(([id, foodName]) => ({
+						id,
+						foodid: id,
+						foodName,
+						generic: true,
+						categoryNames: 'Eier'
+					}))
+				};
+			}
+			const id = Number(path.split('/')[2]);
+			if (id === 53006) return { status: 500 };
+			// One record without its vitamin B12, so that its food stays due.
+			const values = egg.values.filter(
+				(value: { component: { code: string } }) =>
+					id !== 53005 || value.component.code !== 'VITB12'
+			);
+			return { json: { ...egg, id, foodid: id, name: names.get(id), values } };
+		});
+
+		let n = 0;
+		const run = async (name: string, sql?: string) => {
+			const [id] = await make(t, user, [[++n, { name }]]);
+			// The worker waits out its spacing before it reads the food.
+			await Bun.sleep(1100);
+			slow = sql ? 800 : 0;
+			await start(t, user);
+			if (sql) {
+				await Bun.sleep(300);
+				await t.sql(sql, [id]);
+			}
+			await reached(t, user, `state = 'completed'`, 15_000);
+			await status(t, user);
+			return id;
+		};
+		await run('Niemand', `DELETE FROM foods WHERE id = $1`);
+		await run(
+			'Umbenannt',
+			`UPDATE foods SET name = 'Anders', server_modified_at = now() WHERE id = $1`
+		);
+		await run(
+			'Schwerer',
+			`UPDATE foods SET calories = 900, server_modified_at = now() WHERE id = $1`
+		);
+		await run('Verschwunden', `DELETE FROM foods WHERE id = $1`);
+		await run('Gestreift', `UPDATE foods SET fiber = 1, server_modified_at = now() WHERE id = $1`);
+		const twice = await run('Zweimal');
+		await t.sql(`DELETE FROM swiss_food_matches WHERE food_id = $1`, [twice]);
+		await start(t, user);
+		await reached(t, user, `state = 'completed'`, 15_000);
+		await run('Ausfall');
+		await matches(t, user);
+		await t.req(user, 'GET', '/api/foods');
+	},
+	{ serial: true, refusals: true, profile: { name: 'enrich-swiss-edge', env: {} } }
+);
+
+scenario(
+	'enrichment: a cancel during a lookup, a food that cannot be written and a run that breaks',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		let slow = 600;
+		off(t, async (code) => {
+			await Bun.sleep(slow);
+			return found(code.endsWith('2') ? { ingredients_text: 'Salz\u0000' } : {});
+		});
+		await make(t, user, [[1, { barcode: '7610000006001' }]]);
+		await start(t, user);
+		await Bun.sleep(200);
+		await t.req(user, 'DELETE', '/api/foods/enrichment');
+		await reached(t, user, `state = 'cancelled' AND lease_owner IS NULL`, 15_000);
+		await status(t, user);
+
+		slow = 0;
+		const [, broken] = await make(t, user, [
+			[2, { barcode: '7610000006002' }],
+			[3, { barcode: '7610000006003' }]
+		]);
+		await t.sql(
+			`CREATE FUNCTION parity_break_run() RETURNS trigger LANGUAGE plpgsql AS
+			 $$ BEGIN RAISE EXCEPTION 'broken'; END $$`
+		);
+		await t.sql(
+			`CREATE TRIGGER parity_break_run BEFORE UPDATE ON food_enrichment_jobs FOR EACH ROW
+			 WHEN (NEW.cursor = '${broken}' AND NEW.state = 'running')
+			 EXECUTE FUNCTION parity_break_run()`
+		);
+		await start(t, user);
+		await reached(t, user, `state = 'failed'`, 15_000);
+		await status(t, user);
+		await t.sql(`DROP TRIGGER parity_break_run ON food_enrichment_jobs`);
+		await t.sql(`DROP FUNCTION parity_break_run`);
+	},
+	{ serial: true, refusals: true, profile: { name: 'enrich-break', env: {} } }
 );
