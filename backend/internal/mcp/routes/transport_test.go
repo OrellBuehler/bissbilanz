@@ -1,11 +1,13 @@
 package routes
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 )
@@ -45,5 +47,33 @@ func TestChunkedBodyIsNotKept(t *testing.T) {
 	}
 	if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used > 48 {
 		t.Fatalf("%d MB allocated", used)
+	}
+}
+
+// A stream opened while its session is being closed ends with it.
+func TestStreamOfClosingSession(t *testing.T) {
+	for range 20000 {
+		s := newSession("u")
+		s.initialized = true
+		request := httptest.NewRequest(http.MethodGet, "/x", nil)
+		request.Header.Set("Accept", "text/event-stream")
+		start, done := make(chan struct{}), make(chan struct{})
+		go func() {
+			<-start
+			s.close()
+			close(done)
+		}()
+		close(start)
+		response, _ := s.handleGet(&web.Event{Request: request, Method: http.MethodGet})
+		<-done
+		if response.Status != 200 {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		err := response.Stream(ctx, recorder{httptest.NewRecorder()})
+		cancel()
+		if err != nil {
+			t.Fatal("the stream outlived its session: ", err)
+		}
 	}
 }

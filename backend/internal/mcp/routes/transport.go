@@ -199,6 +199,10 @@ func (s *session) handlePost(e *web.Event) (*web.Response, string, error) {
 	st := newStream()
 	streamID := auth.NewUUID()
 	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return gone()
+	}
 	for _, m := range messages {
 		if m.Kind == protocol.Request {
 			s.streams[streamID] = st
@@ -360,6 +364,9 @@ func (s *session) handleGet(e *web.Event) (*web.Response, string) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.closed {
+		return sessionGone()
+	}
 	if s.standalone != nil {
 		return transportError(409, -32000, "Conflict: Only one SSE stream is allowed per session")
 	}
