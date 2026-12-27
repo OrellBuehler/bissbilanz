@@ -4,15 +4,17 @@ import {
 	mkdirSync,
 	readFileSync,
 	readdirSync,
+	realpathSync,
 	rmSync,
 	statSync,
 	writeFileSync
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { openSync } from 'node:fs';
 import { BASE_ENV, PUBLIC_ORIGIN, ROOT, WORK_DIR, type Side } from './config';
 import { urlOf } from './database';
+import { sha256 } from './ids';
 import type { Upstream } from './upstream';
 
 export type Profile = {
@@ -22,6 +24,9 @@ export type Profile = {
 	/** Puts a page server behind the Go server, as in production; without one, what is not ported answers 501. */
 	pages?: boolean;
 };
+
+/** Beside the real build/, where its imports find node_modules. */
+const tsBuild = () => join(dirname(realpathSync(join(ROOT, 'build'))), 'backend/.parity/ts-build');
 
 const newest = (dir: string): number => {
 	let latest = 0;
@@ -33,35 +38,60 @@ const newest = (dir: string): number => {
 	return latest;
 };
 
+/** The build belongs to this state of src/, or is newer than every file in it. */
+const isCurrent = (built: string) => {
+	if (!existsSync(built)) return false;
+	const git = (...args: string[]) =>
+		spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
+	const mark = join(realpathSync(join(ROOT, 'build')), '.source-tree');
+	const tree = git('status', '--porcelain', 'src', 'messages')
+		? undefined
+		: `${git('rev-parse', 'HEAD:src')} ${git('rev-parse', 'HEAD:messages')}`;
+	if (tree && existsSync(mark) && readFileSync(mark, 'utf8') === tree) return true;
+	if (statSync(built).mtimeMs < newest(join(ROOT, 'src'))) return false;
+	if (tree) writeFileSync(mark, tree);
+	return true;
+};
+
 /**
  * A copy of the production build whose DNS and HTTP/2 imports lead to the shims.
- * Built again only when src/ is newer than the last build.
+ * Built again only when src/ has changed since; worktrees of one repository share
+ * it through a link to the main checkout's build/ (see tools/worktree.sh).
  */
 export const prepareTsServer = () => {
 	const built = join(ROOT, 'build/server/index.js');
-	if (!existsSync(built) || statSync(built).mtimeMs < newest(join(ROOT, 'src'))) {
+	if (!isCurrent(built)) {
 		console.log('building the TypeScript server …');
 		const result = spawnSync('bun', ['run', 'build'], { cwd: ROOT, encoding: 'utf8' });
 		if (result.status !== 0) throw new Error(`build failed\n${result.stdout}\n${result.stderr}`);
+		if (!isCurrent(built)) throw new Error('the build is older than src/');
 	}
-	const copy = join(WORK_DIR, 'ts-build');
+	const copy = tsBuild();
 	const stamp = join(copy, '.stamp');
-	const shims = ['dns', 'http2'].map((name) => join(import.meta.dirname, `ts-shim-${name}.ts`));
-	const wanted = [built, ...shims].map((path) => String(statSync(path).mtimeMs)).join(' ');
+	const shims = ['ts-shim', 'ts-shim-dns', 'ts-shim-http2'].map((name) =>
+		readFileSync(join(import.meta.dirname, `${name}.ts`), 'utf8')
+	);
+	const wanted = sha256([statSync(built).mtimeMs, ...shims].join('\n'));
 	if (existsSync(stamp) && readFileSync(stamp, 'utf8') === wanted) return copy;
 	rmSync(copy, { recursive: true, force: true });
 	cpSync(join(ROOT, 'build'), copy, {
 		recursive: true,
 		filter: (path) => !/\.(map|br|gz)$/.test(path)
 	});
+	for (const [i, name] of ['ts-shim', 'ts-shim-dns', 'ts-shim-http2'].entries()) {
+		writeFileSync(join(copy, `${name}.ts`), shims[i]);
+	}
 	const chunks = join(copy, 'server/chunks');
 	for (const file of readdirSync(chunks)) {
 		if (!file.endsWith('.js')) continue;
 		const path = join(chunks, file);
 		const code = readFileSync(path, 'utf8');
 		const patched = code
-			.replace(/from ?"(node:)?dns\/promises"/g, `from ${JSON.stringify(shims[0])}`)
-			.replace(/from ?"node:http2"/g, `from ${JSON.stringify(shims[1])}`);
+			.replace(
+				/from ?"(node:)?dns\/promises"/g,
+				`from ${JSON.stringify(join(copy, 'ts-shim-dns.ts'))}`
+			)
+			.replace(/from ?"node:http2"/g, `from ${JSON.stringify(join(copy, 'ts-shim-http2.ts'))}`);
 		if (patched !== code) writeFileSync(path, patched);
 	}
 	writeFileSync(stamp, wanted);
@@ -142,8 +172,8 @@ export class Server {
 						[
 							'--no-env-file',
 							'--preload',
-							join(import.meta.dirname, 'ts-shim.ts'),
-							join(WORK_DIR, 'ts-build/index.js')
+							join(tsBuild(), 'ts-shim.ts'),
+							join(tsBuild(), 'index.js')
 						]
 					]
 				: [join(WORK_DIR, 'bissbilanz-go'), []];

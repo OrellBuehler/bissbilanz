@@ -85,18 +85,17 @@ const accepted = [...candidates]
 			throw err;
 		}
 	})
-	.map((name) => name.toLowerCase())
 	.sort();
 writeFileSync(
-	join(out, 'zod/zones_gen.go'),
-	`${header}package zod
+	join(out, 'intl/zones_gen.go'),
+	`${header}package intl
 
 var zoneNames = []string{
-${goStrings([...new Set(accepted)])}}
+${goStrings(accepted)}}
 `
 );
 
-Bun.spawnSync(['gofmt', '-w', join(out, 'nutrients'), join(out, 'zod')]);
+Bun.spawnSync(['gofmt', '-w', join(out, 'intl'), join(out, 'nutrients'), join(out, 'zod')]);
 
 console.log(`${schemas.size} schemas, ${functions.size} functions`);
 for (const name of functions.values()) console.log(`  ${name}`);

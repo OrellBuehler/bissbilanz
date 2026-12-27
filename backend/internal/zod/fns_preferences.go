@@ -1,10 +1,9 @@
 package zod
 
 import (
-	"regexp"
-	"slices"
 	"strconv"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/intl"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/nutrients"
 )
@@ -38,24 +37,7 @@ var _ = superRefine(
 	customReferences,
 	"preferencesUpdateSchema.customNutrientReferences.superRefine")
 
-var offsetZone = regexp.MustCompile(`^[+-]([01][0-9]|2[0-3])(:?[0-5][0-9])?$`)
-
-// IsTimeZone reports whether Bun's Intl.DateTimeFormat accepts the zone name.
-func IsTimeZone(name string) bool {
-	if offsetZone.MatchString(name) {
-		return true
-	}
-	lower := []byte(name)
-	for i, c := range lower {
-		if c >= 'A' && c <= 'Z' {
-			lower[i] = c + 'a' - 'A'
-		}
-	}
-	_, found := slices.BinarySearch(zoneNames, string(lower))
-	return found
-}
-
-func timeZone(v any) bool { return IsTimeZone(str(v)) }
+func timeZone(v any) bool { return intl.IsTimeZone(str(v)) }
 
 var _ = refine(
 	"b87fdb4658025fd8f14143ff3c99da8b54f5053285380db0ffcdded3792cc8f8",
