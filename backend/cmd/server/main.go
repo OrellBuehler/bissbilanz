@@ -21,6 +21,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/config"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/enrichment"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/hooks"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/images"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/jobs"
@@ -77,6 +78,7 @@ func run() error {
 		{Name: "swiss-food-searches-cleanup", Run: swissfoods.Cleanup},
 	})
 	mcproutes.StartSweep(ctx)
+	enrichment.StartWorker(ctx)
 
 	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
 	if err := handler.ConfigureFromEnv(os.LookupEnv); err != nil {
