@@ -4,6 +4,7 @@ package internal
 import (
 	"log"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/account"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/admin"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/authroutes"
@@ -52,6 +53,7 @@ func Routes() *web.Router {
 	signinroutes.Routes(r)
 	supplements.Routes(r)
 	push.Routes(r)
+	account.Routes(r)
 	return r
 }
 
