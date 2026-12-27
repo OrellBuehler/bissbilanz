@@ -6,7 +6,7 @@ let built = 0;
 vi.mock('$lib/server/export', () => ({
 	buildAccountExport: async () => {
 		built += 1;
-		return new Uint8Array([80, 75]);
+		return new Response(new Uint8Array([80, 75])).body;
 	}
 }));
 vi.mock('$lib/server/rate-limit', () => ({ rateLimit: () => {} }));
@@ -26,6 +26,7 @@ describe('GET /api/account/export', () => {
 		const response = await GET(withScopes(undefined));
 		expect(response.status).toBe(200);
 		expect(response.headers.get('content-type')).toBe('application/zip');
+		expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([80, 75]));
 	});
 
 	test('exports for the first-party mobile token', async () => {

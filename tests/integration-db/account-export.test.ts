@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8 } from 'fflate';
 import {
 	createTestDatabase,
 	dropTestDatabase,
 	runTestMigrations,
 	getTestDB,
-	closeTestDB
+	closeTestDB,
+	unzipStream
 } from './helpers';
 import {
 	users,
@@ -156,7 +157,7 @@ describe('buildAccountExport (integration)', () => {
 	it('produces a zip with canonical JSON, CSVs, and no foreign data', async () => {
 		const { buildAccountExport } = await import('$lib/server/export');
 		const archive = await buildAccountExport(userAId);
-		const entries = unzipSync(archive);
+		const entries = await unzipStream(archive);
 
 		expect(Object.keys(entries).sort()).toEqual([
 			'README.txt',
@@ -219,5 +220,52 @@ describe('buildAccountExport (integration)', () => {
 
 		const weightCsv = strFromU8(entries['csv/weight.csv']);
 		expect(weightCsv).toContain('2026-08-01,80.4,2026-08-01T06:30:00.000Z,');
+	});
+
+	it('pages through a big account without losing or reordering rows', async () => {
+		const db = getTestDB(dbUrl);
+		const [user] = await db.insert(users).values({ infomaniakSub: 'export-big' }).returning();
+		const rows = await db
+			.insert(foods)
+			.values(
+				Array.from({ length: 1203 }, (_, index) => ({
+					userId: user.id,
+					name: `Food ${String(index % 700).padStart(4, '0')}`,
+					servingSize: 100,
+					servingUnit: 'g' as const,
+					calories: index,
+					protein: 1,
+					carbs: 2,
+					fat: 3,
+					fiber: 4
+				}))
+			)
+			.returning({ id: foods.id });
+		await db.insert(foodEntries).values(
+			rows.map((food, index) => ({
+				userId: user.id,
+				foodId: food.id,
+				date: `2026-07-${String((index % 28) + 1).padStart(2, '0')}`,
+				mealType: 'Lunch',
+				servings: 1
+			}))
+		);
+
+		const { buildAccountExport } = await import('$lib/server/export');
+		const entries = await unzipStream(await buildAccountExport(user.id));
+
+		const text = strFromU8(entries['bissbilanz.json']);
+		const json = JSON.parse(text);
+		expect(text).toBe(JSON.stringify(json, null, '\t'));
+		expect(new Set(json.foods.map((food: any) => food.id)).size).toBe(1203);
+		const names = json.foods.map((food: any) => food.name);
+		expect(names).toEqual([...names].sort());
+		expect(new Set(json.entries.map((entry: any) => entry.id)).size).toBe(1203);
+		const dates = json.entries.map((entry: any) => entry.date);
+		expect(dates).toEqual([...dates].sort());
+
+		const csvNames = strFromU8(entries['csv/foods.csv']).trimEnd().split('\r\n').slice(1);
+		expect(csvNames.map((line) => line.split(',')[0])).toEqual(names);
+		expect(strFromU8(entries['csv/food-entries.csv']).trimEnd().split('\r\n')).toHaveLength(1204);
 	});
 });

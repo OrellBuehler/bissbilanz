@@ -361,8 +361,8 @@ describe('training in the account', () => {
 		await seed();
 		const { buildAccountExport } = await import('$lib/server/export');
 		const { parseImportFile, runImport } = await import('$lib/server/import');
-		const archive = await buildAccountExport(userA.id);
-		const files = unzipSync(archive);
+		const archive = await new Response(await buildAccountExport(userA.id)).arrayBuffer();
+		const files = unzipSync(new Uint8Array(archive));
 		const csv = strFromU8(
 			Object.entries(files).find(([name]) => name.endsWith('csv/training-sets.csv'))![1]
 		);
