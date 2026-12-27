@@ -21,7 +21,7 @@ export type Profile = {
 	name: string;
 	env?: Record<string, string | undefined>;
 	now?: string;
-	/** Puts a page server behind the Go server, as in production; without one, what is not ported answers 501. */
+	/** The Go server starts a page server, as in production; without one, what is not ported answers 501. */
 	pages?: boolean;
 };
 
@@ -146,8 +146,7 @@ export class Server {
 		readonly url: string,
 		readonly logFile: string,
 		readonly uploads: string,
-		private readonly child: ChildProcess,
-		private readonly pages?: Server
+		private readonly child: ChildProcess
 	) {}
 
 	static async start(
@@ -156,27 +155,21 @@ export class Server {
 		database: string,
 		upstream: Upstream,
 		profile: Profile,
-		shift: number,
-		role = side as string
+		shift: number
 	): Promise<Server> {
-		const pages =
-			profile.pages && side === 'go'
-				? await Server.start(
-						'ts',
-						run,
-						database,
-						upstream,
-						{ ...profile, env: { ...profile.env, PAGES_ONLY: 'true' } },
-						shift,
-						'pages'
-					)
-				: undefined;
 		const port = freePort();
 		const dir = join(WORK_DIR, 'runs', run);
-		const uploads = join(dir, `uploads-${role}-${profile.name}`);
+		const uploads = join(dir, `uploads-${side}-${profile.name}`);
 		mkdirSync(uploads, { recursive: true });
-		const logFile = join(dir, `${role}-${profile.name}.log`);
+		const logFile = join(dir, `${side}-${profile.name}.log`);
 		const log = openSync(logFile, 'w');
+		const ts = [
+			join(ROOT, 'backend/tools/bun.sh'),
+			'--no-env-file',
+			'--preload',
+			join(tsBuild(), 'ts-shim.ts'),
+			join(tsBuild(), 'index.js')
+		];
 		const env: Record<string, string | undefined> = {
 			PATH: process.env.PATH,
 			HOME: process.env.HOME,
@@ -189,29 +182,18 @@ export class Server {
 			PARITY_UPSTREAM: upstream.url[side],
 			PARITY_UPSTREAM_H2: upstream.h2[side],
 			PARITY_SHIFT_MS: String(shift),
-			PAGES_URL: pages?.url,
+			PAGES_COMMAND: profile.pages && side === 'go' ? ts.join(' ') : undefined,
 			GOCOVERDIR: LINES_DIR,
 			...profile.env
 		};
-		const [command, args] =
-			side === 'ts'
-				? [
-						join(ROOT, 'backend/tools/bun.sh'),
-						[
-							'--no-env-file',
-							'--preload',
-							join(tsBuild(), 'ts-shim.ts'),
-							join(tsBuild(), 'index.js')
-						]
-					]
-				: [join(WORK_DIR, 'bissbilanz-go'), []];
-		const child = spawn(command as string, args as string[], {
+		const [command, ...args] = side === 'ts' ? ts : [join(WORK_DIR, 'bissbilanz-go')];
+		const child = spawn(command, args, {
 			cwd: ROOT,
 			env: env as NodeJS.ProcessEnv,
 			stdio: ['ignore', log, log]
 		});
 		children.add(child);
-		const server = new Server(side, `http://127.0.0.1:${port}`, logFile, uploads, child, pages);
+		const server = new Server(side, `http://127.0.0.1:${port}`, logFile, uploads, child);
 		await server.ready();
 		return server;
 	}
@@ -247,7 +229,6 @@ export class Server {
 	 * connections the harness keeps open, and outlive it.
 	 */
 	async stop() {
-		await this.pages?.stop();
 		if (this.child.exitCode !== null || this.child.signalCode !== null) return;
 		const gone = new Promise<void>((resolve) => this.child.once('exit', () => resolve()));
 		this.child.kill(this.side === 'ts' ? 'SIGKILL' : 'SIGTERM');
