@@ -68,7 +68,8 @@ const map: [RegExp, string][] = [
 	[/^routes\/api\/(auth)\//, 'signin/routes'],
 
 	[
-		/^lib\/server\/(public-ip|image-download|images|image-cleanup|upload|zip-file)\.ts|^lib\/utils\/thumbnail/,
+		[/^lib\/server\/public-ip\.ts/, 'outbound'],
+		/^lib\/server\/(image-download|images|image-cleanup|upload|zip-file)\.ts|^lib\/utils\/thumbnail/,
 		'images'
 	],
 	[/^routes\/(api\/images|uploads)\//, 'images'],
