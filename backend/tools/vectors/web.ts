@@ -43,7 +43,14 @@ const headers = [
 	'form-data; name="a\\\\"; filename="b\\"; x.png"',
 	'form-data; name="ima%22ge"; filename="ü🥐 a\\"b.png"',
 	'form-data; name=""; filename="a.png"',
-	"form-data; name='a'"
+	"form-data; name='a'",
+	'form-data; name="a\0b"',
+	'form-data; name="\0a"',
+	'form-data; name="a"; filename="x\0.png"',
+	'form-data; name="a"; filename="x.png\0"',
+	'form-data; name="a"; filename="\0x.png"',
+	'form-data; name="a\0bcdefg"; filename="a\0bcdefgh"',
+	'form-data; name="a\0bcdeé"; filename="a\0bcdé"'
 ].map(disposition);
 const names = [
 	'a.png',
@@ -179,7 +186,8 @@ for (const type of [
 	'xapplication/x-www-form-urlencodedy',
 	'application/x-www-form-urlencoded; multipart/form-data; boundary=XX'
 ]) {
-	for (const body of ['', 'a=1&b=x+y%20z&a=%F0%9F%A5%90&c', '\uFEFFa=1', plain]) add(body, type);
+	for (const body of ['', 'a=1&b=x+y%20z&a=%F0%9F%A5%90&c', '\uFEFFa=1', '?a=1&?b=2', plain])
+		add(body, type);
 }
 
 const r = randomizer(7);
