@@ -16,6 +16,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/mealtypes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/openfoodfacts"
 	preferencesroutes "github.com/OrellBuehler/bissbilanz/backend/internal/preferences/routes"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/recaps"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/reminders"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/sleep"
@@ -40,6 +41,7 @@ func Routes() *web.Router {
 	mcproutes.Routes(r)
 	foodroutes.Routes(r)
 	stats.Routes(r)
+	recaps.Routes(r)
 	return r
 }
 
