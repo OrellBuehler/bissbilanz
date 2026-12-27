@@ -71,6 +71,8 @@ private const val EPSILON = 1e-6
 
 private fun roundTenth(value: Double) = jsRound(value * 10) / 10
 
+private fun useAmount(value: Double): Double? = roundTenth(value).takeIf { it != 0.0 }
+
 private fun roundUp(value: Double) = ceil(value - EPSILON)
 
 private fun isWhole(value: Double) = value % 1.0 == 0.0
@@ -126,7 +128,7 @@ private fun pieces(input: ShoppingInput): List<Piece> {
             val size = convertQuantityForMacros(food.servingSize, food.servingUnit, unit)
             // A food kept per 100 g or per gram has no pack or piece to count.
             val perPiece = size != 100.0 && size != 1.0 && isWhole(servings)
-            val use = ShoppingUse(cook.date, cook.mealType, null, roundTenth(servings * size), if (perPiece) servings else null)
+            val use = ShoppingUse(cook.date, cook.mealType, null, useAmount(servings * size), if (perPiece) servings else null)
             return@flatMap listOf(Piece(food, use, unit))
         }
         val recipe = cook.recipeId?.let { recipes[it] }
@@ -136,7 +138,7 @@ private fun pieces(input: ShoppingInput): List<Piece> {
             val unit = baseUnit(ingredient.servingUnit)
             val amount =
                 convertQuantityForMacros(ingredient.quantity, ingredient.servingUnit, unit) * servings / recipe.totalServings
-            Piece(ofFood, ShoppingUse(cook.date, cook.mealType, recipe.name, roundTenth(amount), null), unit)
+            Piece(ofFood, ShoppingUse(cook.date, cook.mealType, recipe.name, useAmount(amount), null), unit)
         }
     }
 }
@@ -219,7 +221,7 @@ fun shoppingNeeds(input: ShoppingInput): List<ShoppingNeed> {
         if (known != null && pieceSize(known) == pieceSize(use)) {
             need.uses[index] =
                 known.copy(
-                    amount = roundTenth((known.amount ?: 0.0) + (use.amount ?: 0.0)),
+                    amount = useAmount((known.amount ?: 0.0) + (use.amount ?: 0.0)),
                     count = known.count?.let { it + (use.count ?: 0.0) },
                 )
         } else {
@@ -235,7 +237,8 @@ fun shoppingNeeds(input: ShoppingInput): List<ShoppingNeed> {
 /**
  * What to change so the list holds what the plan needs in a period. The user's own
  * items and ticked ones stay; what was ticked for a meal is not asked for again.
- * Needs of days outside the period stay too, until they are over.
+ * Needs of days outside the period stay too, until they are over. Rows for the same
+ * thing (two devices built the list offline) become one.
  */
 fun rebuildShoppingList(
     input: ShoppingInput,
@@ -245,7 +248,8 @@ fun rebuildShoppingList(
 ): ShoppingChanges {
     val planned = items.filter { it.fromPlan }
     val ticked = planned.filter { it.checked }
-    val open = planned.filter { !it.checked }.associateBy { mergeKey(it.key, it.unit, it.category) }
+    val unticked = planned.filter { !it.checked }
+    val open = unticked.asReversed().associateBy { mergeKey(it.key, it.unit, it.category) }
     val isOver = { use: ShoppingUse -> use.date < today && use.date < input.from }
 
     val wanted = LinkedHashMap<String, PlanItem>()
@@ -281,8 +285,14 @@ fun rebuildShoppingList(
             },
         )
     }
-    for (item in open.values) {
-        add(item.copy(id = ""), item.uses.filter { (it.date < input.from || it.date > input.to) && !isOver(it) })
+    for (item in unticked) {
+        val known = wanted[mergeKey(item.key, item.unit, item.category)]?.uses.orEmpty()
+        add(
+            item.copy(id = ""),
+            item.uses.filter { use ->
+                (use.date < input.from || use.date > input.to) && !isOver(use) && known.none { sameUse(it, use) }
+            },
+        )
     }
 
     val create = mutableListOf<PlanItem>()
@@ -301,7 +311,8 @@ fun rebuildShoppingList(
     val remove =
         planned
             .filter { item ->
-                if (item.checked) item.uses.all(isOver) else mergeKey(item.key, item.unit, item.category) !in wanted
+                val key = mergeKey(item.key, item.unit, item.category)
+                if (item.checked) item.uses.all(isOver) else key !in wanted || open[key] !== item
             }.map { it.id }
     return ShoppingChanges(create, update, remove, wanted.size)
 }

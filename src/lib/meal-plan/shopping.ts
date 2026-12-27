@@ -104,7 +104,7 @@ const pieces = (input: ShoppingInput): Piece[] => {
 					use: {
 						...use,
 						name: null,
-						amount: roundTenth(servings * size),
+						amount: roundTenth(servings * size) || null,
 						count: perPiece ? servings : null
 					}
 				}
@@ -129,7 +129,7 @@ const pieces = (input: ShoppingInput): Piece[] => {
 					food: ofFood,
 					unit,
 					perPiece: false,
-					use: { ...use, name: recipe.name, amount: roundTenth(amount), count: null }
+					use: { ...use, name: recipe.name, amount: roundTenth(amount) || null, count: null }
 				}
 			];
 		});
@@ -195,7 +195,7 @@ export const shoppingNeeds = (input: ShoppingInput): ShoppingNeed[] => {
 		}
 		const known = need.uses.find((other) => sameUse(other, use));
 		if (known && pieceSize(known) === pieceSize(use)) {
-			known.amount = roundTenth((known.amount ?? 0) + (use.amount ?? 0));
+			known.amount = roundTenth((known.amount ?? 0) + (use.amount ?? 0)) || null;
 			known.count = known.count === null ? null : known.count + (use.count ?? 0);
 		} else {
 			need.uses.push({ ...use });
@@ -217,7 +217,8 @@ export type ShoppingChanges = {
 /**
  * What to change so the list holds what the plan needs in a period. The user's own
  * items and ticked ones stay; what was ticked for a meal is not asked for again.
- * Needs of days outside the period stay too, until they are over.
+ * Needs of days outside the period stay too, until they are over. Rows for the same
+ * thing (two devices built the list offline) become one.
  */
 export const rebuildShoppingList = (
 	input: ShoppingInput & { today: string; items: ShoppingItem[]; ids: string[] }
@@ -225,9 +226,8 @@ export const rebuildShoppingList = (
 	const { from, to, today, items } = input;
 	const planned = items.filter((item) => item.fromPlan);
 	const ticked = planned.filter((item) => item.checked);
-	const open = new Map(
-		planned.filter((item) => !item.checked).map((item) => [mergeKey(item), item])
-	);
+	const unticked = planned.filter((item) => !item.checked);
+	const open = new Map([...unticked].reverse().map((item) => [mergeKey(item), item]));
 	const isOver = (use: ShoppingUse) => use.date < today && use.date < from;
 
 	const wanted = new Map<string, Omit<ShoppingItem, 'id'>>();
@@ -259,11 +259,17 @@ export const rebuildShoppingList = (
 			})
 		);
 	}
-	for (const item of open.values()) {
+	for (const item of unticked) {
 		const { id: _id, ...rest } = item;
+		const known = wanted.get(mergeKey(item))?.uses ?? [];
 		add(
 			rest,
-			item.uses.filter((use) => (use.date < from || use.date > to) && !isOver(use))
+			item.uses.filter(
+				(use) =>
+					(use.date < from || use.date > to) &&
+					!isOver(use) &&
+					!known.some((other) => sameUse(other, use))
+			)
 		);
 	}
 
@@ -279,7 +285,11 @@ export const rebuildShoppingList = (
 		}
 	}
 	changes.remove = planned
-		.filter((item) => (item.checked ? item.uses.every(isOver) : !wanted.has(mergeKey(item))))
+		.filter((item) =>
+			item.checked
+				? item.uses.every(isOver)
+				: !wanted.has(mergeKey(item)) || open.get(mergeKey(item)) !== item
+		)
 		.map((item) => item.id);
 	return changes;
 };
