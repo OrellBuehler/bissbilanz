@@ -27,7 +27,7 @@ func Redirect(target string) error {
 type transport struct{ next http.RoundTripper }
 
 // What Bun's fetch sends where a request says nothing else.
-var fetchHeaders = map[string]string{"User-Agent": "Bun/1.4.5", "Accept": "*/*"}
+var fetchHeaders = map[string]string{"User-Agent": "Bun/1.4.2", "Accept": "*/*"}
 
 func (t transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	host := r.Host
