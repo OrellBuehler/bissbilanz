@@ -166,6 +166,23 @@ struct MealPlanBalanceTests {
         #expect(FillGapsModel.rules(harness.defaults, among: ["Lunch"]).mealTypes == FillRules().mealTypes)
     }
 
+    @Test("Changing a rule keeps a stored meal this device does not know")
+    func unknownMealTypeStays() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        var stored = FillRules()
+        stored.mealTypes = ["Brunch", "Dinner"]
+        harness.defaults.set(LocalStoreCoding.encode(stored), forKey: FillGapsModel.rulesKey)
+        let model = try await Self.model(harness)
+        #expect(model.rules.mealTypes == ["Dinner"])
+
+        var rules = model.rules
+        rules.maxPerWeek = 3
+        await model.setRules(rules)
+
+        #expect(model.rules.mealTypes == ["Dinner"])
+        #expect(FillGapsModel.storedRules(harness.defaults).mealTypes == ["Dinner", "Brunch"])
+    }
+
     @Test("A meal planned elsewhere is no gap any more when the plan is read again")
     func plannedMeanwhile() async throws {
         let harness = try RepositoryHarness(mode: .local)

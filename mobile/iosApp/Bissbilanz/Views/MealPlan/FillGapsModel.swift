@@ -140,7 +140,12 @@ final class FillGapsModel {
         if rules.mealTypes.isEmpty { rules.mealTypes = self.rules.mealTypes }
         rules.mealTypes.sort { MealPlanText.rank($0, in: mealTypes) < MealPlanText.rank($1, in: mealTypes) }
         self.rules = rules
-        defaults.set(LocalStoreCoding.encode(rules), forKey: Self.rulesKey)
+        // A meal this device does not know now, such as one not logged for long, stays stored.
+        var stored = rules
+        stored.mealTypes += Self.storedRules(defaults).mealTypes.filter { type in
+            !mealTypes.contains { MealPlanText.isSameMealType($0, type) }
+        }
+        defaults.set(LocalStoreCoding.encode(stored), forKey: Self.rulesKey)
         await suggest()
     }
 

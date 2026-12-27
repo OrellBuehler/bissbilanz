@@ -77,15 +77,25 @@ struct FillGapsSheet: View {
         )
     }
 
-    /// Best effort: without the server the suggestion is made of what is on the device.
-    /// Today's entries belong to Today's own refresh.
+    /// Best effort and a few seconds at most: without the server the suggestion is made
+    /// of what is on the device. Today's entries belong to Today's own refresh.
     private func backfill() async {
         guard !appMode.isLocal, connectivity.isOnline else { return }
-        try? await entryRepository.refreshRange(
-            startDate: DateFormatting.isoDay(daysBefore: 89), endDate: DateFormatting.isoDay(daysBefore: 1)
-        )
-        try? await foodRepository.mirrorAll()
-        try? await recipeRepository.refresh()
+        let work = Task {
+            try? await entryRepository.refreshRange(
+                startDate: DateFormatting.isoDay(daysBefore: 89), endDate: DateFormatting.isoDay(daysBefore: 1)
+            )
+            guard !Task.isCancelled else { return }
+            try? await foodRepository.mirrorAll()
+            guard !Task.isCancelled else { return }
+            try? await recipeRepository.refresh()
+        }
+        let limit = Task {
+            try? await Task.sleep(for: .seconds(6))
+            work.cancel()
+        }
+        await work.value
+        limit.cancel()
     }
 
     private var content: some View {
