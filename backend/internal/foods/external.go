@@ -6,10 +6,6 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/images"
 )
 
-// CategoryLabels is labelsFromCategoriesTags of openfoodfacts-labels.ts, which
-// the router wires.
-var CategoryLabels = func(tags []string) []string { return nil }
-
 func unlinkUpload(ctx context.Context, imageURL *string, userID string) {
 	if imageURL != nil {
 		images.UnlinkUpload(ctx, *imageURL, userID)

@@ -11,6 +11,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/labels"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/lww"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/openfoodfacts"
 )
 
 // LabelsExpr is foodLabelsExpr, for a statement whose table is named foods.
@@ -146,7 +147,7 @@ func stampOwner(ctx context.Context, s LabelSubject, userID, id string, editedAt
 // SeedCatalogLabels adds the labels a product's categories give and returns the
 // ones added, in their order. A food whose labels the user edited keeps them.
 func SeedCatalogLabels(ctx context.Context, q db.Q, userID, foodID string, categoriesTags []string) ([]string, error) {
-	seeds := CategoryLabels(categoriesTags)
+	seeds := openfoodfacts.LabelsFromCategoriesTags(categoriesTags)
 	if len(seeds) == 0 {
 		return []string{}, nil
 	}
