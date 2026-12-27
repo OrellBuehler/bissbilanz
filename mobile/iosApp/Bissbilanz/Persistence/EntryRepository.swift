@@ -376,6 +376,7 @@ final class EntryRepository {
                 "id": tempId,
                 "date": toDate,
                 "createdAt": DateFormatting.isoDateTimeString(from: Date()),
+                "plannedMealId": NSNull(),
             ]
             if let eatenAt { patch["eatenAt"] = eatenAt }
             let copy = (try? JSONPatch.merged(Entry.self, base: entry, patch: patch)) ?? Self.makeEntry(from: create, id: tempId, food: nil, recipe: nil)
@@ -554,6 +555,7 @@ final class EntryRepository {
             foodId: server.foodId ?? local.foodId,
             recipeId: server.recipeId ?? local.recipeId,
             supplementId: server.supplementId ?? local.supplementId,
+            plannedMealId: server.plannedMealId ?? local.plannedMealId,
             quickName: server.quickName ?? local.quickName,
             quickCalories: server.quickCalories ?? local.quickCalories,
             quickProtein: server.quickProtein ?? local.quickProtein,

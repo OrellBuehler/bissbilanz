@@ -69,6 +69,8 @@ enum SyncOperation: Codable {
     case upsertFast(id: String, body: FastingSessionUpsert)
     case deleteFast(id: String)
     case updatePreferences(body: PreferencesUpdate)
+    case updatePlannedMeal(id: String, body: PlannedMealUpdate)
+    case deletePlannedMeal(id: String)
     /// Marks an `AiTask` `AiTaskProcessor` resolved as completed, once the
     /// entries it logged exist server-side. `localEntryIds` starts as the
     /// `temp_` ids `EntryRepository.createEntry` returned and is rewritten to
@@ -130,6 +132,8 @@ enum SyncOperation: Codable {
         case .upsertFast: "upsert_fast"
         case .deleteFast: "delete_fast"
         case .updatePreferences: "update_preferences"
+        case .updatePlannedMeal: "update_planned_meal"
+        case .deletePlannedMeal: "delete_planned_meal"
         case .completeAiTask: "complete_ai_task"
         }
     }
@@ -150,6 +154,7 @@ enum SyncOperation: Codable {
         case .setDayProperties, .deleteDayProperties: "day_properties"
         case .upsertFast, .deleteFast: "fasts"
         case .updatePreferences: "preferences"
+        case .updatePlannedMeal, .deletePlannedMeal: "meal_plan"
         case .completeAiTask: "ai_tasks"
         }
     }
@@ -171,7 +176,8 @@ enum SyncOperation: Codable {
              let .updateSleep(id, _), let .deleteSleep(id),
              let .updateSupplement(id, _), let .deleteSupplement(id),
              let .updateReminder(id, _), let .deleteReminder(id),
-             let .upsertFast(id, _), let .deleteFast(id):
+             let .upsertFast(id, _), let .deleteFast(id),
+             let .updatePlannedMeal(id, _), let .deletePlannedMeal(id):
             id
         case let .completeAiTask(taskId, _, _, _, _):
             taskId
@@ -320,6 +326,13 @@ enum SyncOperation: Codable {
         case let .deleteReminder(id) where id == oldId:
             return .deleteReminder(id: newId)
 
+        case let .updatePlannedMeal(id, body):
+            var patched = body
+            if body.foodId == .some(.some(oldId)) { patched.foodId = .some(newId) }
+            if body.recipeId == .some(.some(oldId)) { patched.recipeId = .some(newId) }
+            guard body.foodId == .some(.some(oldId)) || body.recipeId == .some(.some(oldId)) else { return nil }
+            return .updatePlannedMeal(id: id, body: patched)
+
         case let .completeAiTask(taskId, localEntryIds, resultSummary, processedBy, clientEditedAt)
             where localEntryIds.contains(oldId):
             let rewritten = localEntryIds.map { $0 == oldId ? newId : $0 }
@@ -401,6 +414,8 @@ enum SyncOperation: Codable {
         case let .upsertFast(id, _): "upsert fast \(id)"
         case let .deleteFast(id): "delete fast \(id)"
         case .updatePreferences: "update preferences"
+        case let .updatePlannedMeal(id, _): "update planned meal \(id)"
+        case let .deletePlannedMeal(id): "delete planned meal \(id)"
         case let .completeAiTask(taskId, _, _, _, _): "complete ai task \(taskId)"
         }
     }

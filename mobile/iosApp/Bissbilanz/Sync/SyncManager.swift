@@ -855,6 +855,7 @@ final class SyncManager {
                 foodId: nil,
                 recipeId: nil,
                 supplementId: entry.supplementId,
+                plannedMealId: entry.plannedMealId,
                 quickName: snapshot.name,
                 quickCalories: snapshot.calories,
                 quickProtein: snapshot.protein,
@@ -1567,6 +1568,17 @@ final class SyncManager {
         case let .updatePreferences(body):
             _ = try await api.updatePreferences(body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
 
+        case let .updatePlannedMeal(id, body):
+            _ = try await api.updatePlannedMeal(
+                id: id,
+                body,
+                idempotencyKey: idempotencyKey,
+                clientEditedAt: clientEditedAt
+            )
+
+        case let .deletePlannedMeal(id):
+            try await api.deletePlannedMeal(id: id, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
+
         // Ignores the row's own `clientEditedAt` (enqueue time, i.e. when this
         // completion was queued) — see `SyncOperation.completeAiTask` for why
         // that would be too late to catch an edit made *during* processing.
@@ -1685,7 +1697,7 @@ final class SyncManager {
         switch operation {
         case .deleteFood, .deleteEntry, .deleteRecipe, .deleteWeight,
              .deleteSupplement, .deleteSleep, .deleteDayProperties,
-             .deleteFast, .unlogSupplement, .deleteReminder:
+             .deleteFast, .unlogSupplement, .deleteReminder, .deletePlannedMeal:
             true
         default:
             false
@@ -2057,6 +2069,9 @@ final class SyncManager {
 
         case .updatePreferences:
             break
+
+        case let .updatePlannedMeal(id, _), let .deletePlannedMeal(id):
+            ids["sync.planned_meal_id"] = id
 
         case let .completeAiTask(taskId, localEntryIds, _, _, _):
             ids["sync.ai_task_id"] = taskId
