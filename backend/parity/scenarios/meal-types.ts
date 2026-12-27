@@ -64,6 +64,7 @@ scenario(
 		await t.req(null, 'GET', URL, { status: 401 });
 		await t.req(null, 'POST', URL, { body: { name: 'x', sortOrder: 0 }, status: 401 });
 		await t.req(null, 'DELETE', `${URL}/${t.id('any')}`, { status: 401 });
+		await t.req(null, 'PATCH', `${URL}/${t.id('any')}`, { body: {}, status: 401 });
 	},
 	{ refusals: true }
 );
