@@ -8,6 +8,8 @@
  * the scenario's users own. A filter is a regular expression on "file: name".
  *
  *   --coverage[=regex]   list endpoints and documented statuses no scenario covered
+ *   --lines=regex        list the lines of the Go packages that neither the scenarios nor
+ *                        the packages' unit tests have run
  *   --ts-only            run the TypeScript server on both sides (checks the scenarios)
  *   --keep               keep the databases and logs
  *   --jobs=N             scenarios at a time (default 4)
@@ -18,6 +20,7 @@ import { SIDES, WORK_DIR, type Side } from './lib/config';
 import { Coverage } from './lib/coverage';
 import { DatabasePair } from './lib/database';
 import { UUID } from './lib/ids';
+import { clearLines, untouchedLines } from './lib/lines';
 import { Known, Normalizer } from './lib/normalize';
 import { Scenario, loadScenarios, type Definition, type Env } from './lib/scenario';
 import { Server, buildGoServer, prepareTsServer, type Profile } from './lib/servers';
@@ -45,7 +48,9 @@ if (selected.length === 0) {
 }
 
 prepareTsServer();
-if (!tsOnly) buildGoServer();
+const lines = flag('lines');
+if (lines !== undefined) clearLines();
+if (!tsOnly) buildGoServer(lines !== undefined);
 
 const run = `${process.pid}_${startedAt.toString(36)}`;
 const coverage = new Coverage();
@@ -152,7 +157,7 @@ const runGroup = async ({ profile, items }: { profile: Profile; items: Definitio
 		await compareWhole(env, profile.name);
 		memory.push(`${profile.name}: ts ${servers.ts.memory()} MB, go ${servers.go.memory()} MB`);
 	} finally {
-		for (const side of SIDES) servers[side]?.stop();
+		await Promise.all(SIDES.map((side) => servers[side]?.stop()));
 		upstream.close();
 		if (!keep) await db.close();
 	}
@@ -176,6 +181,10 @@ if (flag('coverage') !== undefined) {
 	for (const line of missing) console.log(`  ${line}`);
 	console.log('documented statuses never compared:');
 	for (const line of partial) console.log(`  ${line}`);
+}
+if (lines !== undefined) {
+	console.log('\nlines run:');
+	for (const line of untouchedLines(new RegExp(lines))) console.log(`  ${line}`);
 }
 console.log(
 	`\n${selected.length - failed} of ${selected.length} scenarios identical, ${((Date.now() - startedAt) / 1000).toFixed(1)} s; memory ${memory.join('; ')}`

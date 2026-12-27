@@ -104,9 +104,14 @@ export const prepareTsServer = () => {
 	return copy;
 };
 
-export const buildGoServer = () => {
+/** Where the Go server notes the lines it ran. */
+export const LINES_DIR = join(WORK_DIR, 'lines');
+
+/** With `lines` the server notes which of its lines ran, and writes that down when it stops. */
+export const buildGoServer = (lines: boolean) => {
 	const binary = join(WORK_DIR, 'bissbilanz-go');
-	const result = spawnSync('go', ['build', '-o', binary, './cmd/server'], {
+	const flags = lines ? ['-cover', '-coverpkg=./...'] : [];
+	const result = spawnSync('go', ['build', ...flags, '-o', binary, './cmd/server'], {
 		cwd: join(ROOT, 'backend'),
 		encoding: 'utf8'
 	});
@@ -171,6 +176,7 @@ export class Server {
 			PARITY_UPSTREAM_H2: upstream.h2[side],
 			PARITY_SHIFT_MS: String(shift),
 			PAGES_URL: pages?.url,
+			GOCOVERDIR: LINES_DIR,
 			...profile.env
 		};
 		const [command, args] =
@@ -208,7 +214,7 @@ export class Server {
 			}
 			await Bun.sleep(50);
 		}
-		this.stop();
+		await this.stop();
 		throw new Error(
 			`${this.side} server did not start\n${readFileSync(this.logFile, 'utf8').slice(-4000)}`,
 			{ cause: refused }
@@ -221,8 +227,17 @@ export class Server {
 		return Math.round(Number(/VmRSS:\s+(\d+)/.exec(status)?.[1] ?? 0) / 1024);
 	}
 
-	stop() {
+	/** Waits for a Go server, which writes its line counts at the end; the others may linger. */
+	async stop() {
+		const gone =
+			this.side === 'go' && this.child.exitCode === null && this.child.signalCode === null
+				? new Promise<void>((resolve) => this.child.once('exit', () => resolve()))
+				: undefined;
 		this.child.kill('SIGTERM');
-		this.pages?.stop();
+		await this.pages?.stop();
+		if (!gone) return;
+		const timer = setTimeout(() => this.child.kill('SIGKILL'), 5000);
+		await gone;
+		clearTimeout(timer);
 	}
 }
