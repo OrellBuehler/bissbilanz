@@ -1068,6 +1068,25 @@ class FoodRepositoryTest {
         }
 
     @Test
+    fun openingAFoodStillWaitingToUploadDoesNotAskTheServer() =
+        runTest {
+            seedFoodInCache(TestFixtures.food(id = "temp_f1", name = "Skyr"))
+
+            assertEquals("Skyr", repository.getFood("temp_f1").name)
+            coVerify(exactly = 0) { api.getFood(any()) }
+        }
+
+    @Test
+    fun openingAFoodByItsTempIdFindsItOnceUploaded() =
+        runTest {
+            coEvery { syncQueue.resolveId("temp_f1") } returns "srv-1"
+            coEvery { syncQueue.all() } returns emptyList()
+            coEvery { api.getFood("srv-1") } returns TestFixtures.food(id = "srv-1", name = "Skyr")
+
+            assertEquals("srv-1", repository.getFood("temp_f1").id)
+        }
+
+    @Test
     fun serverEnrichAppliesAQueuedEditsClearedFields() =
         runTest {
             seedFoodInCache(barcodeFood().copy(brand = null))

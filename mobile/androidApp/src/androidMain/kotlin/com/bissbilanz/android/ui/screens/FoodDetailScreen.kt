@@ -232,7 +232,7 @@ fun FoodDetailScreen(
             onDismiss = { showEditSheet = false },
             onSaved = {
                 showEditSheet = false
-                food = foodRepo.getFoodCached(foodId) ?: food
+                scope.launch { food = foodRepo.getFoodCached(foodRepo.resolveId(foodId)) ?: food }
             },
         )
     }

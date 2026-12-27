@@ -433,7 +433,11 @@ class FoodRepository(
     }
 
     suspend fun getFood(id: String): Food {
-        if (appModeManager.isLocal) {
+        // A screen opened on a just-created food (a scanned product) still holds its temp id.
+        @Suppress("NAME_SHADOWING")
+        val id = resolveId(id)
+        // The server has never heard of a temp id.
+        if (appModeManager.isLocal || id.isTempId()) {
             return getFoodCached(id) ?: throw IllegalStateException("Food $id not found in local database")
         }
         return try {
