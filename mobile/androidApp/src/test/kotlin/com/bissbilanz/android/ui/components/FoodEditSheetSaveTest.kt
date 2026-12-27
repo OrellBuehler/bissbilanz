@@ -21,6 +21,7 @@ import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.cache.DatabaseDriverFactory
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.model.ServingUnit
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.sync.ConnectivityProvider
 import com.bissbilanz.sync.SyncOperation
