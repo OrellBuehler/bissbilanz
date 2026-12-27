@@ -58,7 +58,8 @@ const locked = (work: () => void) => {
 		try {
 			writeFileSync(lock, String(process.pid), { flag: 'wx' });
 			break;
-		} catch {
+		} catch (err) {
+			if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
 			const owner = existsSync(lock) ? Number(readFileSync(lock, 'utf8')) : 0;
 			if (owner && !running(owner)) rmSync(lock, { force: true });
 			Bun.sleepSync(200);
