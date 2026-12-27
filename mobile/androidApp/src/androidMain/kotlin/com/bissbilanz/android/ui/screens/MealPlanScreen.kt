@@ -54,6 +54,7 @@ import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.HeroFigure
 import com.bissbilanz.android.ui.components.HeroNumberBlock
 import com.bissbilanz.android.ui.components.LedgerDropdownMenu
+import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.PlanTarget
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.RatingMark
@@ -72,6 +73,7 @@ import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.MealPlanViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
+import com.bissbilanz.android.ui.viewmodels.WeekBalance
 import com.bissbilanz.android.ui.viewmodels.WeekDayState
 import com.bissbilanz.android.ui.viewmodels.WeekRow
 import com.bissbilanz.android.ui.viewmodels.WeekState
@@ -91,6 +93,7 @@ fun MealPlanScreen(
     val viewModel: MealPlanViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val balance by viewModel.balance.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val barRoutes = LocalBarRoutes.current
@@ -171,6 +174,9 @@ fun MealPlanScreen(
                         if (shown.hasOpenMeals) showCreate = true else navController.openShoppingList(barRoutes)
                     },
                     onCopyLast = viewModel::copyFromLastWeek,
+                    balance = balance?.takeIf { it.week.start == shown.week.start },
+                    onBalance = { navController.navigate("meal-plan/balance/${shown.week.start}") },
+                    onFill = { navController.navigate("meal-plan/fill/${shown.week.start}") },
                 )
             }
             items(shown.days, key = { it.day.date }) { day ->
@@ -200,6 +206,9 @@ private fun WeekSummary(
     state: WeekState,
     onShoppingList: () -> Unit,
     onCopyLast: () -> Unit,
+    balance: WeekBalance?,
+    onBalance: () -> Unit,
+    onFill: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         state.week.average?.let { average ->
@@ -224,7 +233,28 @@ private fun WeekSummary(
                 )
             }
         }
-        PrimaryButton(stringResource(R.string.shopping_title), onShoppingList, Modifier.fillMaxWidth())
+        val groups = balance?.balance?.groups.orEmpty()
+        if (balance != null && groups.isNotEmpty()) {
+            LedgerRow(
+                label = stringResource(R.string.balance_title),
+                value = stringResource(R.string.balance_met, balance.balance.met, groups.size),
+                onClick = onBalance,
+                trailing = {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Ledger.colors.secondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (balance?.hasGaps == true) {
+                SecondaryButton(stringResource(R.string.fill_title), onFill, Modifier.weight(1f), large = true)
+            }
+            PrimaryButton(stringResource(R.string.shopping_title), onShoppingList, Modifier.weight(1f), large = true)
+        }
         if (state.isEmpty) {
             Text(stringResource(R.string.meal_plan_empty), style = Ledger.type.label, color = Ledger.colors.secondary)
             if (state.lastWeekHasMeals) {

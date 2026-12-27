@@ -1,5 +1,10 @@
 package com.bissbilanz.android.screenshots
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -9,7 +14,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import com.bissbilanz.android.mealplan.FillRulesStore
 import com.bissbilanz.android.navigation.AppNavigation
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.repository.EntryRepository
@@ -23,6 +30,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /** Planning, logging a planned meal and keeping the shopping list, through the real app in Local mode. */
@@ -185,6 +194,82 @@ class MealPlanFlowTest {
         tap("Undo")
         compose.settle("Still planned")
         assertEquals(before, entriesToday().size)
+    }
+
+    private fun openFill() {
+        compose.settle("kcal per planned day", "Balance")
+        tap("Fill the gaps")
+        compose.settle("Accept all", "Same dish")
+    }
+
+    private fun scrollTo(text: String) {
+        compose.onNodeWithTag("fillList").performScrollToNode(hasText(text, substring = true))
+        compose.waitForIdle()
+    }
+
+    private fun swapButtons() = compose.onAllNodesWithContentDescription("Another suggestion")
+
+    @Test
+    fun acceptingPlansThePicksWithTheirLeftovers() {
+        start("meal-plan")
+        openFill()
+        tap("at most 2× a week")
+        tap("at most 7× a week")
+        compose.settle("at most 7× a week")
+        scrollTo("leftover from")
+        val before = meals()
+
+        tap("Accept all")
+        compose.settle("kcal per planned day")
+
+        val added = meals().filter { new -> before.none { it.id == new.id } }
+        assertTrue(added.isNotEmpty())
+        val rest = added.filter { it.leftoverOfId != null }
+        assertTrue(rest.isNotEmpty())
+        val all = meals().associateBy { it.id }
+        rest.forEach { assertTrue(all.getValue(it.leftoverOfId!!).cookedServings!! > 0) }
+    }
+
+    @Test
+    fun swappingAPickChangesItAndTheRulesAreRemembered() {
+        start("meal-plan")
+        openFill()
+        scrollTo("AFTER THAT")
+        val before = shownTexts()
+
+        swapButtons()[0].performClick()
+        compose.waitForIdle()
+        compose.settle("Accept all")
+
+        assertNotEquals(before, shownTexts())
+
+        compose.onNodeWithTag("fillList").performScrollToNode(hasText("Plan leftovers of what is cooked"))
+        tap("Plan leftovers of what is cooked")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.settle("kcal per planned day")
+        openFill()
+
+        assertFalse(FillRulesStore(GlobalContext.get().get()).rules.value.useLeftovers)
+        compose.onNodeWithText("Plan leftovers of what is cooked").assertIsOff()
+    }
+
+    private fun shownTexts() =
+        compose
+            .onAllNodes(
+                hasAnyAncestor(hasTestTag("fillList")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes()
+            .map { node -> node.config[SemanticsProperties.Text].joinToString() }
+
+    @Test
+    fun theWeekLeadsToItsBalance() {
+        start("meal-plan")
+        compose.settle("Balance", " of 6")
+        tap("Balance")
+        compose.settle("SWISS RECOMMENDATIONS", "Vegetables and fruit", "Average per planned day")
+
+        tap("Fill the gaps")
+        compose.settle("Accept all")
     }
 
     @Test

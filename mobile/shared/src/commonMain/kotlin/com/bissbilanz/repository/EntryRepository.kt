@@ -104,6 +104,17 @@ class EntryRepository(
             .asFlow()
             .mapToList(Dispatchers.IO)
 
+    suspend fun entriesBetween(
+        from: String,
+        to: String,
+    ): List<Entry> =
+        withContext(Dispatchers.IO) {
+            db.userDataDatabaseQueries
+                .selectEntriesByDateRange(from, to)
+                .executeAsList()
+                .mapNotNull { json.decodeOrNull<Entry>(it.jsonData) }
+        }
+
     suspend fun entriesByDateOnce(date: String): List<Entry> =
         withContext(Dispatchers.IO) {
             db.userDataDatabaseQueries

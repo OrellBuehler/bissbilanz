@@ -28,6 +28,7 @@ import com.bissbilanz.android.images.AndroidPackageImageStore
 import com.bissbilanz.android.images.FoodImageResolver
 import com.bissbilanz.android.images.FoodImageUploader
 import com.bissbilanz.android.images.LocalImageSweeper
+import com.bissbilanz.android.mealplan.FillRulesStore
 import com.bissbilanz.android.ratings.RatingPromptStore
 import com.bissbilanz.android.recap.FileRecapArchive
 import com.bissbilanz.android.reminders.ReminderPreferences
@@ -41,6 +42,7 @@ import com.bissbilanz.android.ui.AppLanguage
 import com.bissbilanz.android.ui.ContentLanguage
 import com.bissbilanz.android.ui.viewmodels.AddFoodViewModel
 import com.bissbilanz.android.ui.viewmodels.AiTasksViewModel
+import com.bissbilanz.android.ui.viewmodels.BalanceViewModel
 import com.bissbilanz.android.ui.viewmodels.ChatViewModel
 import com.bissbilanz.android.ui.viewmodels.CreateListViewModel
 import com.bissbilanz.android.ui.viewmodels.DashboardViewModel
@@ -48,6 +50,7 @@ import com.bissbilanz.android.ui.viewmodels.DashboardWidgetsViewModel
 import com.bissbilanz.android.ui.viewmodels.DayLogViewModel
 import com.bissbilanz.android.ui.viewmodels.EnhanceFoodsViewModel
 import com.bissbilanz.android.ui.viewmodels.FavoritesViewModel
+import com.bissbilanz.android.ui.viewmodels.FillViewModel
 import com.bissbilanz.android.ui.viewmodels.FoodDuplicatesViewModel
 import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
 import com.bissbilanz.android.ui.viewmodels.FoodSearchViewModel
@@ -260,7 +263,10 @@ internal val appModule =
         single { ChatOutbox(chatRepo = get(), aiTaskRepo = get(), refresher = get(), errorReporter = get(), scope = get()) }
         single { ChatRunWatcher(chatRepo = get(), refresher = get(), viewedDay = get(), errorReporter = get(), scope = get()) }
 
-        viewModelOf(::MealPlanViewModel)
+        single { FillRulesStore(androidContext()) }
+        viewModel { MealPlanViewModel(get(), get(), get(), get(), get()) }
+        viewModel { BalanceViewModel(get(), get(), get(), get(), get()) }
+        viewModel { FillViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         viewModelOf(::PlanningViewModel)
         viewModelOf(::ShoppingViewModel)
         viewModelOf(::CreateListViewModel)

@@ -74,6 +74,34 @@ class MealPlanScreenshotTest {
     @Config(qualifiers = "de-$TALL")
     fun mealPlanGerman() = week("meal_plan_de_full_light", german = true)
 
+    private fun balance(name: String) {
+        open("meal-plan", german = true)
+        compose.settle("Ausgewogenheit")
+        compose.onNodeWithText("Ausgewogenheit").performClick()
+        compose.settle("SCHWEIZER EMPFEHLUNGEN", "Schnitt pro geplantem Tag")
+        compose.assertWhole()
+        captureScreen(name)
+    }
+
+    @Test
+    @Config(qualifiers = "de-$TALL")
+    fun balanceGerman() = balance("balance_de_full_light")
+
+    @Test
+    @Config(qualifiers = "de-w412dp-h3600dp-night-hdpi")
+    fun balanceDark() = balance("balance_de_full_dark")
+
+    @Test
+    @Config(qualifiers = "de-$TALL")
+    fun fillGapsGerman() {
+        open("meal-plan", german = true)
+        compose.settle("kcal pro geplantem Tag", "Lücken füllen")
+        compose.onNodeWithText("Lücken füllen").performClick()
+        compose.settle("Alle übernehmen", "DANACH")
+        compose.assertWhole()
+        captureScreen("fill_gaps_de_full_light")
+    }
+
     @Test
     @Config(qualifiers = TALL)
     fun shoppingList() = list("shopping_full_light")

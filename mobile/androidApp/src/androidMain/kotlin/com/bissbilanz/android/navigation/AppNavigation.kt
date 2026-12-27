@@ -536,6 +536,16 @@ internal fun NavGraphBuilder.bissbilanzDestinations(
         com.bissbilanz.android.ui.screens
             .MealPlanScreen(navController, showBack)
     }
+    composable("meal-plan/balance/{week}") { backStackEntry ->
+        val week = backStackEntry.arguments?.getString("week") ?: return@composable
+        com.bissbilanz.android.ui.screens
+            .BalanceScreen(week, navController)
+    }
+    composable("meal-plan/fill/{week}") { backStackEntry ->
+        val week = backStackEntry.arguments?.getString("week") ?: return@composable
+        com.bissbilanz.android.ui.screens
+            .FillGapsScreen(week, navController)
+    }
     tabCandidate(Screen.Shopping) { showBack ->
         com.bissbilanz.android.ui.screens
             .ShoppingScreen(navController, showBack)

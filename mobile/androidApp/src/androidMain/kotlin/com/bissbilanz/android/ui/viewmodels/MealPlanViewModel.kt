@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
+import com.bissbilanz.android.mealplan.FillRulesStore
 import com.bissbilanz.api.generated.model.PlannedMeal
 import com.bissbilanz.mealplan.PlanDay
 import com.bissbilanz.mealplan.PlanWeek
@@ -14,9 +15,12 @@ import com.bissbilanz.mealplan.toPlan
 import com.bissbilanz.mealplan.weekStart
 import com.bissbilanz.repository.GoalsRepository
 import com.bissbilanz.repository.MealPlanRepository
+import com.bissbilanz.repository.ShoppingRepository
 import com.bissbilanz.util.mealTypes
 import com.bissbilanz.util.normalizeMealType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -119,7 +123,10 @@ internal fun weekState(
 class MealPlanViewModel(
     private val mealPlanRepo: MealPlanRepository,
     private val goalsRepo: GoalsRepository,
+    shoppingRepo: ShoppingRepository,
+    rules: FillRulesStore,
     private val errorReporter: ErrorReporter,
+    compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val start = MutableStateFlow(weekStart(todayString()))
 
@@ -131,6 +138,12 @@ class MealPlanViewModel(
                     goalsRepo.goals(),
                 ) { meals, goals -> weekState(meals, monday, todayString(), goals?.calorieGoal) }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Apart from [state], so the week does not wait for ingredients. */
+    val balance: StateFlow<WeekBalance?> =
+        start
+            .flatMapLatest { weekBalance(it, mealPlanRepo, shoppingRepo, rules, compute) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _message = MutableStateFlow<UiMessage?>(null)
     val message: StateFlow<UiMessage?> = _message

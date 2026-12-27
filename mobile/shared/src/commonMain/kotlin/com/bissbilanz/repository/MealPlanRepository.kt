@@ -289,9 +289,13 @@ class MealPlanRepository(
         val target = weekStart(to)
         val meals = (mealsOnce(source, weekEnd(source)) + mealsOnce(target, weekEnd(target))).distinctBy { it.id }
         val drafts = copyWeek(meals.map { it.toPlan() }, from, to, meals.map { Uuid.random().toString() })
+        addDrafts(drafts)
+        return drafts.size
+    }
+
+    suspend fun addDrafts(drafts: List<PlanMealDraft>) {
         // A leftover must follow the meal that cooked it, which the server has to know by then.
         drafts.sortedBy { it.leftoverOfId != null }.forEach { add(it.toUpsert()) }
-        return drafts.size
     }
 
     private fun weekEnd(start: String): String = LocalDate.parse(start).plus(6, DateTimeUnit.DAY).toString()
