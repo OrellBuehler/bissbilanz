@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -128,8 +129,13 @@ func (s *session) handlePost(e *web.Event) (*web.Response, string, error) {
 	if js.ParseNumber(e.Header("Content-Length")) > maxBody {
 		return tooLarge()
 	}
-	body, err := e.Bytes()
+	reader := e.Body()
+	body, err := io.ReadAll(io.LimitReader(reader, maxBody+1))
 	if len(body) > maxBody {
+		// The rest is taken but not kept.
+		if _, err := io.Copy(io.Discard, reader); e.TooLarge() {
+			return nil, "", err
+		}
 		return tooLarge()
 	}
 	var raw any
