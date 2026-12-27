@@ -232,7 +232,7 @@ fun FoodDetailScreen(
             onDismiss = { showEditSheet = false },
             onSaved = {
                 showEditSheet = false
-                food = foodRepo.getFoodCached(foodId) ?: food
+                scope.launch { food = foodRepo.getFoodCached(foodRepo.resolveId(foodId)) ?: food }
             },
         )
     }
@@ -315,9 +315,11 @@ fun FoodDetailScreen(
     }
 
     if (showMergeTargetPicker && food != null) {
+        // The page may still hold the temp id of a food that has uploaded since.
+        val ownIds by produceState(setOf(foodId), foodId) { value = setOf(foodId, foodRepo.resolveId(foodId)) }
         FoodPickerSheet(
             title = stringResource(R.string.food_merge_pick_keeper),
-            excludeIds = setOf(foodId),
+            excludeIds = ownIds,
             allowOpenFoodFacts = false,
             onDismiss = { showMergeTargetPicker = false },
             onFoodSelected = { target ->

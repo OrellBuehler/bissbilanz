@@ -21,6 +21,9 @@ struct FoodDetailView: View {
     /// `temp_` id whose row the sync drain replaces with the server record
     /// while the log form is still open, so the id can stop resolving locally.
     var initialFood: Food?
+    /// Called instead of going back once the food was deleted or merged into
+    /// another one, for a caller that has nothing left to show without it.
+    var onRemoved: (() -> Void)?
     /// The detail is the root of a sheet (a deep link): it draws its own
     /// header with Close instead of the navigation bar.
     var showsCloseButton = false
@@ -155,7 +158,7 @@ struct FoodDetailView: View {
                     food = merged
                     toastMessage = L10n.foodsMergeSuccess
                 } else {
-                    dismiss()
+                    leaveRemovedFood()
                 }
             }
             .ledgerSheet()
@@ -327,7 +330,7 @@ struct FoodDetailView: View {
         do {
             switch try await foodRepository.deleteFoodChecked(id: foodId) {
             case .deleted:
-                dismiss()
+                leaveRemovedFood()
             case let .blocked(conflict):
                 deleteConflict = conflict
             }
@@ -339,9 +342,17 @@ struct FoodDetailView: View {
     private func forceDeleteFood() async {
         do {
             try await foodRepository.forceDeleteFood(id: foodId)
-            dismiss()
+            leaveRemovedFood()
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func leaveRemovedFood() {
+        if let onRemoved {
+            onRemoved()
+        } else {
+            dismiss()
         }
     }
 }

@@ -69,3 +69,36 @@ test('delete an entry removes it and lowers totals', async ({ page }) => {
 	await expect(entryRow(page, /^Chicken Breast/)).toHaveCount(0);
 	await expect(page.getByText('280').first()).toBeVisible();
 });
+
+// The state a scanned barcode ends in: Log food opened for one food.
+test('a food Log food was opened for can be corrected before logging it', async ({ page }) => {
+	await gotoReady(page, '/foods');
+	await page.getByRole('button', { name: 'Log Apple' }).click();
+	const sheet = page.getByRole('dialog', { name: 'Log food' });
+	await sheet.getByRole('button', { name: 'Edit Apple' }).click();
+	const editor = page.getByRole('dialog', { name: 'Edit food' });
+	await editor.getByLabel('Serving size').fill('150');
+	await editor.getByRole('button', { name: 'Save' }).click();
+	await expect(editor).toHaveCount(0);
+
+	await sheet.getByRole('button', { name: 'Add 150 g' }).click();
+	await expect(page.getByText(/^Apple added to /)).toBeVisible();
+});
+
+test('a food that cannot be loaded for editing says so and can be opened again', async ({
+	page
+}) => {
+	await gotoReady(page, '/foods');
+	await page.getByRole('button', { name: 'Log Apple' }).click();
+	const edit = page
+		.getByRole('dialog', { name: 'Log food' })
+		.getByRole('button', { name: 'Edit Apple' });
+
+	await page.route('**/api/foods/*', (route) => route.abort());
+	await edit.click();
+	await expect(page.getByText(/^Couldn't open this food/)).toBeVisible();
+
+	await page.unroute('**/api/foods/*');
+	await edit.click();
+	await expect(page.getByRole('dialog', { name: 'Edit food' })).toBeVisible();
+});
