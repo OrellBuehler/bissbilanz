@@ -2433,6 +2433,16 @@ enum L10n {
                 en: "Updated settings",
                 de: "Einstellungen aktualisiert"
             )
+        case "update_planned_meal": localized(
+                "sync_update_planned_meal",
+                en: "Edited planned meal",
+                de: "Geplante Mahlzeit bearbeitet"
+            )
+        case "delete_planned_meal": localized(
+                "sync_delete_planned_meal",
+                en: "Removed planned meal",
+                de: "Geplante Mahlzeit entfernt"
+            )
         default: localized("sync_generic_change", en: "Pending change", de: "Ausstehende Änderung")
         }
     }

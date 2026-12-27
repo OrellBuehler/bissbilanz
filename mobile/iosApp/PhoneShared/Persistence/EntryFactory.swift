@@ -22,6 +22,7 @@ enum EntryFactory {
             notes: create.notes,
             foodId: create.foodId,
             recipeId: create.recipeId,
+            plannedMealId: create.plannedMealId,
             quickName: create.quickName,
             quickCalories: create.quickCalories,
             quickProtein: create.quickProtein,

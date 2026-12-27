@@ -104,7 +104,8 @@ struct SyncFixtureTests {
              "sync-response-delete-api-recipes-id.json", "sync-response-delete-api-weight-id.json",
              "sync-response-delete-api-sleep-id.json", "sync-response-delete-api-fasts-id.json",
              "sync-response-delete-api-supplements-id.json", "sync-response-delete-api-supplements-id-log-date.json",
-             "sync-response-delete-api-day-properties.json", "sync-response-delete-api-reminders-id.json":
+             "sync-response-delete-api-day-properties.json", "sync-response-delete-api-reminders-id.json",
+             "sync-response-delete-api-meal-plan-id.json", "sync-response-delete-api-shopping-items-id.json":
             return fixtureCase.body is NSNull ? 0 : -1
         case "sync-response-get-api-foods.json":
             harness.stub("GET", "/api/foods", json: payload)
@@ -150,6 +151,14 @@ struct SyncFixtureTests {
         case "sync-response-get-api-fasts.json":
             harness.stub("GET", "/api/fasts", json: payload)
             return try await api.listFastingSessions().count
+        case "sync-response-get-api-meal-plan.json":
+            harness.stub("GET", "/api/meal-plan", json: payload)
+            return try await api.getMealPlan(
+                from: fixtureCase.query["from"] ?? "", to: fixtureCase.query["to"] ?? ""
+            ).count
+        case "sync-response-get-api-shopping.json":
+            harness.stub("GET", "/api/shopping", json: payload)
+            return try await api.getShoppingList().items.count
         case "sync-response-get-api-supplements.json":
             harness.stub("GET", "/api/supplements", json: payload)
             return try await api.getSupplements(all: true).count
@@ -215,6 +224,15 @@ struct SyncFixtureTests {
             return 1
         case "sync-response-post-api-fasts.json", "sync-response-patch-api-fasts-id.json":
             _ = try decoder.decode(FastingSessionResponse.self, from: fixtureCase.data())
+            return 1
+        case "sync-response-post-api-meal-plan.json", "sync-response-patch-api-meal-plan-id.json":
+            _ = try decoder.decode(PlannedMealResponse.self, from: fixtureCase.data())
+            return 1
+        case "sync-response-post-api-shopping-items.json", "sync-response-patch-api-shopping-items-id.json":
+            _ = try decoder.decode(ShoppingItemResponse.self, from: fixtureCase.data())
+            return 1
+        case "sync-response-put-api-shopping-prefs.json":
+            _ = try decoder.decode(ShoppingPrefResponse.self, from: fixtureCase.data())
             return 1
         default:
             return nil
@@ -482,7 +500,9 @@ struct SyncFixtureTests {
         "sync-response-post-api-entries.json invalid": "parked",
         "sync-response-delete-api-recipes-id.json in_use": "parked",
         "sync-response-delete-api-weight-id.json already_deleted": "removed",
-        "sync-response-patch-api-reminders-id.json stale": "removed with a conflict notice"
+        "sync-response-patch-api-reminders-id.json stale": "removed with a conflict notice",
+        "sync-response-patch-api-meal-plan-id.json stale_409": "removed with a conflict notice",
+        "sync-response-delete-api-meal-plan-id.json already_deleted": "removed"
     ]
 
     /// The queued operation the app would send for an error case's request.
@@ -501,6 +521,11 @@ struct SyncFixtureTests {
         case "sync-response-patch-api-reminders-id.json":
             let update = try decoder.decode(ReminderUpdate.self, from: body)
             return .updateReminder(id: id, body: update)
+        case "sync-response-patch-api-meal-plan-id.json":
+            let update = try decoder.decode(PlannedMealUpdate.self, from: body)
+            return .updatePlannedMeal(id: id, body: update)
+        case "sync-response-delete-api-meal-plan-id.json":
+            return .deletePlannedMeal(id: id)
         default:
             return nil
         }
