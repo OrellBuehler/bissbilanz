@@ -66,12 +66,6 @@ extension PlannedMealUpdate {
     }
 }
 
-/// A removed planned meal, with the leftovers that lost their source, so it can be put back.
-struct RemovedPlannedMeal {
-    let meal: PlannedMeal
-    let leftoverIds: [String]
-}
-
 /// Local-first repository for the meal plan. Every write lands in SwiftData and
 /// is queued; in Local mode the store is all there is.
 @MainActor
@@ -197,29 +191,16 @@ final class MealPlanRepository {
         return meal
     }
 
-    @discardableResult
-    func delete(id: String) -> RemovedPlannedMeal? {
-        guard let meal = PlanStore.meal(id: id, in: context) else { return nil }
-        var leftoverIds: [String] = []
+    func delete(id: String) {
+        guard PlanStore.meal(id: id, in: context) != nil else { return }
         for var other in PlanStore.meals(in: context) where other.leftoverOfId == id {
             other.leftoverOfId = nil
             PlanStore.put(other, in: context)
-            leftoverIds.append(other.id)
         }
         PlanStore.delete(.meal, key: id, in: context)
         save()
         syncManager.removeParked(table: "meal_plan", affectedId: id)
         syncManager.enqueue(.deletePlannedMeal(id: id))
-        return RemovedPlannedMeal(meal: meal, leftoverIds: leftoverIds)
-    }
-
-    func restore(_ removed: RemovedPlannedMeal) {
-        PlanStore.put(removed.meal, in: context)
-        save()
-        syncManager.enqueue(.createPlannedMeal(body: PlannedMealUpsert(meal: removed.meal)))
-        for id in removed.leftoverIds {
-            _ = try? update(id: id, PlannedMealUpdate(leftoverOfId: .some(removed.meal.id)))
-        }
     }
 
     /// Fills the empty slots of the week of `to` with the meals of the week of
