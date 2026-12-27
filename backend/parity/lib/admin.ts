@@ -60,3 +60,31 @@ export const admin = async (t: Scenario): Promise<User> => {
 	]);
 	return user;
 };
+
+const FUZZ_SLUGS = ['acme/one', 'acme/two', 'acme/new'];
+
+/** What the random requests on /api/admin need: models, OpenRouter and fitting values. */
+export async function adminFuzz(t: Scenario, users: User[]) {
+	const models = await Promise.all([addModel(t, 'acme/one'), addModel(t, 'acme/two')]);
+	t.mock('openrouter.ai', () => ({
+		json: {
+			data: FUZZ_SLUGS.map((id) => ({
+				id,
+				context_length: 200000,
+				pricing: { prompt: '0.000001', completion: '0.000002' },
+				supported_parameters: ['tools']
+			}))
+		}
+	}));
+	const listed = [...models, 'openrouter:acme/new', 'claude-opus-5-5', 'claude-sonnet-5-5', 'gpt'];
+	return {
+		adminId: users.map((user) => user.id),
+		id: [...models, 'openrouter:acme/new'],
+		slug: FUZZ_SLUGS,
+		model: listed,
+		taskModel: listed,
+		fallbackModels: listed,
+		taskFallbackModels: listed,
+		defaultModels: listed
+	};
+}

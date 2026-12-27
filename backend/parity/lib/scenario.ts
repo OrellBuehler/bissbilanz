@@ -181,8 +181,15 @@ export class Scenario {
 		await this.addToken(id, token, options.scopes ?? ['mcp:access', 'account:manage']);
 		await this.db.both(
 			`INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at, confirmed_at)
-			 VALUES ($1, $2, $3, $4, now(), now())`,
-			[this.id(`session-${n}`), id, sha256(session), this.ahead(7 * 24 * 60)]
+			 VALUES ($1, $2, $3, $4, $5, $5)`,
+			// The same instant on both sides: the admin list shows it as other scenarios' last activity.
+			[
+				this.id(`session-${n}`),
+				id,
+				sha256(session),
+				this.ahead(7 * 24 * 60),
+				new Date().toISOString()
+			]
 		);
 		return { id, ids, token, session };
 	}
