@@ -132,5 +132,6 @@
 	"shopping_nothing_planned": "In diesem Zeitraum ist nichts geplant.",
 	"shopping_loading": "Zutaten werden geladen …",
 	"shopping_load_failed": "Konnte nicht geladen werden: {names}. Geh online und versuche es erneut.",
-	"shopping_created": "Liste erstellt"
+	"shopping_created": "Liste erstellt",
+	"shopping_period_range": "{from} bis {to}"
 }

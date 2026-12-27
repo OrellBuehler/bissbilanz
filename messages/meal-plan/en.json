@@ -132,5 +132,6 @@
 	"shopping_nothing_planned": "Nothing is planned in this period.",
 	"shopping_loading": "Loading ingredients …",
 	"shopping_load_failed": "Couldn't load: {names}. Connect to the internet and try again.",
-	"shopping_created": "List created"
+	"shopping_created": "List created",
+	"shopping_period_range": "{from} to {to}"
 }
