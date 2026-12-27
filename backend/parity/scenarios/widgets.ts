@@ -142,6 +142,20 @@ scenario('the widget token', async (t) => {
 	await t.req(user, 'GET', '/api/widgets/summary', as(current, { status: 401 }));
 });
 
+scenario('a widget token from before token families', async (t) => {
+	const user = await t.user({ empty: true });
+	await t.addToken(user.id, `narrow-${t.salt}`, ['widgets:read']);
+	await t.sql(
+		`UPDATE oauth_tokens SET family_id = NULL WHERE user_id = $1 AND scopes = '{widgets:read}'`,
+		[user.id]
+	);
+	await t.req(user, 'DELETE', installation(t.id('one')), {
+		as: 'none',
+		headers: bearer(`narrow-${t.salt}`),
+		status: 403
+	});
+});
+
 scenario('removing an installation', async (t) => {
 	const user = await t.user({ empty: true });
 	const other = await t.user({ empty: true });
