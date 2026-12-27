@@ -116,6 +116,19 @@ fun isPantryStaple(
     return matcher.byLabel(PANTRY_STAPLES.labels) || matcher.byName(PANTRY_STAPLES.words)
 }
 
+/** Whether a food counts for a group of the Swiss food guide, or is a ready meal (`dish`). */
+fun countsAs(
+    name: String,
+    labels: List<String>,
+    group: String,
+): Boolean {
+    val matcher = FoodMatcher(name, labels)
+    val balance = BALANCE_TERMS.getValue(group)
+    return (matcher.byLabel(balance.terms.labels) || matcher.byName(balance.terms.words)) &&
+        !matcher.byLabel(balance.not.labels) &&
+        !matcher.byName(balance.not.words)
+}
+
 /** What the user taught the list comes first: about the food, then about its brand. */
 fun shoppingCategory(
     food: PlanFood,
