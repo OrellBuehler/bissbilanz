@@ -68,6 +68,15 @@ func IsZip(b []byte) bool {
 	return len(b) > 2 && b[0] == 0x50 && b[1] == 0x4b && (b[2] == 0x03 || b[2] == 0x05)
 }
 
+// ParseJSON is JSON.parse of a text decoded already: js.Parse would take a
+// second byte order mark off.
+func ParseJSON(content string) (any, error) {
+	if strings.HasPrefix(content, "\uFEFF") {
+		return nil, js.ErrJSON
+	}
+	return js.Parse([]byte(content))
+}
+
 func extractArchiveJSON(data []byte) (string, error) {
 	if !IsZip(data) {
 		return js.DecodeText(data), nil
@@ -189,7 +198,7 @@ func parseArchive(data []byte) (*parsedImport, error) {
 	content, err := extractArchiveJSON(data)
 	var parsed any
 	if err == nil {
-		parsed, err = js.Parse([]byte(content))
+		parsed, err = ParseJSON(content)
 	}
 	if err != nil {
 		var refused *api.Error
