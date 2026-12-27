@@ -79,7 +79,9 @@ struct MealPlanRulesTests {
             failures += try Self.differences(open, item["expected"], "open")
         }
         for item in try Self.cases(file, "entries") {
-            let meal = try #require(Self.meals([#require(item["meal"])]).first)
+            let planned = try #require(item["meal"])
+            let decoded = try Self.meals([planned])
+            let meal = try #require(decoded.first)
             let draft = try MealPlanRules.plannedEntry(meal)
             failures += try Self.differences(draft, item["expected"], "entries")
             if let draft {
