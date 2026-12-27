@@ -285,11 +285,13 @@ const val INSIGHT_ROUGH_MIN_WEEKS = ${spec.insights.roughMinWeeks}
 }
 
 type FoodGroupTerms = { labels: string[]; words: string[] };
+type BalanceTerms = FoodGroupTerms & { notLabels: string[]; notWords: string[] };
 type FoodGroups = {
 	departments: string[];
 	orderBrands: string[];
 	shopping: ({ department: string } & FoodGroupTerms)[];
 	staples: FoodGroupTerms;
+	balance: Record<string, BalanceTerms>;
 };
 const foodGroups: FoodGroups = JSON.parse(readFileSync(resolve(here, 'food-groups.json'), 'utf-8'));
 for (const group of foodGroups.shopping) {
@@ -314,12 +316,25 @@ ${foodGroups.shopping.map((g) => `\t{ department: '${g.department}', ${terms(g)}
 ];
 
 export const PANTRY_STAPLES: FoodTerms = { ${terms(foodGroups.staples)} };
+
+export type BalanceTerms = FoodTerms & { not: FoodTerms };
+
+export const BALANCE_TERMS = {
+${Object.entries(foodGroups.balance)
+	.map(
+		([key, t]) =>
+			`\t${key}: { ${terms(t)}, not: { ${terms({ labels: t.notLabels, words: t.notWords })} } }`
+	)
+	.join(',\n')}
+} satisfies Record<string, BalanceTerms>;
 `;
 }
 
 function foodGroupsKt(): string {
 	const list = (values: string[], indent: string) =>
-		`listOf(\n${values.map((v) => `${indent}    "${v}",`).join('\n')}\n${indent})`;
+		values.length === 0
+			? 'emptyList()'
+			: `listOf(\n${values.map((v) => `${indent}    "${v}",`).join('\n')}\n${indent})`;
 	const terms = (t: FoodGroupTerms, indent: string) =>
 		`${indent}labels =\n${indent}    ${list(t.labels, `${indent}    `)},\n${indent}words =\n${indent}    ${list(t.words, `${indent}    `)},`;
 	return `${FOOD_GROUPS_HEADER}package com.bissbilanz.mealplan
@@ -342,6 +357,16 @@ ${foodGroups.shopping
 val PANTRY_STAPLES: FoodTerms =
     FoodTerms(
 ${terms(foodGroups.staples, '        ')}
+    )
+
+val BALANCE_TERMS: Map<String, BalanceTerms> =
+    mapOf(
+${Object.entries(foodGroups.balance)
+	.map(
+		([key, t]) =>
+			`        "${key}" to\n            BalanceTerms(\n                terms =\n                    FoodTerms(\n${terms(t, '                        ')}\n                    ),\n                not =\n                    FoodTerms(\n${terms({ labels: t.notLabels, words: t.notWords }, '                        ')}\n                    ),\n            ),`
+	)
+	.join('\n')}
     )
 `;
 }
