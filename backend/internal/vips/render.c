@@ -75,9 +75,12 @@ const char *vips_open(const char *path) {
 	if (p_##name == NULL) return "missing symbol " #name;
 	SYMBOLS(RESOLVE)
 	if (p_vips_init("bissbilanz") != 0) return "vips_init failed";
-	// sharp's defaults on glibc; its operation cache is left out, which would
-	// remember loaders by the address of buffers that are long freed.
+	// sharp limits libvips to one thread on glibc only; on musl, as in the
+	// production image, libvips decides. sharp's operation cache is left out,
+	// which would remember loaders by the address of buffers that are long freed.
+#ifdef __GLIBC__
 	p_vips_concurrency_set(1);
+#endif
 	p_vips_cache_set_max(0);
 	p_g_log_set_handler("VIPS", 1 << 4, (void *)ignore_warning, NULL);
 
