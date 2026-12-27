@@ -11,8 +11,10 @@ import (
 // Routes registers the food, recipe, diary and favorite routes.
 func Routes(r *web.Router) {
 	foodRoutes(r)
+	entryRoutes(r)
 }
 
 var (
 	barcodePattern = regexp.MustCompile(`^\d{8,13}$`)
+	datePattern    = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 )
