@@ -94,7 +94,7 @@ func round(key string, v reflect.Value) {
 			field := v.Type().Field(i)
 			name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 			switch {
-			case !field.IsExported() || name == "-":
+			case (!field.IsExported() && !field.Anonymous) || name == "-":
 			case field.Anonymous && name == "":
 				round(key, v.Field(i))
 			case strings.HasPrefix(field.Type.Name(), "Opt["):
