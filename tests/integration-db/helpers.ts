@@ -2,7 +2,9 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import { join } from 'node:path';
+import { unzipSync } from 'fflate';
 import * as schema from '$lib/server/schema';
+import type { ByteStream } from '$lib/server/zip-file';
 
 type TestDB = ReturnType<typeof drizzle<typeof schema>>;
 
@@ -55,4 +57,8 @@ export async function dropTestDatabase(name: string) {
 	} finally {
 		await client.end();
 	}
+}
+
+export async function unzipStream(zip: ByteStream) {
+	return unzipSync(new Uint8Array(await new Response(zip).arrayBuffer()));
 }

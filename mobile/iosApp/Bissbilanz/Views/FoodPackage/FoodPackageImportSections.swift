@@ -62,6 +62,28 @@ struct FoodPackageReviewSummary: View {
     }
 }
 
+private let foodPackagePageSize = 20
+
+/// Rows a page at a time, as on the web: a package can hold thousands of foods, and laying all of
+/// them out at once blocks the main thread until iOS ends the app.
+private struct FoodPackagePagedRows<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    @ViewBuilder let row: (Item) -> Row
+
+    @State private var limit = foodPackagePageSize
+
+    var body: some View {
+        ForEach(items.prefix(limit)) { item in
+            row(item)
+        }
+        if items.count > limit {
+            Button(L10n.foodPackageShowMore) { limit += foodPackagePageSize }
+                .buttonStyle(.ledgerSecondaryWide)
+                .padding(.top, 14)
+        }
+    }
+}
+
 /// The foods the import would create, each with the way out of it.
 struct FoodPackageNewFoodsGroup: View {
     let items: [FoodPackageNewFoodItem]
@@ -71,7 +93,7 @@ struct FoodPackageNewFoodsGroup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerSectionHeader(L10n.foodPackageNewFoodsHeader(items.count - mappings.count))
-            ForEach(items) { item in
+            FoodPackagePagedRows(items: items) { item in
                 FoodPackageNewFoodRow(
                     item: item,
                     mapped: mappings[item.ref],
@@ -196,7 +218,7 @@ struct FoodPackageFoodConflictsGroup: View {
                     actions = FoodPackageResolutionModel.applyToAll(resolvables, action: action)
                 }
             }
-            ForEach(conflicts) { conflict in
+            FoodPackagePagedRows(items: conflicts) { conflict in
                 FoodPackageFoodConflictRow(conflict: conflict, action: actions[conflict.ref] ?? .skip) { action in
                     actions = FoodPackageResolutionModel.set(
                         actions, conflicts: resolvables, ref: conflict.ref, action: action
@@ -224,7 +246,7 @@ struct FoodPackageRecipeConflictsGroup: View {
                     actions = FoodPackageResolutionModel.applyToAll(resolvables, action: action)
                 }
             }
-            ForEach(conflicts) { conflict in
+            FoodPackagePagedRows(items: conflicts) { conflict in
                 FoodPackageRecipeConflictRow(conflict: conflict, action: actions[conflict.ref] ?? .skip) { action in
                     actions = FoodPackageResolutionModel.set(
                         actions, conflicts: resolvables, ref: conflict.ref, action: action

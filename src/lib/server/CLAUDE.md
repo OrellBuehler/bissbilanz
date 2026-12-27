@@ -6,6 +6,7 @@
 - An old build saves without the fields it does not know: absent keeps the stored value, and a list replaced as a whole keeps what its unchanged items had (`tests/fixtures/shipped/writes.json`).
 - Migrations are expand/contract: no `DROP`/`RENAME`/type change in the release that stops using the column (`-- destructive-ok: <reason>` for a reviewed one). Never `db:push`.
 - After touching routes, validation schemas or MCP tools: `bun run api:generate` (and `bun run mcp:generate` for MCP), then `scripts/api/verify.sh`. A changed sync payload also needs `bun run api:fixtures:sync` (Docker) and the regenerated `tests/fixtures/sync/` committed.
+- An account can hold tens of thousands of foods: read and write big tables a page at a time (`pages` in `export.ts`, `writeZipFile` for an archive), and run a memory-hungry job (an export, planning a package import) through `runExclusive`. The account export once took the whole server down (BISSBILANZ-51).
 - Throttle with `rateLimit()`: it throws `RateLimitError`, which sets `Retry-After`. An expected rejection (429, duplicate barcode, …) is a Sentry breadcrumb, never `captureException`; one throttled client otherwise floods Sentry (BISSBILANZ-49).
 
 Full rules, including response enums, deprecation flow, deploy order and forced updates: `src/routes/api/CLAUDE.md` and `docs/api-stability.md`.

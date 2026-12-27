@@ -104,6 +104,10 @@ extension L10n {
         )
     }
 
+    static var foodPackageShowMore: String {
+        localized("food_package_show_more", en: "Show more", de: "Mehr anzeigen")
+    }
+
     static var foodPackageUseMyFood: String {
         localized("food_package_use_my_food", en: "Use one of my foods", de: "Eigenes Lebensmittel verwenden")
     }
