@@ -53,6 +53,8 @@ import { sleepService } from '$lib/services/sleep-service.svelte';
 import { fastingService } from '$lib/services/fasting-service.svelte';
 import { entryService } from '$lib/services/entry-service.svelte';
 import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
+import { mealPlanService } from '$lib/services/meal-plan-service.svelte';
+import { shoppingService } from '$lib/services/shopping-service.svelte';
 
 let syncing = false;
 let listenerStarted = false;
@@ -236,13 +238,19 @@ export async function syncQueue(): Promise<number> {
 			favorites: () => favoritesService.refresh(),
 			reminders: () => void reminderService.refresh(),
 			sleepEntries: () => void sleepService.refresh(),
-			fastingSessions: () => void fastingService.refresh()
+			fastingSessions: () => void fastingService.refresh(),
+			shoppingItems: () => void shoppingService.refresh(),
+			shoppingPrefs: () => void shoppingService.refresh()
 		};
 		for (const table of affectedTables) {
 			refreshMap[table]?.();
 		}
 		for (const date of entryDates) void entryService.refresh(date);
 		for (const date of dayPropertyDates) void dayPropertiesService.refresh(date);
+		// Whether a planned meal is logged follows from the diary.
+		if (affectedTables.has('plannedMeals') || affectedTables.has('foodEntries')) {
+			void mealPlanService.refreshLoaded();
+		}
 	}
 
 	// drainQueue() returns at most DRAIN_BATCH_SIZE items. A full batch means more

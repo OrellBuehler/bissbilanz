@@ -55,7 +55,14 @@ export async function remapLocalId(table: string, tempId: string, serverId: stri
 
 	await db.transaction(
 		'rw',
-		[rows, db.foodEntries, db.recipeIngredients, db.recipeSteps, db.supplementLogs],
+		[
+			rows,
+			db.foodEntries,
+			db.recipeIngredients,
+			db.recipeSteps,
+			db.supplementLogs,
+			db.plannedMeals
+		],
 		async () => {
 			const row = await rows.get(tempId);
 			if (row) {
@@ -65,9 +72,11 @@ export async function remapLocalId(table: string, tempId: string, serverId: stri
 
 			if (table === 'foods') {
 				await db.foodEntries.where('foodId').equals(tempId).modify({ foodId: serverId });
+				await db.plannedMeals.where('foodId').equals(tempId).modify({ foodId: serverId });
 				await db.recipeIngredients.where('foodId').equals(tempId).modify({ foodId: serverId });
 			} else if (table === 'recipes') {
 				await db.foodEntries.where('recipeId').equals(tempId).modify({ recipeId: serverId });
+				await db.plannedMeals.where('recipeId').equals(tempId).modify({ recipeId: serverId });
 				await db.recipeIngredients.where('recipeId').equals(tempId).modify({ recipeId: serverId });
 				await db.recipeSteps.where('recipeId').equals(tempId).modify({ recipeId: serverId });
 			} else if (table === 'supplements') {

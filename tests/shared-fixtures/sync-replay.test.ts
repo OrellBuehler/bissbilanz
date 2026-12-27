@@ -69,6 +69,10 @@ vi.mock('$lib/services/fasting-service.svelte', () => ({
 	fastingService: { refresh: vi.fn() }
 }));
 vi.mock('$lib/services/entry-service.svelte', () => ({ entryService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/meal-plan-service.svelte', () => ({
+	mealPlanService: { refreshLoaded: vi.fn() }
+}));
+vi.mock('$lib/services/shopping-service.svelte', () => ({ shoppingService: { refresh: vi.fn() } }));
 vi.mock('$lib/services/day-properties-service.svelte', () => ({
 	dayPropertiesService: { refresh: vi.fn() }
 }));
@@ -91,7 +95,9 @@ const ROW_TABLES = [
 	'sleepEntries',
 	'customMealTypes',
 	'fastingSessions',
-	'reminders'
+	'reminders',
+	'plannedMeals',
+	'shoppingItems'
 ];
 
 const TEMP_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -180,7 +186,23 @@ const writes: Record<string, Write> = {
 		dependent: editOf('/api/reminders', 'reminders')
 	},
 	'sync-response-patch-api-reminders-id.json': { table: 'reminders', affectedId: pathId },
-	'sync-response-delete-api-reminders-id.json': { table: 'reminders', affectedId: pathId }
+	'sync-response-delete-api-reminders-id.json': { table: 'reminders', affectedId: pathId },
+	'sync-response-post-api-meal-plan.json': {
+		table: 'plannedMeals',
+		affectedId: (c) => c.request.body.id
+	},
+	'sync-response-patch-api-meal-plan-id.json': { table: 'plannedMeals', affectedId: pathId },
+	'sync-response-delete-api-meal-plan-id.json': { table: 'plannedMeals', affectedId: pathId },
+	'sync-response-post-api-shopping-items.json': {
+		table: 'shoppingItems',
+		affectedId: (c) => c.request.body.id
+	},
+	'sync-response-patch-api-shopping-items-id.json': { table: 'shoppingItems', affectedId: pathId },
+	'sync-response-delete-api-shopping-items-id.json': { table: 'shoppingItems', affectedId: pathId },
+	'sync-response-put-api-shopping-prefs.json': {
+		table: 'shoppingPrefs',
+		affectedId: (c) => c.request.body.key
+	}
 };
 
 /** How each generated error response must end in the queue, as `file case`. */
@@ -191,7 +213,9 @@ const ERROR_OUTCOMES: Record<
 	'sync-response-post-api-entries.json invalid': { queue: 'parked', reported: true },
 	'sync-response-delete-api-recipes-id.json in_use': { queue: 'parked' },
 	'sync-response-delete-api-weight-id.json already_deleted': { queue: 'removed' },
-	'sync-response-patch-api-reminders-id.json stale': { queue: 'removed', conflict: true }
+	'sync-response-patch-api-reminders-id.json stale': { queue: 'removed', conflict: true },
+	'sync-response-patch-api-meal-plan-id.json stale_409': { queue: 'removed', conflict: true },
+	'sync-response-delete-api-meal-plan-id.json already_deleted': { queue: 'removed' }
 };
 
 function concreteUrl(operation: string, c: SyncCase) {
