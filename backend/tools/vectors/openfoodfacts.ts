@@ -182,4 +182,24 @@ const drop = record(
 	})
 );
 
-write('openfoodfacts', { lookup, retryAfter, labels, drop });
+const refusals = [];
+const answers: [number, string, Record<string, string>][] = [
+	[404, '', {}],
+	[403, '', {}],
+	[429, '', { 'retry-after': '30' }],
+	[500, '', { 'retry-after': 'soon' }],
+	[503, 'busy', { 'retry-after': '999999' }],
+	[200, '<html>', {}],
+	[200, '{"status":1,"product":[]}', {}],
+	[200, '{"status":"x"}', {}],
+	[200, '{"status":0}', {}],
+	[200, '{"status":1,"product":{"product_name":"Ovo"}}', {}]
+];
+for (const [status, body, headers] of answers) {
+	globalThis.fetch = (async () =>
+		new Response(body, { status, headers })) as unknown as typeof fetch;
+	const { error: _, ...result } = (await lookupProduct('1234567890')) as Record<string, unknown>;
+	refusals.push({ args: [status, body, headers], result });
+}
+
+write('openfoodfacts', { lookup, retryAfter, labels, drop, refusals });
