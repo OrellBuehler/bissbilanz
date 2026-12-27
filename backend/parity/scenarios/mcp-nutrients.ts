@@ -233,7 +233,10 @@ scenario(
 			user.id
 		]);
 		await t.sql(`update foods set molybdenum = 50 where id = $1`, [written.foods[20]]);
-		await t.sql(`update food_entries set quick_nutrients = null where user_id = $1`, [user.id]);
+		await t.sql(
+			`delete from food_entries where user_id = $1 and food_id is null and recipe_id is null`,
+			[user.id]
+		);
 		await call({ maxGapNutrients: 31 });
 		await call({ maxGapNutrients: 20 });
 		await client.call('get_nutrient_gaps', {});
