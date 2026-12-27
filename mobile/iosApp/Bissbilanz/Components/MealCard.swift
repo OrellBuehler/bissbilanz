@@ -27,6 +27,8 @@ struct MealLedgerHeader: View {
     let mealType: String
     let entries: [Entry]
     var onAdd: (() -> Void)?
+    /// The calories of the meal's planned dishes still to log.
+    var planned: Double?
 
     private var mealCalories: Double {
         entries.reduce(0) { $0 + $1.totalCalories }
@@ -35,8 +37,16 @@ struct MealLedgerHeader: View {
     var body: some View {
         LedgerSectionHeader(L10n.mealName(mealType)) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                LedgerSectionTotal(MacroFormat.kcal(mealCalories))
-                    .contentTransition(.numericText(value: mealCalories))
+                if let planned {
+                    Text(L10n.mealPlanPlanned(MacroFormat.kcal(planned)))
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                        .fixedSize()
+                }
+                if !entries.isEmpty || planned == nil {
+                    LedgerSectionTotal(MacroFormat.kcal(mealCalories))
+                        .contentTransition(.numericText(value: mealCalories))
+                }
                 if let onAdd {
                     LedgerAddButton(
                         accessibilityLabel: L10n.ledgerAddToMeal(L10n.mealName(mealType)),

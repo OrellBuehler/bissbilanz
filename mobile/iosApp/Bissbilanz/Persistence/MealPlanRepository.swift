@@ -120,18 +120,18 @@ final class MealPlanRepository {
         return meals(from: range.from, to: range.to)
     }
 
-    static func weeksAround(_ date: String) -> (from: String, to: String) {
+    nonisolated static func weeksAround(_ date: String) -> (from: String, to: String) {
         let monday = weekStart(date)
         return (shifted(monday, by: -7), shifted(monday, by: 13))
     }
 
-    static func weekStart(_ date: String) -> String {
+    nonisolated static func weekStart(_ date: String) -> String {
         guard let day = DateFormatting.date(from: date) else { return date }
         let weekday = Calendar(identifier: .gregorian).component(.weekday, from: day)
         return shifted(date, by: -((weekday + 5) % 7))
     }
 
-    static func shifted(_ date: String, by days: Int) -> String {
+    nonisolated static func shifted(_ date: String, by days: Int) -> String {
         DateFormatting.date(from: date)?.adding(days: days).isoDateString ?? date
     }
 
@@ -219,6 +219,33 @@ final class MealPlanRepository {
         syncManager.enqueue(.createPlannedMeal(body: PlannedMealUpsert(meal: removed.meal)))
         for id in removed.leftoverIds {
             _ = try? update(id: id, PlannedMealUpdate(leftoverOfId: .some(removed.meal.id)))
+        }
+    }
+
+    /// Plans `source` where `request` points to: a new meal, or another dish for the
+    /// swapped one.
+    func plan(
+        _ source: PlannedMealSource,
+        request: PlanRequest,
+        mealType: String,
+        date: String? = nil,
+        servings: Double = 1,
+        people: Int? = nil,
+        leftoverOfId: String? = nil
+    ) throws {
+        let date = date ?? request.date
+        if let id = request.swapMealId {
+            var change = PlannedMealUpdate.swap(to: source)
+            change.date = date
+            change.mealType = mealType
+            change.servings = servings
+            change.people = people
+            try update(id: id, change)
+        } else {
+            add(PlannedMealUpsert(
+                date: date, mealType: mealType, source: source, servings: servings, people: people ?? 1,
+                leftoverOfId: leftoverOfId
+            ))
         }
     }
 

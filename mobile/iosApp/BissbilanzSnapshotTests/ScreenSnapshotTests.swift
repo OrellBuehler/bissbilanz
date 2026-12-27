@@ -78,6 +78,26 @@ extension SnapshotTests {
             try await snapshotScreen(locale: .de, styles: [.light]) { ReferenceEditorHost() }
         }
 
+        @Test func mealPlan() async throws {
+            try await snapshotScreen(whole: true, prepare: { $0.seedPlan() }) { NavigableTab.mealPlan.tabRoot }
+        }
+
+        @Test func mealPlanGerman() async throws {
+            try await snapshotScreen(locale: .de, styles: [.light], whole: true, prepare: { $0.seedPlan() }) {
+                NavigableTab.mealPlan.tabRoot
+            }
+        }
+
+        @Test func shoppingList() async throws {
+            try await snapshotScreen(prepare: { $0.seedPlan() }) { NavigableTab.shopping.tabRoot }
+        }
+
+        @Test func shoppingListGerman() async throws {
+            try await snapshotScreen(locale: .de, styles: [.light], prepare: { $0.seedPlan() }) {
+                NavigableTab.shopping.tabRoot
+            }
+        }
+
         /// A fresh seeded app per image, so nothing one render changed carries
         /// over into the next.
         @Test func ratings() async throws {
@@ -97,12 +117,14 @@ extension SnapshotTests {
             testName: String = #function,
             line: UInt = #line,
             column: UInt = #column,
+            prepare: (SnapshotApp) -> Void = { _ in },
             @ViewBuilder content: () -> Content
         ) async throws {
             try SnapshotEnvironment.require()
             defer { L10n.currentLocale = .en }
             for style in styles {
                 let app = try SnapshotApp(locale: locale)
+                prepare(app)
                 let isWhole = whole && style == .light
                 let image = try await SnapshotRenderer.screen(app.host(content()), style: style, whole: isWhole)
                 assertImageSnapshot(

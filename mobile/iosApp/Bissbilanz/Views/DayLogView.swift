@@ -10,6 +10,7 @@ struct DayLogView: View {
     @Environment(RecipeRepository.self) private var recipeRepository
     @Environment(GoalsRepository.self) private var goalsRepository
     @Environment(PreferencesRepository.self) private var preferencesRepository
+    @Environment(MealPlanRepository.self) private var mealPlanRepository
     @Environment(\.scenePhase) private var scenePhase
     let date: String
     /// Set from a "where it's logged" list: this entry is scrolled to and
@@ -42,6 +43,8 @@ struct DayLogView: View {
     @State private var errorMessage: String?
     @State private var toastMessage: String?
     @State private var searchText = ""
+    @State private var openedPlannedMeal: PlannedMeal?
+    @State private var loggingPlannedMeal: PlannedMeal?
 
     /// Entries narrowed by the search field (matches the displayed name).
     private var filteredEntries: [Entry] {
@@ -49,8 +52,15 @@ struct DayLogView: View {
         return entries.filter { $0.displayName.localizedCaseInsensitiveContains(searchText) }
     }
 
-    private var mealGroups: [(String, [Entry])] {
-        MealGrouping.group(filteredEntries)
+    private var openPlannedMeals: [PlannedMeal] {
+        mealPlanRepository.openMeals(on: date)
+    }
+
+    private var mealSections: [DayMealSection] {
+        let planned = searchText.isEmpty
+            ? openPlannedMeals
+            : openPlannedMeals.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+        return DayMealSection.merge(entries: filteredEntries, planned: planned)
     }
 
     /// The whole day's totals, whatever the search field narrows the list to.
@@ -75,7 +85,7 @@ struct DayLogView: View {
                 LoadingView()
             } else if let error {
                 ErrorView(error: error) { Task { await loadEntries() } }
-            } else if entries.isEmpty {
+            } else if entries.isEmpty, openPlannedMeals.isEmpty {
                 emptyView
             } else {
                 entryList
@@ -156,6 +166,12 @@ struct DayLogView: View {
             resolveEntryImages()
         }
         .toast(message: $toastMessage)
+        .modifier(PlannedMealActions(
+            opened: $openedPlannedMeal,
+            logging: $loggingPlannedMeal,
+            toastMessage: $toastMessage,
+            onChange: { Task { await loadEntries() } }
+        ))
         .alert(L10n.error, isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button(L10n.ok, role: .cancel) {}
         } message: {
@@ -241,20 +257,39 @@ struct DayLogView: View {
                 .padding(.vertical, 8)
                 .ledgerListRow()
                 .listRowSeparator(.hidden)
-            if mealGroups.isEmpty, !searchText.isEmpty {
+            let sections = mealSections
+            if sections.isEmpty, !searchText.isEmpty {
                 LedgerEmptyState(title: L10n.noResults, message: "\(L10n.noResults): \"\(searchText)\"")
                     .ledgerListRow()
                     .listRowSeparator(.hidden)
             }
-            ForEach(mealGroups, id: \.0) { mealType, mealEntries in
+            ForEach(sections) { section in
+                let mealType = section.mealType
+                let mealEntries = section.entries
                 Section {
                     ForEach(sortedByTime(mealEntries)) { entry in
-                        entryRow(entry, isLast: entry.id == sortedByTime(mealEntries).last?.id)
+                        entryRow(
+                            entry,
+                            isLast: section.planned.isEmpty && entry.id == sortedByTime(mealEntries).last?.id
+                        )
+                    }
+                    ForEach(section.planned) { planned in
+                        PlannedMealRow(
+                            meal: planned,
+                            showsDivider: false,
+                            onOpen: { openedPlannedMeal = planned },
+                            onLog: { loggingPlannedMeal = planned }
+                        )
+                        .ledgerListRow()
+                        .ledgerGroupEnd(planned.id == section.planned.last?.id)
                     }
                 } header: {
-                    MealLedgerHeader(mealType: mealType, entries: mealEntries) {
-                        openFoodSearch(mealType: mealType)
-                    }
+                    MealLedgerHeader(
+                        mealType: mealType,
+                        entries: mealEntries,
+                        onAdd: { openFoodSearch(mealType: mealType) },
+                        planned: section.plannedCalories
+                    )
                     // The plain list already spaces its sections; this brings
                     // the gap between meals near the Today screen's.
                     .padding(.top, 6)
@@ -384,6 +419,15 @@ struct DayLogView: View {
         } catch {
             // Local data still renders — only block the screen when there is none.
             if entries.isEmpty { self.error = error }
+        }
+        do {
+            try await mealPlanRepository.refresh(
+                from: MealPlanRepository.shifted(date, by: -3), to: date
+            )
+        } catch {
+            ErrorReporter.addBreadcrumb("Meal plan refresh failed", category: "sync", data: [
+                "reason": ErrorReporter.reason(for: error)
+            ])
         }
         do {
             try await entryRepository.refreshDayProperties(date: date)

@@ -7,7 +7,7 @@ struct TabBarLayoutTests {
     @Test("Raw ids are the vocabulary shared with Android and the web")
     func rawIds() {
         #expect(NavigableTab.allCases.map(\.rawValue) == [
-            "foods", "favorites", "recipes", "recipe-suggestions", "insights", "calendar",
+            "foods", "favorites", "recipes", "recipe-suggestions", "meal-plan", "shopping", "insights", "calendar",
             "weight", "sleep", "fasting", "supplements", "ai-tasks", "chat",
         ])
     }

@@ -179,6 +179,34 @@ final class SnapshotApp {
         Self.retained.append(self)
     }
 
+    /// A week of planned meals and a shopping list around `SnapshotEnvironment.now`,
+    /// which the demo data does not hold.
+    func seedPlan() {
+        let curry = PlannedMealSource.quick(name: "Thai red curry", calories: 520)
+        mealPlanRepository.add(PlannedMealUpsert(date: "2026-06-08", mealType: "Dinner", source: curry, servings: 2))
+        mealPlanRepository.add(PlannedMealUpsert(
+            date: "2026-06-10", mealType: "Lunch", source: .food("demo-food-yogurt"), people: 2
+        ))
+        mealPlanRepository.add(PlannedMealUpsert(
+            date: "2026-06-10", mealType: "Dinner", source: .recipe("demo-recipe-bowl")
+        ))
+        mealPlanRepository.add(PlannedMealUpsert(
+            date: "2026-06-12", mealType: "Dinner", source: .quick(name: "Eating out", calories: 900)
+        ))
+        let use = ShoppingUse(date: "2026-06-10", mealType: "Dinner", name: "Thai red curry", amount: 230)
+        let items = [
+            ("carrots", "Carrots", "produce", 230.0, false),
+            ("tofu", "Tofu", "chilled", 300.0, true),
+            ("coconut milk", "Coconut milk", "pantry", 400.0, false),
+        ]
+        for (key, name, category, amount, checked) in items {
+            shoppingRepository.add(ShoppingItem(
+                id: "snapshot-\(key)", name: name, key: key, amount: amount, unit: "g", category: category,
+                fromPlan: true, uses: [use], checked: checked
+            ))
+        }
+    }
+
     /// `content` with the environment the app's window gives every screen.
     func host(_ content: some View) -> some View {
         content

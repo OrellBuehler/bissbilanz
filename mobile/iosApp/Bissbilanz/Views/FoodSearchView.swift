@@ -47,6 +47,18 @@ struct FoodSearchView: View {
     var initialQuery: String?
     /// The meal Log food opens on (a dashboard meal's "+"); the clock's otherwise.
     var initialMealType: String?
+    /// Plan mode: "+" and the expanded row's button plan a meal instead of
+    /// logging an entry, and the sheet closes.
+    var plan: PlanRequest?
+
+    @Environment(MealPlanRepository.self) private var mealPlanRepository
+    @State private var planDate: String?
+    @State private var planPeople = 1
+    /// The people of the swapped meal, which the new dish keeps.
+    @State private var planDefaultPeople = 1
+    @State private var showPlanEatingOut = false
+    @State private var showPlanNote = false
+    @State private var planNote = ""
 
     @State private var query = ""
     @State private var searchResults: [Food] = []
@@ -123,6 +135,10 @@ struct FoodSearchView: View {
         date != nil
     }
 
+    private var shownPlanDate: String {
+        planDate ?? plan?.date ?? DateFormatting.today
+    }
+
     /// The catalog pushed onto another stack: the native bar with its back
     /// button replaces the Ledger header.
     private var isPushedCatalog: Bool {
@@ -153,7 +169,7 @@ struct FoodSearchView: View {
                 if !isPushedCatalog {
                     header
                 }
-                FoodPickerSearchRow(query: $query, showsScanner: isLogMode) {
+                FoodPickerSearchRow(query: $query, showsScanner: isLogMode && plan == nil) {
                     showScanner = true
                 }
                 LedgerUnderlineTabs(selection: tabBinding, tabs: tabs) { title(for: $0) }
@@ -181,7 +197,7 @@ struct FoodSearchView: View {
                 selectionActions
             }
         }
-        .navigationTitle(L10n.foods)
+        .navigationTitle(plan == nil ? L10n.foods : L10n.mealPlanPlanTitle)
         .ledgerNavigationBar(isRoot: !isPushedCatalog)
         .ledgerToolbarActions {
             if isPushedCatalog {
@@ -260,6 +276,16 @@ struct FoodSearchView: View {
                 await search(newValue)
             }
         }
+        .modifier(PlanEntrySheets(
+            request: plan,
+            date: shownPlanDate,
+            mealType: mealType,
+            showEatingOut: $showPlanEatingOut,
+            showNote: $showPlanNote,
+            note: $planNote,
+            onNote: { planSource(.quick(name: $0, calories: nil)) },
+            onPlanned: { dismiss() }
+        ))
         .alert(L10n.error, isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button(L10n.ok, role: .cancel) {}
         } message: {
@@ -272,6 +298,10 @@ struct FoodSearchView: View {
             }
             if let initialMealType {
                 mealType = initialMealType
+            }
+            if let id = plan?.swapMealId, let swapped = mealPlanRepository.meal(id: id) {
+                planDefaultPeople = swapped.people
+                planPeople = swapped.people
             }
             loadMealTypes()
             refreshRemaining()
@@ -307,7 +337,14 @@ struct FoodSearchView: View {
 
     @ViewBuilder
     private var header: some View {
-        if isLogMode {
+        if plan != nil {
+            PlanPickerHeader(
+                date: Binding(get: { shownPlanDate }, set: { planDate = $0 }),
+                mealType: $mealType,
+                mealTypes: mealTypes,
+                onClose: { dismiss() }
+            )
+        } else if isLogMode {
             FoodPickerLogHeader(
                 mealType: $mealType,
                 mealTypes: mealTypes,
@@ -536,7 +573,9 @@ struct FoodSearchView: View {
     private var recentTab: some View {
         let items = recentFoods.filter { matches($0) }
         let shownFits = query.isEmpty && !isSelecting ? fits : []
-        if items.isEmpty, shownFits.isEmpty {
+        if plan != nil, query.isEmpty {
+            planRecentList(items)
+        } else if items.isEmpty, shownFits.isEmpty {
             if !recentLoaded {
                 Color.clear
             } else if query.isEmpty {
@@ -571,6 +610,54 @@ struct FoodSearchView: View {
             }
             .ledgerList()
         }
+    }
+
+    /// Recent in plan mode: what is left over first, the recent foods, then the
+    /// meals without a food.
+    private func planRecentList(_ items: [Food]) -> some View {
+        let leftovers = openLeftovers()
+        return List {
+            if !leftovers.isEmpty {
+                Section {
+                    ForEach(leftovers) { leftover in
+                        PlanLeftoverRow(leftover: leftover) { planLeftover(leftover) }
+                    }
+                } header: {
+                    listHeader(L10n.mealPlanLeftovers)
+                }
+            }
+            if !items.isEmpty {
+                Section {
+                    ForEach(items) { food in
+                        foodRow(food)
+                    }
+                } header: {
+                    listHeader(L10n.recent)
+                }
+            }
+            Section {
+                Button {
+                    showPlanEatingOut = true
+                } label: {
+                    LedgerRow(
+                        label: L10n.mealPlanEatingOut, value: L10n.mealPlanEstimateCalories, showsDivider: false
+                    )
+                }
+                .buttonStyle(.ledgerPress)
+                .ledgerListRow()
+                Button {
+                    planNote = ""
+                    showPlanNote = true
+                } label: {
+                    LedgerRow(label: L10n.mealPlanNote, value: L10n.mealPlanNoteExample, showsDivider: false)
+                }
+                .buttonStyle(.ledgerPress)
+                .ledgerListRow()
+            } header: {
+                listHeader(L10n.mealPlanWithoutFood)
+            }
+        }
+        .ledgerList()
     }
 
     @ViewBuilder
@@ -758,9 +845,36 @@ struct FoodSearchView: View {
         }
     }
 
+    @ViewBuilder
     private func recipeRow(_ recipe: Recipe) -> some View {
+        if plan != nil, expandedFoodId == "recipe:\(recipe.id)" {
+            PlanRecipeExpandedRow(
+                recipe: recipe,
+                servings: $expandedServings,
+                people: $planPeople,
+                onCollapse: { toggleExpansion(recipe) },
+                onAdd: { planSource(.recipe(recipe.id), servings: expandedServings, people: planPeople) }
+            )
+            .listRowInsets(EdgeInsets(
+                top: 4,
+                leading: Ledger.Metric.screenPadding - Ledger.Metric.expandedBleed,
+                bottom: 4,
+                trailing: Ledger.Metric.screenPadding - Ledger.Metric.expandedBleed
+            ))
+            .listRowBackground(Ledger.ground)
+            .listRowSeparator(.hidden)
+        } else {
+            collapsedRecipeRow(recipe)
+        }
+    }
+
+    private func collapsedRecipeRow(_ recipe: Recipe) -> some View {
         HStack(spacing: 4) {
             Button {
+                if plan != nil {
+                    toggleExpansion(recipe)
+                    return
+                }
                 selectedRecipeServings = nil
                 selectedRecipe = recipe
             } label: {
@@ -780,7 +894,11 @@ struct FoodSearchView: View {
             .accessibilityLabel(recipeAccessibilityLabel(recipe))
             .accessibilityAddTraits(.isButton)
             if isLogMode {
-                LedgerAddButton(accessibilityLabel: "\(L10n.log) \(recipe.name)") {
+                LedgerAddButton(accessibilityLabel: "\(plan == nil ? L10n.log : L10n.mealPlanAdd) \(recipe.name)") {
+                    if plan != nil {
+                        planSource(.recipe(recipe.id))
+                        return
+                    }
                     selectedRecipeServings = nil
                     selectedRecipe = recipe
                 }
@@ -900,11 +1018,12 @@ struct FoodSearchView: View {
             FoodPickerExpandedRow(
                 food: food,
                 servings: $expandedServings,
-                remainingCalories: remainingCalories,
+                remainingCalories: plan == nil ? remainingCalories : nil,
                 isToday: date == DateFormatting.today,
                 isAdding: isAdding,
                 onCollapse: { toggleExpansion(food) },
-                onAdd: { Task { await addExpanded(food) } }
+                onAdd: { Task { await addExpanded(food) } },
+                people: plan == nil ? nil : $planPeople
             )
             .contextMenu { foodContextMenu(food) }
             .listRowInsets(EdgeInsets(
@@ -973,10 +1092,12 @@ struct FoodSearchView: View {
     /// presentation started then can be dropped.
     @ViewBuilder
     private func foodContextMenu(_ food: Food) -> some View {
-        Button {
-            Task { selectedFood = food }
-        } label: {
-            Label(isLogMode ? L10n.ledgerLogWithDetails : L10n.logFood, systemImage: "plus.circle")
+        if plan == nil {
+            Button {
+                Task { selectedFood = food }
+            } label: {
+                Label(isLogMode ? L10n.ledgerLogWithDetails : L10n.logFood, systemImage: "plus.circle")
+            }
         }
         Button {
             Task { editingFood = food }
@@ -1019,14 +1140,68 @@ struct FoodSearchView: View {
                 expandedFoodId = nil
             } else {
                 expandedServings = 1
+                planPeople = planDefaultPeople
                 expandedFoodId = food.id
             }
         }
         refreshRemaining()
     }
 
+    private func toggleExpansion(_ recipe: Recipe) {
+        let key = "recipe:\(recipe.id)"
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {
+            if expandedFoodId == key {
+                expandedFoodId = nil
+            } else {
+                expandedServings = 1
+                planPeople = planDefaultPeople
+                expandedFoodId = key
+            }
+        }
+    }
+
+    // MARK: - Plan mode
+
+    private func openLeftovers() -> [PlanLeftover] {
+        let meals = mealPlanRepository.mealsAround(shownPlanDate)
+        let open = (try? MealPlanRules.openLeftovers(meals: meals, date: shownPlanDate)) ?? []
+        let byId = Dictionary(meals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return open.compactMap { leftover in
+            byId[leftover.mealId].map { PlanLeftover(meal: $0, servings: leftover.servings) }
+        }
+    }
+
+    private func planLeftover(_ leftover: PlanLeftover) {
+        guard let source = leftover.source else { return }
+        planSource(source, servings: min(1, leftover.servings), leftoverOfId: leftover.meal.id)
+    }
+
+    private func planSource(
+        _ source: PlannedMealSource,
+        servings: Double = 1,
+        people: Int? = nil,
+        leftoverOfId: String? = nil
+    ) {
+        guard let plan else { return }
+        do {
+            try mealPlanRepository.plan(
+                source, request: plan, mealType: mealType, date: shownPlanDate, servings: servings, people: people,
+                leftoverOfId: leftoverOfId
+            )
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            dismiss()
+        } catch {
+            ErrorReporter.capture(error, context: ["operation": "FoodSearchView.planSource"])
+            errorMessage = L10n.mealPlanSaveFailed
+        }
+    }
+
     private func addExpanded(_ food: Food) async {
         guard let date, !isAdding else { return }
+        if plan != nil {
+            planSource(.food(food.id), servings: expandedServings, people: planPeople)
+            return
+        }
         isAdding = true
         defer { isAdding = false }
         let entry = EntryCreate(foodId: food.id, mealType: mealType, servings: expandedServings, date: date)
@@ -1047,6 +1222,10 @@ struct FoodSearchView: View {
 
     private func quickLogFood(_ food: Food) async {
         guard let date else { return }
+        if plan != nil {
+            planSource(.food(food.id))
+            return
+        }
         let entry = EntryCreate(foodId: food.id, mealType: mealType, servings: 1, date: date)
         do {
             try await entryRepository.createEntry(entry, food: food)
@@ -1102,7 +1281,7 @@ struct FoodSearchView: View {
     /// and nothing without calorie goals (no stand-in goals here).
     private func refreshFits() {
         fitsTask?.cancel()
-        guard let date, date == DateFormatting.today else {
+        guard plan == nil, let date, date == DateFormatting.today else {
             fits = []
             return
         }
@@ -1184,6 +1363,10 @@ struct FoodSearchView: View {
         do {
             guard let food = try await foodRepository.findOrCreateFromOpenFoodFacts(barcode: hit.barcode) else {
                 errorMessage = L10n.openFoodFactsAddFailed
+                return
+            }
+            if plan != nil {
+                planSource(.food(food.id))
                 return
             }
             selectedFood = food
@@ -1357,7 +1540,9 @@ struct FoodSearchView: View {
     }
 
     private func openSwiss(_ product: SwissFoodProduct) {
-        if isLogMode {
+        if plan != nil {
+            quickLogSwiss(product)
+        } else if isLogMode {
             swissDetail = product
         } else {
             swissTemplate = product
@@ -1399,6 +1584,10 @@ struct FoodSearchView: View {
             return SwissFoodFailure.adoptionMessage(for: error)
         }
         swissFoodAdopted(food)
+        if plan != nil {
+            planSource(.food(food.id), servings: SwissFoodSource.servings(servings, of: product.food, as: food))
+            return nil
+        }
         do {
             let amount = SwissFoodSource.servings(servings, of: product.food, as: food)
             let entry = EntryCreate(foodId: food.id, mealType: mealType, servings: amount, date: date)
@@ -1590,6 +1779,8 @@ private struct FoodPickerExpandedRow: View {
     let isAdding: Bool
     let onCollapse: () -> Void
     let onAdd: () -> Void
+    /// Set in plan mode: who eats, and the button plans instead of adding.
+    var people: Binding<Int>?
 
     private static let step = 0.25
     private static let range = 0.25 ... 100.0
@@ -1655,9 +1846,13 @@ private struct FoodPickerExpandedRow: View {
                         servings = min(max(amount, Self.typedRange.lowerBound), Self.typedRange.upperBound)
                     }
                 )
-                Button(L10n.ledgerAddAmount(amount), action: onAdd)
+                Button(people == nil ? L10n.ledgerAddAmount(amount) : L10n.mealPlanAdd, action: onAdd)
                     .buttonStyle(.ledgerPrimaryWide)
                     .disabled(isAdding)
+            }
+
+            if let people {
+                PlanPeopleRow(people: people)
             }
 
             Text(metaLine)

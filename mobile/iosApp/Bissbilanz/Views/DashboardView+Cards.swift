@@ -16,8 +16,15 @@ extension DashboardView {
             goals: adjusted.goals,
             activityBonus: adjusted.activityBonus,
             activityCalories: preferences.showActivityWidget ? dayActivityCalories : nil,
-            heroFigure: preferences.todayHeroFigure
+            heroFigure: preferences.todayHeroFigure,
+            planned: stillPlannedCalories
         )
+    }
+
+    private var stillPlannedCalories: Double? {
+        let open = openPlannedMeals
+        guard !open.isEmpty, dateString >= DateFormatting.today else { return nil }
+        return open.reduce(0) { $0 + ($1.totalCalories ?? 0) }
     }
 
     // MARK: - How was it?
