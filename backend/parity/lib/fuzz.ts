@@ -327,7 +327,7 @@ export const fuzzScenarios = (filter: RegExp | undefined, count: number, seed: n
 					sequence.learn(step);
 				}
 			};
-			definitions.push({ name: `${area} ${seed + n}`, file: 'fuzz', run, anything: true });
+			definitions.push({ name: `${area} ${seed + n * 7919}`, file: 'fuzz', run, anything: true });
 		}
 	}
 	return definitions;

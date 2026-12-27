@@ -35,14 +35,18 @@ const maxDateMillis = 8.64e15
 
 // ParseDate is Date.parse, false for NaN. It reads the ISO 8601 forms of
 // ECMAScript as JavaScriptCore does, PostgreSQL's text form of a timestamptz and
-// the common RFC 1123 forms; the server runs in UTC, so a local time is UTC. The
-// engine's guesses for other free text ("0", "Mar 2 10 PM") are not reproduced:
-// every client sends ISO 8601.
+// the common RFC 1123 forms; the server runs in UTC, so a local time is UTC. A bare
+// number is read too ("2" is February 2001, "1.5" the 5th of January 2001); the
+// engine's guesses for other free text ("Mar 2 10 PM") are not reproduced: every
+// client sends ISO 8601.
 func ParseDate(s string) (time.Time, bool) {
 	if t, ok := parseISO(s); ok {
 		return t, true
 	}
 	s = strings.TrimSpace(s)
+	if t, ok, is := parseNumberDate(s); is {
+		return t, ok
+	}
 	for _, layout := range []string{
 		time.RFC1123, time.RFC1123Z, "Mon, _2 Jan 2006 15:04:05 MST", "Mon, _2 Jan 2006 15:04:05 -0700",
 		"_2 Jan 2006 15:04:05 -0700", "_2 Jan 2006 15:04:05 MST", "_2 Jan 2006 15:04:05", "_2 Jan 2006",
@@ -56,6 +60,60 @@ func ParseDate(s string) (time.Time, bool) {
 		}
 	}
 	return time.Time{}, false
+}
+
+// parseNumberDate is JavaScriptCore's reading of a number with at most one
+// point, its sign ignored. A lone number up to 12 is a month of 2001, a larger one
+// a year. Two are month and day of 2001, or year and month when the first cannot
+// be a month. Years below 100 get their century.
+func parseNumberDate(s string) (t time.Time, ok, is bool) {
+	digits := s
+	if digits != "" && (digits[0] == '+' || digits[0] == '-') {
+		digits = digits[1:]
+	}
+	first, second, _ := strings.Cut(digits, ".")
+	if first == "" {
+		first, second = second, ""
+	}
+	if first == "" || strings.Trim(first+second, "0123456789") != "" {
+		return time.Time{}, false, false
+	}
+	a, err := strconv.Atoi(first)
+	// Past the last year of a Date.
+	if err != nil || a > 275760 {
+		return time.Time{}, false, true
+	}
+	b := 1
+	if second != "" {
+		if b, err = strconv.Atoi(second); err != nil {
+			return time.Time{}, false, true
+		}
+	}
+	year, month, day := a, 1, 1
+	switch {
+	case a >= 1 && a <= 12:
+		if b < 1 || b > 31 {
+			return time.Time{}, false, true
+		}
+		year, month, day = 2001, a, b
+	case (a > 12 && a < 32) || b < 1 || b > 12:
+		return time.Time{}, false, true
+	default:
+		month = b
+		switch {
+		case a == 0:
+			year = 2000
+		case a < 50:
+			year = 2000 + a
+		case a < 100:
+			year = 1900 + a
+		}
+	}
+	t = time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
+	if float64(t.UnixMilli()) > maxDateMillis {
+		return time.Time{}, false, true
+	}
+	return t, true, true
 }
 
 func digitsAt(s string, i, n int) (int, bool) {

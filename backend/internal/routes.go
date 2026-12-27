@@ -5,9 +5,16 @@ import (
 	"log"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/dayproperties"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/fasting"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/goals"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/mealtypes"
+	preferencesroutes "github.com/OrellBuehler/bissbilanz/backend/internal/preferences/routes"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/reminders"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/sleep"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weight"
 )
@@ -16,6 +23,13 @@ func Routes() *web.Router {
 	r := &web.Router{}
 	r.Handle("/api/health", web.Methods{GET: health})
 	weight.Routes(r)
+	preferencesroutes.Routes(r)
+	goals.Routes(r)
+	dayproperties.Routes(r)
+	fasting.Routes(r)
+	sleep.Routes(r)
+	mealtypes.Routes(r)
+	reminders.Routes(r)
 	return r
 }
 
