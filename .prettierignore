@@ -18,3 +18,4 @@ coverage
 # Recorded from the TypeScript code by backend/tools
 backend/**/testdata
 backend/internal/zod/schemas.json
+backend/internal/mcp/definitions.json

@@ -68,54 +68,7 @@ func (e *Error) Message() string {
 	for i, iss := range e.Issues {
 		issues[i] = iss
 	}
-	var b strings.Builder
-	indented(&b, issues, "")
-	return b.String()
-}
-
-func indented(b *strings.Builder, v any, indent string) {
-	inner := indent + "  "
-	switch x := v.(type) {
-	case []any:
-		if len(x) == 0 {
-			b.WriteString("[]")
-			return
-		}
-		b.WriteByte('[')
-		for i, item := range x {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			b.WriteString("\n" + inner)
-			if js.IsUndefined(item) {
-				item = nil
-			}
-			indented(b, item, inner)
-		}
-		b.WriteString("\n" + indent + "]")
-	case *js.Object:
-		wrote := false
-		b.WriteByte('{')
-		x.Each(func(key string, item any) {
-			if js.IsUndefined(item) {
-				return
-			}
-			if wrote {
-				b.WriteByte(',')
-			}
-			wrote = true
-			b.WriteString("\n" + inner)
-			b.Write(js.Stringify(key))
-			b.WriteString(": ")
-			indented(b, item, inner)
-		})
-		if wrote {
-			b.WriteString("\n" + indent)
-		}
-		b.WriteByte('}')
-	default:
-		b.Write(js.Stringify(v))
-	}
+	return string(js.Indent(issues))
 }
 
 func pathOf(iss *js.Object) []any {
