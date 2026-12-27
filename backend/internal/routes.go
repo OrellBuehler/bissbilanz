@@ -4,7 +4,9 @@ package internal
 import (
 	"log"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/admin"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/authroutes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/dayproperties"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/fasting"
@@ -15,12 +17,17 @@ import (
 	mcproutes "github.com/OrellBuehler/bissbilanz/backend/internal/mcp/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/mealtypes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/openfoodfacts"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/planner"
 	preferencesroutes "github.com/OrellBuehler/bissbilanz/backend/internal/preferences/routes"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/push"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/recaps"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/reminders"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
+	signinroutes "github.com/OrellBuehler/bissbilanz/backend/internal/signin/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/sleep"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/stats"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/supplements"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/swissfoods"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weight"
 )
@@ -30,6 +37,7 @@ func Routes() *web.Router {
 	r.Handle("/api/health", web.Methods{GET: health})
 	images.Routes(r)
 	openfoodfacts.Routes(r)
+	swissfoods.Routes(r)
 	weight.Routes(r)
 	preferencesroutes.Routes(r)
 	goals.Routes(r)
@@ -42,6 +50,12 @@ func Routes() *web.Router {
 	foodroutes.Routes(r)
 	stats.Routes(r)
 	recaps.Routes(r)
+	admin.Routes(r)
+	planner.Routes(r)
+	authroutes.Routes(r)
+	signinroutes.Routes(r)
+	supplements.Routes(r)
+	push.Routes(r)
 	return r
 }
 

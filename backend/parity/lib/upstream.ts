@@ -35,6 +35,17 @@ const LIBRARY_HEADERS = new Set([
 	':authority'
 ]);
 
+/** What the official SDK says about itself; the Go client speaks to these hosts without one. */
+const SDK_HOSTS = new Set(['api.anthropic.com', 'openrouter.ai']);
+const isSdkHeader = (name: string) => name === 'user-agent' || name.startsWith('x-stainless-');
+
+const headersOf = (host: string, entries: [string, string][]) =>
+	Object.fromEntries(
+		entries.filter(
+			([name]) => !LIBRARY_HEADERS.has(name) && !(SDK_HOSTS.has(host) && isSdkHeader(name))
+		)
+	);
+
 /**
  * Stands in for every service the backend calls. Each side has its own port, so a
  * call is known to come from the TypeScript or the Go server; the host it was meant
@@ -63,14 +74,13 @@ export class Upstream {
 				idleTimeout: 60,
 				fetch: async (request) => {
 					const target = new URL(request.url);
+					const host = request.headers.get('x-parity-host') ?? target.host;
 					const reply = await upstream.answer({
 						side,
-						host: request.headers.get('x-parity-host') ?? target.host,
+						host,
 						method: request.method,
 						path: target.pathname + target.search,
-						headers: Object.fromEntries(
-							[...request.headers].filter(([name]) => !LIBRARY_HEADERS.has(name))
-						),
+						headers: headersOf(host, [...request.headers]),
 						body: Buffer.from(await request.arrayBuffer()).toString('latin1')
 					});
 					if (reply.drop) return new Response(null, { status: 599 });
@@ -88,15 +98,15 @@ export class Upstream {
 				const chunks: Buffer[] = [];
 				stream.on('data', (chunk: Buffer) => chunks.push(chunk));
 				stream.on('end', async () => {
+					const host = String(headers['x-parity-host'] ?? '');
 					const reply = await upstream.answer({
 						side,
-						host: String(headers['x-parity-host'] ?? ''),
+						host,
 						method: String(headers[':method']),
 						path: String(headers[':path']),
-						headers: Object.fromEntries(
-							Object.entries(headers)
-								.filter(([name]) => !LIBRARY_HEADERS.has(name))
-								.map(([name, value]) => [name, String(value)])
+						headers: headersOf(
+							host,
+							Object.entries(headers).map(([name, value]) => [name, String(value)])
 						),
 						body: Buffer.concat(chunks).toString('latin1')
 					});

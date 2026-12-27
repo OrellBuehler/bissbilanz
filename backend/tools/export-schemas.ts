@@ -1,10 +1,12 @@
 import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { functions, node } from './zod-ir';
-import { loadSchemas, root } from './zod-load';
+import { addPrivateSchemas, loadSchemas, root } from './zod-load';
 
 const schemas = await loadSchemas();
 const out = join(root, 'backend/internal');
+
+await addPrivateSchemas(schemas);
 
 const exported: Record<string, unknown> = {};
 for (const [name, schema] of schemas) exported[name] = node(schema, name);

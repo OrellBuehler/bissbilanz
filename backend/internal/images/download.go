@@ -182,7 +182,7 @@ func answer(response *http.Response, target *weburl.URL, hop int, maxBytes int64
 		}
 		resolved, ok := target.Resolve(location)
 		if !ok {
-			return nil, nil, errors.New(`"` + location + `" cannot be parsed as a URL.`)
+			return nil, nil, errors.New("Invalid URL")
 		}
 		next, err := parseTarget(resolved.Href())
 		return next, nil, err

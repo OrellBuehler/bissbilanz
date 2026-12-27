@@ -228,13 +228,32 @@ func headTooLarge(r *http.Request) bool {
 			count++
 		}
 	}
+	// net/http adds "Cache-Control: no-cache" to a request with that Pragma.
+	if r.Header.Get("Pragma") == "no-cache" && r.Header.Get("Cache-Control") == "no-cache" {
+		size -= len("Cache-Control: no-cache\r\n")
+		count--
+	}
 	return size > maxHeadBytes || count > maxHeaders
 }
 
 func (s *Server) ServeHTTP(raw http.ResponseWriter, r *http.Request) {
 	w := s.pace(raw, r)
+	s.serve(w, r)
+	if w.body != nil && !w.body.ended && w.Header().Get("Connection") != "close" {
+		// Bun reads on after an answer that did not need the body, so the
+		// connection serves the next request. An error closes it.
+		if w.FlushError() == nil {
+			_, _ = io.Copy(io.Discard, r.Body)
+		}
+	}
+}
+
+func (s *Server) serve(w *pacedWriter, r *http.Request) {
 	if headTooLarge(r) {
 		w.Header().Set("Connection", "close")
+		w.Header()["Date"] = nil
+		// "identity" keeps net/http from adding a length or chunking, as Bun sends neither.
+		w.Header().Set("Transfer-Encoding", "identity")
 		w.WriteHeader(http.StatusRequestHeaderFieldsTooLarge)
 		return
 	}
@@ -408,16 +427,32 @@ func (s *Server) write(w *pacedWriter, r *http.Request, response *Response) {
 	}
 }
 
-// NewPages passes requests on to the server that renders the pages.
-func NewPages(target string) (http.Handler, error) {
+// Pages is the server that renders the pages.
+type Pages struct {
+	*httputil.ReverseProxy
+	transport *http.Transport
+}
+
+// Release closes the connections no request is using.
+func (p *Pages) Release() { p.transport.CloseIdleConnections() }
+
+// NewPages passes requests on to the server that renders the pages, at an
+// http:// address or a unix:// socket.
+func NewPages(target string) (*Pages, error) {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy, transport.DisableCompression = nil, true
+	transport.MaxIdleConnsPerHost = 32
+	if socket, ok := strings.CutPrefix(target, "unix://"); ok {
+		target = "http://pages"
+		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+		}
+	}
 	u, err := url.Parse(target)
 	if err != nil || u.Host == "" {
 		return nil, fmt.Errorf("invalid page server address %q", target)
 	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy, transport.DisableCompression = nil, true
-	transport.MaxIdleConnsPerHost = 32
-	return &httputil.ReverseProxy{
+	return &Pages{transport: transport, ReverseProxy: &httputil.ReverseProxy{
 		FlushInterval: -1,
 		Transport:     transport,
 		Rewrite: func(p *httputil.ProxyRequest) {
@@ -439,5 +474,5 @@ func NewPages(target string) (http.Handler, error) {
 			}
 			w.WriteHeader(http.StatusBadGateway)
 		},
-	}, nil
+	}}, nil
 }

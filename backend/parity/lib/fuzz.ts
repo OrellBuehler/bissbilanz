@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomizer } from '../../tools/vectors/lib';
+import { ADMIN_PROFILE, adminFuzz, withCleanGlobals } from './admin';
 import { ROOT } from './config';
 import type { Definition, RequestOptions, Scenario, User } from './scenario';
 
@@ -98,7 +99,9 @@ class Sequence {
 		seed: number,
 		private readonly user: User,
 		private readonly other: User,
-		private readonly now: number
+		private readonly now: number,
+		/** Values that fit a field better than anything drawn from its name. */
+		private readonly hints: Record<string, string[]> = {}
 	) {
 		this.r = randomizer(seed);
 	}
@@ -141,6 +144,7 @@ class Sequence {
 
 	private text(schema: Schema, name: string): unknown {
 		const { r } = this;
+		if (this.hints[name] && r.chance(0.85)) return r.pick(this.hints[name]);
 		if (schema.format === 'uuid' || /(^id|Id|Ids)$/.test(name)) return this.id(name);
 		if (schema.format === 'date-time' || /(At|Time)$/.test(name)) return this.day() + r.pick(TIMES);
 		const known = PATTERNS.find(([pattern]) => schema.pattern && pattern.test(schema.pattern));
@@ -271,7 +275,8 @@ class Sequence {
 				query,
 				headers,
 				...(text === undefined ? {} : { body }),
-				as: r.chance(0.1) ? 'session' : 'bearer',
+				// The admin routes answer web sessions only.
+				as: r.chance(0.1) === pattern.startsWith('/api/admin/') ? 'bearer' : 'session',
 				mask: ['access_token', 'refresh_token'],
 				note: text?.slice(0, 1500)
 			}
@@ -283,8 +288,9 @@ class Sequence {
 	learn(step: { json: unknown; status: number; ref: (path: string) => string }) {
 		if (step.status >= 300 || !step.json || typeof step.json !== 'object') return;
 		for (const [key, value] of Object.entries(step.json)) {
-			if (typeof (value as { id?: unknown } | null)?.id === 'string')
-				this.made.push(step.ref(`${key}.id`));
+			const id = (value as { id?: unknown } | null)?.id;
+			// A model id holds a slash and would turn a path into one no route has.
+			if (typeof id === 'string' && !id.includes('/')) this.made.push(step.ref(`${key}.id`));
 		}
 	}
 }
@@ -309,9 +315,11 @@ export const fuzzScenarios = (filter: RegExp | undefined, count: number, seed: n
 	const definitions: Definition[] = [];
 	for (const [area, all] of areas) {
 		for (let n = 0; n < count; n++) {
-			const run = async (t: Scenario) => {
-				const [user, other] = [await t.user(), await t.user()];
-				const sequence = new Sequence(seed + n * 7919, user, other, t.now());
+			const admin = area === 'admin';
+			const drive = async (t: Scenario) => {
+				const [user, other] = [await t.user({ admin }), await t.user()];
+				const hints = admin ? await adminFuzz(t, [user, other]) : undefined;
+				const sequence = new Sequence(seed + n * 7919, user, other, t.now(), hints);
 				let operations = all;
 				for (let i = 0; i < 25 && operations.length > 0 && t.diffs.length === 0; i++) {
 					const [who, method, path, options] = sequence.next(operations);
@@ -327,7 +335,14 @@ export const fuzzScenarios = (filter: RegExp | undefined, count: number, seed: n
 					sequence.learn(step);
 				}
 			};
-			definitions.push({ name: `${area} ${seed + n * 7919}`, file: 'fuzz', run, anything: true });
+			const run = admin ? (t: Scenario) => withCleanGlobals(t, () => drive(t)) : drive;
+			definitions.push({
+				name: `${area} ${seed + n * 7919}`,
+				file: 'fuzz',
+				run,
+				anything: true,
+				...(admin ? { serial: true, profile: ADMIN_PROFILE } : {})
+			});
 		}
 	}
 	return definitions;

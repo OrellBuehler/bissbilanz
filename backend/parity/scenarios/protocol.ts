@@ -491,3 +491,56 @@ scenario('a request head above the limit', async (t) => {
 	await t.req(user, 'GET', '/api/weight', { headers: many(150) });
 	await t.req(user, 'GET', '/api/weight', { headers: many(250), status: 431 });
 });
+
+scenario('the next request after a body nobody read', async (t) => {
+	const user = await t.user({ empty: true });
+	const next = `GET /api/weight HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer ${user.token}\r\nConnection: close\r\n\r\n`;
+	for (const size of [100_000, 300_000, 3_000_000]) {
+		const chunk = 'x'.repeat(50_000);
+		for (const [name, text] of [
+			['length', `Content-Length: ${size}\r\n\r\n${'x'.repeat(size)}`],
+			[
+				'chunked',
+				`Transfer-Encoding: chunked\r\n\r\n${`${chunk.length.toString(16)}\r\n${chunk}\r\n`.repeat(size / chunk.length)}0\r\n\r\n`
+			]
+		]) {
+			const [ts, go] = await Promise.all(
+				SIDES.map(async (side) =>
+					(
+						await rawRequest(
+							t.url(side),
+							`POST /api/weight HTTP/1.1\r\nHost: x\r\n${text}${next}`
+						).catch((e) => String(e))
+					).match(/HTTP\/1\.1 .*/g)
+				)
+			);
+			t.same(`${name} ${size}`, ts, go);
+		}
+	}
+});
+
+scenario('the last request head that is taken, and the first that is not', async (t) => {
+	const lines = 'GET /api/health HTTP/1.1\r\nHost: x\r\nConnection: close\r\n';
+	const sized = (bytes: number, extra = '') => {
+		const head = `${lines}${extra}X-Long: \r\n\r\n`;
+		return head.replace('X-Long: ', `X-Long: ${'a'.repeat(bytes - head.length)}`);
+	};
+	const counted = (headers: number) =>
+		`${lines}${Array.from({ length: headers - 2 }, (_, i) => `X-${i}: 1\r\n`).join('')}\r\n`;
+	for (const [name, text] of [
+		['16 KiB', sized(16_384)],
+		['one byte more', sized(16_385)],
+		['16 KiB with a pragma', sized(16_384, 'Pragma: no-cache\r\n')],
+		['198 headers', counted(198)],
+		['199 headers', counted(199)]
+	]) {
+		const [ts, go] = await Promise.all(
+			SIDES.map(async (side) => {
+				const answer = await rawRequest(t.url(side), text);
+				const status = answer.split('\r\n')[0];
+				return status.includes(' 431 ') ? answer : status;
+			})
+		);
+		t.same(name, ts, go);
+	}
+});
