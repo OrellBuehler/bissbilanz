@@ -1,7 +1,17 @@
-import { scenario } from '../lib/scenario';
+import { scenario, type Answer } from '../lib/scenario';
 
 const DAY = '2026-03-02';
 const base = { mealType: 'lunch', servings: 1.5, date: '2026-04-01' };
+
+// Neither a day nor its copy has an order, so it is each side's plan that decides.
+const inAnyOrder = (ts: Answer, go: Answer) => {
+	const rows = (answer: Answer) =>
+		answer.json.entries
+			.map(({ id, createdAt, updatedAt, ...row }: Record<string, unknown>) => JSON.stringify(row))
+			.sort()
+			.join('\n');
+	return rows(ts) === rows(go) ? [] : [`entries differ\n${rows(ts)}\n---\n${rows(go)}`];
+};
 
 scenario('entries: a day and a range', async (t) => {
 	const user = await t.user();
@@ -199,11 +209,19 @@ scenario('entries: moving keeps the wall clock across daylight saving', async (t
 scenario('entries: copy a day', async (t) => {
 	const user = await t.user();
 	const empty = await t.user({ empty: true });
-	const copy = (who: typeof user, fromDate: string, toDate: string, status?: number) =>
-		t.req(who, 'POST', '/api/entries/copy', { query: { fromDate, toDate }, status });
-	await copy(user, DAY, '2026-05-05');
-	await t.req(user, 'GET', '/api/entries', { query: { date: '2026-05-05' } });
-	await copy(user, '2026-05-05', '2026-05-05');
+	const copy = (
+		who: typeof user,
+		fromDate: string,
+		toDate: string,
+		status?: number,
+		compare?: typeof inAnyOrder
+	) => t.req(who, 'POST', '/api/entries/copy', { query: { fromDate, toDate }, status, compare });
+	await copy(user, DAY, '2026-05-05', 200, inAnyOrder);
+	await t.req(user, 'GET', '/api/entries', {
+		query: { date: '2026-05-05' },
+		compare: inAnyOrder
+	});
+	await copy(user, '2026-05-05', '2026-05-05', 200, inAnyOrder);
 	await copy(user, '2020-01-01', '2026-05-05');
 	await copy(empty, DAY, '2026-05-05');
 	await copy(user, '2020-01-01', '2026-13-05');

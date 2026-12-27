@@ -102,3 +102,50 @@ scenario('labels: ranking of equal counts', async (t) => {
 	});
 	await t.req(user, 'GET', '/api/foods/labels');
 });
+
+scenario('labels: seeded from the categories of a product', async (t) => {
+	const user = await t.user({ empty: true });
+	const food = {
+		name: 'Cola',
+		servingSize: 100,
+		servingUnit: 'ml',
+		calories: 42,
+		protein: 0,
+		carbs: 10.6,
+		fat: 0,
+		fiber: 0
+	};
+	const categoriesTags = [
+		'en:beverages',
+		'en:carbonated-drinks',
+		'en:sodas',
+		'en:colas',
+		'en:plant-based-foods',
+		'fr:boissons',
+		'en:Pâtes',
+		'en:cheeses',
+		'en:apples',
+		'en:breads',
+		'en:yogurts'
+	];
+	const created = await t.req(user, 'POST', '/api/foods', {
+		body: { ...food, barcode: '7610000009999', categoriesTags }
+	});
+	const path = `/api/foods/${created.ref('food.id')}`;
+	await t.req(user, 'GET', `${path}/labels`);
+	await t.req(user, 'PATCH', path, { body: { categoriesTags } });
+	await t.req(user, 'PATCH', path, { body: { categoriesTags: ['en:teas', 'en:apples'] } });
+	await t.req(user, 'PATCH', path, {
+		body: { categoriesTags: ['en:juices'] },
+		headers: { 'x-client-edited-at': '2026-01-01T00:00:00Z' },
+		status: 409
+	});
+	await t.req(user, 'PATCH', path, { body: { categoriesTags: ['en:and-more'] } });
+	await t.req(user, 'PUT', `${path}/labels`, { body: { labels: ['soda'] } });
+	await t.req(user, 'PATCH', path, { body: { categoriesTags } });
+	await t.req(user, 'GET', `${path}/labels`);
+	await t.req(user, 'POST', '/api/foods', {
+		body: { ...food, barcode: '7610000009999', categoriesTags },
+		status: 409
+	});
+});
