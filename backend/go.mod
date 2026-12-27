@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	github.com/getsentry/sentry-go v0.50.1
 	github.com/jackc/pgx/v5 v5.14.1
+	golang.org/x/crypto v0.61.0
 	golang.org/x/net v0.65.0
 	golang.org/x/text v0.45.0
 )

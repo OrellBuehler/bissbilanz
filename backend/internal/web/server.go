@@ -427,16 +427,32 @@ func (s *Server) write(w *pacedWriter, r *http.Request, response *Response) {
 	}
 }
 
-// NewPages passes requests on to the server that renders the pages.
-func NewPages(target string) (http.Handler, error) {
+// Pages is the server that renders the pages.
+type Pages struct {
+	*httputil.ReverseProxy
+	transport *http.Transport
+}
+
+// Release closes the connections no request is using.
+func (p *Pages) Release() { p.transport.CloseIdleConnections() }
+
+// NewPages passes requests on to the server that renders the pages, at an
+// http:// address or a unix:// socket.
+func NewPages(target string) (*Pages, error) {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy, transport.DisableCompression = nil, true
+	transport.MaxIdleConnsPerHost = 32
+	if socket, ok := strings.CutPrefix(target, "unix://"); ok {
+		target = "http://pages"
+		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+		}
+	}
 	u, err := url.Parse(target)
 	if err != nil || u.Host == "" {
 		return nil, fmt.Errorf("invalid page server address %q", target)
 	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy, transport.DisableCompression = nil, true
-	transport.MaxIdleConnsPerHost = 32
-	return &httputil.ReverseProxy{
+	return &Pages{transport: transport, ReverseProxy: &httputil.ReverseProxy{
 		FlushInterval: -1,
 		Transport:     transport,
 		Rewrite: func(p *httputil.ProxyRequest) {
@@ -458,5 +474,5 @@ func NewPages(target string) (http.Handler, error) {
 			}
 			w.WriteHeader(http.StatusBadGateway)
 		},
-	}, nil
+	}}, nil
 }

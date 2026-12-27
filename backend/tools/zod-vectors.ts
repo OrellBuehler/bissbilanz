@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { node } from './zod-ir';
-import { loadSchemas, root, type Schema } from './zod-load';
+import { addPrivateSchemas, loadSchemas, root, type Schema } from './zod-load';
 
 const schemas = await loadSchemas();
 const { z } = await import('zod');
@@ -965,6 +965,9 @@ picked['synthetic:formats'] = [
 	{ i: Number('-9007199254740993'), g: uuid, d: '2026-01-01T00:00Z', u: 'a:b' }
 ];
 picked['synthetic:bounds'] = [[1, 5, 2.03], [2, 2.5, 3], [2, 2.3, 3], [2, 2, 2, 2], [2], ['x', 1]];
+
+// Last, so that the random inputs of the other schemas stay as they are.
+await addPrivateSchemas(schemas);
 
 const vectors: unknown[] = [];
 for (const [index, [name, schema]] of [...schemas].entries()) {

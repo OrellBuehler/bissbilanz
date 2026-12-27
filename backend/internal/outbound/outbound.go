@@ -52,10 +52,24 @@ func client(redirects bool) *http.Client {
 	base := http.DefaultTransport.(*http.Transport).Clone()
 	base.IdleConnTimeout = 90 * time.Second
 	c := &http.Client{Transport: transport{base}}
+	c.CheckRedirect = follow
 	if !redirects {
 		c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	}
 	return c
+}
+
+// How many redirects Bun's fetch follows.
+const maxRedirects = 126
+
+// follow is what Bun's fetch does at a redirect: far more of them than net/http
+// allows, and no Referer.
+func follow(r *http.Request, via []*http.Request) error {
+	if len(via) > maxRedirects {
+		return errors.New("The response redirected too many times")
+	}
+	r.Header.Del("Referer")
+	return nil
 }
 
 var (

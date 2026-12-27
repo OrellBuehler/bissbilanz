@@ -1,5 +1,5 @@
 // Command server is the backend. It answers the API and passes the pages on to
-// the SvelteKit server named by PAGES_URL.
+// the SvelteKit server: the one it starts with PAGES_COMMAND, or the one at PAGES_URL.
 package main
 
 import (
@@ -26,7 +26,10 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/jobs"
 	mcproutes "github.com/OrellBuehler/bissbilanz/backend/internal/mcp/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/outbound"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/pageserver"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/push"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
+	signinroutes "github.com/OrellBuehler/bissbilanz/backend/internal/signin/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/swissfoods"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 )
@@ -77,15 +80,28 @@ func run() error {
 		{Name: "swiss-food-searches-cleanup", Run: swissfoods.Cleanup},
 	})
 	mcproutes.StartSweep(ctx)
+	push.StartScheduler(ctx)
 
 	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
 	if err := handler.ConfigureFromEnv(os.LookupEnv); err != nil {
 		return err
 	}
-	if target := os.Getenv("PAGES_URL"); target != "" {
-		if handler.Pages, err = web.NewPages(target); err != nil {
+	target := os.Getenv("PAGES_URL")
+	if command := os.Getenv("PAGES_COMMAND"); command != "" {
+		server, err := pageserver.Start(command)
+		if err != nil {
 			return err
 		}
+		defer server.Stop()
+		target = server.URL()
+	}
+	if target != "" {
+		pages, err := web.NewPages(target)
+		if err != nil {
+			return err
+		}
+		defer pages.Release()
+		handler.Pages = signinroutes.PageFacts(pages)
 	}
 	return serve(ctx, stop, handler)
 }

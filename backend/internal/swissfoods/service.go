@@ -467,6 +467,10 @@ func loadRecords(ctx context.Context, wanted []Hit, lang, userID string, deadlin
 					return
 				case err != nil:
 					failed = true
+					// Over a budget, every further record would be refused too.
+					if errors.Is(err, errRateLimited) {
+						queue = nil
+					}
 				case row != nil:
 					found[current.hit.FoodID] = row
 				default:

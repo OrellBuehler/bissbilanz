@@ -26,6 +26,8 @@ export class Known {
 	}
 }
 
+const HOUR_MS = 3_600_000;
+
 /**
  * Replaces what legitimately differs between two servers (ids they generated,
  * times they took) by labels. An id is labelled by its order of appearance, so the
@@ -43,12 +45,17 @@ export class Normalizer {
 		private readonly known: Known
 	) {}
 
-	private when(at: number) {
+	private when(at: number, blind: boolean) {
 		const [start] = this.moments;
 		// The database's clock is never moved, so a time can be on either.
 		for (const real of new Set([at, at - this.shift])) {
 			if (real < start || real > start + MAX_AHEAD_MS) continue;
-			if (real > Date.now()) return `+${Math.round((real - start) / 10_000) * 10}s`;
+			if (real > Date.now()) {
+				// Rows no scenario owns date from any point of the run: a lifetime of hours
+				// or days must not flip between two ten-second steps.
+				const step = blind && real - start > HOUR_MS ? HOUR_MS : 10_000;
+				return `+${(Math.round((real - start) / step) * step) / 1000}s`;
+			}
 			return `@${this.moments.findLastIndex((moment) => moment <= real)}`;
 		}
 		return undefined;
@@ -60,7 +67,7 @@ export class Normalizer {
 			(match, separator: string, fraction: string | undefined, zone: string) => {
 				const at = epoch(match);
 				if (this.known.instants.has(at)) return match;
-				const when = this.when(at);
+				const when = this.when(at, !requests);
 				if (when === undefined) return match;
 				// PostgreSQL's own form leaves out zeros at the end: its length says nothing.
 				const form = zone === 'Z' ? `.${fraction?.length ?? 0}` : '';
