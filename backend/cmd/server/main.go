@@ -26,6 +26,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/jobs"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/outbound"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/swissfoods"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 )
 
@@ -72,6 +73,7 @@ func run() error {
 		{Name: "idempotency-cleanup", Run: hooks.CleanupIdempotencyKeys},
 		{Name: "image-cleanup", Run: images.CleanupOrphanedImages},
 		{Name: "oauth-cleanup", Run: auth.CleanupExpiredOAuthData},
+		{Name: "swiss-food-searches-cleanup", Run: swissfoods.Cleanup},
 	})
 
 	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
