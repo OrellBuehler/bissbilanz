@@ -69,8 +69,15 @@ enum SyncOperation: Codable {
     case upsertFast(id: String, body: FastingSessionUpsert)
     case deleteFast(id: String)
     case updatePreferences(body: PreferencesUpdate)
+    /// The client's UUID is the meal's id, so no temp-id remap is involved. The same
+    /// goes for shopping items.
+    case createPlannedMeal(body: PlannedMealUpsert)
     case updatePlannedMeal(id: String, body: PlannedMealUpdate)
     case deletePlannedMeal(id: String)
+    case upsertShoppingItem(body: ShoppingItemUpsert)
+    case updateShoppingItem(id: String, body: ShoppingItemUpdate)
+    case deleteShoppingItem(id: String)
+    case setShoppingPref(body: ShoppingPrefSet)
     /// Marks an `AiTask` `AiTaskProcessor` resolved as completed, once the
     /// entries it logged exist server-side. `localEntryIds` starts as the
     /// `temp_` ids `EntryRepository.createEntry` returned and is rewritten to
@@ -132,8 +139,13 @@ enum SyncOperation: Codable {
         case .upsertFast: "upsert_fast"
         case .deleteFast: "delete_fast"
         case .updatePreferences: "update_preferences"
+        case .createPlannedMeal: "create_planned_meal"
         case .updatePlannedMeal: "update_planned_meal"
         case .deletePlannedMeal: "delete_planned_meal"
+        case .upsertShoppingItem: "upsert_shopping_item"
+        case .updateShoppingItem: "update_shopping_item"
+        case .deleteShoppingItem: "delete_shopping_item"
+        case .setShoppingPref: "set_shopping_pref"
         case .completeAiTask: "complete_ai_task"
         }
     }
@@ -154,7 +166,9 @@ enum SyncOperation: Codable {
         case .setDayProperties, .deleteDayProperties: "day_properties"
         case .upsertFast, .deleteFast: "fasts"
         case .updatePreferences: "preferences"
-        case .updatePlannedMeal, .deletePlannedMeal: "meal_plan"
+        case .createPlannedMeal, .updatePlannedMeal, .deletePlannedMeal: "meal_plan"
+        case .upsertShoppingItem, .updateShoppingItem, .deleteShoppingItem: "shopping_items"
+        case .setShoppingPref: "shopping_prefs"
         case .completeAiTask: "ai_tasks"
         }
     }
@@ -177,8 +191,15 @@ enum SyncOperation: Codable {
              let .updateSupplement(id, _), let .deleteSupplement(id),
              let .updateReminder(id, _), let .deleteReminder(id),
              let .upsertFast(id, _), let .deleteFast(id),
-             let .updatePlannedMeal(id, _), let .deletePlannedMeal(id):
+             let .updatePlannedMeal(id, _), let .deletePlannedMeal(id),
+             let .updateShoppingItem(id, _), let .deleteShoppingItem(id):
             id
+        case let .createPlannedMeal(body):
+            body.id
+        case let .upsertShoppingItem(body):
+            body.id
+        case let .setShoppingPref(body):
+            body.key
         case let .completeAiTask(taskId, _, _, _, _):
             taskId
         case let .logSupplement(supplementId, _), let .unlogSupplement(supplementId, _):
@@ -326,6 +347,12 @@ enum SyncOperation: Codable {
         case let .deleteReminder(id) where id == oldId:
             return .deleteReminder(id: newId)
 
+        case let .createPlannedMeal(body) where body.foodId == oldId || body.recipeId == oldId:
+            var patched = body
+            if patched.foodId == oldId { patched.foodId = newId }
+            if patched.recipeId == oldId { patched.recipeId = newId }
+            return .createPlannedMeal(body: patched)
+
         case let .updatePlannedMeal(id, body):
             var patched = body
             if body.foodId == .some(.some(oldId)) { patched.foodId = .some(newId) }
@@ -414,8 +441,13 @@ enum SyncOperation: Codable {
         case let .upsertFast(id, _): "upsert fast \(id)"
         case let .deleteFast(id): "delete fast \(id)"
         case .updatePreferences: "update preferences"
+        case .createPlannedMeal: "plan meal"
         case let .updatePlannedMeal(id, _): "update planned meal \(id)"
         case let .deletePlannedMeal(id): "delete planned meal \(id)"
+        case let .upsertShoppingItem(body): "add shopping item \(body.id)"
+        case let .updateShoppingItem(id, _): "update shopping item \(id)"
+        case let .deleteShoppingItem(id): "delete shopping item \(id)"
+        case .setShoppingPref: "set shopping preference"
         case let .completeAiTask(taskId, _, _, _, _): "complete ai task \(taskId)"
         }
     }

@@ -7,13 +7,44 @@ import Testing
 struct LocalSchemaTests {
     @Test("Every version lists every persisted model, including the sync queue")
     func versionedSchemaCoversAllModels() {
-        #expect(LocalSchemaV1.models.count == LocalStore.dataModels.count + 1)
-        #expect(LocalSchemaV2.models.count == LocalStore.dataModels.count + 1)
-        #expect(LocalSchemaV3.models.count == LocalStore.dataModels.count + 2)
-        #expect(LocalSchemaV4.models.count == LocalStore.dataModels.count + 2)
-        #expect(LocalSchemaV5.models.count == LocalStore.dataModels.count + 2)
-        #expect(LocalMigrationPlan.schemas.count == 5)
-        #expect(LocalMigrationPlan.stages.count == 4)
+        // Everything before the meal plan and shopping documents had one data model less.
+        let before = LocalStore.dataModels.count - 1
+        #expect(LocalSchemaV1.models.count == before + 1)
+        #expect(LocalSchemaV2.models.count == before + 1)
+        #expect(LocalSchemaV3.models.count == before + 2)
+        #expect(LocalSchemaV4.models.count == before + 2)
+        #expect(LocalSchemaV5.models.count == before + 2)
+        #expect(LocalSchemaV6.models.count == LocalStore.dataModels.count + 2)
+        #expect(LocalMigrationPlan.schemas.count == 6)
+        #expect(LocalMigrationPlan.stages.count == 5)
+    }
+
+    @Test("A store written before the meal plan migrates with its rows intact")
+    func storesWithoutPlanDocumentsUpgrade() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LocalSchemaTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Bissbilanz.store")
+
+        let legacySchema = Schema(versionedSchema: LocalSchemaV5.self)
+        do {
+            let legacy = try ModelContainer(
+                for: legacySchema,
+                configurations: [ModelConfiguration(schema: legacySchema, url: url, cloudKitDatabase: .none)]
+            )
+            legacy.mainContext.insert(LocalGoals(goals: .defaults))
+            try legacy.mainContext.save()
+        }
+
+        let schema = LocalStore.schema
+        let container = try ModelContainer(
+            for: schema,
+            migrationPlan: LocalMigrationPlan.self,
+            configurations: [ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)]
+        )
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<LocalGoals>()) == 1)
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<LocalPlanDocument>()) == 0)
     }
 
     @Test("A store written by v1.52.0 migrates to the current schema with its rows intact")

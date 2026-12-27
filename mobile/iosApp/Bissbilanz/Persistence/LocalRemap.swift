@@ -114,6 +114,7 @@ enum LocalRemap {
     /// to a food id (typed columns and the embedded ids inside `jsonData`).
     static func remapFoodReferences(from oldId: String, to newId: String, in context: ModelContext) {
         guard oldId != newId else { return }
+        PlanStore.remapSource(from: oldId, to: newId, in: context)
         let entryDescriptor = FetchDescriptor<LocalEntry>(predicate: #Predicate { $0.foodId == oldId })
         for row in (try? context.fetch(entryDescriptor)) ?? [] {
             row.foodId = newId
@@ -149,6 +150,7 @@ enum LocalRemap {
 
     static func remapRecipeReferences(from oldId: String, to newId: String, in context: ModelContext) {
         guard oldId != newId else { return }
+        PlanStore.remapSource(from: oldId, to: newId, in: context)
         let descriptor = FetchDescriptor<LocalEntry>(predicate: #Predicate { $0.recipeId == oldId })
         for row in (try? context.fetch(descriptor)) ?? [] {
             row.recipeId = newId

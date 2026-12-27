@@ -267,6 +267,14 @@ struct RepositoryHarness {
         FoodRepository(context: context, api: api, appMode: appMode, syncManager: syncManager, defaults: defaults)
     }
 
+    var mealPlanRepository: MealPlanRepository {
+        MealPlanRepository(context: context, api: api, appMode: appMode, syncManager: syncManager)
+    }
+
+    var shoppingRepository: ShoppingRepository {
+        ShoppingRepository(context: context, api: api, appMode: appMode, syncManager: syncManager)
+    }
+
     var recipeRepository: RecipeRepository {
         RecipeRepository(context: context, api: api, appMode: appMode, syncManager: syncManager)
     }

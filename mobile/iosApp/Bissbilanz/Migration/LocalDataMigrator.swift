@@ -13,12 +13,14 @@ struct MigrationPlan {
     let supplementLogs: Int
     let reminders: Int
     let dayProperties: Int
+    /// Planned meals, shopping items and shopping preferences.
+    var planDocuments = 0
     let hasGoals: Bool
     let hasPreferences: Bool
 
     var total: Int {
         foods + recipes + entries + weights + sleepEntries + supplements + supplementLogs
-            + reminders + dayProperties + (hasGoals ? 1 : 0) + (hasPreferences ? 1 : 0)
+            + reminders + dayProperties + planDocuments + (hasGoals ? 1 : 0) + (hasPreferences ? 1 : 0)
     }
 }
 
@@ -26,6 +28,7 @@ enum MigrationStep: String {
     case prepare
     case foods
     case recipes
+    case mealPlan = "meal_plan"
     case entries
     case weights
     case sleep
@@ -117,6 +120,7 @@ final class LocalDataMigrator {
             supplementLogs: count(LocalSupplementLog.self),
             reminders: count(LocalReminder.self),
             dayProperties: count(LocalDayProperties.self),
+            planDocuments: count(LocalPlanDocument.self),
             hasGoals: count(LocalGoals.self) > 0,
             hasPreferences: count(LocalPreferences.self) > 0
         )
@@ -146,6 +150,7 @@ final class LocalDataMigrator {
             var done = uploadedCount()
             done = try await uploadFoods(done: done, total: total)
             done = try await uploadRecipes(done: done, total: total)
+            done = try await uploadMealPlan(done: done, total: total)
             done = try await uploadEntries(done: done, total: total)
             done = try await uploadWeights(done: done, total: total)
             done = try await uploadSleep(done: done, total: total)
@@ -190,6 +195,7 @@ final class LocalDataMigrator {
         deleteAll(LocalGoals.self)
         deleteAll(LocalPreferences.self)
         deleteAll(LocalDayProperties.self)
+        deleteAll(LocalPlanDocument.self)
         deleteAll(BulkUploadJob.self)
         context.saveReportingFailure("LocalDataMigrator.save")
         // Images live on the file system, not in SwiftData, so they survive the
@@ -292,8 +298,39 @@ final class LocalDataMigrator {
                 LocalRemap.replaceReminder(id: row.id, with: patched, in: context)
             }
         }
+        rekeyPlanDocuments()
         context.saveReportingFailure("LocalDataMigrator.save")
         defaults.set(true, forKey: Self.normalizedMarkerKey)
+    }
+
+    /// Planned meals and shopping items carry client UUIDs the server keeps, so they
+    /// are only given new ones: an id from another account would be refused. The
+    /// uploads are upserts, so a retry simply sends them all again.
+    private func rekeyPlanDocuments() {
+        let meals = PlanStore.meals(in: context)
+        let newIds = Dictionary(
+            meals.map { ($0.id, UUID().uuidString.lowercased()) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        for var meal in meals {
+            PlanStore.delete(.meal, key: meal.id, in: context)
+            meal.id = newIds[meal.id] ?? meal.id
+            meal.leftoverOfId = meal.leftoverOfId.flatMap { newIds[$0] }
+            PlanStore.put(meal, in: context)
+        }
+        for row in fetchAll(LocalEntry.self) {
+            guard let entry = row.toEntry(), let mealId = entry.plannedMealId, let newId = newIds[mealId] else {
+                continue
+            }
+            if let patched = try? JSONPatch.merged(Entry.self, base: entry, patch: ["plannedMealId": newId]) {
+                row.update(from: patched, date: row.date)
+            }
+        }
+        for var item in PlanStore.items(in: context) {
+            PlanStore.delete(.item, key: item.id, in: context)
+            item.id = UUID().uuidString.lowercased()
+            PlanStore.put(item, in: context)
+        }
     }
 
     /// Items already carrying server ids from a previous partial run.
@@ -441,6 +478,71 @@ final class LocalDataMigrator {
             progress(done, total, .recipes)
         }
         return done
+    }
+
+    /// The meal plan and shopping list, after the foods and recipes they point at and
+    /// before the entries that log planned meals. A server from before the meal plan
+    /// has no routes for them.
+    private func uploadMealPlan(done startDone: Int, total: Int) async throws -> Int {
+        var done = startDone
+        let meals = PlanStore.meals(in: context).sorted { $0.leftoverOfId == nil && $1.leftoverOfId != nil }
+        let items = PlanStore.items(in: context)
+        let prefs = PlanStore.prefs(in: context)
+        let count = meals.count + items.count + prefs.count
+        guard count > 0 else { return done }
+        progress(done, total, .mealPlan)
+        do {
+            for meal in meals {
+                if let body = Self.plannedMealUpsert(from: meal) {
+                    _ = try await api.upsertPlannedMeal(body, idempotencyKey: Self.migrationKey("meal", meal.id))
+                }
+                done += 1
+                progress(done, total, .mealPlan)
+            }
+            for item in items {
+                _ = try await api.upsertShoppingItem(
+                    ShoppingItemUpsert(item: item),
+                    idempotencyKey: Self.migrationKey("shopping-item", item.id)
+                )
+                done += 1
+                progress(done, total, .mealPlan)
+            }
+            for pref in prefs {
+                // Only what is set is sent: an absent field keeps what the account has.
+                _ = try await api.setShoppingPref(ShoppingPrefSet(
+                    key: pref.key,
+                    name: pref.name.map { .some($0) },
+                    category: pref.category.map { .some($0) },
+                    pantry: pref.pantry.map { .some($0) }
+                ))
+                done += 1
+                progress(done, total, .mealPlan)
+            }
+        } catch APIError.notFound {
+            ErrorReporter.addBreadcrumb("sign-in upload: server has no meal plan", category: "sync")
+            done = startDone + count
+        }
+        return done
+    }
+
+    /// A food or recipe that never reached the server (deleted on this device) leaves
+    /// a quick meal with what the plan knew of it; nil when it knew no name.
+    static func plannedMealUpsert(from meal: PlannedMeal) -> PlannedMealUpsert? {
+        var body = PlannedMealUpsert(meal: meal)
+        let orphanFood = body.foodId.map { LocalStore.isTempId($0) } ?? false
+        let orphanRecipe = body.recipeId.map { LocalStore.isTempId($0) } ?? false
+        guard orphanFood || orphanRecipe else { return body }
+        guard !meal.name.isEmpty else { return nil }
+        body.foodId = nil
+        body.recipeId = nil
+        body.cookedServings = nil
+        body.quickName = meal.name
+        body.quickCalories = meal.calories
+        body.quickProtein = meal.protein
+        body.quickCarbs = meal.carbs
+        body.quickFat = meal.fat
+        body.quickFiber = meal.fiber
+        return body
     }
 
     private func uploadEntries(done startDone: Int, total: Int) async throws -> Int {
@@ -709,7 +811,8 @@ final class LocalDataMigrator {
             quickFat: entry.quickFat ?? (orphan ? entry.fat : nil),
             quickFiber: entry.quickFiber ?? (orphan ? entry.fiber : nil),
             quickNutrients: entry.quickNutrients,
-            eatenAt: entry.eatenAt
+            eatenAt: entry.eatenAt,
+            plannedMealId: entry.plannedMealId
         )
     }
 

@@ -33,6 +33,7 @@ final class AccountDowngrader {
     /// loop back regularly — a multi-year account is tens of thousands of rows,
     /// and one uninterrupted write is a frozen UI and a watchdog kill.
     private static let insertChunk = 200
+    private static let planDaysAhead = 400
 
     init(
         api: BissbilanzAPI,
@@ -151,6 +152,20 @@ final class AccountDowngrader {
         )
 
         let weightEntries = try await api.getWeightEntries()
+        // The plan reaches into the future, past every diary date. A server from before
+        // the meal plan has neither route.
+        var plannedMeals: [PlannedMeal] = []
+        var shopping = ShoppingListResponse(items: [], prefs: [])
+        do {
+            let planCeiling = max(ceiling, DateFormatting.isoDay(daysBefore: -Self.planDaysAhead))
+            try await forEachWindow(floor: floor, ceiling: planCeiling) { from, to in
+                plannedMeals.append(contentsOf: try await self.api.getMealPlan(from: from, to: to))
+            }
+            shopping = try await api.getShoppingList()
+        } catch APIError.notFound {
+            ErrorReporter.addBreadcrumb("downgrade: server has no meal plan", category: "sync")
+        }
+
         let goals = try await api.getGoals()
         let preferences = try await api.getPreferences()
 
@@ -173,6 +188,7 @@ final class AccountDowngrader {
         try context.delete(model: LocalGoals.self)
         try context.delete(model: LocalPreferences.self)
         try context.delete(model: LocalDayProperties.self)
+        try context.delete(model: LocalPlanDocument.self)
 
         await insert(localizedFoods) { LocalFood(food: $0) }
         await insert(localizedRecipes) { LocalRecipe(recipe: $0) }
@@ -185,6 +201,15 @@ final class AccountDowngrader {
         await insert(weightEntries) { LocalWeightEntry(entry: $0) }
         await insert(sleepEntries) { LocalSleepEntry(entry: $0) }
         await insert(dayProperties) { LocalDayProperties(properties: $0) }
+        for meal in plannedMeals {
+            PlanStore.put(meal, in: context)
+        }
+        for item in shopping.items {
+            PlanStore.put(item, in: context)
+        }
+        for pref in shopping.prefs {
+            PlanStore.put(pref, in: context)
+        }
         if let goals {
             context.insert(LocalGoals(goals: goals))
         }
