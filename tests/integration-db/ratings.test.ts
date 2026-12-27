@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8 } from 'fflate';
 import {
 	closeTestDB,
 	createTestDatabase,
 	dropTestDatabase,
 	getTestDB,
-	runTestMigrations
+	runTestMigrations,
+	unzipStream
 } from './helpers';
 import { foodEntries, foods, recipes, users } from '$lib/server/schema';
 
@@ -98,7 +99,7 @@ describe('ratings (integration)', () => {
 		const db = getTestDB(dbUrl);
 		const { buildAccountExport } = await import('$lib/server/export');
 		const { parseImportFile, runImport } = await import('$lib/server/import');
-		const files = unzipSync(await buildAccountExport(userId));
+		const files = await unzipStream(await buildAccountExport(userId));
 		expect(strFromU8(files['csv/foods.csv'])).toContain(',4,"Scharf, gut",');
 		expect(strFromU8(files['csv/recipes.csv'])).toContain(',2,Zu trocken,');
 

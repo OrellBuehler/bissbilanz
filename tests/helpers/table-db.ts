@@ -49,6 +49,8 @@ export function createTableDB() {
 		insert: (table: unknown) => query({ op: 'insert', table }),
 		update: (table: unknown) => query({ op: 'update', table }),
 		delete: (table: unknown) => query({ op: 'delete', table }),
+		$with: () => ({ as: () => ({}) }),
+		with: () => db,
 		transaction: (run: (tx: unknown) => Promise<unknown>) => run(db)
 	};
 

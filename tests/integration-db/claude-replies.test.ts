@@ -19,7 +19,13 @@ import {
 	recipes,
 	users
 } from '$lib/server/schema';
-import { closeTestDB, createTestDatabase, dropTestDatabase, runTestMigrations } from './helpers';
+import {
+	closeTestDB,
+	createTestDatabase,
+	dropTestDatabase,
+	runTestMigrations,
+	unzipStream
+} from './helpers';
 import {
 	abortable,
 	claudeConfigMock,
@@ -1115,8 +1121,8 @@ describe('account data', () => {
 		startFake([reply('Done.')]);
 		await runCorrection(task.id);
 
-		const { unzipSync, strFromU8 } = await import('fflate');
-		const zip = unzipSync(await exporter.buildAccountExport(user.id));
+		const { strFromU8 } = await import('fflate');
+		const zip = await unzipStream(await exporter.buildAccountExport(user.id));
 		const data = JSON.parse(strFromU8(zip['bissbilanz.json']!));
 		expect(data.aiTaskMessages.map((row: { role: string }) => row.role)).toEqual([
 			'user',

@@ -1,8 +1,7 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import * as Sentry from '@sentry/sveltekit';
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { strToU8, zip, type Zippable } from 'fflate';
 import { getDB } from './db';
 import {
 	aiTasks,
@@ -32,6 +31,8 @@ import {
 } from './schema';
 import { buildRecipeMacrosCte } from './recipe-macros';
 import { UPLOAD_DIR } from './images';
+import { runExclusive } from './exclusive';
+import { writeZipFile, type AddZipEntry, type ZipEntry, type ByteStream } from './zip-file';
 import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
 import { resolvedScheduleRule } from '$lib/utils/supplement-schedule';
 
@@ -53,9 +54,12 @@ const csvEscape = (value: CsvValue): string => {
 	return str;
 };
 
+const csvLines = (rows: CsvValue[][]): string =>
+	rows.map((row) => row.map(csvEscape).join(',') + '\r\n').join('');
+
 // UTF-8 BOM so spreadsheet apps detect the encoding (umlauts in food names)
 export const toCsv = (headers: string[], rows: CsvValue[][]): string =>
-	'﻿' + [headers, ...rows].map((row) => row.map(csvEscape).join(',')).join('\r\n') + '\r\n';
+	'﻿' + csvLines([headers, ...rows]);
 
 const stripUserId = <T extends { userId?: string }>(rows: T[]): Omit<T, 'userId'>[] =>
 	rows.map(({ userId: _userId, ...rest }) => rest);
@@ -66,501 +70,518 @@ const round1 = (value: number | null): number | null =>
 const imageName = (url: string | null): string | null =>
 	url && url.startsWith('/uploads/') ? `images/${basename(url)}` : null;
 
-async function gatherData(userId: string) {
-	const db = getDB();
-	const recipeMacrosCte = buildRecipeMacrosCte(db, userId);
+type Tx = Parameters<Parameters<ReturnType<typeof getDB>['transaction']>[0]>[0];
 
-	const [
-		[profile],
-		identityRows,
-		foodRows,
-		recipeRows,
-		recipeIngredientRows,
-		recipeStepRows,
-		entryRows,
-		supplementRows,
-		supplementIngredientRows,
-		weightRows,
-		sleepRows,
-		dayPropertyRows,
-		fastingRows,
-		reminderRows,
-		recapRows,
-		[goals],
-		[preferences],
-		mealTypeRows,
-		timeframeRows,
-		aiTaskRows,
-		aiTaskMessageRows,
-		chatConversationRows,
-		chatMessageRows,
-		chatQueuedRows
-	] = await Promise.all([
-		db
-			.select({
-				email: users.email,
-				name: users.name,
-				locale: users.locale,
-				createdAt: users.createdAt
-			})
-			.from(users)
-			.where(eq(users.id, userId)),
-		db
+const PAGE_SIZE = 500;
+
+/** Loads the rows behind `ids` a page at a time, in the order of `ids`. */
+async function* pages<Row extends { id: string }>(
+	ids: { id: string }[],
+	load: (part: string[]) => Promise<Row[]>
+): AsyncGenerator<Row[]> {
+	for (let offset = 0; offset < ids.length; offset += PAGE_SIZE) {
+		const part = ids.slice(offset, offset + PAGE_SIZE).map((row) => row.id);
+		const rows = new Map((await load(part)).map((row) => [row.id, row]));
+		yield part.flatMap((id) => rows.get(id) ?? []);
+	}
+}
+
+/** Writes one JSON object field by field, laid out like `JSON.stringify(value, null, '\t')`. */
+function jsonObject(entry: ZipEntry) {
+	let fields = 0;
+	const key = (name: string) => `${fields++ ? ',' : '{'}\n\t${JSON.stringify(name)}: `;
+	const pretty = (value: unknown, depth: number) =>
+		JSON.stringify(value, null, '\t').replaceAll('\n', '\n' + '\t'.repeat(depth));
+	return {
+		field: (name: string, value: unknown) => entry.write(key(name) + pretty(value, 1)),
+		async list<Row>(
+			name: string,
+			batches: AsyncIterable<Row[]>,
+			also?: (rows: Row[]) => Promise<void> | void
+		) {
+			await entry.write(key(name) + '[');
+			let count = 0;
+			for await (const rows of batches) {
+				await entry.write(
+					rows.map((row) => `${count++ ? ',' : ''}\n\t\t${pretty(row, 2)}`).join('')
+				);
+				await also?.(rows);
+			}
+			await entry.write(count ? '\n\t]' : ']');
+		},
+		async close() {
+			await entry.write('\n}');
+			await entry.close();
+		}
+	};
+}
+
+const ENTRY_CSV_HEADERS = [
+	'date',
+	'eaten_at',
+	'meal',
+	'name',
+	'brand',
+	'source',
+	'servings',
+	'calories',
+	'protein',
+	'carbs',
+	'fat',
+	'fiber',
+	'notes'
+];
+
+const FOOD_CSV_HEADERS = [
+	'name',
+	'brand',
+	'kind',
+	'serving_size',
+	'serving_unit',
+	'calories',
+	'protein',
+	'carbs',
+	'fat',
+	'fiber',
+	...ALL_NUTRIENT_KEYS,
+	'barcode',
+	'is_favorite',
+	'rating',
+	'rating_note',
+	'nutri_score',
+	'nova_group',
+	'image',
+	'created_at'
+];
+
+const foodCsvRow = (food: Omit<typeof foods.$inferSelect, 'userId'>): CsvValue[] => [
+	food.name,
+	food.brand,
+	food.kind,
+	food.servingSize,
+	food.servingUnit,
+	food.calories,
+	food.protein,
+	food.carbs,
+	food.fat,
+	food.fiber,
+	...ALL_NUTRIENT_KEYS.map((key) => (food as Record<string, CsvValue>)[key]),
+	food.barcode,
+	food.isFavorite,
+	food.rating,
+	food.ratingNote,
+	food.nutriScore,
+	food.novaGroup,
+	imageName(food.imageUrl),
+	food.createdAt
+];
+
+const loadEntries = (tx: Tx, userId: string, ids: string[]) => {
+	const recipeMacrosCte = buildRecipeMacrosCte(tx, userId);
+	return tx
+		.with(recipeMacrosCte)
+		.select({
+			id: foodEntries.id,
+			date: foodEntries.date,
+			eatenAt: foodEntries.eatenAt,
+			mealType: foodEntries.mealType,
+			servings: foodEntries.servings,
+			notes: foodEntries.notes,
+			foodId: foodEntries.foodId,
+			recipeId: foodEntries.recipeId,
+			supplementId: foodEntries.supplementId,
+			quickName: foodEntries.quickName,
+			quickCalories: foodEntries.quickCalories,
+			quickProtein: foodEntries.quickProtein,
+			quickCarbs: foodEntries.quickCarbs,
+			quickFat: foodEntries.quickFat,
+			quickFiber: foodEntries.quickFiber,
+			quickNutrients: foodEntries.quickNutrients,
+			name: sql<string | null>`COALESCE(${foodEntries.quickName}, ${foods.name}, ${recipes.name})`,
+			brand: foods.brand,
+			perServingCalories: sql<
+				number | null
+			>`COALESCE(${foodEntries.quickCalories}, ${foods.calories}, ${recipeMacrosCte.rmCalories})`,
+			perServingProtein: sql<
+				number | null
+			>`COALESCE(${foodEntries.quickProtein}, ${foods.protein}, ${recipeMacrosCte.rmProtein})`,
+			perServingCarbs: sql<
+				number | null
+			>`COALESCE(${foodEntries.quickCarbs}, ${foods.carbs}, ${recipeMacrosCte.rmCarbs})`,
+			perServingFat: sql<
+				number | null
+			>`COALESCE(${foodEntries.quickFat}, ${foods.fat}, ${recipeMacrosCte.rmFat})`,
+			perServingFiber: sql<
+				number | null
+			>`COALESCE(${foodEntries.quickFiber}, ${foods.fiber}, ${recipeMacrosCte.rmFiber})`,
+			createdAt: foodEntries.createdAt,
+			updatedAt: foodEntries.updatedAt
+		})
+		.from(foodEntries)
+		.leftJoin(foods, and(eq(foodEntries.foodId, foods.id), eq(foods.userId, userId)))
+		.leftJoin(recipes, and(eq(foodEntries.recipeId, recipes.id), eq(recipes.userId, userId)))
+		.leftJoin(recipeMacrosCte, eq(recipeMacrosCte.recipeId, foodEntries.recipeId))
+		.where(and(eq(foodEntries.userId, userId), inArray(foodEntries.id, ids)));
+};
+
+const entryCsvRow = (entry: Awaited<ReturnType<typeof loadEntries>>[number]): CsvValue[] => [
+	entry.date,
+	entry.eatenAt,
+	entry.mealType,
+	entry.name,
+	entry.brand,
+	entry.supplementId ? 'supplement' : entry.recipeId ? 'recipe' : entry.foodId ? 'food' : 'quick',
+	entry.servings,
+	round1((entry.perServingCalories ?? 0) * entry.servings),
+	round1((entry.perServingProtein ?? 0) * entry.servings),
+	round1((entry.perServingCarbs ?? 0) * entry.servings),
+	round1((entry.perServingFat ?? 0) * entry.servings),
+	round1((entry.perServingFiber ?? 0) * entry.servings),
+	entry.notes
+];
+
+/**
+ * Writes the JSON and the CSV files, and returns the uploaded images they name. Big tables are read
+ * and written a page at a time: an account can hold tens of thousands of foods, and all of them at
+ * once, as rows, JSON text and CSV, is more memory than the server may have.
+ */
+async function writeData(tx: Tx, userId: string, add: AddZipEntry): Promise<Set<string>> {
+	const images = new Set<string>();
+	const noteImages = (urls: (string | null)[] | null) => {
+		for (const url of urls ?? []) if (url?.startsWith('/uploads/')) images.add(basename(url));
+	};
+	const writeCsv = async (name: string, headers: string[], rows: CsvValue[][]) => {
+		const file = add(`csv/${name}`);
+		await file.write(toCsv(headers, rows));
+		await file.close();
+	};
+
+	const json = jsonObject(add('bissbilanz.json'));
+	await json.field('formatVersion', EXPORT_FORMAT_VERSION);
+	await json.field('exportedAt', new Date().toISOString());
+
+	const [profile] = await tx
+		.select({
+			email: users.email,
+			name: users.name,
+			locale: users.locale,
+			createdAt: users.createdAt
+		})
+		.from(users)
+		.where(eq(users.id, userId));
+	await json.field('profile', profile ?? null);
+
+	await json.field(
+		'identities',
+		await tx
 			.select({
 				provider: identities.provider,
 				email: identities.email,
 				createdAt: identities.createdAt
 			})
 			.from(identities)
-			.where(eq(identities.userId, userId)),
-		db.select().from(foods).where(eq(foods.userId, userId)).orderBy(asc(foods.name)),
-		db.select().from(recipes).where(eq(recipes.userId, userId)).orderBy(asc(recipes.name)),
-		db
-			.select({
-				id: recipeIngredients.id,
-				recipeId: recipeIngredients.recipeId,
-				foodId: recipeIngredients.foodId,
-				foodName: foods.name,
-				quantity: recipeIngredients.quantity,
-				servingUnit: recipeIngredients.servingUnit,
-				sortOrder: recipeIngredients.sortOrder
-			})
-			.from(recipeIngredients)
-			.innerJoin(recipes, eq(recipes.id, recipeIngredients.recipeId))
-			.innerJoin(foods, eq(foods.id, recipeIngredients.foodId))
-			.where(eq(recipes.userId, userId))
-			.orderBy(asc(recipeIngredients.recipeId), asc(recipeIngredients.sortOrder)),
-		db
-			.select({
-				id: recipeSteps.id,
-				recipeId: recipeSteps.recipeId,
-				sortOrder: recipeSteps.sortOrder,
-				text: recipeSteps.text,
-				imageUrl: recipeSteps.imageUrl
-			})
-			.from(recipeSteps)
-			.innerJoin(recipes, eq(recipes.id, recipeSteps.recipeId))
-			.where(eq(recipes.userId, userId))
-			.orderBy(asc(recipeSteps.recipeId), asc(recipeSteps.sortOrder)),
-		db
-			.with(recipeMacrosCte)
-			.select({
-				id: foodEntries.id,
-				date: foodEntries.date,
-				eatenAt: foodEntries.eatenAt,
-				mealType: foodEntries.mealType,
-				servings: foodEntries.servings,
-				notes: foodEntries.notes,
-				foodId: foodEntries.foodId,
-				recipeId: foodEntries.recipeId,
-				supplementId: foodEntries.supplementId,
-				quickName: foodEntries.quickName,
-				quickCalories: foodEntries.quickCalories,
-				quickProtein: foodEntries.quickProtein,
-				quickCarbs: foodEntries.quickCarbs,
-				quickFat: foodEntries.quickFat,
-				quickFiber: foodEntries.quickFiber,
-				quickNutrients: foodEntries.quickNutrients,
-				name: sql<
-					string | null
-				>`COALESCE(${foodEntries.quickName}, ${foods.name}, ${recipes.name})`,
-				brand: foods.brand,
-				perServingCalories: sql<
-					number | null
-				>`COALESCE(${foodEntries.quickCalories}, ${foods.calories}, ${recipeMacrosCte.rmCalories})`,
-				perServingProtein: sql<
-					number | null
-				>`COALESCE(${foodEntries.quickProtein}, ${foods.protein}, ${recipeMacrosCte.rmProtein})`,
-				perServingCarbs: sql<
-					number | null
-				>`COALESCE(${foodEntries.quickCarbs}, ${foods.carbs}, ${recipeMacrosCte.rmCarbs})`,
-				perServingFat: sql<
-					number | null
-				>`COALESCE(${foodEntries.quickFat}, ${foods.fat}, ${recipeMacrosCte.rmFat})`,
-				perServingFiber: sql<
-					number | null
-				>`COALESCE(${foodEntries.quickFiber}, ${foods.fiber}, ${recipeMacrosCte.rmFiber})`,
-				createdAt: foodEntries.createdAt,
-				updatedAt: foodEntries.updatedAt
-			})
-			.from(foodEntries)
-			.leftJoin(foods, and(eq(foodEntries.foodId, foods.id), eq(foods.userId, userId)))
-			.leftJoin(recipes, and(eq(foodEntries.recipeId, recipes.id), eq(recipes.userId, userId)))
-			.leftJoin(recipeMacrosCte, eq(recipeMacrosCte.recipeId, foodEntries.recipeId))
-			.where(eq(foodEntries.userId, userId))
-			.orderBy(asc(foodEntries.date), asc(foodEntries.eatenAt)),
-		db
+			.where(eq(identities.userId, userId))
+	);
+
+	const foodIds = await tx
+		.select({ id: foods.id })
+		.from(foods)
+		.where(eq(foods.userId, userId))
+		.orderBy(asc(foods.name), asc(foods.id));
+	const foodsCsv = add('csv/foods.csv');
+	await foodsCsv.write(toCsv(FOOD_CSV_HEADERS, []));
+	await json.list(
+		'foods',
+		pages(foodIds, async (ids) =>
+			stripUserId(
+				await tx
+					.select()
+					.from(foods)
+					.where(and(eq(foods.userId, userId), inArray(foods.id, ids)))
+			)
+		),
+		async (rows) => {
+			noteImages(rows.map((food) => food.imageUrl));
+			await foodsCsv.write(csvLines(rows.map(foodCsvRow)));
+		}
+	);
+	await foodsCsv.close();
+
+	const recipeRows = await tx
+		.select()
+		.from(recipes)
+		.where(eq(recipes.userId, userId))
+		.orderBy(asc(recipes.name), asc(recipes.id));
+	const recipeNames = new Map(recipeRows.map((recipe) => [recipe.id, recipe.name]));
+	noteImages(recipeRows.map((recipe) => recipe.imageUrl));
+	await json.field('recipes', stripUserId(recipeRows));
+	await writeCsv(
+		'recipes.csv',
+		[
+			'name',
+			'total_servings',
+			'is_favorite',
+			'rating',
+			'rating_note',
+			'cooked_weight_g',
+			'image',
+			'created_at'
+		],
+		recipeRows.map((recipe) => [
+			recipe.name,
+			recipe.totalServings,
+			recipe.isFavorite,
+			recipe.rating,
+			recipe.ratingNote,
+			recipe.cookedWeight,
+			imageName(recipe.imageUrl),
+			recipe.createdAt
+		])
+	);
+
+	const recipeIngredientRows = await tx
+		.select({
+			id: recipeIngredients.id,
+			recipeId: recipeIngredients.recipeId,
+			foodId: recipeIngredients.foodId,
+			foodName: foods.name,
+			quantity: recipeIngredients.quantity,
+			servingUnit: recipeIngredients.servingUnit,
+			sortOrder: recipeIngredients.sortOrder
+		})
+		.from(recipeIngredients)
+		.innerJoin(recipes, eq(recipes.id, recipeIngredients.recipeId))
+		.innerJoin(foods, eq(foods.id, recipeIngredients.foodId))
+		.where(eq(recipes.userId, userId))
+		.orderBy(asc(recipeIngredients.recipeId), asc(recipeIngredients.sortOrder));
+	await json.field('recipeIngredients', recipeIngredientRows);
+	await writeCsv(
+		'recipe-ingredients.csv',
+		['recipe', 'food', 'quantity', 'serving_unit'],
+		recipeIngredientRows.map((ingredient) => [
+			recipeNames.get(ingredient.recipeId),
+			ingredient.foodName,
+			ingredient.quantity,
+			ingredient.servingUnit
+		])
+	);
+
+	const recipeStepRows = await tx
+		.select({
+			id: recipeSteps.id,
+			recipeId: recipeSteps.recipeId,
+			sortOrder: recipeSteps.sortOrder,
+			text: recipeSteps.text,
+			imageUrl: recipeSteps.imageUrl
+		})
+		.from(recipeSteps)
+		.innerJoin(recipes, eq(recipes.id, recipeSteps.recipeId))
+		.where(eq(recipes.userId, userId))
+		.orderBy(asc(recipeSteps.recipeId), asc(recipeSteps.sortOrder));
+	noteImages(recipeStepRows.map((step) => step.imageUrl));
+	await json.field('recipeSteps', recipeStepRows);
+	await writeCsv(
+		'recipe-steps.csv',
+		['recipe', 'step', 'text', 'image'],
+		recipeStepRows.map((step) => [
+			recipeNames.get(step.recipeId),
+			step.sortOrder + 1,
+			step.text,
+			imageName(step.imageUrl)
+		])
+	);
+
+	const entryIds = await tx
+		.select({ id: foodEntries.id })
+		.from(foodEntries)
+		.where(eq(foodEntries.userId, userId))
+		.orderBy(asc(foodEntries.date), asc(foodEntries.eatenAt), asc(foodEntries.id));
+	const entriesCsv = add('csv/food-entries.csv');
+	await entriesCsv.write(toCsv(ENTRY_CSV_HEADERS, []));
+	await json.list(
+		'entries',
+		pages(entryIds, (ids) => loadEntries(tx, userId, ids)),
+		(rows) => entriesCsv.write(csvLines(rows.map(entryCsvRow)))
+	);
+	await entriesCsv.close();
+
+	const supplementRows = (
+		await tx
 			.select()
 			.from(supplements)
 			.where(eq(supplements.userId, userId))
-			.orderBy(asc(supplements.sortOrder)),
-		db
-			.select({
-				id: supplementIngredients.id,
-				supplementId: supplementIngredients.supplementId,
-				foodId: supplementIngredients.foodId,
-				foodName: foods.name,
-				servings: supplementIngredients.servings,
-				sortOrder: supplementIngredients.sortOrder
-			})
-			.from(supplementIngredients)
-			.innerJoin(supplements, eq(supplements.id, supplementIngredients.supplementId))
-			.innerJoin(foods, eq(foods.id, supplementIngredients.foodId))
-			.where(eq(supplements.userId, userId))
-			.orderBy(asc(supplementIngredients.supplementId), asc(supplementIngredients.sortOrder)),
-		db
-			.select()
-			.from(weightEntries)
-			.where(eq(weightEntries.userId, userId))
-			.orderBy(asc(weightEntries.entryDate)),
-		db
-			.select()
-			.from(sleepEntries)
-			.where(eq(sleepEntries.userId, userId))
-			.orderBy(asc(sleepEntries.entryDate)),
-		db
-			.select()
-			.from(dayProperties)
-			.where(eq(dayProperties.userId, userId))
-			.orderBy(asc(dayProperties.date)),
-		db
-			.select()
-			.from(fastingSessions)
-			.where(eq(fastingSessions.userId, userId))
-			.orderBy(asc(fastingSessions.startedAt)),
-		db.select().from(reminders).where(eq(reminders.userId, userId)).orderBy(asc(reminders.time)),
-		db.select().from(yearRecaps).where(eq(yearRecaps.userId, userId)).orderBy(asc(yearRecaps.year)),
-		db.select().from(userGoals).where(eq(userGoals.userId, userId)),
-		db.select().from(userPreferences).where(eq(userPreferences.userId, userId)),
-		db
-			.select()
-			.from(customMealTypes)
-			.where(eq(customMealTypes.userId, userId))
-			.orderBy(asc(customMealTypes.sortOrder)),
-		db
-			.select()
-			.from(favoriteMealTimeframes)
-			.where(eq(favoriteMealTimeframes.userId, userId))
-			.orderBy(asc(favoriteMealTimeframes.sortOrder)),
-		db.select().from(aiTasks).where(eq(aiTasks.userId, userId)).orderBy(asc(aiTasks.createdAt)),
-		db
-			.select({
-				id: claudeTaskMessages.id,
-				taskId: claudeTaskMessages.taskId,
-				role: claudeTaskMessages.role,
-				text: claudeTaskMessages.text,
-				outcome: claudeTaskMessages.outcome,
-				readAt: claudeTaskMessages.readAt,
-				createdAt: claudeTaskMessages.createdAt
-			})
-			.from(claudeTaskMessages)
-			.where(eq(claudeTaskMessages.userId, userId))
-			.orderBy(asc(claudeTaskMessages.createdAt)),
-		db
-			.select({
-				id: chatConversations.id,
-				title: chatConversations.title,
-				createdAt: chatConversations.createdAt,
-				lastMessageAt: chatConversations.lastMessageAt
-			})
-			.from(chatConversations)
-			.where(eq(chatConversations.userId, userId))
-			.orderBy(asc(chatConversations.createdAt)),
-		db
-			.select({
-				id: chatMessages.id,
-				conversationId: chatMessages.conversationId,
-				role: chatMessages.role,
-				status: chatMessages.status,
-				reason: chatMessages.reason,
-				parts: chatMessages.parts,
-				imageUrls: chatMessages.imageUrls,
-				createdAt: chatMessages.createdAt
-			})
-			.from(chatMessages)
-			.where(eq(chatMessages.userId, userId))
-			.orderBy(asc(chatMessages.createdAt), asc(chatMessages.id)),
-		db
-			.select({
-				id: chatQueuedMessages.id,
-				conversationId: chatQueuedMessages.conversationId,
-				text: chatQueuedMessages.text,
-				imageUrls: chatQueuedMessages.imageUrls,
-				holdReason: chatQueuedMessages.holdReason,
-				createdAt: chatQueuedMessages.createdAt
-			})
-			.from(chatQueuedMessages)
-			.where(eq(chatQueuedMessages.userId, userId))
-			.orderBy(asc(chatQueuedMessages.createdAt), asc(chatQueuedMessages.id))
-	]);
-
-	return {
-		profile: profile ?? null,
-		identities: identityRows,
-		foods: stripUserId(foodRows),
-		recipes: stripUserId(recipeRows),
-		recipeIngredients: recipeIngredientRows,
-		recipeSteps: recipeStepRows,
-		entries: entryRows,
-		supplements: stripUserId(supplementRows).map((row) => ({
-			...row,
-			scheduleRule: resolvedScheduleRule(row)
-		})),
-		supplementIngredients: supplementIngredientRows,
-		weightEntries: stripUserId(weightRows),
-		sleepEntries: stripUserId(sleepRows),
-		dayProperties: stripUserId(dayPropertyRows),
-		fastingSessions: stripUserId(fastingRows),
-		reminders: stripUserId(reminderRows),
-		yearRecaps: stripUserId(recapRows),
-		goals: goals ? stripUserId([goals])[0] : null,
-		preferences: preferences ? stripUserId([preferences])[0] : null,
-		customMealTypes: stripUserId(mealTypeRows),
-		favoriteMealTimeframes: stripUserId(timeframeRows),
-		aiTasks: stripUserId(aiTaskRows),
-		// Replies to Claude on processed tasks and Claude's answers, oldest first.
-		aiTaskMessages: aiTaskMessageRows,
-		// Assistant chat: conversations and their messages in display form.
-		chatConversations: chatConversationRows,
-		chatMessages: chatMessageRows,
-		// Messages still waiting for the assistant's turn.
-		chatQueuedMessages: chatQueuedRows
-	};
-}
-
-type ExportData = Awaited<ReturnType<typeof gatherData>>;
-
-function buildEntriesCsv(data: ExportData): string {
-	const headers = [
-		'date',
-		'eaten_at',
-		'meal',
-		'name',
-		'brand',
-		'source',
-		'servings',
-		'calories',
-		'protein',
-		'carbs',
-		'fat',
-		'fiber',
-		'notes'
-	];
-	const rows = data.entries.map((entry) => [
-		entry.date,
-		entry.eatenAt,
-		entry.mealType,
-		entry.name,
-		entry.brand,
-		entry.supplementId ? 'supplement' : entry.recipeId ? 'recipe' : entry.foodId ? 'food' : 'quick',
-		entry.servings,
-		round1((entry.perServingCalories ?? 0) * entry.servings),
-		round1((entry.perServingProtein ?? 0) * entry.servings),
-		round1((entry.perServingCarbs ?? 0) * entry.servings),
-		round1((entry.perServingFat ?? 0) * entry.servings),
-		round1((entry.perServingFiber ?? 0) * entry.servings),
-		entry.notes
-	]);
-	return toCsv(headers, rows);
-}
-
-function buildFoodsCsv(data: ExportData): string {
-	const headers = [
-		'name',
-		'brand',
-		'kind',
-		'serving_size',
-		'serving_unit',
-		'calories',
-		'protein',
-		'carbs',
-		'fat',
-		'fiber',
-		...ALL_NUTRIENT_KEYS,
-		'barcode',
-		'is_favorite',
-		'rating',
-		'rating_note',
-		'nutri_score',
-		'nova_group',
-		'image',
-		'created_at'
-	];
-	const rows = data.foods.map((food) => [
-		food.name,
-		food.brand,
-		food.kind,
-		food.servingSize,
-		food.servingUnit,
-		food.calories,
-		food.protein,
-		food.carbs,
-		food.fat,
-		food.fiber,
-		...ALL_NUTRIENT_KEYS.map((key) => (food as Record<string, CsvValue>)[key]),
-		food.barcode,
-		food.isFavorite,
-		food.rating,
-		food.ratingNote,
-		food.nutriScore,
-		food.novaGroup,
-		imageName(food.imageUrl),
-		food.createdAt
-	]);
-	return toCsv(headers, rows);
-}
-
-function buildCsvFiles(data: ExportData): Record<string, string> {
-	const recipeNames = new Map(data.recipes.map((recipe) => [recipe.id, recipe.name]));
+			.orderBy(asc(supplements.sortOrder))
+	).map((row) => ({ ...row, scheduleRule: resolvedScheduleRule(row) }));
 	const supplementNames = new Map(
-		data.supplements.map((supplement) => [supplement.id, supplement.name])
+		supplementRows.map((supplement) => [supplement.id, supplement.name])
+	);
+	await json.field('supplements', stripUserId(supplementRows));
+	await writeCsv(
+		'supplements.csv',
+		[
+			'name',
+			'schedule_type',
+			'schedule_days',
+			'schedule_start_date',
+			'schedule_rule',
+			'time_of_day',
+			'reminder_times',
+			'is_active'
+		],
+		supplementRows.map((supplement) => [
+			supplement.name,
+			supplement.scheduleType,
+			supplement.scheduleDays?.join(';'),
+			supplement.scheduleStartDate,
+			supplement.scheduleRule,
+			supplement.timeOfDay,
+			supplement.reminderTimes?.join(';'),
+			supplement.isActive
+		])
 	);
 
-	const files: Record<string, string> = {
-		'csv/food-entries.csv': buildEntriesCsv(data),
-		'csv/foods.csv': buildFoodsCsv(data),
-		'csv/recipes.csv': toCsv(
-			[
-				'name',
-				'total_servings',
-				'is_favorite',
-				'rating',
-				'rating_note',
-				'cooked_weight_g',
-				'image',
-				'created_at'
-			],
-			data.recipes.map((recipe) => [
-				recipe.name,
-				recipe.totalServings,
-				recipe.isFavorite,
-				recipe.rating,
-				recipe.ratingNote,
-				recipe.cookedWeight,
-				imageName(recipe.imageUrl),
-				recipe.createdAt
-			])
-		),
-		'csv/recipe-ingredients.csv': toCsv(
-			['recipe', 'food', 'quantity', 'serving_unit'],
-			data.recipeIngredients.map((ingredient) => [
-				recipeNames.get(ingredient.recipeId),
-				ingredient.foodName,
-				ingredient.quantity,
-				ingredient.servingUnit
-			])
-		),
-		'csv/recipe-steps.csv': toCsv(
-			['recipe', 'step', 'text', 'image'],
-			data.recipeSteps.map((step) => [
-				recipeNames.get(step.recipeId),
-				step.sortOrder + 1,
-				step.text,
-				imageName(step.imageUrl)
-			])
-		),
-		'csv/supplements.csv': toCsv(
-			[
-				'name',
-				'schedule_type',
-				'schedule_days',
-				'schedule_start_date',
-				'schedule_rule',
-				'time_of_day',
-				'reminder_times',
-				'is_active'
-			],
-			data.supplements.map((supplement) => [
-				supplement.name,
-				supplement.scheduleType,
-				supplement.scheduleDays?.join(';'),
-				supplement.scheduleStartDate,
-				supplement.scheduleRule,
-				supplement.timeOfDay,
-				supplement.reminderTimes?.join(';'),
-				supplement.isActive
-			])
-		),
-		'csv/supplement-ingredients.csv': toCsv(
-			['supplement', 'food', 'servings'],
-			data.supplementIngredients.map((ingredient) => [
-				supplementNames.get(ingredient.supplementId),
-				ingredient.foodName,
-				ingredient.servings
-			])
-		),
-		'csv/weight.csv': toCsv(
-			['date', 'weight_kg', 'logged_at', 'notes'],
-			data.weightEntries.map((entry) => [
-				entry.entryDate,
-				entry.weightKg,
-				entry.loggedAt,
-				entry.notes
-			])
-		),
-		'csv/sleep.csv': toCsv(
-			[
-				'date',
-				'duration_minutes',
-				'quality',
-				'bedtime',
-				'wake_time',
-				'wake_ups',
-				'sleep_latency_minutes',
-				'deep_sleep_minutes',
-				'light_sleep_minutes',
-				'rem_sleep_minutes',
-				'source',
-				'notes'
-			],
-			data.sleepEntries.map((entry) => [
-				entry.entryDate,
-				entry.durationMinutes,
-				entry.quality,
-				entry.bedtime,
-				entry.wakeTime,
-				entry.wakeUps,
-				entry.sleepLatencyMinutes,
-				entry.deepSleepMinutes,
-				entry.lightSleepMinutes,
-				entry.remSleepMinutes,
-				entry.source,
-				entry.notes
-			])
-		),
-		'csv/day-properties.csv': toCsv(
-			['date', 'is_fasting_day', 'notes', 'water_ml', 'activity_calories', 'activity_note'],
-			data.dayProperties.map((day) => [
-				day.date,
-				day.isFastingDay,
-				day.notes,
-				day.waterMl,
-				day.activityCalories,
-				day.activityNote
-			])
-		),
-		'csv/fasting-sessions.csv': toCsv(
-			['id', 'started_at', 'ended_at', 'target_hours'],
-			data.fastingSessions.map((fast) => [fast.id, fast.startedAt, fast.endedAt, fast.targetHours])
-		),
-		'csv/reminders.csv': toCsv(
-			['kind', 'meal_type', 'time', 'weekdays', 'enabled'],
-			data.reminders.map((reminder) => [
-				reminder.kind,
-				reminder.mealType,
-				reminder.time,
-				reminder.weekdays.join(';'),
-				reminder.enabled
-			])
-		),
-		'csv/meal-types.csv': toCsv(
-			['name', 'sort_order'],
-			data.customMealTypes.map((mealType) => [mealType.name, mealType.sortOrder])
-		)
-	};
+	const supplementIngredientRows = await tx
+		.select({
+			id: supplementIngredients.id,
+			supplementId: supplementIngredients.supplementId,
+			foodId: supplementIngredients.foodId,
+			foodName: foods.name,
+			servings: supplementIngredients.servings,
+			sortOrder: supplementIngredients.sortOrder
+		})
+		.from(supplementIngredients)
+		.innerJoin(supplements, eq(supplements.id, supplementIngredients.supplementId))
+		.innerJoin(foods, eq(foods.id, supplementIngredients.foodId))
+		.where(eq(supplements.userId, userId))
+		.orderBy(asc(supplementIngredients.supplementId), asc(supplementIngredients.sortOrder));
+	await json.field('supplementIngredients', supplementIngredientRows);
+	await writeCsv(
+		'supplement-ingredients.csv',
+		['supplement', 'food', 'servings'],
+		supplementIngredientRows.map((ingredient) => [
+			supplementNames.get(ingredient.supplementId),
+			ingredient.foodName,
+			ingredient.servings
+		])
+	);
 
-	if (data.goals) {
-		files['csv/goals.csv'] = toCsv(
+	const weightRows = await tx
+		.select()
+		.from(weightEntries)
+		.where(eq(weightEntries.userId, userId))
+		.orderBy(asc(weightEntries.entryDate));
+	await json.field('weightEntries', stripUserId(weightRows));
+	await writeCsv(
+		'weight.csv',
+		['date', 'weight_kg', 'logged_at', 'notes'],
+		weightRows.map((entry) => [entry.entryDate, entry.weightKg, entry.loggedAt, entry.notes])
+	);
+
+	const sleepRows = await tx
+		.select()
+		.from(sleepEntries)
+		.where(eq(sleepEntries.userId, userId))
+		.orderBy(asc(sleepEntries.entryDate));
+	await json.field('sleepEntries', stripUserId(sleepRows));
+	await writeCsv(
+		'sleep.csv',
+		[
+			'date',
+			'duration_minutes',
+			'quality',
+			'bedtime',
+			'wake_time',
+			'wake_ups',
+			'sleep_latency_minutes',
+			'deep_sleep_minutes',
+			'light_sleep_minutes',
+			'rem_sleep_minutes',
+			'source',
+			'notes'
+		],
+		sleepRows.map((entry) => [
+			entry.entryDate,
+			entry.durationMinutes,
+			entry.quality,
+			entry.bedtime,
+			entry.wakeTime,
+			entry.wakeUps,
+			entry.sleepLatencyMinutes,
+			entry.deepSleepMinutes,
+			entry.lightSleepMinutes,
+			entry.remSleepMinutes,
+			entry.source,
+			entry.notes
+		])
+	);
+
+	const dayPropertyRows = await tx
+		.select()
+		.from(dayProperties)
+		.where(eq(dayProperties.userId, userId))
+		.orderBy(asc(dayProperties.date));
+	await json.field('dayProperties', stripUserId(dayPropertyRows));
+	await writeCsv(
+		'day-properties.csv',
+		['date', 'is_fasting_day', 'notes', 'water_ml', 'activity_calories', 'activity_note'],
+		dayPropertyRows.map((day) => [
+			day.date,
+			day.isFastingDay,
+			day.notes,
+			day.waterMl,
+			day.activityCalories,
+			day.activityNote
+		])
+	);
+
+	const fastingRows = await tx
+		.select()
+		.from(fastingSessions)
+		.where(eq(fastingSessions.userId, userId))
+		.orderBy(asc(fastingSessions.startedAt));
+	await json.field('fastingSessions', stripUserId(fastingRows));
+	await writeCsv(
+		'fasting-sessions.csv',
+		['id', 'started_at', 'ended_at', 'target_hours'],
+		fastingRows.map((fast) => [fast.id, fast.startedAt, fast.endedAt, fast.targetHours])
+	);
+
+	const reminderRows = await tx
+		.select()
+		.from(reminders)
+		.where(eq(reminders.userId, userId))
+		.orderBy(asc(reminders.time));
+	await json.field('reminders', stripUserId(reminderRows));
+	await writeCsv(
+		'reminders.csv',
+		['kind', 'meal_type', 'time', 'weekdays', 'enabled'],
+		reminderRows.map((reminder) => [
+			reminder.kind,
+			reminder.mealType,
+			reminder.time,
+			reminder.weekdays.join(';'),
+			reminder.enabled
+		])
+	);
+
+	await json.field(
+		'yearRecaps',
+		stripUserId(
+			await tx
+				.select()
+				.from(yearRecaps)
+				.where(eq(yearRecaps.userId, userId))
+				.orderBy(asc(yearRecaps.year))
+		)
+	);
+
+	const [goals] = stripUserId(
+		await tx.select().from(userGoals).where(eq(userGoals.userId, userId))
+	);
+	await json.field('goals', goals ?? null);
+	if (goals) {
+		await writeCsv(
+			'goals.csv',
 			[
 				'calorie_goal',
 				'protein_goal',
@@ -574,59 +595,150 @@ function buildCsvFiles(data: ExportData): Record<string, string> {
 			],
 			[
 				[
-					data.goals.calorieGoal,
-					data.goals.proteinGoal,
-					data.goals.carbGoal,
-					data.goals.fatGoal,
-					data.goals.fiberGoal,
-					data.goals.sodiumGoal,
-					data.goals.sugarGoal,
-					data.goals.targetWeightKg,
-					data.goals.targetDate
+					goals.calorieGoal,
+					goals.proteinGoal,
+					goals.carbGoal,
+					goals.fatGoal,
+					goals.fiberGoal,
+					goals.sodiumGoal,
+					goals.sugarGoal,
+					goals.targetWeightKg,
+					goals.targetDate
 				]
 			]
 		);
 	}
 
-	return files;
+	const [preferences] = stripUserId(
+		await tx.select().from(userPreferences).where(eq(userPreferences.userId, userId))
+	);
+	await json.field('preferences', preferences ?? null);
+
+	const mealTypeRows = await tx
+		.select()
+		.from(customMealTypes)
+		.where(eq(customMealTypes.userId, userId))
+		.orderBy(asc(customMealTypes.sortOrder));
+	await json.field('customMealTypes', stripUserId(mealTypeRows));
+	await writeCsv(
+		'meal-types.csv',
+		['name', 'sort_order'],
+		mealTypeRows.map((mealType) => [mealType.name, mealType.sortOrder])
+	);
+
+	await json.field(
+		'favoriteMealTimeframes',
+		stripUserId(
+			await tx
+				.select()
+				.from(favoriteMealTimeframes)
+				.where(eq(favoriteMealTimeframes.userId, userId))
+				.orderBy(asc(favoriteMealTimeframes.sortOrder))
+		)
+	);
+
+	const aiTaskIds = await tx
+		.select({ id: aiTasks.id })
+		.from(aiTasks)
+		.where(eq(aiTasks.userId, userId))
+		.orderBy(asc(aiTasks.createdAt), asc(aiTasks.id));
+	await json.list(
+		'aiTasks',
+		pages(aiTaskIds, async (ids) =>
+			stripUserId(
+				await tx
+					.select()
+					.from(aiTasks)
+					.where(and(eq(aiTasks.userId, userId), inArray(aiTasks.id, ids)))
+			)
+		),
+		(rows) => rows.forEach((task) => noteImages(task.photoUrls))
+	);
+
+	// Replies to Claude on processed tasks and Claude's answers, oldest first.
+	await json.field(
+		'aiTaskMessages',
+		await tx
+			.select({
+				id: claudeTaskMessages.id,
+				taskId: claudeTaskMessages.taskId,
+				role: claudeTaskMessages.role,
+				text: claudeTaskMessages.text,
+				outcome: claudeTaskMessages.outcome,
+				readAt: claudeTaskMessages.readAt,
+				createdAt: claudeTaskMessages.createdAt
+			})
+			.from(claudeTaskMessages)
+			.where(eq(claudeTaskMessages.userId, userId))
+			.orderBy(asc(claudeTaskMessages.createdAt))
+	);
+
+	// Assistant chat: conversations and their messages in display form.
+	await json.field(
+		'chatConversations',
+		await tx
+			.select({
+				id: chatConversations.id,
+				title: chatConversations.title,
+				createdAt: chatConversations.createdAt,
+				lastMessageAt: chatConversations.lastMessageAt
+			})
+			.from(chatConversations)
+			.where(eq(chatConversations.userId, userId))
+			.orderBy(asc(chatConversations.createdAt))
+	);
+	const chatMessageIds = await tx
+		.select({ id: chatMessages.id })
+		.from(chatMessages)
+		.where(eq(chatMessages.userId, userId))
+		.orderBy(asc(chatMessages.createdAt), asc(chatMessages.id));
+	await json.list(
+		'chatMessages',
+		pages(chatMessageIds, (ids) =>
+			tx
+				.select({
+					id: chatMessages.id,
+					conversationId: chatMessages.conversationId,
+					role: chatMessages.role,
+					status: chatMessages.status,
+					reason: chatMessages.reason,
+					parts: chatMessages.parts,
+					imageUrls: chatMessages.imageUrls,
+					createdAt: chatMessages.createdAt
+				})
+				.from(chatMessages)
+				.where(and(eq(chatMessages.userId, userId), inArray(chatMessages.id, ids)))
+		),
+		(rows) => rows.forEach((message) => noteImages(message.imageUrls))
+	);
+	// Messages still waiting for the assistant's turn.
+	const queuedRows = await tx
+		.select({
+			id: chatQueuedMessages.id,
+			conversationId: chatQueuedMessages.conversationId,
+			text: chatQueuedMessages.text,
+			imageUrls: chatQueuedMessages.imageUrls,
+			holdReason: chatQueuedMessages.holdReason,
+			createdAt: chatQueuedMessages.createdAt
+		})
+		.from(chatQueuedMessages)
+		.where(eq(chatQueuedMessages.userId, userId))
+		.orderBy(asc(chatQueuedMessages.createdAt), asc(chatQueuedMessages.id));
+	queuedRows.forEach((message) => noteImages(message.imageUrls));
+	await json.field('chatQueuedMessages', queuedRows);
+
+	await json.close();
+	return images;
 }
 
-async function gatherImages(data: ExportData): Promise<Record<string, Uint8Array>> {
-	const urls = new Set<string>();
-	for (const food of data.foods) {
-		if (food.imageUrl?.startsWith('/uploads/')) urls.add(food.imageUrl);
+async function readImage(name: string): Promise<Uint8Array | null> {
+	try {
+		return await readFile(join(UPLOAD_DIR, name));
+	} catch (err) {
+		// Missing file on disk — skip rather than fail the whole export
+		Sentry.captureException(err, { extra: { name } });
+		return null;
 	}
-	for (const recipe of data.recipes) {
-		if (recipe.imageUrl?.startsWith('/uploads/')) urls.add(recipe.imageUrl);
-	}
-	for (const step of data.recipeSteps) {
-		if (step.imageUrl?.startsWith('/uploads/')) urls.add(step.imageUrl);
-	}
-	for (const task of data.aiTasks) {
-		for (const photoUrl of task.photoUrls ?? []) {
-			if (photoUrl.startsWith('/uploads/')) urls.add(photoUrl);
-		}
-	}
-	for (const message of [...data.chatMessages, ...data.chatQueuedMessages]) {
-		for (const imageUrl of message.imageUrls ?? []) {
-			if (imageUrl.startsWith('/uploads/')) urls.add(imageUrl);
-		}
-	}
-
-	const images: Record<string, Uint8Array> = {};
-	await Promise.all(
-		[...urls].map(async (url) => {
-			const name = basename(url);
-			try {
-				const buffer = await readFile(join(UPLOAD_DIR, name));
-				images[`images/${name}`] = new Uint8Array(buffer);
-			} catch (err) {
-				// Missing file on disk — skip rather than fail the whole export
-				Sentry.captureException(err, { extra: { name } });
-			}
-		})
-	);
-	return images;
 }
 
 const README = `Bissbilanz data export
@@ -642,36 +754,25 @@ images/           Your uploaded food, recipe, recipe step, meal and chat photos.
 All times are ISO 8601 (UTC). CSV files are UTF-8 with BOM, comma-separated.
 `;
 
-export async function buildAccountExport(userId: string): Promise<Uint8Array<ArrayBuffer>> {
-	const data = await gatherData(userId);
-	const [csvFiles, images] = [buildCsvFiles(data), await gatherImages(data)];
+export function buildAccountExport(userId: string): Promise<ByteStream> {
+	return runExclusive(() =>
+		writeZipFile(async (add) => {
+			const readme = add('README.txt');
+			await readme.write(README);
+			await readme.close();
 
-	const json = JSON.stringify(
-		{
-			formatVersion: EXPORT_FORMAT_VERSION,
-			exportedAt: new Date().toISOString(),
-			...data
-		},
-		null,
-		'\t'
+			const images = await getDB().transaction((tx) => writeData(tx, userId, add), {
+				isolationLevel: 'repeatable read',
+				accessMode: 'read only'
+			});
+			for (const name of images) {
+				const content = await readImage(name);
+				if (!content) continue;
+				// Uploaded images are already-compressed WebP/JPEG
+				const entry = add(`images/${name}`, { stored: true });
+				await entry.write(content);
+				await entry.close();
+			}
+		})
 	);
-
-	const files: Zippable = {
-		'README.txt': strToU8(README),
-		'bissbilanz.json': strToU8(json)
-	};
-	for (const [name, content] of Object.entries(csvFiles)) {
-		files[name] = strToU8(content);
-	}
-	for (const [name, content] of Object.entries(images)) {
-		// Uploaded images are already-compressed WebP/JPEG — store without deflate
-		files[name] = [content, { level: 0 }];
-	}
-
-	return new Promise((resolve, reject) => {
-		zip(files, { level: 6 }, (error, result) => {
-			if (error) reject(error);
-			else resolve(result as Uint8Array<ArrayBuffer>);
-		});
-	});
 }
