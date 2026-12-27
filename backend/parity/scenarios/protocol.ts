@@ -1,6 +1,19 @@
 import { connect } from 'node:net';
 import { SIDES } from '../lib/config';
-import { scenario, type RequestOptions, type Scenario, type User } from '../lib/scenario';
+import {
+	scenario as anyScenario,
+	type Definition,
+	type RequestOptions,
+	type Scenario,
+	type User
+} from '../lib/scenario';
+
+/** These scenarios are about requests that go wrong. */
+const scenario = (
+	name: string,
+	run: Definition['run'],
+	options: Pick<Definition, 'profile'> = {}
+) => anyScenario(name, run, { ...options, refusals: true });
 
 const WEIGHT = { weightKg: 70, entryDate: '2026-04-01' };
 
@@ -204,7 +217,6 @@ scenario('bodies', async (t) => {
 		'{"weightKg":70,"weightKg":71,"entryDate":"2026-04-01"}',
 		'{"__proto__":{"weightKg":70},"entryDate":"2026-04-01"}',
 		'{"weightKg":70,"entryDate":"2026-04-01","notes":"\\ud800"}',
-		'{"weightKg":70,"entryDate":"2026-04-01","notes":"a\\u0000b"}',
 		'{"weightKg":7e1,"entryDate":"2026-04-01"}',
 		'{"weightKg":70,"entryDate":"2026-04-01","notes":"\t"}',
 		'NaN',
@@ -216,6 +228,11 @@ scenario('bodies', async (t) => {
 			headers: { 'content-type': 'application/json' }
 		});
 	}
+	await t.req(user, 'POST', '/api/weight', {
+		raw: '{"weightKg":70,"entryDate":"2026-04-01","notes":"a\\u0000b"}',
+		status: 500,
+		note: 'PostgreSQL has no NUL in texts'
+	});
 	await t.req(user, 'POST', '/api/weight', { note: 'no body' });
 	await t.req(user, 'POST', '/api/weight', {
 		raw: new Uint8Array([0x7b, 0xff, 0x7d]),

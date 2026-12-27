@@ -28,7 +28,11 @@ export type Profile = {
 /** Beside the real build/, where its imports find node_modules. */
 const tsBuild = () => join(dirname(realpathSync(join(ROOT, 'build'))), 'backend/.parity/ts-build');
 
+/** What the build is made of. */
+const SOURCES = ['src', 'messages', 'static', 'vite.config.ts', 'csp.config.ts', 'bun.lock'];
+
 const newest = (dir: string): number => {
+	if (!statSync(dir).isDirectory()) return statSync(dir).mtimeMs;
 	let latest = 0;
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
 		if (entry.name === 'paraglide' || entry.name === 'node_modules') continue;
@@ -38,17 +42,19 @@ const newest = (dir: string): number => {
 	return latest;
 };
 
-/** The build belongs to this state of src/, or is newer than every file in it. */
+/** The build belongs to this state of src/, or is newer than every file of it. */
 const isCurrent = (built: string) => {
 	if (!existsSync(built)) return false;
 	const git = (...args: string[]) =>
 		spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
 	const mark = join(realpathSync(join(ROOT, 'build')), '.source-tree');
-	const tree = git('status', '--porcelain', 'src', 'messages')
+	const tree = git('status', '--porcelain', ...SOURCES)
 		? undefined
-		: `${git('rev-parse', 'HEAD:src')} ${git('rev-parse', 'HEAD:messages')}`;
+		: SOURCES.map((path) => git('rev-parse', `HEAD:${path}`)).join(' ');
 	if (tree && existsSync(mark) && readFileSync(mark, 'utf8') === tree) return true;
-	if (statSync(built).mtimeMs < newest(join(ROOT, 'src'))) return false;
+	if (statSync(built).mtimeMs < Math.max(...SOURCES.map((path) => newest(join(ROOT, path))))) {
+		return false;
+	}
 	if (tree) writeFileSync(mark, tree);
 	return true;
 };
@@ -71,12 +77,12 @@ export const prepareTsServer = () => {
 	const shims = ['ts-shim', 'ts-shim-dns', 'ts-shim-http2'].map((name) =>
 		readFileSync(join(import.meta.dirname, `${name}.ts`), 'utf8')
 	);
-	const wanted = sha256([statSync(built).mtimeMs, ...shims].join('\n'));
+	const wanted = sha256([copy, statSync(built).mtimeMs, ...shims].join('\n'));
 	if (existsSync(stamp) && readFileSync(stamp, 'utf8') === wanted) return copy;
 	rmSync(copy, { recursive: true, force: true });
 	cpSync(join(ROOT, 'build'), copy, {
 		recursive: true,
-		filter: (path) => !/\.(map|br|gz)$/.test(path)
+		filter: (path) => !path.endsWith('.map')
 	});
 	for (const [i, name] of ['ts-shim', 'ts-shim-dns', 'ts-shim-http2'].entries()) {
 		writeFileSync(join(copy, `${name}.ts`), shims[i]);
@@ -131,6 +137,7 @@ export class Server {
 		database: string,
 		upstream: Upstream,
 		profile: Profile,
+		shift: number,
 		role = side as string
 	): Promise<Server> {
 		const pages =
@@ -141,6 +148,7 @@ export class Server {
 						database,
 						upstream,
 						{ ...profile, env: { ...profile.env, PAGES_ONLY: 'true' } },
+						shift,
 						'pages'
 					)
 				: undefined;
@@ -161,7 +169,7 @@ export class Server {
 			UPLOAD_DIR: uploads,
 			PARITY_UPSTREAM: upstream.url[side],
 			PARITY_UPSTREAM_H2: upstream.h2[side],
-			PARITY_NOW: profile.now,
+			PARITY_SHIFT_MS: String(shift),
 			PAGES_URL: pages?.url,
 			...profile.env
 		};

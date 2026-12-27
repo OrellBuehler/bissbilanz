@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { SIDES, type Side } from './config';
 import type { DatabasePair } from './database';
 import { newSalt, sha256 } from './ids';
-import { Normalizer, describeDiff, parse } from './normalize';
+import { Known, Normalizer, describeDiff, parse } from './normalize';
 import type { Coverage } from './coverage';
 import type { Profile, Server } from './servers';
 import type { Upstream, UpstreamCall, UpstreamHandler } from './upstream';
@@ -14,7 +14,11 @@ export type Env = {
 	upstream: Upstream;
 	coverage: Coverage;
 	profile: Profile;
-	startedAt: number;
+	/** How far the servers' clocks are ahead of the real one, in milliseconds. */
+	shift: number;
+	known: Known;
+	/** Calls to outside services made while no serial scenario was running. */
+	stray: UpstreamCall[];
 };
 
 type World = Awaited<ReturnType<DatabasePair['copyWorld']>>;
@@ -46,6 +50,11 @@ export type RequestOptions = {
 	/** What makes the case worth having; shown with a difference. */
 	note?: string;
 	redirect?: 'manual' | 'follow';
+	/**
+	 * The status the TypeScript server is expected to answer with. Left out, any answer
+	 * from 400 up counts as a mistake in the scenario (see Definition.refusals).
+	 */
+	status?: number;
 };
 
 export type Answer = {
@@ -72,6 +81,8 @@ export type Definition = {
 	/** Needs the servers for itself: shared state such as admin settings or global limits. */
 	serial?: boolean;
 	profile?: Profile;
+	/** The scenario is about refused requests: answers from 400 to 499 need no `status`. */
+	refusals?: boolean;
 };
 
 const definitions: Definition[] = [];
@@ -80,7 +91,7 @@ let currentFile = '';
 export const scenario = (
 	name: string,
 	run: (t: Scenario) => Promise<void>,
-	options: Pick<Definition, 'serial' | 'profile'> = {}
+	options: Pick<Definition, 'serial' | 'profile' | 'refusals'> = {}
 ) => {
 	definitions.push({ name, file: currentFile, run, ...options });
 };
@@ -112,7 +123,10 @@ export class Scenario {
 	private readonly refs: Record<Side, string>[] = [];
 	private readonly normalizer: Normalizer;
 	private readonly undo: (() => void)[] = [];
+	/** When the scenario began and when each of its requests was sent. */
+	private readonly moments = [Date.now()];
 	private readonly since: number;
+	private calls?: UpstreamCall[];
 	private steps = 0;
 
 	constructor(
@@ -120,10 +134,7 @@ export class Scenario {
 		readonly definition: Definition
 	) {
 		this.since = env.upstream.calls.length;
-		const started = Date.now();
-		this.normalizer = new Normalizer(
-			env.profile.now ? [started, started + Date.parse(env.profile.now) - env.startedAt] : [started]
-		);
+		this.normalizer = new Normalizer(this.moments, env.shift, env.known);
 	}
 
 	get db() {
@@ -152,11 +163,11 @@ export class Scenario {
 				[id, `parity-empty-${salt}`]
 			);
 		} else {
-			ids = await this.db.copyWorld(salt);
+			ids = await this.db.copyWorld(salt, this.env.known);
 			id = ids.user;
 		}
 		this.users.push(id);
-		this.normalizer.know(JSON.stringify([id, ids]));
+		this.env.known.add(JSON.stringify([id, ids]));
 		if (options.admin) await this.db.both(`UPDATE users SET is_admin = true WHERE id = $1`, [id]);
 		const token = `parity-token-${salt}`;
 		const session = `parity-session-${salt}`;
@@ -187,7 +198,7 @@ export class Scenario {
 
 	/** An expiry on the servers' clock. */
 	private ahead(minutes: number) {
-		const now = this.env.profile.now ? Date.parse(this.env.profile.now) : Date.now();
+		const now = Date.now() + this.env.shift;
 		return new Date(Math.max(now, Date.now()) + minutes * 60_000).toISOString();
 	}
 
@@ -195,13 +206,13 @@ export class Scenario {
 	id(name: string) {
 		const h = sha256(`${this.salt}:${name}`);
 		const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
-		this.normalizer.know(id);
+		this.env.known.add(id);
 		return id;
 	}
 
 	/** Runs the same SQL on both databases; ids it mentions count as known. */
 	async sql(text: string, params: unknown[] = []) {
-		this.normalizer.know(JSON.stringify([text, params]));
+		this.env.known.add(JSON.stringify([text, params]));
 		return this.db.both(text, params);
 	}
 
@@ -245,7 +256,7 @@ export class Scenario {
 		}
 		const response = await fetch(url, { method, headers, body, redirect: o.redirect ?? 'manual' });
 		const bytes = new Uint8Array(await response.arrayBuffer());
-		const text = new TextDecoder().decode(bytes);
+		const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
 		return {
 			status: response.status,
 			headers: response.headers,
@@ -289,12 +300,24 @@ export class Scenario {
 		options: RequestOptions = {}
 	): Promise<Step> {
 		this.steps++;
-		this.normalizer.know(JSON.stringify([path, options.body, options.query, options.headers]));
+		this.env.known.add(JSON.stringify([path, options.body, options.query, options.headers]));
+		// What came before is then older by the clock's millisecond, too.
+		await Bun.sleep(1);
+		this.moments.push(Date.now());
 		const [ts, go] = await Promise.all(
 			SIDES.map((side) => this.send(side, user, method, path, options))
 		);
 		const label = `#${this.steps} ${method} ${path}${options.note ? ` (${options.note})` : ''}`;
 		const report = (what: string) => this.diffs.push(`${label}\n    ${what}`);
+		if (options.status === undefined) {
+			const fine = this.definition.refusals ? ts.status < 500 : ts.status < 400;
+			if (!fine)
+				report(`unexpected ${ts.status} from the TypeScript server: ${ts.text.slice(0, 300)}`);
+		} else if (ts.status !== options.status) {
+			report(
+				`expected ${options.status}, but the TypeScript server answers ${ts.status}: ${ts.text.slice(0, 300)}`
+			);
+		}
 		this.env.coverage.hit(method, path.replace(/\{\{ref:\d+\}\}/g, 'x'), ts.status);
 		if (ts.status !== go.status) {
 			report(
@@ -302,6 +325,10 @@ export class Scenario {
 			);
 		} else if (options.compare) {
 			for (const line of await options.compare(ts, go)) report(line);
+		} else if (!isText(ts.bytes) || !isText(go.bytes)) {
+			if (Buffer.compare(ts.bytes, go.bytes) !== 0) {
+				report(`bytes differ: ts has ${ts.bytes.length}, go ${go.bytes.length}`);
+			}
 		} else {
 			const [a, b] = [this.clean('ts', ts.text, options), this.clean('go', go.text, options)];
 			if (a !== b) for (const line of describeDiff(a, b)) report(line);
@@ -339,9 +366,17 @@ export class Scenario {
 		return `{{ref:${this.refs.push(values) - 1}}}`;
 	}
 
-	/** Compares the calls both servers made to outside services since the scenario began. */
-	upstreamCalls(filter: (call: UpstreamCall) => boolean, options: { unordered?: boolean } = {}) {
-		const calls = this.env.upstream.calls.slice(this.since).filter(filter);
+	/**
+	 * Compares the calls both servers made to outside services since the last comparison,
+	 * for a scenario that is `serial`. Every serial scenario ends with one anyway; call it to
+	 * insist on the order, to leave calls out, or to look at them.
+	 */
+	upstreamCalls(
+		filter: (call: UpstreamCall) => boolean = () => true,
+		options: { unordered?: boolean } = {}
+	) {
+		if (!this.definition.serial) throw new Error('mark the scenario serial to see its calls');
+		const calls = (this.calls ??= this.env.upstream.calls.slice(this.since)).filter(filter);
 		const of = (side: Side) => {
 			const lines = calls
 				.filter((call) => call.side === side)
@@ -403,6 +438,7 @@ export class Scenario {
 		try {
 			await this.definition.run(this);
 			await this.compareRows();
+			if (this.definition.serial && !this.calls) this.upstreamCalls(undefined, { unordered: true });
 		} catch (error) {
 			this.diffs.push(`scenario stopped: ${error instanceof Error ? error.stack : String(error)}`);
 		} finally {
@@ -411,6 +447,16 @@ export class Scenario {
 		return this.diffs;
 	}
 }
+
+const isText = (bytes: Uint8Array) => {
+	try {
+		new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+		return true;
+	} catch (err) {
+		if (err instanceof TypeError) return false;
+		throw err;
+	}
+};
 
 export const fixture = (path: string) =>
 	readFileSync(join(import.meta.dirname, '../../../tests/fixtures', path));

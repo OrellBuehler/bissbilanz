@@ -5,61 +5,127 @@ const INSTANT = /\d{4}-\d{2}-\d{2}([T ])\d{2}:\d{2}:\d{2}(?:\.(\d+))?(Z|[+-]\d{2
 
 const MAX_AHEAD_MS = 400 * 24 * 3600 * 1000;
 
+const epoch = (instant: string) =>
+	Date.parse(instant.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'));
+
+/** Columns whose values each server draws at random: only their length has to agree. */
+const RANDOM_COLUMNS = new Set(
+	`sessions.refresh_token sessions.token_hash totp_credentials.secret recovery_codes.code_hash
+	oauth_clients.client_secret_hash oauth_tokens.access_token_hash oauth_tokens.refresh_token_hash
+	oauth_authorization_codes.code`.split(/\s+/)
+);
+
+/** Ids and times both servers were given, by a request or by the seeded rows; they stay as sent. */
+export class Known {
+	readonly ids = new Set<string>();
+	readonly instants = new Set<number>();
+
+	add(text: string) {
+		for (const id of text.match(UUID) ?? []) this.ids.add(id.toLowerCase());
+		for (const instant of text.match(INSTANT) ?? []) this.instants.add(epoch(instant));
+	}
+}
+
 /**
  * Replaces what legitimately differs between two servers (ids they generated,
- * times they took) by labels. Labels follow the order of appearance, so the same
- * id has to turn up in the same places on both sides. All else stays as sent.
+ * times they took) by labels. An id is labelled by its order of appearance, so the
+ * same one has to turn up in the same places on both sides. The label of a time says
+ * how it is written and during which request it was taken ("@2"), or how far ahead of
+ * the scenario's start it is. All else stays as sent.
  */
 export class Normalizer {
 	private readonly labels: Record<Side, Map<string, string>> = { ts: new Map(), go: new Map() };
-	private readonly known = new Set<string>();
 
-	/** `starts` are the moments "now" can mean: the real clock and a moved one. */
-	constructor(private readonly starts: number[]) {}
+	/** `moments` is when the scenario began and when it sent each request since. */
+	constructor(
+		private readonly moments: readonly number[],
+		private readonly shift: number,
+		private readonly known: Known
+	) {}
 
-	know(text: string) {
-		for (const id of text.match(UUID) ?? []) this.known.add(id.toLowerCase());
+	private when(at: number) {
+		const [start] = this.moments;
+		// The database's clock is never moved, so a time can be on either.
+		for (const real of new Set([at, at - this.shift])) {
+			if (real < start || real > start + MAX_AHEAD_MS) continue;
+			if (real > Date.now()) return `+${Math.round((real - start) / 10_000) * 10}s`;
+			return `@${this.moments.findLastIndex((moment) => moment <= real)}`;
+		}
+		return undefined;
 	}
 
-	private instant = (match: string, separator: string, fraction: string | undefined) => {
-		const at = Date.parse(match.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'));
-		for (const start of this.starts) {
-			const elapsed = at - start;
-			if (elapsed < -5_000 || elapsed > MAX_AHEAD_MS) continue;
-			// Times worked out from now (expiries) keep how far ahead they are.
-			const ahead = Math.round(elapsed / 10_000) * 10;
-			const precision = (fraction?.length ?? 0) > 3 ? 'us' : 'ms';
-			return `<now${ahead ? `+${ahead}s` : ''}${separator === 'T' ? '' : ' '}${precision}>`;
-		}
-		return match;
-	};
+	private times(text: string, requests = true) {
+		return text.replace(
+			INSTANT,
+			(match, separator: string, fraction: string | undefined, zone: string) => {
+				const at = epoch(match);
+				if (this.known.instants.has(at)) return match;
+				const when = this.when(at);
+				if (when === undefined) return match;
+				// PostgreSQL's own form leaves out zeros at the end: its length says nothing.
+				const form = zone === 'Z' ? `.${fraction?.length ?? 0}` : '';
+				const label = requests || when.startsWith('+') ? when : '';
+				return `<now${label}${separator === 'T' ? '' : ' '}${form}${zone}>`;
+			}
+		);
+	}
 
 	text(side: Side, text: string) {
 		const labels = this.labels[side];
-		return text.replace(INSTANT, this.instant).replace(UUID, (id) => {
+		return this.times(text).replace(UUID, (id) => {
 			const key = id.toLowerCase();
-			if (this.known.has(key)) return id;
+			if (this.known.ids.has(key)) return id;
 			let label = labels.get(key);
-			if (!label) labels.set(key, (label = `<id:${labels.size}>`));
-			return label;
+			if (!label) labels.set(key, (label = `id:${labels.size}`));
+			return id === key ? `<${label}>` : `<${label} in capitals>`;
 		});
 	}
 
 	/** Rows in an order that does not depend on generated ids, then labelled. */
-	rows(side: Side, rows: { table: string; json: string }[]) {
+	rows(side: Side, rows: Row[]) {
 		const labels = this.labels[side];
-		const blind = (json: string) =>
-			json
-				.replace(INSTANT, this.instant)
-				.replace(UUID, (id) =>
-					this.known.has(id.toLowerCase()) ? id : (labels.get(id.toLowerCase()) ?? '<id>')
-				);
 		return rows
-			.map((row) => ({ row, key: `${row.table} ${blind(row.json)}` }))
+			.map((row) => {
+				const { table, json } = withoutRandom(row);
+				const blind = this.times(json).replace(UUID, (id) => {
+					const key = id.toLowerCase();
+					return this.known.ids.has(key) ? id : (labels.get(key) ?? '<id>');
+				});
+				return { table, json, key: `${table} ${blind}` };
+			})
 			.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-			.map(({ row }) => `${row.table} ${this.text(side, row.json)}`);
+			.map(({ table, json }) => `${table} ${this.text(side, json)}`);
+	}
+
+	/** Rows whose generated ids are all alike, for tables compared as a whole. */
+	blindRows(rows: Row[]) {
+		return rows
+			.map(withoutRandom)
+			.map(({ table, json }) => {
+				const text = this.times(json, false).replace(UUID, (id) =>
+					this.known.ids.has(id.toLowerCase()) ? id : '<id>'
+				);
+				return `${table} ${text}`;
+			})
+			.sort();
 	}
 }
+
+export type Row = { table: string; json: string };
+
+const withoutRandom = ({ table, json }: Row): Row => {
+	const columns = [...RANDOM_COLUMNS].filter((c) => c.startsWith(`${table}.`));
+	if (table === 'local_credentials') {
+		return { table, json: json.replace(/(\$argon2id\$[^$]*\$[^$]*\$)[^"]*/, '$1<random>') };
+	}
+	if (columns.length === 0) return { table, json };
+	const value = JSON.parse(json);
+	for (const column of columns) {
+		const key = column.slice(table.length + 1);
+		if (value[key]) value[key] = `<random:${value[key].length}>`;
+	}
+	return { table, json: JSON.stringify(value) };
+};
 
 /** The parsed text, or undefined when it is not JSON. */
 export const parse = (text: string): unknown => {

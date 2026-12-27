@@ -45,9 +45,7 @@ func run() error {
 	if err := report.Start(cfg.Public.SentryDSN, cfg.Public.SentryEnvironment, cfg.App.Version); err != nil {
 		return err
 	}
-	if !cfg.TestNow.IsZero() {
-		clock.Shift(time.Until(cfg.TestNow))
-	}
+	clock.Shift(cfg.TestShift)
 	if cfg.TestUpstream != "" {
 		if err := outbound.Redirect(cfg.TestUpstream); err != nil {
 			return err

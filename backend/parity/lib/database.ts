@@ -7,6 +7,7 @@ import * as schema from '../../../src/lib/server/schema';
 import { ids, seedSyncWorld } from '../../../tests/integration-db/sync-fixtures-seed';
 import { ADMIN_URL, ROOT, SIDES, type Side } from './config';
 import { UUID, deriveId, sha256 } from './ids';
+import type { Known, Row } from './normalize';
 
 export type Sql = ReturnType<typeof postgres>;
 
@@ -68,7 +69,6 @@ export const cloneDatabase = (template: string, name: string) =>
 export const dropDatabase = (name: string) =>
 	withAdmin((admin) => admin.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`));
 
-type Row = { table: string; json: string };
 type Catalog = { owned: Map<string, string>; global: string[]; columns: Map<string, string[]> };
 
 /**
@@ -157,6 +157,11 @@ export class DatabasePair {
 		return out;
 	}
 
+	/** Every table, but for what belongs to the seeded user no scenario touches. */
+	async everyRow(side: Side) {
+		return this.globalRows(side, [...this.catalog.columns.keys()]);
+	}
+
 	/** Runs the same statements on both databases. */
 	async both(text: string, params: unknown[] = []) {
 		const [ts, go] = await Promise.all(
@@ -189,14 +194,14 @@ export class DatabasePair {
 	}
 
 	/** Copies the seeded world to a new user, every id derived from the salt. */
-	async copyWorld(salt: string) {
+	async copyWorld(salt: string, known: Known) {
 		const map = (text: string) => text.replace(UUID, (id) => deriveId(salt, id));
-		await this.insertRows(
-			this.world.map(({ table, json }) => ({
-				table,
-				json: map(json).replace('"sync-fixtures-user"', `"parity-${salt}"`)
-			}))
-		);
+		const rows = this.world.map(({ table, json }) => ({
+			table,
+			json: map(json).replace('"sync-fixtures-user"', `"parity-${salt}"`)
+		}));
+		for (const row of rows) known.add(row.json);
+		await this.insertRows(rows);
 		return Object.fromEntries(
 			Object.entries(ids).map(([name, id]) => [name, deriveId(salt, id)])
 		) as typeof ids;

@@ -12,11 +12,13 @@
  *   --keep               keep the databases and logs
  *   --jobs=N             scenarios at a time (default 4)
  */
-import { rmSync } from 'node:fs';
+import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { SIDES, WORK_DIR, type Side } from './lib/config';
 import { Coverage } from './lib/coverage';
 import { DatabasePair } from './lib/database';
+import { UUID } from './lib/ids';
+import { Known, Normalizer } from './lib/normalize';
 import { Scenario, loadScenarios, type Definition, type Env } from './lib/scenario';
 import { Server, buildGoServer, prepareTsServer, type Profile } from './lib/servers';
 import { Upstream } from './lib/upstream';
@@ -62,17 +64,50 @@ const memory: string[] = [];
 const attempt = async (env: Env, item: Definition) => {
 	const diffs = await new Scenario(env, item).execute();
 	if (diffs.length === 0) return;
-	// Clock edges (a second or a day rolling over between two requests) are gone the second time.
+	// A difference that comes and goes is one too; the second run only tells which kind it is.
 	const again = await new Scenario(env, item).execute();
 	const title = `${item.file}: ${item.name}`;
+	failed++;
 	if (again.length === 0) {
 		flaky.push(`${title}\n  ${diffs[0]}`);
 		return;
 	}
-	failed++;
 	console.log(`✗ ${title}`);
 	for (const diff of again.slice(0, 15)) console.log(`  ${diff}`);
 	if (again.length > 15) console.log(`  … ${again.length - 15} more`);
+};
+
+/** What no scenario looks at: other people's rows, tables without an owner, files, stray calls. */
+const compareWhole = async (env: Env, group: string) => {
+	const found: string[] = [];
+	const compare = (what: string, ts: string[], go: string[]) => {
+		const count = (list: string[]) => {
+			const counts = new Map<string, number>();
+			for (const item of list) counts.set(item, (counts.get(item) ?? 0) + 1);
+			return counts;
+		};
+		const [left, right] = [count(ts), count(go)];
+		for (const key of new Set([...left.keys(), ...right.keys()])) {
+			const [a, b] = [left.get(key) ?? 0, right.get(key) ?? 0];
+			if (a !== b) found.push(`${what}: ts ${a} times, go ${b} times: ${key.slice(0, 500)}`);
+		}
+	};
+	const rows = await Promise.all(SIDES.map((side) => env.db.everyRow(side)));
+	const normalizer = new Normalizer([startedAt], env.shift, env.known);
+	compare('row', normalizer.blindRows(rows[0]), normalizer.blindRows(rows[1]));
+	const files = SIDES.map((side) =>
+		readdirSync(env.servers[side].uploads).map((name) => name.replace(UUID, '<id>'))
+	);
+	compare('upload', files[0], files[1]);
+	const calls = SIDES.map((side) =>
+		env.stray.filter((c) => c.side === side).map((c) => `${c.method} ${c.host}${c.path}`)
+	);
+	compare('call outside a serial scenario', calls[0], calls[1]);
+	if (found.length === 0) return;
+	failed++;
+	console.log(`✗ after all scenarios of the group "${group}"`);
+	for (const diff of found.slice(0, 15)) console.log(`  ${diff}`);
+	if (found.length > 15) console.log(`  … ${found.length - 15} more`);
 };
 
 const runGroup = async ({ profile, items }: { profile: Profile; items: Definition[] }) => {
@@ -80,7 +115,7 @@ const runGroup = async ({ profile, items }: { profile: Profile; items: Definitio
 	const upstream = await Upstream.start();
 	registerDefaults(upstream);
 	const servers = {} as Record<Side, Server>;
-	const began = Date.now();
+	const shift = profile.now ? Date.parse(profile.now) - Date.now() : 0;
 	try {
 		const started = await Promise.allSettled(
 			SIDES.map(async (side) => {
@@ -89,19 +124,32 @@ const runGroup = async ({ profile, items }: { profile: Profile; items: Definitio
 					run + (tsOnly ? `-${side}` : ''),
 					db.names[side],
 					upstream,
-					profile
+					profile,
+					shift
 				);
 			})
 		);
 		for (const result of started) if (result.status === 'rejected') throw result.reason;
-		const env: Env = { db, servers, upstream, coverage, profile, startedAt: began };
+		const known = new Known();
+		const env: Env = {
+			db,
+			servers,
+			upstream,
+			coverage,
+			profile,
+			shift,
+			known,
+			stray: []
+		};
 		const queue = items.filter((item) => !item.serial);
 		await Promise.all(
 			Array.from({ length: jobs }, async () => {
 				for (let item = queue.shift(); item; item = queue.shift()) await attempt(env, item);
 			})
 		);
+		env.stray.push(...upstream.calls);
 		for (const item of items.filter((i) => i.serial)) await attempt(env, item);
+		await compareWhole(env, profile.name);
 		memory.push(`${profile.name}: ts ${servers.ts.memory()} MB, go ${servers.go.memory()} MB`);
 	} finally {
 		for (const side of SIDES) servers[side]?.stop();
@@ -110,9 +158,14 @@ const runGroup = async ({ profile, items }: { profile: Profile; items: Definitio
 	}
 };
 
-for (const group of groups.values()) await runGroup(group);
+const waiting = [...groups.values()];
+await Promise.all(
+	Array.from({ length: 3 }, async () => {
+		for (let group = waiting.shift(); group; group = waiting.shift()) await runGroup(group);
+	})
+);
 
-for (const entry of flaky) console.log(`~ passed on the second try: ${entry}`);
+for (const entry of flaky) console.log(`✗ sometimes different: ${entry}`);
 if (flag('coverage') !== undefined) {
 	const { missing, partial, operations } = coverage.gaps(
 		flag('coverage') ? new RegExp(flag('coverage')!) : undefined

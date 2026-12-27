@@ -56,10 +56,10 @@ type Config struct {
 
 	Public struct{ SentryDSN, SentryEnvironment, StripeBuyButtonID, StripePublishableKey string }
 
-	// TestUpstream and TestNow come from the comparison harness and are only read
+	// TestUpstream and TestShift come from the comparison harness and are only read
 	// in test mode: where every outgoing request goes, and what time it is.
 	TestUpstream, TestUpstreamH2 string
-	TestNow                      time.Time
+	TestShift                    time.Duration
 }
 
 const (
@@ -196,7 +196,9 @@ func Load(lookup Lookup) *Config {
 	c.Public.StripeBuyButtonID, c.Public.StripePublishableKey = e.get("PUBLIC_STRIPE_BUY_BUTTON_ID"), e.get("PUBLIC_STRIPE_PUBLISHABLE_KEY")
 	if c.TestMode {
 		c.TestUpstream, c.TestUpstreamH2 = e.get("PARITY_UPSTREAM"), e.get("PARITY_UPSTREAM_H2")
-		c.TestNow, _ = js.ParseDate(e.get("PARITY_NOW"))
+		if ms := js.ParseNumber(e.get("PARITY_SHIFT_MS")); js.IsSafeInteger(ms) {
+			c.TestShift = time.Duration(ms) * time.Millisecond
+		}
 	}
 	return c
 }

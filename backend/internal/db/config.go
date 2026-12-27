@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"net/url"
@@ -108,6 +109,10 @@ func (c Config) pool() (*pgxpool.Config, error) {
 		return nil, fmt.Errorf("db: invalid DATABASE_URL: %w", err)
 	}
 	cfg.MaxConns = int32(max(1, min(c.PoolMax, 10_000)))
+	// postgres.js sees a connection close while it is idle; pgx only when it uses it.
+	cfg.ShouldPing = func(_ context.Context, p pgxpool.ShouldPingParams) bool {
+		return p.IdleDuration > 50*time.Millisecond
+	}
 	cfg.MinConns = 0
 	forever := time.Duration(math.MaxInt64 / 4)
 	if cfg.MaxConnIdleTime = seconds(c.IdleTimeoutSeconds); cfg.MaxConnIdleTime == 0 {

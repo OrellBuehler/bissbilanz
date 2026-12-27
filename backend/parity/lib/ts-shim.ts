@@ -49,10 +49,9 @@ if (upstream) {
 	};
 }
 
-const now = process.env.PARITY_NOW;
-if (now) {
+const offset = Number(process.env.PARITY_SHIFT_MS ?? 0);
+if (offset) {
 	const RealDate = Date;
-	const offset = RealDate.parse(now) - RealDate.now();
 	const Shifted = class extends RealDate {
 		constructor(...args: unknown[]) {
 			if (args.length === 0) super(RealDate.now() + offset);
