@@ -28,6 +28,8 @@ import com.bissbilanz.android.images.AndroidPackageImageStore
 import com.bissbilanz.android.images.FoodImageResolver
 import com.bissbilanz.android.images.FoodImageUploader
 import com.bissbilanz.android.images.LocalImageSweeper
+import com.bissbilanz.android.mealplan.FillMealTypes
+import com.bissbilanz.android.mealplan.FillRulesStore
 import com.bissbilanz.android.ratings.RatingPromptStore
 import com.bissbilanz.android.recap.FileRecapArchive
 import com.bissbilanz.android.reminders.ReminderPreferences
@@ -41,23 +43,29 @@ import com.bissbilanz.android.ui.AppLanguage
 import com.bissbilanz.android.ui.ContentLanguage
 import com.bissbilanz.android.ui.viewmodels.AddFoodViewModel
 import com.bissbilanz.android.ui.viewmodels.AiTasksViewModel
+import com.bissbilanz.android.ui.viewmodels.BalanceViewModel
 import com.bissbilanz.android.ui.viewmodels.ChatViewModel
+import com.bissbilanz.android.ui.viewmodels.CreateListViewModel
 import com.bissbilanz.android.ui.viewmodels.DashboardViewModel
 import com.bissbilanz.android.ui.viewmodels.DashboardWidgetsViewModel
 import com.bissbilanz.android.ui.viewmodels.DayLogViewModel
 import com.bissbilanz.android.ui.viewmodels.EnhanceFoodsViewModel
 import com.bissbilanz.android.ui.viewmodels.FavoritesViewModel
+import com.bissbilanz.android.ui.viewmodels.FillViewModel
 import com.bissbilanz.android.ui.viewmodels.FoodDuplicatesViewModel
 import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
 import com.bissbilanz.android.ui.viewmodels.FoodSearchViewModel
 import com.bissbilanz.android.ui.viewmodels.InsightsViewModel
+import com.bissbilanz.android.ui.viewmodels.MealPlanViewModel
 import com.bissbilanz.android.ui.viewmodels.MigrationViewModel
+import com.bissbilanz.android.ui.viewmodels.PlanningViewModel
 import com.bissbilanz.android.ui.viewmodels.RatingPromptViewModel
 import com.bissbilanz.android.ui.viewmodels.RecapViewModel
 import com.bissbilanz.android.ui.viewmodels.RecipeSuggestionsViewModel
 import com.bissbilanz.android.ui.viewmodels.RemindersViewModel
 import com.bissbilanz.android.ui.viewmodels.ServerViewModel
 import com.bissbilanz.android.ui.viewmodels.SettingsViewModel
+import com.bissbilanz.android.ui.viewmodels.ShoppingViewModel
 import com.bissbilanz.android.ui.viewmodels.SleepViewModel
 import com.bissbilanz.android.ui.viewmodels.WeightViewModel
 import com.bissbilanz.android.wear.WearStatePublisher
@@ -149,7 +157,7 @@ internal val appModule =
         single { BulkImportScheduler(androidContext(), get()) }
         single<BulkImportCheckpoints> { PreferencesBulkImportCheckpoints(androidContext()) }
         single { BulkUploadController(androidContext(), get(), get(), get(), get()) }
-        single { RefreshManager(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+        single { RefreshManager(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         single {
             AccountDowngrader(
                 api = get(),
@@ -244,6 +252,8 @@ internal val appModule =
                 supplementRepo = get(),
                 prefsRepo = get(),
                 reminderRepo = get(),
+                mealPlanRepo = get(),
+                shoppingRepo = get(),
                 fastingManager = get(),
                 syncManager = get(),
                 syncQueue = get(),
@@ -254,6 +264,14 @@ internal val appModule =
         single { ChatOutbox(chatRepo = get(), aiTaskRepo = get(), refresher = get(), errorReporter = get(), scope = get()) }
         single { ChatRunWatcher(chatRepo = get(), refresher = get(), viewedDay = get(), errorReporter = get(), scope = get()) }
 
+        single { FillRulesStore(androidContext()) }
+        single { FillMealTypes(get(), get(), get(), get()) }
+        viewModel { MealPlanViewModel(get(), get(), get(), get(), get(), get()) }
+        viewModel { BalanceViewModel(get(), get(), get(), get(), get(), get()) }
+        viewModel { FillViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+        viewModelOf(::PlanningViewModel)
+        viewModelOf(::ShoppingViewModel)
+        viewModelOf(::CreateListViewModel)
         viewModelOf(::AiTasksViewModel)
         viewModelOf(::ChatViewModel)
         viewModelOf(::DashboardViewModel)

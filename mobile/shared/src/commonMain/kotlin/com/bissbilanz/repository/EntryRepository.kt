@@ -8,6 +8,7 @@ import com.bissbilanz.analytics.eatenAtOnDate
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.DayProperties
 import com.bissbilanz.api.generated.model.DayPropertiesSet
+import com.bissbilanz.api.generated.model.PlannedMeal
 import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppModeManager
@@ -24,15 +25,20 @@ import com.bissbilanz.util.jsonKeys
 import com.bissbilanz.util.newTempId
 import com.bissbilanz.util.runHook
 import com.bissbilanz.util.withQuickValuesResolved
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /** One logged food or recipe: what, how much, on which day and when ([loggedAt], epoch millis). */
 data class LoggedAmount(
@@ -43,6 +49,8 @@ data class LoggedAmount(
     val date: String,
     val loggedAt: Long?,
 )
+
+private val HISTORY_TIMEOUT = 4.seconds
 
 class EntryRepository(
     private val api: BissbilanzApi,
@@ -100,6 +108,39 @@ class EntryRepository(
             .selectLoggedAmountsBetween(from, to, ::LoggedAmount)
             .asFlow()
             .mapToList(Dispatchers.IO)
+
+    suspend fun entriesBetween(
+        from: String,
+        to: String,
+    ): List<Entry> =
+        withContext(Dispatchers.IO) {
+            db.userDataDatabaseQueries
+                .selectEntriesByDateRange(from, to)
+                .executeAsList()
+                .mapNotNull { json.decodeOrNull<Entry>(it.jsonData) }
+        }
+
+    /**
+     * The diary of the range as the server has it, with what is still queued here; the cached
+     * days alone in Local mode or when the server does not answer in time. Nothing is written.
+     */
+    suspend fun historyBetween(
+        from: String,
+        to: String,
+    ): List<Entry> {
+        val cached = entriesBetween(from, to)
+        if (appModeManager.isLocal) return cached
+        val fetched =
+            try {
+                withTimeoutOrNull(HISTORY_TIMEOUT) { api.getEntriesRange(from, to) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                errorReporter.captureException(e)
+                null
+            } ?: return cached
+        val pendingIds = pendingEntryIds()
+        return fetched.filterNot { it.id in pendingIds }.map { it.toEntry() } + cached.filter { it.id in pendingIds }
+    }
 
     suspend fun entriesByDateOnce(date: String): List<Entry> =
         withContext(Dispatchers.IO) {
@@ -160,6 +201,14 @@ class EntryRepository(
         errorReporter.runHook { onEntriesRefreshed?.invoke(date) }
     }
 
+    private val plannedLog = Mutex()
+
+    private fun entryOfPlannedMeal(mealId: String): Entry? =
+        db.userDataDatabaseQueries
+            .selectEntryByPlannedMealId(mealId)
+            .executeAsOneOrNull()
+            ?.let { json.decodeOrNull<Entry>(it.jsonData) }
+
     suspend fun createEntry(
         entry: EntryCreate,
         food: Food? = null,
@@ -174,7 +223,19 @@ class EntryRepository(
                 eatenAt = entry.eatenAt ?: eatenAtIfOn(entry.date, clock.now(), TimeZone.currentSystemDefault()),
             )
         val tempEntry = entryCreateToEntry(resolved, food, recipe)
-        withContext(Dispatchers.IO) { cacheEntry(tempEntry) }
+        // A planned meal is logged once: a second tap gets the entry the first one made.
+        val existing =
+            plannedLog.withLock {
+                withContext(Dispatchers.IO) {
+                    resolved.plannedMealId?.let { entryOfPlannedMeal(it) }
+                        ?: run {
+                            cacheEntry(tempEntry)
+                            resolved.plannedMealId?.let { setPlannedMealLogged(it, true) }
+                            null
+                        }
+                }
+            }
+        if (existing != null) return existing
         syncQueue.enqueue(SyncOperation.CreateEntry(json.encodeToString(resolved), localId = tempEntry.id))
         errorReporter.runHook { onEntryChanged?.invoke() }
         errorReporter.runHook { onEntryCreated?.invoke() }
@@ -236,7 +297,14 @@ class EntryRepository(
 
     suspend fun deleteEntry(id: String) {
         val currentId = resolveId(id)
-        withContext(Dispatchers.IO) { db.userDataDatabaseQueries.deleteEntry(currentId) }
+        withContext(Dispatchers.IO) {
+            val queries = db.userDataDatabaseQueries
+            val mealId = queries.selectEntryById(currentId).executeAsOneOrNull()?.plannedMealId
+            queries.deleteEntry(currentId)
+            if (mealId != null && mealId !in queries.selectLoggedPlannedMealIds().executeAsList()) {
+                setPlannedMealLogged(mealId, false)
+            }
+        }
         if (currentId.isTempId()) {
             // Same race as in [updateEntry]: no queued create left means it just uploaded.
             if (syncQueue.removeByAffected("entries", currentId) == 0) {
@@ -473,7 +541,11 @@ class EntryRepository(
 
     /** Logs a deleted [entry] again (undo after the delete already ran); it gets a new id. */
     suspend fun restoreEntry(entry: Entry): Entry =
-        createEntry(entry.toCreate(date = entry.date, eatenAt = entry.eatenAt), food = entry.food, recipe = entry.recipe)
+        createEntry(
+            entry.toCreate(date = entry.date, eatenAt = entry.eatenAt).copy(plannedMealId = entry.plannedMealId),
+            food = entry.food,
+            recipe = entry.recipe,
+        )
 
     private fun Entry.toCreate(
         date: String,
@@ -495,6 +567,19 @@ class EntryRepository(
             quickNutrients = quickNutrients,
             eatenAt = eatenAt,
         )
+
+    private fun setPlannedMealLogged(
+        mealId: String,
+        logged: Boolean,
+    ) {
+        val queries = db.userDataDatabaseQueries
+        val meal =
+            queries
+                .selectPlannedMeal(mealId)
+                .executeAsOneOrNull()
+                ?.let { json.decodeOrNull<PlannedMeal>(it.jsonData) } ?: return
+        queries.insertPlannedMeal(meal.id, meal.date, json.encodeToString(meal.copy(logged = logged)))
+    }
 
     private fun cacheEntry(entry: Entry) {
         db.userDataDatabaseQueries.cacheEntryRow(entry, json)
@@ -564,6 +649,7 @@ class EntryRepository(
             userId = "",
             foodId = entry.foodId,
             recipeId = entry.recipeId,
+            plannedMealId = entry.plannedMealId,
             date = entry.date,
             mealType = entry.mealType,
             servings = entry.servings,

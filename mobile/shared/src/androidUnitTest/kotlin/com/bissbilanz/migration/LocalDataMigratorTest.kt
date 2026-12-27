@@ -11,12 +11,15 @@ import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.api.generated.model.FoodRecent
 import com.bissbilanz.api.generated.model.FoodsListResponse
 import com.bissbilanz.api.generated.model.Goals
+import com.bissbilanz.api.generated.model.PlannedMeal
+import com.bissbilanz.api.generated.model.PlannedMealUpsert
 import com.bissbilanz.api.generated.model.Preferences
 import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.api.generated.model.RecipeCreate
 import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.api.generated.model.RecipeIngredient
 import com.bissbilanz.api.generated.model.RecipeStep
+import com.bissbilanz.api.generated.model.ShoppingItemUpsert
 import com.bissbilanz.api.generated.model.SleepEntry
 import com.bissbilanz.api.generated.model.Supplement
 import com.bissbilanz.api.generated.model.SupplementBackingFood
@@ -27,6 +30,8 @@ import com.bissbilanz.api.generated.model.SupplementLog
 import com.bissbilanz.api.generated.model.WeightEntry
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.cache.LocalDataWiper
+import com.bissbilanz.mealplan.PlanItem
+import com.bissbilanz.mealplan.PlanPref
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.model.Entry
 import com.bissbilanz.sync.ConnectivityProvider
@@ -174,6 +179,71 @@ class LocalDataMigratorTest {
             coEvery { api.getRecentFoods(limit = 1) } returns emptyList()
 
             assertFalse(migrator.serverHasData())
+        }
+
+    @Test
+    fun migrateSendsThePlanAndTheListWithServerIds() =
+        runTest {
+            val apple = TestFixtures.food(id = "temp_food-a", name = "Apple")
+            insertFood(apple)
+            insertPlannedMeal(plannedMeal("rest", leftoverOfId = "cook", foodId = "temp_food-a"))
+            insertPlannedMeal(plannedMeal("cook", foodId = "temp_food-a"))
+            insertPlannedMeal(plannedMeal("gone", foodId = "temp_food-deleted"))
+            insertEntry(entry("temp_entry-1", foodId = "temp_food-a", food = apple).copy(plannedMealId = "cook"))
+            val row = queries.selectAllEntries().executeAsOne()
+            queries.insertEntry(
+                row.id,
+                row.date,
+                row.mealType,
+                row.servings,
+                row.foodId,
+                row.recipeId,
+                row.foodName,
+                row.calories,
+                row.protein,
+                row.carbs,
+                row.fat,
+                row.fiber,
+                row.jsonData,
+                row.loggedAt,
+                "cook",
+            )
+            val item =
+                PlanItem(
+                    id = "item",
+                    name = "Apple",
+                    key = "apple",
+                    category = "fruit_veg",
+                    amount = 200.0,
+                    unit = "g",
+                    fromPlan = true,
+                )
+            queries.insertShoppingItem(item.id, json.encodeToString(item))
+            queries.insertShoppingPref("apple", json.encodeToString(PlanPref(key = "apple", pantry = true)))
+            val captures = stubHappyApi()
+            val meals = mutableListOf<PlannedMealUpsert>()
+            val items = mutableListOf<ShoppingItemUpsert>()
+            coEvery { api.upsertPlannedMeal(capture(meals), any()) } answers {
+                plannedMeal(meals.last().id!!)
+            }
+            coEvery { api.upsertShoppingItem(capture(items), any()) } returns mockk()
+            coEvery { api.setShoppingPref(any(), any(), any(), any()) } throws ApiException("Not found", 404)
+
+            assertEquals(3, migrator.plan().plannedMeals)
+            assertEquals(1, migrator.plan().shoppingItems)
+            migrator.migrate()
+
+            assertEquals(MigrationState.Completed, migrator.state.value)
+            // Cooking meals go first, and every reference is a server one.
+            val cook = meals.single { it.leftoverOfId == null && it.foodId != null }
+            val rest = meals.single { it.leftoverOfId != null }
+            assertEquals(cook.id, rest.leftoverOfId)
+            assertEquals("srv-food-1", cook.foodId)
+            assertTrue(meals.indexOf(cook) < meals.indexOf(rest))
+            val quick = meals.single { it.foodId == null }
+            assertEquals("Porridge", quick.quickName)
+            assertEquals(cook.id, captures.entryCreates.single().plannedMealId)
+            assertEquals("apple", items.single().key)
         }
 
     // -------------------------------------------------------------------------------
@@ -1448,7 +1518,49 @@ class LocalDataMigratorTest {
             fiber = 0.0,
             jsonData = json.encodeToString(entry),
             loggedAt = null,
+            plannedMealId = null,
         )
+    }
+
+    private fun plannedMeal(
+        id: String,
+        leftoverOfId: String? = null,
+        foodId: String? = null,
+    ) = PlannedMeal(
+        id = id,
+        date = "2024-01-15",
+        mealType = "Lunch",
+        foodId = foodId,
+        recipeId = null,
+        servings = 1.0,
+        people = 1,
+        cookedServings = null,
+        leftoverOfId = leftoverOfId,
+        quickName = null,
+        quickCalories = null,
+        quickProtein = null,
+        quickCarbs = null,
+        quickFat = null,
+        quickFiber = null,
+        name = "Porridge",
+        calories = 100.0,
+        protein = 1.0,
+        carbs = 2.0,
+        fat = 3.0,
+        fiber = 4.0,
+        servingSize = 100.0,
+        brand = null,
+        servingUnit = null,
+        recipeServings = null,
+        imageUrl = null,
+        rating = null,
+        logged = false,
+        createdAt = "2024-01-15T00:00:00Z",
+        updatedAt = "2024-01-15T00:00:00Z",
+    )
+
+    private fun insertPlannedMeal(meal: PlannedMeal) {
+        queries.insertPlannedMeal(meal.id, meal.date, json.encodeToString(meal))
     }
 
     private fun weightEntry(id: String) =

@@ -11,6 +11,7 @@ struct DashboardView: View {
     @Environment(SupplementRepository.self) var supplementRepository
     @Environment(WeightRepository.self) var weightRepository
     @Environment(SleepRepository.self) var sleepRepository
+    @Environment(MealPlanRepository.self) var mealPlanRepository
     @Environment(FastingTimerManager.self) var fastingManager
     @Environment(DeepLinkRouter.self) private var deepLinkRouter
     @Environment(AppModeManager.self) private var appModeManager
@@ -76,6 +77,8 @@ struct DashboardView: View {
     @State var tipHelpSlug: HelpSlug = .mobileExtras
     @State var showTipHelp = false
     @State private var openRecap: RecapYear?
+    @State private var openedPlannedMeal: PlannedMeal?
+    @State private var loggingPlannedMeal: PlannedMeal?
 
     /// Days the trend chart and the top-foods card look back over, ending on
     /// the selected day.
@@ -127,6 +130,10 @@ struct DashboardView: View {
 
     private var mealGroups: [(String, [Entry])] {
         MealGrouping.group(entries)
+    }
+
+    var openPlannedMeals: [PlannedMeal] {
+        mealPlanRepository.openMeals(on: dateString)
     }
 
     /// Today's (activity-adjusted) goal minus what's already logged — the
@@ -220,6 +227,12 @@ struct DashboardView: View {
             // MCP never showed until a relaunch.
             .refreshable { await Task { await loadData(paintFromStore: false) }.value }
             .toast(message: $toastMessage)
+            .modifier(PlannedMealActions(
+                opened: $openedPlannedMeal,
+                logging: $loggingPlannedMeal,
+                toastMessage: $toastMessage,
+                onChange: { Task { await loadData() } }
+            ))
             .sheet(isPresented: $showTipHelp) {
                 SafariView(url: HelpLink.url(for: tipHelpSlug))
                     .ledgerSheet()
@@ -432,7 +445,8 @@ struct DashboardView: View {
 
     @ViewBuilder
     private var daylogSection: some View {
-        if mealGroups.isEmpty, !isLoading {
+        let sections = DayMealSection.merge(entries: entries, planned: openPlannedMeals)
+        if sections.isEmpty, !isLoading {
             if refreshFailed {
                 refreshErrorState
             } else {
@@ -440,23 +454,40 @@ struct DashboardView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: Ledger.Metric.sectionGap) {
-                ForEach(mealGroups, id: \.0) { meal, mealEntries in
+                ForEach(sections) { section in
+                    let meal = section.mealType
+                    let mealEntries = section.entries
                     VStack(alignment: .leading, spacing: 0) {
                         // The header's "+" logs to this meal; the rows open
                         // the day log. Kept apart so neither swallows the other.
-                        MealLedgerHeader(mealType: meal, entries: mealEntries) {
-                            logLauncher?.request = LogFoodRequest(kind: .search, date: dateString, mealType: meal)
-                        }
+                        MealLedgerHeader(
+                            mealType: meal,
+                            entries: mealEntries,
+                            onAdd: {
+                                logLauncher?.request = LogFoodRequest(kind: .search, date: dateString, mealType: meal)
+                            },
+                            planned: section.plannedCalories
+                        )
                         // Label-based link like the fasting/weight/sleep cards —
                         // the value-based variant stopped resolving its
                         // destination on iOS 26.6 (card highlighted, no push).
-                        NavigationLink {
-                            DayLogView(date: dateString)
-                        } label: {
-                            MealLedgerRows(entries: mealEntries)
+                        if !mealEntries.isEmpty {
+                            NavigationLink {
+                                DayLogView(date: dateString)
+                            } label: {
+                                MealLedgerRows(entries: mealEntries)
+                            }
+                            .buttonStyle(.ledgerPress)
+                            .accessibilityIdentifier("today.meal.\(meal)")
                         }
-                        .buttonStyle(.ledgerPress)
-                        .accessibilityIdentifier("today.meal.\(meal)")
+                        ForEach(section.planned) { planned in
+                            PlannedMealRow(
+                                meal: planned,
+                                showsDivider: planned.id != section.planned.last?.id,
+                                onOpen: { openedPlannedMeal = planned },
+                                onLog: { loggingPlannedMeal = planned }
+                            )
+                        }
                     }
                 }
             }

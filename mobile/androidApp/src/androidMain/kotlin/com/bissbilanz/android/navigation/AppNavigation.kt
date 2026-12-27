@@ -13,6 +13,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -91,6 +93,10 @@ sealed class Screen(
 
     data object Fasting : Screen("fasting", R.string.fasting_title, Icons.Default.Timer)
 
+    data object MealPlan : Screen("meal-plan", R.string.meal_plan_title, Icons.Default.EventNote, R.string.ledger_tab_meal_plan)
+
+    data object Shopping : Screen("shopping", R.string.shopping_title, Icons.Default.ShoppingCart, R.string.ledger_tab_shopping)
+
     data object Settings : Screen(NavTabs.SETTINGS, R.string.settings_title, Icons.Default.Settings, R.string.ledger_tab_more)
 }
 
@@ -108,6 +114,8 @@ private val tabScreens =
         Screen.Sleep,
         Screen.Calendar,
         Screen.Fasting,
+        Screen.MealPlan,
+        Screen.Shopping,
     ).associateBy { it.route }
 
 /** The bar entry for one of [NavTabs.CANDIDATES]. */
@@ -115,6 +123,7 @@ fun tabScreen(id: String): Screen = tabScreens.getValue(id)
 
 const val NAV_KEY_CREATE_FOOD_BARCODE = "create_food_barcode"
 const val NAV_KEY_EDIT_SUPPLEMENT_ID = "edit_supplement_id"
+const val NAV_KEY_LIST_CREATED = "list_created"
 private const val NAV_KEY_TAB_RESELECTED = "tab_reselected"
 
 /** Screens that are only ever pushed, so the bar steps aside for them. */
@@ -193,6 +202,15 @@ fun NavController.openDestination(
     } else {
         navigate(route) { launchSingleTop = true }
     }
+}
+
+/** The shopping list, saying "List created" when it was just made from the plan. */
+fun NavController.openShoppingList(
+    barRoutes: List<String>,
+    created: Boolean = false,
+) {
+    openDestination(Screen.Shopping.route, barRoutes)
+    if (created) currentBackStackEntry?.savedStateHandle?.set(NAV_KEY_LIST_CREATED, true)
 }
 
 /** Everything on the bar right now, for screens that link to a destination that may be a tab. */
@@ -513,6 +531,24 @@ internal fun NavGraphBuilder.bissbilanzDestinations(
     tabCandidate(Screen.Fasting) { showBack ->
         com.bissbilanz.android.ui.screens
             .FastingScreen(navController, showBack)
+    }
+    tabCandidate(Screen.MealPlan) { showBack ->
+        com.bissbilanz.android.ui.screens
+            .MealPlanScreen(navController, showBack)
+    }
+    composable("meal-plan/balance/{week}") { backStackEntry ->
+        val week = backStackEntry.arguments?.getString("week") ?: return@composable
+        com.bissbilanz.android.ui.screens
+            .BalanceScreen(week, navController)
+    }
+    composable("meal-plan/fill/{week}") { backStackEntry ->
+        val week = backStackEntry.arguments?.getString("week") ?: return@composable
+        com.bissbilanz.android.ui.screens
+            .FillGapsScreen(week, navController)
+    }
+    tabCandidate(Screen.Shopping) { showBack ->
+        com.bissbilanz.android.ui.screens
+            .ShoppingScreen(navController, showBack)
     }
     composable("dashboard-layout") {
         com.bissbilanz.android.ui.screens

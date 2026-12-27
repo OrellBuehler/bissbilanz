@@ -1,13 +1,14 @@
 package com.bissbilanz.migration
 
+import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
-import com.bissbilanz.api.generated.model.EntryRangeItem
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.cache.BissbilanzDatabase
+import com.bissbilanz.mealplan.toPlan
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
-import com.bissbilanz.model.Entry
 import com.bissbilanz.repository.loggedAtMillis
+import com.bissbilanz.repository.toEntry
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.Failures
@@ -22,6 +23,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -96,6 +98,8 @@ class AccountDowngrader(
             onProgress(DownloadStep.SETTINGS)
             downloadGoals()
             downloadPreferences()
+            downloadMealPlan(floor, maxOf(ceiling, LocalDate.parse(today).plus(DatePeriod(days = WINDOW_DAYS)).toString()))
+            downloadShoppingList()
         }
     }
 
@@ -283,6 +287,7 @@ class AccountDowngrader(
                         fiber = entry.fiber ?: 0.0,
                         jsonData = json.encodeToString(entry),
                         loggedAt = entry.loggedAtMillis(),
+                        plannedMealId = entry.plannedMealId,
                     )
                 }
                 for (log in supplementLogs) {
@@ -355,6 +360,43 @@ class AccountDowngrader(
         db.userDataDatabaseQueries.insertPreferences(json.encodeToString(preferences))
     }
 
+    private suspend fun downloadMealPlan(
+        floor: String,
+        ceiling: String,
+    ) {
+        val queries = db.userDataDatabaseQueries
+        unlessMissing {
+            forEachWindow(floor, ceiling) { from, to ->
+                val meals = api.getMealPlan(from, to)
+                queries.transaction {
+                    for (meal in meals) queries.insertPlannedMeal(meal.id, meal.date, json.encodeToString(meal))
+                }
+            }
+        }
+    }
+
+    private suspend fun downloadShoppingList() {
+        val queries = db.userDataDatabaseQueries
+        unlessMissing {
+            val list = api.getShoppingList()
+            queries.transaction {
+                queries.clearAllShoppingItems()
+                queries.clearAllShoppingPrefs()
+                for (item in list.items) queries.insertShoppingItem(item.id, json.encodeToString(item.toPlan()))
+                for (pref in list.prefs) queries.insertShoppingPref(pref.key, json.encodeToString(pref.toPlan()))
+            }
+        }
+    }
+
+    /** A self-hosted server older than the meal plan answers 404: it holds nothing to download. */
+    private suspend fun unlessMissing(download: suspend () -> Unit) {
+        try {
+            download()
+        } catch (e: ApiException) {
+            if (e.statusCode != HTTP_STATUS_NOT_FOUND) throw e
+        }
+    }
+
     /** Runs [block] over the range in windows the server accepts (≤366 days). */
     private suspend fun forEachWindow(
         floor: String,
@@ -370,35 +412,8 @@ class AccountDowngrader(
         }
     }
 
-    private fun EntryRangeItem.toEntry(): Entry =
-        Entry(
-            id = id,
-            foodId = foodId,
-            recipeId = recipeId,
-            supplementId = supplementId,
-            date = date,
-            mealType = mealType,
-            servings = servings,
-            notes = notes,
-            quickName = quickName,
-            quickCalories = quickCalories,
-            quickProtein = quickProtein,
-            quickCarbs = quickCarbs,
-            quickFat = quickFat,
-            quickFiber = quickFiber,
-            quickNutrients = quickNutrients,
-            eatenAt = eatenAt,
-            foodName = foodName,
-            calories = calories,
-            protein = protein,
-            carbs = carbs,
-            fat = fat,
-            fiber = fiber,
-            servingSize = servingSize,
-            servingUnit = servingUnit?.value,
-        )
-
     companion object {
+        private const val HTTP_STATUS_NOT_FOUND = 404
         private const val PAGE_SIZE = 200
         private const val WINDOW_DAYS = 360
         private const val DETAIL_CONCURRENCY = 6

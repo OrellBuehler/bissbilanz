@@ -9,6 +9,7 @@ import com.bissbilanz.api.generated.model.*
 import com.bissbilanz.api.generated.model.FoodUpdate
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.cacheEntryRow
+import com.bissbilanz.repository.remapPlannedMealSources
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.clearedFoodKeys
 import com.bissbilanz.util.decodeOrNull
@@ -1273,6 +1274,7 @@ class SyncManager(
     ) {
         val queries = db.userDataDatabaseQueries
         queries.transaction {
+            queries.remapPlannedMealSources(tempId, server.id, json)
             queries.deleteFood(tempId)
             queries.insertFood(
                 id = server.id,
@@ -1305,6 +1307,7 @@ class SyncManager(
                     .executeAsOneOrNull()
                     ?.let { json.decodeOrNull<RecipeDetail>(it.jsonData) }
             val labels = server.labels ?: tempRecipe?.labels
+            queries.remapPlannedMealSources(tempId, server.id, json)
             queries.deleteRecipeLabels(tempId)
             queries.deleteRecipe(tempId)
             queries.deleteRecipeLabels(server.id)

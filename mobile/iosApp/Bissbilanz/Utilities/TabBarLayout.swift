@@ -9,6 +9,8 @@ enum NavigableTab: String, CaseIterable, Identifiable {
     case favorites
     case recipes
     case recipeSuggestions = "recipe-suggestions"
+    case mealPlan = "meal-plan"
+    case shopping
     case insights
     case calendar
     case weight
@@ -27,8 +29,8 @@ enum NavigableTab: String, CaseIterable, Identifiable {
         switch self {
         case .aiTasks, .chat:
             true
-        case .foods, .favorites, .recipes, .recipeSuggestions, .insights, .calendar, .weight, .sleep, .fasting,
-             .supplements:
+        case .foods, .favorites, .recipes, .recipeSuggestions, .mealPlan, .shopping, .insights, .calendar, .weight,
+             .sleep, .fasting, .supplements:
             false
         }
     }
@@ -43,6 +45,8 @@ enum NavigableTab: String, CaseIterable, Identifiable {
         case .favorites: L10n.favorites
         case .recipes: L10n.recipes
         case .recipeSuggestions: L10n.recipeSuggestions
+        case .mealPlan: L10n.mealPlanTitle
+        case .shopping: L10n.shoppingTitle
         case .insights: L10n.insights
         case .calendar: L10n.calendar
         case .weight: L10n.weight
@@ -60,6 +64,8 @@ enum NavigableTab: String, CaseIterable, Identifiable {
         case .favorites: "heart"
         case .recipes: "book"
         case .recipeSuggestions: "fork.knife.circle"
+        case .mealPlan: "calendar.badge.clock"
+        case .shopping: "cart"
         case .insights: "chart.bar"
         case .calendar: "calendar"
         case .weight: "scalemass"

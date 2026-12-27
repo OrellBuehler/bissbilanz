@@ -74,10 +74,13 @@ import com.bissbilanz.android.ui.screens.ExtendedNutrientSections
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.AddFoodViewModel
+import com.bissbilanz.android.ui.viewmodels.OpenLeftover
+import com.bissbilanz.android.ui.viewmodels.PlanningViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.android.util.headerDayLabel
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.api.generated.model.PlannedMealUpsert
 import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.model.Food
 import com.bissbilanz.model.Recipe
@@ -126,6 +129,7 @@ fun AddFoodSheet(
     onScanBarcode: (() -> Unit)? = null,
     onDescribeMeal: (() -> Unit)? = null,
     onAskAssistant: (() -> Unit)? = null,
+    planning: PlanTarget? = null,
 ) {
     val viewModel: AddFoodViewModel = koinViewModel()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -175,18 +179,45 @@ fun AddFoodSheet(
     var expandedKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(selectedMeal) { viewModel.showMeal(selectedMeal) }
 
+    var people by rememberSaveable { mutableIntStateOf(1) }
+    var showEatingOut by rememberSaveable { mutableStateOf(false) }
+    var showNote by rememberSaveable { mutableStateOf(false) }
+    val planViewModel: PlanningViewModel? = if (planning != null) koinViewModel() else null
+    val leftovers =
+        planViewModel?.let { plan ->
+            remember(plan, logDate) { plan.leftovers(logDate) }.collectAsStateWithLifecycle(emptyList()).value.filterNot {
+                it.cook.id ==
+                    planning?.swapMealId
+            }
+        } ?: emptyList()
+    val planSource: (PlannedMealUpsert) -> Unit = { source ->
+        planViewModel?.let { plan ->
+            val body = source.copy(date = logDate, mealType = selectedMeal)
+            val swap = planning?.swapMealId
+            if (swap != null) plan.swap(swap, body, onDismiss) else plan.add(body, onDismiss)
+        }
+    }
+
     val snackbarHostState = remember { SnackbarHostState() }
     UiMessageSnackbar(snackbarMessage, snackbarHostState, viewModel::clearSnackbar)
 
     val log =
         LogActions(
-            food = { food, servings ->
+            food = food@{ food, servings ->
+                if (planning != null) {
+                    planSource(plannedSource(foodId = food.id, servings = servings, people = people))
+                    return@food
+                }
                 viewModel.logFood(food, selectedMeal, servings, logDate, buildEatenAt(logDate, eatenHour, eatenMinute)) {
                     expandedKey = null
                     onLogged()
                 }
             },
-            recipe = { recipe, servings ->
+            recipe = recipe@{ recipe, servings ->
+                if (planning != null) {
+                    planSource(plannedSource(recipeId = recipe.id, servings = servings, people = people))
+                    return@recipe
+                }
                 viewModel.logRecipe(recipe, selectedMeal, servings, logDate, buildEatenAt(logDate, eatenHour, eatenMinute)) {
                     expandedKey = null
                     onLogged()
@@ -215,6 +246,31 @@ fun AddFoodSheet(
         )
     }
 
+    if (showEatingOut) {
+        QuickEntrySheet(
+            viewModel = viewModel,
+            meal = selectedMeal,
+            logDate = logDate,
+            initialName = stringResource(R.string.plan_eating_out),
+            onPlan = {
+                showEatingOut = false
+                planSource(it)
+            },
+            onDismiss = { showEatingOut = false },
+            onLogged = {},
+        )
+    }
+
+    if (showNote) {
+        PlanNoteSheet(
+            onDismiss = { showNote = false },
+            onSave = {
+                showNote = false
+                planSource(plannedSource(quickName = it, people = people))
+            },
+        )
+    }
+
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
 
     LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -228,6 +284,7 @@ fun AddFoodSheet(
                         .imePadding(),
             ) {
                 LogFoodHeader(
+                    planning = planning != null,
                     meal = selectedMeal,
                     extraMeal = mealType,
                     logDate = logDate,
@@ -276,9 +333,23 @@ fun AddFoodSheet(
                                 eatenMinute = m
                             },
                             log = log,
+                            plan =
+                                planning?.let {
+                                    PlanPicker(
+                                        showPeople = it.swapMealId == null,
+                                        people = people,
+                                        onPeople = { people = it },
+                                        leftovers = leftovers,
+                                        onLeftover = { left ->
+                                            planSource(left.asSource(people))
+                                        },
+                                        onEatingOut = { showEatingOut = true },
+                                        onNote = { showNote = true },
+                                    )
+                                },
                         )
                     when (selectedTab) {
-                        TAB_RECENT -> RecentList(viewModel, picker, showFits = query.isBlank())
+                        TAB_RECENT -> RecentList(viewModel, picker, showFits = query.isBlank() && planning == null)
                         TAB_FAVORITES -> FavoritesList(viewModel, picker)
                         TAB_ALL -> AllFoodsList(viewModel, query, picker)
                         TAB_RECIPES -> RecipesList(viewModel, query, picker)
@@ -305,10 +376,58 @@ private class PickerState(
     val eatenMinute: Int,
     val onEatenTime: (Int, Int) -> Unit,
     val log: LogActions,
+    /** Set while the sheet plans a meal instead of logging it. */
+    val plan: PlanPicker?,
 )
+
+private class PlanPicker(
+    val showPeople: Boolean,
+    val people: Int,
+    val onPeople: (Int) -> Unit,
+    val leftovers: List<OpenLeftover>,
+    val onLeftover: (OpenLeftover) -> Unit,
+    val onEatingOut: () -> Unit,
+    val onNote: () -> Unit,
+)
+
+private fun plannedSource(
+    foodId: String? = null,
+    recipeId: String? = null,
+    quickName: String? = null,
+    servings: Double = 1.0,
+    people: Int = 1,
+) = PlannedMealUpsert(
+    date = "",
+    mealType = "",
+    foodId = foodId,
+    recipeId = recipeId,
+    quickName = quickName,
+    servings = servings,
+    people = people,
+)
+
+/** One serving of what is left, or all of it when that is less. */
+private fun OpenLeftover.asSource(people: Int): PlannedMealUpsert {
+    val quick = cook.foodId == null && cook.recipeId == null
+    return plannedSource(
+        foodId = cook.foodId,
+        recipeId = cook.recipeId,
+        quickName = cook.quickName.takeIf { quick },
+        servings = minOf(1.0, servings),
+        people = people,
+    ).copy(
+        leftoverOfId = cook.id,
+        quickCalories = cook.quickCalories.takeIf { quick },
+        quickProtein = cook.quickProtein.takeIf { quick },
+        quickCarbs = cook.quickCarbs.takeIf { quick },
+        quickFat = cook.quickFat.takeIf { quick },
+        quickFiber = cook.quickFiber.takeIf { quick },
+    )
+}
 
 @Composable
 private fun LogFoodHeader(
+    planning: Boolean,
     meal: String,
     extraMeal: String,
     logDate: String,
@@ -325,9 +444,18 @@ private fun LogFoodHeader(
     val day = runCatching { LocalDate.parse(logDate) }.getOrNull()
     val logTo = stringResource(R.string.log_food_log_to)
     val dayName = day?.let { headerDayLabel(it) }
-    val eyebrow = if (day == null || day == today) logTo else "$logTo · $dayName"
+    val planEyebrow = stringResource(R.string.plan_sheet_eyebrow)
+    val eyebrow =
+        if (planning) {
+            planEyebrow
+        } else if (day == null || day == today) {
+            logTo
+        } else {
+            "$logTo · $dayName"
+        }
+    val title = if (planning) "${planDayLabel(logDate)}, ${shortMealName(meal)}" else mealTypeDisplayName(meal)
     ScreenHeader(
-        title = mealTypeDisplayName(meal),
+        title = title,
         eyebrow = eyebrow,
         titleContent = {
             Box {
@@ -344,7 +472,7 @@ private fun LogFoodHeader(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        mealTypeDisplayName(meal),
+                        title,
                         style = Ledger.type.title,
                         color = Ledger.colors.ink,
                         maxLines = 1,
@@ -369,56 +497,69 @@ private fun LogFoodHeader(
                             colors = ledgerMenuItemColors(),
                         )
                     }
+                    if (planning) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.log_food_pick_date)) },
+                            leadingIcon = { Icon(Icons.Default.CalendarToday, contentDescription = null) },
+                            onClick = {
+                                showMeals = false
+                                onPickDate()
+                            },
+                            colors = ledgerMenuItemColors(),
+                        )
+                    }
                 }
             }
         },
     ) {
-        Box {
-            HeaderIconAction(Icons.Default.MoreHoriz, stringResource(R.string.log_food_more_actions), { showMore = true })
-            LedgerDropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.log_food_quick_entry)) },
-                    leadingIcon = { Icon(Icons.Default.EditNote, contentDescription = null) },
-                    onClick = {
-                        showMore = false
-                        onQuickEntry()
-                    },
-                    colors = ledgerMenuItemColors(),
-                )
-                // The chosen day, so a backdated log stays visible from the menu too.
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.log_food_pick_date)) },
-                    leadingIcon = { Icon(Icons.Default.CalendarToday, contentDescription = null) },
-                    trailingIcon = {
-                        Text(dayName ?: logDate, style = Ledger.type.label, color = Ledger.colors.secondary, maxLines = 1)
-                    },
-                    onClick = {
-                        showMore = false
-                        onPickDate()
-                    },
-                    colors = ledgerMenuItemColors(),
-                )
-                onDescribeMeal?.let { action ->
+        if (!planning) {
+            Box {
+                HeaderIconAction(Icons.Default.MoreHoriz, stringResource(R.string.log_food_more_actions), { showMore = true })
+                LedgerDropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.ai_task_title)) },
-                        leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
+                        text = { Text(stringResource(R.string.log_food_quick_entry)) },
+                        leadingIcon = { Icon(Icons.Default.EditNote, contentDescription = null) },
                         onClick = {
                             showMore = false
-                            action()
+                            onQuickEntry()
                         },
                         colors = ledgerMenuItemColors(),
                     )
-                }
-                onAskAssistant?.let { action ->
+                    // The chosen day, so a backdated log stays visible from the menu too.
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.chat_ask)) },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null) },
+                        text = { Text(stringResource(R.string.log_food_pick_date)) },
+                        leadingIcon = { Icon(Icons.Default.CalendarToday, contentDescription = null) },
+                        trailingIcon = {
+                            Text(dayName ?: logDate, style = Ledger.type.label, color = Ledger.colors.secondary, maxLines = 1)
+                        },
                         onClick = {
                             showMore = false
-                            action()
+                            onPickDate()
                         },
                         colors = ledgerMenuItemColors(),
                     )
+                    onDescribeMeal?.let { action ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.ai_task_title)) },
+                            leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
+                            onClick = {
+                                showMore = false
+                                action()
+                            },
+                            colors = ledgerMenuItemColors(),
+                        )
+                    }
+                    onAskAssistant?.let { action ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.chat_ask)) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null) },
+                            onClick = {
+                                showMore = false
+                                action()
+                            },
+                            colors = ledgerMenuItemColors(),
+                        )
+                    }
                 }
             }
         }
@@ -482,7 +623,8 @@ private fun RecentList(
     val recentFoods by viewModel.recentFoods.collectAsStateWithLifecycle()
     val fitsState = viewModel.fits.collectAsStateWithLifecycle()
     val fits = if (showFits) fitsState.value else emptyList()
-    if (recentFoods.isEmpty() && fits.isEmpty()) {
+    val plan = picker.plan
+    if (recentFoods.isEmpty() && fits.isEmpty() && plan == null) {
         EmptyState(stringResource(R.string.food_search_no_recent))
         return
     }
@@ -493,7 +635,9 @@ private fun RecentList(
     SideEffect {
         if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
     }
+    val query by viewModel.query.collectAsStateWithLifecycle()
     LazyColumn(state = listState, modifier = Modifier.fillMaxHeight()) {
+        if (plan != null && query.isBlank()) leftoverRows(plan)
         if (fits.isNotEmpty()) {
             item(key = "fits-header") {
                 SectionHeader(stringResource(R.string.log_food_fits_title), modifier = Modifier.padding(top = 12.dp)) {
@@ -515,6 +659,83 @@ private fun RecentList(
             }
         }
         foodRows(recentFoods, picker, keyPrefix = "recent")
+        if (plan != null && query.isBlank()) withoutFoodRows(plan)
+    }
+}
+
+private fun LazyListScope.leftoverRows(plan: PlanPicker) {
+    if (plan.leftovers.isEmpty()) return
+    item(key = "leftovers-header") {
+        SectionHeader(stringResource(R.string.plan_leftovers), modifier = Modifier.padding(top = 12.dp))
+    }
+    items(plan.leftovers, key = { "leftover-${it.cook.id}" }) { left ->
+        val from = planWeekday(left.cook.date)
+        LedgerPickRow(
+            name = left.cook.name,
+            meta =
+                if (left.servings == 1.0) {
+                    stringResource(R.string.plan_leftover_one, from)
+                } else {
+                    stringResource(R.string.plan_leftover_many, planNumber(left.servings), from)
+                },
+            calories = null,
+            onClick = { plan.onLeftover(left) },
+            onAdd = { plan.onLeftover(left) },
+            addDescription = stringResource(R.string.plan_add_named, left.cook.name),
+        )
+    }
+}
+
+private fun LazyListScope.withoutFoodRows(plan: PlanPicker) {
+    item(key = "without-food") {
+        Column(modifier = Modifier.padding(top = 22.dp, bottom = 24.dp)) {
+            SectionHeader(stringResource(R.string.plan_without_food))
+            LedgerRow(
+                label = stringResource(R.string.plan_eating_out),
+                value = stringResource(R.string.plan_estimate),
+                minHeight = Dimens.FieldHeight,
+                onClick = plan.onEatingOut,
+            )
+            LedgerRow(
+                label = stringResource(R.string.plan_note),
+                value = stringResource(R.string.plan_note_hint),
+                minHeight = Dimens.FieldHeight,
+                onClick = plan.onNote,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlanNoteSheet(
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf("") }
+    LedgerBottomSheet(onDismissRequest = onDismiss) {
+        LedgerSheetContent(
+            title = stringResource(R.string.plan_note),
+            onClose = onDismiss,
+            bottomBar = {
+                PrimaryButton(
+                    onClick = { onSave(text.trim()) },
+                    enabled = text.isNotBlank(),
+                    large = true,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.plan_add), maxLines = 1)
+                }
+            },
+        ) {
+            LedgerTextField(
+                value = text,
+                onValueChange = { text = it.take(NAME_INPUT_LIMIT) },
+                label = stringResource(R.string.plan_note_label),
+                placeholder = stringResource(R.string.plan_note_hint),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -773,6 +994,7 @@ private fun LazyListScope.foodRows(
                 rating = food.rating,
                 onClick = { picker.onExpand(key) },
                 onAddOne = { picker.log.food(food, 1.0) },
+                planning = picker.plan != null,
             )
         }
     }
@@ -808,6 +1030,7 @@ private fun LazyListScope.recipeRows(
                 rating = recipe.rating,
                 onClick = { picker.onExpand(key) },
                 onAddOne = { picker.log.recipe(recipe, 1.0) },
+                planning = picker.plan != null,
             )
         }
     }
@@ -878,6 +1101,7 @@ private fun PickRow(
     rating: Int?,
     onClick: () -> Unit,
     onAddOne: () -> Unit,
+    planning: Boolean,
 ) {
     LedgerPickRow(
         name = name,
@@ -886,7 +1110,7 @@ private fun PickRow(
         calories = macros.calories.formatAsInt(),
         onClick = onClick,
         onAdd = onAddOne,
-        addDescription = stringResource(R.string.log_food_add_one, name),
+        addDescription = stringResource(if (planning) R.string.plan_add_named else R.string.log_food_add_one, name),
         rating = rating,
     )
 }
@@ -959,21 +1183,37 @@ private fun ExpandedPick(
                         Spacer(modifier = Modifier.width(10.dp))
                     }
                     Text(
-                        stringResource(R.string.log_food_add_amount, amountFor(servings ?: 1.0)),
+                        if (picker.plan != null) {
+                            stringResource(R.string.plan_add)
+                        } else {
+                            stringResource(R.string.log_food_add_amount, amountFor(servings ?: 1.0))
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            val left = picker.caloriesLeft?.let { (it - total.calories).signedKcal() }
+            picker.plan?.takeIf { it.showPeople }?.let { plan ->
+                StepperLine(
+                    label = stringResource(R.string.plan_people),
+                    value = plan.people.toString(),
+                    onDecrement = { plan.onPeople(maxOf(1, plan.people - 1)) },
+                    onIncrement = { plan.onPeople(minOf(50, plan.people + 1)) },
+                    decrementEnabled = plan.people > 1,
+                    incrementEnabled = plan.people < 50,
+                )
+            }
+            val left = picker.caloriesLeft?.takeIf { picker.plan == null }?.let { (it - total.calories).signedKcal() }
             Text(
                 listOfNotNull(macroMeta(total), left?.let { stringResource(R.string.log_food_leaves, it) }).joinToString(" · "),
                 style = Ledger.type.meta,
                 color = Ledger.colors.secondary,
             )
             Row {
-                QuietAction(stringResource(R.string.log_food_eaten_at, formatTimeOfDay(picker.eatenHour, picker.eatenMinute))) {
-                    showTimePicker = true
+                if (picker.plan == null) {
+                    QuietAction(stringResource(R.string.log_food_eaten_at, formatTimeOfDay(picker.eatenHour, picker.eatenMinute))) {
+                        showTimePicker = true
+                    }
                 }
                 if (nutrients != null) {
                     QuietAction(stringResource(R.string.log_food_show_nutrients)) { showNutrients = !showNutrients }
@@ -1009,16 +1249,20 @@ private fun QuietAction(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuickEntrySheet(
+internal fun QuickEntrySheet(
     viewModel: AddFoodViewModel,
     meal: String,
     logDate: String,
     onDismiss: () -> Unit,
     onLogged: () -> Unit,
+    initialName: String = "",
+    plannedMealId: String? = null,
+    // Given, the form plans a meal instead of logging it: no nutrients or note, calories optional.
+    onPlan: ((PlannedMealUpsert) -> Unit)? = null,
 ) {
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
     val visibleNutrients by viewModel.visibleNutrients.collectAsStateWithLifecycle()
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(initialName) }
     var calories by rememberSaveable { mutableStateOf("") }
     var protein by rememberSaveable { mutableStateOf("") }
     var carbs by rememberSaveable { mutableStateOf("") }
@@ -1029,7 +1273,7 @@ private fun QuickEntrySheet(
 
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
     val day = runCatching { LocalDate.parse(logDate) }.getOrNull()
-    val logTo = stringResource(R.string.log_food_log_to)
+    val logTo = stringResource(if (onPlan != null) R.string.plan_sheet_eyebrow else R.string.log_food_log_to)
     val mealName = mealTypeDisplayName(meal)
     val eyebrow = if (day == null || day == today) "$logTo · $mealName" else "$logTo · $mealName · ${headerDayLabel(day)}"
 
@@ -1042,6 +1286,18 @@ private fun QuickEntrySheet(
             bottomBar = {
                 PrimaryButton(
                     onClick = {
+                        if (onPlan != null) {
+                            onPlan(
+                                plannedSource(quickName = name.trim()).copy(
+                                    quickCalories = calories.toLocalizedDoubleOrNull(),
+                                    quickProtein = protein.toLocalizedDoubleOrNull(),
+                                    quickCarbs = carbs.toLocalizedDoubleOrNull(),
+                                    quickFat = fat.toLocalizedDoubleOrNull(),
+                                    quickFiber = fiber.toLocalizedDoubleOrNull(),
+                                ),
+                            )
+                            return@PrimaryButton
+                        }
                         viewModel.logQuickEntry(
                             meal,
                             logDate,
@@ -1053,23 +1309,28 @@ private fun QuickEntrySheet(
                             fiber.toLocalizedDoubleOrNull(),
                             nutrients.toNutrientDoubles().ifEmpty { null },
                             notes,
+                            plannedMealId,
                         ) { onLogged() }
                     },
-                    enabled = canSaveQuickEntry(name, calories) && !isSaving,
+                    enabled = (if (onPlan != null) name.isNotBlank() else canSaveQuickEntry(name, calories)) && !isSaving,
                     large = true,
                     modifier = Modifier.weight(1f),
                 ) {
                     if (isSaving) {
                         InlineSpinner()
                     } else {
-                        Text(stringResource(R.string.action_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            stringResource(if (onPlan != null) R.string.plan_add else R.string.action_save),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             },
         ) {
             LedgerTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { name = if (onPlan != null) it.take(NAME_INPUT_LIMIT) else it },
                 label = stringResource(R.string.food_form_name),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -1080,20 +1341,24 @@ private fun QuickEntrySheet(
                 NutrientTextField(stringResource(R.string.add_food_quick_fat), fat) { fat = it }
                 NutrientTextField(stringResource(R.string.food_form_fiber_optional), fiber) { fiber = it }
             }
-            QuickNutrientInputs(
-                nutrients = nutrients,
-                onNutrientsChange = { nutrients = it },
-                visibleNutrientKeys = visibleNutrients,
-            )
-            LedgerTextArea(
-                value = notes,
-                onValueChange = { notes = it },
-                label = stringResource(R.string.weight_notes_label),
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2,
-                maxLines = 4,
-            )
-            if (name.isNotBlank() && !canSaveQuickEntry(name, calories)) {
+            if (onPlan == null) {
+                QuickNutrientInputs(
+                    nutrients = nutrients,
+                    onNutrientsChange = { nutrients = it },
+                    visibleNutrientKeys = visibleNutrients,
+                )
+            }
+            if (onPlan == null) {
+                LedgerTextArea(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = stringResource(R.string.weight_notes_label),
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4,
+                )
+            }
+            if (onPlan == null && name.isNotBlank() && !canSaveQuickEntry(name, calories)) {
                 FormNote(stringResource(R.string.entry_edit_calories_required))
             }
         }

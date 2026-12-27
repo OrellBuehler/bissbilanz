@@ -638,6 +638,7 @@ class SyncManagerTest {
                 fiber = 0.4,
                 jsonData = json.encodeToString(temp),
                 loggedAt = null,
+                plannedMealId = null,
             )
             syncQueue.enqueue(
                 SyncOperation.CreateEntry(

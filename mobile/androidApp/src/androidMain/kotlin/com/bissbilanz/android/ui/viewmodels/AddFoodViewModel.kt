@@ -362,6 +362,7 @@ class AddFoodViewModel(
         fiber: Double?,
         quickNutrients: Map<String, Double>?,
         notes: String?,
+        plannedMealId: String? = null,
         onComplete: () -> Unit,
     ) {
         _isSaving.value = true
@@ -380,6 +381,7 @@ class AddFoodViewModel(
                         quickFiber = fiber,
                         quickNutrients = quickNutrients,
                         notes = notes?.ifBlank { null },
+                        plannedMealId = plannedMealId,
                     ),
                 )
                 _snackbarMessage.value = UiMessage(R.string.food_detail_logged, listOf(name))

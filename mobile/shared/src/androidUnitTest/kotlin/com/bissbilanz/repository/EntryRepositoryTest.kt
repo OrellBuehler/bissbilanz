@@ -23,6 +23,7 @@ import com.bissbilanz.util.resolvedName
 import com.bissbilanz.util.resolvedProtein
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
@@ -553,5 +554,40 @@ class EntryRepositoryTest {
             assertEquals(setOf("2024-01-15", "2024-01-16"), repository.cachedDaysUsing(setOf("food-a", "food-x"), emptySet()))
             assertEquals(setOf("2024-01-16"), repository.cachedDaysUsing(emptySet(), setOf("r1")))
             assertEquals(emptySet(), repository.cachedDaysUsing(setOf("food-unused"), emptySet()))
+        }
+
+    @Test
+    fun theHistoryIsTheServersWithWhatIsStillQueuedAndNothingIsWritten() =
+        runTest {
+            coEvery { syncQueue.all() } returns emptyList()
+            val cached = repository.createEntry(EntryCreate(mealType = "lunch", servings = 1.0, date = "2024-01-15", foodId = "f1"))
+            coEvery { syncQueue.all() } returns
+                listOf(
+                    QueuedRequest(
+                        id = 1,
+                        operation = SyncOperation.CreateEntry("{}", localId = cached.id),
+                        createdAt = 0,
+                        retryCount = 0,
+                        idempotencyKey = "key",
+                        clientEditedAt = "2024-01-15T00:00:00Z",
+                        nextAttemptAt = 0,
+                    ),
+                )
+            coEvery { api.getEntriesRange("2024-01-01", "2024-01-31") } returns
+                listOf(
+                    mockk(relaxed = true) {
+                        every { id } returns "server"
+                        every { date } returns "2024-01-10"
+                        every { servingUnit } returns null
+                    },
+                )
+
+            val history = repository.historyBetween("2024-01-01", "2024-01-31")
+
+            assertEquals(listOf("server", cached.id), history.map { it.id })
+            assertEquals(listOf(cached.id), repository.entriesBetween("2024-01-01", "2024-01-31").map { it.id })
+
+            coEvery { api.getEntriesRange(any(), any()) } throws IllegalStateException("offline")
+            assertEquals(listOf(cached.id), repository.historyBetween("2024-01-01", "2024-01-31").map { it.id })
         }
 }

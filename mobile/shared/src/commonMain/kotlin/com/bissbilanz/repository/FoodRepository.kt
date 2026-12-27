@@ -458,6 +458,14 @@ class FoodRepository(
         return cached?.let { json.decodeOrNull<Food>(it.jsonData) }
     }
 
+    suspend fun allCachedFoods(): List<Food> =
+        withContext(ioDispatcher) {
+            db.userDataDatabaseQueries
+                .selectAllFoods()
+                .executeAsList()
+                .mapNotNull { json.decodeOrNull<Food>(it.jsonData) }
+        }
+
     /** The cached foods among [ids]; ids the mirror does not hold are left out. */
     suspend fun cachedFoods(ids: Collection<String>): List<Food> =
         withContext(ioDispatcher) {
