@@ -32,6 +32,7 @@ import (
 	signinroutes "github.com/OrellBuehler/bissbilanz/backend/internal/signin/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/swissfoods"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/widgets"
 )
 
 func main() {
@@ -57,6 +58,11 @@ func run() error {
 			return err
 		}
 	}
+	if cfg.TestUpstreamH2 != "" {
+		if err := outbound.RedirectHTTP2(cfg.TestUpstreamH2); err != nil {
+			return err
+		}
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -77,9 +83,11 @@ func run() error {
 		{Name: "idempotency-cleanup", Run: hooks.CleanupIdempotencyKeys},
 		{Name: "image-cleanup", Run: images.CleanupOrphanedImages},
 		{Name: "oauth-cleanup", Run: auth.CleanupExpiredOAuthData},
+		{Name: "widget-installations-cleanup", Run: widgets.CleanupStaleInstallations},
 		{Name: "swiss-food-searches-cleanup", Run: swissfoods.Cleanup},
 	})
 	mcproutes.StartSweep(ctx)
+	widgets.Start()
 	push.StartScheduler(ctx)
 
 	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}

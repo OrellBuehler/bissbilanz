@@ -29,7 +29,7 @@ const (
 	refreshTokenLifetime = 30 * 24 * time.Hour
 	authCodeLifetime     = 10 * time.Minute
 	// Rotation extends a refresh token indefinitely; the family cap bounds the chain.
-	refreshFamilyLifetime = 90 * 24 * time.Hour
+	RefreshFamilyLifetime = 90 * 24 * time.Hour
 	// First-party apps stay signed in much longer, so their chain is capped later.
 	firstPartyRefreshFamilyLifetime = 365 * 24 * time.Hour
 	// A rotated refresh token presented again within this window is a retry, not reuse.
@@ -250,7 +250,7 @@ func CreateAccessToken(ctx context.Context, q db.Q, userID, clientID string, sco
 	access, refresh := randomToken(32), randomToken(32)
 	now := clock.Now()
 	if family == nil {
-		lifetime := refreshFamilyLifetime
+		lifetime := RefreshFamilyLifetime
 		if slices.Contains(scopes, ScopeAccount) {
 			lifetime = firstPartyRefreshFamilyLifetime
 		}
@@ -364,7 +364,7 @@ func RefreshAccessToken(ctx context.Context, refreshToken, clientID string) (*To
 			if row.CreatedAt != nil {
 				created = *row.CreatedAt
 			}
-			lifetime := refreshFamilyLifetime
+			lifetime := RefreshFamilyLifetime
 			if slices.Contains(row.Scopes, ScopeAccount) {
 				lifetime = firstPartyRefreshFamilyLifetime
 			}

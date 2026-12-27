@@ -14,6 +14,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/widgets"
 )
 
 // Handle is the chain of the original: session, client version, idempotency and
@@ -153,7 +154,7 @@ func ChangesWidgetGoals(update any) bool {
 
 // NotifyWidgets schedules a push to the user's widgets, except those of the
 // token family that made the change.
-var NotifyWidgets = func(userID, originFamilyID string) {}
+var NotifyWidgets = widgets.Notify
 
 func widgetPush(e *web.Event, resolve web.Resolve) *web.Response {
 	response := resolve(e)
