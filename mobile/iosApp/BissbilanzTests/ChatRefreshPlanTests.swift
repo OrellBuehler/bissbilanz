@@ -81,6 +81,22 @@ struct ChatRefreshPlanTests {
         #expect(merged == plan)
     }
 
+    @Test("The meal plan refreshes by date and the shopping list as a whole")
+    func mealPlanAndShopping() {
+        let plan = ChatRefreshPlan(changes: [
+            ChatChange(domain: "mealPlan", dates: ["2026-12-28"]),
+            ChatChange(domain: "shopping", ids: ["s1"]),
+        ])
+        #expect(plan.mealPlanDates == ["2026-12-28"])
+        #expect(!plan.recentMealPlan)
+        #expect(plan.shopping)
+        var merged = ChatRefreshPlan(changes: [ChatChange(domain: "mealPlan")])
+        merged.formUnion(plan)
+        #expect(merged.recentMealPlan)
+        #expect(merged.mealPlanDates == ["2026-12-28"])
+        #expect(merged.shopping)
+    }
+
     @Test("Plans merge; a whole domain absorbs its ids")
     func merge() {
         var first = ChatRefreshPlan(changes: [ChatChange(domain: "entries", dates: ["2026-11-18"])])

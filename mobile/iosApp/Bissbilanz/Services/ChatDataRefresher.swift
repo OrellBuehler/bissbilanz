@@ -18,6 +18,8 @@ struct ChatDataRefresher {
     let reminderRepository: ReminderRepository
     let preferencesRepository: PreferencesRepository
     let fastingManager: FastingTimerManager
+    let mealPlanRepository: MealPlanRepository
+    let shoppingRepository: ShoppingRepository
 
     /// How far back an unscoped entries change is pulled.
     static let recentDays = 14
@@ -58,6 +60,10 @@ struct ChatDataRefresher {
         if plan.reminders || plan.supplements || plan.weight || plan.sleep {
             await rescheduleReminders(isCurrent: isCurrent)
         }
+        await refreshMealPlan(plan, today: todayString, isCurrent: isCurrent)
+        if plan.shopping {
+            await step("shopping", isCurrent) { try await shoppingRepository.refresh() }
+        }
         if plan.preferences {
             await step("preferences", isCurrent) { try await preferencesRepository.refresh() }
         }
@@ -83,6 +89,20 @@ struct ChatDataRefresher {
         }
         for date in dates.sorted() {
             await step("entries", isCurrent) { try await entryRepository.refresh(date: date) }
+        }
+    }
+
+    /// The weeks of the days named, or the ones around today for an unscoped change.
+    private func refreshMealPlan(_ plan: ChatRefreshPlan, today: String, isCurrent: @MainActor () -> Bool) async {
+        var weeks = Set(plan.mealPlanDates.map { MealPlanRepository.weekStart($0) })
+        if plan.recentMealPlan {
+            let monday = MealPlanRepository.weekStart(today)
+            weeks.formUnion([MealPlanRepository.shifted(monday, by: -7), monday, MealPlanRepository.shifted(monday, by: 7)])
+        }
+        for monday in weeks.sorted() {
+            await step("meal_plan", isCurrent) {
+                try await mealPlanRepository.refresh(from: monday, to: MealPlanRepository.shifted(monday, by: 6))
+            }
         }
     }
 

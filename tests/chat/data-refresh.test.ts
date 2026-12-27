@@ -21,6 +21,9 @@ const mocks = vi.hoisted(() => ({
 	supplementRefresh: vi.fn(),
 	supplementChecklist: vi.fn(),
 	weightRefresh: vi.fn(),
+	planRefresh: vi.fn(),
+	planRefreshLoaded: vi.fn(),
+	shoppingRefresh: vi.fn(),
 	captureException: vi.fn(),
 	addBreadcrumb: vi.fn()
 }));
@@ -80,6 +83,13 @@ vi.mock('$lib/services/weight-service.svelte', () => ({
 	weightService: { refresh: mocks.weightRefresh }
 }));
 
+vi.mock('$lib/services/meal-plan-service.svelte', () => ({
+	mealPlanService: { refresh: mocks.planRefresh, refreshLoaded: mocks.planRefreshLoaded }
+}));
+vi.mock('$lib/services/shopping-service.svelte', () => ({
+	shoppingService: { refresh: mocks.shoppingRefresh }
+}));
+
 import { refreshChatChanges } from '$lib/chat/data-refresh';
 import { planOf } from '$lib/chat/refresh-plan';
 import { DELTA_KEY } from '$lib/services/food-delta';
@@ -103,6 +113,16 @@ beforeEach(async () => {
 });
 
 describe('refreshChatChanges', () => {
+	it('reloads the named span of the meal plan, or what was shown when no days are named', async () => {
+		await refreshChatChanges(
+			planOf(['mealPlan'], [{ domain: 'mealPlan', dates: ['2026-12-28', '2026-12-21'] }])
+		);
+		expect(mocks.planRefresh.mock.calls).toEqual([['2026-12-21', '2026-12-28']]);
+		await refreshChatChanges(planOf(['mealPlan', 'shopping'], []));
+		expect(mocks.planRefreshLoaded).toHaveBeenCalledTimes(1);
+		expect(mocks.shoppingRefresh).toHaveBeenCalledTimes(1);
+	});
+
 	it('does nothing for an empty plan and for domains it does not know', async () => {
 		await refreshChatChanges(planOf([], []));
 		await refreshChatChanges(planOf(['somethingNew'], []));

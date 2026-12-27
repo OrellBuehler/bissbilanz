@@ -8,7 +8,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * The meal plan and shopping rules for iOS, whose documents are types of its own: JSON in and
- * out with the names of `tests/fixtures/shared/meal-plan.json` and `shopping-list.json`.
+ * out with the names of `tests/fixtures/shared/meal-plan.json`, `shopping-list.json` and
+ * `plan-balance.json`.
  * Unreadable input throws [IllegalArgumentException].
  */
 object MealPlanBridge {
@@ -77,6 +78,29 @@ object MealPlanBridge {
         val text: String,
         val id: String,
         val prefs: List<PlanPref> = emptyList(),
+    )
+
+    @Serializable
+    private data class Balance(
+        val meals: List<PlanMeal>,
+        val date: String,
+        val foods: List<PlanFood> = emptyList(),
+        val recipes: List<PlanRecipe> = emptyList(),
+    )
+
+    @Serializable
+    private data class Slots(
+        val meals: List<PlanMeal>,
+        val date: String,
+        val today: String,
+        val mealTypes: List<String>,
+    )
+
+    @Serializable
+    private data class Candidates(
+        val today: String,
+        val items: List<FillPoolItem>,
+        val history: List<FillHistoryEntry>,
     )
 
     private val json =
@@ -161,4 +185,23 @@ object MealPlanBridge {
     @Throws(Exception::class)
     fun ownShoppingItem(json: String): String =
         call(json, Own.serializer(), PlanItem.serializer().nullable) { ownShoppingItem(it.text, it.id, it.prefs) }
+
+    @Throws(Exception::class)
+    fun planBalance(json: String): String =
+        call(json, Balance.serializer(), PlanBalance.serializer()) { planBalance(it.meals, it.date, it.foods, it.recipes) }
+
+    @Throws(Exception::class)
+    fun emptySlots(json: String): String =
+        call(json, Slots.serializer(), ListSerializer(PlanSlot.serializer())) { emptySlots(it.meals, it.date, it.today, it.mealTypes) }
+
+    @Throws(Exception::class)
+    fun fillCandidates(json: String): String =
+        call(json, Candidates.serializer(), ListSerializer(FillCandidate.serializer())) { fillCandidates(it.today, it.items, it.history) }
+
+    @Throws(Exception::class)
+    fun suggestFill(json: String): String = call(json, FillInput.serializer(), ListSerializer(FillPick.serializer())) { suggestFill(it) }
+
+    @Throws(Exception::class)
+    fun fillDrafts(json: String): String =
+        call(json, ListSerializer(FillPick.serializer()), ListSerializer(PlanMealDraft.serializer())) { fillDrafts(it) }
 }
