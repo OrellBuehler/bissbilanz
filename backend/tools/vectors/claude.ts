@@ -498,6 +498,9 @@ const errorCases: [string, Reply][] = [
 	['not json', ok('this is not json')],
 	['not json typed text', ok('plain', { 'content-type': 'text/plain' })],
 	['no usage', ok({ type: 'message' })],
+	['no content', { status: 204 }],
+	['null body', ok('null')],
+	['empty text', ok('', { 'content-type': 'text/plain' })],
 	['dropped', { drop: true }]
 ];
 const openRouterErrors: [string, Reply][] = [
@@ -545,7 +548,9 @@ const openRouterErrors: [string, Reply][] = [
 	],
 	['300 other', { status: 300, body: '{}' }],
 	['dropped', { drop: true }],
-	['not json', ok('<html>')]
+	['not json', ok('<html>')],
+	['no content', { status: 204 }],
+	['null body', ok('null')]
 ];
 
 const callCases: CallCase[] = [

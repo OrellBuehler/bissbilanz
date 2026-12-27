@@ -405,6 +405,11 @@ var errNoMessage = fmt.Errorf("%w reading an answer that is no message", errType
 // message fails as reading its usage would.
 func answer(e exchange, entry *CatalogEntry, model string) (*Response, error) {
 	if entry == nil {
+		switch v := e.message; v {
+		// Settling skips an answer that is falsy, so the call counts as unknown.
+		case nil, js.Undef, "", false, 0.0:
+			return nil, errTypeError
+		}
 		message, _ := e.message.(*js.Object)
 		if _, ok := get(e.message, "usage").(*js.Object); !ok || !isString(message.Get("model")) {
 			return nil, errNoMessage
