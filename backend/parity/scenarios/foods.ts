@@ -324,3 +324,31 @@ scenario('foods: batch actions', async (t) => {
 	await act({ ids: all, action: 'explode' }, 400);
 	await t.req(null, 'POST', '/api/foods/batch', { body: {}, status: 401 });
 });
+
+scenario('foods: signed out and malformed ids', async (t) => {
+	const user = await t.user();
+	const { foodFull, recipeFull, entryFood } = user.ids;
+	for (const [method, path] of [
+		['POST', '/api/foods'],
+		['GET', '/api/foods/recent'],
+		['GET', '/api/foods/ids'],
+		['GET', '/api/foods/brands'],
+		['GET', '/api/foods/labels'],
+		['GET', `/api/foods/${foodFull}`],
+		['PATCH', `/api/foods/${foodFull}`],
+		['GET', `/api/foods/${foodFull}/usage`],
+		['PUT', `/api/foods/${foodFull}/labels`],
+		['GET', `/api/recipes/${recipeFull}`],
+		['PATCH', `/api/recipes/${recipeFull}`],
+		['GET', `/api/recipes/${recipeFull}/usage`],
+		['PUT', `/api/recipes/${recipeFull}/labels`],
+		['PATCH', `/api/entries/${entryFood}`],
+		['GET', '/api/entries/range']
+	]) {
+		await t.req(null, method, path, { body: method === 'GET' ? undefined : {}, status: 401 });
+	}
+	for (const path of ['/api/foods/x/labels', '/api/recipes/x/labels']) {
+		await t.req(user, 'GET', path, { status: 400 });
+	}
+	await t.req(user, 'GET', '/api/foods/abc/usage', { status: 400 });
+});
