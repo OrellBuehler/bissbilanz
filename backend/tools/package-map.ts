@@ -69,10 +69,11 @@ const map: [RegExp, string][] = [
 
 	[/^lib\/server\/public-ip\.ts/, 'outbound'],
 	[
-		/^lib\/server\/(image-download|images|image-cleanup|upload|zip-file)\.ts|^lib\/utils\/thumbnail/,
+		/^lib\/server\/(image-download|images|image-cleanup|upload)\.ts|^lib\/utils\/thumbnail/,
 		'images'
 	],
 	[/^routes\/(api\/images|uploads)\//, 'images'],
+	[/^lib\/server\/zip-file\.ts/, 'zipfile'],
 	[
 		/^lib\/server\/(openfoodfacts|openfoodfacts-labels|nutrient-extract)\.ts|^lib\/utils\/additives/,
 		'openfoodfacts'
