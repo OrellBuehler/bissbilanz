@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -97,6 +98,9 @@ private class FillData(
     val sources: ShoppingSources,
 )
 
+/** After this the suggestion is made from what is on the device. */
+private const val SERVER_WAIT = 4_000L
+
 private fun FillPick.key() = foodId?.let { "food:$it" } ?: "recipe:$recipeId"
 
 @OptIn(ExperimentalUuidApi::class)
@@ -120,6 +124,9 @@ class FillViewModel(
 
     private var monday: String? = null
     private var types = MealTypes(null)
+
+    /** Ticked when the screen opened: stays on the menu, also while the types are unknown. */
+    private var offered = emptySet<String>()
     private var seed = 0L
     private val skip = mutableMapOf<String, List<String>>()
     private val revision = MutableStateFlow(0)
@@ -134,12 +141,15 @@ class FillViewModel(
             monday = start
         }
         watching?.cancel()
+        offered = rulesStore.rules.value.mealTypes
         _state.update { it.copy(loading = true, failed = false) }
         watching =
             viewModelScope.launch {
                 guard {
-                    refresh(start)
-                    types = mealTypesSource.current()
+                    withTimeoutOrNull(SERVER_WAIT) {
+                        launch { refresh(start) }
+                        types = mealTypesSource.current()
+                    }
                     val today = todayString()
                     val history = entryRepo.historyBetween(shiftDay(today, 1 - FILL_HISTORY_DAYS), today)
                     mealPlanRepo
@@ -329,7 +339,7 @@ class FillViewModel(
         return FillState(
             week = planWeek(data.meals, start),
             rules = stored,
-            mealTypeOptions = types.available(stored.mealTypes),
+            mealTypeOptions = types.available(stored.mealTypes + offered),
             chosen = chosen,
             rows =
                 slots.map { slot ->
