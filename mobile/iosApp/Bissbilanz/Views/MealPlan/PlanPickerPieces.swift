@@ -193,7 +193,7 @@ struct PlanEntrySheets: ViewModifier {
                 TextField(L10n.mealPlanNoteExample, text: $note)
                 Button(L10n.mealPlanAdd) {
                     let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !text.isEmpty { onNote(text) }
+                    if !text.isEmpty { onNote(String(text.prefix(ShoppingText.maxNameLength))) }
                 }
                 Button(L10n.cancel, role: .cancel) {}
             }

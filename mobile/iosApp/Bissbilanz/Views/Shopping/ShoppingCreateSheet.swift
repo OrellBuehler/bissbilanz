@@ -214,7 +214,8 @@ struct ShoppingCreateSheet: View {
             foodIds: cooked.compactMap(\.foodId),
             recipeIds: cooked.compactMap(\.recipeId),
             foods: foodRepository,
-            recipes: recipeRepository
+            recipes: recipeRepository,
+            fresh: true
         )
         guard !Task.isCancelled else { return }
         var names = cooked.filter { meal in

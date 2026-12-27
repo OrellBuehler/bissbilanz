@@ -170,7 +170,8 @@ struct ShoppingListView: View {
         defer { addFieldFocused = true }
         do {
             guard let item = try MealPlanRules.ownShoppingItem(
-                text: newItem, id: UUID().uuidString.lowercased(), prefs: repository.prefs()
+                text: String(newItem.prefix(ShoppingText.maxNameLength)), id: UUID().uuidString.lowercased(),
+                prefs: repository.prefs()
             ) else { return }
             repository.add(item)
             newItem = ""

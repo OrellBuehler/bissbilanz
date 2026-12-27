@@ -46,7 +46,7 @@ struct ShoppingItemSheet: View {
     private var category: String? {
         guard department == Self.orderChoice else { return department }
         let trimmed = brand.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return trimmed.isEmpty ? nil : ShoppingText.orderPrefix + trimmed
+        return trimmed.isEmpty ? nil : ShoppingText.orderPrefix + String(trimmed.prefix(ShoppingText.maxBrandLength))
     }
 
     private var canSave: Bool {
@@ -102,7 +102,9 @@ struct ShoppingItemSheet: View {
 
     private func save() {
         guard canSave, let category else { return }
-        let newName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let newName = String(
+            name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ShoppingText.maxNameLength)
+        )
         var update = ShoppingItemUpdate()
         var pref = ShoppingPrefSet(key: "name:\(item.key)")
         if newName != item.name {

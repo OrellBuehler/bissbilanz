@@ -11,16 +11,18 @@ enum PlanSourceLoader {
     }
 
     /// The recipes of `recipeIds` with their ingredients, and the foods of
-    /// `foodIds` and of those ingredients.
+    /// `foodIds` and of those ingredients. `fresh` asks the server for every recipe
+    /// first: the cached ingredients outlive a change made on another device.
     static func load(
         foodIds: [String],
         recipeIds: [String],
         foods: FoodRepository,
-        recipes: RecipeRepository
+        recipes: RecipeRepository,
+        fresh: Bool = false
     ) async -> Sources {
         var sources = Sources()
         for id in Set(recipeIds) {
-            if recipes.recipe(id: id)?.ingredients == nil {
+            if fresh || recipes.recipe(id: id)?.ingredients == nil {
                 do {
                     try await recipes.refreshRecipe(id: id)
                 } catch {

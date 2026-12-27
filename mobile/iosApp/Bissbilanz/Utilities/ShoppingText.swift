@@ -3,6 +3,9 @@ import Foundation
 /// The wording of the shopping list, without any view.
 enum ShoppingText {
     static let orderPrefix = "order:"
+    /// What the server takes.
+    static let maxNameLength = 200
+    static let maxBrandLength = 90
     static let departments = [
         "produce", "bakery", "chilled", "frozen", "pantry", "drinks", "snacks", "household", "other",
     ]
