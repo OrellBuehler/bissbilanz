@@ -36,6 +36,8 @@
 		'ai-tasks': () => m.nav_ai_tasks(),
 		chat: () => m.chat_web_nav(),
 		reminders: () => m.nav_reminders(),
+		'meal-plan': () => m.mealplan_nav(),
+		shopping: () => m.shopping_nav(),
 		admin: () => m.nav_admin(),
 		users: () => m.admin_users_title()
 	};

@@ -24,9 +24,11 @@
 		activityBonus?: number;
 		/** The todayHeroFigure preference: which number leads. */
 		figure?: string | null;
+		/** Calories of the day's planned meals still open, and where the plan is. */
+		planned?: { calories: number; href: string } | null;
 	};
 
-	let { totals, goals, activityBonus = 0, figure = null }: Props = $props();
+	let { totals, goals, activityBonus = 0, figure = null, planned = null }: Props = $props();
 
 	const hero = $derived(
 		todayHero({
@@ -51,6 +53,11 @@
 		over: (value) => m.ledger_kcal_over_caption({ value }),
 		goal: (value) => m.ledger_kcal_goal({ value })
 	};
+
+	// From the hero's own rounded figures, so both lines agree.
+	const thenLeft = $derived(
+		planned && hero.goal !== null ? hero.goal - hero.eaten - planned.calories : null
+	);
 
 	const columns = $derived.by((): MacroColumn[] => {
 		const spec: { key: Exclude<MacroKey, 'calories'>; label: string; goal: number | null }[] = [
@@ -121,6 +128,30 @@
 				</a>
 			{/snippet}
 		</HeroNumber>
+	{/if}
+	{#if planned}
+		<a
+			href={planned.href}
+			class="type-label -my-2.5 flex min-h-11 items-center justify-between gap-3 border-y border-hairline text-ink-secondary hover:bg-raised"
+		>
+			<span
+				><NumText
+					format={(v) => m.mealplan_still_planned({ value: v })}
+					value={formatKcal(planned.calories)}
+				/></span
+			>
+			{#if thenLeft !== null}
+				<span class="text-right"
+					><NumText
+						format={(v) =>
+							thenLeft < 0
+								? m.mealplan_then_over({ value: v })
+								: m.mealplan_then_left({ value: v })}
+						value={formatKcal(Math.abs(thenLeft))}
+					/></span
+				>
+			{/if}
+		</a>
 	{/if}
 	<MacroColumns {columns} />
 </div>

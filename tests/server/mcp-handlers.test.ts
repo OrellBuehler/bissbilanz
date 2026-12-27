@@ -93,6 +93,7 @@ let mockNutrientCandidateArgs: any = null;
 let mockBiologicalSex: 'male' | 'female' | null = null;
 let mockReferenceSettings: any = { referenceSet: 'us', customReferences: null };
 let mockMealTypes: any[] = [];
+let mockPlannedMeals: any[] = [];
 let mockDayProperties: any = null;
 let mockDayPropertiesRange: any[] = [];
 let mockPreferences: any = null;
@@ -288,6 +289,7 @@ const mockDeps = {
 	}),
 	getUserTimeZone: async () => 'UTC',
 	listMealTypes: async () => mockMealTypes,
+	listPlannedMeals: async () => mockPlannedMeals,
 	getDayProperties: async () => mockDayProperties,
 	getDayPropertiesRange: async () => mockDayPropertiesRange,
 	setDayProperties: async () => mockDayProperties,
@@ -501,6 +503,7 @@ describe('MCP handlers', () => {
 		mockBiologicalSex = null;
 		mockReferenceSettings = { referenceSet: 'us', customReferences: null };
 		mockMealTypes = [];
+		mockPlannedMeals = [];
 		mockDayProperties = null;
 		mockDayPropertiesRange = [];
 		mockPreferences = null;
@@ -2293,6 +2296,37 @@ describe('MCP handlers', () => {
 			expect(result.gaps.referenceSet).toBe('us');
 			expect(result.notes.join(' ')).toContain('unknown, not adequate');
 			expect(JSON.stringify(result).length).toBeLessThan(40_000);
+		});
+
+		test('lists what is already planned in the period, only when there is something', async () => {
+			mockRecipes = [];
+			mockTopFoods = [];
+			mockMealTypes = [];
+			mockDailyNutrients = [];
+			mockRdaEntries = [];
+			expect(await handleGetMealPlanContext(TEST_USER.id, {})).not.toHaveProperty('plannedMeals');
+			mockPlannedMeals = [
+				{
+					id: 'p1',
+					date: '2026-02-10',
+					mealType: 'Dinner',
+					name: 'Curry',
+					servings: 1,
+					people: 2,
+					calories: 500
+				}
+			];
+			const result: any = await handleGetMealPlanContext(TEST_USER.id, {});
+			expect(result.plannedMeals).toEqual([
+				{
+					id: 'p1',
+					date: '2026-02-10',
+					mealType: 'Dinner',
+					name: 'Curry',
+					servings: 1,
+					people: 2
+				}
+			]);
 		});
 
 		test('names the estimate behind a niacin priority gap', async () => {

@@ -19,6 +19,12 @@
 	import { dayLabel, timeLabel } from '$lib/utils/ledger-dates';
 	import { fastsOnDate, formatDuration } from '$lib/utils/fasting';
 	import * as Sentry from '@sentry/sveltekit';
+	import PlannedMealSheet from '$lib/components/meal-plan/PlannedMealSheet.svelte';
+	import { logPlannedMeal } from '$lib/components/meal-plan/log-planned';
+	import { mealPlanService } from '$lib/services/meal-plan-service.svelte';
+	import { LEFTOVER_DAYS, openPlannedMeals } from '$lib/meal-plan/plan';
+	import { shiftDate, today } from '$lib/utils/dates';
+	import type { DexiePlannedMeal } from '$lib/db/types';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
@@ -53,6 +59,26 @@
 	const fastsQuery = useLiveQuery(() => fastingService.sessions(), []);
 
 	let entries = $derived(entriesQuery.value);
+
+	const planQuery = useLiveQuery(
+		() => mealPlanService.planned(shiftDate(date, -LEFTOVER_DAYS), shiftDate(date, 7)),
+		[] as DexiePlannedMeal[]
+	);
+	// Planned meals show from yesterday on; older days are what was eaten.
+	const planned = $derived(
+		date >= shiftDate(today(), -1)
+			? (openPlannedMeals(planQuery.value, date, []) as DexiePlannedMeal[])
+			: []
+	);
+	let plannedOpen = $state(false);
+	let plannedId = $state<string | null>(null);
+	const plannedMeal = $derived(planQuery.value.find((meal) => meal.id === plannedId) ?? null);
+
+	const openPlanned = (meal: DexiePlannedMeal) => {
+		plannedId = meal.id;
+		plannedOpen = true;
+		void mealPlanService.refresh(shiftDate(meal.date, -LEFTOVER_DAYS), shiftDate(meal.date, 7));
+	};
 
 	let editModalOpen = $state(false);
 	let editingEntry: {
@@ -99,6 +125,7 @@
 	$effect(() => {
 		entryService.refresh(date);
 		loadFastingDay(date);
+		void mealPlanService.refresh(shiftDate(date, -LEFTOVER_DAYS), date);
 	});
 	$effect(() => {
 		foodService.refresh();
@@ -217,7 +244,7 @@
 
 	const mealTypes = $derived(
 		orderMealTypes(
-			entries.map((e: { mealType: string }) => e.mealType),
+			[...entries, ...planned].map((e: { mealType: string }) => e.mealType),
 			userPrefs?.mealOrder
 		)
 	);
@@ -279,8 +306,13 @@
 			onAdd={() => openLogFood({ date, mealType })}
 			onEdit={openEditModal}
 			onDelete={deleteEntry}
+			planned={planned.filter((meal) => meal.mealType === mealType)}
+			onPlannedLog={logPlannedMeal}
+			onPlannedOpen={openPlanned}
 		/>
 	{/each}
+
+	<PlannedMealSheet bind:open={plannedOpen} meal={plannedMeal} meals={planQuery.value} />
 
 	<EditEntryModal
 		bind:open={editModalOpen}

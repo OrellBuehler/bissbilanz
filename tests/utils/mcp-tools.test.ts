@@ -52,7 +52,9 @@ const READ_ONLY_TOOLS = [
 	'get_recipe_usage',
 	'list_food_brands',
 	'search_nutrient_database',
-	'search_swiss_food_database'
+	'search_swiss_food_database',
+	'get_meal_plan',
+	'get_shopping_list'
 ] as const;
 
 const WRITE_TOOLS = [
@@ -66,7 +68,9 @@ const WRITE_TOOLS = [
 	'log_sleep',
 	'log_fast',
 	'create_reminder',
-	'create_meal_type'
+	'create_meal_type',
+	'plan_meals',
+	'add_shopping_items'
 ] as const;
 
 const UPDATE_TOOLS = [
@@ -87,7 +91,10 @@ const UPDATE_TOOLS = [
 	'update_fast',
 	'update_reminder',
 	'update_preferences',
-	'update_meal_type'
+	'update_meal_type',
+	'update_planned_meal',
+	'create_shopping_list',
+	'update_shopping_item'
 ] as const;
 
 const DESTRUCTIVE_TOOLS = [
@@ -102,7 +109,9 @@ const DESTRUCTIVE_TOOLS = [
 	'merge_foods',
 	'delete_fast',
 	'delete_reminder',
-	'delete_meal_type'
+	'delete_meal_type',
+	'delete_planned_meal',
+	'delete_shopping_item'
 ] as const;
 
 describe('tool annotations', () => {
@@ -153,9 +162,9 @@ describe('tool annotations', () => {
 		}
 	});
 
-	test('all 91 tools are classified', () => {
+	test('all 100 tools are classified', () => {
 		const all = [...READ_ONLY_TOOLS, ...WRITE_TOOLS, ...UPDATE_TOOLS, ...DESTRUCTIVE_TOOLS];
-		expect(all).toHaveLength(91);
+		expect(all).toHaveLength(100);
 		for (const name of toolNames) {
 			expect(all, `${name} should be classified`).toContain(name);
 		}
@@ -254,11 +263,20 @@ describe('toolNames', () => {
 			'get_recipe_usage',
 			'list_food_brands',
 			'search_nutrient_database',
-			'search_swiss_food_database'
+			'search_swiss_food_database',
+			'get_meal_plan',
+			'plan_meals',
+			'update_planned_meal',
+			'delete_planned_meal',
+			'get_shopping_list',
+			'create_shopping_list',
+			'add_shopping_items',
+			'update_shopping_item',
+			'delete_shopping_item'
 		] as const;
 		for (const name of expected) {
 			expect(toolNames).toContain(name);
 		}
-		expect(toolNames).toHaveLength(91);
+		expect(toolNames).toHaveLength(100);
 	});
 });

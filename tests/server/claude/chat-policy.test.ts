@@ -53,12 +53,15 @@ describe('chat tool policy', () => {
 		expect(Object.keys(CHAT_TOOL_POLICY).sort()).toEqual(names);
 	});
 
+	// One planned meal or list row is as quick to add back as to remove.
+	const runsAtOnce = ['delete_planned_meal', 'delete_shopping_item'];
+
 	test('never runs destructive, bulk, forced or merging tools without a confirmation', () => {
 		for (const tool of tools) {
 			const kind = CHAT_TOOL_POLICY[tool.name]!.kind;
 			const properties = (tool.inputSchema.properties ?? {}) as Record<string, unknown>;
 			const needsConfirmation =
-				tool.annotations?.destructiveHint === true ||
+				(tool.annotations?.destructiveHint === true && !runsAtOnce.includes(tool.name)) ||
 				tool.name.endsWith('_batch') ||
 				'force' in properties ||
 				tool.name === 'merge_foods' ||
@@ -109,13 +112,15 @@ describe('chat tool policy', () => {
 			{ domain: 'entries', dates: ['2026-11-17', '2026-11-18'] }
 		]);
 		expect(await changesOf('delete_entry', { entryId: 'x' }, {}, '2026-11-17')).toEqual([
-			{ domain: 'entries', dates: ['2026-11-17'] }
+			{ domain: 'entries', dates: ['2026-11-17'] },
+			{ domain: 'mealPlan' }
 		]);
 		expect(await changesOf('create_food', {}, { foodId: 'f1' })).toEqual([
 			{ domain: 'foods', ids: ['f1'] }
 		]);
 		expect(await changesOf('update_food', { foodId: 'f1' })).toEqual([
-			{ domain: 'foods', ids: ['f1'] }
+			{ domain: 'foods', ids: ['f1'] },
+			{ domain: 'mealPlan' }
 		]);
 		expect(await changesOf('delete_food', { foodId: 'f1' }, { blocked: true })).toEqual([]);
 		expect(
@@ -124,6 +129,7 @@ describe('chat tool policy', () => {
 			{ domain: 'foods', ids: ['f1'] },
 			{ domain: 'recipes' },
 			{ domain: 'supplements' },
+			{ domain: 'mealPlan' },
 			{ domain: 'entries' }
 		]);
 		expect(
@@ -133,17 +139,20 @@ describe('chat tool policy', () => {
 			{ domain: 'entries' },
 			{ domain: 'recipes' },
 			{ domain: 'supplements' },
-			{ domain: 'labels' }
+			{ domain: 'labels' },
+			{ domain: 'mealPlan' }
 		]);
 		expect(await changesOf('create_recipe', {}, { recipeId: 'r1' })).toEqual([
 			{ domain: 'recipes', ids: ['r1'] }
 		]);
 		expect(await changesOf('update_recipe', { recipeId: 'r1' })).toEqual([
-			{ domain: 'recipes', ids: ['r1'] }
+			{ domain: 'recipes', ids: ['r1'] },
+			{ domain: 'mealPlan' }
 		]);
 		expect(await changesOf('delete_recipe', { recipeId: 'r1' }, { blocked: true })).toEqual([]);
 		expect(await changesOf('delete_recipe', { recipeId: 'r1', force: true }, {})).toEqual([
 			{ domain: 'recipes', ids: ['r1'] },
+			{ domain: 'mealPlan' },
 			{ domain: 'entries' }
 		]);
 		expect(
@@ -203,6 +212,32 @@ describe('chat tool policy', () => {
 		]);
 	});
 
+	test('reports what a write changed in the meal plan and the shopping list', async () => {
+		expect(await changesOf('log_food', { plannedMealId: 'p' }, { entryId: 'entry-1' })).toEqual([
+			{ domain: 'entries', dates: ['2026-11-18'] },
+			{ domain: 'mealPlan' }
+		]);
+		expect(
+			await changesOf('plan_meals', {
+				meals: [{ date: '2026-11-21' }, { date: '2026-11-20' }, { date: '2026-11-21' }]
+			})
+		).toEqual([{ domain: 'mealPlan', dates: ['2026-11-20', '2026-11-21'] }]);
+		expect(await possibleChanges('plan_meals', {})).toEqual([{ domain: 'mealPlan' }]);
+		for (const name of ['update_planned_meal', 'delete_planned_meal']) {
+			expect(await changesOf(name, { id: 'p' })).toEqual([{ domain: 'mealPlan' }]);
+		}
+		expect(await changesOf('create_shopping_list', {})).toEqual([{ domain: 'shopping' }]);
+		expect(
+			await changesOf('add_shopping_items', {}, { items: [{ id: 'b' }, { id: 'a' }] })
+		).toEqual([{ domain: 'shopping', ids: ['a', 'b'] }]);
+		expect(await possibleChanges('add_shopping_items', {})).toEqual([{ domain: 'shopping' }]);
+		for (const name of ['update_shopping_item', 'delete_shopping_item']) {
+			expect(await changesOf(name, { id: 'i' })).toEqual([{ domain: 'shopping', ids: ['i'] }]);
+		}
+		expect(CHAT_TOOL_POLICY.get_meal_plan).toEqual({ kind: 'read' });
+		expect(CHAT_TOOL_POLICY.get_shopping_list).toEqual({ kind: 'read' });
+	});
+
 	test('reports fasts, reminders, meal types and preferences', async () => {
 		expect(await changesOf('log_fast', {}, { fastId: 'fa' })).toEqual([
 			{ domain: 'fasting', ids: ['fa'] }
@@ -235,7 +270,8 @@ describe('chat tool policy', () => {
 		expect(await changesOf('update_meal_type', { mealTypeId: 'mt', name: 'Gym' })).toEqual([
 			{ domain: 'mealTypes', ids: ['mt'] },
 			{ domain: 'preferences' },
-			{ domain: 'reminders' }
+			{ domain: 'reminders' },
+			{ domain: 'mealPlan' }
 		]);
 		expect(await changesOf('delete_meal_type', { mealTypeId: 'mt' })).toEqual([
 			{ domain: 'mealTypes', ids: ['mt'] },
@@ -514,6 +550,7 @@ describe('confirmations', () => {
 			{ domain: 'foods' },
 			{ domain: 'recipes' },
 			{ domain: 'supplements' },
+			{ domain: 'mealPlan' },
 			{ domain: 'entries' }
 		]);
 		expect(await possibleChanges('search_foods', {})).toEqual([]);

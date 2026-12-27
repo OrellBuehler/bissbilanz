@@ -103,6 +103,8 @@ supplement logging semantics. Clients pass these to the model once.
 | Stats              | `get_weekly_stats`, `get_monthly_stats`, `get_daily_breakdown`, `get_meal_breakdown`, `get_top_foods`, `get_streaks`, `get_calendar_stats`                                                                                                                                                                                 |
 | Analytics          | `get_food_diversity`, `get_meal_timing`, `get_sleep_food_correlation`, `get_weight_food_series`, `get_extended_nutrients`, `get_daily_nutrients`                                                                                                                                                                           |
 | Nutrition planning | `get_nutrient_gaps`, `find_nutrient_sources`, `get_eating_patterns`, `get_meal_plan_context` — micronutrient shortfalls against IOM references (niacin as estimated niacin equivalents), the foods that close them, eating habits, and one bundle for building a plan                                                      |
+| Meal plan          | `get_meal_plan`, `plan_meals`, `update_planned_meal`, `delete_planned_meal` — the weekly plan; `plan_meals` writes all of its meals or none, and `log_food` takes a `plannedMealId` so a planned meal is logged once                                                                                                       |
+| Shopping list      | `get_shopping_list`, `create_shopping_list` (from the plan), `add_shopping_items` (free text), `update_shopping_item`, `delete_shopping_item`                                                                                                                                                                              |
 | AI task queue      | `list_ai_tasks`, `get_ai_task`, `complete_ai_task`, `dismiss_ai_task` — meal photos (up to ten per task) and descriptions queued from the apps for an agent to process; each task carries the meal's date, type and `eatenAt` (the queue time unless the user set one)                                                     |
 | Food labels        | `list_unlabeled_foods`, `list_unlabeled_recipes`, `list_labels`, `set_food_labels`, `set_food_labels_batch`, `set_recipe_labels`, `set_recipe_labels_batch` — see [Food labels](#food-labels)                                                                                                                              |
 
@@ -111,7 +113,7 @@ display `title`. Results are returned as a JSON text block plus `structuredConte
 with a stable object contract (`get_daily_status`, `log_food`, `delete_entry`,
 `list_entries`, `get_goals`, `get_streaks`, `get_weekly_stats`, `get_monthly_stats`,
 `get_supplement_status`, `list_meal_types`, `get_maintenance_calories`, `get_nutrient_gaps`,
-`find_nutrient_sources`, `get_eating_patterns`, `get_meal_plan_context`) also publish an
+`find_nutrient_sources`, `get_eating_patterns`, `get_meal_plan_context`, `get_meal_plan`, `get_shopping_list`) also publish an
 `outputSchema`. Failures come back as `isError` results with `{ "error": "…" }` (plus
 `issues[]` for validation failures), never as JSON-RPC errors.
 
