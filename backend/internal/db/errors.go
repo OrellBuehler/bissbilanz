@@ -1,0 +1,108 @@
+package db
+
+import (
+	"context"
+	"errors"
+	"net"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// Error is a failed statement. Its text can hold values, so it must never reach
+// an API or MCP caller. Code is empty unless the server reported the error.
+type Error struct {
+	Code       string
+	Constraint string
+	Detail     string
+	Message    string
+	err        error
+}
+
+func (e *Error) Error() string { return "db: " + e.Message }
+
+func (e *Error) Unwrap() error { return e.err }
+
+func wrap(err error) error {
+	if err == nil {
+		return nil
+	}
+	var done *Error
+	if errors.As(err, &done) {
+		return err
+	}
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		return &Error{Code: pg.Code, Constraint: pg.ConstraintName, Detail: pg.Detail, Message: pg.Message, err: err}
+	}
+	return &Error{Message: err.Error(), err: err}
+}
+
+// PgError returns the error the server reported, or nil.
+func PgError(err error) *Error {
+	var e *Error
+	if errors.As(err, &e) && e.Code != "" {
+		return e
+	}
+	return nil
+}
+
+// IsDatabaseError reports whether err came from running a statement.
+func IsDatabaseError(err error) bool {
+	var e *Error
+	return errors.As(err, &e)
+}
+
+// ConstraintName is the violated constraint, or "".
+func ConstraintName(err error) string {
+	if e := PgError(err); e != nil {
+		return e.Constraint
+	}
+	return ""
+}
+
+// IsUnique reports a unique violation of a constraint whose name contains the
+// argument.
+func IsUnique(err error, constraint string) bool {
+	e := PgError(err)
+	return e != nil && e.Code == "23505" && strings.Contains(e.Constraint, constraint)
+}
+
+var transientPatterns = []string{
+	"idle timeout",
+	"connection closed",
+	"connection terminated",
+	"connection refused",
+	"connection reset",
+	"broken pipe",
+	"unexpected eof",
+	"getaddrinfo",
+	"conn closed",
+}
+
+// IsTransient reports errors caused by stale, dropped or unopened connections.
+func IsTransient(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	var dns *net.DNSError
+	if errors.As(err, &dns) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	for _, p := range transientPatterns {
+		if strings.Contains(msg, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// Retry runs fn a second time after a transient connection error.
+func Retry(ctx context.Context, fn func() error) error {
+	err := fn()
+	if IsTransient(err) && ctx.Err() == nil {
+		return fn()
+	}
+	return err
+}
