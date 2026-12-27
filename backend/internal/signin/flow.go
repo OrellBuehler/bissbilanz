@@ -15,7 +15,7 @@ import (
 const (
 	signInTTL          = 10 * time.Minute
 	maxCodeAttempts    = 5
-	secondFactorCookie = "signin_2fa"
+	SecondFactorCookie = "signin_2fa"
 )
 
 var errInvalidURL = errors.New("Invalid URL")
@@ -126,7 +126,7 @@ func HoldForSecondFactor(userID string, locale *string, refreshToken string, to 
 
 // SetSecondFactorCookie puts the ticket of a waiting sign-in in this browser.
 func SetSecondFactorCookie(c *web.Cookies, ticket string) {
-	SetCookie(c, secondFactorCookie, ticket, int(signInTTL.Seconds()), false)
+	SetCookie(c, SecondFactorCookie, ticket, int(signInTTL.Seconds()), false)
 }
 
 // IsSecondFactorPending is whether a sign-in waits for its code in this browser.
@@ -167,7 +167,7 @@ func Complete(e *web.Event, userID string, locale *string, method Method, to Des
 // CompleteSecondFactor takes the code of a waiting sign-in; five tries end it.
 func CompleteSecondFactor(e *web.Event, code string) (Result, error) {
 	ctx := e.Ctx()
-	ticket, _ := e.Cookies.Get(secondFactorCookie)
+	ticket, _ := e.Cookies.Get(SecondFactorCookie)
 	var pending *pendingSignIn
 	if ticket != "" {
 		pending, _ = pendingSignIns.peek(ticket)
@@ -198,13 +198,13 @@ func CompleteSecondFactor(e *web.Event, code string) (Result, error) {
 			return Result{}, refuse("invalid_code")
 		}
 		pendingSignIns.consume(ticket)
-		e.Cookies.Delete(secondFactorCookie, web.CookieOptions{Path: "/"})
+		e.Cookies.Delete(SecondFactorCookie, web.CookieOptions{Path: "/"})
 		return Result{}, refuse("expired")
 	}
 	// Two requests with two valid codes: only the first gets the session.
 	if _, won := pendingSignIns.consume(ticket); !won {
 		return Result{}, refuse("expired")
 	}
-	e.Cookies.Delete(secondFactorCookie, web.CookieOptions{Path: "/"})
+	e.Cookies.Delete(SecondFactorCookie, web.CookieOptions{Path: "/"})
 	return finish(e, pending.userID, pending.locale, pending.refreshToken, pending.destination, true)
 }

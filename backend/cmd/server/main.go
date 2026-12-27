@@ -25,6 +25,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/jobs"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/outbound"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
+	signinroutes "github.com/OrellBuehler/bissbilanz/backend/internal/signin/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 )
 
@@ -80,6 +81,7 @@ func run() error {
 		if handler.Pages, err = web.NewPages(target); err != nil {
 			return err
 		}
+		handler.Pages = signinroutes.PageFacts(handler.Pages)
 	}
 	return serve(ctx, stop, handler)
 }
