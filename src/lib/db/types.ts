@@ -166,6 +166,8 @@ export type DexieRecipeIngredient = {
 	quantity: number;
 	servingUnit: string;
 	sortOrder: number;
+	/** The recipe's `updatedAt` when these were fetched; an older copy is stale. */
+	recipeUpdatedAt?: string | null;
 };
 
 // ── Goals ──────────────────────────────────────────────────────────

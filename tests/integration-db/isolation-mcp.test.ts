@@ -839,6 +839,81 @@ const resources: Resource[] = [
 				emptyLike: true
 			}
 		]
+	},
+	{
+		name: 'meal plan',
+		seed: seeders.mealPlan,
+		probes: [
+			{
+				name: 'get_meal_plan',
+				tool: 'get_meal_plan',
+				args: () => ({ from: D1, to: D1 }),
+				emptyLike: true
+			},
+			{
+				name: 'plan_meals with a foreign food',
+				tool: 'plan_meals',
+				args: (w) => ({ meals: [{ date: D2, mealType: 'Lunch', foodId: w.a.food }] })
+			},
+			{
+				name: 'plan_meals with a foreign recipe',
+				tool: 'plan_meals',
+				args: (w) => ({ meals: [{ date: D2, mealType: 'Lunch', recipeId: w.a.recipe }] })
+			},
+			{
+				name: 'plan_meals as leftovers of a foreign meal',
+				tool: 'plan_meals',
+				args: (w) => ({
+					meals: [{ date: D2, mealType: 'Lunch', quickName: 'isoB-x', leftoverOfId: w.a.planned }]
+				})
+			},
+			{
+				name: 'update_planned_meal',
+				tool: 'update_planned_meal',
+				args: (w) => ({ id: w.a.planned, servings: 9 })
+			},
+			{
+				name: 'delete_planned_meal',
+				tool: 'delete_planned_meal',
+				args: (w) => ({ id: w.a.planned })
+			}
+		]
+	},
+	{
+		name: 'shopping list',
+		seed: seeders.shopping,
+		probes: [
+			{
+				name: 'get_shopping_list',
+				tool: 'get_shopping_list',
+				args: () => ({}),
+				emptyLike: true
+			},
+			{
+				name: 'create_shopping_list',
+				tool: 'create_shopping_list',
+				args: () => ({ from: D1, to: D2 }),
+				outcome: 'either',
+				control: null
+			},
+			{
+				name: 'add_shopping_items',
+				tool: 'add_shopping_items',
+				args: () => ({ items: ['isoB-item'] }),
+				outcome: 'either',
+				control: null
+			},
+			{
+				name: 'update_shopping_item',
+				tool: 'update_shopping_item',
+				args: (w) => ({ id: w.a.shoppingItem, checked: true })
+			},
+			{
+				name: 'delete_shopping_item',
+				tool: 'delete_shopping_item',
+				args: (w) => ({ id: w.a.shoppingItem })
+			}
+		]
 	}
 ];
 

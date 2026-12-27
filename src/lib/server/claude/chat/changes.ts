@@ -11,7 +11,9 @@ export const chatChangeDomainValues = [
 	'preferences',
 	'fasting',
 	'reminders',
-	'mealTypes'
+	'mealTypes',
+	'mealPlan',
+	'shopping'
 ] as const;
 export type ChatChangeDomain = (typeof chatChangeDomainValues)[number];
 

@@ -331,8 +331,9 @@ These calls never run without the user's approval:
   asks again from the 11th on).
 
 Everything else (logging, creating, other edits, goals, weight and sleep logs, other day
-properties, labels, fasts, reminders, custom meal types, other preferences) runs at once and is
-reported in `changed` (§10). Deliberately without a card: switching the fasting-day flag, clearing
+properties, labels, fasts, reminders, custom meal types, other preferences, and planning,
+changing or removing planned meals and shopping list items, rebuilding the list included) runs at
+once and is reported in `changed` (§10). Deliberately without a card: switching the fasting-day flag, clearing
 an entry's note, the target weight or a supplement's reminder times, and display preferences
 (widget visibility and order, meal order, water goal, and visible nutrients or pinned insights
 when nothing is removed) — single fields or settings that are easy to set again. A water goal sent
@@ -527,6 +528,8 @@ Both are also derivable from the stored message (the `tool` parts' `changes`).
 | `fasting`       | Recorded fasts (`/api/fasts`)                 | `ids`                                                                                                                  |
 | `reminders`     | Reminders (`/api/reminders`); reschedule them | `ids`; none after a meal type rename (its meal reminders were renamed with it)                                         |
 | `mealTypes`     | Custom meal types (`/api/meal-types`)         | `ids`                                                                                                                  |
+| `mealPlan`      | Planned meals (`/api/meal-plan`)              | `dates` (planning) or none; also after a planned meal is logged, or foods, recipes or meal type names change under it  |
+| `shopping`      | The shopping list (`/api/shopping`)           | `ids` (items added, updated, deleted) or none (rebuilt from the plan)                                                  |
 
 Unknown domain → ignore it (or refresh everything if you prefer safety). Editing a food changes
 the macros shown for entries that use it; like an edit through the REST API, that is reported as

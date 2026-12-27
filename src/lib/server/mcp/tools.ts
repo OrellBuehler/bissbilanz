@@ -102,5 +102,15 @@ export const toolNames = [
 	'get_recipe_usage',
 	'list_food_brands',
 	'search_nutrient_database',
-	'search_swiss_food_database'
+	'search_swiss_food_database',
+	// Meal plan and shopping list
+	'get_meal_plan',
+	'plan_meals',
+	'update_planned_meal',
+	'delete_planned_meal',
+	'get_shopping_list',
+	'create_shopping_list',
+	'add_shopping_items',
+	'update_shopping_item',
+	'delete_shopping_item'
 ] as const;

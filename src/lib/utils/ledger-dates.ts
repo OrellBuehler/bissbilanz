@@ -100,3 +100,24 @@ export function instantDateLabel(instant: string | Date): string {
 		year: 'numeric'
 	}).format(typeof instant === 'string' ? new Date(instant) : instant);
 }
+
+const utcFormat = (iso: string, options: Intl.DateTimeFormatOptions) =>
+	new Intl.DateTimeFormat(appLocale(), { ...options, timeZone: 'UTC' }).format(parseIso(iso));
+
+/** "Di" / "Tue". */
+export const shortWeekday = (iso: string): string =>
+	utcFormat(iso, { weekday: 'short' }).replace('.', '');
+
+const dayMonth = (iso: string): string => utcFormat(iso, { day: 'numeric', month: 'short' });
+
+/** "Mo 28. Dez." / "Mon 28 Dec". */
+export const planDayLabel = (iso: string): string => `${shortWeekday(iso)} ${dayMonth(iso)}`;
+
+/** "Mo 28" / "Mon 28". */
+export const weekdayDayLabel = (iso: string): string =>
+	`${shortWeekday(iso)} ${utcFormat(iso, { day: 'numeric' })}`;
+
+export const rangeText = (from: string, to: string) => ({
+	from: dayMonth(from),
+	to: dayMonth(to)
+});

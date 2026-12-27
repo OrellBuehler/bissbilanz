@@ -247,18 +247,18 @@ fun FoodEditSheet(
                 }
             }
 
-        // A draft restored after process death can outlive its food (deleted on
-        // another screen or device meanwhile); saving would recreate nothing useful.
-        if (foodId != null && foodRepo.getFoodCached(foodId) == null) {
-            Toast.makeText(context, foodDeletedMessage, Toast.LENGTH_LONG).show()
-            close()
-            return
-        }
-
         errorMessage = null
         isSaving = true
         scope.launch {
             try {
+                // A draft restored after process death can outlive its food (deleted on
+                // another screen or device meanwhile); saving would recreate nothing useful.
+                if (foodId != null && foodRepo.getFoodCached(foodRepo.resolveId(foodId)) == null) {
+                    isSaving = false
+                    Toast.makeText(context, foodDeletedMessage, Toast.LENGTH_LONG).show()
+                    close()
+                    return@launch
+                }
                 if (isEditing) {
                     val id = foodId ?: return@launch
                     foodRepo.updateFood(id, foodCreate, before = loadedFood)

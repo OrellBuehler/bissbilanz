@@ -54,6 +54,7 @@ struct BarcodeScannerView: View {
                             food: food,
                             date: DateFormatting.today,
                             showsDetailsLink: true,
+                            onFoodRemoved: { path = [] },
                             onLogged: { dismiss() }
                         )
                     }

@@ -15,5 +15,6 @@
 	"ledger_foods_usage_entries": "Food log entries",
 	"ledger_foods_admin_of_budget": "of {budget} this month",
 	"ledger_foods_admin_sign_in": "Sign-in",
-	"ledger_foods_admin_role": "Role"
+	"ledger_foods_admin_role": "Role",
+	"ledger_foods_edit_load_failed": "Couldn't open this food. Check your connection and try again."
 }

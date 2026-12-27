@@ -19862,7 +19862,9 @@
 								"preferences",
 								"fasting",
 								"reminders",
-								"mealTypes"
+								"mealTypes",
+								"mealPlan",
+								"shopping"
 							]
 						},
 						"description": "Every domain the run changed, so far."
@@ -19917,7 +19919,9 @@
 							"preferences",
 							"fasting",
 							"reminders",
-							"mealTypes"
+							"mealTypes",
+							"mealPlan",
+							"shopping"
 						]
 					},
 					"dates": {
@@ -20321,7 +20325,9 @@
 								"preferences",
 								"fasting",
 								"reminders",
-								"mealTypes"
+								"mealTypes",
+								"mealPlan",
+								"shopping"
 							]
 						}
 					},
@@ -20594,7 +20600,9 @@
 								"preferences",
 								"fasting",
 								"reminders",
-								"mealTypes"
+								"mealTypes",
+								"mealPlan",
+								"shopping"
 							]
 						}
 					},

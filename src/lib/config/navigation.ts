@@ -1,4 +1,6 @@
 import Home from '@lucide/svelte/icons/home';
+import CalendarRange from '@lucide/svelte/icons/calendar-range';
+import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
 import Heart from '@lucide/svelte/icons/heart';
 import Utensils from '@lucide/svelte/icons/utensils';
 import CookingPot from '@lucide/svelte/icons/cooking-pot';
@@ -54,6 +56,8 @@ export const breadcrumbLabelKeys = [
 	'ai-tasks',
 	'chat',
 	'recipe-suggestions',
+	'meal-plan',
+	'shopping',
 	'reminders',
 	'admin',
 	'users'
@@ -66,6 +70,8 @@ export function getNavGroups({ isAdmin = false }: NavOptions = {}): NavGroup[] {
 		{
 			items: [
 				{ title: () => m.ledger_today(), href: '/home', icon: Home },
+				{ title: () => m.mealplan_nav(), href: '/meal-plan', icon: CalendarRange },
+				{ title: () => m.shopping_nav(), href: '/shopping', icon: ShoppingCart },
 				{ title: () => m.chat_web_nav(), href: '/chat', icon: MessageSquare },
 				{ title: () => m.nav_favorites(), href: '/favorites', icon: Heart },
 				{ title: () => m.nav_history(), href: '/history', icon: Calendar }

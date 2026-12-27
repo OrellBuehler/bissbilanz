@@ -15,5 +15,6 @@
 	"ledger_foods_usage_entries": "Einträge",
 	"ledger_foods_admin_of_budget": "von {budget} diesen Monat",
 	"ledger_foods_admin_sign_in": "Anmeldung",
-	"ledger_foods_admin_role": "Rolle"
+	"ledger_foods_admin_role": "Rolle",
+	"ledger_foods_edit_load_failed": "Das Lebensmittel konnte nicht geöffnet werden. Prüfe deine Verbindung und versuche es erneut."
 }

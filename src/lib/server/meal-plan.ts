@@ -1,4 +1,18 @@
-import { and, asc, eq, gte, lte, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import {
+	and,
+	asc,
+	eq,
+	gte,
+	inArray,
+	lt,
+	lte,
+	or,
+	gt,
+	sql,
+	type SQL,
+	type SQLWrapper
+} from 'drizzle-orm';
+import { z } from 'zod';
 import { getDB } from '$lib/server/db';
 import { foodEntries, foods, plannedMeals, recipes } from '$lib/server/schema';
 import { plannedMealUpdateSchema, plannedMealUpsertSchema } from '$lib/server/validation';
@@ -72,6 +86,30 @@ export const listPlannedMeals = (
 		and(gte(plannedMeals.date, from), lte(plannedMeals.date, to))
 	);
 
+/** The planned meals of a period, and the ones outside it that eat their leftovers. */
+export const listPlannedMealsWithLeftovers = async (
+	userId: string,
+	from: string,
+	to: string,
+	db: TxOrDb = getDB()
+): Promise<PlannedMealView[]> => {
+	const inPeriod = and(gte(plannedMeals.date, from), lte(plannedMeals.date, to));
+	const meals = await selectPlannedMeals(db, userId, inPeriod);
+	if (meals.length === 0) return meals;
+	const leftovers = await selectPlannedMeals(
+		db,
+		userId,
+		and(
+			inArray(
+				plannedMeals.leftoverOfId,
+				meals.map((meal) => meal.id)
+			),
+			or(lt(plannedMeals.date, from), gt(plannedMeals.date, to))
+		)
+	);
+	return [...meals, ...leftovers];
+};
+
 export const getPlannedMeal = async (
 	userId: string,
 	id: string,
@@ -123,19 +161,101 @@ const assertPlannable = async (
 	if (data.recipeId) await assertRecipeOwned(db, userId, data.recipeId);
 };
 
+type Dish = { foodId?: string | null; recipeId?: string | null; quickName?: string | null };
+
+/** What is eaten; a keyword meal stays the same dish when only its text changes. */
+const sameDish = (a: Dish, b: Dish): boolean =>
+	(a.foodId ?? null) === (b.foodId ?? null) && (a.recipeId ?? null) === (b.recipeId ?? null);
+
+const dishColumns = {
+	id: plannedMeals.id,
+	foodId: plannedMeals.foodId,
+	recipeId: plannedMeals.recipeId,
+	quickName: plannedMeals.quickName,
+	leftoverOfId: plannedMeals.leftoverOfId
+};
+
+const findDish = async (db: TxOrDb, userId: string, id: string) => {
+	const [row] = await db
+		.select(dishColumns)
+		.from(plannedMeals)
+		.where(and(eq(plannedMeals.id, id), eq(plannedMeals.userId, userId)));
+	return row;
+};
+
 // The meal that cooked the leftovers may be gone by the time an offline edit arrives:
-// then this one cooks for itself.
+// then this one cooks for itself. So does one that is another dish.
 const existingLeftoverSource = async (
 	db: TxOrDb,
 	userId: string,
 	leftoverOfId: string | null | undefined,
-	ownId: string | undefined
+	ownId: string | undefined,
+	dish: Dish
 ): Promise<string | null> => {
-	if (!leftoverOfId || leftoverOfId === ownId) return null;
+	if (!leftoverOfId) return null;
+	const seen = new Set<string>();
+	let cook = await findDish(db, userId, leftoverOfId);
+	while (cook?.leftoverOfId && !seen.has(cook.id)) {
+		seen.add(cook.id);
+		cook = await findDish(db, userId, cook.leftoverOfId);
+	}
+	if (!cook || cook.id === ownId || !sameDish(cook, dish)) return null;
+	return (cook.quickName ?? null) === (dish.quickName ?? null) ? cook.id : null;
+};
+
+/** A meal that became another dish no longer cooks for the ones that ate its leftovers. */
+const unlinkLeftovers = (db: TxOrDb, userId: string, id: string) =>
+	db
+		.update(plannedMeals)
+		.set({ leftoverOfId: null, updatedAt: new Date() })
+		.where(and(eq(plannedMeals.leftoverOfId, id), eq(plannedMeals.userId, userId)));
+
+type PlannedMealData = z.output<typeof plannedMealUpsertSchema>;
+
+const writePlannedMeal = async (
+	db: TxOrDb,
+	userId: string,
+	data: PlannedMealData,
+	clientEditedAt?: Date | null
+): Promise<string | null> => {
+	await assertPlannable(db, userId, data);
+	const previous = data.id ? await findDish(db, userId, data.id) : undefined;
+	const stamp = lwwStamp(clientEditedAt);
+	const source = sourcePatch(data);
+	const dish = {
+		foodId: source.foodId ?? null,
+		recipeId: source.recipeId ?? null,
+		quickName: source.quickName ?? null
+	};
+	const values = {
+		userId,
+		...dish,
+		quickCalories: source.quickCalories ?? null,
+		quickProtein: source.quickProtein ?? null,
+		quickCarbs: source.quickCarbs ?? null,
+		quickFat: source.quickFat ?? null,
+		quickFiber: source.quickFiber ?? null,
+		date: data.date,
+		mealType: data.mealType,
+		servings: data.servings,
+		people: data.people,
+		cookedServings: data.cookedServings ?? null,
+		leftoverOfId: await existingLeftoverSource(db, userId, data.leftoverOfId, data.id, dish),
+		updatedAt: stamp
+	};
 	const [row] = await db
-		.select({ id: plannedMeals.id })
-		.from(plannedMeals)
-		.where(and(eq(plannedMeals.id, leftoverOfId), eq(plannedMeals.userId, userId)));
+		.insert(plannedMeals)
+		.values({ ...values, ...(data.id ? { id: data.id } : {}), createdAt: stamp })
+		.onConflictDoUpdate({
+			target: plannedMeals.id,
+			set: values,
+			setWhere: and(
+				eq(plannedMeals.userId, userId),
+				lwwGuard(plannedMeals.updatedAt, clientEditedAt)
+			)
+		})
+		.returning({ id: plannedMeals.id });
+	if (row && previous && !sameDish(previous, dish)) await unlinkLeftovers(db, userId, row.id);
 	return row?.id ?? null;
 };
 
@@ -149,42 +269,39 @@ export const upsertPlannedMeal = (
 	clientEditedAt?: Date | null
 ): Promise<Result<PlannedMealView | null>> =>
 	withValidation(plannedMealUpsertSchema, payload, async (data) => {
-		const db = getDB();
-		await assertPlannable(db, userId, data);
-		const stamp = lwwStamp(clientEditedAt);
-		const source = sourcePatch(data);
-		const values = {
-			userId,
-			foodId: source.foodId ?? null,
-			recipeId: source.recipeId ?? null,
-			quickName: source.quickName ?? null,
-			quickCalories: source.quickCalories ?? null,
-			quickProtein: source.quickProtein ?? null,
-			quickCarbs: source.quickCarbs ?? null,
-			quickFat: source.quickFat ?? null,
-			quickFiber: source.quickFiber ?? null,
-			date: data.date,
-			mealType: data.mealType,
-			servings: data.servings,
-			people: data.people,
-			cookedServings: data.cookedServings ?? null,
-			leftoverOfId: await existingLeftoverSource(db, userId, data.leftoverOfId, data.id),
-			updatedAt: stamp
-		};
-		const [row] = await db
-			.insert(plannedMeals)
-			.values({ ...values, ...(data.id ? { id: data.id } : {}), createdAt: stamp })
-			.onConflictDoUpdate({
-				target: plannedMeals.id,
-				set: values,
-				setWhere: and(
-					eq(plannedMeals.userId, userId),
-					lwwGuard(plannedMeals.updatedAt, clientEditedAt)
-				)
-			})
-			.returning({ id: plannedMeals.id });
-		return row ? getPlannedMeal(userId, row.id) : null;
+		const id = await getDB().transaction((tx) =>
+			writePlannedMeal(tx, userId, data, clientEditedAt)
+		);
+		return id ? getPlannedMeal(userId, id) : null;
 	});
+
+export const MAX_MEALS_PER_PLAN = 50;
+
+const plannedMealsSchema = z.object({
+	meals: z.array(plannedMealUpsertSchema).min(1).max(MAX_MEALS_PER_PLAN)
+});
+
+/** Plans several meals at once: all of them or none. */
+export const planMeals = (userId: string, meals: unknown[]): Promise<Result<PlannedMealView[]>> =>
+	withValidation(plannedMealsSchema, { meals }, (data) =>
+		getDB().transaction(async (tx) => {
+			const ids: string[] = [];
+			for (const [index, meal] of data.meals.entries()) {
+				try {
+					const { id: _id, ...fields } = meal;
+					if (fields.leftoverOfId && !(await findDish(tx, userId, fields.leftoverOfId))) {
+						throw new ApiError(404, 'Planned meal of leftoverOfId not found');
+					}
+					const id = await writePlannedMeal(tx, userId, fields);
+					if (id) ids.push(id);
+				} catch (error) {
+					if (!(error instanceof ApiError)) throw error;
+					throw new ApiError(error.status, `meals[${index}]: ${error.message}`);
+				}
+			}
+			return selectPlannedMeals(tx, userId, inArray(plannedMeals.id, ids));
+		})
+	);
 
 export const updatePlannedMeal = (
 	userId: string,
@@ -193,33 +310,42 @@ export const updatePlannedMeal = (
 	clientEditedAt?: Date | null
 ): Promise<Result<PlannedMealView | null>> =>
 	withValidation(plannedMealUpdateSchema, payload, async (data) => {
-		const db = getDB();
-		await assertPlannable(db, userId, data);
-		const [row] = await db
-			.update(plannedMeals)
-			.set({
-				...sourcePatch(data),
-				date: data.date,
-				mealType: data.mealType,
-				servings: data.servings,
-				people: data.people,
-				cookedServings: data.cookedServings,
-				...(data.leftoverOfId === undefined
-					? {}
-					: {
-							leftoverOfId: await existingLeftoverSource(db, userId, data.leftoverOfId, id)
-						}),
-				updatedAt: lwwStamp(clientEditedAt)
-			})
-			.where(
-				and(
-					eq(plannedMeals.id, id),
-					eq(plannedMeals.userId, userId),
-					lwwGuard(plannedMeals.updatedAt, clientEditedAt)
+		const updated = await getDB().transaction(async (tx) => {
+			await assertPlannable(tx, userId, data);
+			const previous = await findDish(tx, userId, id);
+			if (!previous) return false;
+			const source = sourcePatch(data);
+			const dish = { ...previous, ...source };
+			const swapped = !sameDish(previous, dish);
+			const leftoverOfId = swapped ? (data.leftoverOfId ?? null) : data.leftoverOfId;
+			const [row] = await tx
+				.update(plannedMeals)
+				.set({
+					...source,
+					date: data.date,
+					mealType: data.mealType,
+					servings: data.servings,
+					people: data.people,
+					cookedServings: swapped ? (data.cookedServings ?? null) : data.cookedServings,
+					...(leftoverOfId === undefined
+						? {}
+						: {
+								leftoverOfId: await existingLeftoverSource(tx, userId, leftoverOfId, id, dish)
+							}),
+					updatedAt: lwwStamp(clientEditedAt)
+				})
+				.where(
+					and(
+						eq(plannedMeals.id, id),
+						eq(plannedMeals.userId, userId),
+						lwwGuard(plannedMeals.updatedAt, clientEditedAt)
+					)
 				)
-			)
-			.returning({ id: plannedMeals.id });
-		return row ? getPlannedMeal(userId, row.id) : null;
+				.returning({ id: plannedMeals.id });
+			if (row && swapped) await unlinkLeftovers(tx, userId, id);
+			return !!row;
+		});
+		return updated ? getPlannedMeal(userId, id) : null;
 	});
 
 export const deletePlannedMeal = async (userId: string, id: string): Promise<boolean> => {
