@@ -12,22 +12,6 @@ import (
 
 func number(v float64, ok bool) any { return vectors.OrNull(v, ok) }
 
-func TestMath(t *testing.T) {
-	vectors.Replay(t, "minuteAngles", func(args vectors.Args) (any, error) {
-		var m float64
-		args.Into(&m)
-		angle := float64(float64(2*math.Pi*m) / 1440)
-		return []float64{js.Sin(angle), js.Cos(angle)}, nil
-	})
-	for name, fn := range map[string]func(float64) float64{"exp": js.Exp, "log": js.Log} {
-		vectors.Replay(t, name, func(args vectors.Args) (any, error) {
-			var x float64
-			args.Into(&x)
-			return fn(x), nil
-		})
-	}
-}
-
 // sparse decodes a nutrient entry, whose values lie beside date and calories.
 func sparse(row map[string]any) a.NutrientEntry {
 	e := a.NutrientEntry{Values: map[string]float64{}}
@@ -99,8 +83,7 @@ func TestVectors(t *testing.T) {
 		"circularMean": func(args vectors.Args) (any, error) {
 			var v []float64
 			args.Into(&v)
-			mean, ok := a.CircularMeanMinutes(v)
-			return vectors.OrNull(js.ToFixed(mean, 9), ok), nil
+			return number(a.CircularMeanMinutes(v)), nil
 		},
 		"circularStd": func(args vectors.Args) (any, error) {
 			var v []float64

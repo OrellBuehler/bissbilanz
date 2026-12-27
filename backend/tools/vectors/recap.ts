@@ -1,5 +1,5 @@
 // Run from the repository root:
-//   bun --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/recap.ts
+//   backend/tools/bun.sh --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/recap.ts
 import dates from '../../../tests/fixtures/shared/recap-dates.json';
 import inputFixture from '../../../tests/fixtures/shared/recap-input.json';
 import * as availability from '../../../src/lib/recap/availability';

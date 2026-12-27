@@ -1,5 +1,5 @@
 // Run from the repository root:
-//   bun --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/imports.ts
+//   backend/tools/bun.sh --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/imports.ts
 import * as csv from '../../../src/lib/import/csv';
 import { zonedTimeToInstant } from '../../../src/lib/import/time';
 import { randomizer, record, write } from './lib';

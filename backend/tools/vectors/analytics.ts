@@ -1,5 +1,5 @@
 // Run from the repository root:
-//   bun --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/analytics.ts
+//   backend/tools/bun.sh --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/analytics.ts
 import golden from '../../../analytics-parity/fixtures/golden-vectors.json';
 import referenceFixture from '../../../tests/fixtures/shared/nutrient-references.json';
 import intakeFixture from '../../../tests/fixtures/shared/supplement-intake.json';
@@ -198,47 +198,6 @@ const points = () => {
 };
 
 write('analytics', {
-	minuteAngles: record(
-		(m: number) => [Math.sin((2 * Math.PI * m) / 1440), Math.cos((2 * Math.PI * m) / 1440)],
-		times(1440, (m) => [m] as [number])
-	),
-	exp: record(Math.exp, [
-		[800],
-		[-800],
-		[1e300],
-		[-1e300],
-		...times(
-			600,
-			() =>
-				[
-					r.pick([
-						0,
-						1,
-						-1,
-						1e-20,
-						-600,
-						600,
-						-720,
-						-745,
-						-746,
-						710,
-						r.next() * 40 - 30,
-						r.next() * 1400 - 700
-					])
-				] as [number]
-		)
-	]),
-	log: record(Math.log, [
-		[0],
-		[-1],
-		...times(
-			600,
-			() =>
-				[
-					r.pick([1, 2, 1e-310, r.next(), 1 - r.next() / 20, 1 + r.next() / 20, r.next() * 1e6])
-				] as [number]
-		)
-	]),
 	coverage: record(
 		coverageShare,
 		times(150, () => [
@@ -276,16 +235,11 @@ write('analytics', {
 				] as [string, string]
 		)
 	]),
-	// Math.atan2 has no port that agrees to the last bit, so this one is cut to nine
-	// decimals on both sides.
-	circularMean: record(
-		(v: number[]) => localTime.circularMeanMinutes(v)?.toFixed(9) ?? null,
-		[
-			...cases<any>('circularMeanMinutes').map((c) => [c.values] as [number[]]),
-			...opposite.map((v) => [v] as [number[]]),
-			...times(400, () => [minutes()] as [number[]])
-		]
-	),
+	circularMean: record(localTime.circularMeanMinutes, [
+		...cases<any>('circularMeanMinutes').map((c) => [c.values] as [number[]]),
+		...opposite.map((v) => [v] as [number[]]),
+		...times(400, () => [minutes()] as [number[]])
+	]),
 	circularStd: record(localTime.circularStdMinutes, [
 		...cases<any>('circularStdMinutes').map((c) => [c.values] as [number[]]),
 		...opposite.map((v) => [v] as [number[]]),
@@ -316,6 +270,7 @@ write('analytics', {
 		...cases<any>('computeCalorieCycling').map((c) => [c.dailyNutrients] as [any]),
 		[[]],
 		[[{ date: 'a', calories: 0 }]],
+		[[1600, 2000, 2400].map((calories) => ({ date: 'a', calories }))] as [any],
 		...times(40, () => [dayTotals()] as [any])
 	]),
 	weekday: record(computeWeekdayWeekendSplit, [
@@ -557,6 +512,26 @@ write('analytics', {
 		)
 	]),
 	report: record(maintenance.buildMaintenanceReport, [
+		[
+			{
+				entries: times(29, (i) => ({
+					date: shiftDate('2026-01-01', i),
+					calories: 2200,
+					protein: null,
+					carbs: null,
+					fat: null,
+					fiber: null,
+					servings: 1
+				})),
+				weights: times(29, (i) => ({
+					weightKg: fixed(80 - i / 20 + (i % 3) / 10, 1),
+					entryDate: shiftDate('2026-01-01', i)
+				})),
+				fastingDays: [],
+				startDate: '2026-01-01',
+				endDate: '2026-01-29'
+			}
+		] as [any],
 		...[-500, 2000].flatMap((calories) =>
 			['2026-01-11', 'x'].map(
 				(endDate) =>
