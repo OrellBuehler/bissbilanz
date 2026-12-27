@@ -56,9 +56,13 @@ export async function loadSchemas(): Promise<Map<string, Schema>> {
 
 	const { createMcpServer } = await import(join(root, 'src/lib/server/mcp/server.ts'));
 	const server = createMcpServer('00000000-0000-4000-8000-000000000000');
-	const tools = server._registeredTools as Record<string, { inputSchema?: Schema }>;
+	const tools = server._registeredTools as Record<
+		string,
+		{ inputSchema?: Schema; outputSchema?: Schema }
+	>;
 	for (const [name, tool] of Object.entries(tools)) {
 		if (tool.inputSchema) add(`mcp:${name}`, tool.inputSchema, 'mcp');
+		if (tool.outputSchema) add(`mcp-output:${name}`, tool.outputSchema, 'mcp-output');
 	}
 	const prompts = server._registeredPrompts as Record<string, { argsSchema?: Schema }>;
 	for (const [name, prompt] of Object.entries(prompts)) {
