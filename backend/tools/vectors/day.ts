@@ -183,10 +183,13 @@ write('day', {
 		fasting.fastReachedTarget,
 		times(100, () => [fast()] as const as never)
 	),
-	localDate: record(
-		fasting.localDateOf,
-		times(100, () => [ms(), zone()] as [number, string])
-	),
+	localDate: record(fasting.localDateOf, [
+		...times(100, () => [ms(), zone()] as [number, string]),
+		// Years before the common era are written without their era.
+		...['0000-06-01', '-000001-06-01', '0001-01-01', '0999-03-05', '+012000-03-05'].map(
+			(date) => [Date.parse(date + 'T00:00:00Z'), 'America/New_York'] as [number, string]
+		)
+	]),
 	dates: record(
 		fasting.fastLocalDates,
 		times(300, () => [fast(), zone()] as never)
