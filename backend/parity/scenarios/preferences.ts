@@ -243,3 +243,76 @@ scenario(
 	},
 	{ serial: true }
 );
+
+scenario(
+	'odd values',
+	async (t) => {
+		const user = await t.user();
+		for (const timeZone of [
+			'+01:00',
+			'-0930',
+			'+01',
+			'europe/ZURICH',
+			'GMT',
+			'gmt',
+			'UTC+1',
+			'Etc/GMT+5',
+			'US/Pacific',
+			'EST5EDT',
+			'EST',
+			' UTC',
+			'',
+			'Asia/Calcutta',
+			'America/Godthab',
+			'Factory',
+			'localtime'
+		]) {
+			await t.req(user, 'PATCH', URL, { body: { timeZone } });
+		}
+		for (const waterGoalMl of [
+			'',
+			' 300 ',
+			'0x200',
+			'1e3',
+			true,
+			[],
+			[500],
+			['500'],
+			{},
+			-0,
+			250.0000001
+		]) {
+			await t.req(user, 'PATCH', URL, { body: { waterGoalMl } });
+		}
+		for (const raw of [
+			'{"customNutrientReferences":{"__proto__":1,"iron":2}}',
+			'{"customNutrientReferences":{"constructor":1}}',
+			'{"customNutrientReferences":{"iron":1e-320,"vitaminD":5e-7,"calcium":1e21}}',
+			'{"customNutrientReferences":{"iron":1e-320,"vitaminD":5e-7}}',
+			'{"customNutrientReferences":{"iron":"2"}}',
+			'{"customNutrientReferences":[1]}',
+			'{"customNutrientReferences":{"iron":1e999}}',
+			'{"__proto__":{"locale":"de"}}',
+			'{"locale":"de","locale":"en","startPage":"favorites"}',
+			'{"activityCreditPercent":1e1}',
+			'{"caloricLagDaysOverride":"3"}',
+			'{"showChartWidget":null}',
+			'{"mealOrder":null}',
+			'{"favoriteMealTimeframes":null}',
+			'{"favoriteMealTimeframes":[{"mealType":"a","startTime":"01:00","endTime":"02:00","extra":1}]}',
+			'{"mealOrder":["a\\u0000b"]}'
+		]) {
+			const status = raw.includes('u0000') ? 500 : undefined;
+			await t.req(user, 'PATCH', URL, {
+				raw,
+				headers: { 'content-type': 'application/json' },
+				status
+			});
+		}
+		await t.req(user, 'PATCH', URL, {
+			body: { mealOrder: Array.from({ length: 51 }, (_, i) => `m${i}`) }
+		});
+		await t.req(user, 'GET', URL);
+	},
+	{ refusals: true }
+);
