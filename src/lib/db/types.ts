@@ -68,6 +68,9 @@ export type DexieFood = {
 	salt: number | null;
 	barcode: string | null;
 	isFavorite: boolean;
+	// Stars 1 to 5; null or absent (rows cached before ratings) while unrated.
+	rating?: number | null;
+	ratingNote?: string | null;
 	nutriScore: string | null;
 	novaGroup: number | null;
 	additives: string[] | null;
@@ -117,6 +120,8 @@ export type DexieRecipe = {
 	name: string;
 	totalServings: number;
 	isFavorite: boolean;
+	rating?: number | null;
+	ratingNote?: string | null;
 	imageUrl: string | null;
 	// Grams of the finished dish (optional) — lets an entry be logged by
 	// weight instead of by serving count.

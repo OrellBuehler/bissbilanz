@@ -7707,6 +7707,29 @@
 					"isFavorite": {
 						"type": "boolean"
 					},
+					"rating": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 5
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 500
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"nutriScore": {
 						"anyOf": [
 							{
@@ -8363,6 +8386,29 @@
 					},
 					"isFavorite": {
 						"type": "boolean"
+					},
+					"rating": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 5
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 500
+							},
+							{
+								"type": "null"
+							}
+						]
 					},
 					"nutriScore": {
 						"anyOf": [
@@ -9146,6 +9192,29 @@
 							"isFavorite": {
 								"type": "boolean"
 							},
+							"rating": {
+								"anyOf": [
+									{
+										"type": "integer",
+										"minimum": 1,
+										"maximum": 5
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"ratingNote": {
+								"anyOf": [
+									{
+										"type": "string",
+										"maxLength": 500
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
 							"nutriScore": {
 								"anyOf": [
 									{
@@ -9841,6 +9910,29 @@
 					"isFavorite": {
 						"type": "boolean"
 					},
+					"rating": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 5
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 500
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"nutriScore": {
 						"anyOf": [
 							{
@@ -10191,6 +10283,29 @@
 					"isFavorite": {
 						"type": "boolean"
 					},
+					"rating": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 5
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 500
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"imageUrl": {
 						"anyOf": [
 							{
@@ -10285,6 +10400,29 @@
 					},
 					"isFavorite": {
 						"type": "boolean"
+					},
+					"rating": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 5
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 500
+							},
+							{
+								"type": "null"
+							}
+						]
 					},
 					"imageUrl": {
 						"anyOf": [
@@ -13504,6 +13642,22 @@
 						"default": false,
 						"type": "boolean"
 					},
+					"rating": {
+						"description": "The user's own verdict, 1 to 5 stars; null while unrated.",
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"type": ["string", "null"]
+					},
 					"nutriScore": {
 						"type": ["string", "null"]
 					},
@@ -13656,6 +13810,22 @@
 					},
 					"isFavorite": {
 						"type": "boolean"
+					},
+					"rating": {
+						"description": "The user's own verdict, 1 to 5 stars; null while unrated.",
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"type": ["string", "null"]
 					},
 					"imageUrl": {
 						"type": ["string", "null"]
@@ -15474,6 +15644,22 @@
 					"isFavorite": {
 						"type": "boolean"
 					},
+					"rating": {
+						"description": "The user's own verdict, 1 to 5 stars; null while unrated.",
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"type": ["string", "null"]
+					},
 					"imageUrl": {
 						"type": ["string", "null"]
 					},
@@ -15552,6 +15738,22 @@
 					},
 					"isFavorite": {
 						"type": "boolean"
+					},
+					"rating": {
+						"description": "The user's own verdict, 1 to 5 stars; null while unrated.",
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"type": ["string", "null"]
 					},
 					"imageUrl": {
 						"type": ["string", "null"]
@@ -16282,6 +16484,22 @@
 					},
 					"isFavorite": {
 						"type": "boolean"
+					},
+					"rating": {
+						"description": "The user's own verdict, 1 to 5 stars; null while unrated.",
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"type": ["string", "null"]
 					},
 					"nutriScore": {
 						"type": ["string", "null"]
@@ -18960,6 +19178,22 @@
 						"default": false,
 						"type": "boolean"
 					},
+					"rating": {
+						"description": "The user's own verdict, 1 to 5 stars; null while unrated.",
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"type": ["string", "null"]
+					},
 					"nutriScore": {
 						"type": ["string", "null"]
 					},
@@ -19096,6 +19330,22 @@
 					},
 					"isFavorite": {
 						"type": "boolean"
+					},
+					"rating": {
+						"description": "The user's own verdict, 1 to 5 stars; null while unrated.",
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ratingNote": {
+						"type": ["string", "null"]
 					},
 					"type": {
 						"type": "string",

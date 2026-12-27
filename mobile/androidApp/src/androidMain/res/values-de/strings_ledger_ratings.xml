@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="rating_title">Bewertung</string>
+    <plurals name="rating_stars">
+        <item quantity="one">%1$d Stern</item>
+        <item quantity="other">%1$d Sterne</item>
+    </plurals>
+    <string name="rating_of_five">%1$d von 5</string>
+    <string name="rating_spoken">Mit %1$d von 5 bewertet</string>
+    <string name="rating_note">Notiz</string>
+    <string name="rating_note_placeholder">Was war gut, was nicht?</string>
+    <string name="rating_note_quote">„%1$s“</string>
+    <string name="rating_save_failed">Die Bewertung konnte nicht gespeichert werden</string>
+
+    <string name="rating_tab">Bewertet</string>
+    <string name="rating_empty">Noch nichts bewertet.\nÖffne ein Lebensmittel und tippe auf die Sterne. Alles Bewertete steht dann hier, das Beste zuerst.</string>
+    <string name="rating_no_match">Nichts Bewertetes passt zu „%1$s“</string>
+    <string name="rating_search_all">Alle Lebensmittel durchsuchen</string>
+
+    <string name="rating_prompt_title">Wie war’s?</string>
+    <string name="rating_prompt_dismiss">Nicht mehr nach %1$s fragen</string>
+    <string name="rating_saved">%1$s: %2$d von 5 Sternen</string>
+    <string name="rating_add_note">Notiz hinzufügen</string>
+
+    <string name="recipe_list_sort_rating">Bewertung</string>
+
+</resources>

@@ -1,10 +1,3 @@
-CREATE TABLE IF NOT EXISTS CachedTraining (
-    kind TEXT NOT NULL,
-    id TEXT NOT NULL,
-    date TEXT,
-    startedAt TEXT,
-    jsonData TEXT NOT NULL,
-    PRIMARY KEY (kind, id)
-);
+ALTER TABLE CachedFood ADD COLUMN rating INTEGER;
 
-CREATE INDEX IF NOT EXISTS idx_cached_training_started ON CachedTraining(kind, startedAt);
+CREATE INDEX IF NOT EXISTS idx_cached_food_rating ON CachedFood(rating);

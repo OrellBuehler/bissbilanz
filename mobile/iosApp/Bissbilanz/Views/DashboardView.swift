@@ -18,6 +18,7 @@ struct DashboardView: View {
     /// works where no launcher is installed.
     @Environment(LogFoodLauncher.self) private var logLauncher: LogFoodLauncher?
     @Environment(RecapStore.self) private var recaps: RecapStore?
+    @Environment(\.modelContext) var modelContext
     @AppStorage(TabBarLayout.storageKey) private var selectedTabsRaw: String = TabBarLayout.defaultRaw
 
     @State var entries: [Entry] = []
@@ -63,6 +64,7 @@ struct DashboardView: View {
     /// Every recipe, used to compute the recipe-suggestions card. Loaded (and
     /// refreshed) only while the widget is on, like `favoriteFoods` above.
     @State var allRecipes: [Recipe] = []
+    @State var ratingPrompt = RatingPromptModel()
 
     /// Widgets, then the watch app — only one shows at a time, and the watch
     /// nudge only appears once the widgets tip has been dismissed/invalidated.
@@ -299,6 +301,8 @@ struct DashboardView: View {
     private var dayContent: some View {
         VStack(alignment: .leading, spacing: 26) {
             heroCard
+
+            ratingPromptSection
 
             ForEach(renderedSections, id: \.self) { section in
                 sectionView(for: section)

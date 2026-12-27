@@ -28,6 +28,7 @@ import com.bissbilanz.android.images.AndroidPackageImageStore
 import com.bissbilanz.android.images.FoodImageResolver
 import com.bissbilanz.android.images.FoodImageUploader
 import com.bissbilanz.android.images.LocalImageSweeper
+import com.bissbilanz.android.ratings.RatingPromptStore
 import com.bissbilanz.android.recap.FileRecapArchive
 import com.bissbilanz.android.reminders.ReminderPreferences
 import com.bissbilanz.android.reminders.SupplementReminderPreferences
@@ -54,6 +55,7 @@ import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
 import com.bissbilanz.android.ui.viewmodels.FoodSearchViewModel
 import com.bissbilanz.android.ui.viewmodels.InsightsViewModel
 import com.bissbilanz.android.ui.viewmodels.MigrationViewModel
+import com.bissbilanz.android.ui.viewmodels.RatingPromptViewModel
 import com.bissbilanz.android.ui.viewmodels.RecapViewModel
 import com.bissbilanz.android.ui.viewmodels.RecipeSuggestionsViewModel
 import com.bissbilanz.android.ui.viewmodels.RemindersViewModel
@@ -193,6 +195,7 @@ internal val appModule =
         single { HealthConnectService(androidContext()) }
         single { HealthSyncPreferences(androidContext()) }
         single { TipStore(androidContext()) }
+        single { RatingPromptStore(androidContext()) }
         single { SupplementReminderPreferences(androidContext()) }
         single { ReminderPreferences(androidContext()) }
         single { AiTaskNotificationPreferences(androidContext()) }
@@ -276,6 +279,7 @@ internal val appModule =
         viewModelOf(::SettingsViewModel)
         viewModelOf(::ServerViewModel)
         viewModel { AddFoodViewModel(get(), get(), get(), get(), get(), get(), get()) }
+        viewModelOf(::RatingPromptViewModel)
         viewModelOf(::TrainingViewModel)
         viewModelOf(::RecapViewModel)
         viewModelOf(::MigrationViewModel)

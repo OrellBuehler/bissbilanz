@@ -270,10 +270,13 @@ private struct RecipeSuggestionRow: View {
                         .foregroundStyle(Ledger.ink)
                         .lineLimit(2)
                     if recipe.isFavorite {
-                        Image(systemName: "star.fill")
+                        Image(systemName: "heart.fill")
                             .font(.ledger(.caption2))
                             .foregroundStyle(Ledger.tertiary)
                             .accessibilityHidden(true)
+                    }
+                    if let stars = Rating.stars(recipe.rating) {
+                        RatingMark(stars: stars)
                     }
                 }
                 Text(metaLine)
@@ -305,6 +308,7 @@ private struct RecipeSuggestionRow: View {
     private var accessibilityLabel: String {
         var parts = [recipe.name]
         if recipe.isFavorite { parts.append(L10n.favorite) }
+        if let stars = Rating.stars(recipe.rating) { parts.append(L10n.ratingSpoken(stars)) }
         parts.append(MacroSpokenSummary.macros(
             calories: suggestion.calories,
             protein: suggestion.protein,

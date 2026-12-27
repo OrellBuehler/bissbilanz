@@ -123,6 +123,8 @@ export async function seedSyncWorld(db: TestDB) {
 			...allNutrients,
 			barcode: '7610000000017',
 			isFavorite: true,
+			rating: 5,
+			ratingNote: 'Cremig, wieder kaufen 👍',
 			nutriScore: 'a',
 			novaGroup: 1,
 			additives: ['en:e330'],
@@ -254,6 +256,8 @@ export async function seedSyncWorld(db: TestDB) {
 			name: 'Overnight Oats 🥣',
 			totalServings: 3,
 			isFavorite: true,
+			rating: 4,
+			ratingNote: 'Mit Zimt',
 			imageUrl: '/uploads/fixture-recipe.webp',
 			cookedWeight: 600
 		},

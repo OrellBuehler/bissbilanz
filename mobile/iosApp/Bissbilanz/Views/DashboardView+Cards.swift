@@ -20,6 +20,26 @@ extension DashboardView {
         )
     }
 
+    // MARK: - How was it?
+
+    @ViewBuilder
+    var ratingPromptSection: some View {
+        if selectedDate.isToday, let question = ratingPrompt.question {
+            RatingPromptCard(
+                question: question,
+                stars: ratingPrompt.stars,
+                onRate: { stars in Task { await rateYesterdaysMeal(stars) } },
+                onDismiss: { ratingPrompt.dismiss() }
+            )
+        }
+    }
+
+    private func rateYesterdaysMeal(_ stars: Int?) async {
+        if await !ratingPrompt.rate(stars, foods: foodRepository, recipes: recipeRepository) {
+            toastMessage = L10n.ratingSaveFailed
+        }
+    }
+
     // MARK: - Weight Widget
 
     /// `fillHeight` stretches the card to its row partner's height when the

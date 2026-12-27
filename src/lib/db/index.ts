@@ -173,9 +173,15 @@ db.version(12).stores({
 	recipes: 'id, name, isFavorite, updatedAt, *labels'
 });
 
-// v13: workouts, plans, goals, own exercises and measurements. The running workout is
-// not stored here: it stays in localStorage until it is finished, like the running fast.
+// v13: `rating` serves the Rated tab; unrated foods (null or absent) are not in the index.
 db.version(13).stores({
+	foods:
+		'id, name, barcode, isFavorite, kind, updatedAt, brand, *labels, favKey, [kind+name], rating'
+});
+
+// v14: workouts, plans, goals, own exercises and measurements. The running workout is
+// not stored here: it stays in localStorage until it is finished, like the running fast.
+db.version(14).stores({
 	trainingSessions: 'id, date, startedAt',
 	trainingPlans: 'id',
 	trainingGoals: 'id, startDate',

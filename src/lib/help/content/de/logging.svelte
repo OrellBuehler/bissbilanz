@@ -6,7 +6,7 @@
 <ul class="mb-6 list-disc space-y-1 pl-6">
 	<li><strong>Suche</strong> — deine eigene Lebensmitteldatenbank, nach Name, Label oder Marke.</li>
 	<li>
-		<strong>Favoriten</strong> — mit Stern markierte Lebensmittel und Rezepte, ein Tipp genügt.
+		<strong>Favoriten</strong> — mit Herz markierte Lebensmittel und Rezepte, ein Tipp genügt.
 	</li>
 	<li><strong>Zuletzt verwendet</strong> — was du zuletzt erfasst hast.</li>
 	<li><strong>Rezepte</strong> — jedes von dir erstellte Rezept.</li>
@@ -38,8 +38,17 @@
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Favoriten</h2>
 <p class="mb-6">
-	Markiere ein Lebensmittel oder Rezept mit einem Stern, um es zu <strong>Favoriten</strong>
+	Markiere ein Lebensmittel oder Rezept mit dem Herz, um es zu <strong>Favoriten</strong>
 	hinzuzufügen — das erscheint auch als Dashboard-Widget zum Erfassen mit einem Tipp. In den Einstellungen
 	kannst du festlegen, ob ein Favorit anhand der Tageszeit einer Mahlzeit zugeordnet wird oder dich jedes
 	Mal danach fragt.
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">Bewertungen</h2>
+<p class="mb-6">
+	Gib einem Lebensmittel oder Rezept auf seiner Seite einen bis fünf Sterne und auf Wunsch eine
+	Notiz: praktisch für Fertiggerichte, die du wieder bestellen willst oder eben nicht. Tippe noch
+	einmal auf denselben Stern, um die Bewertung zu löschen. Der Tab <strong>Bewertet</strong> unter Lebensmittel
+	zeigt alles Bewertete, das Beste zuerst. Sobald du etwas bewertet hast, fragt die Seite Heute höchstens
+	einmal am Tag, wie die grösste noch unbewertete Mahlzeit von gestern war.
 </p>

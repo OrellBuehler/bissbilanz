@@ -336,6 +336,7 @@ class BulkFoodUploader(
             isFavorite = if (food.isFavorite) 1L else 0L,
             barcode = food.barcode,
             jsonData = json.encodeToString(food),
+            rating = food.rating?.toLong(),
         )
         queries.updateFoodKeys(servingUnit = food.servingUnit.value, updatedAt = food.updatedAt, id = food.id)
     }

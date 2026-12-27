@@ -4,7 +4,9 @@
 </p>
 <ul class="mb-6 list-disc space-y-1 pl-6">
 	<li><strong>Search</strong> — your own food database, by name, label or brand.</li>
-	<li><strong>Favorites</strong> — foods and recipes you've starred, one tap to log.</li>
+	<li>
+		<strong>Favorites</strong> — foods and recipes you've marked with the heart, one tap to log.
+	</li>
 	<li><strong>Recent</strong> — whatever you logged most recently.</li>
 	<li><strong>Recipes</strong> — any recipe you've built.</li>
 	<li>
@@ -33,7 +35,15 @@
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Favorites</h2>
 <p class="mb-6">
-	Star any food or recipe to add it to <strong>Favorites</strong>, which also shows up as a
-	dashboard widget for one-tap logging. In Settings you can decide whether a favorite is assigned to
-	a meal by time of day, or asks you which meal each time.
+	Tap the heart on any food or recipe to add it to <strong>Favorites</strong>, which also shows up
+	as a dashboard widget for one-tap logging. In Settings you can decide whether a favorite is
+	assigned to a meal by time of day, or asks you which meal each time.
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">Ratings</h2>
+<p class="mb-6">
+	Give a food or recipe one to five stars on its own page, with a note if you like: useful for ready
+	meals you want to order again, or never again. Tap the same star once more to clear the rating.
+	The <strong>Rated</strong> tab under Foods lists everything you rated, best first. Once you have rated
+	something, Today may ask how yesterday's biggest unrated meal was, at most once a day.
 </p>

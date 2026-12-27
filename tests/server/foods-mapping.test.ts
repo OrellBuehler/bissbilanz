@@ -17,6 +17,7 @@ describe('toFoodInsert', () => {
 		const row = toFoodInsert('user-id', input);
 		expect(row.userId).toBe('user-id');
 		expect(row.name).toBe('Oats');
+		expect(row).toMatchObject({ rating: null, ratingNote: null });
 	});
 });
 

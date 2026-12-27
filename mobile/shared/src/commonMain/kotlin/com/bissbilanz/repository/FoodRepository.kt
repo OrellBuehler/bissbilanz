@@ -30,14 +30,17 @@ import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.sync.rewriteQueuedCreate
 import com.bissbilanz.userdata.CachedEntry
 import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.RatingEdit
 import com.bissbilanz.util.caseInsensitiveNamePattern
 import com.bissbilanz.util.catalogLabels
 import com.bissbilanz.util.changes
 import com.bissbilanz.util.changesEntries
+import com.bissbilanz.util.cleared
 import com.bissbilanz.util.clearedFoodKeys
 import com.bissbilanz.util.computeRecipePerServingMacros
 import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.isTempId
+import com.bissbilanz.util.jsonKeys
 import com.bissbilanz.util.mergeOpenFoodFactsOntoFood
 import com.bissbilanz.util.newTempId
 import com.bissbilanz.util.normalizeLabel
@@ -45,6 +48,7 @@ import com.bissbilanz.util.normalizeLabels
 import com.bissbilanz.util.openFoodFactsProductToFoodCreate
 import com.bissbilanz.util.runHook
 import com.bissbilanz.util.sameContentAs
+import com.bissbilanz.util.toFoodUpdate
 import com.bissbilanz.util.withCurrentFood
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -141,6 +145,14 @@ class FoodRepository(
     fun favorites(): Flow<List<Food>> =
         db.userDataDatabaseQueries
             .selectFavorites()
+            .asFlow()
+            .mapToList(Dispatchers.IO)
+            .map { rows -> rows.mapNotNull { json.decodeOrNull<Food>(it.jsonData) } }
+
+    /** Every rated food, by name. */
+    fun ratedFoods(): Flow<List<Food>> =
+        db.userDataDatabaseQueries
+            .selectRatedFoods()
             .asFlow()
             .mapToList(Dispatchers.IO)
             .map { rows -> rows.mapNotNull { json.decodeOrNull<Food>(it.jsonData) } }
@@ -413,6 +425,8 @@ class FoodRepository(
                     additives = null,
                     ingredientsText = null,
                     imageUrl = recent.imageUrl,
+                    rating = recent.rating,
+                    ratingNote = recent.ratingNote,
                 )
             }
         _recentFoods.value = withPendingChanges(recents)
@@ -495,7 +509,7 @@ class FoodRepository(
         val tempFood = cached?.withQueuedEdit(body, cleared) ?: mergeEditOntoCached(foodCreateToFood(food, id), cached)
         withContext(ioDispatcher) { cacheFood(tempFood) }
         if (id.isTempId()) {
-            coalesceQueuedCreate(id, food, cleared)
+            coalesceQueuedCreate(id, json.encodeToJsonElement(food).jsonObject, cleared)
         } else if (!bulkPending) {
             syncQueue.enqueue(SyncOperation.UpdateFood(id, body, cleared))
         }
@@ -536,6 +550,35 @@ class FoodRepository(
             syncQueue.enqueue(SyncOperation.ToggleFavorite(id, isFavorite))
         }
         _recentFoods.value = _recentFoods.value.map { if (it.id == id) it.copy(isFavorite = isFavorite) else it }
+        errorReporter.runHook { onFoodChanged?.invoke() }
+        return updated
+    }
+
+    /**
+     * Saves the user's stars or note, and nothing else, for the reason [toggleFavorite] gives.
+     * Returns the updated food when there was a cached copy to update.
+     */
+    suspend fun rateFood(
+        id: String,
+        edit: RatingEdit,
+    ): Food? {
+        @Suppress("NAME_SHADOWING")
+        val id = resolveId(id)
+        val body = json.encodeToString(edit.toFoodUpdate())
+        val cleared = edit.cleared().jsonKeys()
+        val updated =
+            getFoodCached(id)?.withQueuedEdit(body, cleared)?.also { withContext(ioDispatcher) { cacheFood(it) } }
+        if (id.isTempId()) {
+            json.decodeOrNull<JsonObject>(body)?.let { coalesceQueuedCreate(id, it, cleared) }
+        } else if (!isLocalOnly(id)) {
+            syncQueue.enqueue(SyncOperation.PatchFood(id, body, cleared))
+        }
+        if (updated != null) {
+            _recentFoods.value =
+                _recentFoods.value.map {
+                    if (it.id == id) it.copy(rating = updated.rating, ratingNote = updated.ratingNote) else it
+                }
+        }
         errorReporter.runHook { onFoodChanged?.invoke() }
         return updated
     }
@@ -863,12 +906,11 @@ class FoodRepository(
      */
     private suspend fun coalesceQueuedCreate(
         tempId: String,
-        food: FoodCreate,
+        edit: JsonObject,
         cleared: List<String>,
     ) {
         syncQueue.rewriteQueuedCreate("foods", tempId) { op ->
             val create = op as? SyncOperation.CreateFood ?: return@rewriteQueuedCreate null
-            val edit = json.encodeToJsonElement(food).jsonObject
             val queued = json.decodeOrNull<JsonObject>(create.body) ?: JsonObject(emptyMap())
             create.copy(body = JsonObject(queued + edit - cleared.toSet()).toString())
         }
@@ -1115,6 +1157,7 @@ class FoodRepository(
                     is SyncOperation.SetFoodImage -> food.copy(imageUrl = op.imageUrl)
                     is SyncOperation.SetFoodLabels -> food.copy(labels = normalizeLabels(op.labels).sorted())
                     is SyncOperation.UpdateFood -> food.withQueuedEdit(op.body, op.clearedKeys) ?: return null
+                    is SyncOperation.PatchFood -> food.withQueuedEdit(op.body, op.clearedKeys) ?: return null
                     else -> food
                 }
         }
@@ -1288,6 +1331,7 @@ class FoodRepository(
             isFavorite = if (food.isFavorite) 1L else 0L,
             barcode = food.barcode,
             jsonData = json.encodeToString(food),
+            rating = food.rating?.toLong(),
         )
         db.userDataDatabaseQueries.updateFoodKeys(servingUnit = food.servingUnit.value, updatedAt = food.updatedAt, id = food.id)
     }
@@ -1349,6 +1393,8 @@ class FoodRepository(
                 additives = edited.additives ?: cached.additives,
                 ingredientsText = edited.ingredientsText ?: cached.ingredientsText,
                 labels = cached.labels,
+                rating = edited.rating ?: cached.rating,
+                ratingNote = edited.ratingNote ?: cached.ratingNote,
                 createdAt = cached.createdAt,
                 updatedAt = cached.updatedAt,
                 serverModifiedAt = cached.serverModifiedAt,
@@ -1378,6 +1424,8 @@ class FoodRepository(
             additives = food.additives,
             ingredientsText = food.ingredientsText,
             imageUrl = food.imageUrl,
+            rating = food.rating,
+            ratingNote = food.ratingNote,
             saturatedFat = food.saturatedFat,
             monounsaturatedFat = food.monounsaturatedFat,
             polyunsaturatedFat = food.polyunsaturatedFat,
@@ -1432,7 +1480,10 @@ class FoodRepository(
 
         private val DELTA_OVERLAP = 1.minutes
         private val PRUNE_INTERVAL = 24.hours
-        private const val FOODS_CHECKPOINT_KEY = "foods_delta_checkpoint"
+
+        // Renamed when a cached food gained its rating: rows an older build stored lack it, so
+        // the feed is read once more from the start.
+        private const val FOODS_CHECKPOINT_KEY = "foods_delta_checkpoint_rating"
         private const val FOODS_PRUNE_KEY = "foods_last_prune"
 
         /** A proxy's "server unreachable" answers (a deploy restart, an upstream outage). */

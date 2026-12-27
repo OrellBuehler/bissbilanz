@@ -9,6 +9,7 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
 	import AddButton from './AddButton.svelte';
+	import RatingMark from './RatingMark.svelte';
 	import { macroLine } from './MacroLine.svelte';
 	import { cn } from '$lib/utils';
 	import { formatGrams, formatKcal } from '$lib/utils/number';
@@ -39,7 +40,9 @@
 		onAdd?: () => void;
 		addLabel?: string;
 		busy?: boolean;
-		/** After the name, e.g. a favourite star. */
+		/** The user's stars (1 to 5), after the name; nothing while unrated. */
+		rating?: number | null;
+		/** After the name, e.g. the heart of a favourite. */
 		badge?: Snippet;
 		/** Extra trailing controls after the "+", e.g. a "…" menu. */
 		trailing?: Snippet;
@@ -62,6 +65,7 @@
 		onAdd,
 		addLabel,
 		busy = false,
+		rating,
 		badge,
 		trailing,
 		ariaLabel,
@@ -110,6 +114,7 @@
 	<span class="flex min-w-0 flex-1 flex-col gap-[3px]">
 		<span class="flex min-w-0 items-center gap-1.5">
 			<span class="type-body truncate text-ink">{name}</span>
+			{#if rating}<RatingMark {rating} />{/if}
 			{@render badge?.()}
 		</span>
 		{#if detail}

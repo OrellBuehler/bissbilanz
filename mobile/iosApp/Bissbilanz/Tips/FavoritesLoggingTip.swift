@@ -3,7 +3,7 @@ import TipKit
 
 /// Nudges a food logged often enough to be marked a favorite, for one-tap
 /// re-logging from the Favorites tab or a Home Screen widget. Anchored on the
-/// favorite-toggle star in `FoodDetailView`.
+/// favorite-toggle heart in `FoodDetailView`.
 struct FavoritesLoggingTip: Tip {
     var title: Text {
         Text(L10n.tipFavoritesTitle)
@@ -14,7 +14,7 @@ struct FavoritesLoggingTip: Tip {
     }
 
     var image: Image? {
-        Image(systemName: "star")
+        Image(systemName: "heart")
     }
 
     var actions: [Action] {

@@ -84,6 +84,8 @@ import kotlinx.serialization.encoding.*
  * @param alcohol
  * @param water
  * @param salt
+ * @param rating
+ * @param ratingNote
  * @param offCheckedAt When the server last got a definite answer (found or not found) from Open Food Facts for the barcode; null if never. Server-owned.
  * @param labels
  * @param createdAt
@@ -155,6 +157,8 @@ data class Food(
     @SerialName(value = "alcohol") val alcohol: kotlin.Double? = null,
     @SerialName(value = "water") val water: kotlin.Double? = null,
     @SerialName(value = "salt") val salt: kotlin.Double? = null,
+    @SerialName(value = "rating") val rating: kotlin.Int? = null,
+    @SerialName(value = "ratingNote") val ratingNote: kotlin.String? = null,
     // When the server last got a definite answer (found or not found) from Open Food Facts for the barcode; null if never. Server-owned.
     @SerialName(value = "offCheckedAt") val offCheckedAt: kotlin.String? = null,
     @SerialName(value = "labels") val labels: kotlin.collections.List<kotlin.String>? = null,

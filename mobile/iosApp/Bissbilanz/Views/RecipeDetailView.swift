@@ -64,6 +64,7 @@ struct RecipeDetailView: View {
                     foodNames: foodNames,
                     showsHeader: showsCloseButton,
                     header: { headerRow(recipe) },
+                    onRate: { patch in Task { await rate(patch) } },
                     onCook: { showCooking = true }
                 )
             }
@@ -304,6 +305,15 @@ struct RecipeDetailView: View {
         }
     }
 
+    private func rate(_ patch: RatingPatch) async {
+        do {
+            recipe = try await recipeRepository.rate(id: recipeId, patch)
+        } catch {
+            ErrorReporter.captureWarning("Rating a recipe failed", context: ["reason": ErrorReporter.reason(for: error)])
+            toastMessage = L10n.ratingSaveFailed
+        }
+    }
+
     /// Copies the recipe under a new name and opens the copy in the editor —
     /// see `RecipeRepository.duplicateRecipe` for why the image is never copied.
     private func duplicateRecipe() async {
@@ -361,14 +371,15 @@ private struct RecipeDetailActions: View {
     }
 }
 
-/// The scrolling page: the headline, "Start cooking" when there are steps,
-/// then the ledgers.
+/// The scrolling page: the headline, the user's rating, "Start cooking" when
+/// there are steps, then the ledgers.
 private struct RecipeDetailContent<Header: View>: View {
     let recipe: Recipe
     let servings: Double
     let foodNames: [String: String]
     let showsHeader: Bool
     @ViewBuilder let header: () -> Header
+    let onRate: (RatingPatch) -> Void
     let onCook: () -> Void
 
     var body: some View {
@@ -379,6 +390,7 @@ private struct RecipeDetailContent<Header: View>: View {
                         .padding(.top, 8)
                 }
                 RecipeDetailHeadline(recipe: recipe, servings: servings)
+                RatingSection(rating: recipe.rating, note: recipe.ratingNote, onEdit: onRate)
                 // Cooking mode is about following steps — the ingredient list
                 // is already on this screen — so it is only offered once there
                 // are some.
@@ -457,7 +469,7 @@ private struct RecipeDetailHeadline: View {
     }
 }
 
-/// The name in the detail title style, with a quiet star for a favourite.
+/// The name in the detail title style, with a quiet heart for a favourite.
 private struct RecipeDetailTitle: View {
     let name: String
     let isFavorite: Bool
@@ -466,7 +478,7 @@ private struct RecipeDetailTitle: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             LedgerTitle(name, type: .titleLarge)
             if isFavorite {
-                Image(systemName: "star.fill")
+                Image(systemName: "heart.fill")
                     .font(.ledger(.subheadline))
                     .foregroundStyle(Ledger.tertiary)
                     .accessibilityLabel(L10n.favorite)

@@ -16,6 +16,8 @@
 			"logCount": 2,
 			"name": "sample-name",
 			"protein": 30,
+			"rating": 3,
+			"ratingNote": "sample-ratingNote",
 			"servingSize": 100,
 			"servingUnit": "g",
 			"updatedAt": "sample-updatedAt",

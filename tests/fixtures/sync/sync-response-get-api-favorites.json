@@ -70,6 +70,8 @@
 						"salt": 53.8,
 						"barcode": "7610000000017",
 						"isFavorite": true,
+						"rating": 5,
+						"ratingNote": "Cremig, wieder kaufen 👍",
 						"nutriScore": "a",
 						"novaGroup": 1,
 						"additives": ["en:e330"],
@@ -97,6 +99,8 @@
 						"fat": 16.1,
 						"fiber": 0.1,
 						"isFavorite": true,
+						"rating": 4,
+						"ratingNote": "Mit Zimt",
 						"type": "recipe",
 						"logCount": 1
 					}
@@ -177,6 +181,8 @@
 						"salt": 53.8,
 						"barcode": "7610000000017",
 						"isFavorite": true,
+						"rating": 5,
+						"ratingNote": "Cremig, wieder kaufen 👍",
 						"nutriScore": "a",
 						"novaGroup": 1,
 						"additives": ["en:e330"],
@@ -205,6 +211,8 @@
 						"fat": 16.1,
 						"fiber": 0.1,
 						"isFavorite": true,
+						"rating": 4,
+						"ratingNote": "Mit Zimt",
 						"type": "recipe",
 						"logCount": 1,
 						"zzFutureField": { "addedIn": "9.9.9", "nested": [1, "two", null, { "deep": true }] }

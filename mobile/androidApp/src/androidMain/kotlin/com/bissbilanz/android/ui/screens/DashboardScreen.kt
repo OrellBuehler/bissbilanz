@@ -25,7 +25,9 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -83,6 +85,7 @@ import com.bissbilanz.android.ui.components.MealBreakdownWidget
 import com.bissbilanz.android.ui.components.MealLedger
 import com.bissbilanz.android.ui.components.NotesCard
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.RatingPromptCard
 import com.bissbilanz.android.ui.components.RecapBanner
 import com.bissbilanz.android.ui.components.RecipeSuggestionsWidget
 import com.bissbilanz.android.ui.components.SecondaryButton
@@ -97,6 +100,8 @@ import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.DashboardViewModel
+import com.bissbilanz.android.ui.viewmodels.RatingPromptViewModel
+import com.bissbilanz.android.ui.viewmodels.RatingQuestion
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.DashboardSection
 import com.bissbilanz.android.util.dayLabel
@@ -165,6 +170,9 @@ fun DashboardScreen(navController: NavController) {
     val haptic = rememberHaptic()
 
     UiMessageSnackbar(snackbarMessage, snackbarHostState, viewModel::clearSnackbar)
+    val ratingPrompt: RatingPromptViewModel = koinViewModel()
+    val ratingQuestion by ratingPrompt.question.collectAsStateWithLifecycle()
+    RatingAnswerSnackbar(ratingPrompt, snackbarHostState, onAddNote = { navController.navigate(it.route) })
     val loggedFormat = stringResource(R.string.dashboard_favorite_logged)
 
     // Re-checked on every resume and again at each midnight while the dashboard stays
@@ -202,6 +210,7 @@ fun DashboardScreen(navController: NavController) {
     }
 
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    LaunchedEffect(today) { ratingPrompt.show(today) }
 
     val tipStore: TipStore = koinInject()
     val tipFoodLoggedCount by tipStore.foodLoggedCount.collectAsStateWithLifecycle()
@@ -367,6 +376,16 @@ fun DashboardScreen(navController: NavController) {
                             ),
                         ),
                 )
+
+                ratingQuestion?.takeIf { selectedDate == today }?.let { question ->
+                    Spacer(modifier = Modifier.height(Dimens.CardGap))
+                    RatingPromptCard(
+                        question = question,
+                        onRate = { ratingPrompt.rate(question, it) },
+                        onDismiss = { ratingPrompt.dismiss(question) },
+                        onOpen = { navController.navigate(question.route) },
+                    )
+                }
 
                 if (activeTipId == TipIds.WIDGETS) {
                     Spacer(modifier = Modifier.height(Dimens.CardGap))
@@ -650,5 +669,38 @@ private fun RefreshErrorState(onRetry: () -> Unit) {
         SecondaryButton(onClick = onRetry) {
             Text(stringResource(R.string.dashboard_retry))
         }
+    }
+}
+
+/** "Every Curry: 4 of 5 stars", with the way to add a note while the meal is still in mind. */
+@Composable
+private fun RatingAnswerSnackbar(
+    viewModel: RatingPromptViewModel,
+    snackbarHostState: SnackbarHostState,
+    onAddNote: (RatingQuestion) -> Unit,
+) {
+    val answer by viewModel.answer.collectAsStateWithLifecycle()
+    val addNote = stringResource(R.string.rating_add_note)
+    val message =
+        answer?.let {
+            val stars = it.stars
+            if (stars ==
+                null
+            ) {
+                stringResource(R.string.rating_save_failed)
+            } else {
+                stringResource(R.string.rating_saved, it.question.name, stars)
+            }
+        }
+    LaunchedEffect(answer) {
+        val shown = answer ?: return@LaunchedEffect
+        val result =
+            snackbarHostState.showSnackbar(
+                message.orEmpty(),
+                actionLabel = addNote.takeIf { shown.stars != null },
+                duration = SnackbarDuration.Long,
+            )
+        viewModel.clearAnswer()
+        if (result == SnackbarResult.ActionPerformed) onAddNote(shown.question)
     }
 }

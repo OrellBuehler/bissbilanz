@@ -280,6 +280,7 @@ class LocalDataMigrator(
                 isFavorite = row.isFavorite,
                 barcode = row.barcode,
                 jsonData = food?.let { json.encodeToString(it) } ?: row.jsonData,
+                rating = row.rating,
             )
             remapFoodReferences(row.id, newId)
         }
@@ -588,6 +589,7 @@ class LocalDataMigrator(
                     isFavorite = if (server.isFavorite) 1L else 0L,
                     barcode = server.barcode,
                     jsonData = json.encodeToString(server),
+                    rating = server.rating?.toLong(),
                 )
                 remapFoodReferences(row.id, server.id)
             }
@@ -634,6 +636,8 @@ class LocalDataMigrator(
                     totalServings = cached.totalServings,
                     ingredients = ingredients,
                     isFavorite = cached.isFavorite,
+                    rating = cached.rating,
+                    ratingNote = cached.ratingNote,
                     imageUrl = uploadableImageUrl(cached.imageUrl),
                     cookedWeight = cached.cookedWeight,
                     steps =
@@ -1115,6 +1119,8 @@ class LocalDataMigrator(
             salt = salt,
             barcode = barcode,
             isFavorite = isFavorite,
+            rating = rating,
+            ratingNote = ratingNote,
             nutriScore = nutriScore?.let { score -> FoodCreate.NutriScore.entries.firstOrNull { it.value == score } },
             novaGroup = novaGroup,
             additives = additives,

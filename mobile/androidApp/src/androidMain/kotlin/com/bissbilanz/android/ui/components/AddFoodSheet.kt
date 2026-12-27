@@ -565,6 +565,7 @@ private fun LazyListScope.fitRows(
                 onClick = { picker.onExpand(key) },
                 onAdd = { log(servings) },
                 addDescription = stringResource(R.string.log_food_fits_add, amount, name),
+                rating = food?.rating ?: recipe?.rating,
             )
         }
     }
@@ -769,6 +770,7 @@ private fun LazyListScope.foodRows(
                 name = food.name,
                 brand = food.brand,
                 macros = PickMacros(food.calories, food.protein, food.carbs, food.fat),
+                rating = food.rating,
                 onClick = { picker.onExpand(key) },
                 onAddOne = { picker.log.food(food, 1.0) },
             )
@@ -803,6 +805,7 @@ private fun LazyListScope.recipeRows(
                 name = recipe.name,
                 brand = null,
                 macros = PickMacros(recipe.calories, recipe.protein, recipe.carbs, recipe.fat),
+                rating = recipe.rating,
                 onClick = { picker.onExpand(key) },
                 onAddOne = { picker.log.recipe(recipe, 1.0) },
             )
@@ -872,6 +875,7 @@ private fun PickRow(
     name: String,
     brand: String?,
     macros: PickMacros,
+    rating: Int?,
     onClick: () -> Unit,
     onAddOne: () -> Unit,
 ) {
@@ -883,6 +887,7 @@ private fun PickRow(
         onClick = onClick,
         onAdd = onAddOne,
         addDescription = stringResource(R.string.log_food_add_one, name),
+        rating = rating,
     )
 }
 

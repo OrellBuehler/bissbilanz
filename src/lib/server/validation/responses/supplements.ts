@@ -1,7 +1,7 @@
 import 'zod-openapi';
 import { z } from 'zod';
 import { SCHEDULE_RULE_GRAMMAR } from '../supplements';
-import { foodKindField, nutrientFields } from './foods';
+import { foodKindField, nutrientFields, ratingResponseFields } from './foods';
 
 // The whole foods row of the ingredient. Everything after ingredientsText was
 // sent before it was documented, so it stays optional for cached copies.
@@ -23,6 +23,7 @@ const backingFoodSchema = z
 		...nutrientFields,
 		barcode: z.string().nullable().optional(),
 		isFavorite: z.boolean().optional(),
+		...ratingResponseFields,
 		nutriScore: z.string().nullable().optional(),
 		novaGroup: z.number().int().nullable().optional(),
 		additives: z.array(z.string()).nullable().optional(),

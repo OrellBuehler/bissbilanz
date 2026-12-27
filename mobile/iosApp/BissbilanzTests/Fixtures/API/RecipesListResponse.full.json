@@ -12,6 +12,8 @@
 			"labels": ["sample-labels"],
 			"name": "sample-name",
 			"protein": 30,
+			"rating": 3,
+			"ratingNote": "sample-ratingNote",
 			"stepCount": 3,
 			"totalServings": 4
 		}

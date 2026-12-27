@@ -12,6 +12,8 @@
 		protein: number;
 		carbs: number;
 		fat: number;
+		rating?: number | null;
+		ratingNote?: string | null;
 	};
 
 	type Props = {
@@ -22,6 +24,8 @@
 		selecting?: boolean;
 		selectedIds?: string[];
 		onToggleSelect?: (id: string) => void;
+		/** The note on the rating as the second line, without the stars (the Rated groups name them). */
+		notes?: boolean;
 		/** Shown instead of the default "no foods yet" message. */
 		empty?: Snippet;
 	};
@@ -32,6 +36,7 @@
 		selecting = false,
 		selectedIds = [],
 		onToggleSelect,
+		notes = false,
 		empty
 	}: Props = $props();
 
@@ -51,11 +56,14 @@
 {:else}
 	<ul class="flex flex-col">
 		{#each foods as food (food.id)}
+			{@const note = notes ? food.ratingNote?.trim() : ''}
 			<li>
 				<PickRow
 					name={food.name}
 					brand={food.brand}
 					macros={food}
+					rating={notes ? undefined : food.rating}
+					detail={note ? quoted : undefined}
 					calories={food.calories}
 					href="/foods/{food.id}"
 					onclick={selecting ? () => onToggleSelect?.(food.id) : undefined}
@@ -64,6 +72,7 @@
 					onAdd={onLog ? () => onLog(food.id) : undefined}
 					addLabel={m.ledger_foods_log_food({ name: food.name })}
 				/>
+				{#snippet quoted()}{m.ledger_rating_note_quote({ note: note ?? '' })}{/snippet}
 			</li>
 		{/each}
 	</ul>

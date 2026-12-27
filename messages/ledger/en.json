@@ -95,5 +95,22 @@
 	"ledger_fits_carbs": "+{value} g carbs",
 	"ledger_fits_fat": "+{value} g fat",
 	"ledger_fits_fiber": "+{value} g fiber",
-	"ledger_fits_add": "Add {name} ({amount})"
+	"ledger_fits_add": "Add {name} ({amount})",
+	"ledger_rating": "Rating",
+	"ledger_rating_star": "1 star",
+	"ledger_rating_stars": "{count} stars",
+	"ledger_rating_of_five": "{count} of 5",
+	"ledger_rating_spoken": "Rated {count} of 5",
+	"ledger_rating_note": "Note",
+	"ledger_rating_note_placeholder": "What was good, what wasn't?",
+	"ledger_rating_note_quote": "“{note}”",
+	"ledger_rating_tab": "Rated",
+	"ledger_rating_empty_title": "Nothing rated yet",
+	"ledger_rating_empty_message": "Open a food and tap its stars. Everything you rate is listed here, best first.",
+	"ledger_rating_no_match": "No rated food matches “{query}”",
+	"ledger_rating_search_all": "Search all foods",
+	"ledger_rating_prompt_title": "How was it?",
+	"ledger_rating_prompt_dismiss": "Don't ask about {name} again",
+	"ledger_rating_saved": "{name}: {count} of 5 stars",
+	"ledger_rating_add_note": "Add note"
 }

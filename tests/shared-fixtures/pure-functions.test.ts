@@ -17,6 +17,7 @@ import {
 import { recipeScaleFactor, scaleIngredients } from '$lib/utils/recipe-scaling';
 import { isVolumeBasis, parseDecimal, parseRows } from '$lib/label-parser';
 import { todayHero } from '$lib/utils/today-hero';
+import { ratingPrompt, type RatingPromptInput } from '$lib/utils/rating-prompt';
 import {
 	formatScheduleRule,
 	isScheduleDue,
@@ -222,6 +223,8 @@ function run(c: FixtureCase): unknown {
 			return ruleText(scheduleRuleFromLegacy(i.scheduleType, i.scheduleDays));
 		case 'legacyScheduleFromRule':
 			return legacyScheduleFromRule(parseScheduleRule(i.rule)!);
+		case 'ratingPrompt':
+			return ratingPrompt(i as unknown as RatingPromptInput);
 		case 'supplementScheduleRule':
 			return ruleText(supplementScheduleRule(i as Parameters<typeof supplementScheduleRule>[0]));
 		case 'nextScheduleDay':
@@ -252,6 +255,7 @@ for (const file of [
 	'label-parsing.json',
 	'budget-suggestions.json',
 	'today-hero.json',
+	'rating-prompt.json',
 	'nutrient-references.json',
 	'apple-nonce.json',
 	'chat-steps.json',
