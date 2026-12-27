@@ -13,6 +13,7 @@ func Routes(r *web.Router) {
 	foodRoutes(r)
 	recipeRoutes(r)
 	entryRoutes(r)
+	favoriteRoutes(r)
 }
 
 var (
