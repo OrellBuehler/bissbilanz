@@ -8,6 +8,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/widgets"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/zod"
 )
 
@@ -184,7 +185,7 @@ func joinPath(issue *js.Object) string {
 }
 
 // NotifyWidgets is notifyWidgetChange, for the writes of tools.
-var NotifyWidgets = func(userID string) {}
+var NotifyWidgets = func(userID string) { widgets.Notify(userID, "") }
 
 // widgetTools is WIDGET_TOOLS, the writes that change what the widgets draw.
 var widgetTools = map[string]bool{

@@ -318,7 +318,9 @@ func testCalls(t *testing.T, cases []any) {
 		c := item.(*js.Object)
 		t.Run(str(c.Get("name")), func(t *testing.T) {
 			reset(t, c.Get("setup"))
+			upstream.mu.Lock()
 			upstream.replies, upstream.requests = list(c.Get("replies")), []any{}
+			upstream.mu.Unlock()
 			events := []any{}
 			o := callOptions(c.Get("options").(*js.Object))
 			if stream, ok := c.Get("stream").(*js.Object); ok {
@@ -359,7 +361,10 @@ func testCalls(t *testing.T, cases []any) {
 				value = js.NewObject("message", message, "requestId", response.RequestID)
 			}
 			same(t, "result", outcome(value, err), c.Get("result"))
-			same(t, "requests", upstream.requests, c.Get("requests"))
+			upstream.mu.Lock()
+			requests := upstream.requests
+			upstream.mu.Unlock()
+			same(t, "requests", requests, c.Get("requests"))
 			same(t, "events", events, c.Get("events"))
 			same(t, "rows", usageRows(t), c.Get("rows"))
 		})
