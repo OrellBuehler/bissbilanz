@@ -492,3 +492,87 @@ scenario('a standalone stream the client leaves', async (t) => {
 	await client.delete();
 	await open;
 });
+
+scenario('odd ids, bytes and addresses', async (t) => {
+	const user = await t.user();
+	const client = mcp(t, user);
+	await client.initialize();
+	await client.call('log_weight', { weightKg: 80, date: '2026-04-02' });
+	for (const uri of [
+		'weight://latest',
+		'weight://LATEST',
+		'weight://latest/',
+		'weight://latest?x=1',
+		'weight://2026-01-01/2026-12-31',
+		'weight://2026-01-01/2026-12-31#f',
+		'weight://2026-12-31/2026-01-01',
+		'weight://a b/c',
+		'weight://%32026-01-01/2026-12-31',
+		'weight://2026-02-30/2026-12-31',
+		' weight://latest ',
+		'https://example.com/a/../b'
+	]) {
+		await client.read(uri);
+	}
+	for (const id of ['', 'ü😀\u2028', 9007199254740991, -5, '__proto__']) {
+		await client.post({ jsonrpc: '2.0', id, method: 'ping' });
+	}
+	for (const raw of [
+		'{"jsonrpc":"2.0","id":9007199254740993,"method":"ping"}',
+		'{"jsonrpc":"2.0","id":1e3,"method":"ping"}',
+		'{"jsonrpc":"2.0","id":1,"id":2,"method":"ping"}',
+		'{"jsonrpc":"2.0","id":1,"method":"ping","__proto__":{}}',
+		'{"jsonrpc":"2.0","id":1,"method":"ping","params":{"__proto__":{}}}',
+		'{"jsonrpc":"2.0","id":1,"method":"ping","params":null}',
+		'{"jsonrpc":"2.0","id":1,"method":"ping","params":[]}',
+		'{"jsonrpc":"2.0","id":1,"method":"\\ud800"}',
+		'{"jsonrpc":"2.0","id":"\\ud800","method":"ping"}'
+	]) {
+		const status =
+			/ping","(__proto__|params":(null|\[))/.test(raw) || raw.includes('993') ? 400 : undefined;
+		await client.post(undefined, { raw, status });
+	}
+	await client.post(undefined, {
+		raw: () =>
+			Buffer.concat([
+				Buffer.from(
+					'{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"log_weight","arguments":{"weightKg":81,"date":"2026-04-03","notes":"a'
+				),
+				Buffer.from([0xff, 0xc3, 0x28]),
+				Buffer.from('b"}}}')
+			])
+	});
+	await client.call('get_weight');
+	await client.get({ headers: { 'last-event-id': '1', accept: 'TEXT/EVENT-STREAM' }, status: 406 });
+});
+
+scenario(
+	'initialize as a notification and without jsonrpc',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		const params = {
+			protocolVersion: '2025-03-26',
+			capabilities: {},
+			clientInfo: { name: 'a', version: '1' }
+		};
+		const headers = { accept: ACCEPT, 'content-type': 'application/json' };
+		for (const body of [
+			{ jsonrpc: '2.0', method: 'initialize', params },
+			[{ jsonrpc: '2.0', method: 'initialize', params }],
+			[{ jsonrpc: '2.0', id: 1, method: 'initialize', params }]
+		]) {
+			await t.req(user, 'POST', '/api/mcp', { raw: JSON.stringify(body), headers });
+		}
+		await t.req(user, 'POST', '/api/mcp', {
+			raw: JSON.stringify({ method: 'initialize', params }),
+			headers,
+			status: 400
+		});
+		await t.req(user, 'POST', '/api/mcp', {
+			raw: '['.repeat(9000) + ']'.repeat(9000),
+			headers,
+			status: 400
+		});
+	},
+	{ refusals: true }
+);
