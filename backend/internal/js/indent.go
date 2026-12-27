@@ -1,0 +1,44 @@
+package js
+
+// Indent is JSON.stringify(v, null, 2) of a dynamic value: nil, bool, float64,
+// string, time.Time, []any and *Object.
+func Indent(v any) []byte { return appendIndented(nil, v, "") }
+
+func appendIndented(b []byte, v any, indent string) []byte {
+	inner := indent + "  "
+	switch x := v.(type) {
+	case []any:
+		if len(x) == 0 {
+			return append(b, "[]"...)
+		}
+		b = append(b, '[')
+		for i, item := range x {
+			if i > 0 {
+				b = append(b, ',')
+			}
+			b = append(append(b, '\n'), inner...)
+			b = appendIndented(b, item, inner)
+		}
+		return append(append(append(b, '\n'), indent...), ']')
+	case *Object:
+		b = append(b, '{')
+		wrote := false
+		x.Each(func(key string, item any) {
+			if IsUndefined(item) {
+				return
+			}
+			if wrote {
+				b = append(b, ',')
+			}
+			wrote = true
+			b = append(append(b, '\n'), inner...)
+			b = append(AppendJSON(b, key), ": "...)
+			b = appendIndented(b, item, inner)
+		})
+		if wrote {
+			b = append(append(b, '\n'), indent...)
+		}
+		return append(b, '}')
+	}
+	return AppendJSON(b, v)
+}
