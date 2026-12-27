@@ -91,7 +91,6 @@ object PendingChatDraft {
  * Like [PendingNavigation], the request outlives the trip through the UI: the intent is read
  * before anything is composed, and the chat only exists once the app is past sign-in.
  */
-
 object PendingChatShare {
     data class Request(
         val photos: List<ByteArray>,
