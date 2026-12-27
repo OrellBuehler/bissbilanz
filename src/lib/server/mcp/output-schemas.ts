@@ -164,6 +164,20 @@ export const TOOL_OUTPUT = {
 		topFoods: z.array(opaque),
 		recipes: z.array(opaque),
 		mealTypes: z.array(z.unknown()),
-		notes: z.array(z.string())
+		notes: z.array(z.string()),
+		plannedMeals: z.array(opaque).optional()
+	},
+	get_meal_plan: {
+		from: z.string(),
+		to: z.string(),
+		calorieGoal: z.number().nullable(),
+		meals: z.array(opaque),
+		days: z.array(opaque),
+		weeks: z.array(opaque)
+	},
+	get_shopping_list: {
+		open: z.number().int(),
+		ticked: z.number().int(),
+		departments: z.array(opaque)
 	}
 } as const;

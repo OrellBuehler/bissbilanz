@@ -9,6 +9,24 @@
  */
 
 import { shiftDate } from '$lib/utils/dates';
+import { planWeek, weekStart } from '$lib/meal-plan/plan';
+import { groupShoppingItems } from '$lib/meal-plan/shopping';
+import type { ShoppingItem } from '$lib/meal-plan/types';
+import type {
+	listPlannedMeals,
+	planMeals,
+	updatePlannedMeal,
+	getPlannedMeal,
+	deletePlannedMeal,
+	PlannedMealView
+} from '$lib/server/meal-plan';
+import type { getShoppingList, deleteShoppingItem } from '$lib/server/shopping';
+import type {
+	buildShoppingList,
+	addShoppingItems,
+	editShoppingItem
+} from '$lib/server/shopping-list';
+import { mealPlanRangeSchema } from '$lib/server/validation/meal-plan';
 import { buildMaintenanceReport } from '$lib/utils/maintenance';
 import { MIN_NUTRIENT_COVERAGE } from '$lib/analytics/constants.generated';
 import { NIACIN_KEY } from '$lib/analytics/niacin-equivalents';
@@ -177,6 +195,17 @@ import { RECIPE_STEP_MAX_DIM, UPLOAD_DIR } from '$lib/server/images';
 import type { discardImportedImages, importImageFromUrl } from '$lib/server/image-download';
 
 export type HandlerDeps = {
+	// Meal plan and shopping list
+	listPlannedMeals: typeof listPlannedMeals;
+	getPlannedMeal: typeof getPlannedMeal;
+	planMeals: typeof planMeals;
+	updatePlannedMeal: typeof updatePlannedMeal;
+	deletePlannedMeal: typeof deletePlannedMeal;
+	getShoppingList: typeof getShoppingList;
+	buildShoppingList: typeof buildShoppingList;
+	addShoppingItems: typeof addShoppingItems;
+	editShoppingItem: typeof editShoppingItem;
+	deleteShoppingItem: typeof deleteShoppingItem;
 	// Foods
 	listFoods: typeof listFoods;
 	createFood: typeof createFood;
@@ -1527,7 +1556,8 @@ export function createHandlers(d: HandlerDeps) {
 				topFoods,
 				recipeList,
 				mealTypes,
-				dailyTotals
+				dailyTotals,
+				planned
 			] = await Promise.all([
 				gapReportFor(userId, window, { topContributors: 0 }, nutrientEntries),
 				d.getUserTimeZone(userId),
@@ -1541,7 +1571,8 @@ export function createHandlers(d: HandlerDeps) {
 				d.getTopFoods(userId, analysisDays, maxFoods),
 				d.listRecipes(userId, { limit: maxRecipes }),
 				d.listMealTypes(userId),
-				d.getDailyNutrientTotals(userId, window.startDate, window.endDate)
+				d.getDailyNutrientTotals(userId, window.startDate, window.endDate),
+				d.listPlannedMeals(userId, window.endDate, shiftDate(window.endDate, args.planDays ?? 7))
 			]);
 
 			const patterns = buildEatingPatterns({
@@ -1569,6 +1600,16 @@ export function createHandlers(d: HandlerDeps) {
 				today: window.endDate,
 				timeZone,
 				planDays: args.planDays ?? 7,
+				...(planned.length && {
+					plannedMeals: planned.map((meal) => ({
+						id: meal.id,
+						date: meal.date,
+						mealType: meal.mealType,
+						name: meal.name,
+						servings: meal.servings,
+						people: meal.people
+					}))
+				}),
 				goals,
 				maintenance,
 				latestWeightKg: latestWeight?.weightKg ?? null,
@@ -2280,6 +2321,187 @@ export function createHandlers(d: HandlerDeps) {
 		}
 	};
 
+	// ── Meal plan and shopping list ────────────────────────────────
+	const totalOf = (perServing: number | null, servings: number) =>
+		perServing === null ? null : Math.round(perServing * servings * 10) / 10;
+
+	const serializeMeal = (meal: PlannedMealView) => ({
+		id: meal.id,
+		date: meal.date,
+		mealType: meal.mealType,
+		name: meal.name,
+		foodId: meal.foodId,
+		recipeId: meal.recipeId,
+		servings: meal.servings,
+		people: meal.people,
+		cookedServings: meal.cookedServings,
+		leftoverOfId: meal.leftoverOfId,
+		kcal: totalOf(meal.calories, meal.servings),
+		protein: totalOf(meal.protein, meal.servings),
+		logged: meal.logged
+	});
+
+	const serializeShoppingList = (items: ShoppingItem[]) => ({
+		open: items.filter((item) => !item.checked).length,
+		ticked: items.filter((item) => item.checked).length,
+		departments: groupShoppingItems(items).map((group) => ({
+			category: group.category,
+			items: group.items.map((item) => ({
+				id: item.id,
+				name: item.name,
+				amount: item.amount,
+				unit: item.unit,
+				count: item.count,
+				checked: item.checked,
+				usedFor: [...new Set(item.uses.map((use) => use.name ?? `${use.date} ${use.mealType}`))]
+			}))
+		}))
+	});
+
+	const readShoppingList = async (userId: string) =>
+		serializeShoppingList((await d.getShoppingList(userId)).items as ShoppingItem[]);
+
+	const handleGetMealPlan = async (userId: string, args: { from?: string; to?: string }) => {
+		try {
+			const anchor = args.from ?? args.to ?? (await d.todayForUser(userId));
+			const from = args.from ?? weekStart(anchor);
+			const to = args.to ?? shiftDate(weekStart(from), 6);
+			const range = mealPlanRangeSchema.safeParse({ from, to });
+			if (!range.success) return errorPayload(range.error);
+			// Whole weeks, so a week average is not one of the days asked for only.
+			const [meals, goals] = await Promise.all([
+				d.listPlannedMeals(userId, weekStart(from), shiftDate(weekStart(to), 6)),
+				d.getGoals(userId)
+			]);
+			const weeks = [];
+			for (let start = weekStart(from); start <= to; start = shiftDate(start, 7)) {
+				weeks.push(planWeek(meals, start));
+			}
+			return {
+				from,
+				to,
+				calorieGoal: goals?.calorieGoal ?? null,
+				meals: meals.filter((meal) => meal.date >= from && meal.date <= to).map(serializeMeal),
+				days: weeks
+					.flatMap((week) => week.days)
+					.filter((day) => day.date >= from && day.date <= to && day.meals > 0),
+				weeks: weeks.map(({ start, plannedDays, average }) => ({ start, plannedDays, average }))
+			};
+		} catch (e) {
+			wrapError('get meal plan', e);
+		}
+	};
+
+	const handlePlanMeals = async (userId: string, args: { meals: unknown[] }) => {
+		try {
+			const result = await d.planMeals(userId, args.meals);
+			if (!result.success) return errorPayload(result.error);
+			return { success: true, meals: result.data.map(serializeMeal) };
+		} catch (e) {
+			wrapError('plan meals', e);
+		}
+	};
+
+	const handleUpdatePlannedMeal = async (
+		userId: string,
+		args: { id: string; leftoverOfId?: string | null } & Record<string, unknown>
+	) => {
+		try {
+			const { id, ...patch } = args;
+			if (!hasFields(patch)) return NOTHING_TO_CHANGE;
+			if (
+				patch.leftoverOfId &&
+				(patch.leftoverOfId === id || !(await d.getPlannedMeal(userId, patch.leftoverOfId)))
+			) {
+				return { error: 'leftoverOfId must be another planned meal of the user' };
+			}
+			const result = await d.updatePlannedMeal(userId, id, patch);
+			if (!result.success) return errorPayload(result.error);
+			if (!result.data) return { error: 'Planned meal not found' };
+			return { success: true, meal: serializeMeal(result.data) };
+		} catch (e) {
+			wrapError('update planned meal', e);
+		}
+	};
+
+	const handleDeletePlannedMeal = async (userId: string, args: { id: string }) => {
+		try {
+			const deleted = await d.deletePlannedMeal(userId, args.id);
+			if (!deleted) return { error: 'Planned meal not found' };
+			return { success: true };
+		} catch (e) {
+			wrapError('delete planned meal', e);
+		}
+	};
+
+	const handleGetShoppingList = async (userId: string) => {
+		try {
+			return await readShoppingList(userId);
+		} catch (e) {
+			wrapError('get shopping list', e);
+		}
+	};
+
+	const handleCreateShoppingList = async (userId: string, args: { from?: string; to?: string }) => {
+		try {
+			const today = await d.todayForUser(userId);
+			const from = args.from ?? today;
+			const to = args.to ?? shiftDate(weekStart(from), 6);
+			const range = mealPlanRangeSchema.safeParse({ from, to });
+			if (!range.success) return errorPayload(range.error);
+			const changes = await d.buildShoppingList(userId, { from, to, today });
+			return { from, to, ...changes, ...(await readShoppingList(userId)) };
+		} catch (e) {
+			wrapError('create shopping list', e);
+		}
+	};
+
+	const handleAddShoppingItems = async (userId: string, args: { items: string[] }) => {
+		try {
+			const result = await d.addShoppingItems(userId, args.items);
+			if (!result.success) return errorPayload(result.error);
+			return {
+				success: true,
+				items: result.data.map(({ id, name, amount, unit, count, category }) => ({
+					id,
+					name,
+					amount,
+					unit,
+					count,
+					category
+				}))
+			};
+		} catch (e) {
+			wrapError('add shopping items', e);
+		}
+	};
+
+	const handleUpdateShoppingItem = async (
+		userId: string,
+		args: { id: string } & Record<string, unknown>
+	) => {
+		try {
+			const { id, ...patch } = args;
+			if (!hasFields(patch)) return NOTHING_TO_CHANGE;
+			const result = await d.editShoppingItem(userId, id, patch);
+			if (!result.success) return errorPayload(result.error);
+			if (!result.data) return { error: 'Shopping list item not found' };
+			return { success: true, item: result.data };
+		} catch (e) {
+			wrapError('update shopping item', e);
+		}
+	};
+
+	const handleDeleteShoppingItem = async (userId: string, args: { id: string }) => {
+		try {
+			const deleted = await d.deleteShoppingItem(userId, args.id);
+			if (!deleted) return { error: 'Shopping list item not found' };
+			return { success: true };
+		} catch (e) {
+			wrapError('delete shopping item', e);
+		}
+	};
+
 	// ── Reminders ──────────────────────────────────────────────────
 	const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
@@ -2670,6 +2892,15 @@ export function createHandlers(d: HandlerDeps) {
 		handleCreateFood,
 		handleCreateRecipe,
 		handleLogFood,
+		handleGetMealPlan,
+		handlePlanMeals,
+		handleUpdatePlannedMeal,
+		handleDeletePlannedMeal,
+		handleGetShoppingList,
+		handleCreateShoppingList,
+		handleAddShoppingItems,
+		handleUpdateShoppingItem,
+		handleDeleteShoppingItem,
 		handleGetSupplementStatus,
 		handleLogSupplement,
 		handleListEntries,

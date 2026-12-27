@@ -37,6 +37,15 @@ import {
 	handleDeleteRecipe,
 	handleGetDailyStatus,
 	handleLogFood,
+	handleGetMealPlan,
+	handlePlanMeals,
+	handleUpdatePlannedMeal,
+	handleDeletePlannedMeal,
+	handleGetShoppingList,
+	handleCreateShoppingList,
+	handleAddShoppingItems,
+	handleUpdateShoppingItem,
+	handleDeleteShoppingItem,
 	handleSearchFoods,
 	handleGetSupplementStatus,
 	handleLogSupplement,
@@ -349,10 +358,17 @@ export function createMcpServer(userId: string): McpServer {
 			outputSchema: TOOL_OUTPUT.log_food,
 			description:
 				"Log a food entry to the user's daily diary. Specify either a foodId, recipeId, or quickCalories for a quick log (e.g., eating out). The amount is always in servings, not grams — for a recipe with a cookedWeight, convert grams eaten via get_recipe's cookedWeight/totalServings first. Quick logs can also carry extended nutrients via quickNutrients. If no date is provided, the entry is logged for today. Returns the updated daily nutrition status.",
-			inputSchema: describeShape(
-				{ ...entryBaseSchema.shape, date: entryBaseSchema.shape.date.optional() },
-				ENTRY_FIELD_DOCS
-			),
+			inputSchema: {
+				...describeShape(
+					{ ...entryBaseSchema.shape, date: entryBaseSchema.shape.date.optional() },
+					ENTRY_FIELD_DOCS
+				),
+				plannedMealId: z
+					.string()
+					.uuid()
+					.optional()
+					.describe('The planned meal this logs; it is logged once.')
+			},
 			annotations: WRITE
 		},
 		safe((args) => handleLogFood(userId, args))
@@ -2200,6 +2216,145 @@ export function createMcpServer(userId: string): McpServer {
 			annotations: READ_ONLY
 		},
 		safe((args) => handleSearchSwissFoodDatabase(userId, args))
+	);
+
+	// Meal plan and shopping list
+	const planDate = dateStr.optional();
+	const plannedMealShape = {
+		date: dateStr,
+		mealType: z.string(),
+		foodId: z.string().optional(),
+		recipeId: z.string().optional(),
+		quickName: z.string().optional(),
+		quickCalories: z.number().optional(),
+		quickProtein: z.number().optional(),
+		quickCarbs: z.number().optional(),
+		quickFat: z.number().optional(),
+		quickFiber: z.number().optional(),
+		servings: z.number().optional().describe('Servings the user eats'),
+		people: z.number().int().optional().describe('People eating'),
+		cookedServings: z.number().optional().describe('Servings cooked, if more than eaten'),
+		leftoverOfId: z.string().optional().describe('Planned meal whose leftovers this eats')
+	};
+
+	server.registerTool(
+		'get_meal_plan',
+		{
+			title: 'Get Meal Plan',
+			outputSchema: TOOL_OUTPUT.get_meal_plan,
+			description: 'Planned meals and totals; defaults to the current week.',
+			inputSchema: { from: planDate, to: planDate },
+			annotations: READ_ONLY
+		},
+		safe((args) => handleGetMealPlan(userId, args))
+	);
+
+	server.registerTool(
+		'plan_meals',
+		{
+			title: 'Plan Meals',
+			description:
+				'Plan meals, each with a foodId, recipeId or quickName; never plan dishes rated 1 or 2 stars.',
+			inputSchema: { meals: z.array(z.object(plannedMealShape)).min(1).max(50) },
+			annotations: WRITE
+		},
+		safe((args) => handlePlanMeals(userId, args))
+	);
+
+	server.registerTool(
+		'update_planned_meal',
+		{
+			title: 'Update Planned Meal',
+			description: 'Change a planned meal.',
+			inputSchema: {
+				id: z.string().uuid(),
+				...plannedMealShape,
+				date: planDate,
+				mealType: plannedMealShape.mealType.optional()
+			},
+			annotations: UPDATE
+		},
+		safe((args) => handleUpdatePlannedMeal(userId, args))
+	);
+
+	server.registerTool(
+		'delete_planned_meal',
+		{
+			title: 'Delete Planned Meal',
+			description: 'Remove a planned meal.',
+			inputSchema: { id: z.string().uuid() },
+			annotations: DESTRUCTIVE
+		},
+		safe((args) => handleDeletePlannedMeal(userId, args))
+	);
+
+	server.registerTool(
+		'get_shopping_list',
+		{
+			title: 'Get Shopping List',
+			outputSchema: TOOL_OUTPUT.get_shopping_list,
+			description: 'The shopping list by department.',
+			inputSchema: {},
+			annotations: READ_ONLY
+		},
+		safe(() => handleGetShoppingList(userId))
+	);
+
+	server.registerTool(
+		'create_shopping_list',
+		{
+			title: 'Create Shopping List',
+			description: 'Build or update the list from the meal plan; defaults to today through Sunday.',
+			inputSchema: { from: planDate, to: planDate },
+			annotations: UPDATE
+		},
+		safe((args) => handleCreateShoppingList(userId, args))
+	);
+
+	server.registerTool(
+		'add_shopping_items',
+		{
+			title: 'Add Shopping Items',
+			description: 'Add items such as "2 Zitronen" or "500 g Mehl".',
+			inputSchema: { items: z.array(z.string()).min(1).max(50) },
+			annotations: WRITE
+		},
+		safe((args) => handleAddShoppingItems(userId, args))
+	);
+
+	server.registerTool(
+		'update_shopping_item',
+		{
+			title: 'Update Shopping Item',
+			description: 'Change or tick a shopping list item.',
+			inputSchema: {
+				id: z.string().uuid(),
+				name: z.string().optional(),
+				amount: z.number().nullable().optional(),
+				unit: z.enum(['g', 'ml']).nullable().optional(),
+				count: z.number().nullable().optional(),
+				category: z
+					.string()
+					.optional()
+					.describe(
+						'produce, bakery, chilled, frozen, pantry, drinks, snacks, household, other or order:<brand>'
+					),
+				checked: z.boolean().optional()
+			},
+			annotations: UPDATE
+		},
+		safe((args) => handleUpdateShoppingItem(userId, args))
+	);
+
+	server.registerTool(
+		'delete_shopping_item',
+		{
+			title: 'Delete Shopping Item',
+			description: 'Delete a shopping list item.',
+			inputSchema: { id: z.string().uuid() },
+			annotations: DESTRUCTIVE
+		},
+		safe((args) => handleDeleteShoppingItem(userId, args))
 	);
 
 	registerPrompts(server);

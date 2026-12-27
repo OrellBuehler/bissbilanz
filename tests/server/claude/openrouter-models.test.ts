@@ -212,7 +212,7 @@ describe('toModelInfo', () => {
 		});
 
 		test('needs room for the first chat call and its answer', () => {
-			expect(MIN_CONTEXT_TOKENS).toBe(79_000);
+			expect(MIN_CONTEXT_TOKENS).toBe(81_000);
 		});
 
 		test('accepts exactly the minimum', () => {
@@ -238,9 +238,9 @@ describe('toModelInfo', () => {
 
 		test('uses the smaller of the model and provider windows', () => {
 			expect(
-				toModelInfo(record({ context_length: 200_000, top_provider: { context_length: 80_000 } }))
+				toModelInfo(record({ context_length: 200_000, top_provider: { context_length: 85_000 } }))
 					.contextLength
-			).toBe(80_000);
+			).toBe(85_000);
 			expect(
 				toModelInfo(record({ context_length: 90_000, top_provider: { context_length: 200_000 } }))
 					.contextLength

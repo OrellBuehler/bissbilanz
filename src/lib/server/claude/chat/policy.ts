@@ -179,6 +179,7 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 					change('foods', { ids: [str(input.foodId)] }),
 					change('recipes'),
 					change('supplements'),
+					change('mealPlan'),
 					...(input.force === true ? [change('entries')] : [])
 				]
 	),
@@ -187,7 +188,8 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 		change('entries'),
 		change('recipes'),
 		change('supplements'),
-		change('labels')
+		change('labels'),
+		change('mealPlan')
 	]),
 	find_duplicate_foods: READ,
 	list_recent_foods: READ,
@@ -204,11 +206,13 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 			? []
 			: [
 					change('recipes', { ids: [str(input.recipeId)] }),
+					change('mealPlan'),
 					...(input.force === true ? [change('entries')] : [])
 				]
 	),
-	log_food: write(async ({ result, lookup }) => [
-		change('entries', { dates: [await lookup.entryDate(result?.entryId)] })
+	log_food: write(async ({ input, result, lookup }) => [
+		change('entries', { dates: [await lookup.entryDate(result?.entryId)] }),
+		...(input.plannedMealId ? [change('mealPlan')] : [])
 	]),
 	get_supplement_status: READ,
 	log_supplement: write(async ({ input, result, lookup }) => {
@@ -337,7 +341,9 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	]),
 	update_meal_type: write(({ input }) => [
 		change('mealTypes', { ids: [str(input.mealTypeId)] }),
-		...(input.name !== undefined ? [change('preferences'), change('reminders')] : [])
+		...(input.name !== undefined
+			? [change('preferences'), change('reminders'), change('mealPlan')]
+			: [])
 	]),
 	delete_meal_type: confirm(({ input }) => [
 		change('mealTypes', { ids: [str(input.mealTypeId)] }),
@@ -347,7 +353,29 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	get_recipe_usage: READ,
 	list_food_brands: READ,
 	search_nutrient_database: READ,
-	search_swiss_food_database: READ
+	search_swiss_food_database: READ,
+	get_meal_plan: READ,
+	plan_meals: write(({ input }) => [
+		change('mealPlan', {
+			dates: Array.isArray(input.meals)
+				? input.meals.map((meal) => str((meal as { date?: unknown } | null)?.date))
+				: []
+		})
+	]),
+	// The day a meal was on before is not known, so these leave the plan unscoped.
+	update_planned_meal: write(() => [change('mealPlan')]),
+	delete_planned_meal: write(() => [change('mealPlan')]),
+	get_shopping_list: READ,
+	create_shopping_list: write(() => [change('shopping')]),
+	add_shopping_items: write(({ result }) => [
+		change('shopping', {
+			ids: Array.isArray(result?.items)
+				? result.items.map((item) => str((item as { id?: unknown }).id))
+				: []
+		})
+	]),
+	update_shopping_item: write(({ input }) => [change('shopping', { ids: [str(input.id)] })]),
+	delete_shopping_item: write(({ input }) => [change('shopping', { ids: [str(input.id)] })])
 };
 
 export const chatToolPolicy = (name: string): ChatToolPolicy | null =>
