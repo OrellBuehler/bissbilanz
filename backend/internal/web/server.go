@@ -228,6 +228,11 @@ func headTooLarge(r *http.Request) bool {
 			count++
 		}
 	}
+	// net/http adds "Cache-Control: no-cache" to a request with that Pragma.
+	if r.Header.Get("Pragma") == "no-cache" && r.Header.Get("Cache-Control") == "no-cache" {
+		size -= len("Cache-Control: no-cache\r\n")
+		count--
+	}
 	return size > maxHeadBytes || count > maxHeaders
 }
 
@@ -246,6 +251,9 @@ func (s *Server) ServeHTTP(raw http.ResponseWriter, r *http.Request) {
 func (s *Server) serve(w *pacedWriter, r *http.Request) {
 	if headTooLarge(r) {
 		w.Header().Set("Connection", "close")
+		w.Header()["Date"] = nil
+		// "identity" keeps net/http from adding a length or chunking, as Bun sends neither.
+		w.Header().Set("Transfer-Encoding", "identity")
 		w.WriteHeader(http.StatusRequestHeaderFieldsTooLarge)
 		return
 	}
