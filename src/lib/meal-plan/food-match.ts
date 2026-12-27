@@ -1,4 +1,5 @@
 import {
+	BALANCE_TERMS,
 	DEPARTMENTS,
 	ORDER_BRANDS,
 	PANTRY_STAPLES,
@@ -81,4 +82,13 @@ export const shoppingCategory = (food: PlanFood, prefs: Map<string, ShoppingPref
 		if (ORDER_BRANDS.includes(brand)) return `${ORDER_PREFIX}${brand}`;
 	}
 	return departmentOf(food);
+};
+
+export type BalanceTerm = keyof typeof BALANCE_TERMS;
+
+/** Whether a food counts for a group of the Swiss food guide, or is a ready meal (`dish`). */
+export const countsAs = (food: Pick<PlanFood, 'name' | 'labels'>, group: BalanceTerm): boolean => {
+	const { byLabel, byName } = matcher(food);
+	const { not, ...terms } = BALANCE_TERMS[group];
+	return (byLabel(terms) || byName(terms)) && !byLabel(not) && !byName(not);
 };

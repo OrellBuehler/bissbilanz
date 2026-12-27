@@ -139,6 +139,14 @@ describe('meal plan (integration)', () => {
 		expect(
 			await plan({ quickName: 'Resten', leftoverOfId: '7a000000-0000-4000-8000-0000000000ff' })
 		).toMatchObject({ leftoverOfId: null });
+
+		await plan({ id, quickName: 'Pizza', quickCalories: 900, quickProtein: 30 });
+		expect(await plan({ id, quickName: 'Salat' })).toMatchObject({
+			foodId: null,
+			name: 'Salat',
+			calories: null,
+			protein: null
+		});
 	});
 
 	it('swaps the source, keeps it on null, and refuses what the user does not have', async () => {
@@ -157,6 +165,8 @@ describe('meal plan (integration)', () => {
 		expect(kept.success && kept.data).toMatchObject({ recipeId, name: 'Rotes Curry' });
 		const named = await update({ quickName: 'Auswärts', quickCalories: 700 });
 		expect(named.success && named.data).toMatchObject({ recipeId: null, calories: 700 });
+		const renamed = await update({ quickName: 'Pizzeria' });
+		expect(renamed.success && renamed.data).toMatchObject({ name: 'Pizzeria', calories: 700 });
 
 		const own = await update({ leftoverOfId: meal!.id });
 		expect(own.success && own.data).toMatchObject({ leftoverOfId: null });

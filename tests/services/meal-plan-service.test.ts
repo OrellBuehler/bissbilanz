@@ -143,6 +143,16 @@ describe('offline writes', () => {
 		expect((await queued())[0]).toMatchObject({ method: 'PATCH', url: '/api/meal-plan/m1' });
 	});
 
+	test('editing only the estimate changes what is shown, a new name keeps it', async () => {
+		await db.plannedMeals.put(meal('m1'));
+
+		await mealPlanService.update('m1', { quickCalories: 800, quickProtein: 40 });
+		expect(await db.plannedMeals.get('m1')).toMatchObject({ calories: 800, protein: 40 });
+
+		await mealPlanService.update('m1', { quickName: 'Pizza' });
+		expect(await db.plannedMeals.get('m1')).toMatchObject({ name: 'Pizza', calories: 800 });
+	});
+
 	test('removing a cooked meal frees its leftovers and can be undone', async () => {
 		await db.plannedMeals.bulkPut([meal('cook'), meal('rest', { leftoverOfId: 'cook' })]);
 

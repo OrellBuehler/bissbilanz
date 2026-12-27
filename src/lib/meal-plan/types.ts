@@ -118,3 +118,66 @@ export type ShoppingNeed = Omit<ShoppingItem, 'id' | 'fromPlan' | 'checked'> & {
 	/** Stays off the list. */
 	pantry: boolean;
 };
+
+export type BalanceGroup = 'produce' | 'legumes' | 'meat' | 'fish' | 'nuts' | 'sweets';
+
+export type BalanceVerdict = 'met' | 'below' | 'above';
+
+export type BalanceRow = {
+	group: BalanceGroup;
+	/** Portions per day (`produce`, `sweets`), meals per week (`legumes`, `meat`, `fish`) or days (`nuts`). */
+	value: number;
+	verdict: BalanceVerdict;
+};
+
+export type PlanBalance = {
+	/** Days with at least one meal whose foods are known. */
+	days: number;
+	/** Meals that could not be counted: estimates, notes and dishes with unknown foods. */
+	uncounted: number;
+	/** Empty while there is nothing to count. */
+	groups: BalanceRow[];
+	met: number;
+};
+
+export type FillCandidate = {
+	/** `food:<id>` or `recipe:<id>` */
+	key: string;
+	name: string;
+	calories: number;
+	protein: number;
+	rating: number | null;
+	/** The amount the user usually eats. */
+	servings: number;
+	/** How often it was the dish of a meal in the last 90 days, by meal type. */
+	meals: Record<string, number>;
+};
+
+export type FillRules = {
+	/** The meal types to fill, in the user's order. */
+	mealTypes: string[];
+	/** Only dishes with four or five stars. */
+	onlyRated: boolean;
+	/** How often a dish may be eaten in the week, leftovers included. */
+	maxPerWeek: number;
+	useLeftovers: boolean;
+};
+
+export type FillReason =
+	'leftover' | 'produce' | 'legumes' | 'fish' | 'rated' | 'usual' | 'untried';
+
+export type FillPick = {
+	date: string;
+	mealType: string;
+	foodId: string | null;
+	recipeId: string | null;
+	name: string;
+	servings: number;
+	cookedServings: number | null;
+	/** The planned meal, or an earlier pick by its `id`, this eats the rest of. */
+	leftoverOfId: string | null;
+	calories: number | null;
+	rating: number | null;
+	reasons: FillReason[];
+	id: string;
+};

@@ -51,16 +51,11 @@ async function refresh(): Promise<void> {
 	});
 }
 
-/** A use of next to nothing rounds to 0, which the server does not take. */
-const sentUses = (uses: ShoppingItem['uses'] = []) =>
-	uses.map((use) => ({ ...use, amount: use.amount || null, count: use.count || null }));
-
 async function create(item: ShoppingItem) {
 	const now = new Date().toISOString();
 	await db.shoppingItems.put({ ...item, createdAt: now, updatedAt: now });
-	const body = { ...item, uses: sentUses(item.uses) };
 
-	return withOfflineFallback(() => api.POST('/api/shopping/items', { body }), {
+	return withOfflineFallback(() => api.POST('/api/shopping/items', { body: item }), {
 		onSuccess: async (data) => {
 			if (data?.item) await db.shoppingItems.put(data.item as DexieShoppingItem);
 		},
@@ -70,7 +65,7 @@ async function create(item: ShoppingItem) {
 		},
 		method: 'POST',
 		url: '/api/shopping/items',
-		body,
+		body: item,
 		affectedTable: 'shoppingItems',
 		affectedId: item.id
 	});
@@ -89,10 +84,9 @@ async function update(id: string, patch: ShoppingItemPatch) {
 		...(patch as Partial<DexieShoppingItem>),
 		updatedAt: new Date().toISOString()
 	});
-	const body = patch.uses ? { ...patch, uses: sentUses(patch.uses) } : patch;
 
 	return withOfflineFallback(
-		() => api.PATCH('/api/shopping/items/{id}', { params: { path: { id } }, body }),
+		() => api.PATCH('/api/shopping/items/{id}', { params: { path: { id } }, body: patch }),
 		{
 			onSuccess: async (data) => {
 				if (data?.item) await db.shoppingItems.put(data.item as DexieShoppingItem);
@@ -100,7 +94,7 @@ async function update(id: string, patch: ShoppingItemPatch) {
 			revert: refresh,
 			method: 'PATCH',
 			url: `/api/shopping/items/${id}`,
-			body,
+			body: patch,
 			affectedTable: 'shoppingItems',
 			affectedId: id
 		}

@@ -74,14 +74,7 @@ describe('shopping list offline', () => {
 	test('applying a rebuild removes, updates and creates, without the ticked state', async () => {
 		await db.shoppingItems.bulkPut([item('gone'), item('more')]);
 		const { createdAt: _c, updatedAt: _u, ...fresh } = item('new');
-		const {
-			createdAt: _c2,
-			updatedAt: _u2,
-			...more
-		} = item('more', {
-			amount: 250,
-			uses: [{ date: '2026-12-28', mealType: 'Lunch', name: null, amount: 0, count: null }]
-		});
+		const { createdAt: _c2, updatedAt: _u2, ...more } = item('more', { amount: 250 });
 
 		await shoppingService.apply({ create: [fresh], update: [more], remove: ['gone'], open: 2 });
 
@@ -89,7 +82,6 @@ describe('shopping list offline', () => {
 		const writes = await queued();
 		expect(writes.map((w) => w.method)).toEqual(['DELETE', 'PATCH', 'POST']);
 		expect(writes[1].body).not.toHaveProperty('checked');
-		expect(writes[1].body.uses[0].amount).toBeNull();
 	});
 
 	test('a refresh keeps items and remembered things that are still to be sent', async () => {
