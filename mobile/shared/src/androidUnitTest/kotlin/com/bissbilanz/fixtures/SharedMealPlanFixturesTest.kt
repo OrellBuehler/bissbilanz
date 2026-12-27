@@ -130,7 +130,7 @@ class SharedMealPlanFixturesTest {
             val drafts =
                 copyWeek(it.getValue("meals").read(), it.text("from"), it.text("to"), it.getValue("ids").read())
             check("copies ${it.text("name")}", json.encodeToJsonElement(ListSerializer(PlanMealDraft.serializer()), drafts), expected)
-            bridge("copyWeek", it, expected, MealPlanBridge::copyWeek)
+            bridge("copyWeek", it, expected, MealPlanBridge::weekCopy)
         }
         passed()
     }
