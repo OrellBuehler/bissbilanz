@@ -3,6 +3,7 @@ package claude
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"regexp"
 	"slices"
@@ -398,13 +399,15 @@ func blocked(ctx context.Context, data map[string]any) {
 	report.Breadcrumb(ctx, "claude", "Claude call blocked", false, data)
 }
 
+var errNoMessage = fmt.Errorf("%w reading an answer that is no message", errTypeError)
+
 // answer reads the response out of an exchange. An Anthropic answer that is no
 // message fails as reading its usage would.
 func answer(e exchange, entry *CatalogEntry, model string) (*Response, error) {
 	if entry == nil {
 		message, _ := e.message.(*js.Object)
 		if _, ok := get(e.message, "usage").(*js.Object); !ok || !isString(message.Get("model")) {
-			return nil, errTypeError
+			return nil, errNoMessage
 		}
 		return &Response{message, e.requestID}, nil
 	}
@@ -484,7 +487,7 @@ func Call(ctx context.Context, o CallOptions) (*Response, error) {
 	// gives up on the request.
 	defer func() {
 		settling := context.WithoutCancel(ctx)
-		if response == nil && errors.Is(failure, errTypeError) {
+		if response == nil && errors.Is(failure, errNoMessage) {
 			// The original fails on such an answer while settling too, and leaves
 			// the reservation open.
 			report.Error(settling, failure, report.Job("claude-settle"))

@@ -30,8 +30,8 @@ var MinTaskCall = GateMinimum{Cost: func(model string) float64 {
 
 // Capability is ClaudeCapability.
 type Capability struct {
-	Available          bool     `json:"available"`
-	RemainingBudgetUSD *float64 `json:"remainingBudgetUsd,omitempty"`
+	Available          bool            `json:"available"`
+	RemainingBudgetUSD js.Opt[float64] `json:"remainingBudgetUsd"`
 }
 
 type gates struct {
@@ -210,7 +210,7 @@ func CapabilityOf(ctx context.Context, userID string) (Capability, error) {
 		return Capability{}, err
 	}
 	remaining := js.Round(max(0, headroom.RemainingUSD)*100) / 100
-	return Capability{Available: true, RemainingBudgetUSD: &remaining}, nil
+	return Capability{Available: true, RemainingBudgetUSD: js.Opt[float64]{Set: true, V: remaining}}, nil
 }
 
 // CapabilitySafe is getClaudeCapabilitySafe.

@@ -147,8 +147,9 @@ func (c sdkClient) send(signal context.Context, body *js.Object, stream bool, ac
 	if activity != nil {
 		res.Body = &watched{res.Body, activity}
 	}
+	responseBody := res.Body
 	stop = func() {
-		res.Body.Close()
+		responseBody.Close()
 		cancel()
 	}
 	if res.StatusCode >= 200 && res.StatusCode < 300 {

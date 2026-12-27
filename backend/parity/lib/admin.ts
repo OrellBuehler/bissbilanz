@@ -6,7 +6,7 @@ export const ADMIN_PROFILE = {
 		ANTHROPIC_API_KEY: 'sk-ant-parity',
 		OPENROUTER_API_KEY: 'sk-or-parity',
 		CLAUDE_MODEL: 'claude-opus-5-5',
-		CLAUDE_MONTHLY_BUDGET_USD: '123.45',
+		CLAUDE_GLOBAL_MONTHLY_BUDGET_USD: '123.45',
 		CLAUDE_DEFAULT_USER_BUDGET_USD: '7.5'
 	}
 };
