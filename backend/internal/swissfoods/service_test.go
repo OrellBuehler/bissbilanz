@@ -65,9 +65,14 @@ func emptyCache(t *testing.T) {
 // the user's budget is charged only for the two already taken off the queue.
 func TestRecordsStopWhenTheServerIsOverItsBudget(t *testing.T) {
 	emptyCache(t)
-	// In the past, so that the used up budgets have run out for later tests.
-	clock.Shift(-2 * time.Hour)
-	t.Cleanup(func() { clock.Shift(0) })
+	// Later tests need the server's budget again: a day later it starts anew.
+	t.Cleanup(func() {
+		clock.Shift(24 * time.Hour)
+		defer clock.Shift(0)
+		if err := api.RateLimit("swiss-food-api", globalRequestsPerHour, hour); err != nil {
+			t.Error(err)
+		}
+	})
 	for api.RateLimit("swiss-food-api", globalRequestsPerHour, hour) == nil {
 	}
 	hits := make([]Hit, 10)
