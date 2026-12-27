@@ -96,6 +96,24 @@ for (const type of types) {
 		add(part(`${line}\r\nContent-Type: ${type}`) + end);
 	}
 }
+for (const head of [
+	'\x89PNG\r\n\x1a\n',
+	'\x89PNG',
+	'\xff\xd8\xff',
+	'\xff\xd8',
+	'GIF89a',
+	'GIF87a',
+	'BM',
+	'II*\x00',
+	'MM\x00*',
+	'RIFF1234WEBPVP8 ',
+	'%PDF-1.4',
+	'<svg/>'
+]) {
+	for (const name of ['a', 'a.abcd', 'a.txt', '']) {
+		add(part(disposition(`form-data; name="a"; filename="${name}"`), head) + end);
+	}
+}
 const a = disposition('form-data; name="a"');
 const file = disposition('form-data; name="a"; filename="f"');
 for (const body of [
@@ -190,8 +208,13 @@ for (let i = 0; i < 1500; i++) {
 }
 
 const parse = async ([type, body]: [string, string]) => {
+	const bytes = Buffer.from(
+		body,
+		/[\x89\xff]/.test(body) && body.includes('--XX') && !body.includes('é') ? 'latin1' : 'utf8'
+	);
+	const args = [type, bytes.toString('base64')];
 	try {
-		const form = await new Response(body, { headers: { 'content-type': type } }).formData();
+		const form = await new Response(bytes, { headers: { 'content-type': type } }).formData();
 		const result = [];
 		for (const [name, value] of form) {
 			result.push(
@@ -200,9 +223,9 @@ const parse = async ([type, body]: [string, string]) => {
 					: { name, file: value.name ?? '', type: value.type, content: await value.text() }
 			);
 		}
-		return { args: [type, body], result };
+		return { args, result };
 	} catch {
-		return { args: [type, body], error: 'the body is not form data' };
+		return { args, error: 'the body is not form data' };
 	}
 };
 

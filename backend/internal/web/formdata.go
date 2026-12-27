@@ -14,7 +14,8 @@ var ErrForm = errors.New("the body is not form data")
 
 // ParseForm reads form data as Bun's request.formData() does, which is not how
 // RFC 7578 reads: a part's Content-Type counts only when it stands before the
-// Content-Disposition, so a file is normally typed by the extension of its name.
+// Content-Disposition, so a file is normally typed by the extension of its name,
+// and by its first bytes where the name says nothing.
 func ParseForm(contentType string, r io.Reader) (Form, error) {
 	lower := asciiLower(contentType)
 	urlencoded := strings.Contains(lower, "application/x-www-form-urlencoded")
@@ -133,7 +134,9 @@ func parseMultipart(input, boundary string) (Form, error) {
 		field := Field{Name: js.ValidUTF8(name)}
 		if isFile {
 			if kind == "" || !isASCII(kind) {
-				kind = typeByExtension(filename)
+				if kind = typeByExtension(filename); kind == "" {
+					kind = typeByContent(body)
+				}
 			}
 			field.File = &File{Name: js.ValidUTF8(filename), Type: kind, Bytes: []byte(body)}
 		} else {
@@ -175,4 +178,23 @@ func typeByExtension(filename string) string {
 		return ""
 	}
 	return mimeTypes[asciiLower(base[dot+1:])]
+}
+
+// Bun's MimeType.sniff.
+var signatures = []struct{ prefix, kind string }{
+	{"\x89PNG\r\n\x1a\n", "image/png"},
+	{"\xff\xd8\xff", "image/jpeg"},
+	{"GIF89a", "image/gif"},
+	{"BM", "image/bmp"},
+	{"II*\x00", "image/tiff"},
+	{"MM\x00*", "image/tiff"},
+}
+
+func typeByContent(data string) string {
+	for _, s := range signatures {
+		if strings.HasPrefix(data, s.prefix) {
+			return s.kind
+		}
+	}
+	return ""
 }

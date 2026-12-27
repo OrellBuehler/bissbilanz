@@ -6,6 +6,7 @@ import (
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/images"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
@@ -15,6 +16,7 @@ import (
 func Routes() *web.Router {
 	r := &web.Router{}
 	r.Handle("/api/health", web.Methods{GET: health})
+	images.Routes(r)
 	weight.Routes(r)
 	return r
 }
