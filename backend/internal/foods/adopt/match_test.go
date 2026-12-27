@@ -25,7 +25,8 @@ func TestMatch(t *testing.T) {
 			record := value.(*js.Object)
 			id, _ := record.Get("foodId").(float64)
 			name, _ := record.Get("name").(string)
-			records = append(records, &db.SwissFoodsRow{FoodID: int(id), Name: name, Nutrients: record.Get("nutrients")})
+			generic, _ := record.Get("generic").(bool)
+			records = append(records, &db.SwissFoodsRow{FoodID: int(id), Name: name, Generic: generic, Nutrients: record.Get("nutrients")})
 		}
 		match := adopt.PickMatch(food, records)
 		if match == nil {

@@ -79,7 +79,8 @@ const text = () => {
 };
 const near = (s: string) => {
 	const at = r.int(s.length + 1);
-	return s.slice(0, at) + r.pick(['', 'a', 'n', ' ', 'é', 's']) + s.slice(at + r.int(2));
+	const out = s.slice(0, at) + r.pick(['', 'a', 'n', ' ', 'é', 's']) + s.slice(at + r.int(2));
+	return out.isWellFormed() ? out : s;
 };
 const names = [
 	...words,
@@ -157,7 +158,11 @@ const fields = [
 	'imageUrl'
 ];
 const food = () =>
-	Object.fromEntries(fields.filter(() => r.chance(0.8)).map((key) => [key, value()]));
+	Object.fromEntries(
+		fields
+			.filter(() => r.chance(0.8))
+			.map((key) => [key, key === 'isFavorite' ? r.chance(0.5) : value()])
+	);
 
 write('foods', {
 	normalize: record(
