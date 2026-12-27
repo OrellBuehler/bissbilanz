@@ -10,6 +10,9 @@
  *   --coverage[=regex]   list endpoints and documented statuses no scenario covered
  *   --lines=regex        list the lines of the Go packages that neither the scenarios nor
  *                        the packages' unit tests have run
+ *   --fuzz[=N]           instead of the scenarios, N random sequences of requests per area
+ *                        (default 20); a filter is then matched with "METHOD /api/path"
+ *   --seed=N             where the random numbers start; a failure names its seed
  *   --ts-only            run the TypeScript server on both sides (checks the scenarios)
  *   --keep               keep the databases and logs
  *   --jobs=N             scenarios at a time (default 4)
@@ -20,6 +23,7 @@ import { SIDES, WORK_DIR, type Side } from './lib/config';
 import { Coverage } from './lib/coverage';
 import { DatabasePair, dropAbandoned } from './lib/database';
 import { UUID } from './lib/ids';
+import { fuzzScenarios } from './lib/fuzz';
 import { clearLines, untouchedLines } from './lib/lines';
 import { Known, Normalizer } from './lib/normalize';
 import { Scenario, loadScenarios, type Definition, type Env } from './lib/scenario';
@@ -38,10 +42,13 @@ const keep = flag('keep') !== undefined;
 const jobs = Number(flag('jobs') || 4);
 
 const startedAt = Date.now();
-const all = await loadScenarios();
-const selected = all.filter(
-	(d) => filters.length === 0 || filters.some((f) => f.test(`${d.file}: ${d.name}`))
-);
+const fuzz = flag('fuzz');
+const selected =
+	fuzz !== undefined
+		? fuzzScenarios(filters[0], Number(fuzz || 20), Number(flag('seed') ?? startedAt % 1_000_000))
+		: (await loadScenarios()).filter(
+				(d) => filters.length === 0 || filters.some((f) => f.test(`${d.file}: ${d.name}`))
+			);
 if (selected.length === 0) {
 	console.error('no scenario matches');
 	process.exit(2);
@@ -172,6 +179,10 @@ await Promise.all(
 );
 
 for (const entry of flaky) console.log(`✗ sometimes different: ${entry}`);
+if (coverage.orders.size > 0) {
+	console.log('the same rows in another order (fine only where ids or times decide the order):');
+	for (const [key, count] of coverage.orders) console.log(`  ${key}: ${count}`);
+}
 if (flag('coverage') !== undefined) {
 	const { missing, partial, operations } = coverage.gaps(
 		flag('coverage') ? new RegExp(flag('coverage')!) : undefined
