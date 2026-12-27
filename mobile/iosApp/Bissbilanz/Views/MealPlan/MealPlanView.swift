@@ -148,21 +148,12 @@ struct MealPlanView: View {
         HStack(spacing: 12) {
             Button(L10n.shoppingTitle) { openShopping(weekMeals) }
                 .buttonStyle(.ledgerPrimaryWide)
-            if hasGaps(meals) {
+            if FillGapsModel.hasGaps(in: meals, weekStart: weekStart, mealTypes: mealOrder) {
                 Button(L10n.fillTitle) { showFill = true }
                     .buttonStyle(.ledgerSecondaryWide)
             }
         }
         .controlSize(.large)
-    }
-
-    private func hasGaps(_ meals: [PlannedMeal]) -> Bool {
-        let types = FillGapsModel.storedRules().mealTypes
-        let slots = try? MealPlanRules.emptySlots(
-            meals: FillGapsModel.named(meals, mealTypes: types), date: weekStart, today: DateFormatting.today,
-            mealTypes: types
-        )
-        return !(slots ?? []).isEmpty
     }
 
     private func loadBalance() async {

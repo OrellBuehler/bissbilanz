@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// How the planned week compares with the user's goals and the Swiss food guide.
@@ -6,6 +7,7 @@ struct MealPlanBalanceView: View {
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(RecipeRepository.self) private var recipeRepository
     @Environment(GoalsRepository.self) private var goalsRepository
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
     let weekStart: String
@@ -66,12 +68,9 @@ struct MealPlanBalanceView: View {
     private func load() async {
         let meals = FillGapsModel.planned(repository, weekStart: weekStart)
         week = try? MealPlanRules.planWeek(meals: meals, date: weekStart)
-        let types = FillGapsModel.storedRules().mealTypes
-        let slots = try? MealPlanRules.emptySlots(
-            meals: FillGapsModel.named(meals, mealTypes: types), date: weekStart, today: DateFormatting.today,
-            mealTypes: types
+        hasGaps = FillGapsModel.hasGaps(
+            in: meals, weekStart: weekStart, mealTypes: WidgetSnapshotWriter.mealTypes(context: modelContext)
         )
-        hasGaps = !(slots ?? []).isEmpty
         balance = await Self.balance(
             meals: meals, weekStart: weekStart, foods: foodRepository, recipes: recipeRepository
         )

@@ -154,6 +154,37 @@ struct MealPlanBalanceTests {
         #expect(model.picks.allSatisfy { $0.mealType != "Lunch" })
     }
 
+    @Test("A meal the user no longer has is not filled")
+    func removedMealType() throws {
+        let harness = try RepositoryHarness(mode: .local)
+        var stored = FillRules()
+        stored.mealTypes = ["Brunch", "Dinner"]
+        harness.defaults.set(LocalStoreCoding.encode(stored), forKey: FillGapsModel.rulesKey)
+
+        #expect(FillGapsModel.rules(harness.defaults, among: ["Lunch", "Dinner"]).mealTypes == ["Dinner"])
+        #expect(FillGapsModel.rules(harness.defaults, among: ["Lunch", "Brunch"]).mealTypes == ["Brunch"])
+        #expect(FillGapsModel.rules(harness.defaults, among: ["Lunch"]).mealTypes == FillRules().mealTypes)
+    }
+
+    @Test("A meal planned elsewhere is no gap any more when the plan is read again")
+    func plannedMeanwhile() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let model = try await Self.model(harness)
+        let gaps = model.slots.count
+        let slot = try #require(model.slots.first)
+
+        harness.mealPlanRepository.add(PlannedMealUpsert(
+            date: slot.date, mealType: slot.mealType, source: .quick(name: "Resten", calories: nil)
+        ))
+        await model.load(
+            context: harness.context, repository: harness.mealPlanRepository, foods: harness.foodRepository,
+            recipes: harness.recipeRepository, calorieGoal: nil
+        )
+
+        #expect(model.slots.count == gaps - 1)
+        #expect(!model.picks.contains { $0.date == slot.date && $0.mealType == slot.mealType })
+    }
+
     @Test("The last meal stays ticked, and an empty stored list reads as the default")
     func emptyRules() async throws {
         let harness = try RepositoryHarness(mode: .local)

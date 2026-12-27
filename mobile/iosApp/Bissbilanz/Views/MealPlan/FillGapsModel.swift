@@ -49,6 +49,24 @@ final class FillGapsModel {
         return rules
     }
 
+    /// The stored rules with only the meals the user still has.
+    static func rules(_ defaults: UserDefaults = .standard, among mealTypes: [String]) -> FillRules {
+        var rules = storedRules(defaults)
+        let known = mealTypes.filter { type in
+            rules.mealTypes.contains { MealPlanText.isSameMealType($0, type) }
+        }
+        rules.mealTypes = known.isEmpty ? FillRules().mealTypes : known
+        return rules
+    }
+
+    static func hasGaps(in meals: [PlannedMeal], weekStart: String, mealTypes: [String]) -> Bool {
+        let types = rules(among: mealTypes).mealTypes
+        let slots = try? MealPlanRules.emptySlots(
+            meals: named(meals, mealTypes: types), date: weekStart, today: DateFormatting.today, mealTypes: types
+        )
+        return !(slots ?? []).isEmpty
+    }
+
     /// The planned meals leftovers may come from, and the week's own.
     static func planned(_ repository: MealPlanRepository, weekStart: String) -> [PlannedMeal] {
         repository.meals(
@@ -88,6 +106,7 @@ final class FillGapsModel {
         self.calorieGoal = calorieGoal
         let types = WidgetSnapshotWriter.mealTypes(context: context)
         mealTypes = types
+        rules = Self.rules(defaults, among: types)
         meals = Self.named(Self.planned(repository, weekStart: weekStart), mealTypes: types)
         let today = DateFormatting.today
         let data = await FillReader.read(

@@ -4,11 +4,13 @@ import SwiftUI
 /// Suggests a dish for every meal of the week still to choose; "Accept all" plans them.
 struct FillGapsSheet: View {
     @Environment(MealPlanRepository.self) private var repository
+    @Environment(EntryRepository.self) private var entryRepository
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(RecipeRepository.self) private var recipeRepository
     @Environment(GoalsRepository.self) private var goalsRepository
     @Environment(ChatStore.self) private var chatStore
     @Environment(AppModeManager.self) private var appMode
+    @Environment(ConnectivityMonitor.self) private var connectivity
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
@@ -17,6 +19,7 @@ struct FillGapsSheet: View {
     @State private var model: FillGapsModel
     @State private var chatRoute: ChatRoute?
     @State private var errorMessage: String?
+    @State private var isAccepted = false
 
     init(weekStart: String, onAccepted: @escaping () -> Void = {}) {
         self.onAccepted = onAccepted
@@ -60,12 +63,29 @@ struct FillGapsSheet: View {
                 if let errorMessage { Text(errorMessage) }
             }
         }
-        .task {
-            await model.load(
-                context: modelContext, repository: repository, foods: foodRepository, recipes: recipeRepository,
-                calorieGoal: goalsRepository.goals()?.calorieGoal
-            )
-        }
+        // Again when the plan changes, as after a round with the assistant.
+        .task(id: repository.revision) { await load() }
+    }
+
+    private func load() async {
+        guard !isAccepted else { return }
+        if model.isLoading { await backfill() }
+        guard !Task.isCancelled else { return }
+        await model.load(
+            context: modelContext, repository: repository, foods: foodRepository, recipes: recipeRepository,
+            calorieGoal: goalsRepository.goals()?.calorieGoal
+        )
+    }
+
+    /// Best effort: without the server the suggestion is made of what is on the device.
+    /// Today's entries belong to Today's own refresh.
+    private func backfill() async {
+        guard !appMode.isLocal, connectivity.isOnline else { return }
+        try? await entryRepository.refreshRange(
+            startDate: DateFormatting.isoDay(daysBefore: 89), endDate: DateFormatting.isoDay(daysBefore: 1)
+        )
+        try? await foodRepository.mirrorAll()
+        try? await recipeRepository.refresh()
     }
 
     private var content: some View {
@@ -126,11 +146,13 @@ struct FillGapsSheet: View {
 
     private func accept() {
         do {
+            isAccepted = true
             try model.accept(into: repository)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             dismiss()
             onAccepted()
         } catch {
+            isAccepted = false
             ErrorReporter.capture(error, context: ["operation": "FillGapsSheet.accept"])
             errorMessage = L10n.mealPlanSaveFailed
         }
