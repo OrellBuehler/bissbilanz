@@ -16,6 +16,9 @@ import type {
 	DexieDayProperties,
 	DexieFastingSession,
 	DexieReminder,
+	DexiePlannedMeal,
+	DexieShoppingItem,
+	DexieShoppingPref,
 	DexieSyncQueueItem,
 	DexieSyncMeta
 } from './types';
@@ -36,6 +39,9 @@ type BissbilanzDB = Dexie & {
 	dayProperties: EntityTable<DexieDayProperties, 'date'>;
 	fastingSessions: EntityTable<DexieFastingSession, 'id'>;
 	reminders: EntityTable<DexieReminder, 'id'>;
+	plannedMeals: EntityTable<DexiePlannedMeal, 'id'>;
+	shoppingItems: EntityTable<DexieShoppingItem, 'id'>;
+	shoppingPrefs: EntityTable<DexieShoppingPref, 'key'>;
 	syncQueue: EntityTable<DexieSyncQueueItem, 'id'>;
 	syncMeta: EntityTable<DexieSyncMeta, 'tableName'>;
 };
@@ -166,6 +172,14 @@ db.version(12).stores({
 db.version(13).stores({
 	foods:
 		'id, name, barcode, isFavorite, kind, updatedAt, brand, *labels, favKey, [kind+name], rating'
+});
+
+// v14: the meal plan and shopping list; entries are looked up by the planned meal they log.
+db.version(14).stores({
+	foodEntries: 'id, date, mealType, foodId, recipeId, createdAt, plannedMealId',
+	plannedMeals: 'id, date, foodId, recipeId',
+	shoppingItems: 'id',
+	shoppingPrefs: 'key'
 });
 
 db.foods.hook('creating', (_primKey, obj) => {

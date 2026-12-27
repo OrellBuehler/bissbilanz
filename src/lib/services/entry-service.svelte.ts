@@ -15,6 +15,15 @@ function entriesBetween(from: string, to: string) {
 	return liveQuery(() => db.foodEntries.where('date').between(from, to, true, true).toArray());
 }
 
+async function setMealLogged(id: string, logged: boolean) {
+	await db.plannedMeals.update(id, { logged });
+}
+
+/** The entries logging a planned meal, as far as this device holds them. */
+function entriesOfPlannedMeal(mealId: string) {
+	return db.foodEntries.where('plannedMealId').equals(mealId).toArray();
+}
+
 async function refresh(date: string) {
 	try {
 		const { data } = await api.GET('/api/entries', {
@@ -65,6 +74,7 @@ async function create(entry: {
 	quickFiber?: number | null;
 	quickNutrients?: Record<string, number> | null;
 	eatenAt?: string;
+	plannedMealId?: string;
 }) {
 	const id = crypto.randomUUID();
 	const now = new Date().toISOString();
@@ -139,14 +149,21 @@ async function create(entry: {
 		servingUnit,
 		imageUrl,
 		quickNutrients: entry.quickNutrients ?? null,
+		plannedMealId: entry.plannedMealId ?? null,
 		createdAt: now
 	});
+	if (entry.plannedMealId) await setMealLogged(entry.plannedMealId, true);
 
 	return withOfflineFallback(() => api.POST('/api/entries', { body: entry }), {
-		onSuccess: () => {
-			refresh(entry.date).catch((err) => Sentry.captureException(err));
+		onSuccess: async () => {
+			const refreshed = refresh(entry.date).catch((err) => Sentry.captureException(err));
+			// Undoing needs the row under its server id.
+			if (entry.plannedMealId) await refreshed;
 		},
-		revert: () => refresh(entry.date),
+		revert: async () => {
+			if (entry.plannedMealId) await setMealLogged(entry.plannedMealId, false);
+			await refresh(entry.date);
+		},
 		method: 'POST',
 		url: '/api/entries',
 		body: entry,
@@ -238,6 +255,10 @@ async function del(id: string) {
 	const date = existing?.date ?? new Date().toISOString().slice(0, 10);
 
 	await db.foodEntries.delete(id);
+	const mealId = existing?.plannedMealId;
+	if (mealId && !(await db.foodEntries.where('plannedMealId').equals(mealId).count())) {
+		await setMealLogged(mealId, false);
+	}
 
 	await withOfflineFallback(
 		() =>
@@ -270,6 +291,7 @@ async function copyEntries(fromDate: string, toDate: string) {
 export const entryService = {
 	entriesByDate,
 	entriesBetween,
+	entriesOfPlannedMeal,
 	refresh,
 	create,
 	update,
