@@ -40,6 +40,9 @@ type Config struct {
 		MaxIterations, MaxWebSearches, MaxWebFetches int
 		GlobalMonthlyBudgetUSD, DefaultUserBudgetUSD float64
 		Configured                                   bool
+		// BaseURL and CustomHeaders are what the Anthropic SDK reads from the
+		// environment by itself.
+		BaseURL, CustomHeaders string
 	}
 	OpenRouterAPIKey  string
 	FDCAPIKey         string
@@ -85,7 +88,7 @@ var (
 	appleIdentifier  = regexp.MustCompile(`^[A-Z0-9]{10}$`)
 	bundleIdentifier = regexp.MustCompile(`^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$`)
 	claudeModel      = regexp.MustCompile(`^claude-[a-z0-9-]+$`)
-	openRouterModel  = regexp.MustCompile(`^openrouter:[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(:[a-z0-9-]+)?$`)
+	openRouterSlug   = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(:[a-z0-9-]+)?$`)
 )
 
 type env struct{ lookup Lookup }
@@ -132,9 +135,17 @@ func (e env) localAccounts() LocalAccounts {
 	return LocalAccounts{Enabled: enabled, Signup: enabled && open}
 }
 
-// IsOpenRouterModel reports whether the id names a model of OpenRouter.
+// IsOpenRouterModel is isOpenRouterModelId: whether the id names a model of
+// OpenRouter.
 func IsOpenRouterModel(id string) bool {
-	return len(id) <= len(OpenRouterPrefix)+200 && openRouterModel.MatchString(id) && !strings.HasSuffix(id, ":online")
+	slug, ok := strings.CutPrefix(id, OpenRouterPrefix)
+	return ok && IsOpenRouterSlug(slug)
+}
+
+// IsOpenRouterSlug is author/model, optionally :variant. ':online' turns on
+// OpenRouter's billed web search behind the budget's back, so it is never accepted.
+func IsOpenRouterSlug(slug string) bool {
+	return len(slug) <= 200 && openRouterSlug.MatchString(slug) && !strings.HasSuffix(slug, ":online")
 }
 
 // Load reads the configuration; Validate says what is wrong with it.
@@ -174,6 +185,7 @@ func Load(lookup Lookup) *Config {
 	c.Claude.MaxWebFetches = int(e.number("CLAUDE_MAX_WEB_FETCHES", defaultMaxWebFetches))
 	c.Claude.GlobalMonthlyBudgetUSD = e.number("CLAUDE_GLOBAL_MONTHLY_BUDGET_USD", defaultGlobalBudget)
 	c.Claude.DefaultUserBudgetUSD = e.number("CLAUDE_DEFAULT_USER_BUDGET_USD", defaultUserBudget)
+	c.Claude.BaseURL, c.Claude.CustomHeaders = e.trim("ANTHROPIC_BASE_URL"), e.trim("ANTHROPIC_CUSTOM_HEADERS")
 	c.OpenRouterAPIKey = e.trim("OPENROUTER_API_KEY")
 	c.FDCAPIKey = e.trim("FDC_API_KEY")
 	c.SwissFoodsEnabled = js.ToLower(e.trim("SWISS_FOOD_DATABASE_ENABLED")) != "false"

@@ -4,6 +4,7 @@ package internal
 import (
 	"log"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/admin"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/dayproperties"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
@@ -40,6 +41,7 @@ func Routes() *web.Router {
 	reminders.Routes(r)
 	mcproutes.Routes(r)
 	foodroutes.Routes(r)
+	admin.Routes(r)
 	return r
 }
 
