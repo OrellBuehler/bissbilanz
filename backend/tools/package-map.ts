@@ -67,8 +67,8 @@ const map: [RegExp, string][] = [
 	[/^lib\/server\/(auth-|oidc|apple-|mobile-auth|account\.ts|local-auth\/)/, 'signin'],
 	[/^routes\/api\/(auth)\//, 'signin/routes'],
 
+	[/^lib\/server\/public-ip\.ts/, 'outbound'],
 	[
-		[/^lib\/server\/public-ip\.ts/, 'outbound'],
 		/^lib\/server\/(image-download|images|image-cleanup|upload|zip-file)\.ts|^lib\/utils\/thumbnail/,
 		'images'
 	],
