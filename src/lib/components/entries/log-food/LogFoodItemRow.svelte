@@ -22,6 +22,8 @@
 		onAdd: () => void;
 		/** Opening the food's detail page (the sheet closes). */
 		onDetails?: () => void;
+		/** Editing the food itself, over the sheet. */
+		onEdit?: () => void;
 	};
 
 	let {
@@ -34,7 +36,8 @@
 		onQuickAdd,
 		onServingsChange,
 		onAdd,
-		onDetails
+		onDetails,
+		onEdit
 	}: Props = $props();
 
 	const known = $derived(item.calories !== null);
@@ -72,6 +75,14 @@
 							class="font-medium text-ledger-accent hover:underline"
 							aria-label={m.ledger_food_details({ name: item.name })}
 							onclick={onDetails}>{m.ledger_nutrients()}</a
+						>
+					{/if}
+					{#if item.kind === 'food' && onEdit}
+						<span aria-hidden="true">{' · '}</span><button
+							type="button"
+							class="relative font-medium text-ledger-accent after:absolute after:-inset-x-2 after:-top-1 after:-bottom-3 hover:underline"
+							aria-label={m.ledger_day_edit_item({ name: item.name })}
+							onclick={onEdit}>{m.ledger_edit()}</button
 						>
 					{/if}
 				</p>
