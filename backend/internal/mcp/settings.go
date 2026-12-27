@@ -7,8 +7,8 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/dayproperties"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/goals"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
-	"github.com/OrellBuehler/bissbilanz/backend/internal/mealtypes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/meals"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/mealtypes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/preferences"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/reminders"
 )

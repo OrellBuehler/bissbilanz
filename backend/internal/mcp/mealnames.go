@@ -6,8 +6,8 @@ import (
 	"slices"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
-	"github.com/OrellBuehler/bissbilanz/backend/internal/mealtypes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/meals"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/mealtypes"
 )
 
 // canonicalMeal is a meal the user has, under its stored name: a default by its
