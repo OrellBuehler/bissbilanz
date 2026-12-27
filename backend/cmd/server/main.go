@@ -28,6 +28,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/outbound"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/pageserver"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
+	signinroutes "github.com/OrellBuehler/bissbilanz/backend/internal/signin/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/swissfoods"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 )
@@ -98,7 +99,7 @@ func run() error {
 			return err
 		}
 		defer pages.Release()
-		handler.Pages = pages
+		handler.Pages = signinroutes.PageFacts(pages)
 	}
 	return serve(ctx, stop, handler)
 }

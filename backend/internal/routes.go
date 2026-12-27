@@ -6,6 +6,7 @@ import (
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/admin"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/authroutes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/dayproperties"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/fasting"
@@ -20,6 +21,7 @@ import (
 	preferencesroutes "github.com/OrellBuehler/bissbilanz/backend/internal/preferences/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/reminders"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
+	signinroutes "github.com/OrellBuehler/bissbilanz/backend/internal/signin/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/sleep"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/swissfoods"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
@@ -44,6 +46,8 @@ func Routes() *web.Router {
 	foodroutes.Routes(r)
 	admin.Routes(r)
 	planner.Routes(r)
+	authroutes.Routes(r)
+	signinroutes.Routes(r)
 	return r
 }
 
