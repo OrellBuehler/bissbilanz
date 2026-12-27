@@ -7,6 +7,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
+	mcproutes "github.com/OrellBuehler/bissbilanz/backend/internal/mcp/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weight"
@@ -16,6 +17,7 @@ func Routes() *web.Router {
 	r := &web.Router{}
 	r.Handle("/api/health", web.Methods{GET: health})
 	weight.Routes(r)
+	mcproutes.Routes(r)
 	return r
 }
 

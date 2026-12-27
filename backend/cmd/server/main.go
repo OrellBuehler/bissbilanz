@@ -23,6 +23,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/hooks"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/jobs"
+	mcproutes "github.com/OrellBuehler/bissbilanz/backend/internal/mcp/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/outbound"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
@@ -71,6 +72,7 @@ func run() error {
 		{Name: "idempotency-cleanup", Run: hooks.CleanupIdempotencyKeys},
 		{Name: "oauth-cleanup", Run: auth.CleanupExpiredOAuthData},
 	})
+	mcproutes.StartSweep(ctx)
 
 	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
 	if err := handler.ConfigureFromEnv(os.LookupEnv); err != nil {
