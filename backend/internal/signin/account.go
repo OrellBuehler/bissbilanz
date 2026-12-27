@@ -72,8 +72,8 @@ func DeleteAccount(ctx context.Context, userID string) error {
 
 // DataRange is the earliest and latest dated row of a user, nil without any.
 type DataRange struct {
-	Earliest *string `json:"earliest"`
-	Latest   *string `json:"latest"`
+	Earliest *string `json:"earliest" db:"earliest"`
+	Latest   *string `json:"latest" db:"latest"`
 }
 
 // AccountDataRange cannot go by users.createdAt: dates are chosen by the client.
