@@ -433,7 +433,11 @@ class FoodRepository(
     }
 
     suspend fun getFood(id: String): Food {
-        if (appModeManager.isLocal) {
+        // A screen opened on a just-created food (a scanned product) still holds its temp id.
+        @Suppress("NAME_SHADOWING")
+        val id = resolveId(id)
+        // The server has never heard of a temp id.
+        if (appModeManager.isLocal || id.isTempId()) {
             return getFoodCached(id) ?: throw IllegalStateException("Food $id not found in local database")
         }
         return try {
@@ -731,6 +735,8 @@ class FoodRepository(
      * reads the local cache instead of asking the server.
      */
     suspend fun whereUsed(id: String): WhereUsed {
+        @Suppress("NAME_SHADOWING")
+        val id = resolveId(id)
         if (appModeManager.isLocal || isLocalOnly(id)) {
             val usage = localFoodUsage(id)
             return WhereUsed(
@@ -883,7 +889,9 @@ class FoodRepository(
         sourceIds: List<String>,
     ): Food {
         requireOnline()
-        val merged = api.mergeFoods(keeperId, sourceIds)
+        @Suppress("NAME_SHADOWING")
+        val sourceIds = sourceIds.map { resolveId(it) }
+        val merged = api.mergeFoods(resolveId(keeperId), sourceIds)
         withContext(ioDispatcher) {
             cacheFood(merged)
             sourceIds.forEach { id ->

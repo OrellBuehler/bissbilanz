@@ -28,6 +28,7 @@
 	import QuickFoodEntry, { type QuickLogPayload } from './QuickFoodEntry.svelte';
 	import BarcodeScanModal from '$lib/components/barcode/BarcodeScanModal.svelte';
 	import AiTaskCaptureModal from '$lib/components/ai-tasks/AiTaskCaptureModal.svelte';
+	import FoodEditDialog from '$lib/components/foods/FoodEditDialog.svelte';
 	import {
 		amountLabel,
 		entryRequest,
@@ -85,6 +86,7 @@
 	let dayPickerOpen = $state(false);
 	let scanOpen = $state(false);
 	let aiCaptureOpen = $state(false);
+	let editFoodId = $state<string | null>(null);
 	let searchField = $state<HTMLInputElement | null>(null);
 
 	// The item opened in place (stepper + Add), and items pinned above the list
@@ -134,6 +136,15 @@
 		}
 		if (!food) return;
 		pin(foodItem(food));
+	}
+
+	/** The lists follow the local mirror; the pinned row is a copy and is read again. */
+	async function onFoodEdited(foodId: string) {
+		await foodService.refreshById(foodId);
+		const [food] = await foodService.getFoodsByIds([foodId]);
+		if (food && pinned?.kind === 'food' && pinned.id === foodId) {
+			pinned = foodItem(food, pinned.lastServings);
+		}
 	}
 
 	function pinRecipe(recipeId: string) {
@@ -590,6 +601,7 @@
 		onServingsChange={(v) => (servings = v)}
 		onAdd={() => log(item, servings)}
 		onDetails={() => (logFood.open = false)}
+		onEdit={() => (editFoodId = item.id)}
 	/>
 {/snippet}
 
@@ -846,3 +858,8 @@
 	onClosed={afterScan}
 />
 <AiTaskCaptureModal bind:open={aiCaptureOpen} />
+<FoodEditDialog
+	foodId={editFoodId}
+	onClose={() => (editFoodId = null)}
+	onSaved={(id) => void onFoodEdited(id)}
+/>

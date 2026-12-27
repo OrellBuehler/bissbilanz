@@ -21,6 +21,7 @@ import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.cache.DatabaseDriverFactory
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.model.ServingUnit
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.sync.ConnectivityProvider
 import com.bissbilanz.sync.SyncOperation
@@ -183,6 +184,42 @@ class FoodEditSheetSaveTest {
         save { saved }
 
         assertEquals(listOf(emptyList()), queuedEdits().map { it.clearedKeys })
+        assertEquals(emptyList(), reported)
+    }
+
+    /** The scanner opens a new product under its temp id, which uploads while its page or this sheet is open. */
+    @Test
+    fun aScannedFoodThatUploadsWhileTheSheetIsOpenIsStillSaved() {
+        coEvery { api.getFood("srv-1") } returns loaded
+        val tempId =
+            runBlocking {
+                repository
+                    .createFood(
+                        FoodCreate(
+                            name = "Skyr",
+                            brand = "Emmi",
+                            servingSize = 100.0,
+                            servingUnit = ServingUnit.g,
+                            calories = 98.0,
+                            protein = 16.0,
+                            carbs = 6.0,
+                            fat = 0.2,
+                            fiber = 0.0,
+                        ),
+                    ).id
+            }
+        var saved = false
+        composeTestRule.setContent { BissbilanzTheme { FoodEditSheet(tempId, onDismiss = {}, onSaved = { saved = true }) } }
+        composeTestRule.waitUntil(TIMEOUT_MS) { formShows("Emmi") }
+
+        runBlocking {
+            repository.deleteFood(tempId)
+            syncQueue.recordTempIdRemap(tempId, "srv-1")
+            repository.getFood("srv-1")
+        }
+        save { saved }
+
+        assertEquals(listOf("srv-1"), queuedEdits().map { it.id })
         assertEquals(emptyList(), reported)
     }
 
