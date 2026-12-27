@@ -30,6 +30,7 @@ internal fun UserDataDatabaseQueries.cacheEntryRow(
         fiber = entry.quickFiber ?: entry.food?.fiber ?: entry.fiber ?: 0.0,
         jsonData = json.encodeToString(entry),
         loggedAt = entry.loggedAtMillis(),
+        plannedMealId = entry.plannedMealId,
     )
 }
 

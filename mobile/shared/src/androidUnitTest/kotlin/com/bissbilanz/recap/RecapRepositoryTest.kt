@@ -104,6 +104,7 @@ class RecapRepositoryTest {
             0.0,
             json.encodeToString(entry),
             null,
+            null,
         )
     }
 

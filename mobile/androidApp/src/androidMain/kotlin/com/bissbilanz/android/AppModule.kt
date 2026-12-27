@@ -149,7 +149,7 @@ internal val appModule =
         single { BulkImportScheduler(androidContext(), get()) }
         single<BulkImportCheckpoints> { PreferencesBulkImportCheckpoints(androidContext()) }
         single { BulkUploadController(androidContext(), get(), get(), get(), get()) }
-        single { RefreshManager(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+        single { RefreshManager(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         single {
             AccountDowngrader(
                 api = get(),
@@ -244,6 +244,8 @@ internal val appModule =
                 supplementRepo = get(),
                 prefsRepo = get(),
                 reminderRepo = get(),
+                mealPlanRepo = get(),
+                shoppingRepo = get(),
                 fastingManager = get(),
                 syncManager = get(),
                 syncQueue = get(),

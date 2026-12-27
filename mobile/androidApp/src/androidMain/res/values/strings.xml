@@ -1959,4 +1959,8 @@
     <string name="server_error_redirects">This address redirects somewhere else. Enter the address it redirects to.</string>
     <string name="server_providers_failed">Couldn\'t load the sign-in options from this server.</string>
     <string name="server_too_old_open_settings">Open settings</string>
+    <string name="sync_meal_plan">Change to the meal plan</string>
+    <string name="sync_shopping_list">Change to the shopping list</string>
+    <string name="migration_step_uploading_meal_plan">Uploading the meal plan</string>
+    <string name="migration_step_uploading_shopping">Uploading the shopping list</string>
 </resources>

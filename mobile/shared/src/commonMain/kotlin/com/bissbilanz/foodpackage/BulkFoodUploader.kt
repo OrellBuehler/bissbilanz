@@ -9,6 +9,7 @@ import com.bissbilanz.api.UnauthorizedException
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.FoodBulkItem
 import com.bissbilanz.api.generated.model.FoodBulkResult
+import com.bissbilanz.repository.remapPlannedMealSources
 import com.bissbilanz.sync.BulkFoodGate
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.decodeOrNull
@@ -301,8 +302,10 @@ class BulkFoodUploader(
                     entry.fiber,
                     entry.jsonData.replace(oldId, newId),
                     entry.loggedAt,
+                    entry.plannedMealId,
                 )
             }
+            queries.remapPlannedMealSources(oldId, newId, json)
             for (recipe in queries.selectAllRecipes().executeAsList()) {
                 if (oldId !in recipe.jsonData) continue
                 queries.insertRecipe(

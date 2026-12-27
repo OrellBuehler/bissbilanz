@@ -8,6 +8,7 @@ import com.bissbilanz.analytics.eatenAtOnDate
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.DayProperties
 import com.bissbilanz.api.generated.model.DayPropertiesSet
+import com.bissbilanz.api.generated.model.PlannedMeal
 import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppModeManager
@@ -174,7 +175,10 @@ class EntryRepository(
                 eatenAt = entry.eatenAt ?: eatenAtIfOn(entry.date, clock.now(), TimeZone.currentSystemDefault()),
             )
         val tempEntry = entryCreateToEntry(resolved, food, recipe)
-        withContext(Dispatchers.IO) { cacheEntry(tempEntry) }
+        withContext(Dispatchers.IO) {
+            cacheEntry(tempEntry)
+            resolved.plannedMealId?.let { setPlannedMealLogged(it, true) }
+        }
         syncQueue.enqueue(SyncOperation.CreateEntry(json.encodeToString(resolved), localId = tempEntry.id))
         errorReporter.runHook { onEntryChanged?.invoke() }
         errorReporter.runHook { onEntryCreated?.invoke() }
@@ -236,7 +240,14 @@ class EntryRepository(
 
     suspend fun deleteEntry(id: String) {
         val currentId = resolveId(id)
-        withContext(Dispatchers.IO) { db.userDataDatabaseQueries.deleteEntry(currentId) }
+        withContext(Dispatchers.IO) {
+            val queries = db.userDataDatabaseQueries
+            val mealId = queries.selectEntryById(currentId).executeAsOneOrNull()?.plannedMealId
+            queries.deleteEntry(currentId)
+            if (mealId != null && mealId !in queries.selectLoggedPlannedMealIds().executeAsList()) {
+                setPlannedMealLogged(mealId, false)
+            }
+        }
         if (currentId.isTempId()) {
             // Same race as in [updateEntry]: no queued create left means it just uploaded.
             if (syncQueue.removeByAffected("entries", currentId) == 0) {
@@ -473,7 +484,11 @@ class EntryRepository(
 
     /** Logs a deleted [entry] again (undo after the delete already ran); it gets a new id. */
     suspend fun restoreEntry(entry: Entry): Entry =
-        createEntry(entry.toCreate(date = entry.date, eatenAt = entry.eatenAt), food = entry.food, recipe = entry.recipe)
+        createEntry(
+            entry.toCreate(date = entry.date, eatenAt = entry.eatenAt).copy(plannedMealId = entry.plannedMealId),
+            food = entry.food,
+            recipe = entry.recipe,
+        )
 
     private fun Entry.toCreate(
         date: String,
@@ -495,6 +510,19 @@ class EntryRepository(
             quickNutrients = quickNutrients,
             eatenAt = eatenAt,
         )
+
+    private fun setPlannedMealLogged(
+        mealId: String,
+        logged: Boolean,
+    ) {
+        val queries = db.userDataDatabaseQueries
+        val meal =
+            queries
+                .selectPlannedMeal(mealId)
+                .executeAsOneOrNull()
+                ?.let { json.decodeOrNull<PlannedMeal>(it.jsonData) } ?: return
+        queries.insertPlannedMeal(meal.id, meal.date, json.encodeToString(meal.copy(logged = logged)))
+    }
 
     private fun cacheEntry(entry: Entry) {
         db.userDataDatabaseQueries.cacheEntryRow(entry, json)
@@ -564,6 +592,7 @@ class EntryRepository(
             userId = "",
             foodId = entry.foodId,
             recipeId = entry.recipeId,
+            plannedMealId = entry.plannedMealId,
             date = entry.date,
             mealType = entry.mealType,
             servings = entry.servings,

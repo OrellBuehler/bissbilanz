@@ -1957,4 +1957,8 @@
     <string name="server_error_redirects">Diese Adresse leitet woandershin weiter. Gib die Adresse ein, auf die sie weiterleitet.</string>
     <string name="server_providers_failed">Die Anmeldeoptionen dieses Servers konnten nicht geladen werden.</string>
     <string name="server_too_old_open_settings">Einstellungen öffnen</string>
+    <string name="sync_meal_plan">Änderung am Menüplan</string>
+    <string name="sync_shopping_list">Änderung an der Einkaufsliste</string>
+    <string name="migration_step_uploading_meal_plan">Menüplan wird hochgeladen</string>
+    <string name="migration_step_uploading_shopping">Einkaufsliste wird hochgeladen</string>
 </resources>
