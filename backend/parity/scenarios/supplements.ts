@@ -70,9 +70,16 @@ scenario('list, one, checklist and history of the seeded world', async (t) => {
 
 scenario('schedules written by rule and by the legacy fields', async (t) => {
 	const user = await t.user({ empty: true });
+	// Each its own name: rows that tie have no order.
+	let count = 0;
 	const create = (schedule: object, more: object = {}) =>
 		t.req(user, 'POST', '/api/supplements', {
-			body: { name: 'Zink', ingredients: [{ food: food('Zink', '10 mg') }], ...schedule, ...more }
+			body: {
+				name: `Zink ${++count}`,
+				ingredients: [{ food: food('Zink', '10 mg') }],
+				...schedule,
+				...more
+			}
 		});
 	await create({ scheduleType: 'daily' });
 	await create({ scheduleType: 'daily', scheduleDays: [] });
@@ -130,7 +137,7 @@ scenario('ingredients, doses read into nutrients and resent ingredients', async 
 		body: simple('Kombi', {
 			ingredients: [
 				{ food: food('Magnesium', '400 mg', { barcode: '7610000000017' }) },
-				{ food: food('Vitamin D3', '4000 IU'), servings: '2', sortOrder: 5 },
+				{ food: food('Vitamin D3', '4000 IU'), servings: '2', sortOrder: 20 },
 				{ food: food('Omega-3', '600 mg'), sortOrder: 1 },
 				{ food: food('Fish oil', '1000 mg', { brand: 'X' }) },
 				{ food: food('Zink', '10 mg', { zinc: 12 }) },
