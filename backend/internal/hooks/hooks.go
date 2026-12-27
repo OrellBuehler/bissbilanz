@@ -144,6 +144,13 @@ func affectsWidgets(method, path string, status int) bool {
 	return false
 }
 
+// ChangesWidgetGoals is changesWidgetGoals: of the preferences, only the
+// activity adjustment of the goals reaches the widgets.
+func ChangesWidgetGoals(update any) bool {
+	fields, ok := update.(*js.Object)
+	return ok && (fields.Has("activityGoalAdjustment") || fields.Has("activityCreditPercent"))
+}
+
 // NotifyWidgets schedules a push to the user's widgets, except those of the
 // token family that made the change.
 var NotifyWidgets = func(userID, originFamilyID string) {}
