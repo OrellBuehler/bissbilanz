@@ -1,5 +1,5 @@
 // Run from the repository root:
-//   bun --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/nutrition.ts
+//   backend/tools/bun.sh --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/nutrition.ts
 import * as barcode from '../../../src/lib/utils/barcode';
 import * as dates from '../../../src/lib/utils/dates';
 import * as labels from '../../../src/lib/labels';

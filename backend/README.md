@@ -26,13 +26,18 @@ bun backend/parity/run.ts foods --keep            # keeps logs in backend/.parit
 cd backend && gofmt -l . && go vet ./... && go test ./...
 
 bun backend/tools/package-map.ts [package]        # where each TypeScript file goes
-bun --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/<name>.ts   # record answers
+backend/tools/bun.sh --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/<name>.ts   # record answers
 backend/tools/worktree.sh foods                   # a checkout to work in beside others
 ```
 
 After a change to the TypeScript code, regenerate what was derived from it:
 `export-schemas.ts` (Zod schemas, nutrient catalog, zone names), `export-db.ts` (tables),
 `export-messages.ts` (texts) and every recorder, all in `backend/tools/`, then run everything.
+
+The reference is the Bun of the production image. `backend/tools/bun.sh` runs exactly that one
+without a container, the harness starts the TypeScript server with it, and everything that records
+answers has to use it too: another build of Bun gives other last digits for `Math.sin` and
+`Math.atan2`.
 
 ## How sameness is proven
 

@@ -1,5 +1,5 @@
 // Records URL and URLSearchParams results for backend/internal/weburl. Run:
-// bun backend/tools/weburl-vectors.ts backend/internal/weburl/testdata/vectors.json
+// backend/tools/bun.sh backend/tools/weburl-vectors.ts backend/internal/weburl/testdata/vectors.json
 const inputs = `https://example.com
 https://example.com/
 HTTPS://EXAMPLE.com:443/A/../B/./c?x=1&y=ä#frag ment

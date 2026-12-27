@@ -25,8 +25,19 @@ export type Profile = {
 	pages?: boolean;
 };
 
-/** Beside the real build/, where its imports find node_modules. */
-const tsBuild = () => join(dirname(realpathSync(join(ROOT, 'build'))), 'backend/.parity/ts-build');
+const SHIMS = ['ts-shim', 'ts-shim-dns', 'ts-shim-http2'];
+
+/**
+ * Beside the real build/, where its imports find node_modules; the name covers the shims, so
+ * that checkouts with different ones do not take it away from each other.
+ */
+const tsBuild = () => {
+	const shims = SHIMS.map((name) => readFileSync(join(import.meta.dirname, `${name}.ts`), 'utf8'));
+	return join(
+		dirname(realpathSync(join(ROOT, 'build'))),
+		`backend/.parity/ts-build-${sha256(shims.join('\n')).slice(0, 8)}`
+	);
+};
 
 /** What the build is made of. */
 const SOURCES = ['src', 'messages', 'static', 'vite.config.ts', 'csp.config.ts', 'bun.lock'];
@@ -74,18 +85,15 @@ export const prepareTsServer = () => {
 	}
 	const copy = tsBuild();
 	const stamp = join(copy, '.stamp');
-	const shims = ['ts-shim', 'ts-shim-dns', 'ts-shim-http2'].map((name) =>
-		readFileSync(join(import.meta.dirname, `${name}.ts`), 'utf8')
-	);
-	const wanted = sha256([copy, statSync(built).mtimeMs, ...shims].join('\n'));
+	const wanted = String(statSync(built).mtimeMs);
 	if (existsSync(stamp) && readFileSync(stamp, 'utf8') === wanted) return copy;
 	rmSync(copy, { recursive: true, force: true });
 	cpSync(join(ROOT, 'build'), copy, {
 		recursive: true,
 		filter: (path) => !path.endsWith('.map')
 	});
-	for (const [i, name] of ['ts-shim', 'ts-shim-dns', 'ts-shim-http2'].entries()) {
-		writeFileSync(join(copy, `${name}.ts`), shims[i]);
+	for (const name of SHIMS) {
+		cpSync(join(import.meta.dirname, `${name}.ts`), join(copy, `${name}.ts`));
 	}
 	const chunks = join(copy, 'server/chunks');
 	for (const file of readdirSync(chunks)) {
@@ -188,7 +196,7 @@ export class Server {
 		const [command, args] =
 			side === 'ts'
 				? [
-						'bun',
+						join(ROOT, 'backend/tools/bun.sh'),
 						[
 							'--no-env-file',
 							'--preload',

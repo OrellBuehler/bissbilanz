@@ -1,4 +1,4 @@
-// Records how Bun behaves, for backend/internal/js. Run: TZ=UTC bun backend/tools/js-vectors.ts backend/internal/js/testdata/vectors.json
+// Records how Bun behaves, for backend/internal/js. Run: TZ=UTC backend/tools/bun.sh backend/tools/js-vectors.ts backend/internal/js/testdata/vectors.json
 const rnd = (() => {
 	let s = 12345;
 	return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
