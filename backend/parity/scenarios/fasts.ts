@@ -34,7 +34,8 @@ scenario('list', async (t) => {
 	await list({ limit: 'Infinity' });
 	await list({ limit: 'two' });
 	// JavaScript reads a bare number as a month or a year.
-	for (const from of ['0', '2', '32', '99', '2027', '-5']) await list({ from });
+	for (const from of ['0', '2', '32', '99', '2027', '-5', '1.05', '80.4', '1234.5'])
+		await list({ from });
 	await list({ to: '12' });
 	await list({ to: '13' }, 500);
 	await list({ limit: '2.5' }, 500);
@@ -59,6 +60,13 @@ scenario('upload, retry, change and delete', async (t) => {
 		status: 409
 	});
 	const change = (body: unknown) => t.req(user, 'PATCH', `${URL}/${id}`, { body });
+	// The order of the two times is judged even when one is no ISO instant.
+	for (const startedAt of ['0.5', '1234.5', 'x']) {
+		await t.req(user, 'PATCH', `${URL}/${id}`, {
+			body: { startedAt, endedAt: '2026-03-11T00:00:00Z' },
+			status: 400
+		});
+	}
 	await change({});
 	await change({ targetHours: 20 });
 	await t.req(user, 'PATCH', `${URL}/${id}`, {
