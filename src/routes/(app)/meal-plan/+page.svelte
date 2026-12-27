@@ -1,6 +1,5 @@
 <script lang="ts">
 	import * as Sentry from '@sentry/sveltekit';
-	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -27,7 +26,7 @@
 	import { emptySlots } from '$lib/meal-plan/fill';
 	import { planWeek, weekStart } from '$lib/meal-plan/plan';
 	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
-	import { loadShoppingData, type ShoppingData } from '$lib/services/shopping-data';
+	import { useBalanceData } from '$lib/services/balance-data.svelte';
 	import { chosenMealTypes, FILL_RULES_KEY, parseFillRules } from '$lib/utils/fill-rules';
 	import { orderMealTypes } from '$lib/utils/meals';
 	import { mealPlanService } from '$lib/services/meal-plan-service.svelte';
@@ -75,22 +74,12 @@
 		void recipeService.refresh();
 	});
 
-	let data = $state.raw<ShoppingData | null>(null);
-	const sources = $derived(
-		weekMeals.map((meal) => `${meal.foodId ?? ''}|${meal.recipeId ?? ''}`).join()
+	const counted = useBalanceData(
+		() => start,
+		() => weekMeals
 	);
-	let loads = 0;
-	$effect(() => {
-		void sources;
-		const run = ++loads;
-		void untrack(() => loadShoppingData(weekMeals, { missingOnly: true }))
-			.then((loaded) => {
-				if (run === loads) data = loaded;
-			})
-			.catch((err) => Sentry.captureException(err, { extra: { context: 'meal-plan.balance' } }));
-	});
 	const balance = $derived(
-		data ? planBalance({ meals: weekMeals, date: start, ...data }) : undefined
+		counted.data ? planBalance({ meals: weekMeals, date: start, ...counted.data }) : undefined
 	);
 
 	const customQuery = useLiveQuery(() => mealTypeService.mealTypes(), []);

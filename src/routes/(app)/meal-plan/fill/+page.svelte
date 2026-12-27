@@ -190,10 +190,16 @@
 		accepting = true;
 		try {
 			const created = Date.now();
+			let refused = 0;
 			for (const [index, draft] of drafts.entries()) {
-				await mealPlanService.create(draft, new Date(created + index).toISOString());
+				const result = await mealPlanService.create(draft, new Date(created + index).toISOString());
+				if (result.status === 'error') refused += 1;
 			}
-			await goto(back);
+			if (refused === 0) await goto(back);
+			else {
+				toast.error(m.mealplan_accept_failed({ count: refused }));
+				accepting = false;
+			}
 		} catch (err) {
 			Sentry.captureException(err, { extra: { context: 'meal-plan.accept' } });
 			toast.error(m.mealplan_save_failed());
@@ -293,7 +299,7 @@
 		<EmptyState title={m.mealplan_nothing_to_suggest()} />
 	{:else if !data}
 		<p class="type-label text-ink-secondary" role="status">
-			{failed ? m.mealplan_save_failed() : m.mealplan_loading()}
+			{failed ? m.mealplan_load_failed() : m.mealplan_loading()}
 		</p>
 	{:else if !accepting && rows.length > 0}
 		<LedgerSection
@@ -342,14 +348,13 @@
 				{#each after as row (row.key)}
 					<LedgerRow label={row.label} labelSize="body" class="min-h-10">
 						{#snippet valueContent()}
-							<span
-								class="type-row-value text-right {row.verdict
-									? row.verdict === 'met'
-										? 'text-positive'
-										: 'text-warning'
-									: 'text-ink'}"
-							>
-								<NumText text={row.word ? `${row.value} ${row.word}` : row.value} />
+							<span class="type-row-value text-right text-ink">
+								<NumText text={row.value} />
+								{#if row.word}
+									<span class={row.verdict === 'met' ? 'text-positive' : 'text-warning'}
+										>{row.word}</span
+									>
+								{/if}
 							</span>
 						{/snippet}
 					</LedgerRow>

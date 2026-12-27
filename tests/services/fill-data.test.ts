@@ -95,6 +95,15 @@ describe('loadFillData', () => {
 		expect(data.history.map((entry) => entry.key)).toEqual(['recipe:r1']);
 	});
 
+	test('looks up only what can be suggested', async () => {
+		await db.foods.put(food('unused'));
+		await db.foodEntries.put(row({}) as DexieFoodEntry);
+
+		const data = await loadFillData([], '2026-12-27');
+
+		expect(data.foods.map((entry) => entry.id)).toEqual(['f1']);
+	});
+
 	test('falls back to the cache when the server does not answer', async () => {
 		vi.stubGlobal('navigator', { onLine: true });
 		h.get.mockRejectedValue(new Error('down'));

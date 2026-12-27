@@ -923,6 +923,7 @@
 				class="h-12"
 				aria-label={m.mealplan_note_label()}
 				placeholder={m.mealplan_note_hint()}
+				maxlength={200}
 				bind:value={note}
 				onkeydown={(event: KeyboardEvent) => event.key === 'Enter' && planNote()}
 			/>

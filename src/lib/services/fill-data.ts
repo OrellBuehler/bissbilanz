@@ -1,7 +1,12 @@
 import * as Sentry from '@sentry/sveltekit';
 import { api } from '$lib/api/client';
 import { db } from '$lib/db';
-import { FILL_HISTORY_DAYS, type FillHistoryEntry, type FillPoolItem } from '$lib/meal-plan/fill';
+import {
+	FILL_HISTORY_DAYS,
+	fillCandidates,
+	type FillHistoryEntry,
+	type FillPoolItem
+} from '$lib/meal-plan/fill';
 import type { PlanFood, PlannedMeal, PlanRecipe } from '$lib/meal-plan/types';
 import { shiftDate } from '$lib/utils/dates';
 import { loadShoppingData } from './shopping-data';
@@ -87,7 +92,12 @@ export async function loadFillData(meals: PlannedMeal[], today: string): Promise
 			servings: row.servings,
 			calories: (row.calories ?? 0) * row.servings
 		}));
-	const { foods, recipes } = await loadShoppingData([...meals, ...items], { missingOnly: true });
+	// Only what can be suggested or is planned has to be looked up.
+	const offered = new Set(fillCandidates(today, items, history).map((item) => item.key));
+	const { foods, recipes } = await loadShoppingData(
+		[...meals, ...items.filter((item) => offered.has(item.key))],
+		{ missingOnly: true }
+	);
 	return {
 		items: items.map(({ foodId: _food, recipeId: _recipe, ...item }) => item),
 		history,

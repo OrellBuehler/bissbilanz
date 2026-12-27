@@ -55,7 +55,7 @@
 	"mealplan_eating_out": "Auswärts essen",
 	"mealplan_estimate": "Kalorien schätzen",
 	"mealplan_note": "Nur ein Stichwort",
-	"mealplan_note_hint": "z. B. Resten",
+	"mealplan_note_hint": "z. B. Reste",
 	"mealplan_note_label": "Stichwort",
 	"mealplan_day": "Tag",
 	"mealplan_meal": "Mahlzeit",
@@ -192,5 +192,7 @@
 	"mealplan_nothing_to_suggest": "Noch nichts zum Vorschlagen. Erfasse ein paar Tage oder bewerte Gerichte mit Sternen.",
 	"mealplan_ask_assistant": "Neue Ideen? Frag den Assistenten.",
 	"mealplan_assistant_draft": "Fülle die Lücken in meinem Menüplan vom {from} bis {to} mit neuen Ideen.",
-	"mealplan_loading": "Wird geladen …"
+	"mealplan_loading": "Wird geladen …",
+	"mealplan_load_failed": "Laden nicht möglich. Versuche es mit Verbindung nochmals.",
+	"mealplan_accept_failed": "{count} Gerichte konnten nicht eingeplant werden"
 }

@@ -126,6 +126,7 @@
 		class="h-12"
 		aria-label={m.quick_log_name_placeholder()}
 		placeholder={m.quick_log_name_placeholder()}
+		maxlength={withTime ? undefined : 200}
 		bind:value={quickName}
 	/>
 	<div class="flex flex-col">

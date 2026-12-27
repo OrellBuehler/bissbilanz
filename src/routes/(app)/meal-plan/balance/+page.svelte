@@ -1,5 +1,4 @@
 <script lang="ts">
-	import * as Sentry from '@sentry/sveltekit';
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
@@ -14,7 +13,7 @@
 	import { planWeek, weekStart } from '$lib/meal-plan/plan';
 	import { goalsService } from '$lib/services/goals-service.svelte';
 	import { mealPlanService } from '$lib/services/meal-plan-service.svelte';
-	import { loadShoppingData, type ShoppingData } from '$lib/services/shopping-data';
+	import { useBalanceData } from '$lib/services/balance-data.svelte';
 	import { goto } from '$lib/i18n';
 	import { MACRO_BAR_CLASS } from '$lib/utils/colors';
 	import { isValidIsoDate, shiftDate, today } from '$lib/utils/dates';
@@ -49,24 +48,12 @@
 		void goalsService.refresh();
 	});
 
-	let data = $state.raw<ShoppingData | null>(null);
-	const sources = $derived(
-		weekMeals.map((meal) => `${meal.foodId ?? ''}|${meal.recipeId ?? ''}`).join()
+	const counted = useBalanceData(
+		() => start,
+		() => weekMeals
 	);
-	let loads = 0;
-	$effect(() => {
-		void sources;
-		const run = ++loads;
-		if (mealsQuery.loading) return;
-		void loadShoppingData(mealsQuery.value, { missingOnly: true })
-			.then((loaded) => {
-				if (run === loads) data = loaded;
-			})
-			.catch((err) => Sentry.captureException(err, { extra: { context: 'balance.load' } }));
-	});
-
 	const balance = $derived(
-		data ? planBalance({ meals: weekMeals, date: start, ...data }) : undefined
+		counted.data ? planBalance({ meals: weekMeals, date: start, ...counted.data }) : undefined
 	);
 	const groups = $derived(balance?.groups.map((row) => groupView(row, balance.days)) ?? []);
 	const goals = $derived(goalRows(week.average, goalsQuery.value));
@@ -110,7 +97,9 @@
 		{#if balance}
 			<EmptyState title={m.mealplan_balance_empty()} />
 		{:else}
-			<p class="type-label text-ink-secondary">{m.mealplan_loading()}</p>
+			<p class="type-label text-ink-secondary" role="status">
+				{counted.failed ? m.mealplan_load_failed() : m.mealplan_loading()}
+			</p>
 		{/if}
 	{:else}
 		{#if goals.length > 0}
@@ -124,7 +113,7 @@
 						<div class="flex items-baseline justify-between gap-3">
 							<span class="type-body text-ink">{row.label}</span>
 							<span class="type-row-value text-ink">
-								{formatNumber(row.value)}{row.unit}
+								{formatNumber(row.value)}
 								<span class="text-ink-secondary">/ {formatNumber(row.goal)}{row.unit}</span>
 							</span>
 						</div>

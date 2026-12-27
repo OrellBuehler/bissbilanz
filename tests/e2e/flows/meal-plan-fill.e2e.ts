@@ -54,3 +54,28 @@ test('the gaps of a week are filled and show in the balance', async ({ page }) =
 	await page.getByRole('link', { name: /Balance/ }).click();
 	await expect(page.getByTestId('balance-meat')).toContainText('2× within the limit');
 });
+
+test('a refused meal keeps the suggestions open', async ({ page }) => {
+	await gotoReady(page, '/home');
+	const headers = { origin: new URL(page.url()).origin };
+	const found = await page.request.get('/api/foods?q=Chicken');
+	const [chicken] = (await found.json()).foods;
+	await page.request.post('/api/entries', {
+		data: { foodId: chicken.id, date: today(), mealType: 'Lunch', servings: 3 },
+		headers
+	});
+
+	await gotoReady(page, `/meal-plan/fill?week=${nextWeek()}`);
+	await expect(page.getByText('Chicken Breast').first()).toBeVisible();
+	await page.route(
+		(url) => url.pathname === '/api/meal-plan',
+		(route) =>
+			route.request().method() === 'POST'
+				? route.fulfill({ status: 400, json: { error: 'no' } })
+				: route.continue()
+	);
+	await page.getByRole('button', { name: 'Accept all' }).click();
+
+	await expect(page.getByText(/meals couldn't be planned/)).toBeVisible();
+	await expect(page).toHaveURL(/\/meal-plan\/fill/);
+});

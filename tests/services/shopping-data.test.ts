@@ -78,4 +78,24 @@ describe('loadShoppingData', () => {
 		expect(h.refreshRecipe).toHaveBeenCalledWith('r1');
 		expect(data.foods.map((entry) => entry.id)).toEqual(['f1']);
 	});
+
+	test('reloads ingredients only when the recipe changed since they were fetched', async () => {
+		vi.stubGlobal('navigator', { onLine: true });
+		await db.recipes.put({
+			id: 'r1',
+			name: 'Curry',
+			totalServings: 4,
+			updatedAt: '2026-12-02'
+		} as DexieRecipe);
+		const row = { id: 'ri1', recipeId: 'r1', foodId: 'f1', quantity: 1, servingUnit: 'g' };
+		await db.recipeIngredients.put({ ...row, sortOrder: 0, recipeUpdatedAt: '2026-12-02' });
+		await db.foods.put(food('f1'));
+
+		await loadShoppingData([meal({ recipeId: 'r1' })], { missingOnly: true });
+		expect(h.refreshRecipe).not.toHaveBeenCalled();
+
+		await db.recipes.update('r1', { updatedAt: '2026-12-03' });
+		await loadShoppingData([meal({ recipeId: 'r1' })], { missingOnly: true });
+		expect(h.refreshRecipe).toHaveBeenCalledWith('r1');
+	});
 });

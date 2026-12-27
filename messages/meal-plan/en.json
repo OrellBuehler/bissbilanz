@@ -192,5 +192,7 @@
 	"mealplan_nothing_to_suggest": "Nothing to suggest yet. Log a few days or rate dishes with stars.",
 	"mealplan_ask_assistant": "New ideas? Ask the assistant.",
 	"mealplan_assistant_draft": "Fill the gaps in my meal plan from {from} to {to} with new ideas.",
-	"mealplan_loading": "Loading …"
+	"mealplan_loading": "Loading …",
+	"mealplan_load_failed": "Couldn't load. Try again with a connection.",
+	"mealplan_accept_failed": "{count} meals couldn't be planned"
 }
