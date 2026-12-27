@@ -18,7 +18,7 @@ import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { SIDES, WORK_DIR, type Side } from './lib/config';
 import { Coverage } from './lib/coverage';
-import { DatabasePair } from './lib/database';
+import { DatabasePair, dropAbandoned } from './lib/database';
 import { UUID } from './lib/ids';
 import { clearLines, untouchedLines } from './lib/lines';
 import { Known, Normalizer } from './lib/normalize';
@@ -52,7 +52,8 @@ const lines = flag('lines');
 if (lines !== undefined) clearLines();
 if (!tsOnly) buildGoServer(lines !== undefined);
 
-const run = `${process.pid}_${startedAt.toString(36)}`;
+await dropAbandoned();
+const run = `${keep ? 'kept_' : ''}${process.pid}_${startedAt.toString(36)}`;
 const coverage = new Coverage();
 const groups = new Map<string, { profile: Profile; items: Definition[] }>();
 for (const item of selected) {

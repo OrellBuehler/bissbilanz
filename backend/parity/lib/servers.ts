@@ -126,6 +126,12 @@ const freePort = () => {
 	return port!;
 };
 
+const children = new Set<ChildProcess>();
+process.on('exit', () => {
+	for (const child of children) child.kill('SIGKILL');
+});
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(1));
+
 export class Server {
 	private constructor(
 		readonly side: Side,
@@ -196,6 +202,7 @@ export class Server {
 			env: env as NodeJS.ProcessEnv,
 			stdio: ['ignore', log, log]
 		});
+		children.add(child);
 		const server = new Server(side, `http://127.0.0.1:${port}`, logFile, uploads, child, pages);
 		await server.ready();
 		return server;
@@ -227,17 +234,18 @@ export class Server {
 		return Math.round(Number(/VmRSS:\s+(\d+)/.exec(status)?.[1] ?? 0) / 1024);
 	}
 
-	/** Waits for a Go server, which writes its line counts at the end; the others may linger. */
+	/**
+	 * A Go server gets time to write its line counts. The TypeScript one would wait for the
+	 * connections the harness keeps open, and outlive it.
+	 */
 	async stop() {
-		const gone =
-			this.side === 'go' && this.child.exitCode === null && this.child.signalCode === null
-				? new Promise<void>((resolve) => this.child.once('exit', () => resolve()))
-				: undefined;
-		this.child.kill('SIGTERM');
 		await this.pages?.stop();
-		if (!gone) return;
+		if (this.child.exitCode !== null || this.child.signalCode !== null) return;
+		const gone = new Promise<void>((resolve) => this.child.once('exit', () => resolve()));
+		this.child.kill(this.side === 'ts' ? 'SIGKILL' : 'SIGTERM');
 		const timer = setTimeout(() => this.child.kill('SIGKILL'), 5000);
 		await gone;
+		children.delete(this.child);
 		clearTimeout(timer);
 	}
 }

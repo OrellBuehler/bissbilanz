@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
@@ -68,6 +68,17 @@ export const cloneDatabase = (template: string, name: string) =>
 
 export const dropDatabase = (name: string) =>
 	withAdmin((admin) => admin.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`));
+
+/** Drops the databases of runs that were killed; their name starts with the process id. */
+export const dropAbandoned = () =>
+	withAdmin(async (admin) => {
+		for (const { datname } of await admin`SELECT datname FROM pg_database`) {
+			const pid = /^parity_(\d+)_/.exec(datname)?.[1];
+			if (pid && !existsSync(`/proc/${pid}`)) {
+				await admin.unsafe(`DROP DATABASE IF EXISTS "${datname}" WITH (FORCE)`);
+			}
+		}
+	});
 
 type Catalog = { owned: Map<string, string>; global: string[]; columns: Map<string, string[]> };
 
