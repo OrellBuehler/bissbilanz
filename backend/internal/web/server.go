@@ -233,6 +233,17 @@ func headTooLarge(r *http.Request) bool {
 
 func (s *Server) ServeHTTP(raw http.ResponseWriter, r *http.Request) {
 	w := s.pace(raw, r)
+	s.serve(w, r)
+	if w.body != nil && !w.body.ended && w.Header().Get("Connection") != "close" {
+		// Bun reads on after an answer that did not need the body, so the
+		// connection serves the next request. An error closes it.
+		if w.FlushError() == nil {
+			_, _ = io.Copy(io.Discard, r.Body)
+		}
+	}
+}
+
+func (s *Server) serve(w *pacedWriter, r *http.Request) {
 	if headTooLarge(r) {
 		w.Header().Set("Connection", "close")
 		w.WriteHeader(http.StatusRequestHeaderFieldsTooLarge)

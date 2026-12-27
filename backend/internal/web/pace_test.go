@@ -59,8 +59,8 @@ func TestAnswersWithoutReadingTheBody(t *testing.T) {
 	r.Handle("/ignore", Methods{POST: func(e *Event) (*Response, error) { return Text(401, "no"), nil }})
 	server := httptest.NewServer(&Server{Router: r, Origin: "http://x", BodyLimit: 1 << 30, Idle: time.Second})
 	defer server.Close()
-	for range 3 {
-		response, err := http.Post(server.URL+"/ignore", "text/plain", strings.NewReader(strings.Repeat("x", 300_000)))
+	for range 30 {
+		response, err := http.Post(server.URL+"/ignore", "text/plain", strings.NewReader(strings.Repeat("x", 600_000)))
 		if err != nil {
 			t.Fatal(err)
 		}
