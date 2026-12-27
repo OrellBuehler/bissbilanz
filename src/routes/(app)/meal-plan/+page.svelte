@@ -35,7 +35,8 @@
 		mealShortLabel,
 		planDayLabel,
 		planMealTypes,
-		weekEyebrow
+		weekEyebrow,
+		weekdayDayLabel
 	} from '$lib/utils/meal-plan-view';
 	import type { DexiePlannedMeal } from '$lib/db/types';
 	import * as m from '$lib/paraglide/messages';
@@ -305,7 +306,7 @@
 									})}
 									onclick={() => plan(day.date, slot.type)}
 								>
-									<span class="type-label w-[3.25rem] shrink-0 text-ink-secondary"
+									<span class="type-label w-[4.5rem] shrink-0 text-ink-secondary"
 										>{mealShortLabel(slot.type)}</span
 									>
 									<span class="type-body text-ink-secondary">{m.mealplan_choose()}</span>
@@ -331,7 +332,8 @@
 						<span class="flex items-center justify-between gap-1">
 							<span
 								class="type-eyebrow {day.date === today() ? 'text-ledger-accent' : 'text-ink'}"
-								aria-current={day.date === today() ? 'date' : undefined}>{label}</span
+								aria-current={day.date === today() ? 'date' : undefined}
+								>{weekdayDayLabel(day.date)}</span
 							>
 							<SectionAction
 								class="-my-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
@@ -385,7 +387,7 @@
 				</th>
 				{#each week.days as day (day.date)}
 					<td class="py-3 pr-4 align-top">
-						{#if day.meals > 0}
+						{#if day.calories > 0}
 							<span class="type-row-value font-semibold text-ink">{formatKcal(day.calories)}</span>
 						{:else}
 							<span class="type-meta text-ink-secondary">{m.mealplan_day_open()}</span>

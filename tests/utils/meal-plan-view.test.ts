@@ -15,6 +15,7 @@ import {
 	shareText,
 	storedCookedServings,
 	usesCaption,
+	weekdayDayLabel,
 	weekEyebrow
 } from '$lib/utils/meal-plan-view';
 
@@ -53,6 +54,7 @@ const item = (over: Partial<ShoppingItem> = {}) =>
 describe('days and weeks', () => {
 	test('labels a day, a range and a week', () => {
 		expect(planDayLabel('2026-12-28')).toBe('Mon 28 Dec');
+		expect(weekdayDayLabel('2026-12-28')).toBe('Mon 28');
 		expect(rangeText('2026-12-28', '2027-01-03')).toEqual({ from: '28 Dec', to: '3 Jan' });
 		expect(weekEyebrow({ isoWeek: 53, start: '2026-12-28', end: '2027-01-03' })).toContain('53');
 	});

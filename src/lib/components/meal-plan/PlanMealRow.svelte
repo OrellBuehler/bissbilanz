@@ -71,7 +71,7 @@
 		class="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-raised"
 		onclick={() => onOpen(meal)}
 	>
-		<span class="type-label w-[3.25rem] shrink-0 self-start pt-0.5 text-ink-secondary">
+		<span class="type-label w-[4.5rem] break-words shrink-0 self-start pt-0.5 text-ink-secondary">
 			{showMeal ? mealShortLabel(meal.mealType) : ''}
 			{#if !showMeal}<span class="sr-only">{mealShortLabel(meal.mealType)}</span>{/if}
 		</span>

@@ -144,31 +144,34 @@
 			</p>
 		{/if}
 	</div>
-	<div class="flex flex-col">
-		<button
-			type="button"
-			class="flex min-h-11 items-center justify-between gap-2 text-left"
-			aria-expanded={quickNutrientsOpen}
-			onclick={() => (quickNutrientsOpen = !quickNutrientsOpen)}
-		>
-			<span class="text-[0.9375rem] font-medium text-ink">{m.quick_log_nutrients()}</span>
-			<ChevronDown
-				class="size-4 text-ink-secondary transition-transform {quickNutrientsOpen
-					? 'rotate-180'
-					: ''}"
-			/>
-		</button>
-		{#if quickNutrientsOpen}
-			<div class="space-y-2 pt-2">
-				<NutrientCategoryInputs
-					values={quickNutrients}
-					onChange={setQuickNutrient}
-					{visibleNutrients}
-					idPrefix="quick-"
+	<!-- A planned meal stores calories and macros only. -->
+	{#if withTime}
+		<div class="flex flex-col">
+			<button
+				type="button"
+				class="flex min-h-11 items-center justify-between gap-2 text-left"
+				aria-expanded={quickNutrientsOpen}
+				onclick={() => (quickNutrientsOpen = !quickNutrientsOpen)}
+			>
+				<span class="text-[0.9375rem] font-medium text-ink">{m.quick_log_nutrients()}</span>
+				<ChevronDown
+					class="size-4 text-ink-secondary transition-transform {quickNutrientsOpen
+						? 'rotate-180'
+						: ''}"
 				/>
-			</div>
-		{/if}
-	</div>
+			</button>
+			{#if quickNutrientsOpen}
+				<div class="space-y-2 pt-2">
+					<NutrientCategoryInputs
+						values={quickNutrients}
+						onChange={setQuickNutrient}
+						{visibleNutrients}
+						idPrefix="quick-"
+					/>
+				</div>
+			{/if}
+		</div>
+	{/if}
 	{#if withTime}
 		<LedgerRow labelSize="body" class="min-h-14" divider={false}>
 			{#snippet labelContent()}

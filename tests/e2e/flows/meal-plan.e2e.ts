@@ -43,3 +43,19 @@ test('a shopping list is created from a planned week and ticked off', async ({ p
 	await page.getByRole('checkbox', { name: /Basmati Rice/ }).click();
 	await expect(page.getByText('1 done')).toBeVisible();
 });
+
+test('the list includes meals this device has never shown', async ({ page }) => {
+	await gotoReady(page, '/shopping');
+	const foods = await page.request.get('/api/foods?q=Apple');
+	const [apple] = (await foods.json()).foods;
+	const created = await page.request.post('/api/meal-plan', {
+		data: { date: today(), mealType: 'Lunch', foodId: apple.id, servings: 1, people: 1 },
+		headers: { origin: new URL(page.url()).origin }
+	});
+	expect(created.ok()).toBe(true);
+
+	await page.getByRole('button', { name: 'Create from the meal plan' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Create 1 item' }).click();
+
+	await expect(page.getByRole('checkbox', { name: /Apple/ })).toBeVisible();
+});

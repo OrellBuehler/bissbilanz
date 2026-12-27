@@ -17,6 +17,10 @@ const format = (date: string, options: Intl.DateTimeFormatOptions) =>
 export const shortWeekday = (date: string): string =>
 	format(date, { weekday: 'short' }).replace('.', '');
 
+/** "Mo 28" / "Mon 28". */
+export const weekdayDayLabel = (date: string): string =>
+	`${shortWeekday(date)} ${format(date, { day: 'numeric' })}`;
+
 const dayMonth = (date: string): string => format(date, { day: 'numeric', month: 'short' });
 
 /** "Mo 28. Dez." / "Mon 28 Dec". */

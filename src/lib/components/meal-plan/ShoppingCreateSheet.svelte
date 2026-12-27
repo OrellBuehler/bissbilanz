@@ -94,9 +94,17 @@
 	);
 
 	let loads = 0;
+	// Nothing is built before the period's meals are up to date: a week never opened
+	// here would be missing, and an update would remove its items. Offline the
+	// refresh gives up and the cache has to do.
+	let synced = $state('');
 	$effect(() => {
-		if (!open) return;
-		void mealPlanService.refresh(from, shiftDate(to, 14));
+		if (!open) {
+			synced = '';
+			return;
+		}
+		const [start, end] = span;
+		void mealPlanService.refresh(start, end).then(() => (synced = `${start}|${end}`));
 	});
 	$effect(() => {
 		if (!open) return;
@@ -150,7 +158,9 @@
 		!!changes && changes.create.length + changes.update.length + changes.remove.length > 0
 	);
 	const missing = $derived(data?.missing ?? []);
-	const ready = $derived(!loading && !!changes && missing.length === 0);
+	const ready = $derived(
+		synced === span.join('|') && !loading && !!changes && missing.length === 0
+	);
 
 	async function create() {
 		if (!ready || !changes) return;
