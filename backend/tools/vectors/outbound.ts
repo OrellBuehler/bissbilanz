@@ -1,5 +1,5 @@
 // Run from the repository root:
-//   bun backend/tools/vectors/outbound.ts
+//   backend/tools/bun.sh backend/tools/vectors/outbound.ts
 import { isPublicIp } from '../../../src/lib/server/public-ip';
 import { randomizer, record, write } from './lib';
 

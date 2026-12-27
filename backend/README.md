@@ -19,13 +19,14 @@ bun backend/parity/run.ts                         # everything, about 10 s
 bun backend/parity/run.ts foods '^recipes: copy'  # scenarios whose "file: name" matches
 bun backend/parity/run.ts foods --lines='^internal/foods'   # Go lines nothing has run yet
 bun backend/parity/run.ts foods --coverage='/api/foods'     # endpoints and statuses not compared
+bun backend/parity/run.ts --fuzz=40 '/api/foods'            # random requests, compared the same way
 bun backend/parity/run.ts foods --ts-only         # checks the scenario itself, TypeScript on both sides
 bun backend/parity/run.ts foods --keep            # keeps logs in backend/.parity/runs/<run>/
 
 cd backend && gofmt -l . && go vet ./... && go test ./...
 
 bun backend/tools/package-map.ts [package]        # where each TypeScript file goes
-bun --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/<name>.ts   # record answers
+backend/tools/bun.sh --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/<name>.ts   # record answers
 backend/tools/worktree.sh foods                   # a checkout to work in beside others
 ```
 
@@ -33,6 +34,11 @@ After a change to the TypeScript code, regenerate what was derived from it:
 `export-schemas.ts` (Zod schemas, nutrient catalog, zone names), `export-db.ts` (tables),
 `export-messages.ts` (texts), `export-constants.ts` (reference values, food groups) and every
 recorder, all in `backend/tools/`, then run everything.
+
+The reference is the Bun of the production image. `backend/tools/bun.sh` runs exactly that one
+without a container, the harness starts the TypeScript server with it, and everything that records
+answers has to use it too: another build of Bun gives other last digits for `Math.sin` and
+`Math.atan2`.
 
 ## How sameness is proven
 
@@ -43,7 +49,10 @@ recorder, all in `backend/tools/`, then run everything.
    its answers recorded; the Go port has to give the same (`internal/vectors`). For calculations,
    parsers and texts. Record the shared fixtures' inputs (`tests/fixtures/shared`,
    `analytics-parity`) too.
-3. **`--lines`**: a line of Go neither of them has run is a claim nobody checked. Write the
+3. **Random requests** (`--fuzz`): sequences drawn from the OpenAPI document, valid and not, with
+   ids of the user, of others and of nobody, retries and old edits. A failure prints its seed; repeat
+   it with `--seed=N --fuzz=1` and turn what it found into a scenario.
+4. **`--lines`**: a line of Go neither of them has run is a claim nobody checked. Write the
    scenario or the vectors for it; only what cannot happen may stay, and the pull request says so.
 
 A scenario must fail when the port is wrong. Prefer inputs at the edges: empty and missing
@@ -139,5 +148,5 @@ not need each other in circles. Keep to it. `internal/weight` is the model of a 
 
 ## Before you hand over
 
-`gofmt`, `go vet`, `go test`, your scenarios, `--lines` for your packages without unexplained
+`gofmt`, `go vet`, `go test`, your scenarios, `--fuzz=100` for your routes, `--lines` for your packages without unexplained
 gaps, `--coverage` for your routes, then the whole harness once.

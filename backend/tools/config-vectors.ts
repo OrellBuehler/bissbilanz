@@ -1,5 +1,5 @@
 // Records what the TypeScript server makes of an environment, for backend/internal/config. Run from
-// the repository root: bun backend/tools/config-vectors.ts backend/internal/config/testdata/vectors.json
+// the repository root: backend/tools/bun.sh backend/tools/config-vectors.ts backend/internal/config/testdata/vectors.json
 import { join } from 'node:path';
 
 const envFile = join(import.meta.dirname, '../../src/lib/server/env.ts');

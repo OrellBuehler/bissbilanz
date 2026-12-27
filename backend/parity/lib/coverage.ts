@@ -43,10 +43,21 @@ export class Coverage {
 	private readonly hits = new Map<string, Set<number>>();
 	private readonly spec: Spec = JSON.parse(readFileSync(join(ROOT, 'docs/openapi.json'), 'utf8'));
 
-	hit(method: string, path: string, status: number) {
+	/** Answers of random requests that only differed in the order of rows with generated ids. */
+	readonly orders = new Map<string, number>();
+
+	private key(method: string, path: string) {
 		const pathname = path.split('?')[0];
-		const route = this.routes.find((r) => r.regex.test(pathname));
-		const key = `${method} ${route?.pattern ?? pathname}`;
+		return `${method} ${this.routes.find((r) => r.regex.test(pathname))?.pattern ?? pathname}`;
+	}
+
+	reordered(method: string, path: string) {
+		const key = this.key(method, path);
+		this.orders.set(key, (this.orders.get(key) ?? 0) + 1);
+	}
+
+	hit(method: string, path: string, status: number) {
+		const key = this.key(method, path);
 		this.hits.set(key, (this.hits.get(key) ?? new Set()).add(status));
 	}
 

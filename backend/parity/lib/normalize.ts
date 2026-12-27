@@ -118,6 +118,15 @@ const withoutRandom = ({ table, json }: Row): Row => {
 	if (table === 'local_credentials') {
 		return { table, json: json.replace(/(\$argon2id\$[^$]*\$[^$]*\$)[^"]*/, '$1<random>') };
 	}
+	if (table === 'idempotency_keys') {
+		return {
+			table,
+			json: json.replace(
+				/(\\"\w*token\\":\\")([\w-]+)/g,
+				(_, key, value) => `${key}<random:${value.length}>`
+			)
+		};
+	}
 	if (columns.length === 0) return { table, json };
 	const value = JSON.parse(json);
 	for (const column of columns) {
@@ -135,6 +144,24 @@ export const parse = (text: string): unknown => {
 		if (err instanceof SyntaxError) return undefined;
 		throw err;
 	}
+};
+
+/** The text with every list and every object of days in a fixed order, and all generated ids alike. */
+export const unordered = (text: string) => {
+	const sort = (value: unknown): unknown => {
+		if (Array.isArray(value)) {
+			return value
+				.map((item) => JSON.stringify(sort(item)))
+				.sort()
+				.map((item) => JSON.parse(item));
+		}
+		if (!value || typeof value !== 'object') return value;
+		const entries = Object.entries(value).map(([key, item]) => [key, sort(item)] as const);
+		if (entries.every(([key]) => /^\d{4}-\d\d-\d\d$/.test(key))) entries.sort();
+		return Object.fromEntries(entries);
+	};
+	const value = parse(text.replace(/<id:\d+>/g, '<id>'));
+	return value === undefined ? text : JSON.stringify(sort(value));
 };
 
 const short = (value: unknown) => {

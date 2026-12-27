@@ -1,5 +1,5 @@
 // Records Bun's localeCompare and time zones for backend/internal/intl. Run from the
-// repository root: bun backend/tools/intl-vectors.ts
+// repository root: backend/tools/bun.sh backend/tools/intl-vectors.ts
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
