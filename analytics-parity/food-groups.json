@@ -855,7 +855,16 @@
 				"quark",
 				"müesli",
 				"glace",
-				"sorbet"
+				"sorbet",
+				"avocadoöl",
+				"kürbiskernöl",
+				"kürbiskerne",
+				"maiskeimöl",
+				"traubenkernöl",
+				"traubenzucker",
+				"maisstärke",
+				"maisgriess",
+				"maismehl"
 			]
 		},
 		"legumes": {
@@ -966,7 +975,17 @@
 				"planted",
 				"fleischersatz",
 				"bouillon",
-				"fleischtomate"
+				"fleischtomate",
+				"thunfischsteak",
+				"thonsteak",
+				"lachssteak",
+				"blumenkohlsteak",
+				"selleriesteak",
+				"sellerieschnitzel",
+				"gemüseschnitzel",
+				"kohlrabischnitzel",
+				"tofuschnitzel",
+				"sojaschnitzel"
 			]
 		},
 		"fish": {
@@ -1071,7 +1090,16 @@
 				"=gesalzen",
 				"=gesalzene",
 				"=salted",
-				"glace"
+				"glace",
+				"sesamöl",
+				"baumnussöl",
+				"haselnussöl",
+				"erdnussöl",
+				"leinöl",
+				"leinsamenöl",
+				"kürbiskernöl",
+				"mandelöl",
+				"sonnenblumenöl"
 			]
 		},
 		"sweets": {
@@ -1139,7 +1167,7 @@
 				"schoggi"
 			],
 			"notLabels": [],
-			"notWords": ["pudding", "yogurt", "joghurt"]
+			"notWords": ["pudding", "yogurt", "joghurt", "tortellini", "tortelloni"]
 		},
 		"dish": {
 			"labels": [

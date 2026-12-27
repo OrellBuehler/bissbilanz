@@ -856,7 +856,16 @@ export const BALANCE_TERMS = {
 				'quark',
 				'müesli',
 				'glace',
-				'sorbet'
+				'sorbet',
+				'avocadoöl',
+				'kürbiskernöl',
+				'kürbiskerne',
+				'maiskeimöl',
+				'traubenkernöl',
+				'traubenzucker',
+				'maisstärke',
+				'maisgriess',
+				'maismehl'
 			]
 		}
 	},
@@ -964,7 +973,17 @@ export const BALANCE_TERMS = {
 				'planted',
 				'fleischersatz',
 				'bouillon',
-				'fleischtomate'
+				'fleischtomate',
+				'thunfischsteak',
+				'thonsteak',
+				'lachssteak',
+				'blumenkohlsteak',
+				'selleriesteak',
+				'sellerieschnitzel',
+				'gemüseschnitzel',
+				'kohlrabischnitzel',
+				'tofuschnitzel',
+				'sojaschnitzel'
 			]
 		}
 	},
@@ -1073,7 +1092,16 @@ export const BALANCE_TERMS = {
 				'=gesalzen',
 				'=gesalzene',
 				'=salted',
-				'glace'
+				'glace',
+				'sesamöl',
+				'baumnussöl',
+				'haselnussöl',
+				'erdnussöl',
+				'leinöl',
+				'leinsamenöl',
+				'kürbiskernöl',
+				'mandelöl',
+				'sonnenblumenöl'
 			]
 		}
 	},
@@ -1141,7 +1169,7 @@ export const BALANCE_TERMS = {
 			'eistee',
 			'schoggi'
 		],
-		not: { labels: [], words: ['pudding', 'yogurt', 'joghurt'] }
+		not: { labels: [], words: ['pudding', 'yogurt', 'joghurt', 'tortellini', 'tortelloni'] }
 	},
 	dish: {
 		labels: [
