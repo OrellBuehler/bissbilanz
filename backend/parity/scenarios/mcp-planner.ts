@@ -82,6 +82,11 @@ scenario('planner: planning, changing and dropping meals', async (t) => {
 			{ ...meal, mealType: 'Zvieri', foodId: ids.foodFull }
 		]
 	});
+	await client.call('plan_meals', {
+		meals: [
+			{ ...meal, date: '2026-04-03', recipeId: ids.recipeFull, leftoverOfId: ids.plannedLeftover }
+		]
+	});
 	await client.call('plan_meals', { meals: [{ ...meal, foodId: other.ids.foodFull }] });
 	await client.call('plan_meals', { meals: [{ ...meal, recipeId: NOBODY }] });
 	await client.call('plan_meals', {
