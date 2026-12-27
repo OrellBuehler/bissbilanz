@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -128,8 +129,13 @@ func (s *session) handlePost(e *web.Event) (*web.Response, string, error) {
 	if js.ParseNumber(e.Header("Content-Length")) > maxBody {
 		return tooLarge()
 	}
-	body, err := e.Bytes()
+	reader := e.Body()
+	body, err := io.ReadAll(io.LimitReader(reader, maxBody+1))
 	if len(body) > maxBody {
+		// The rest is taken but not kept.
+		if _, err := io.Copy(io.Discard, reader); e.TooLarge() {
+			return nil, "", err
+		}
 		return tooLarge()
 	}
 	var raw any
@@ -193,6 +199,10 @@ func (s *session) handlePost(e *web.Event) (*web.Response, string, error) {
 	st := newStream()
 	streamID := auth.NewUUID()
 	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return gone()
+	}
 	for _, m := range messages {
 		if m.Kind == protocol.Request {
 			s.streams[streamID] = st
@@ -354,6 +364,9 @@ func (s *session) handleGet(e *web.Event) (*web.Response, string) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.closed {
+		return sessionGone()
+	}
 	if s.standalone != nil {
 		return transportError(409, -32000, "Conflict: Only one SSE stream is allowed per session")
 	}
