@@ -10,6 +10,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/fasting"
 	foodroutes "github.com/OrellBuehler/bissbilanz/backend/internal/foods/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/goals"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/images"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/mealtypes"
 	preferencesroutes "github.com/OrellBuehler/bissbilanz/backend/internal/preferences/routes"
@@ -23,6 +24,7 @@ import (
 func Routes() *web.Router {
 	r := &web.Router{}
 	r.Handle("/api/health", web.Methods{GET: health})
+	images.Routes(r)
 	weight.Routes(r)
 	preferencesroutes.Routes(r)
 	goals.Routes(r)

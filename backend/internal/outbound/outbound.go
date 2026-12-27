@@ -26,15 +26,23 @@ func Redirect(target string) error {
 
 type transport struct{ next http.RoundTripper }
 
+// What Bun's fetch sends where a request says nothing else.
+var fetchHeaders = map[string]string{"User-Agent": "Bun/1.4.5", "Accept": "*/*"}
+
 func (t transport) RoundTrip(r *http.Request) (*http.Response, error) {
-	if upstream == nil {
-		return t.next.RoundTrip(r)
-	}
 	host := r.Host
 	if host == "" {
 		host = r.URL.Host
 	}
 	r = r.Clone(r.Context())
+	for name, value := range fetchHeaders {
+		if _, set := r.Header[name]; !set {
+			r.Header.Set(name, value)
+		}
+	}
+	if upstream == nil {
+		return t.next.RoundTrip(r)
+	}
 	r.Header.Set("X-Parity-Host", host)
 	r.URL.Scheme, r.URL.Host, r.Host = upstream.Scheme, upstream.Host, ""
 	return t.next.RoundTrip(r)

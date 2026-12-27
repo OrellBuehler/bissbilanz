@@ -2,25 +2,25 @@ package foods
 
 import (
 	"context"
-	"regexp"
-	"strings"
+
+	"github.com/OrellBuehler/bissbilanz/backend/internal/images"
 )
 
-// What other packages provide; the router wires them.
-var (
-	// UnlinkUpload is unlinkUpload of images.ts.
-	UnlinkUpload = func(ctx context.Context, imageURL *string, userID string) {}
-	// CategoryLabels is labelsFromCategoriesTags of openfoodfacts-labels.ts.
-	CategoryLabels = func(tags []string) []string { return nil }
-)
+// CategoryLabels is labelsFromCategoriesTags of openfoodfacts-labels.ts, which
+// the router wires.
+var CategoryLabels = func(tags []string) []string { return nil }
 
-var uploadName = regexp.MustCompile(`^[a-f0-9-]+\.webp$`)
+func unlinkUpload(ctx context.Context, imageURL *string, userID string) {
+	if imageURL != nil {
+		images.UnlinkUpload(ctx, *imageURL, userID)
+	}
+}
 
-// isUpload reports an image URL uploadFilename names a file for.
+// isUpload reports an image URL that names one of our files.
 func isUpload(imageURL *string) bool {
 	if imageURL == nil {
 		return false
 	}
-	name, ok := strings.CutPrefix(*imageURL, "/uploads/")
-	return ok && uploadName.MatchString(name)
+	_, ok := images.UploadFilename(*imageURL)
+	return ok
 }

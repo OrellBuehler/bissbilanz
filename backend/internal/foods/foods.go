@@ -381,7 +381,7 @@ func update(ctx context.Context, userID, id string, data *js.Object, editedAt *t
 	}
 	// Only once the write landed, and only when the image really changed.
 	if previous != nil && *previous != "" && (updated.ImageURL == nil || *previous != *updated.ImageURL) {
-		UnlinkUpload(ctx, previous, userID)
+		unlinkUpload(ctx, previous, userID)
 	}
 	if tags := stringsOf(data.Get("categoriesTags")); len(tags) > 0 {
 		seeded, err := SeedCatalogLabels(ctx, q, userID, id, tags)
@@ -489,7 +489,7 @@ func Delete(ctx context.Context, userID, id string, force bool) (DeleteResult, e
 	}
 	// After the commit, so a rolled back delete never destroys the file.
 	if !result.Blocked {
-		UnlinkUpload(ctx, image, userID)
+		unlinkUpload(ctx, image, userID)
 	}
 	return result, nil
 }
