@@ -133,15 +133,17 @@
 
 	async function remove() {
 		if (!meal) return;
-		const name = meal.name;
+		const { name, logged } = meal;
 		open = false;
 		const removed = await mealPlanService.delete(meal.id);
 		if (!removed) return;
+		// Deleting a logged meal unlinks its entry, so restoring it would offer it for logging again.
+		const undo = {
+			label: m.favorites_undo(),
+			onClick: () => void mealPlanService.restore(removed)
+		};
 		toast.success(m.mealplan_removed({ name }), {
-			action: {
-				label: m.favorites_undo(),
-				onClick: () => void mealPlanService.restore(removed)
-			},
+			action: logged ? undefined : undo,
 			duration: 5000
 		});
 	}
