@@ -240,3 +240,32 @@ scenario(
 	},
 	{ ...UNLOCKED, refusals: true }
 );
+
+scenario(
+	'a diary that shrinks while the review is still open',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		await preferences(t, user, { time_zone: 'UTC' });
+		const written = await year(t, user, { seed: 49, days: 200 });
+		// Two entries of one supplement on a day count it once.
+		await insert(
+			t,
+			'food_entries',
+			[1, 2].map((n) => ({
+				id: t.id(`dose-${n}`),
+				user_id: user.id,
+				date: '2026-12-20',
+				meal_type: 'Breakfast',
+				servings: 1,
+				supplement_id: written.supplements[0],
+				food_id: written.foods[19 + n],
+				eaten_at: `2026-12-20T07:0${n}:00Z`
+			}))
+		);
+		await open(t, user);
+		await t.sql('delete from food_entries where user_id = $1', [user.id]);
+		await open(t, user);
+		await list(t, user);
+	},
+	NEW_YEAR
+);
