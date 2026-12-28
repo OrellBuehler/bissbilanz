@@ -38,13 +38,13 @@ export const importFoodSchema = z.object({
 	fat: z.number().min(0),
 	fiber: z.number().min(0),
 	...nutrientShape,
-	barcode: optionalText(50),
+	barcode: optionalText(64),
 	isFavorite: z.boolean().nullish(),
 	rating: z.number().int().min(1).max(5).nullish(),
 	ratingNote: optionalText(500),
 	nutriScore: z.enum(['a', 'b', 'c', 'd', 'e']).nullish(),
 	novaGroup: z.number().int().min(1).max(4).nullish(),
-	ingredientsText: optionalText(5000),
+	ingredientsText: optionalText(10000),
 	createdAt: z.string().nullish()
 });
 

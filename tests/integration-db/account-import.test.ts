@@ -125,6 +125,26 @@ describe('a food matched by barcode', () => {
 		]);
 	});
 
+	it('keeps the amounts across volume and mass', async () => {
+		const db = getTestDB(dbUrl);
+		const existing = await existingFood(250);
+		const file = archive({ servingSize: 0.1, servingUnit: 'l' });
+		await importData({
+			...file,
+			recipeIngredients: [{ recipeId: id(2), foodId: id(1), quantity: 0.5, servingUnit: 'l' }]
+		});
+
+		const [entry] = await db
+			.select()
+			.from(foodEntries)
+			.where(eq(foodEntries.id, id(4)));
+		expect(entry).toMatchObject({ foodId: existing });
+		expect(entry.servings).toBeCloseTo(0.6, 5);
+		expect(await db.select().from(recipeIngredients)).toMatchObject([
+			{ foodId: existing, quantity: 500, servingUnit: 'g' }
+		]);
+	});
+
 	it('keeps the amounts when two foods of the file share the barcode', async () => {
 		const db = getTestDB(dbUrl);
 		await importData({
@@ -135,6 +155,52 @@ describe('a food matched by barcode', () => {
 			entries: [{ id: id(4), date: '2026-03-01', mealType: 'Lunch', servings: 1, foodId: id(2) }]
 		});
 		expect(await db.select().from(foodEntries)).toMatchObject([{ foodId: id(1), servings: 0.5 }]);
+	});
+});
+
+describe('foods as the app stores them', () => {
+	it('imports the longest barcode and ingredient list the app accepts', async () => {
+		const barcode = '7'.repeat(64);
+		const ingredientsText = 'a'.repeat(10000);
+		await importData({
+			foods: [
+				{
+					id: id(1),
+					name: 'Long',
+					barcode,
+					ingredientsText,
+					servingSize: 100,
+					servingUnit: 'g',
+					...macros
+				}
+			]
+		});
+		expect(await getTestDB(dbUrl).select().from(foods)).toMatchObject([
+			{ barcode, ingredientsText }
+		]);
+	});
+
+	it('imports foods whose barcode is empty or has spaces around it', async () => {
+		const db = getTestDB(dbUrl);
+		const serving = { servingSize: 100, servingUnit: 'g' as const, ...macros };
+		await db.insert(foods).values([
+			{ userId, name: 'Empty', barcode: '', ...serving },
+			{ userId, name: 'Spaces', barcode: ` ${BARCODE}`, ...serving }
+		]);
+		await importData({
+			foods: [
+				{ id: id(1), name: 'Empty 2', barcode: '', ...serving },
+				{ id: id(2), name: 'Spaces 2', barcode: ` ${BARCODE}`, ...serving }
+			],
+			entries: [
+				{ id: id(4), date: '2026-03-01', mealType: 'Lunch', servings: 1, foodId: id(1) },
+				{ id: id(5), date: '2026-03-02', mealType: 'Lunch', servings: 1, foodId: id(2) }
+			]
+		});
+		expect(await db.select().from(foodEntries).orderBy(asc(foodEntries.date))).toMatchObject([
+			{ foodId: id(1) },
+			{ foodId: id(2) }
+		]);
 	});
 });
 

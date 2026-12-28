@@ -18,7 +18,7 @@ import type { Result } from '$lib/server/types';
 import { unlinkUploads } from '$lib/server/images';
 import { foodColumnsWithLabels } from '$lib/server/food-labels';
 import type { FoodWithLabels } from '$lib/server/foods';
-import { convertQuantityForMacros, isSameUnitDimension, unitConversionFactor } from '$lib/units';
+import { convertQuantityForMacros, isSameUnitDimension, toBaseUnits } from '$lib/units';
 
 type Food = typeof foods.$inferSelect;
 
@@ -115,12 +115,14 @@ export type ServingOf = Pick<Food, 'servingSize' | 'servingUnit'>;
  * it moves from `source` to `keeper`, so the logged amount stays the same.
  * Serving sizes are compared in base units (1 kg vs 100 g is a factor of 10).
  * Across dimensions (mass vs. volume) there is no density to convert with, so
- * the plain size ratio is used.
+ * a gram counts as a milliliter.
  */
 export function servingsRescaleFactor(source: ServingOf, keeper: ServingOf): number {
 	if (!(keeper.servingSize > 0)) return 1;
-	const unitFactor = unitConversionFactor(source.servingUnit, keeper.servingUnit) ?? 1;
-	return (source.servingSize * unitFactor) / keeper.servingSize;
+	return (
+		toBaseUnits(source.servingSize, source.servingUnit) /
+		toBaseUnits(keeper.servingSize, keeper.servingUnit)
+	);
 }
 
 /**

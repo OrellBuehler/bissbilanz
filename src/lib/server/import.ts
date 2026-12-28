@@ -16,7 +16,7 @@ import {
 } from './schema';
 import { ApiError } from './errors';
 import { isDayPropertiesRowEmpty } from './day-properties';
-import { rescaleIngredient, servingsRescaleFactor, type ServingOf } from './food-merge';
+import { servingsRescaleFactor, type ServingOf } from './food-merge';
 import { resolveScheduleWrite } from './supplements';
 import { collect, inChunks } from './db-chunks';
 import {
@@ -27,6 +27,7 @@ import {
 } from './validation/import';
 import { parseSleepCsv, parseWeightCsv, isInstant, type CsvIssue } from '$lib/import/csv';
 import { zonedTimeToInstant } from '$lib/import/time';
+import { isSameUnitDimension, toBaseUnits, unitDimension } from '$lib/units';
 
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 // The inflated JSON is parsed whole before the row cap applies, so keep it
@@ -365,10 +366,15 @@ async function planImport(userId: string, data: ImportArchive) {
 	const newSupplementIds = new Set(newSupplements.map((row) => row.id));
 	const candidateRecipeIngredients = (data.recipeIngredients ?? [])
 		.map((row) => {
-			const remap = foodRemap.get(row.foodId);
-			if (!remap) return row;
-			const amount = rescaleIngredient(row, remap.source, remap.target);
-			return { ...row, foodId: remap.target.id, ...amount };
+			const target = foodRemap.get(row.foodId)?.target;
+			if (!target) return row;
+			const moved = { ...row, foodId: target.id };
+			if (isSameUnitDimension(row.servingUnit, target.servingUnit)) return moved;
+			return {
+				...moved,
+				quantity: toBaseUnits(row.quantity, row.servingUnit),
+				servingUnit: unitDimension(target.servingUnit) === 'mass' ? ('g' as const) : ('ml' as const)
+			};
 		})
 		.filter((row) => candidateRecipeIds.has(row.recipeId) && usableFoods.has(row.foodId));
 	// A recipe must consist of at least one food ingredient, so one whose
@@ -568,6 +574,7 @@ export async function runImport(
 					part.map((row) => ({
 						...row,
 						userId,
+						barcode: row.barcode?.trim() || null,
 						isFavorite: row.isFavorite ?? false,
 						novaGroup: row.novaGroup ?? null,
 						imageUrl: null,

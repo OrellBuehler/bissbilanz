@@ -50,6 +50,9 @@ export const unitDimension = (unit: ServingUnit): UnitDimension => UNIT_BASE[uni
 export const isSameUnitDimension = (a: ServingUnit, b: ServingUnit): boolean =>
 	unitDimension(a) === unitDimension(b);
 
+export const toBaseUnits = (quantity: number, unit: ServingUnit): number =>
+	quantity * UNIT_BASE[unit].unitsPerBase;
+
 /**
  * Factor to multiply a quantity in `from` units by to get the equivalent
  * quantity in `to` units. Returns null when the units are in different
