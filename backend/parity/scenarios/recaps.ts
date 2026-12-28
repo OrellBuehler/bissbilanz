@@ -269,3 +269,39 @@ scenario(
 	},
 	NEW_YEAR
 );
+
+scenario(
+	'an empty share choice, and a snapshot of odd json',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		await year(t, user, { seed: 61, days: 200 });
+		await t.sql(
+			`insert into year_recaps (user_id, year, version, data, share_items, finalized_at)
+			 values ($1, 2025, 1, $2::text::jsonb, '{}', '2026-01-09T00:00:00Z')`,
+			[
+				user.id,
+				'{"b":1e-7,"a":[1e21,123456789012345678,0.10,100.0,-0.0],"__proto__":{"x":"\\u2028<é"},"10":1,"9":2,"ü":"\\ud83d\\ude00","":null}'
+			]
+		);
+		await open(t, user, 2025);
+		await open(t, user);
+		await share(t, user, []);
+		await open(t, user);
+		for (const y of ['+2026', ' 2026 ', '2026e0', '02026']) {
+			await open(t, user, encodeURIComponent(y));
+		}
+	},
+	SETTLED
+);
+
+scenario(
+	'still the seventh far in the west',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		await preferences(t, user, { time_zone: 'Etc/GMT+12' });
+		await year(t, user, { seed: 62, days: 200 });
+		await open(t, user);
+		await list(t, user);
+	},
+	SETTLED
+);

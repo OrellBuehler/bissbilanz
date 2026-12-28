@@ -198,7 +198,8 @@ func BuildGapReport(in GapInput) GapReport {
 			continue
 		}
 		for key, v := range e.Nutrients {
-			if v != 0 {
+			// NaN is falsy in the original.
+			if v != 0 && v == v {
 				supplemented[key] = true
 			}
 		}
