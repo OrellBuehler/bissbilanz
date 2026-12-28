@@ -537,7 +537,15 @@ scenario(
 		await t.req(user, 'DELETE', open[2].path, { status: 204 });
 		const next = await conversation(t, user, 'fourth');
 		await next.send('third', 'third');
-		for (const stall of stalls) stall.release();
+		// One at a time: what a run reports as left of the budget depends on the
+		// reservations still open when it ends.
+		stalls[0].release();
+		await t.until(
+			'the first and the waiting answer have ended',
+			`SELECT 1 FROM chat_runs WHERE user_id = $1 AND status = 'completed' HAVING count(*) >= 2`,
+			[user.id]
+		);
+		stalls[1].release();
 		await idle(t, user, 3);
 		await next.events();
 	},
