@@ -165,23 +165,36 @@ struct MealPlanView: View {
         balance = result
     }
 
+    /// Pushed, the native bar has the title already.
+    @ViewBuilder
     private func header(_ week: MealPlanWeek?) -> some View {
-        LedgerScreenHeader(eyebrow: week.map { MealPlanText.weekEyebrow($0) }) {
-            if weekStart == currentWeekStart {
-                LedgerTitle(L10n.mealPlanTitle)
-            } else {
-                Button {
-                    weekStart = currentWeekStart
-                } label: {
-                    LedgerTitle(L10n.mealPlanTitle)
-                }
-                .buttonStyle(.ledgerPress)
-                .accessibilityHint(L10n.mealPlanCurrentWeek)
-            }
-        } trailing: {
-            if !isPresented {
+        if !isPresented {
+            LedgerScreenHeader(eyebrow: week.map { MealPlanText.weekEyebrow($0) }) {
+                currentWeekLink(LedgerTitle(L10n.mealPlanTitle))
+            } trailing: {
                 actions
             }
+        } else if let week {
+            currentWeekLink(
+                Text(MealPlanText.weekEyebrow(week))
+                    .ledgerType(.eyebrow)
+                    .foregroundStyle(Ledger.secondary)
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func currentWeekLink(_ label: some View) -> some View {
+        if weekStart == currentWeekStart {
+            label
+        } else {
+            Button {
+                weekStart = currentWeekStart
+            } label: {
+                label
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityHint(L10n.mealPlanCurrentWeek)
         }
     }
 

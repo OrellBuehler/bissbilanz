@@ -115,7 +115,7 @@ private struct FillPickRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 58
 
     private var slotLabel: String {
-        "\(MealPlanText.weekday(slot.date)), \(L10n.mealPlanMealName(slot.mealType))"
+        "\(MealPlanText.weekday(slot.date))\n\(L10n.mealPlanMealName(slot.mealType))"
     }
 
     private var reasons: String {
