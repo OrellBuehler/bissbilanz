@@ -453,6 +453,10 @@ scenario(
 		for (const side of ['ts', 'go'] as const) {
 			writeFileSync(join(t.uploads[side], `${t.id('photo')}.webp`), photo);
 		}
+		await t.sql(`INSERT INTO uploads (filename, user_id) VALUES ($1 || '.webp', $2)`, [
+			t.id('photo'),
+			user.id
+		]);
 		await reply(t, user, task, 'reply-photo: and this?');
 
 		const fresh = await t.req(user, 'POST', '/api/ai-tasks', {
