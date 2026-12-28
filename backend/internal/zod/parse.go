@@ -93,7 +93,7 @@ func parse(n *node, p *payload) *payload {
 	switch n.t {
 	case "string":
 		if n.coerce {
-			if s, ok := toString(p.value); ok {
+			if s, ok := js.ToString(p.value); ok {
 				p.value = s
 			}
 		}

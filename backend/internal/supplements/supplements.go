@@ -351,18 +351,19 @@ func Create(ctx context.Context, userID string, payload any, editedAt *time.Time
 	if err != nil {
 		return nil, err
 	}
+	// Before the transaction: a second connection inside it can be one too many.
+	start := orNull(data, "scheduleStartDate")
+	if start == nil {
+		zone, err := preferences.UserTimeZone(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		if start, err = dates.Today(zone); err != nil {
+			return nil, err
+		}
+	}
 	var out *Supplement
 	err = app.DB().Tx(ctx, func(tx *db.Tx) error {
-		start := orNull(data, "scheduleStartDate")
-		if start == nil {
-			zone, err := preferences.UserTimeZone(ctx, userID)
-			if err != nil {
-				return err
-			}
-			if start, err = dates.Today(zone); err != nil {
-				return err
-			}
-		}
 		row := js.NewObject("userId", userID, "name", data.Get("name")).Assign(columns).Assign(js.NewObject(
 			"scheduleStartDate", start,
 			"isActive", or(orNull(data, "isActive"), true),

@@ -11,6 +11,7 @@ import (
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/auth"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/openfoodfacts"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 )
@@ -143,7 +144,7 @@ func swissStep(ctx, signal context.Context, userID string, food due, run *runSta
 	if err != nil {
 		report.Error(ctx, err, report.Job("food-enrichment"), report.Tag("source", "swiss-foods"),
 			report.Extra("foodId", food.ID))
-		return failure("error", map[string]any{"error": err.Error()}), nil
+		return failure("error", map[string]any{"error": db.ClientText(err)}), nil
 	}
 	switch status {
 	case "unavailable":
@@ -183,7 +184,7 @@ func offStep(ctx, signal context.Context, userID string, food due) (*processed, 
 	}()
 	if err != nil {
 		report.Error(ctx, err, report.Job("food-enrichment"), report.Extra("foodId", food.ID))
-		return failure("error", map[string]any{"error": err.Error()}), nil
+		return failure("error", map[string]any{"error": db.ClientText(err)}), nil
 	}
 	if outcome.Status == "gone" {
 		outcome.Status = "skipped"

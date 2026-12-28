@@ -282,7 +282,7 @@ func SetLabelsBatch(ctx context.Context, s LabelSubject, userID string, items []
 			outcome, err = WriteLabels(ctx, app.DB(), s, userID, item.ID, labels.NormalizeAll(item.Labels), source, o.Confidence, o.Mode)
 		}
 		if err != nil {
-			results[i] = BatchLabelResult{ID: item.ID, Error: err.Error()}
+			results[i] = BatchLabelResult{ID: item.ID, Error: db.ClientText(err)}
 			continue
 		}
 		results[i] = BatchLabelResult{ID: item.ID, OK: true, Labels: outcome.Labels, Dropped: outcome.Dropped}

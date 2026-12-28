@@ -77,7 +77,7 @@ func pathOf(iss *js.Object) []any {
 }
 
 func segment(v any) string {
-	s, _ := toString(v)
+	s, _ := js.ToString(v)
 	return s
 }
 

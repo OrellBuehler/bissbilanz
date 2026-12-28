@@ -29,6 +29,9 @@ export const buildGoServer = (lines: boolean) => {
 	return binary;
 };
 
+/** Servers with a single database connection: code that wants a second one inside a transaction hangs. */
+export const oneConnection = new Set<Side>();
+
 const freePort = () => {
 	const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
 	const { port } = server;
@@ -86,6 +89,7 @@ export class Server {
 			PARITY_SHIFT_MS: String(shift),
 			PAGES_COMMAND: profile.pages && side === 'go' ? ts.join(' ') : undefined,
 			GOCOVERDIR: LINES_DIR,
+			DATABASE_POOL_MAX: oneConnection.has(side) ? '1' : undefined,
 			...profile.env
 		};
 		const [command, ...args] = side === 'ts' ? ts : [join(WORK_DIR, 'bissbilanz-go')];
@@ -95,6 +99,13 @@ export class Server {
 			stdio: ['ignore', log, log]
 		});
 		children.add(child);
+		child.once('exit', (code, signal) => {
+			if (!children.delete(child)) return;
+			console.error(
+				`the ${side} server (${profile.name}) ended by itself: ${signal ?? `exit ${code}`}\n` +
+					readFileSync(logFile, 'utf8').slice(-20_000)
+			);
+		});
 		const server = new Server(side, `http://127.0.0.1:${port}`, logFile, uploads, child);
 		await server.ready();
 		return server;
@@ -132,11 +143,11 @@ export class Server {
 	 */
 	async stop() {
 		if (this.child.exitCode !== null || this.child.signalCode !== null) return;
+		children.delete(this.child);
 		const gone = new Promise<void>((resolve) => this.child.once('exit', () => resolve()));
 		this.child.kill(this.side === 'ts' ? 'SIGKILL' : 'SIGTERM');
 		const timer = setTimeout(() => this.child.kill('SIGKILL'), 5000);
 		await gone;
-		children.delete(this.child);
 		clearTimeout(timer);
 	}
 }

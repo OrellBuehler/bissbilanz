@@ -329,10 +329,13 @@ scenario(
 	'enrichment: a retry after a refusal, and a cancel while waiting',
 	async (t) => {
 		const user = await t.user({ empty: true });
-		let refusals = 1;
-		off(t, () => (refusals-- > 0 ? { status: 429, headers: { 'retry-after': '1' } } : found({})));
-		// Each side asks for itself.
-		refusals = 2;
+		// One refusal for each side.
+		const refused = new Set<string>();
+		t.mock(offHost, (call) => {
+			if (refused.has(call.side)) return found({});
+			refused.add(call.side);
+			return { status: 429, headers: { 'retry-after': '1' } };
+		});
 		await make(t, user, [
 			[1, { barcode: '7610000004001' }],
 			[2, { barcode: '7610000004002' }]
@@ -459,7 +462,7 @@ scenario(
 	'enrichment: a cancel during a lookup, a food that cannot be written and a run that breaks',
 	async (t) => {
 		const user = await t.user({ empty: true });
-		let slow = 600;
+		let slow = 1500;
 		off(t, async (code) => {
 			await Bun.sleep(slow);
 			return found(code.endsWith('2') ? { ingredients_text: 'Salz\u0000' } : {});
