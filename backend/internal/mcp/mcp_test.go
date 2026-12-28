@@ -1,16 +1,9 @@
 package mcp
 
-import (
-	"slices"
-	"testing"
-)
+import "testing"
 
-func TestMissingTools(t *testing.T) {
-	missing := Missing()
-	t.Logf("tools without a handler (%d of %d): %v", len(missing), len(Names()), missing)
-	for _, name := range []string{"log_weight", "get_weight", "update_weight", "delete_weight"} {
-		if slices.Contains(missing, name) {
-			t.Errorf("%s has no handler", name)
-		}
+func TestEveryListedToolHasAHandler(t *testing.T) {
+	if missing := Missing(); len(missing) > 0 {
+		t.Errorf("tools without a handler (%d of %d): %v", len(missing), len(Names()), missing)
 	}
 }
