@@ -33,8 +33,8 @@ client -> Go server (PORT) -> PostgreSQL, uploads, outside services
 1. **Both servers side by side.** `backend/parity` runs the real TypeScript server and the Go
    server on two copies of one database, sends each request to both and compares status, headers,
    body bytes, every database row, uploaded files and calls to outside services.
-2. **Recorded answers** of the TypeScript functions for calculations, validation (48,000 inputs
-   for 225 rules), number and date texts, time zones and translated texts.
+2. **Recorded answers** of the TypeScript functions for calculations, validation (57,000 inputs
+   for 286 schemas), number and date texts, time zones and translated texts.
 3. **Two gates against blind spots:** which endpoints and documented statuses no scenario has
    compared, and which lines of Go nothing has run.
 4. **A review of every part** by someone who did not write it, against the TypeScript code.
@@ -101,3 +101,17 @@ Accepted because no client can depend on them:
 - An `infinity` timestamp written into the database by hand no longer breaks the account export.
 - Meal types named `constructor` or `__proto__` are ordinary names in MCP texts.
 - Requests to other services offer gzip only as compression.
+- A `HEAD` request is answered with the length of the body it would have; the original often says 0.
+
+Differences an operator can notice:
+
+- Two processes run in the container, each with its own database pool: up to twice
+  `DATABASE_POOL_MAX` connections.
+- While a page server that ended is being started again (1 to 30 seconds), pages answer 502.
+  `/api/health` does not look at the page server, so the container stays healthy, also with a page
+  server that hangs.
+- The consent page fetches a client's metadata document itself, so a client named by a URL is asked
+  twice, and each server keeps its own copy for an hour.
+- Go reads no `.env` file from its working directory (Bun does, so the page server still would),
+  trusts extra certificates from `SSL_CERT_FILE` rather than `NODE_EXTRA_CA_CERTS`, and ignores
+  `REUSE_PORT`, `IPV6_ONLY` and `DEVELOPMENT`.

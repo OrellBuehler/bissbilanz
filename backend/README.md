@@ -13,7 +13,17 @@ The plan, how sameness is proven and the known differences are in `docs/plans/go
 
 ## Commands
 
-From the repository root. The harness needs Docker and builds what it needs itself.
+From the repository root. Needed: the Bun of `.bun-version`, the Go of `backend/go.mod`, Docker,
+and once:
+
+```bash
+bun install && bun run paraglide:compile
+docker run -d --name parity-pg -p 127.0.0.1:55432:5432 -e POSTGRES_USER=parity \
+  -e POSTGRES_PASSWORD=parity -e POSTGRES_DB=parity postgres:18 -c max_connections=400 -c fsync=off
+```
+
+The harness and the Go tests use that database (`PARITY_DATABASE_URL` names another one; Go tests
+that need it are skipped without). The harness builds both servers itself.
 
 ```bash
 bun backend/parity/run.ts                         # everything, a few minutes
