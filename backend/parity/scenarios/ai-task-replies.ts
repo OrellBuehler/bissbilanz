@@ -6,6 +6,7 @@ import {
 	results,
 	runTask,
 	settled,
+	text,
 	use,
 	type ModelRequest,
 	type Turn
@@ -13,6 +14,10 @@ import {
 import { scenario, type Scenario, type User } from '../lib/scenario';
 
 const claude = { serial: true, profile: CLAUDE_PROFILE };
+/** The worker may have taken the correction up before the answer is read. */
+const inFlight: [RegExp, string][] = [
+	[/"correctionState":"(queued|running)"/g, '"correctionState":"<in flight>"']
+];
 const MISSING = '123e4567-e89b-12d3-a456-426614174000';
 
 const log = (values: Record<string, unknown>) => ({
@@ -67,11 +72,10 @@ const meal = (user: User): Turn[] => [
 ];
 
 const reply = async (t: Scenario, user: User, task: string, value: string, runs = 1) => {
-	// The worker may have taken the correction up before the answer is read.
 	await t.req(user, 'POST', `${task}/replies`, {
 		body: { text: value },
 		status: 201,
-		replace: [[/"correctionState":"(queued|running)"/g, '"correctionState":"<in flight>"']]
+		replace: inFlight
 	});
 	await settled(t, user, runs);
 	return t.req(user, 'GET', '/api/ai-tasks', { note: value.slice(0, 40) });
@@ -212,4 +216,231 @@ scenario(
 		await t.sql(`DELETE FROM claude_task_ledger WHERE summary ~ '(Iced tea|Lemonade)'`);
 	},
 	claude
+);
+
+/** Waits until the server dropped the held call, so releasing it changes nothing. */
+const stopped = (t: Scenario, user: User) =>
+	t.until(
+		'the correction is aborted',
+		`SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM claude_task_corrections WHERE user_id = $1 AND state = 'running')`,
+		[user.id]
+	);
+
+const written: [RegExp, string][] = [[/"createdAt":"[^"]+"/g, '"createdAt":"<at>"']];
+
+const failing = {
+	serial: true,
+	profile: {
+		name: 'claude-replies',
+		env: { ...CLAUDE_PROFILE.env, OPENROUTER_API_KEY: 'sk-or-parity' }
+	}
+};
+
+/** A turn that waits until both servers asked for it and the scenario lets it go. */
+const hold = (turn: Turn) => {
+	const arrived = Promise.withResolvers<void>();
+	const go = Promise.withResolvers<void>();
+	let asked = 0;
+	return {
+		turn: async () => {
+			if (++asked === 2) arrived.resolve();
+			await go.promise;
+			return turn;
+		},
+		arrived: arrived.promise,
+		release: () => go.resolve()
+	};
+};
+
+const asked = async (t: Scenario, what: string, arrived: Promise<void>) => {
+	const timer = Promise.withResolvers<boolean>();
+	const timeout = setTimeout(() => timer.resolve(false), 8000);
+	if (!(await Promise.race([arrived.then(() => true), timer.promise]))) {
+		t.diffs.push(`${what}: the model was not asked`);
+	}
+	clearTimeout(timeout);
+};
+
+const toast = (name = 'Toast'): Turn[] => [
+	[use('log_food', log({ quickName: name, quickCalories: 100, eatenAt: at(1) }))],
+	done('Logged toast.')
+];
+
+const change = (values: Record<string, unknown>): Turn => {
+	return (request) => [
+		use('update_entry', { entryId: state(request).entries[0].entryId, ...values })
+	];
+};
+
+scenario(
+	'ai task replies: failures, conflicts and limits',
+	async (t) => {
+		const user = await claudeUser(t, { autoLog: true, empty: true });
+		const boss = await t.user({ empty: true, admin: true });
+		const held = {
+			status: hold([use('get_task_entries', {})]),
+			conflict: hold(answer('Made it two.')),
+			gone: hold(answer('Made it three.')),
+			lease: hold(answer('Too late.')),
+			access: hold(answer('Too late.')),
+			switched: hold(answer('Too late.'))
+		};
+		const cut = { stop: 'max_tokens', content: [text('Well')] };
+		conversations(t, {
+			'reply-lease': [held.lease.turn],
+			'reply-busy': [{ error: 529, type: 'overloaded_error', message: 'Overloaded' }],
+			'reply-switched': [held.switched.turn],
+			'reply-access': [held.access.turn],
+			'reply-gone': [change({ servings: 3 }), held.gone.turn],
+			'reply-conflict': [change({ servings: 2 }), held.conflict.turn],
+			'reply-status': [held.status.turn],
+			'reply-bad': [{ error: 400, type: 'invalid_request_error', message: 'No thanks' }],
+			'reply-silent': [[text('Sure.')], [text('Sure.')], [text('Sure.')]],
+			'reply-long': [cut, cut, cut, cut],
+			'reply-refusal': [{ stop: 'refusal', content: [] }],
+			'second-toast': toast('Second toast'),
+			'first-toast': toast()
+		});
+
+		const made = await runTask(t, user, 'first-toast');
+		const task = `/api/ai-tasks/${made.ref('task.id')}`;
+		const forget = () =>
+			t.sql(`DELETE FROM claude_task_messages WHERE user_id = $1 AND outcome = 'failed'`, [
+				user.id
+			]);
+		for (const value of ['reply-refusal', 'reply-long', 'reply-silent']) {
+			await reply(t, user, task, value);
+		}
+		await t.req(user, 'POST', `${task}/replies`, {
+			body: { text: 'too often' },
+			status: 429,
+			replace: [[/^retry-after: 8(6400|6399|6398)$/, 'retry-after: a day']]
+		});
+		await forget();
+		await reply(t, user, task, 'reply-bad');
+
+		const during = async (
+			value: keyof typeof held,
+			meanwhile: () => Promise<unknown>,
+			url = task
+		) => {
+			await t.req(user, 'POST', `${url}/replies`, {
+				body: { text: `reply-${value}` },
+				status: 201,
+				replace: inFlight
+			});
+			await asked(t, value, held[value].arrived);
+			await meanwhile();
+			held[value].release();
+			await settled(t, user);
+			await t.req(user, 'GET', '/api/ai-tasks', { note: value, replace: written });
+		};
+		await during('status', () =>
+			t.sql(`UPDATE ai_tasks SET status = 'dismissed' WHERE user_id = $1`, [user.id])
+		);
+		await t.req(user, 'POST', `${task}/replies`, { body: { text: 'dismissed' }, status: 409 });
+		await t.sql(`UPDATE ai_tasks SET status = 'completed' WHERE user_id = $1`, [user.id]);
+		await forget();
+		await during('conflict', () =>
+			t.sql(`UPDATE food_entries SET servings = 9, updated_at = now() WHERE user_id = $1`, [
+				user.id
+			])
+		);
+		await during('gone', () => t.sql(`DELETE FROM food_entries WHERE user_id = $1`, [user.id]));
+		await t.req(user, 'POST', `${task}/replies`, { body: { text: '' }, status: 400 });
+		await t.req(user, 'POST', `/api/ai-tasks/${MISSING}/replies`, {
+			body: { text: 'x' },
+			status: 404
+		});
+
+		const second = await runTask(t, user, 'second-toast', {}, 2);
+		const other = `/api/ai-tasks/${second.ref('task.id')}`;
+		await during(
+			'access',
+			async () => {
+				await t.req(boss, 'PATCH', `/api/admin/users/${user.id}/claude-access`, {
+					as: 'session',
+					body: { enabled: false }
+				});
+				await stopped(t, user);
+			},
+			other
+		);
+		await t.req(user, 'POST', `${other}/replies`, { body: { text: 'no access' }, status: 403 });
+		await t.sql(`UPDATE claude_access SET enabled = true, monthly_budget_usd = 0.01`);
+		await t.req(user, 'POST', `${other}/replies`, { body: { text: 'no budget' }, status: 403 });
+		await t.sql(`UPDATE claude_access SET monthly_budget_usd = NULL`);
+		await during(
+			'switched',
+			async () => {
+				await t.req(boss, 'PATCH', '/api/admin/claude', {
+					as: 'session',
+					body: { enabled: false }
+				});
+				await stopped(t, user);
+			},
+			other
+		);
+		await t.sql(`UPDATE app_settings SET value = 'true' WHERE key = 'claude_enabled'`);
+
+		// A reply that was not taken is decided again under the same key; a taken one is replayed.
+		const keyed = { headers: { 'idempotency-key': t.id('keyed') } };
+		await t.req(user, 'POST', `${other}/replies`, {
+			...keyed,
+			body: { text: 'reply-busy' },
+			status: 201,
+			replace: inFlight
+		});
+		await t.until(
+			'the retry is scheduled',
+			`SELECT 1 FROM claude_task_corrections WHERE user_id = $1 AND state = 'retry_wait'`,
+			[user.id]
+		);
+		await t.req(user, 'POST', `${other}/replies`, {
+			...keyed,
+			body: { text: 'reply-busy' },
+			status: 201,
+			replace: inFlight
+		});
+		const waiting = { headers: { 'idempotency-key': t.id('waiting') }, status: 409 };
+		await t.req(user, 'POST', `${other}/replies`, { ...waiting, body: { text: 'not yet' } });
+		await t.req(user, 'GET', '/api/ai-tasks', { note: 'waiting to retry', replace: written });
+
+		await t.sql(`DELETE FROM claude_task_corrections WHERE user_id = $1`, [user.id]);
+		await t.req(user, 'POST', `${other}/replies`, {
+			body: { text: 'reply-lease' },
+			status: 201,
+			replace: inFlight
+		});
+		await asked(t, 'lease', held.lease.arrived);
+		await t.sql(`UPDATE claude_task_corrections SET lease_owner = 'elsewhere' WHERE user_id = $1`, [
+			user.id
+		]);
+		held.lease.release();
+		await t.until(
+			'the call is paid',
+			`SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM claude_usage WHERE user_id = $1 AND status = 'reserved')`,
+			[user.id]
+		);
+		await t.req(user, 'GET', '/api/ai-tasks', { note: 'taken over', replace: written });
+		await t.sql(`DELETE FROM claude_task_corrections WHERE user_id = $1`, [user.id]);
+
+		await t.sql(
+			`INSERT INTO claude_task_messages (task_id, user_id, role, text, created_at)
+			 SELECT task_id, user_id, 'user', 'filler', $2
+			 FROM claude_task_messages, generate_series(1, 20)
+			 WHERE user_id = $1 AND text = 'reply-lease'`,
+			[user.id, new Date(Date.now() - 3_600_000).toISOString()]
+		);
+		await t.req(user, 'POST', `${other}/replies`, {
+			body: { text: 'too many' },
+			status: 429,
+			replace: [[/^retry-after: 8[23]\d{3}$/, 'retry-after: most of a day']]
+		});
+		t.upstreamCalls();
+		// The stored answers carry how far the worker had come.
+		await t.sql(`DELETE FROM idempotency_keys`);
+		await t.sql(`DELETE FROM claude_task_ledger`);
+	},
+	failing
 );
