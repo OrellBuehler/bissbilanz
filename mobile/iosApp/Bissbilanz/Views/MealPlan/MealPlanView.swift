@@ -179,7 +179,9 @@ struct MealPlanView: View {
                 Text(MealPlanText.weekEyebrow(week))
                     .ledgerType(.eyebrow)
                     .foregroundStyle(Ledger.secondary)
+                    .frame(minHeight: Ledger.Metric.touchTarget)
             )
+            .padding(.vertical, -12)
         }
     }
 

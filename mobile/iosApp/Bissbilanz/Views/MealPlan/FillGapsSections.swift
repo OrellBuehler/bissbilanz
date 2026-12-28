@@ -136,6 +136,8 @@ private struct FillPickRow: View {
                 Text(slotLabel)
                     .ledgerType(.label)
                     .foregroundStyle(Ledger.secondary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
                     .frame(width: labelWidth, alignment: .leading)
                 dish
             }
