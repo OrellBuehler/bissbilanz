@@ -689,3 +689,34 @@ scenario(
 	},
 	claude
 );
+
+scenario(
+	'ai task run: a second attempt finds what the first one logged',
+	async (t) => {
+		const user = await claudeUser(t, { autoLog: true, empty: true });
+		const both: Turn = [
+			quick('Toast', { eatenAt: '2026-03-10T08:00:00+01:00' }),
+			quick('Jam', { eatenAt: '2026-03-10T09:00:00+01:00' })
+		];
+		conversations(t, { 'log-again': [both, overloaded, both, done('Toast and jam.')] });
+		const made = await t.req(user, 'POST', '/api/ai-tasks', {
+			body: { description: 'log-again', date: '2026-03-10' },
+			status: 201
+		});
+		await t.until(
+			'the first attempt failed',
+			`SELECT 1 FROM claude_task_runs WHERE user_id = $1 AND state = 'retry_wait'`,
+			[user.id]
+		);
+		await t.sql(`DELETE FROM food_entries WHERE user_id = $1 AND quick_name = 'Jam'`, [user.id]);
+		await t.req(user, 'PATCH', `/api/ai-tasks/${made.ref('task.id')}`, {
+			body: { description: 'log-again, please' },
+			replace: [[/"state":"(queued|running|retrying)"/g, '"state":"<in flight>"']]
+		});
+		await settled(t, user);
+		await t.req(user, 'GET', '/api/ai-tasks');
+		await t.req(user, 'GET', '/api/entries', { query: { date: '2026-03-10' } });
+		t.upstreamCalls();
+	},
+	claude
+);

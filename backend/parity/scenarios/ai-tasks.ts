@@ -99,6 +99,10 @@ scenario(
 		}
 		await t.req(null, 'GET', '/api/ai-tasks', { status: 401 });
 		await t.req(null, 'POST', '/api/ai-tasks', { body: {}, status: 401 });
+		await t.req(null, 'PATCH', '/api/ai-tasks/x', { body: {}, status: 401 });
+		await t.req(null, 'DELETE', '/api/ai-tasks/x', { status: 401 });
+		await t.req(null, 'POST', '/api/ai-tasks/x/replies', { body: {}, status: 401 });
+		await t.req(null, 'POST', '/api/ai-tasks/acknowledge', { body: {}, status: 401 });
 		for (const body of [{}, { date }, { description: 'x', date: 'today' }, null, [], 'x']) {
 			await t.req(user, 'POST', '/api/ai-tasks', { body, status: 400 });
 		}
@@ -112,6 +116,12 @@ scenario(
 			body: { description: 'soup', date, mealType: 'lunch', source: 'web' },
 			headers: { 'idempotency-key': 'k1' },
 			status: 201
+		});
+		// The same key for another request is refused.
+		await t.req(user, 'POST', '/api/ai-tasks/acknowledge', {
+			body: {},
+			headers: { 'idempotency-key': 'k1' },
+			status: 422
 		});
 		const task = `/api/ai-tasks/${made.ref('task.id')}`;
 		await t.req(user, 'PATCH', task, { body: { description: 'stew' } });
