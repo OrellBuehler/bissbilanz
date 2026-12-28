@@ -380,7 +380,10 @@ scenario(
 		);
 		let runs = 0;
 		for (const id of ['seen', 'unseen']) {
-			await t.req(user, 'PATCH', `/api/ai-tasks/${t.id(id)}`, { body: { status: 'pending' } });
+			await t.req(user, 'PATCH', `/api/ai-tasks/${t.id(id)}`, {
+				body: { status: 'pending' },
+				replace: [[/"state":"(queued|running)"/g, '"state":"<in flight>"']]
+			});
 			await settled(t, user, ++runs);
 		}
 		t.upstreamCalls();
