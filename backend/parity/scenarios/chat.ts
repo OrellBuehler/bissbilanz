@@ -150,6 +150,12 @@ scenario(
 	'tools read and write, and what they cannot do goes back to the model',
 	async (t) => {
 		const user = await claudeUser(t);
+		// A day's status adds its entries up, and lists its meals, in whatever order the rows come:
+		// one meal of two entries reads the same either way.
+		await t.sql(
+			`DELETE FROM food_entries WHERE user_id = $1 AND date = '2026-03-02' AND id <> $2`,
+			[user.id, user.ids.entryFood]
+		);
 		const seen: unknown[] = [];
 		const after: Turn = (request) => {
 			seen.push(results(request));
@@ -160,7 +166,7 @@ scenario(
 				[
 					use('log_food', {
 						foodId: user.ids.foodFull,
-						mealType: 'Lunch',
+						mealType: 'Breakfast',
 						servings: 2,
 						date: '2026-03-02'
 					}),

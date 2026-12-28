@@ -2,7 +2,8 @@
 //   backend/tools/bun.sh --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/chatactions.ts
 import { mock } from 'bun:test';
 import { randomizer } from './lib';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 mock.module('../../../src/lib/server/db.ts', () => ({ getDB: () => null }));
@@ -395,28 +396,25 @@ const lists = {
 	customNutrientReferences: ['iron', 'zinc']
 };
 const askers = tools.filter((name) => (policy.CHAT_TOOL_POLICY[name] as any).confirmWhen);
-await add(
-	'needsConfirmation',
-	async (name: string, given: any, s: State) => {
-		calls.length = 0;
-		const see = (...call: unknown[]) => void calls.push(call.map((v) => v ?? null));
-		const asks = await policy.needsConfirmation(policy.chatToolPolicy(name)!, given, {
-			foodInUse: async (id) => (see('inUse', id), s.inUse),
-			recipeHasEntries: async (id) => (see('entries', id), s.entries),
-			photoOf: async (table, id) => (see('photo', table, id), s.photo),
-			dayProperties: async (date) => (see('day', date), s.day),
-			assistantLabels: async (table, id) => (see('labels', table, id), s.labels),
-			preferenceLists: async () => (see('preferences'), lists)
-		});
-		return { asks, calls: [...calls] };
-	},
-	[
-		...askers.flatMap((name) => times(250, () => [name, input(), state()])),
-		...tools
-			.filter((n) => policy.CHAT_TOOL_POLICY[n]!.kind !== 'excluded')
-			.flatMap((name) => times(3, () => [name, input(), state()]))
-	]
-);
+const asks = async (name: string, given: any, s: State) => {
+	calls.length = 0;
+	const see = (...call: unknown[]) => void calls.push(call.map((v) => v ?? null));
+	const asks = await policy.needsConfirmation(policy.chatToolPolicy(name)!, given, {
+		foodInUse: async (id) => (see('inUse', id), s.inUse),
+		recipeHasEntries: async (id) => (see('entries', id), s.entries),
+		photoOf: async (table, id) => (see('photo', table, id), s.photo),
+		dayProperties: async (date) => (see('day', date), s.day),
+		assistantLabels: async (table, id) => (see('labels', table, id), s.labels),
+		preferenceLists: async () => (see('preferences'), lists)
+	});
+	return { asks, calls: [...calls] };
+};
+await add('needsConfirmation', asks, [
+	...askers.flatMap((name) => times(250, () => [name, input(), state()])),
+	...tools
+		.filter((n) => policy.CHAT_TOOL_POLICY[n]!.kind !== 'excluded')
+		.flatMap((name) => times(3, () => [name, input(), state()]))
+]);
 
 const value = (depth = 0): unknown =>
 	r.pick<() => unknown>([
@@ -448,6 +446,49 @@ await add(
 			l
 		),
 	times(400, () => [value(), locale()])
+);
+
+// Every field every write takes, alone, where each lookup would give a reason to ask: the random
+// inputs above cannot name a field that is added to a condition later.
+const surface = JSON.parse(
+	readFileSync(join(import.meta.dir, '../../../docs/mcp-tools.json'), 'utf8')
+);
+const fieldsOf = (name: string): string[] =>
+	Object.keys(
+		surface.paths[`/tools/${name}`].post.requestBody?.content['application/json'].schema
+			.properties ?? {}
+	);
+const loaded: State = {
+	inUse: true,
+	entries: true,
+	photo: '/uploads/a.webp',
+	day: { notes: 'n', waterMl: 1, activityCalories: 1, activityNote: 'a' },
+	labels: ['soup']
+};
+const before = vectors.needsConfirmation!;
+await add(
+	'needsConfirmation',
+	asks,
+	tools
+		.filter((name) => policy.CHAT_TOOL_POLICY[name]!.kind === 'write')
+		.flatMap((name) =>
+			[...fieldsOf(name), 'force'].flatMap((field) =>
+				[null, [], 'x', true].map((v) => [name, { [field]: v }, loaded])
+			)
+		)
+);
+vectors.needsConfirmation = [...before, ...vectors.needsConfirmation!];
+
+// A change to what was ported fails the Go test until the answers are recorded again.
+await add(
+	'source',
+	(path: string) =>
+		createHash('sha256')
+			.update(readFileSync(join(import.meta.dir, '../../..', path)))
+			.digest('hex'),
+	['policy', 'changes', 'labels', 'previews'].map((file) => [
+		`src/lib/server/claude/chat/${file}.ts`
+	])
 );
 
 const dir = join(import.meta.dir, '../../internal/chat/actions/testdata');

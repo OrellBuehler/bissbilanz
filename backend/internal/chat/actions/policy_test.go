@@ -2,6 +2,7 @@ package actions
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
@@ -22,7 +23,7 @@ func TestPolicyCoversEveryTool(t *testing.T) {
 			continue
 		}
 		asks := tool.Annotations.Get("destructiveHint") == true && !slices.Contains(runsAtOnce, tool.Name) ||
-			tool.Name == "merge_foods" || tool.Name == "copy_entries"
+			strings.HasSuffix(tool.Name, "_batch") || tool.Name == "merge_foods" || tool.Name == "copy_entries"
 		if properties, ok := tool.InputSchema.Get("properties").(*js.Object); ok && properties.Has("force") {
 			asks = true
 		}
