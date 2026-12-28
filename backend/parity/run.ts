@@ -14,6 +14,8 @@
  *                        (default 20); a filter is then matched with "METHOD /api/path"
  *   --seed=N             where the random numbers start; a failure names its seed
  *   --ts-only            run the TypeScript server on both sides (checks the scenarios)
+ *   --one-connection     give the Go server a single database connection: code that wants a
+ *                        second one inside a transaction then hangs, as it would under load
  *   --keep               keep the databases and logs
  *   --jobs=N             scenarios at a time (default 4)
  */
@@ -27,7 +29,7 @@ import { fuzzScenarios } from './lib/fuzz';
 import { clearLines, untouchedLines } from './lib/lines';
 import { Known, Normalizer } from './lib/normalize';
 import { Scenario, loadScenarios, type Definition, type Env } from './lib/scenario';
-import { Server, buildGoServer, type Profile } from './lib/servers';
+import { Server, buildGoServer, oneConnection, type Profile } from './lib/servers';
 import { tsBuild } from './lib/ts-build';
 import { Upstream } from './lib/upstream';
 import { registerDefaults } from './lib/upstream-defaults';
@@ -40,6 +42,7 @@ const flag = (name: string) => {
 const filters = args.filter((a) => !a.startsWith('--')).map((a) => new RegExp(a, 'i'));
 const tsOnly = flag('ts-only') !== undefined;
 const keep = flag('keep') !== undefined;
+if (flag('one-connection') !== undefined) oneConnection.add('go');
 const jobs = Number(flag('jobs') || 4);
 
 const startedAt = Date.now();

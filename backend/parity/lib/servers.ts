@@ -29,6 +29,9 @@ export const buildGoServer = (lines: boolean) => {
 	return binary;
 };
 
+/** Servers with a single database connection: code that wants a second one inside a transaction hangs. */
+export const oneConnection = new Set<Side>();
+
 const freePort = () => {
 	const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
 	const { port } = server;
@@ -86,6 +89,7 @@ export class Server {
 			PARITY_SHIFT_MS: String(shift),
 			PAGES_COMMAND: profile.pages && side === 'go' ? ts.join(' ') : undefined,
 			GOCOVERDIR: LINES_DIR,
+			DATABASE_POOL_MAX: oneConnection.has(side) ? '1' : undefined,
 			...profile.env
 		};
 		const [command, ...args] = side === 'ts' ? ts : [join(WORK_DIR, 'bissbilanz-go')];
