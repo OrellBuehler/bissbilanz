@@ -603,3 +603,44 @@ scenario(
 	},
 	chat
 );
+
+scenario(
+	'a resumed run answers the calls it finds already in the ledger',
+	async (t) => {
+		const user = await claudeUser(t);
+		const calls = ['a', 'b', 'c', 'd', 'e'].map((key) =>
+			use('delete_entry', { entryId: user.ids.entryFood }, `toolu_${key}`)
+		);
+		chats(t, { left: [calls, [text('Done.')]] });
+		const c = await conversation(t, user, 'left');
+		await c.send('left', 'left');
+		const first = await paused(t, user, c, 1);
+		for (const [id, status, execution] of [
+			['toolu_b', 'rejected', null],
+			['toolu_c', 'cancelled', null],
+			['toolu_d', null, 'started'],
+			['toolu_e', 'pending', null]
+		]) {
+			await t.sql(
+				`INSERT INTO chat_tool_calls (conversation_id, user_id, run_id, message_id, tool_use_id,
+					tool_name, kind, input, preview, part_index, expires_at, action_status, execution)
+				 SELECT conversation_id, user_id, run_id, message_id, $2, tool_name, kind, input,
+					preview, part_index, expires_at, $3, $4
+				 FROM chat_tool_calls WHERE user_id = $1 AND tool_use_id = 'toolu_a'`,
+				[user.id, id, status, execution]
+			);
+		}
+		// Claimed by someone else before the approval ran it.
+		await t.sql(
+			`UPDATE chat_tool_calls SET execution = 'started' WHERE user_id = $1 AND tool_use_id = 'toolu_a'`,
+			[user.id]
+		);
+		await decide(t, user, action(first), 'approve');
+		const second = await paused(t, user, c, 1);
+		await decide(t, user, action(second), 'approve');
+		await idle(t, user, 1);
+		await c.detail();
+		await c.events();
+	},
+	chat
+);
