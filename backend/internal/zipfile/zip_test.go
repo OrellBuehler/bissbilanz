@@ -183,3 +183,37 @@ func TestUnzipVectors(t *testing.T) {
 		return js.NewObject("seen", seen, "files", out), nil
 	})
 }
+
+func TestWaitingEntriesHoldOnlyWhatWasCompressed(t *testing.T) {
+	a, err := Build(func(add Add) error {
+		first, err := add("a", false)
+		if err != nil {
+			return err
+		}
+		second, err := add("b", false)
+		if err != nil {
+			return err
+		}
+		row := bytes.Repeat([]byte("x"), 9000)
+		for range 200 {
+			if _, err := second.Write(row); err != nil {
+				return err
+			}
+		}
+		held, used := 0, 0
+		for _, p := range second.waiting {
+			held, used = held+cap(p), used+len(p)
+		}
+		if held > 2*used+1024 {
+			t.Errorf("%d bytes held for %d compressed", held, used)
+		}
+		if err := second.Close(); err != nil {
+			return err
+		}
+		return first.Close()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Close()
+}
