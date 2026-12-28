@@ -13,6 +13,12 @@ struct ChatRoute: Hashable, Identifiable {
     }
 }
 
+/// The chat on screen makes way for another one, picked for shared photos.
+struct ChatReplacement: Equatable {
+    let shownId: String
+    let route: ChatRoute
+}
+
 /// A message on its way: on screen at once, and kept with its id until the
 /// server took it, so a retry after a failure that never got an answer is
 /// answered from the first attempt instead of starting a second run.
@@ -132,6 +138,9 @@ final class ChatStore {
     /// A chat the chat screen should open next, set by a photo share; the
     /// screen takes it (sets it back to nil) and shows the conversation.
     var requestedRoute: ChatRoute?
+    /// The same for a share that arrives while a conversation is on screen:
+    /// that conversation takes it.
+    var replacement: ChatReplacement?
     private(set) var arrivingPhotos: ChatArrivingPhotos?
 
     @ObservationIgnored private var drafts: [String: String]
@@ -235,10 +244,19 @@ final class ChatStore {
         attachmentDrafts[conversationId] = images.isEmpty ? nil : images
     }
 
-    /// Opens `route` with shared photos on their way to its composer.
-    func share(_ images: [UIImage], to route: ChatRoute) {
+    /// Sends shared photos to the composer of `route`. True when the
+    /// conversation on screen sees to it, by taking them itself or by making
+    /// way for `route`; otherwise the chat tab or sheet has to be shown.
+    func share(_ images: [UIImage], to route: ChatRoute) -> Bool {
         arrivingPhotos = images.isEmpty ? nil : ChatArrivingPhotos(conversationId: route.id, images: images)
-        requestedRoute = route
+        guard isVisible, let openId else {
+            requestedRoute = route
+            return false
+        }
+        if openId != route.id {
+            replacement = ChatReplacement(shownId: openId, route: route)
+        }
+        return true
     }
 
     /// The shared photos the conversation's composer can take now: only once
@@ -1360,6 +1378,7 @@ final class ChatStore {
         drafts = [:]
         attachmentDrafts = [:]
         requestedRoute = nil
+        replacement = nil
         arrivingPhotos = nil
         defaults.removeObject(forKey: Self.draftsKey)
     }

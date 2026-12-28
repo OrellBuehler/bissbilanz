@@ -66,7 +66,10 @@ struct ChatHomeView: View {
         .onChange(of: store.requestedRoute, initial: true) { _, route in
             guard opensSharedChats, let route else { return }
             store.requestedRoute = nil
-            openChat = route
+            // The chat this screen already holds stays as it is.
+            if openChat?.id != route.id {
+                openChat = route
+            }
         }
         .task {
             await load()

@@ -190,12 +190,14 @@ fun NavBackStackEntry.tabReselections(): Flow<Unit> =
  * Opens [route] from anywhere but the bar itself — a Settings row, a link on another
  * screen, a notification, a shortcut or a widget. A destination on the bar is switched to
  * and shown at its root (a deeper screen left open in that tab is dropped), never pushed
- * a second time; anything else is pushed.
+ * a second time; anything else is pushed. The screen already showing stays as it is:
+ * navigating to it again would build it anew.
  */
 fun NavController.openDestination(
     route: String,
     barRoutes: List<String>,
 ) {
+    if (currentDestination?.route == route) return
     if (route in barRoutes) {
         selectTab(route)
         popBackStack(route, inclusive = false)
