@@ -2156,6 +2156,7 @@
     <string name="training_running_empty">Noch keine Übung</string>
     <string name="training_continue">Weiter</string>
     <string name="training_still_training">Läuft dieses Workout noch?</string>
+    <string name="training_server_unreachable">Der Server ist gerade nicht erreichbar. Das Workout bleibt auf diesem Gerät.</string>
     <string name="training_last_set_at">Der letzte Satz war um %1$s.</string>
     <string name="training_no_set_yet">Noch kein Satz ist erledigt.</string>
     <string name="training_finish_at">Um %1$s beenden</string>

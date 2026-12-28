@@ -211,7 +211,7 @@
 						label={setLabel(item, set)}
 						mode={item.mode}
 						perSide={item.perSide}
-						extraWeight={info ? !info.needsWeight : false}
+						extraWeight={info?.extraWeight ?? false}
 						scale={training.effortScale}
 						open={!readOnly && openRow === set.id}
 						onToggle={() => {

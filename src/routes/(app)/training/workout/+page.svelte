@@ -30,6 +30,7 @@
 	import { dismiss, isDismissed } from '$lib/stores/hints.svelte';
 	import { trainingService } from '$lib/services/training-service.svelte';
 	import {
+		closeForgottenWorkout,
 		discardWorkout,
 		dispatchWorkout,
 		finishWorkout,
@@ -75,6 +76,7 @@
 	let finishing = $state(false);
 	/** Finished or discarded: the page is about to go, without "not on this device". */
 	let leaving = $state(false);
+	let checking = $state(false);
 	let last = $state<{ exerciseId: string; time: LastTime | null } | null>(null);
 
 	const workout = $derived(getWorkout());
@@ -88,14 +90,16 @@
 	const item = $derived(current?.item ?? null);
 	const set = $derived(current?.set ?? null);
 	const info = $derived(item ? (library.get(item.exerciseId)?.info ?? null) : null);
-	const extraWeight = $derived(info ? !info.needsWeight : false);
+	const extraWeight = $derived(info?.extraWeight ?? false);
 	const weightMissing = $derived(
 		set !== null && weightMissingFor === set.id && set.actual?.kg == null
 	);
 	/** Stays the exercise it was opened for, though a hold may end and the next one begin. */
 	const details = $derived(workout?.doc.items.find((it) => it.id === detailsFor) ?? null);
+	const takesWeight = $derived(item?.mode === 'reps' || item?.mode === 'seconds');
 	const showWeight = $derived(
-		item?.mode === 'reps' &&
+		item !== null &&
+			takesWeight &&
 			(!extraWeight ||
 				(set?.actual?.kg != null && set.actual.kg !== 0) ||
 				extraWeightFor === item.id)
@@ -169,8 +173,10 @@
 		void wakeLock.acquire();
 		const timer = setInterval(beat, 250);
 		const onVisibility = () => {
-			if (document.visibilityState === 'visible') beat();
-			else void upload();
+			if (document.visibilityState === 'visible') {
+				beat();
+				void checkForgotten();
+			} else void upload();
 		};
 		document.addEventListener('visibilitychange', onVisibility);
 		return () => {
@@ -183,6 +189,20 @@
 	});
 
 	const upload = () => uploadWorkout().catch((err: unknown) => Sentry.captureException(err));
+
+	/** After a long break another device may have finished or deleted the workout. */
+	const checkForgotten = async () => {
+		if (!getWorkout()) return;
+		checking = true;
+		try {
+			await closeForgottenWorkout();
+			if (!getWorkout() && !leaving) await goto('/training', { replace: true });
+		} catch (err) {
+			Sentry.captureException(err);
+		} finally {
+			checking = false;
+		}
+	};
 
 	const send = (event: WorkoutEvent): boolean => {
 		unlockSound();
@@ -292,7 +312,7 @@
 	<title>{m.training_workout()} — {m.app_title()}</title>
 </svelte:head>
 
-{#if !workout && leaving}
+{#if !workout && (leaving || checking)}
 	<div></div>
 {:else if !workout}
 	<div class="flex flex-col gap-4">
@@ -506,7 +526,7 @@
 						onclick={openDetails}
 					/>
 				{/if}
-				{#if item.mode === 'reps' && extraWeight && !showWeight}
+				{#if takesWeight && extraWeight && !showWeight && phase !== 'holding'}
 					<LedgerRow
 						label={m.training_add_extra_weight()}
 						labelTone="accent"

@@ -199,6 +199,60 @@ struct WorkoutStoreTests {
         #expect(harness.syncManager.queuedRows().isEmpty)
     }
 
+    /// Does the second set at the time of the first one, so the copy that was sent lacks it.
+    private func addUnsentSet() throws {
+        var draft = try #require(file.read())
+        let doneAt = try #require(draft.state.lastDoneAt)
+        draft.state = draft.state.apply(Self.done("a2"), at: doneAt)
+        try file.write(draft)
+    }
+
+    @Test("The sets of a quiet workout are sent once the server said that nobody changed it")
+    func sendsQuietSets() async throws {
+        let state = try abandonSent(hoursAgo: 3) { [$0] }
+        try addUnsentSet()
+        let store = store()
+
+        store.upload()
+        #expect(harness.syncManager.queuedRows().isEmpty)
+
+        await store.closeForgotten()
+        #expect(repository.session(id: state.id)?.doneSets.count == 2)
+        #expect(harness.syncManager.queuedRows().map(\.type) == ["upsert_training"])
+        #expect(store.workout != nil)
+    }
+
+    @Test("Ending a forgotten workout by hand asks the server first")
+    func endsByHand() async throws {
+        let corrected = try abandonSent(hoursAgo: 3) { Self.corrected($0) }
+        #expect(await store().finishForgotten())
+        #expect(file.read() == nil)
+        #expect(repository.session(id: corrected.id)?.doc.rev == corrected.doc.rev + 1)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+
+        let state = try abandonSent(hoursAgo: 3) { [$0] }
+        harness.stubError("GET", "/api/training/sessions", code: .notConnectedToInternet)
+        #expect(await store().finishForgotten() == false)
+        #expect(file.read() != nil)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+
+        try harness.stub("GET", "/api/training/sessions", json: TrainingSamples.page([state.session]))
+        #expect(await store().finishForgotten())
+        #expect(file.read() == nil)
+        #expect(repository.session(id: state.id)?.endedAt == state.suggestedEnd)
+    }
+
+    @Test("Signing out writes nothing over a quiet workout without an answer from the server")
+    func handsOverOffline() async throws {
+        _ = try abandonSent(hoursAgo: 3) { [$0] }
+        harness.stubError("GET", "/api/training/sessions", code: .notConnectedToInternet)
+        #expect(await store().handOver())
+
+        try addUnsentSet()
+        #expect(await store().handOver() == false)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
     @Test("Before signing out the workout is sent as it is now")
     func handsOver() async {
         let store = store()

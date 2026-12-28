@@ -3,6 +3,7 @@ import { loadCatalog } from '$lib/training/catalog';
 import { setsText, setText, exerciseNames, clockText, durationText } from '$lib/training/format';
 import {
 	cardioSession,
+	catalogInfo,
 	distinctWorkouts,
 	doneSets,
 	durationMinutes,
@@ -32,6 +33,7 @@ const bench: ExerciseInfo = {
 	restSec: 120,
 	weightStepKg: 2.5,
 	needsWeight: true,
+	extraWeight: false,
 	own: false
 };
 
@@ -52,6 +54,20 @@ const benchSets = [
 ];
 const benchDay = session({
 	doc: sessionDoc({ items: [trainingItem('i1', benchSets, { exerciseId: 'bench-press' })] })
+});
+
+test('a weight is required, optional or on top of the body', () => {
+	const weight = (id: string) => {
+		const info = catalogInfo(
+			catalog.exercises.find((it) => it.id === id)!,
+			id,
+			rules
+		);
+		return [info.needsWeight, info.extraWeight];
+	};
+	expect(weight('barbell-back-squat')).toEqual([true, false]);
+	expect(weight('farmers-carry')).toEqual([false, false]);
+	expect(weight('plank')).toEqual([false, true]);
 });
 
 describe('a new exercise in a workout', () => {

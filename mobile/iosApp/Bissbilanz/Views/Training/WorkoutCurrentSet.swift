@@ -129,24 +129,27 @@ private struct WorkoutSetValues: View {
         self.set.actual?.kg
     }
 
+    private var takesWeight: Bool {
+        item.mode == TrainingValue.Mode.reps || item.mode == TrainingValue.Mode.seconds
+    }
+
     private var showsWeight: Bool {
-        !isExtra || (kg ?? 0) != 0 || addsWeight
+        takesWeight && (!isExtra || (kg ?? 0) != 0 || addsWeight)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if showsWeight { weight }
             switch item.mode {
-            case TrainingValue.Mode.reps:
-                if showsWeight { weight }
-                reps
-                if !showsWeight {
-                    Button { addsWeight = true } label: {
-                        LedgerAddRowLabel(title: L10n.trainingAddExtraWeight)
-                    }
-                    .buttonStyle(.ledgerPress)
-                }
+            case TrainingValue.Mode.reps: reps
             case TrainingValue.Mode.seconds: seconds
             default: minutes
+            }
+            if takesWeight, !showsWeight {
+                Button { addsWeight = true } label: {
+                    LedgerAddRowLabel(title: L10n.trainingAddExtraWeight)
+                }
+                .buttonStyle(.ledgerPress)
             }
         }
     }

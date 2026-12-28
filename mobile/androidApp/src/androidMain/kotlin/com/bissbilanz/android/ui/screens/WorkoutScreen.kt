@@ -180,12 +180,17 @@ fun WorkoutScreen(navController: NavController) {
     KeepScreenOn()
     WorkoutTicker(viewModel) { now = it }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.upload() }
+    // After a long break another device may have finished or deleted the workout.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.closeForgotten() }
 
+    var shown by remember { mutableStateOf(false) }
     val state = workout
     if (state == null) {
-        MissingWorkout(waiting = !loaded || leaving) { navController.popBackStack() }
+        LaunchedEffect(Unit) { if (shown && !leaving) navController.popBackStack() }
+        MissingWorkout(waiting = !loaded || leaving || shown) { navController.popBackStack() }
         return
     }
+    LaunchedEffect(Unit) { shown = true }
 
     val phase by remember(state) { derivedStateOf { state.phaseAt(now) } }
     val current = (state.hold?.setId ?: state.nextSetId())?.let { state.findSet(it) }
@@ -617,33 +622,35 @@ private fun SetValues(
         viewModel.dispatch(WorkoutEvent.Edit(set.id, mapOf(field to value)))
     }
 
+    val takesWeight = item.mode == ItemMode.REPS || item.mode == ItemMode.SECONDS
+    val showWeight = takesWeight && (!extraWeight || (kg != null && kg != 0.0) || extraWeightFor == item.id)
+    if (showWeight) {
+        ValueStepper(
+            label = stringResource(if (extraWeight) R.string.training_extra_weight else R.string.training_weight),
+            unit = "kg",
+            hint =
+                when {
+                    missing -> stringResource(R.string.training_enter_weight)
+                    extraWeight -> stringResource(R.string.training_extra_weight_hint)
+                    else -> null
+                },
+            value = kg,
+            step = info?.weightStepKg ?: 2.5,
+            signed = extraWeight,
+            isError = missing,
+            focusRequester = weightFocus,
+            onStep = {
+                extraWeightFor = item.id
+                adjust(SetField.KG, it)
+            },
+            onType = {
+                extraWeightFor = item.id
+                type(SetField.KG, it)
+            },
+        )
+    }
     when (item.mode) {
         ItemMode.REPS -> {
-            if (!extraWeight || (kg != null && kg != 0.0) || extraWeightFor == item.id) {
-                ValueStepper(
-                    label = stringResource(if (extraWeight) R.string.training_extra_weight else R.string.training_weight),
-                    unit = "kg",
-                    hint =
-                        when {
-                            missing -> stringResource(R.string.training_enter_weight)
-                            extraWeight -> stringResource(R.string.training_extra_weight_hint)
-                            else -> null
-                        },
-                    value = kg,
-                    step = info?.weightStepKg ?: 2.5,
-                    signed = extraWeight,
-                    isError = missing,
-                    focusRequester = weightFocus,
-                    onStep = {
-                        extraWeightFor = item.id
-                        adjust(SetField.KG, it)
-                    },
-                    onType = {
-                        extraWeightFor = item.id
-                        type(SetField.KG, it)
-                    },
-                )
-            }
             ValueStepper(
                 label = stringResource(if (item.perSide) R.string.training_reps_per_side else R.string.training_reps_label),
                 value = set.actual?.reps?.toDouble(),
@@ -651,13 +658,6 @@ private fun SetValues(
                 onStep = { adjust(SetField.REPS, it) },
                 onType = { type(SetField.REPS, it?.roundToInt()?.toDouble()) },
             )
-            if (extraWeight && (kg == null || kg == 0.0) && extraWeightFor != item.id) {
-                SettingActionRow(
-                    stringResource(R.string.training_add_extra_weight),
-                    { extraWeightFor = item.id },
-                    color = Ledger.colors.accent,
-                )
-            }
         }
 
         ItemMode.SECONDS -> {
@@ -681,6 +681,13 @@ private fun SetValues(
                 onType = { minutes -> type(SetField.SECONDS, minutes?.let { (it * SECONDS_PER_MINUTE).roundToInt().toDouble() }) },
             )
         }
+    }
+    if (takesWeight && !showWeight) {
+        SettingActionRow(
+            stringResource(R.string.training_add_extra_weight),
+            { extraWeightFor = item.id },
+            color = Ledger.colors.accent,
+        )
     }
 }
 

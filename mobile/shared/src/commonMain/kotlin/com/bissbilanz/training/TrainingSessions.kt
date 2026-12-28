@@ -24,7 +24,11 @@ data class ExerciseInfo(
     val weightStepKg: Double = 0.0,
     val own: Boolean = false,
 ) {
+    /** The set cannot be closed without one. */
     val needsWeight: Boolean get() = mode == ItemMode.REPS && equipment in WEIGHTED
+
+    /** A weight comes on top and may be negative (bodyweight, bands), not the load itself. */
+    val extraWeight: Boolean get() = equipment !in WEIGHTED
 
     companion object {
         fun of(

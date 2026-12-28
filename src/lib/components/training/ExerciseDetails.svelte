@@ -93,7 +93,7 @@
 				value={setsText(
 					entry?.info.mode ?? 'reps',
 					time.sets.filter((s) => s.kind === 'work').map((s) => s.actual),
-					entry ? !entry.info.needsWeight : false
+					entry?.info.extraWeight ?? false
 				)}
 				valueTone="ink"
 				href="/training/{time.sessionId}"

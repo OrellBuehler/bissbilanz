@@ -28,7 +28,10 @@ export type ExerciseInfo = {
 	perSide: boolean;
 	restSec: number;
 	weightStepKg: number;
+	/** The set cannot be closed without one. */
 	needsWeight: boolean;
+	/** A weight comes on top and may be negative (bodyweight, bands), not the load itself. */
+	extraWeight: boolean;
 	own: boolean;
 };
 
@@ -37,6 +40,7 @@ const WEIGHTED = ['barbell', 'dumbbell', 'kettlebell', 'machine', 'cable'];
 const equipmentInfo = (equipment: string, mode: ItemMode, rules: TrainingRules) => ({
 	equipment,
 	needsWeight: mode === 'reps' && WEIGHTED.includes(equipment),
+	extraWeight: !WEIGHTED.includes(equipment),
 	weightStepKg:
 		rules.weightStepKg[equipment as keyof TrainingRules['weightStepKg']] ?? rules.weightStepKg.other
 });
@@ -82,6 +86,7 @@ export function activityInfo(activity: Activity, name: string): ExerciseInfo {
 		restSec: 0,
 		weightStepKg: 0,
 		needsWeight: false,
+		extraWeight: true,
 		own: false
 	};
 }
@@ -338,6 +343,7 @@ export async function repeatItems(
 				restSec: item.restSec,
 				weightStepKg: rules.weightStepKg.other,
 				needsWeight: false,
+				extraWeight: true,
 				own: false
 			};
 			if (item.group && !groups.has(item.group)) groups.set(item.group, crypto.randomUUID());

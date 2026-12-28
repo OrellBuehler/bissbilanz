@@ -134,7 +134,7 @@ extension TrainingLibrary {
 
     /// The weight of this exercise is extra and optional (bodyweight, bands).
     func hasExtraWeight(_ item: TrainingItem) -> Bool {
-        self[item.exerciseId].map { !$0.info.needsWeight } ?? false
+        self[item.exerciseId]?.info.extraWeight ?? false
     }
 }
 

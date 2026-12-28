@@ -70,7 +70,7 @@ fun ExerciseDetails(
                         setsText(
                             entry?.info?.mode ?: ItemMode.REPS,
                             time.sets.filter { it.kind == SetKind.WORK }.map { it.actual },
-                            entry?.let { !it.info.needsWeight } ?: false,
+                            entry?.info?.extraWeight ?: false,
                         ),
                     onClick = onOpenSession?.let { open -> { open(time.sessionId) } },
                 )

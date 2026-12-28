@@ -14,6 +14,7 @@
 	"training_running_empty": "Noch keine Übung",
 	"training_continue": "Weiter",
 	"training_still_training": "Läuft dieses Workout noch?",
+	"training_server_unreachable": "Der Server ist gerade nicht erreichbar. Das Workout bleibt auf diesem Gerät.",
 	"training_last_set_at": "Der letzte Satz war um {time}.",
 	"training_no_set_yet": "Noch kein Satz ist erledigt.",
 	"training_finish_at": "Um {time} beenden",

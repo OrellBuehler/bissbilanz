@@ -41,6 +41,14 @@ extension L10n {
         localized("training_still_training", en: "Is this workout still running?", de: "Läuft dieses Workout noch?")
     }
 
+    static var trainingServerUnreachable: String {
+        localized(
+            "training_server_unreachable",
+            en: "The server can't be reached right now. The workout stays on this device.",
+            de: "Der Server ist gerade nicht erreichbar. Das Workout bleibt auf diesem Gerät."
+        )
+    }
+
     static func trainingLastSetAt(_ time: String) -> String {
         localized("training_last_set_at", en: "The last set was at \(time).", de: "Der letzte Satz war um \(time).")
     }

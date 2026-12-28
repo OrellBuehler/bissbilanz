@@ -16,6 +16,7 @@ struct TrainingView: View {
     @State private var showsExercises = false
     @State private var showsStart = false
     @State private var showsCardio = false
+    @State private var toastMessage: String?
     /// Started from the sheet, which has to go first.
     @State private var startedFromSheet = false
 
@@ -51,6 +52,7 @@ struct TrainingView: View {
         .sheet(isPresented: $showsStart, onDismiss: openStarted) { startSheet.ledgerSheet() }
         .sheet(isPresented: $showsCardio) { cardioSheet.ledgerSheet() }
         .loadsTraining()
+        .toast(message: $toastMessage)
         .refreshable { await refresh() }
         .task { await refresh() }
         .onChange(of: scenePhase, initial: true) { _, phase in
@@ -72,7 +74,9 @@ struct TrainingView: View {
         let elsewhere = others.filter { $0.isLive(at: now) }
         let history = others.filter { !$0.isLive(at: now) }
         if let workout = workoutStore.workout {
-            TrainingRunning(workout: workout, library: library, now: now) { isRunningShown = true }
+            TrainingRunning(
+                workout: workout, library: library, now: now, onOpen: { isRunningShown = true }, onFinish: finishForgotten
+            )
                 .ledgerBlockRow(top: isPresented ? 12 : 18)
         }
         VStack(spacing: 10) {
@@ -97,6 +101,12 @@ struct TrainingView: View {
         TrainingHistory(sessions: history, library: library) { opened = $0 }
         Color.clear
             .ledgerBlockRow(top: 0, bottom: Ledger.Metric.screenPadding)
+    }
+
+    private func finishForgotten() {
+        Task {
+            if await !workoutStore.finishForgotten() { toastMessage = L10n.trainingServerUnreachable }
+        }
     }
 
     private func start(from history: [TrainingSession]) {
@@ -154,8 +164,7 @@ private struct TrainingRunning: View {
     let library: TrainingLibrary
     let now: Date
     let onOpen: () -> Void
-
-    @Environment(WorkoutStore.self) private var workoutStore
+    let onFinish: () -> Void
 
     private var title: String {
         let names = TrainingFormat.exerciseNames(workout.doc.items, library: library)
@@ -190,10 +199,8 @@ private struct TrainingRunning: View {
             Text(ChatNumberStyle.styled("\(L10n.trainingStillTraining) \(status)", type: .bodyDense))
                 .foregroundStyle(Ledger.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(nothingDone ? L10n.trainingDiscard : L10n.trainingFinishAt(lastSet)) {
-                workoutStore.finishForgotten()
-            }
-            .buttonStyle(.ledgerSecondary)
+            Button(nothingDone ? L10n.trainingDiscard : L10n.trainingFinishAt(lastSet), action: onFinish)
+                .buttonStyle(.ledgerSecondary)
         }
         .padding(.top, 12)
     }

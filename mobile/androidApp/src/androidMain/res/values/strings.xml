@@ -2158,6 +2158,7 @@
     <string name="training_running_empty">No exercise yet</string>
     <string name="training_continue">Continue</string>
     <string name="training_still_training">Is this workout still running?</string>
+    <string name="training_server_unreachable">The server can\'t be reached right now. The workout stays on this device.</string>
     <string name="training_last_set_at">The last set was at %1$s.</string>
     <string name="training_no_set_yet">No set is done yet.</string>
     <string name="training_finish_at">Finish at %1$s</string>

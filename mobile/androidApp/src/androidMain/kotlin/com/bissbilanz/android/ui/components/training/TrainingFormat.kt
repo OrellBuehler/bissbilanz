@@ -131,7 +131,7 @@ fun sessionTitle(
 fun TrainingLibrary?.nameOf(item: TrainingItem): String = this?.nameOf(item.exerciseId, item.name) ?: item.name
 
 /** The weight of this exercise is extra and optional (bodyweight, bands). */
-fun TrainingLibrary?.hasExtraWeight(item: TrainingItem): Boolean = this?.get(item.exerciseId)?.let { !it.info.needsWeight } ?: false
+fun TrainingLibrary?.hasExtraWeight(item: TrainingItem): Boolean = this?.get(item.exerciseId)?.info?.extraWeight ?: false
 
 /** "Bench press, Row, Squat +2". */
 fun exerciseNames(

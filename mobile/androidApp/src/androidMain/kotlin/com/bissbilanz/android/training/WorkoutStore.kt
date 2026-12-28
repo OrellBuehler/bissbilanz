@@ -165,22 +165,37 @@ class WorkoutStore(
      * when the server does not have it: its last sets are then on this device only.
      */
     suspend fun handOver(deliver: suspend () -> Unit): Boolean {
-        val id = change { uploadCopy(force = true) } ?: return true
+        load()
+        val asked = askServer()
+        if (draft.value?.isBlank != false) return true
+        if (asked) change { uploadCopy(force = true) }
         deliver()
-        return !repository.isUnsent(id)
+        val running = draft.value ?: return true
+        return running.isSent && !repository.isUnsent(running.state.id)
     }
 
-    /** The id of the running workout, null when there is nothing in it to send. */
-    private suspend fun uploadCopy(force: Boolean = false): String? {
-        val (state, uploadedAt) = draft.value ?: return null
-        if (state.doc.items.isEmpty() && uploadedAt == null) return null
+    /** [force] is for callers that have asked the server about the copy it has. */
+    private suspend fun uploadCopy(force: Boolean = false) {
+        val running = draft.value ?: return
+        if (running.isBlank || running.isSent) return
+        val state = running.state
         val sentAt = now()
-        if (!force && uploadedAt != null && sentAt - uploadedAt < UPLOAD_EVERY.inWholeMilliseconds) return state.id
+        if (!force && running.uploadedAt != null) {
+            if (running.isQuiet || sentAt - running.uploadedAt < UPLOAD_EVERY.inWholeMilliseconds) return
+        }
         mark(state.id, sentAt, null)
         repository.saveSession(state.toSession(null))
         mark(state.id, sentAt, state.doc.rev)
-        return state.id
     }
+
+    /** Nothing in it, and no copy on the server either. */
+    private val WorkoutDraft.isBlank get() = state.doc.items.isEmpty() && uploadedAt == null
+
+    /** The copy that was sent holds everything. */
+    private val WorkoutDraft.isSent get() = uploadedRev == state.doc.rev
+
+    /** Quiet for so long that other devices may correct or delete the copy that was sent. */
+    private val WorkoutDraft.isQuiet get() = state.quietFor(now()) >= FORGOTTEN_AFTER
 
     /** Ends the workout and stores it; the running copy goes only once that has worked. */
     suspend fun finish(at: String? = null): TrainingSession? =
@@ -200,26 +215,45 @@ class WorkoutStore(
         }
 
     /**
-     * Finishes a workout nobody has touched for a day; one without a set is dropped. Once other
-     * devices may change the copy that was sent, theirs wins; without an answer from the server
-     * nothing is closed.
+     * Finishes a workout nobody has touched for a day; one without a set is dropped. Before that
+     * its last sets are sent, unless the server has them or does not answer.
      */
     fun closeForgotten() =
         launchReporting {
             load()
-            val found = quiet() ?: return@launchReporting
-            if (found.uploadedAt != null && !repository.refresh()) return@launchReporting
+            if (quiet() == null || !askServer()) return@launchReporting
             val running = quiet() ?: return@launchReporting
-            val state = running.state
             when {
-                isOvertaken(running) -> change { forget() }
-                state.quietFor(now()) < FINISH_AFTER -> Unit
-                state.lastDoneAt() == null -> discard()
-                else -> finish(state.suggestedEnd())
+                running.state.quietFor(now()) >= FINISH_AFTER -> endAtLastSet(running.state)
+                running.uploadedAt != null -> change { uploadCopy(force = true) }
             }
         }
 
-    private fun quiet() = draft.value?.takeIf { it.state.quietFor(now()) >= FORGOTTEN_AFTER }
+    /** The user ends a forgotten workout; false when it stays because the server did not answer. */
+    suspend fun finishForgotten(): Boolean {
+        load()
+        if (!askServer()) return false
+        draft.value?.let { endAtLastSet(it.state) }
+        return true
+    }
+
+    /** Ends the workout at its last set, or drops it when none is done. */
+    private suspend fun endAtLastSet(state: WorkoutState) {
+        if (state.lastDoneAt() == null) discard() else finish(state.suggestedEnd())
+    }
+
+    private fun quiet() = draft.value?.takeIf { it.isQuiet }
+
+    /**
+     * What other devices did to the copy of a quiet workout wins: the one here is then dropped.
+     * False when the server did not answer, so that nothing may be written over that copy.
+     */
+    private suspend fun askServer(): Boolean {
+        if (quiet()?.uploadedAt == null) return true
+        if (!repository.refresh()) return false
+        if (quiet()?.let { isOvertaken(it) } == true) change { forget() }
+        return true
+    }
 
     /** The copy that was sent has been deleted or corrected on another device since. */
     private suspend fun isOvertaken(running: WorkoutDraft): Boolean {

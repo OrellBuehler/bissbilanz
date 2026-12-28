@@ -26,10 +26,8 @@ import com.bissbilanz.training.WorkoutEvent
 import com.bissbilanz.training.WorkoutState
 import com.bissbilanz.training.edited
 import com.bissbilanz.training.findSet
-import com.bissbilanz.training.lastDoneAt
 import com.bissbilanz.training.newTrainingItem
 import com.bissbilanz.training.repeatItems
-import com.bissbilanz.training.suggestedEnd
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -144,8 +142,7 @@ class TrainingViewModel(
     /** Ends the workout nobody finished at its last set, or drops it when none is done. */
     fun finishForgotten() =
         launchOnce {
-            val state = store.workout.value ?: return@launchOnce
-            if (state.lastDoneAt() == null) store.discard() else store.finish(state.suggestedEnd())
+            if (!store.finishForgotten()) _message.value = UiMessage(R.string.training_server_unreachable)
         }
 
     /** Adds [info] with the sets of last time to the running workout, or puts it in the place of [swapping]. */

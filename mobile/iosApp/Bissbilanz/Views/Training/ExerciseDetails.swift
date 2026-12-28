@@ -113,7 +113,7 @@ private struct ExercisePast: View {
             subtitle: TrainingFormat.sets(
                 time.sets.filter { $0.kind == TrainingValue.Kind.work }.map(\.actual),
                 mode: entry?.info.mode ?? TrainingValue.Mode.reps,
-                isExtra: entry.map { !$0.info.needsWeight } ?? false
+                isExtra: entry?.info.extraWeight ?? false
             )
         )
     }

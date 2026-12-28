@@ -115,11 +115,23 @@ export function settleWorkout(now = Date.now()): boolean {
 	return completed;
 }
 
-/** Sends a copy of the running workout, e.g. when its screen is left. */
+/** Nothing in it, and no copy on the server either. */
+const isBlank = (running: WorkoutDraft) =>
+	running.state.doc.items.length === 0 && !running.uploadedAt;
+
+/** The copy that was sent holds everything. */
+const isSent = (running: WorkoutDraft) => running.uploadedRev === running.state.doc.rev;
+
+/**
+ * Sends a copy of the running workout, e.g. when its screen is left. `force` is for callers
+ * that have asked the server about the copy it has.
+ */
 export async function uploadWorkout({ force = false } = {}): Promise<void> {
 	const running = current();
-	if (!running || (running.state.doc.items.length === 0 && !running.uploadedAt)) return;
-	if (!force && running.uploadedAt && Date.now() - running.uploadedAt < UPLOAD_EVERY_MS) return;
+	if (!running || isBlank(running) || isSent(running)) return;
+	if (!force && running.uploadedAt) {
+		if (isQuiet(running) || Date.now() - running.uploadedAt < UPLOAD_EVERY_MS) return;
+	}
 	store({ ...running, uploadedAt: Date.now(), uploadedRev: null });
 	await trainingService.saveSession(sessionRow(running.state, null));
 	const latest = current();
@@ -158,6 +170,9 @@ function forget(): void {
 export const quietFor = (state: WorkoutState, now = Date.now()): number =>
 	now - (lastDoneAt(state) ?? Date.parse(state.startedAt));
 
+/** Quiet for so long that other devices may correct or delete the copy that was sent. */
+const isQuiet = (running: WorkoutDraft) => quietFor(running.state) >= FORGOTTEN_AFTER_MS;
+
 /** The copy that was sent has been deleted or corrected on another device since. */
 async function isOvertaken({ state, uploadedRev }: WorkoutDraft): Promise<boolean> {
 	if (uploadedRev == null) return false;
@@ -166,22 +181,56 @@ async function isOvertaken({ state, uploadedRev }: WorkoutDraft): Promise<boolea
 }
 
 /**
- * Finishes a workout nobody has touched for a day; one without a set is dropped. Once other
- * devices may change the copy that was sent, theirs wins; without an answer from the server
- * nothing is closed.
+ * What other devices did to the copy of a quiet workout wins: the one here is then dropped.
+ * False when the server did not answer, so that nothing may be written over that copy.
+ */
+async function askServer(): Promise<boolean> {
+	const found = current();
+	if (!found?.uploadedAt || !isQuiet(found)) return true;
+	if (!(await trainingService.refreshSessions())) return false;
+	const running = current();
+	if (running && isQuiet(running) && (await isOvertaken(running))) forget();
+	return true;
+}
+
+/** Ends the workout at its last set, or drops it when none is done. */
+async function endAtLastSet({ state }: WorkoutDraft): Promise<void> {
+	if (lastDoneAt(state) === null) await discardWorkout();
+	else await finishWorkout(suggestedEnd(state));
+}
+
+/**
+ * Finishes a workout nobody has touched for a day; one without a set is dropped. Before that
+ * its last sets are sent, unless the server has them or does not answer.
  */
 export async function closeForgottenWorkout(): Promise<void> {
-	const quiet = () => {
-		const running = current();
-		return running && quietFor(running.state) >= FORGOTTEN_AFTER_MS ? running : null;
-	};
-	const found = quiet();
-	if (!found) return;
-	if (found.uploadedAt && !(await trainingService.refreshSessions())) return;
-	const running = quiet();
-	if (!running) return;
-	if (await isOvertaken(running)) return forget();
-	if (quietFor(running.state) < FINISH_AFTER_MS) return;
-	if (lastDoneAt(running.state) === null) await discardWorkout();
-	else await finishWorkout(suggestedEnd(running.state));
+	const found = current();
+	if (!found || !isQuiet(found) || !(await askServer())) return;
+	const running = current();
+	if (!running || !isQuiet(running)) return;
+	if (quietFor(running.state) >= FINISH_AFTER_MS) await endAtLastSet(running);
+	else if (running.uploadedAt) await uploadWorkout({ force: true });
+}
+
+/** The user ends a forgotten workout; false when it stays because the server did not answer. */
+export async function finishForgottenWorkout(): Promise<boolean> {
+	if (!(await askServer())) return false;
+	const running = current();
+	if (running) await endAtLastSet(running);
+	return true;
+}
+
+/**
+ * Sends the running workout as it is now, before the user signs out. False when the server
+ * does not have it, a refused upload included: its last sets are then on this device only.
+ */
+export async function handOverWorkout(deliver: () => Promise<unknown>): Promise<boolean> {
+	const asked = await askServer();
+	const found = current();
+	if (!found || isBlank(found)) return true;
+	if (asked) await uploadWorkout({ force: true });
+	await deliver();
+	const running = current();
+	if (!running) return true;
+	return isSent(running) && !(await trainingService.isUnsent(running.state.id));
 }

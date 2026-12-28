@@ -272,6 +272,13 @@ export async function syncQueue(): Promise<number> {
 	return synced;
 }
 
+/** Sends what is queued, after waiting up to ten seconds for a pass that already runs. */
+export async function syncNow(): Promise<void> {
+	const limit = Date.now() + 10_000;
+	while (syncing && Date.now() < limit) await new Promise((resolve) => setTimeout(resolve, 50));
+	await syncQueue();
+}
+
 /**
  * The diary day an entry or day-properties write belongs to, so the drain can
  * refresh that day. Read before sending: a create's row moves to its server id

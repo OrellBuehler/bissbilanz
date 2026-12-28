@@ -220,11 +220,25 @@ describe('ending a workout', () => {
 		vi.setSystemTime(NOW + 60_000);
 		await store.uploadWorkout();
 		expect((await db.syncQueue.toArray())[0].idempotencyKey).toBe(first.idempotencyKey);
+		store.dispatchWorkout(done('a'));
+		await store.uploadWorkout();
+		expect((await db.syncQueue.toArray())[0].idempotencyKey).toBe(first.idempotencyKey);
 		await store.uploadWorkout({ force: true });
 		const rows = await db.syncQueue.toArray();
 		expect(rows).toHaveLength(1);
 		expect(rows[0].idempotencyKey).not.toBe(first.idempotencyKey);
 		expect(JSON.parse(rows[0].body).endedAt).toBeNull();
+	});
+
+	test('a copy that is already sent is not sent again', async () => {
+		await store.startWorkout({ items: [squat()] });
+		store.dispatchWorkout(done('a'));
+		await store.uploadWorkout();
+		await db.syncQueue.clear();
+		vi.setSystemTime(NOW + HOUR);
+		await store.uploadWorkout();
+		await store.uploadWorkout({ force: true });
+		expect(await db.syncQueue.count()).toBe(0);
 	});
 
 	test('an empty workout is not sent, unless the server has a fuller copy', async () => {
@@ -270,6 +284,13 @@ describe('a forgotten workout', () => {
 		});
 		return id;
 	}
+	/** A set that was done within five minutes of the upload, so the copy lacks it. */
+	const addUnsentSet = () => {
+		const now = Date.now();
+		vi.setSystemTime(NOW + 11 * 60_000);
+		store.dispatchWorkout(done('b'));
+		vi.setSystemTime(now);
+	};
 	const correct = (id: string) =>
 		db.trainingSessions
 			.where('id')
@@ -312,6 +333,48 @@ describe('a forgotten workout', () => {
 		expect(await db.syncQueue.count()).toBe(0);
 	});
 
+	test('is not sent over the copy others may have changed when its screen is left', async () => {
+		await abandoned(3, async () => {});
+		addUnsentSet();
+		await store.uploadWorkout();
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('sends the sets the server lacks once it said that nobody changed the copy', async () => {
+		await abandoned(3, async () => {});
+		addUnsentSet();
+		await store.closeForgottenWorkout();
+		expect(store.getWorkout()).not.toBeNull();
+		const [sent] = await db.syncQueue.toArray();
+		expect(JSON.parse(sent.body)).toMatchObject({ endedAt: null });
+		expect(JSON.parse(sent.body).doc.items[0].sets[1].status).toBe('done');
+		await db.syncQueue.clear();
+		await store.closeForgottenWorkout();
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('ended by hand gives way to what another device did', async () => {
+		const id = await abandoned(3, correct);
+		expect(await store.finishForgottenWorkout()).toBe(true);
+		expect(store.getWorkout()).toBeNull();
+		expect((await db.trainingSessions.get(id))!.endedAt).toBe(new Date(NOW + HOUR).toISOString());
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('ended by hand ends at its last set, and stays without an answer', async () => {
+		const id = await abandoned(3);
+		expect(await store.finishForgottenWorkout()).toBe(false);
+		expect(store.getWorkout()).not.toBeNull();
+		expect(await db.syncQueue.count()).toBe(0);
+
+		vi.spyOn(trainingService, 'refreshSessions').mockResolvedValue(true);
+		expect(await store.finishForgottenWorkout()).toBe(true);
+		expect(store.getWorkout()).toBeNull();
+		expect((await db.trainingSessions.get(id))!.endedAt).toBe(
+			new Date(NOW + 10 * 60_000).toISOString()
+		);
+	});
+
 	test('is left alone for a day, then ends with its last set', async () => {
 		const { id } = await store.startWorkout({ items: [squat()] });
 		vi.setSystemTime(NOW + 10 * 60_000);
@@ -336,5 +399,48 @@ describe('a forgotten workout', () => {
 		await store.closeForgottenWorkout();
 		expect(store.getWorkout()).toBeNull();
 		expect(await db.trainingSessions.count()).toBe(0);
+	});
+});
+
+describe('signing out during a workout', () => {
+	const deliver = () => db.syncQueue.clear();
+
+	test('sends its last sets and says whether the server has them', async () => {
+		expect(await store.handOverWorkout(deliver)).toBe(true);
+		await store.startWorkout();
+		expect(await store.handOverWorkout(deliver)).toBe(true);
+
+		store.dispatchWorkout({ type: 'addItem', item: squat() });
+		await store.uploadWorkout();
+		store.dispatchWorkout(done('a'));
+		const sent: string[] = [];
+		const isSent = await store.handOverWorkout(async () => {
+			for (const { body } of await db.syncQueue.toArray()) sent.push(body);
+			await deliver();
+		});
+		expect(isSent).toBe(true);
+		expect(JSON.parse(sent[0]).doc.items[0].sets[0].status).toBe('done');
+		expect(await store.handOverWorkout(async () => {})).toBe(true);
+	});
+
+	test('says so when the server refused it', async () => {
+		await store.startWorkout({ items: [squat()] });
+		const refuse = () =>
+			db.syncQueue.toCollection().modify({ failedAt: 1, failureReason: 'HTTP 400' });
+		expect(await store.handOverWorkout(refuse)).toBe(false);
+	});
+
+	test('writes nothing over a quiet workout while the server does not answer', async () => {
+		vi.spyOn(trainingService, 'refreshSessions').mockResolvedValue(false);
+		await store.startWorkout({ items: [squat()] });
+		store.dispatchWorkout(done('a'));
+		await store.uploadWorkout();
+		await deliver();
+		vi.setSystemTime(NOW + 3 * HOUR);
+		expect(await store.handOverWorkout(deliver)).toBe(true);
+
+		store.updateWorkoutNote('Left knee fine');
+		expect(await store.handOverWorkout(deliver)).toBe(false);
+		expect(await db.syncQueue.count()).toBe(0);
 	});
 });

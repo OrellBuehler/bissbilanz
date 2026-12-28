@@ -107,7 +107,7 @@
 					? setsText(
 							item.mode,
 							closed.map((s) => s.actual!),
-							info ? !info.needsWeight : false
+							info?.extraWeight ?? false
 						)
 					: m.training_status_open()}
 				wrap
@@ -126,7 +126,7 @@
 							label={setLabel(item, set)}
 							mode={item.mode}
 							perSide={item.perSide}
-							extraWeight={info ? !info.needsWeight : false}
+							extraWeight={info?.extraWeight ?? false}
 							{scale}
 							open={openRow === set.id}
 							onToggle={() => (openRow = openRow === set.id ? null : set.id)}

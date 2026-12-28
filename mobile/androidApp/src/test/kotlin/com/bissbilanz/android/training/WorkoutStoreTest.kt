@@ -41,6 +41,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /** The running workout must survive a killed process, a full disk and being forgotten. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -339,6 +340,77 @@ class WorkoutStoreTest {
             coVerify(exactly = 0) { repository.saveSession(any()) }
         }
 
+    /** Does a second set at the time of the first one, so the copy that was sent lacks it. */
+    private fun addUnsentSet() {
+        val draft = assertNotNull(file().read())
+        val sets =
+            draft.state.doc.items
+                .first()
+                .sets
+        val at = Instant.parse(assertNotNull(sets[0].doneAt)).toEpochMilliseconds()
+        file().write(draft.copy(state = draft.state.applyEvent(WorkoutEvent.Done(sets[1].id), at)))
+    }
+
+    @Test
+    fun aQuietWorkoutIsOnlySentOnceTheServerSaidThatNobodyChangedIt() =
+        runTest {
+            sent(3.hours) { it }
+            coEvery { repository.saveSession(any()) } answers {
+                val saved = firstArg<TrainingSession>()
+                coEvery { repository.session(saved.id) } returns saved
+            }
+            addUnsentSet()
+            val store = store()
+            store.load()
+
+            store.upload()
+            runCurrent()
+            coVerify(exactly = 0) { repository.saveSession(any()) }
+
+            repeat(2) {
+                store.closeForgotten()
+                runCurrent()
+            }
+            coVerify(exactly = 1) { repository.saveSession(match { it.doneSets.size == 2 && it.endedAt == null }) }
+            assertNotNull(store.workout.value)
+        }
+
+    @Test
+    fun endingAForgottenWorkoutByHandAsksTheServerFirst() =
+        runTest {
+            sent(3.hours) { it + 1 }
+            assertTrue(store().finishForgotten())
+            runCurrent()
+            assertNull(file().read())
+            coVerify(exactly = 0) { repository.saveSession(any()) }
+
+            sent(3.hours) { it }
+            coEvery { repository.refresh() } returns false
+            assertFalse(store().finishForgotten())
+            runCurrent()
+            assertNotNull(file().read())
+            coVerify(exactly = 0) { repository.saveSession(any()) }
+
+            coEvery { repository.refresh() } returns true
+            assertTrue(store().finishForgotten())
+            runCurrent()
+            assertNull(file().read())
+            coVerify(exactly = 1) { repository.saveSession(match { it.endedAt != null }) }
+        }
+
+    @Test
+    fun signingOutWritesNothingOverAQuietWorkoutWithoutAnAnswer() =
+        runTest {
+            sent(3.hours) { it }
+            coEvery { repository.refresh() } returns false
+            coEvery { repository.isUnsent(any()) } returns false
+            assertTrue(store().handOver { })
+
+            addUnsentSet()
+            assertFalse(store().handOver { })
+            coVerify(exactly = 0) { repository.saveSession(any()) }
+        }
+
     @Test
     fun beforeSigningOutTheWorkoutIsSentAsItIsNow() =
         runTest {
@@ -357,7 +429,7 @@ class WorkoutStoreTest {
 
             runCurrent()
             assertEquals(2, delivered)
-            coVerify(exactly = 2) { repository.saveSession(match { it.doneSets.size == 1 && it.endedAt == null }) }
+            coVerify(exactly = 1) { repository.saveSession(match { it.doneSets.size == 1 && it.endedAt == null }) }
             assertEquals(
                 store.workout.value
                     ?.doc

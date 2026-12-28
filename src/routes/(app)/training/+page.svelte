@@ -14,10 +14,9 @@
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { trainingService } from '$lib/services/training-service.svelte';
 	import {
-		discardWorkout,
-		finishWorkout,
 		FORGOTTEN_AFTER_MS,
 		closeForgottenWorkout,
+		finishForgottenWorkout,
 		getWorkout,
 		quietFor,
 		startWorkout
@@ -90,8 +89,12 @@
 
 	const finishForgotten = async () => {
 		if (!running) return;
-		if (lastDoneAt(running) === null) await discardWorkout();
-		else await finishWorkout(suggestedEnd(running));
+		try {
+			if (!(await finishForgottenWorkout())) toast.error(m.training_server_unreachable());
+		} catch (err) {
+			Sentry.captureException(err);
+			toast.error(m.error_generic());
+		}
 	};
 </script>
 

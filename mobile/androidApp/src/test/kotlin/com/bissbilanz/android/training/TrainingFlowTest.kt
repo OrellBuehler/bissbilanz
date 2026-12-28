@@ -66,6 +66,8 @@ class TrainingFlowTest {
 
     private fun repository(): TrainingRepository = GlobalContext.get().get()
 
+    private fun store(): WorkoutStore = GlobalContext.get().get()
+
     private fun sessions(): List<TrainingSession> = runBlocking { repository().sessions().first() }
 
     private fun ownExercise(
@@ -199,6 +201,48 @@ class TrainingFlowTest {
         compose.settle("Set 2 of 3")
 
         compose.onNode(reps).assertTextEquals(usual)
+    }
+
+    @Test
+    fun aCarryAsksForItsWeight() {
+        open()
+        compose.settle("No workouts yet")
+        tap("Start workout")
+        compose.settle("No exercise yet")
+        tap("Add exercise")
+        compose.settle("Search exercises")
+        compose.onNode(hasSetTextAction()).performTextInput("farmer's carry")
+        compose.settle("Dumbbell")
+        compose.onNode(hasText("Farmer's carry") and !hasSetTextAction(), useUnmergedTree = true).performClick()
+        compose.settle("Set 1 of 3")
+
+        compose.onNode(hasSetTextAction() and hasContentDescription("Weight, kg")).performTextInput("24")
+        compose.runOnIdle {
+            val running = store().workout.value
+            assertEquals(
+                24.0,
+                running
+                    ?.doc
+                    ?.items
+                    ?.single()
+                    ?.sets
+                    ?.first()
+                    ?.actual
+                    ?.kg,
+            )
+        }
+    }
+
+    @Test
+    fun theScreenClosesWhenTheWorkoutIsGone() {
+        open()
+        compose.settle("No workouts yet")
+        tap("Start workout")
+        compose.settle("No exercise yet")
+
+        runBlocking { store().discard() }
+
+        compose.settle("No workouts yet")
     }
 
     @Test

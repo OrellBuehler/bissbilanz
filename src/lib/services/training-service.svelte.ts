@@ -118,6 +118,10 @@ async function saveSession(row: DexieTrainingSession): Promise<void> {
 
 const storedSession = (id: string) => db.trainingSessions.get(id);
 
+/** The queue still holds a change to this workout, one the server refused included. */
+const isUnsent = async (id: string) =>
+	(await pendingIdsFor('trainingSessions', { includeFailed: true })).has(id);
+
 async function deleteSession(id: string): Promise<void> {
 	await db.transaction('rw', db.trainingSessions, db.syncQueue, async () => {
 		await db.trainingSessions.delete(id);
@@ -184,6 +188,7 @@ export const trainingService = {
 	refreshSessions,
 	refreshExercises,
 	storedSession,
+	isUnsent,
 	saveSession,
 	deleteSession,
 	saveExercise,

@@ -13,8 +13,14 @@ struct TrainingExerciseInfo: Equatable, Sendable {
     var weightStepKg = 0.0
     var own = false
 
+    /// The set cannot be closed without one.
     var needsWeight: Bool {
         mode == TrainingValue.Mode.reps && Self.weighted.contains(equipment)
+    }
+
+    /// A weight comes on top and may be negative (bodyweight, bands), not the load itself.
+    var extraWeight: Bool {
+        !Self.weighted.contains(equipment)
     }
 }
 
