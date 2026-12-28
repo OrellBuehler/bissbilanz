@@ -314,7 +314,7 @@ scenario(
 		await t.req(user, 'POST', `${task}/replies`, {
 			body: { text: 'too often' },
 			status: 429,
-			replace: [[/^retry-after: 8(6400|6399|6398)$/, 'retry-after: a day']]
+			replace: [[/^8(6400|6399|6398)$/g, 'a day']]
 		});
 		await forget();
 		await reply(t, user, task, 'reply-bad');
@@ -435,7 +435,7 @@ scenario(
 		await t.req(user, 'POST', `${other}/replies`, {
 			body: { text: 'too many' },
 			status: 429,
-			replace: [[/^retry-after: 8[23]\d{3}$/, 'retry-after: most of a day']]
+			replace: [[/^8[23]\d{3}$/g, 'most of a day']]
 		});
 		t.upstreamCalls();
 		// The stored answers carry how far the worker had come.

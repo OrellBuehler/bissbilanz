@@ -11,7 +11,7 @@ import {
 	type Block,
 	type Turn
 } from '../lib/claude';
-import { scenario, type Scenario } from '../lib/scenario';
+import { fixture, scenario, type Scenario } from '../lib/scenario';
 
 const OFF = 'world.openfoodfacts.org';
 const MISSING = '123e4567-e89b-12d3-a456-426614174000';
@@ -395,3 +395,157 @@ scenario(
 	},
 	claude
 );
+
+const BLV = 'api.webapp.prod.blv.foodcase-services.com';
+const FDC = 'api.nal.usda.gov';
+const swiss = (name: string) =>
+	JSON.parse(fixture(`swiss-foods/${name}`).toString('utf8')) as Record<string, unknown>;
+
+const apple = {
+	fdcId: 7,
+	description: 'Apple, raw',
+	dataType: 'Foundation',
+	foodNutrients: [
+		{ nutrientId: 1008, unitName: 'KCAL', value: 52 },
+		{ nutrientId: 1003, unitName: 'G', value: 0.3 },
+		{ nutrientId: 1087, unitName: 'MG', value: 6 },
+		{ nutrientId: 1162, unitName: 'MG', value: 4.6 }
+	]
+};
+
+/** The nutrient databases and the product database a run looks things up in. */
+const databases = (t: Scenario) => {
+	outside(t);
+	const eggs = swiss('foods-ei-de.json') as unknown as {
+		id: number;
+		foodid: number;
+		foodName: string;
+	}[];
+	t.mock(BLV, (call) => {
+		const url = new URL(call.path, `https://${BLV}`);
+		const path = url.pathname.split('/BLV-api')[1];
+		if (path === '/versiondb') return { json: swiss('versiondb.json') };
+		if (path === '/foods') {
+			return { json: url.searchParams.get('search') === 'zzz' ? [] : eggs.slice(0, 2) };
+		}
+		const id = Number(path.split('/')[2]);
+		const found = eggs.find((e) => e.id === id);
+		return {
+			json: { ...swiss('food-290-de.json'), id, foodid: found?.foodid, name: found?.foodName }
+		};
+	});
+	t.mock(FDC, (call) => {
+		if (call.method === 'GET') return { json: apple };
+		const { query } = JSON.parse(Buffer.from(call.body, 'latin1').toString('utf8'));
+		if (query === 'bad') return { status: 400 };
+		return { json: { foods: query === 'nothing' ? [] : [apple] } };
+	});
+};
+
+const egg = (values: Record<string, unknown> = {}) =>
+	food({
+		name: 'Ei',
+		servingSize: 60,
+		servingUnit: 'g',
+		calories: 84,
+		protein: 7.56,
+		carbs: 0.18,
+		fat: 5.88,
+		swissFoodId: 351760,
+		fdcId: 0,
+		...values
+	});
+const fruit = (values: Record<string, unknown> = {}) =>
+	food({
+		name: 'Apfel',
+		servingSize: 200,
+		servingUnit: 'g',
+		calories: 104,
+		protein: 0.6,
+		carbs: 27,
+		fdcId: 7,
+		...values
+	});
+const cola = (values: Record<string, unknown> = {}) =>
+	food({
+		name: 'Cola',
+		barcode: '4000000000079',
+		servingSize: 330,
+		calories: 139,
+		carbs: 35,
+		fdcId: 0,
+		...values
+	});
+
+const lookups: Turn[] = [
+	[
+		use('search_openfoodfacts', { query: 'cola' }),
+		use('find_food_by_barcode', { barcode: '4000000000079' }),
+		use('find_food_by_barcode', { barcode: '4000000000000' }),
+		use('find_food_by_barcode', { barcode: '7610000000017' }),
+		use('search_openfoodfacts', { query: 'down' })
+	],
+	[
+		use('create_food', cola({ servingUnit: 'g' })),
+		use('create_food', cola({ servingSize: 100, calories: 42, carbs: 10.6 })),
+		use('create_food', cola({ calories: 400 })),
+		use('create_food', cola({ calories: 400 })),
+		use('create_food', cola({ barcode: '7610000000017' }))
+	],
+	[
+		use('create_food', fruit()),
+		use('create_food', egg()),
+		use('search_nutrient_database', { query: 'apple' }),
+		use('search_nutrient_database', { query: 'nothing' }),
+		use('search_nutrient_database', { query: 'bad' }),
+		use('search_nutrient_database', { query: '' }),
+		use('search_swiss_food_database', { query: 'ei' }),
+		use('search_swiss_food_database', { query: 'ei', language: 'de', limit: 1 }),
+		use('search_swiss_food_database', { query: 'zzz' }),
+		use('search_swiss_food_database', { query: '%' })
+	],
+	[
+		use('create_food', fruit({ swissFoodId: 351760 })),
+		use('create_food', fruit({ servingUnit: 'ml' })),
+		use('create_food', fruit({ calories: 500 })),
+		use('create_food', fruit({ nutrients: [{ nutrient: 'vitaminC', amount: 11 }] })),
+		use('create_food', egg({ servingUnit: 'ml' })),
+		use('create_food', egg({ calories: 500 })),
+		use('create_food', egg()),
+		use('create_food', egg({ name: 'Ei Marke', brand: 'Marke' })),
+		use('create_food', egg({ name: 'Ei Code', barcode: '4000000000017' })),
+		use(
+			'create_food',
+			egg({
+				name: 'Ei Quelle',
+				brand: 'Schweizer Nährwertdatenbank, BLV',
+				nutrients: [
+					{ nutrient: 'iron', amount: 2 },
+					{ nutrient: 'vitaminA', amount: 0 }
+				]
+			})
+		)
+	],
+	done('Looked everything up.')
+];
+
+for (const autoLog of [true, false]) {
+	scenario(
+		`ai task run: foods from databases, ${autoLog ? 'saved' : 'for review'}`,
+		async (t) => {
+			const user = await claudeUser(t, { autoLog });
+			databases(t);
+			conversations(t, { lookups });
+			await runTask(t, user, 'lookups');
+			await t.req(user, 'GET', '/api/foods', { query: { limit: '100' } });
+			t.upstreamCalls((call) => call.host === 'api.anthropic.com');
+		},
+		{
+			serial: true,
+			profile: {
+				name: `claude-sources-${autoLog ? 'saved' : 'review'}`,
+				env: { ...CLAUDE_PROFILE.env, FDC_API_KEY: 'fdc-test' }
+			}
+		}
+	);
+}
