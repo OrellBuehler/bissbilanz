@@ -2,7 +2,6 @@ package actions
 
 import (
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -57,11 +56,9 @@ func pad(n int) string {
 	return strconv.Itoa(n)
 }
 
-var isoDay = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-
 // FormatDate is formatDate of a YYYY-MM-DD day; what is no day stays as it is.
 func FormatDate(date, locale string) string {
-	if !isoDay.MatchString(date) {
+	if !dayPattern.MatchString(date) {
 		return date
 	}
 	parsed, ok := js.ParseDate(date + "T00:00:00Z")

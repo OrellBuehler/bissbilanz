@@ -67,7 +67,7 @@ func shown(input *js.Object, summary string, details ...string) (PreviewResult, 
 
 // parsed validates the input of a builder with a strict schema, the ones in
 // PREVIEW_SCHEMAS: a field the card does not show is rejected.
-func parsed(build func(ctx context.Context, input *js.Object, c PreviewContext) (PreviewResult, error), name string) builder {
+func parsed(name string, build builder) builder {
 	return func(ctx context.Context, input *js.Object, c PreviewContext) (PreviewResult, error) {
 		data, invalid := zod.ParseInto[*js.Object]("chat:"+name, input)
 		if invalid != nil {
@@ -1132,19 +1132,19 @@ func genericWrite(name string) builder {
 // previewBuilders have a strict schema: every input field is either shown on the
 // card or rejected.
 var previewBuilders = map[string]builder{
-	"delete_entry":          parsed(deleteEntry, "delete_entry"),
-	"copy_entries":          parsed(copyEntries, "copy_entries"),
-	"delete_food":           parsed(deleteFood, "delete_food"),
-	"merge_foods":           parsed(mergeFoods, "merge_foods"),
-	"delete_recipe":         parsed(deleteRecipe, "delete_recipe"),
-	"delete_supplement":     parsed(deleteSupplement, "delete_supplement"),
-	"unlog_supplement":      parsed(unlogSupplement, "unlog_supplement"),
-	"delete_weight":         parsed(deleteWeight, "delete_weight"),
-	"delete_sleep":          parsed(deleteSleep, "delete_sleep"),
-	"delete_day_properties": parsed(deleteDayProperties, "delete_day_properties"),
-	"delete_fast":           parsed(deleteFast, "delete_fast"),
-	"delete_reminder":       parsed(deleteReminder, "delete_reminder"),
-	"delete_meal_type":      parsed(deleteMealType, "delete_meal_type"),
+	"delete_entry":          parsed("delete_entry", deleteEntry),
+	"copy_entries":          parsed("copy_entries", copyEntries),
+	"delete_food":           parsed("delete_food", deleteFood),
+	"merge_foods":           parsed("merge_foods", mergeFoods),
+	"delete_recipe":         parsed("delete_recipe", deleteRecipe),
+	"delete_supplement":     parsed("delete_supplement", deleteSupplement),
+	"unlog_supplement":      parsed("unlog_supplement", unlogSupplement),
+	"delete_weight":         parsed("delete_weight", deleteWeight),
+	"delete_sleep":          parsed("delete_sleep", deleteSleep),
+	"delete_day_properties": parsed("delete_day_properties", deleteDayProperties),
+	"delete_fast":           parsed("delete_fast", deleteFast),
+	"delete_reminder":       parsed("delete_reminder", deleteReminder),
+	"delete_meal_type":      parsed("delete_meal_type", deleteMealType),
 }
 
 // fieldPreviewBuilders list every field the call sets.
