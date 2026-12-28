@@ -454,7 +454,7 @@ const egg = (values: Record<string, unknown> = {}) =>
 		protein: 7.56,
 		carbs: 0.18,
 		fat: 5.88,
-		swissFoodId: 351760,
+		swissFoodId: 290,
 		fdcId: 0,
 		...values
 	});
@@ -508,7 +508,7 @@ const lookups: Turn[] = [
 		use('search_swiss_food_database', { query: '%' })
 	],
 	[
-		use('create_food', fruit({ swissFoodId: 351760 })),
+		use('create_food', fruit({ swissFoodId: 290 })),
 		use('create_food', fruit({ servingUnit: 'ml' })),
 		use('create_food', fruit({ calories: 500 })),
 		use('create_food', fruit({ nutrients: [{ nutrient: 'vitaminC', amount: 11 }] })),
