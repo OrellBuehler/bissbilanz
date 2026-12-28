@@ -119,11 +119,11 @@ const at = (value: unknown, path: string) =>
 
 export class Scenario {
 	readonly diffs: string[] = [];
-	/** The first difference is only the order of rows, which may lead to others. */
-	startsWithOrder = false;
+	/** The first difference is only the order of rows or a moment, which may lead to others. */
+	startsLoosely = false;
 	readonly salt = newSalt();
 	readonly ip = `10.${[0, 2, 4].map((i) => parseInt(this.salt.slice(i, i + 2), 16)).join('.')}`;
-	private readonly users: string[] = [];
+	readonly users: string[] = [];
 	private readonly refs: Record<Side, string>[] = [];
 	private readonly normalizer: Normalizer;
 	private readonly undo: (() => void)[] = [];
@@ -353,7 +353,7 @@ export class Scenario {
 			} else if (this.definition.anything && unordered(a) === unordered(b)) {
 				this.env.coverage.reordered(method, path);
 			} else {
-				if (this.diffs.length === 0) this.startsWithOrder = loosely(a) === loosely(b);
+				if (this.diffs.length === 0) this.startsLoosely = loosely(a) === loosely(b);
 				for (const line of describeDiff(a, b)) report(line);
 			}
 		}
@@ -383,7 +383,7 @@ export class Scenario {
 			this.normalizer.text('go', JSON.stringify(go) ?? 'undefined')
 		];
 		if (a === b) return;
-		if (this.diffs.length === 0) this.startsWithOrder = loosely(a) === loosely(b);
+		if (this.diffs.length === 0) this.startsLoosely = loosely(a) === loosely(b);
 		for (const line of describeDiff(a, b)) this.diffs.push(`${what}\n    ${line}`);
 	}
 
@@ -446,12 +446,17 @@ export class Scenario {
 		const left = new Set(ts);
 		const onlyTs = ts.filter((row) => !right.has(row));
 		const onlyGo = go.filter((row) => !left.has(row));
+		if (this.diffs.length === 0) {
+			const loose = (rows: string[]) => rows.map((row) => loosely(rowJson(row))).sort();
+			this.startsLoosely = JSON.stringify(loose(onlyTs)) === JSON.stringify(loose(onlyGo));
+		}
 		for (let i = 0; i < Math.max(onlyTs.length, onlyGo.length) && i < 10; i++) {
 			const [a, b] = [onlyTs[i], onlyGo[i]];
 			const table = (row: string) => row.slice(0, row.indexOf(' '));
-			const json = (row: string) => row.slice(row.indexOf(' ') + 1);
 			if (a && b && table(a) === table(b)) {
-				this.diffs.push(`row in ${table(a)}\n    ${describeDiff(json(a), json(b)).join('\n    ')}`);
+				this.diffs.push(
+					`row in ${table(a)}\n    ${describeDiff(rowJson(a), rowJson(b)).join('\n    ')}`
+				);
 			} else {
 				if (a) this.diffs.push(`row only in ts: ${a.slice(0, 400)}`);
 				if (b) this.diffs.push(`row only in go: ${b.slice(0, 400)}`);
@@ -473,6 +478,8 @@ export class Scenario {
 		return this.diffs;
 	}
 }
+
+const rowJson = (row: string) => row.slice(row.indexOf(' ') + 1);
 
 const isText = (bytes: Uint8Array) => {
 	try {

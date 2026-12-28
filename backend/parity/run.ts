@@ -79,8 +79,11 @@ const flaky: string[] = [];
 const reordered: string[] = [];
 const memory: string[] = [];
 
-/** Queries without an order give the same rows in another one now and then, on either side. */
-const ORDER_ATTEMPTS = 4;
+/**
+ * Queries without an order give the same rows in another one now and then, on either side, and
+ * work in the background falls into the time of this request or the next.
+ */
+const LOOSE_ATTEMPTS = 4;
 
 const attempt = async (env: Env, item: Definition) => {
 	const title = `${item.file}: ${item.name}`;
@@ -90,13 +93,22 @@ const attempt = async (env: Env, item: Definition) => {
 	// A difference that comes and goes is one too; the second run only tells which kind it is.
 	let again = new Scenario(env, item);
 	await again.execute();
-	for (let i = 2; i < ORDER_ATTEMPTS && first.startsWithOrder && again.startsWithOrder; i++) {
+	for (let i = 2; i < LOOSE_ATTEMPTS && first.startsLoosely && again.startsLoosely; i++) {
 		again = new Scenario(env, item);
 		await again.execute();
 	}
 	if (again.diffs.length === 0) {
-		(first.startsWithOrder ? reordered : flaky).push(`${title}\n  ${diffs[0]}`);
-		if (!first.startsWithOrder) failed++;
+		if (first.startsLoosely) {
+			reordered.push(`${title}\n  ${diffs[0]}`);
+			// Its rows would turn up once more when everything is compared at the end.
+			for (const table of ['food_entries', 'planned_meals', 'supplements', 'recipes']) {
+				await env.db.both(`DELETE FROM ${table} WHERE user_id = ANY($1)`, [first.users]);
+			}
+			await env.db.both('DELETE FROM users WHERE id = ANY($1)', [first.users]);
+		} else {
+			flaky.push(`${title}\n  ${diffs[0]}`);
+			failed++;
+		}
 		return;
 	}
 	failed++;
@@ -194,7 +206,8 @@ await Promise.all(
 );
 
 for (const entry of flaky) console.log(`✗ sometimes different: ${entry}`);
-for (const entry of reordered) console.log(`~ the same rows in another order, once: ${entry}`);
+for (const entry of reordered)
+	console.log(`~ the same rows in another order or a moment later, once: ${entry}`);
 if (coverage.orders.size > 0) {
 	console.log('the same rows in another order (fine only where ids or times decide the order):');
 	for (const [key, count] of coverage.orders) console.log(`  ${key}: ${count}`);

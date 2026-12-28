@@ -69,7 +69,7 @@ scenario(
 		for (const args of [
 			{},
 			{ days: 1 },
-			{ limit: 1 },
+			{ limit: 1, sort: 'calories' },
 			{ days: 365 },
 			{ days: 0 },
 			{ limit: 101 }

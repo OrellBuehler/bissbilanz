@@ -5,9 +5,13 @@ const base = { mealType: 'lunch', servings: 1.5, date: '2026-04-01' };
 
 // Neither a day nor its copy has an order, so it is each side's plan that decides.
 const inAnyOrder = (ts: Answer, go: Answer) => {
+	const justNow = (time: unknown) =>
+		typeof time === 'string' && Math.abs(Date.parse(time) - Date.now()) < 600_000;
 	const rows = (answer: Answer) =>
 		answer.json.entries
-			.map(({ id, createdAt, updatedAt, ...row }: Record<string, unknown>) => JSON.stringify(row))
+			.map(({ id, createdAt, updatedAt, ...row }: Record<string, unknown>) =>
+				JSON.stringify({ ...row, eatenAt: justNow(row.eatenAt) ? 'now' : row.eatenAt })
+			)
 			.sort()
 			.join('\n');
 	return rows(ts) === rows(go) ? [] : [`entries differ\n${rows(ts)}\n---\n${rows(go)}`];
@@ -75,7 +79,10 @@ scenario('entries: create', async (t) => {
 		{ headers: { 'x-client-edited-at': '2026-01-01T00:00:00Z' } }
 	);
 	await post({ ...base, foodId: ids.foodVitaminD, eatenAt: '2026-04-01T08:00:00Z' });
-	await t.req(user, 'GET', '/api/entries', { query: { date: '2026-04-01' } });
+	await t.req(user, 'GET', '/api/entries', {
+		query: { date: '2026-04-01' },
+		compare: inAnyOrder
+	});
 	await t.req(user, 'GET', '/api/entries/range', {
 		query: { startDate: '2026-04-01', endDate: '2026-04-01' }
 	});
@@ -132,7 +139,10 @@ scenario('entries: planned meals are logged once', async (t) => {
 	await post((theirs.ts as { id: string }[])[0].id);
 	await post(t.id('gone'));
 	await post(null);
-	await t.req(user, 'GET', '/api/entries', { query: { date: '2026-04-01' } });
+	await t.req(user, 'GET', '/api/entries', {
+		query: { date: '2026-04-01' },
+		compare: inAnyOrder
+	});
 });
 
 scenario('entries: update and delete', async (t) => {

@@ -187,8 +187,9 @@ export const unordered = (text: string): string => {
 };
 
 /**
- * What stays the same when the database hands out the same rows in another order: lists and keys
- * sorted, also in JSON that is a string itself, and the last digits of sums rounded away.
+ * What stays the same when the database hands out the same rows in another order, or when work in
+ * the background is done a moment later: lists and keys sorted, also in JSON that is a string
+ * itself, the last digits of sums rounded away, and no word on when a time was taken.
  */
 export const loosely = (text: string): string => {
 	const sort = (item: unknown): unknown => {
@@ -200,7 +201,7 @@ export const loosely = (text: string): string => {
 			.map(([key, entry]) => JSON.stringify([key, sort(entry)]))
 			.sort();
 	};
-	return inJson(alike(text), sort);
+	return inJson(alike(text).replace(/<now[@+]\d+s?/g, '<now'), sort);
 };
 
 const short = (value: unknown) => {

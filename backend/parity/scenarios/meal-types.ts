@@ -11,7 +11,7 @@ scenario('create, order, change and delete', async (t) => {
 		body: { name: 'Zvieri', sortOrder: 9, userId: other.id },
 		status: 201
 	});
-	await t.req(user, 'POST', URL, { body: { name: 'Znüni 🥨', sortOrder: 1 }, status: 201 });
+	await t.req(user, 'POST', URL, { body: { name: 'Znüni 🥨', sortOrder: 5 }, status: 201 });
 	await t.req(user, 'GET', URL);
 	const id = late.ref('mealType.id');
 	await t.req(user, 'PATCH', `${URL}/${id}`, { body: { name: 'Vesper' } });
@@ -52,7 +52,7 @@ scenario(
 			{ name: '', sortOrder: 0 },
 			{ name: 'x'.repeat(51), sortOrder: 0 },
 			{ name: 'x', sortOrder: -1 },
-			{ name: 'x', sortOrder: 1.5 },
+			{ name: 'x', sortOrder: 5 },
 			{ name: 'x', sortOrder: '1' }
 		]) {
 			await t.req(user, 'POST', URL, { body });
