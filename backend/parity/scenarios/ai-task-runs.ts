@@ -249,7 +249,7 @@ scenario(
 				{ content: [text('Lo')], stop: 'max_tokens' },
 				{ content: [use('log_food', log({}))], stop: 'max_tokens' }
 			],
-			'stop-cut-tool': [{ content: [quick('x')], stop: 'max_tokens' }, done()],
+			'stop-tool-cut': [{ content: [quick('x')], stop: 'max_tokens' }, done()],
 			'stop-refused': [{ content: [], stop: 'refusal' }],
 			'stop-schema': [
 				{ content: [quick('x')], stop: 'schema_enforcement_failed' },
@@ -289,7 +289,7 @@ scenario(
 	async (t) => {
 		const scripts: Record<string, Turn[]> = {
 			'error-bad': [{ error: 400, type: 'invalid_request_error', message: 'bad request' }],
-			'error-bad-too': [{ error: 400, type: 'invalid_request_error', message: 'bad request' }],
+			'error-too-bad': [{ error: 400, type: 'invalid_request_error', message: 'bad request' }],
 			'error-auth': [{ error: 401, type: 'authentication_error' }],
 			'error-server': [{ error: 500 }, { error: 500 }, { error: 500 }],
 			'error-busy': [{ error: 529, type: 'overloaded_error' }],
