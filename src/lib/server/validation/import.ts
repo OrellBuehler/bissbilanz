@@ -5,6 +5,11 @@ import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
 import { servingUnitValues } from '$lib/units';
 import { scheduleTypeValues } from '$lib/supplement-units';
 import { reminderKindValues } from '$lib/server/schema';
+import {
+	activityCaloriesSourceValues,
+	MAX_ACTIVITY_CALORIES,
+	MAX_WATER_ML
+} from './day-properties';
 import { scheduleRuleSchema } from './supplements';
 
 const uuid = z.string().uuid();
@@ -140,7 +145,12 @@ export const importSleepEntrySchema = z.object({
 
 export const importDayPropertySchema = z.object({
 	date: isoDate,
-	isFastingDay: z.boolean()
+	isFastingDay: z.boolean(),
+	notes: optionalText(2000),
+	waterMl: z.number().int().min(0).max(MAX_WATER_ML).nullish(),
+	activityCalories: z.number().int().min(0).max(MAX_ACTIVITY_CALORIES).nullish(),
+	activityCaloriesSource: z.enum(activityCaloriesSourceValues).nullish(),
+	activityNote: optionalText(200)
 });
 
 export const importReminderSchema = z.object({

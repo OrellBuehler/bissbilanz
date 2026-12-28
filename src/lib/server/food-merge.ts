@@ -108,7 +108,7 @@ export function applyOverrides(
 	return result as Partial<Food>;
 }
 
-type ServingOf = Pick<Food, 'servingSize' | 'servingUnit'>;
+export type ServingOf = Pick<Food, 'servingSize' | 'servingUnit'>;
 
 /**
  * Multiplier for a diary entry's (or supplement ingredient's) `servings` when
