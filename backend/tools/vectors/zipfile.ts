@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto';
-import { zip, type Zippable } from 'fflate';
+import {
+	strToU8,
+	unzipSync,
+	zip,
+	Zip,
+	ZipDeflate,
+	ZipPassThrough,
+	zipSync,
+	type Zippable
+} from 'fflate';
 import { writeZipFile, type ZipEntry } from '$lib/server/zip-file';
 import { randomizer, write } from './lib';
 
@@ -111,4 +120,217 @@ for (let n = 0; n < 120; n++) {
 	pack.push({ args: [unique], result: hash(result) });
 }
 
-write('zipfile', { build, pack });
+// Reading: archives as they come, and damaged ones.
+const u = randomizer(11);
+const words = ['apple', 'banana', 'kcal', ' ', '{"id":', '},\n', 'Müesli', '0', '1', ';'];
+const content = () => {
+	const length = u.chance(0.2) ? u.int(8) : u.int(u.chance(0.98) ? 200 : 40000);
+	const kind = u.pick(['random', 'text', 'runs', 'few']);
+	const out = new Uint8Array(length);
+	for (let i = 0; i < length;) {
+		if (kind === 'random') out[i++] = u.int(256);
+		else if (kind === 'few') out[i++] = 97 + u.int(3);
+		else if (kind === 'runs') {
+			const value = u.int(256);
+			for (let n = u.int(600) + 1; n > 0 && i < length; n--) out[i++] = value;
+		} else for (const byte of strToU8(u.pick(words))) if (i < length) out[i++] = byte;
+	}
+	return out;
+};
+const memberNames = [
+	'bissbilanz.json',
+	'folder/bissbilanz-foods.json',
+	'images/f1.webp',
+	'Müesli 🥣.txt',
+	'\ufeffbom.txt',
+	'__proto__',
+	'2',
+	'1',
+	'dir/',
+	''
+];
+
+const built = () => {
+	const files: Zippable = {};
+	for (let n = u.int(4); n >= 0; n--) {
+		files[u.pick(memberNames)] = [content(), { level: u.pick([0, 1, 6, 9]) }];
+	}
+	return zipSync(files);
+};
+
+// Sizes in a descriptor behind the data, and two entries of one name.
+const streamed = () => {
+	const chunks: Uint8Array[] = [];
+	const zip = new Zip((error, chunk) => {
+		if (error) throw error;
+		chunks.push(chunk);
+	});
+	for (let n = u.int(4); n >= 0; n--) {
+		const entry = u.chance(0.5)
+			? new ZipDeflate(u.pick(memberNames), { level: u.pick([0, 6]) })
+			: new ZipPassThrough(u.pick(memberNames));
+		zip.add(entry);
+		entry.push(content(), true);
+	}
+	zip.end();
+	return new Uint8Array(Buffer.concat(chunks));
+};
+
+const damaged = (archive: Uint8Array) => {
+	const out = new Uint8Array(archive);
+	const view = new DataView(out.buffer);
+	const directory = [...out.keys()].filter(
+		(i) => i + 46 <= out.length && view.getUint32(i, true) === 0x2014b50
+	);
+	switch (u.int(8)) {
+		case 0:
+			return out.slice(0, u.int(out.length + 1));
+		case 1:
+			return out.slice(u.int(out.length + 1));
+		case 2:
+			// A declared size that is not the real one.
+			if (directory.length) {
+				const at = u.pick(directory) + 24;
+				const size = view.getUint32(at, true);
+				view.setUint32(
+					at,
+					u.pick([0, 1, size >> 1, size + 1, size + 7, size * 2, 0xffffffff]),
+					true
+				);
+			}
+			return out;
+		case 3:
+			if (directory.length) {
+				const at = u.pick(directory) + u.pick([8, 10, 20, 28, 30, 32, 42]);
+				out[at] = u.pick([0, 1, 8, 9, 46, 255]);
+			}
+			return out;
+		case 4: {
+			// Noise in the data of the first entry.
+			const start = 30 + out[26] + out[28];
+			for (let n = 1 + u.int(4); n > 0; n--) {
+				if (start < out.length) out[start + u.int(out.length - start)] ^= 1 << u.int(8);
+			}
+			return out;
+		}
+		case 5:
+			if (out.length) out.fill(u.int(256), u.int(out.length), u.int(out.length));
+			return out;
+		default:
+			for (let n = 1 + u.int(3); n > 0; n--)
+				if (out.length) out[u.int(out.length)] ^= 1 << u.int(8);
+			return out;
+	}
+};
+
+// An archive of one deflated entry around arbitrary bytes.
+const wrapped = (data: Uint8Array, size: number) => {
+	const zipped = zipSync({ x: [data, { level: 0 }] });
+	const view = new DataView(zipped.buffer);
+	view.setUint16(8, 8, true);
+	for (let i = 0; i + 46 <= zipped.length; i++) {
+		if (view.getUint32(i, true) !== 0x2014b50) continue;
+		view.setUint16(i + 10, 8, true);
+		view.setUint32(i + 24, Math.min(size, data.length * 1032), true);
+	}
+	return zipped;
+};
+
+// Zip64 records, which fflate writes only from four gigabytes on.
+const zip64 = () => {
+	const name = strToU8(u.pick(['bissbilanz.json', 'a']));
+	const data = content().subarray(0, 100);
+	const bytes: number[] = [];
+	const le = (value: number, n: number) => {
+		for (let i = 0; i < n; i++) bytes.push(Math.floor(value / 256 ** i) % 256);
+	};
+	const wide = [u.chance(0.5), u.chance(0.5), u.chance(0.5)];
+	le(0x04034b50, 4);
+	le(0, 22);
+	le(name.length, 2);
+	le(0, 2);
+	bytes.push(...name, ...data);
+	const directory = bytes.length;
+	const fields = [wide[0] ? data.length : null, wide[1] ? data.length : null, wide[2] ? 0 : null];
+	const extra = fields.filter((field) => field !== null).length * 8;
+	const other = u.chance(0.3) ? 6 : 0;
+	const tag = u.chance(0.9) ? 1 : 2;
+	le(0x02014b50, 4);
+	le(0, 16);
+	le(wide[1] ? 0xffffffff : data.length, 4);
+	le(wide[0] ? 0xffffffff : data.length, 4);
+	le(name.length, 2);
+	le(other + (extra ? extra + 4 : 0), 2);
+	le(0, 10);
+	le(wide[2] ? 0xffffffff : 0, 4);
+	bytes.push(...name);
+	if (other) {
+		le(7, 2);
+		le(2, 2);
+		le(0, 2);
+	}
+	if (extra) {
+		le(tag, 2);
+		le(extra, 2);
+		for (const field of fields) if (field !== null) le(u.chance(0.95) ? field : 2 ** 50, 8);
+	}
+	const size = bytes.length - directory;
+	const record = bytes.length;
+	if (u.chance(0.6)) {
+		le(u.chance(0.9) ? 0x06064b50 : 0, 4);
+		le(44, 8);
+		le(0, 12);
+		le(1, 8);
+		le(1, 8);
+		le(size, 8);
+		le(u.chance(0.9) ? directory : 2 ** 52, 8);
+		le(0x07064b50, 4);
+		le(0, 4);
+		le(u.chance(0.9) ? record : 2 ** 40, 8);
+		le(1, 4);
+	}
+	le(0x06054b50, 4);
+	le(0, 4);
+	le(1, 2);
+	le(1, 2);
+	le(size, 4);
+	le(directory, 4);
+	le(0, 2);
+	return new Uint8Array(bytes);
+};
+
+const cases: Uint8Array[] = [new Uint8Array(0), strToU8('PK'), zipSync({}), new Uint8Array(22)];
+for (let n = 0; n < 80; n++) cases.push(built(), streamed());
+for (let n = 0; n < 700; n++) cases.push(damaged(u.chance(0.7) ? built() : streamed()));
+for (let n = 0; n < 700; n++) {
+	const data = new Uint8Array(1 + u.int(n % 3 ? 12 : 300)).map(() => u.int(256));
+	// The first byte picks the block type.
+	if (u.chance(0.8)) data[0] = (data[0] & ~7) | u.pick([2, 3, 4, 5, 0, 1]);
+	cases.push(wrapped(data, u.int(400)));
+}
+
+for (let n = 0; n < 80; n++) cases.push(zip64());
+
+const unzip = cases.map((archive) => {
+	const args = [Buffer.from(archive).toString('base64')];
+	const seen: [string, number, number][] = [];
+	try {
+		const files = unzipSync(archive, {
+			filter: (file) => {
+				seen.push([file.name, file.size, file.originalSize]);
+				if (seen.length > 50) throw new Error('too many');
+				return file.originalSize <= 1 << 20;
+			}
+		});
+		const out = Object.entries(files).map(([name, data]) => [
+			name,
+			data.length,
+			createHash('sha256').update(data).digest('hex')
+		]);
+		return { args, result: { seen, files: out } };
+	} catch (error) {
+		return { args, error: (error as Error).message };
+	}
+});
+
+write('zipfile', { build, pack, unzip });

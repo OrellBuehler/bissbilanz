@@ -4,6 +4,7 @@ package internal
 import (
 	"log"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/account"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/admin"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/authroutes"
@@ -11,6 +12,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/enrichment"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/fasting"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/foodpackage"
 	foodroutes "github.com/OrellBuehler/bissbilanz/backend/internal/foods/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/goals"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/images"
@@ -59,6 +61,8 @@ func Routes() *web.Router {
 	signinroutes.Routes(r)
 	supplements.Routes(r)
 	push.Routes(r)
+	account.Routes(r)
+	foodpackage.Routes(r)
 	widgetroutes.Routes(r)
 	return r
 }

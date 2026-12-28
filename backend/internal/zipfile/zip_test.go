@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"math"
 	"testing"
 	"time"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/vectors"
 )
 
@@ -155,4 +158,28 @@ func TestOpenEntry(t *testing.T) {
 	if err == nil {
 		t.Error("finished with an entry open")
 	}
+}
+
+func TestUnzipVectors(t *testing.T) {
+	vectors.Replay(t, "unzip", func(args vectors.Args) (any, error) {
+		var archive []byte
+		args.Into(&archive)
+		seen := []any{}
+		files, err := Unzip(archive, func(m Member) (bool, error) {
+			seen = append(seen, []any{m.Name, float64(m.Size), float64(m.OriginalSize)})
+			if len(seen) > 50 {
+				return false, errors.New("too many")
+			}
+			return m.OriginalSize <= 1<<20, nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		out := []any{}
+		for _, f := range files {
+			sum := sha256.Sum256(f.Data)
+			out = append(out, []any{f.Name, float64(len(f.Data)), hex.EncodeToString(sum[:])})
+		}
+		return js.NewObject("seen", seen, "files", out), nil
+	})
 }
