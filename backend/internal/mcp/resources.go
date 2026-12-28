@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weburl"
@@ -84,7 +85,7 @@ func prepareRead(ctx context.Context, userID string, id any, requested string) A
 		return Answer{Run: func() *js.Object {
 			payload, err := run(ctx, userID, r.tool, args)
 			if err != nil {
-				message := err.Error()
+				message := db.ClientText(err)
 				var user *UserError
 				if errors.Is(err, errNotPorted) {
 					report.Error(ctx, err, report.Tag("source", "mcp"))

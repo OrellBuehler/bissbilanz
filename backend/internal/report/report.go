@@ -37,6 +37,9 @@ func Warning(s *sentry.Scope) { s.SetLevel(sentry.LevelWarning) }
 
 func Tag(name, value string) Option { return func(s *sentry.Scope) { s.SetTag(name, value) } }
 
+// Severe raises a message to the level error.
+func Severe(s *sentry.Scope) { s.SetLevel(sentry.LevelError) }
+
 // Job tags the background job an error comes from.
 func Job(name string) Option { return Tag("job", name) }
 
@@ -80,7 +83,12 @@ func Breadcrumb(ctx context.Context, category, message string, warning bool, dat
 	if warning {
 		level = sentry.LevelWarning
 	}
-	hub(ctx).AddBreadcrumb(&sentry.Breadcrumb{Category: category, Message: message, Level: level, Data: data}, nil)
+	h := sentry.GetHubFromContext(ctx)
+	if h == nil {
+		// Of a background job: kept for whatever is reported next.
+		h = sentry.CurrentHub()
+	}
+	h.AddBreadcrumb(&sentry.Breadcrumb{Category: category, Message: message, Level: level, Data: data}, nil)
 }
 
 // SetTag tags every later event of the request.

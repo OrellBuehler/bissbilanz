@@ -1,4 +1,5 @@
-import { readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import sharp from 'sharp';
 import { scenario, type RequestOptions, type Scenario, type User } from '../lib/scenario';
 
@@ -49,11 +50,18 @@ const upload = async (t: Scenario, user: User, color: string) => {
 		},
 		status: 201
 	});
-	return step.ref('imageUrl');
+	const names = [step.ts, step.go].map(({ json }) =>
+		basename((json as { imageUrl: string }).imageUrl)
+	);
+	return { url: step.ref('imageUrl'), names };
 };
 
-const files = (t: Scenario) =>
-	t.same('files left', readdirSync(t.uploads.ts).length, readdirSync(t.uploads.go).length);
+const files = (t: Scenario, uploaded: { names: string[] }[]) =>
+	t.same(
+		'files left',
+		uploaded.map(({ names }) => existsSync(join(t.uploads.ts, names[0]))),
+		uploaded.map(({ names }) => existsSync(join(t.uploads.go, names[1])))
+	);
 
 scenario('merge: seeded foods with entries, ingredients, plans and labels', async (t) => {
 	const user = await t.user();
@@ -199,14 +207,14 @@ scenario('merge: pictures that are dropped are removed', async (t) => {
 	const one = await upload(t, user, '#f00');
 	const two = await upload(t, user, '#0f0');
 	const three = await upload(t, user, '#00f');
-	const a = await create(t, user, { name: 'A', imageUrl: one });
-	const b = await create(t, user, { name: 'B', imageUrl: two });
-	const c = await create(t, user, { name: 'C', imageUrl: two });
+	const a = await create(t, user, { name: 'A', imageUrl: one.url });
+	const b = await create(t, user, { name: 'B', imageUrl: two.url });
+	const c = await create(t, user, { name: 'C', imageUrl: two.url });
 	await merge(t, user, { keeperId: a.id, sourceIds: [b.id, c.id] });
 	await t.compareRows();
 	const d = await create(t, user, { name: 'D' });
-	await merge(t, user, { keeperId: a.id, sourceIds: [d.id], overrides: { imageUrl: three } });
-	files(t);
+	await merge(t, user, { keeperId: a.id, sourceIds: [d.id], overrides: { imageUrl: three.url } });
+	files(t, [one, two, three]);
 });
 
 scenario('merge: every table that refers to a food, and a shared picture', async (t) => {
@@ -217,10 +225,10 @@ scenario('merge: every table that refers to a food, and a shared picture', async
 		name: 'Source',
 		servingSize: 1,
 		servingUnit: 'cup',
-		imageUrl: image,
+		imageUrl: image.url,
 		isFavorite: true
 	});
-	await create(t, user, { name: 'Sharer', imageUrl: image });
+	await create(t, user, { name: 'Sharer', imageUrl: image.url });
 	const keeperId = t.id('k');
 	const sourceId = t.id('s');
 	await t.sql(`UPDATE foods SET id = $1 WHERE user_id = $2 AND name = 'Keeper'`, [
@@ -271,7 +279,7 @@ scenario('merge: every table that refers to a food, and a shared picture', async
 		body: { keeperId, sourceIds: [sourceId], overrides: {} }
 	});
 	await t.compareRows();
-	files(t);
+	files(t, [image]);
 	await t.req(user, 'GET', '/api/foods');
 });
 

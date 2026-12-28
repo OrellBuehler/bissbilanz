@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/day"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/dayproperties"
@@ -9,6 +10,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/goals"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/preferences"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/zod"
 )
 
 func init() {
@@ -31,6 +33,19 @@ func argDay(ctx context.Context, userID string, args *js.Object, key string) (st
 		return date, nil
 	}
 	return todayForUser(ctx, userID)
+}
+
+// entryError answers a failed write of an entry. createEntry and updateEntry
+// return what the write fails with, but check the meal type before it: a check
+// that cannot run is thrown.
+func entryError(ctx context.Context, userID, op string, args *js.Object, err error) (any, error) {
+	var invalid *zod.Error
+	if name, _ := args.Get("mealType").(string); name != "" && !errors.As(err, &invalid) {
+		if _, thrown := foods.ValidateMealType(ctx, userID, name, nil); thrown != nil {
+			return nil, wrap(op, thrown)
+		}
+	}
+	return resultError(ctx, err), nil
 }
 
 // dailyStatus is formatDailyStatus of a stored day, with the entries it read.
@@ -102,7 +117,7 @@ func logFood(ctx context.Context, userID string, args any) (any, error) {
 	}
 	entry, err := foods.CreateEntry(ctx, userID, a, nil, foods.EntryInternal{})
 	if err != nil {
-		return resultError(ctx, err), nil
+		return entryError(ctx, userID, "log food", a, err)
 	}
 	status, _, err := dailyStatus(ctx, userID, entry.Date)
 	if err != nil {
@@ -129,7 +144,7 @@ func updateEntry(ctx context.Context, userID string, args any) (any, error) {
 	rest.Delete("entryId")
 	entry, err := foods.UpdateEntry(ctx, userID, id, rest, nil, nil)
 	if err != nil {
-		return resultError(ctx, err), nil
+		return entryError(ctx, userID, "update entry", rest, err)
 	}
 	if entry == nil {
 		return js.NewObject("error", "Entry not found"), nil

@@ -12,11 +12,15 @@ import (
 	"errors"
 	"log"
 	"math"
+	"net"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
@@ -111,7 +115,7 @@ func CheckKey(c APNsConfig) bool {
 	}
 	kind := errorCode(err)
 	log.Printf("[widget-push] APNS_PRIVATE_KEY is not a usable .p8 key (%s)", kind)
-	report.Message(background, "APNS_PRIVATE_KEY is not a usable .p8 key", report.Job("widget-push"), report.Extra("kind", kind))
+	report.Message(background, "APNS_PRIVATE_KEY is not a usable .p8 key", report.Severe, report.Job("widget-push"), report.Extra("kind", kind))
 	return false
 }
 
@@ -291,10 +295,30 @@ func toString(v any) string {
 	return "[object Object]"
 }
 
+// errorCode is the code, or else the name, of the error the original would have.
 func errorCode(err error) string {
 	var key *keyError
-	if errors.As(err, &key) {
+	var dns *net.DNSError
+	var errno syscall.Errno
+	var database *pgconn.PgError
+	switch {
+	case errors.As(err, &key):
 		return key.name
+	case errors.Is(err, js.ErrJSON):
+		return "SyntaxError"
+	case errors.As(err, &dns):
+		return "ENOTFOUND"
+	case errors.As(err, &errno):
+		if code, ok := errnoCodes[errno]; ok {
+			return code
+		}
+	case errors.As(err, &database):
+		return database.Code
 	}
 	return "Error"
+}
+
+var errnoCodes = map[syscall.Errno]string{
+	syscall.ECONNREFUSED: "ECONNREFUSED", syscall.ECONNRESET: "ECONNRESET", syscall.ETIMEDOUT: "ETIMEDOUT",
+	syscall.EPIPE: "EPIPE", syscall.EHOSTUNREACH: "EHOSTUNREACH", syscall.ENETUNREACH: "ENETUNREACH",
 }
