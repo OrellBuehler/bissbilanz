@@ -35,7 +35,7 @@ import {
 } from './isolation-helpers';
 
 const DB_NAME = 'test_isolation';
-const EDITED_AT = new Date(Date.now() + 60_000).toISOString();
+const EDITED_AT = new Date(Date.now() + 60 * 60_000).toISOString();
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
