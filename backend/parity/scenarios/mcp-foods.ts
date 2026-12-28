@@ -294,3 +294,60 @@ scenario('mcp foods: merging with odd override values', async (t) => {
 		}
 	}
 });
+
+scenario('mcp foods: odd text in labels, searches and writes', async (t) => {
+	const user = await t.user();
+	const client = await connected(t, user);
+	const { foodFull, foodMin, recipeFull } = user.ids;
+	await t.sql(`update foods set ingredients_text = $2 where id = $1`, [
+		foodMin,
+		'x'.repeat(199) + '🍮y'
+	]);
+	await client.call('list_unlabeled_foods', { minLabels: 20 });
+	for (const [tool, key, id] of [
+		['set_food_labels', 'foodId', foodFull],
+		['set_recipe_labels', 'recipeId', recipeFull]
+	]) {
+		for (const label of ['a\u0000b', 'a\ud800', '🍎', 'İstanbul', 'a"b,c{d}', 'x'.repeat(100)]) {
+			await client.call(tool, { [key]: id, labels: [label] });
+			await client.call(`${tool}_batch`, {
+				items: [
+					{ [key]: id, labels: [label, 'cup'] },
+					{ [key]: id, labels: ['bowl'] }
+				]
+			});
+		}
+		await client.call(tool, { [key]: id, labels: [] });
+	}
+	for (const query of ['a\u0000', '%', '_', '\\', 'a\ud800', ' '.repeat(5), 'x'.repeat(500)]) {
+		await client.call('search_foods', { query });
+		await client.call('list_recipes', { query });
+		await client.call('list_food_brands', { query: query.slice(0, 200) });
+	}
+	for (const patch of [
+		{ name: 'a\u0000' },
+		{ name: 'a\ud800b' },
+		{ servingSize: 1e308 },
+		{ calories: 1e39 },
+		{ imageUrl: 'javascript:alert(1)' },
+		{ imageUrl: 'http://x.example/a.png' },
+		{ imageUrl: '/uploads/../x' },
+		{ categoriesTags: ['en:yogurts', 'en:dairies'] },
+		{ categoriesTags: ['en:yogurts'], barcode: '7610000000017' },
+		{ categoriesTags: ['en:yogurts'], barcode: '7610000000017' },
+		{ barcode: '' },
+		{ barcode: 'a\u0000' }
+	]) {
+		const made = await client.call('create_food', { ...base, ...patch });
+		await client.call('update_food', { foodId: foodMin, ...patch });
+		if (made.data?.foodId) await client.call('get_food', { foodId: made.ref('foodId') });
+	}
+	await client.call('get_food', { foodId: 'a\u0000' });
+	await client.call('delete_food', { foodId: 'a\u0000' });
+	await client.call('find_food_by_barcode', { barcode: 'a\u0000' });
+	await client.call('merge_foods', {
+		keeperId: foodFull,
+		sourceIds: [foodMin],
+		overrides: { name: 'a\u0000' }
+	});
+});
