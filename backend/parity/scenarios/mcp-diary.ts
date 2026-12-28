@@ -146,3 +146,15 @@ scenario('diary: logging food', async (t) => {
 	await client.call('copy_entries', { fromDate: 'x', toDate: '2026-04-05' });
 	await client.call('copy_entries', { fromDate: DAY, toDate: 'x' });
 });
+
+scenario('diary: a meal type the database cannot read', async (t) => {
+	const user = await t.user();
+	const client = await connected(t, user);
+	const base = { date: '2026-04-01', servings: 1, quickCalories: 5 };
+	// The check of the meal type runs before the write and throws; a failed write is returned.
+	await client.call('log_food', { ...base, mealType: 'a\u0000b' });
+	await client.call('log_food', { ...base, mealType: 'a\u0000b', servings: 0 });
+	await client.call('log_food', { ...base, mealType: 'Lunch', notes: 'a\u0000b' });
+	await client.call('update_entry', { entryId: user.ids.entryFood, mealType: 'a\u0000b' });
+	await client.call('update_entry', { entryId: user.ids.entryFood, notes: 'a\u0000b' });
+});
