@@ -38,6 +38,16 @@ func wrap(err error) error {
 	return &Error{Message: err.Error(), err: err}
 }
 
+// ClientText is the text of an error for a caller. A failed statement says only that: a lost
+// connection's own text names the database's host and user.
+func ClientText(err error) string {
+	var e *Error
+	if errors.As(err, &e) && strings.Contains(err.Error(), e.Error()) {
+		return "Failed query"
+	}
+	return err.Error()
+}
+
 // PgError returns the error the server reported, or nil.
 func PgError(err error) *Error {
 	var e *Error

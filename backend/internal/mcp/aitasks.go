@@ -99,7 +99,7 @@ func getAiTask(ctx context.Context, userID string, args any) (any, error) {
 	id, _ := args.(*js.Object).Get("id").(string)
 	task, err := aitasks.Get(ctx, userID, id)
 	if err != nil {
-		return failure(err.Error()), nil
+		return failure(db.ClientText(err)), nil
 	}
 	if task == nil {
 		return failure("AI task not found"), nil

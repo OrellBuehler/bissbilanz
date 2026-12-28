@@ -1,6 +1,8 @@
 package db
 
 import (
+	"errors"
+	"fmt"
 	"os/exec"
 	"strings"
 	"testing"
@@ -45,3 +47,19 @@ func TestParseTimestampMatchesBun(t *testing.T) {
 }
 
 func toString(v any) string { return string(js.Stringify(v)) }
+
+func TestClientText(t *testing.T) {
+	lost := wrap(errors.New("failed to connect to `user=app database=diary`: 10.0.0.5:5432: connection refused"))
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{errors.New("Food not found"), "Food not found"},
+		{lost, "Failed query"},
+		{fmt.Errorf("labels: %w", lost), "Failed query"},
+	} {
+		if got := ClientText(c.err); got != c.want {
+			t.Errorf("ClientText(%v) = %q, want %q", c.err, got, c.want)
+		}
+	}
+}
