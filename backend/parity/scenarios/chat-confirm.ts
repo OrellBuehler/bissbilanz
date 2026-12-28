@@ -58,6 +58,9 @@ async function batch(
 		user.id,
 		options.zone ?? 'Europe/Zurich'
 	]);
+	// A day's status adds its entries up in whatever order the rows come, which shows next to a
+	// value as large as this one's.
+	await t.sql(`UPDATE food_entries SET date = '2026-03-05' WHERE id = $1`, [user.ids.entryMax]);
 	const list = await steps(user);
 	chats(t, { [`case:${name}`]: script(list) });
 	await confirmations(t, user, name, list, options.locale);
@@ -446,4 +449,232 @@ cards('chat cards: expired and answered twice', async (t) => {
 	});
 	await t.req(user, 'POST', action, { body: { decision: 'approve' }, status: 409, note: 'again' });
 	await c.detail('end');
+});
+
+/** The ten writes a run makes at once, then calls that all wait for a card. */
+async function pastLimit(
+	t: Scenario,
+	name: string,
+	steps: (user: User) => Step[] | Promise<Step[]>,
+	options: { locale?: 'en' | 'de' } = {}
+) {
+	const user = await claudeUser(t, { locale: options.locale });
+	await t.sql(`UPDATE user_preferences SET time_zone = 'Europe/Zurich' WHERE user_id = $1`, [
+		user.id
+	]);
+	await t.sql(`UPDATE food_entries SET date = '2026-03-05' WHERE id = $1`, [user.ids.entryMax]);
+	const water = Array.from({ length: 10 }, (_, i) =>
+		call('set_day_properties', { date: `2026-05-1${i}`, waterMl: 100 + i }, 'none')
+	);
+	const list = await steps(user);
+	chats(t, {
+		[`case:${name}`]: [...script(water).slice(0, 1), ...script(list)]
+	});
+	await confirmations(t, user, name, [...water, ...list], options.locale);
+}
+
+const food = {
+	servingSize: 1,
+	servingUnit: 'g',
+	calories: 1,
+	protein: 0,
+	carbs: 0,
+	fat: 0,
+	fiber: 0
+};
+
+// Two batches: the ids a call creates and the seeded ones an update names sort by chance.
+const creations = (user: User): Step[] => {
+	const id = user.ids;
+	return [
+		call('create_food', { name: 'Neu', ...food, labels: [] }),
+		call('create_recipe', {
+			name: 'Bowl',
+			totalServings: 2,
+			ingredients: [
+				{ foodId: id.foodFull, quantity: 1234.5, servingUnit: 'g' },
+				{ foodId: MISSING, quantity: 1, servingUnit: 'ml' }
+			],
+			includeRecipes: [{ recipeId: id.recipeHalf, grams: 10 }],
+			steps: []
+		}),
+		call('create_supplement', {
+			name: 'Zink',
+			scheduleRule: 'FREQ=DAILY',
+			scheduleDays: [],
+			reminderTimes: ['08:00', '20:00'],
+			ingredients: [{ foodId: id.foodVitaminD }, { food: { name: 'Zink', ...food, zinc: 10 } }]
+		}),
+		call('plan_meals', {
+			meals: [
+				{ date: '2026-12-30', mealType: 'Dinner', foodId: id.foodFull, servings: 1.5 },
+				{ date: '2026-12-29', mealType: 'Lunch', quickName: 'Suppe 🍲', people: 3 }
+			]
+		}),
+		// One item, and a rebuild only refused: rows made at once are listed by their random ids.
+		call('add_shopping_items', { items: ['2 Zitronen'] }),
+		call('create_shopping_list', {}, 'reject'),
+		call('create_meal_type', { name: 'Spät', sortOrder: 9 }),
+		call('create_reminder', { kind: 'weight', time: '07:00', weekdays: [1, 2] }),
+		call('log_fast', {
+			startedAt: '2026-11-18T19:00:00+01:00',
+			endedAt: '2026-11-19T11:00:00+01:00',
+			targetHours: 16
+		}),
+		call('log_sleep', { durationMinutes: 420, quality: 7 })
+	];
+};
+
+const updates = (user: User): Step[] => {
+	const id = user.ids;
+	return [
+		call('update_shopping_item', { id: id.shoppingOwn, checked: true }),
+		call('delete_shopping_item', { id: id.shoppingOrder }),
+		call('update_planned_meal', { id: id.plannedFood, servings: 2 }),
+		call('delete_planned_meal', { id: id.plannedQuick }),
+		call('update_reminder', { reminderId: id.reminderSleep, enabled: false }),
+		call('update_fast', { fastId: id.fastShort, targetHours: 14 }),
+		call('update_sleep', { id: id.sleepFull, notes: null }),
+		call('update_weight', { weightId: id.weightPrev, weightKg: 70.25, notes: '' })
+	];
+};
+
+/** A supplement whose schedule only the old fields say, or nothing says. */
+const schedules = async (t: Scenario, user: User): Promise<Step[]> => {
+	const id = user.ids;
+	await t.sql(
+		`UPDATE supplements SET schedule_rule = NULL, schedule_type = 'specific_days', schedule_days = '{1,4}' WHERE id = $1`,
+		[id.supplementSpecificDays]
+	);
+	await t.sql(
+		`UPDATE supplements SET schedule_rule = NULL, schedule_type = 'weekly', schedule_days = '{9}' WHERE id = $1`,
+		[id.supplementDaily]
+	);
+	await t.sql(`DELETE FROM user_preferences WHERE user_id = $1`, [user.id]);
+	return [
+		call('update_supplement', {
+			supplementId: id.supplementSpecificDays,
+			name: 'Alt',
+			scheduleRule: null,
+			scheduleDays: [2],
+			reminderTimes: []
+		}),
+		call('update_supplement', {
+			supplementId: id.supplementDaily,
+			scheduleRule: 'FREQ=DAILY;INTERVAL=3'
+		}),
+		call('update_supplement', { supplementId: 'nope', name: 'x' }, 'none'),
+		call('update_supplement', { supplementId: MISSING, name: 'x' }, 'none'),
+		call('update_meal_type', { mealTypeId: MISSING, name: 'x' }, 'none'),
+		call('set_food_labels', { foodId: id.foodMin, labels: [] }),
+		call('update_preferences', { visibleNutrients: ['iron'], pinnedInsights: [] }),
+		call('update_food', { foodId: MISSING, name: 'x' }, 'none'),
+		call('log_food', {
+			quickName: 'Pizza',
+			quickCalories: 900,
+			mealType: 'Dinner',
+			servings: 1,
+			date: '2026-05-25'
+		})
+	];
+};
+
+cards('chat cards: creations past the limit', async (t) => {
+	await pastLimit(t, 'creations-en', creations);
+	await pastLimit(t, 'creations-de', creations, { locale: 'de' });
+});
+
+cards('chat cards: other updates past the limit', async (t) => {
+	await pastLimit(t, 'updates-en', updates);
+	await pastLimit(t, 'updates-de', updates, { locale: 'de' });
+});
+
+cards('chat cards: old schedules and no preferences', async (t) => {
+	await pastLimit(t, 'schedules-en', (user) => schedules(t, user));
+	await pastLimit(t, 'schedules-de', (user) => schedules(t, user), { locale: 'de' });
+});
+
+/** A user without stored preferences asks before a default nutrient is dropped. */
+cards('chat cards: default nutrients dropped without preferences', async (t) => {
+	await batch(t, 'bare', async (user) => {
+		await t.sql(`DELETE FROM user_preferences WHERE user_id = $1`, [user.id]);
+		return [call('update_preferences', { visibleNutrients: ['iron'] })];
+	});
+});
+
+/** Stored custom reference values: a map that drops one asks first, one that keeps them does not. */
+const references = async (t: Scenario, user: User): Promise<Step[]> => {
+	const id = user.ids;
+	await t.sql(
+		`UPDATE user_preferences SET nutrient_reference_set = 'custom',
+		 custom_nutrient_references = '{"iron": 18, "zinc": 12.5}', pinned_insights = '{tef,dii-score}'
+		 WHERE user_id = $1`,
+		[user.id]
+	);
+	return [
+		call('update_preferences', { customNutrientReferences: { iron: 20 } }, 'reject'),
+		call('update_preferences', { customNutrientReferences: {} }, 'reject'),
+		call(
+			'update_preferences',
+			{ customNutrientReferences: null, pinnedInsights: ['tef'] },
+			'reject'
+		),
+		call('update_preferences', { customNutrientReferences: { iron: 18, zinc: 9 } }, 'none'),
+		call('update_preferences', { nutrientReferenceSet: 'ch' }, 'none'),
+		call('update_preferences', { pinnedInsights: ['dii-score', 'tef', 'tef'] }, 'none'),
+		call(
+			'update_preferences',
+			{
+				favoriteMealTimeframes: [
+					{
+						mealType: 'Lunch',
+						customMealTypeId: id.mealBrunch,
+						startTime: '12:00',
+						endTime: '13:00'
+					}
+				]
+			},
+			'none'
+		),
+		call('delete_recipe', { recipeId: id.recipeHalf, force: true }, 'reject')
+	];
+};
+
+cards('chat cards: custom reference values', async (t) => {
+	await batch(t, 'references-en', (user) => references(t, user));
+	await batch(t, 'references-de', (user) => references(t, user), { locale: 'de' });
+});
+
+/** A rename that takes reminders and its place in the meal order along, and every day of a week. */
+const renames = async (t: Scenario, user: User): Promise<Step[]> => {
+	const id = user.ids;
+	await t.sql(
+		`UPDATE reminders SET meal_type = (SELECT name FROM custom_meal_types WHERE id = $2) WHERE id = $1`,
+		[id.reminderMeal, id.mealUnicode]
+	);
+	await t.sql(
+		`UPDATE user_preferences SET meal_order = ARRAY['Breakfast', (SELECT name FROM custom_meal_types WHERE id = $2)] WHERE user_id = $1`,
+		[user.id, id.mealUnicode]
+	);
+	await t.sql(`UPDATE reminders SET weekdays = '{6,0,1,2,3,4,5,5}' WHERE id = $1`, [
+		id.reminderWeight
+	]);
+	return [
+		call('update_meal_type', { mealTypeId: id.mealUnicode, name: 'Abendbrot' }, 'reject'),
+		call('delete_reminder', { reminderId: id.reminderWeight }, 'reject')
+	];
+};
+
+cards('chat cards: renamed meals and daily reminders', async (t) => {
+	for (const locale of ['en', 'de'] as const) {
+		await pastLimit(t, `renames-${locale}`, (user) => renames(t, user), { locale });
+	}
+});
+
+/** Without stored preferences a fast is dated in UTC. */
+cards('chat cards: a fast without preferences', async (t) => {
+	await batch(t, 'utc', async (user) => {
+		await t.sql(`DELETE FROM user_preferences WHERE user_id = $1`, [user.id]);
+		return [call('delete_fast', { fastId: user.ids.fastShort })];
+	});
 });
