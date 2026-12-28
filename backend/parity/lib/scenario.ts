@@ -363,8 +363,12 @@ export class Scenario {
 		}
 		if (ts.status === go.status) {
 			const sameBody = !options.compare && ts.bytes.length === go.bytes.length;
-			const left = this.headerLines('ts', ts, options, sameBody);
-			const right = this.headerLines('go', go, options, sameBody);
+			const waits = [ts, go].map(({ headers }) => Number(headers.get('retry-after')));
+			// The next second may begin between the two answers.
+			const sameWait = Math.abs(waits[0] - waits[1]) <= 1 && waits.every((wait) => wait > 0);
+			const told = (line: string) => !(sameWait && line.startsWith('retry-after: '));
+			const left = this.headerLines('ts', ts, options, sameBody).filter(told);
+			const right = this.headerLines('go', go, options, sameBody).filter(told);
 			for (const line of left) if (!right.includes(line)) report(`header only in ts: ${line}`);
 			for (const line of right) if (!left.includes(line)) report(`header only in go: ${line}`);
 		}
