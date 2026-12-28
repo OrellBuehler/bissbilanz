@@ -23,8 +23,8 @@ client -> Go server (PORT) -> PostgreSQL, uploads, outside services
   restarted when it ends. `PAGES_URL` names one that is already running instead.
 - **Stays in Bun:** the command line tools of `docs/self-hosting.md` (`cli/account.js`,
   `cli/admin.js`). They are in the image as before.
-- While the port is under way, a route Go does not know goes to the SvelteKit server, so the
-  combination is complete at every step.
+- A route Go does not know goes to the SvelteKit server. A test fails when an API route of the
+  original is missing in Go.
 - Two pages need what only the backend knows (`/login?app=…`, `/login/verify`): Go hands it over
   in internal request headers, which it removes from requests of clients.
 
@@ -52,16 +52,10 @@ client -> Go server (PORT) -> PostgreSQL, uploads, outside services
 - Sessions, OAuth tokens, encrypted secrets, password hashes and idempotency keys are the same
   bytes, so nobody is signed out by the switch or by going back.
 
-## Phases
+## State
 
-Parts within a phase are ported at the same time, each with its scenarios and a review.
-
-1. Sign-in and OAuth · settings, goals and the day's log · calculations (insights, meal plan, year
-   in review) · images and food databases · AI foundation and admin
-2. Foods, recipes and diary · supplements, reminders and push · widgets · statistics
-3. Meal plan and shopping · import and export · food packages · food enrichment
-4. MCP · AI tasks · chat
-5. Gates complete, random requests, existing tests, command line tools, Docker image, trial run
+Everything is ported and reviewed. What is left before the switch: the changes `main` brings in the
+meantime, and a trial on a copy of the production database.
 
 `bun backend/tools/package-map.ts` lists every file, its place in Go and what depends on what.
 
