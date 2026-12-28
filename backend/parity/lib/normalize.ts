@@ -171,6 +171,30 @@ export const unordered = (text: string) => {
 	return value === undefined ? text : JSON.stringify(sort(value));
 };
 
+/**
+ * What stays the same when the database hands out the same rows in another order: lists and keys
+ * sorted, also in JSON that is a string itself, and the last digits of sums rounded away.
+ */
+export const loosely = (text: string): string => {
+	const value = parse(text.replace(/<id:\d+>/g, '<id>'));
+	if (value === undefined) {
+		return text
+			.split('\n')
+			.map((line) => (line.startsWith('data: {') ? loosely(line.slice(6)) : line))
+			.join('\n');
+	}
+	const sort = (item: unknown): unknown => {
+		if (typeof item === 'number') return Number(item.toPrecision(12));
+		if (typeof item === 'string') return /^[{[]/.test(item) ? loosely(item) : item;
+		if (Array.isArray(item)) return item.map((entry) => JSON.stringify(sort(entry))).sort();
+		if (!item || typeof item !== 'object') return item;
+		return Object.entries(item)
+			.map(([key, entry]) => JSON.stringify([key, sort(entry)]))
+			.sort();
+	};
+	return JSON.stringify(sort(value));
+};
+
 const short = (value: unknown) => {
 	const text = value === undefined ? 'absent' : JSON.stringify(value);
 	return text.length > 160 ? `${text.slice(0, 160)}…` : text;

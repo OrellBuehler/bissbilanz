@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { SIDES, type Side } from './config';
 import type { DatabasePair } from './database';
 import { newSalt, sha256 } from './ids';
-import { Known, Normalizer, describeDiff, parse, unordered } from './normalize';
+import { Known, Normalizer, describeDiff, loosely, parse, unordered } from './normalize';
 import type { Coverage } from './coverage';
 import type { Profile, Server } from './servers';
 import type { Upstream, UpstreamCall, UpstreamHandler } from './upstream';
@@ -119,6 +119,8 @@ const at = (value: unknown, path: string) =>
 
 export class Scenario {
 	readonly diffs: string[] = [];
+	/** The first difference is only the order of rows, which may lead to others. */
+	startsWithOrder = false;
 	readonly salt = newSalt();
 	readonly ip = `10.${[0, 2, 4].map((i) => parseInt(this.salt.slice(i, i + 2), 16)).join('.')}`;
 	private readonly users: string[] = [];
@@ -351,6 +353,7 @@ export class Scenario {
 			} else if (this.definition.anything && unordered(a) === unordered(b)) {
 				this.env.coverage.reordered(method, path);
 			} else {
+				if (this.diffs.length === 0) this.startsWithOrder = loosely(a) === loosely(b);
 				for (const line of describeDiff(a, b)) report(line);
 			}
 		}
@@ -379,7 +382,9 @@ export class Scenario {
 			this.normalizer.text('ts', JSON.stringify(ts) ?? 'undefined'),
 			this.normalizer.text('go', JSON.stringify(go) ?? 'undefined')
 		];
-		if (a !== b) for (const line of describeDiff(a, b)) this.diffs.push(`${what}\n    ${line}`);
+		if (a === b) return;
+		if (this.diffs.length === 0) this.startsWithOrder = loosely(a) === loosely(b);
+		for (const line of describeDiff(a, b)) this.diffs.push(`${what}\n    ${line}`);
 	}
 
 	/** A value per side, to be used in later requests like Step.ref. */

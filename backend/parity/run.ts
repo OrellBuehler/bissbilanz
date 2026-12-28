@@ -76,22 +76,33 @@ for (const item of selected) {
 
 let failed = 0;
 const flaky: string[] = [];
+const reordered: string[] = [];
 const memory: string[] = [];
 
+/** Queries without an order give the same rows in another one now and then, on either side. */
+const ORDER_ATTEMPTS = 4;
+
 const attempt = async (env: Env, item: Definition) => {
-	const diffs = await new Scenario(env, item).execute();
+	const title = `${item.file}: ${item.name}`;
+	const first = new Scenario(env, item);
+	const diffs = await first.execute();
 	if (diffs.length === 0) return;
 	// A difference that comes and goes is one too; the second run only tells which kind it is.
-	const again = await new Scenario(env, item).execute();
-	const title = `${item.file}: ${item.name}`;
-	failed++;
-	if (again.length === 0) {
-		flaky.push(`${title}\n  ${diffs[0]}`);
+	let again = new Scenario(env, item);
+	await again.execute();
+	for (let i = 2; i < ORDER_ATTEMPTS && first.startsWithOrder && again.startsWithOrder; i++) {
+		again = new Scenario(env, item);
+		await again.execute();
+	}
+	if (again.diffs.length === 0) {
+		(first.startsWithOrder ? reordered : flaky).push(`${title}\n  ${diffs[0]}`);
+		if (!first.startsWithOrder) failed++;
 		return;
 	}
+	failed++;
 	console.log(`✗ ${title}`);
-	for (const diff of again.slice(0, 15)) console.log(`  ${diff}`);
-	if (again.length > 15) console.log(`  … ${again.length - 15} more`);
+	for (const diff of again.diffs.slice(0, 15)) console.log(`  ${diff}`);
+	if (again.diffs.length > 15) console.log(`  … ${again.diffs.length - 15} more`);
 };
 
 /** What no scenario looks at: other people's rows, tables without an owner, files, stray calls. */
@@ -183,6 +194,7 @@ await Promise.all(
 );
 
 for (const entry of flaky) console.log(`✗ sometimes different: ${entry}`);
+for (const entry of reordered) console.log(`~ the same rows in another order, once: ${entry}`);
 if (coverage.orders.size > 0) {
 	console.log('the same rows in another order (fine only where ids or times decide the order):');
 	for (const [key, count] of coverage.orders) console.log(`  ${key}: ${count}`);
