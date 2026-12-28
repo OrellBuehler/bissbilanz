@@ -150,3 +150,167 @@ scenario('mcp stats: an account without anything', async (t) => {
 	await client.call('get_streaks', {});
 	await client.call('get_maintenance_calories', {});
 });
+
+const ZONES = [
+	'Europe/Zurich',
+	'Pacific/Kiritimati',
+	'Pacific/Pago_Pago',
+	'Australia/Lord_Howe',
+	'America/Santiago'
+];
+
+/** A moment before the clocks go forward, and one that is already next year in Zurich. */
+const NOWS: [string, string][] = [
+	['spring', '2026-03-29T00:59:59.999Z'],
+	['newyear', '2026-12-31T23:00:00.000Z']
+];
+
+/** One entry, one weight and a supplement on each of a few days around today. */
+const sparse = async (t: Scenario, user: User, today: string, offsets: number[]) => {
+	const food = t.id(`${user.id}:food`);
+	const pill = t.id(`${user.id}:pill`);
+	await insert(t, 'foods', [
+		{
+			id: food,
+			user_id: user.id,
+			name: 'Brot',
+			serving_size: 100,
+			serving_unit: 'g',
+			calories: 250,
+			protein: 9,
+			carbs: 45,
+			fat: 3,
+			fiber: 6,
+			iron: 2,
+			sodium: 500
+		}
+	]);
+	await insert(t, 'foods', [
+		{
+			id: pill,
+			user_id: user.id,
+			name: 'Pille',
+			kind: 'supplement',
+			serving_size: 1,
+			serving_unit: 'g',
+			calories: 0,
+			protein: 0,
+			carbs: 0,
+			fat: 0,
+			fiber: 0,
+			vitamin_d: 20,
+			iron: 30
+		}
+	]);
+	await insert(
+		t,
+		'food_entries',
+		offsets.flatMap((offset, i) => [
+			{
+				id: t.id(`${user.id}:entry-${i}`),
+				user_id: user.id,
+				date: day(today, offset),
+				meal_type: 'Lunch',
+				food_id: food,
+				servings: i + 1,
+				eaten_at: `${day(today, offset)}T16:30:00Z`
+			},
+			{
+				id: t.id(`${user.id}:taken-${i}`),
+				user_id: user.id,
+				date: day(today, offset),
+				meal_type: 'Breakfast',
+				food_id: pill,
+				servings: 1,
+				eaten_at: `${day(today, offset)}T05:00:00Z`
+			}
+		])
+	);
+	await insert(
+		t,
+		'weight_entries',
+		offsets.map((offset, i) => ({
+			id: t.id(`${user.id}:weight-${i}`),
+			user_id: user.id,
+			entry_date: day(today, offset),
+			weight_kg: 80 - i / 7,
+			logged_at: `${day(today, offset)}T06:00:00Z`
+		}))
+	);
+};
+
+const everyToday = async (client: ReturnType<typeof mcp>) => {
+	for (const name of [
+		'get_weekly_stats',
+		'get_monthly_stats',
+		'get_top_foods',
+		'get_streaks',
+		'get_maintenance_calories',
+		'get_nutrient_gaps',
+		'get_eating_patterns',
+		'get_meal_plan_context',
+		'get_daily_status'
+	]) {
+		await client.call(name, {});
+	}
+	await client.call('get_top_foods', { days: 1 });
+	await client.call('find_nutrient_sources', { nutrients: ['iron', 'vitaminD'] });
+};
+
+for (const [label, now] of NOWS) {
+	scenario(
+		`mcp stats: today at the turn of ${label}`,
+		async (t) => {
+			const utc = now.slice(0, 10);
+			for (const zone of ZONES) {
+				const user = await t.user({ empty: true });
+				await preferences(t, user, { time_zone: zone });
+				await sparse(t, user, utc, [-30, -29, -7, -6, -2, -1, 0, 1, 2]);
+				await everyToday(await connected(t, user));
+			}
+		},
+		{ serial: true, profile: { name: `mcp stats ${label}`, now } }
+	);
+}
+
+scenario('mcp stats: one entry, and days far from today', async (t) => {
+	const today = new Date(t.now()).toISOString().slice(0, 10);
+	for (const offsets of [[0], [-1], [-2], [1], [-730], [-731], [-732, -731, -730, -729], [400]]) {
+		const user = await t.user({ empty: true });
+		await sparse(t, user, today, offsets);
+		const client = await connected(t, user);
+		await client.call('get_streaks', {});
+		await client.call('get_maintenance_calories', {});
+		await client.call('get_nutrient_gaps', { minCoverage: 0 });
+		await client.call('get_eating_patterns', {});
+		await client.call('get_calendar_stats', { month: day(today, offsets[0]).slice(0, 7) });
+	}
+});
+
+// The years 0000 and 0013 to 0099 are left out: the calendar stops the TypeScript server there.
+scenario('mcp stats: days the calendar does not have', async (t) => {
+	const user = await t.user();
+	const client = await connected(t, user);
+	const odd = ['2026-02-29', '2026-02-31', '2026-04-31', '2026-00-10', '2026-01-00', '9999-99-99'];
+	for (const value of odd) {
+		for (const name of [
+			'get_daily_breakdown',
+			'get_meal_breakdown',
+			'get_food_diversity',
+			'get_sleep_food_correlation',
+			'get_weight_food_series',
+			'get_daily_nutrients',
+			'get_weekly_stats'
+		]) {
+			await client.call(name, { startDate: value, endDate: '2026-05-03' });
+			await client.call(name, { startDate: '2020-01-01', endDate: value });
+		}
+		await client.call('get_nutrient_gaps', { endDate: value });
+		await client.call('get_nutrient_gaps', { startDate: value });
+		await client.call('get_eating_patterns', { endDate: value });
+		await client.call('get_maintenance_calories', { endDate: value });
+	}
+	for (const month of ['0001-05', '0012-12', '0100-01', '9999-01']) {
+		await client.call('get_calendar_stats', { month });
+	}
+});
