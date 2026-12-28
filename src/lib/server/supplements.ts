@@ -334,6 +334,8 @@ export const createSupplement = (
 		const db = getDB();
 		const { ingredients: ingredientsData, ...data } = parsed;
 		const schedule = resolveScheduleWrite(data);
+		const scheduleStartDate =
+			data.scheduleStartDate ?? todayInTimeZone(await getUserTimeZone(userId));
 
 		return db.transaction(async (tx) => {
 			const [created] = await tx
@@ -342,8 +344,7 @@ export const createSupplement = (
 					userId,
 					name: data.name,
 					...schedule,
-					scheduleStartDate:
-						data.scheduleStartDate ?? todayInTimeZone(await getUserTimeZone(userId)),
+					scheduleStartDate,
 					isActive: data.isActive ?? true,
 					sortOrder: data.sortOrder ?? 0,
 					timeOfDay: data.timeOfDay ?? null,
