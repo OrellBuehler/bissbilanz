@@ -95,6 +95,13 @@ export class Server {
 			stdio: ['ignore', log, log]
 		});
 		children.add(child);
+		child.once('exit', (code, signal) => {
+			if (!children.delete(child)) return;
+			console.error(
+				`the ${side} server (${profile.name}) ended by itself: ${signal ?? `exit ${code}`}\n` +
+					readFileSync(logFile, 'utf8').slice(-20_000)
+			);
+		});
 		const server = new Server(side, `http://127.0.0.1:${port}`, logFile, uploads, child);
 		await server.ready();
 		return server;
@@ -132,11 +139,11 @@ export class Server {
 	 */
 	async stop() {
 		if (this.child.exitCode !== null || this.child.signalCode !== null) return;
+		children.delete(this.child);
 		const gone = new Promise<void>((resolve) => this.child.once('exit', () => resolve()));
 		this.child.kill(this.side === 'ts' ? 'SIGKILL' : 'SIGTERM');
 		const timer = setTimeout(() => this.child.kill('SIGKILL'), 5000);
 		await gone;
-		children.delete(this.child);
 		clearTimeout(timer);
 	}
 }
