@@ -422,3 +422,138 @@ scenario(
 	},
 	refused
 );
+
+scenario(
+	'writes that need a confirmation only because of what they change',
+	async (t) => {
+		const user = await claudeUser(t);
+		const id = user.ids;
+		await t.sql(`UPDATE foods SET image_url = '/uploads/a.webp' WHERE id = $1`, [id.foodUnicode]);
+		const calls = [
+			use('update_food', { foodId: id.foodFull, calories: 1 }),
+			use('update_food', { foodId: id.foodUnicode, imageUrl: null }),
+			use('update_food', { foodId: id.foodVitaminD, calories: 2 }),
+			use('update_recipe', { recipeId: id.recipeFull, totalServings: 9 }),
+			use('update_recipe', { recipeId: id.recipeHalf, imageUrl: null }),
+			use('set_day_properties', { date: '2026-03-02', notes: null }),
+			use('set_food_labels', { foodId: id.foodFull, labels: ['banana'] }),
+			use('set_recipe_labels', { recipeId: id.recipeFull, labels: ['soup'] }),
+			use('update_preferences', { visibleNutrients: ['iron'] }),
+			use('update_food', { foodId: 'nonsense', calories: 1 })
+		];
+		chats(t, { changing: [calls, [text('Done.')], [text('Done.')]] });
+		const c = await conversation(t, user);
+		await c.send('changing', 'changing');
+		for (let i = 0; i < calls.length; i++) {
+			await idle(t, user);
+			const { ts } = await t.db.both(
+				`SELECT 1 FROM chat_runs WHERE user_id = $1 AND status = 'awaiting_confirmation'`,
+				[user.id]
+			);
+			if (ts.length === 0) break;
+			const card = await c.detail(`card ${i}`);
+			await decide(t, user, action(card), 'reject');
+		}
+		await c.detail();
+		await c.events();
+	},
+	chat
+);
+
+scenario(
+	'a resumed run does not run again what was started before',
+	async (t) => {
+		const user = await claudeUser(t);
+		const uses = [
+			use('delete_entry', { entryId: user.ids.entryFood }, 'toolu_card'),
+			use('log_weight', { weightKg: 71 }, 'toolu_done'),
+			use('log_weight', { weightKg: 72 }, 'toolu_started'),
+			use('delete_entry', { entryId: user.ids.entryRecipe }, 'toolu_approved'),
+			use('delete_entry', { entryId: user.ids.entryQuick }, 'toolu_rejected'),
+			use('delete_entry', { entryId: user.ids.entryQuick }, 'toolu_cancelled'),
+			{ type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: { query: 'x' } }
+		];
+		chats(t, {
+			resumed: [
+				{ content: uses, stop: 'tool_use' },
+				[
+					{ type: 'web_search_tool_result', tool_use_id: 'srvtoolu_1', content: [] },
+					text('Picked up.')
+				]
+			]
+		});
+		const c = await conversation(t, user);
+		await c.send('resumed', 'resumed');
+		const card = await paused(t, user, c, 1);
+		for (const [toolUse, execution, result, status] of [
+			['toolu_done', 'succeeded', '{"ok":true}', null],
+			['toolu_started', 'started', null, null],
+			['toolu_approved', null, null, 'approved'],
+			['toolu_rejected', null, null, 'rejected'],
+			['toolu_cancelled', null, null, 'cancelled']
+		]) {
+			await t.sql(
+				`INSERT INTO chat_tool_calls (id, conversation_id, user_id, run_id, message_id, tool_use_id,
+				   tool_name, kind, input, execution, result_text, action_status, created_at)
+				 SELECT $2, conversation_id, user_id, id, assistant_message_id, $3, 'log_weight', 'write',
+				   '{"weightKg": 73}', $4, $5, $6, now()
+				 FROM chat_runs WHERE user_id = $1`,
+				[user.id, t.id(toolUse!), toolUse, execution, result, status]
+			);
+		}
+		await decide(t, user, action(card), 'approve');
+		await idle(t, user);
+		await c.detail();
+		await c.events();
+	},
+	chat
+);
+
+scenario(
+	'two answers of one user run at once, the third waits',
+	async (t) => {
+		const user = await claudeUser(t);
+		const stalls = [1, 2].map((i) => held([text(`Answer number ${i}`)], 3));
+		chats(t, { first: [stalls[0].turn], second: [stalls[1].turn], third: [[text('Third.')]] });
+		const writing = (count: number) =>
+			t.until(
+				`answer ${count} has begun`,
+				`SELECT 1 FROM chat_events e JOIN chat_runs r ON r.id = e.run_id
+				 WHERE r.user_id = $1 AND e.type = 'text_delta' HAVING count(*) >= $2`,
+				[user.id, count]
+			);
+		const open = [];
+		for (const [i, marker] of ['first', 'second', 'third'].entries()) {
+			const c = await conversation(t, user, marker);
+			await c.send(marker, marker);
+			if (i < 2) {
+				await asked(t, marker, stalls[i].arrived);
+				await writing(i + 1);
+			}
+			open.push(c);
+		}
+		await open[2].detail('waiting for a free slot');
+		await t.req(user, 'GET', '/api/chat/conversations');
+		await t.req(user, 'DELETE', open[2].path, { status: 204 });
+		const next = await conversation(t, user, 'fourth');
+		await next.send('third', 'third');
+		for (const stall of stalls) stall.release();
+		await idle(t, user, 3);
+		await next.events();
+	},
+	chat
+);
+
+scenario(
+	'the preferences say whether the chat is there',
+	async (t) => {
+		for (const options of [{}, { access: false }]) {
+			const user = await claudeUser(t, options);
+			await t.req(user, 'GET', '/api/preferences');
+		}
+		const broke = await claudeUser(t);
+		await t.sql(`UPDATE claude_access SET monthly_budget_usd = 0 WHERE user_id = $1`, [broke.id]);
+		await t.req(broke, 'GET', '/api/preferences');
+	},
+	chat
+);

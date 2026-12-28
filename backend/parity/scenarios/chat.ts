@@ -1,7 +1,8 @@
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { claudeUser, results, text, thinking, use, type Turn } from '../lib/claude';
-import { broken, chat, chats, conversation, idle } from '../lib/chat';
+import { claudeUser, asked, results, text, thinking, use, type Turn } from '../lib/claude';
+import { addModel, withCleanGlobals } from '../lib/admin';
+import { broken, chat, chats, conversation, held, idle } from '../lib/chat';
 import { scenario, type Scenario, type User } from '../lib/scenario';
 
 const MISSING = '123e4567-e89b-42d3-a456-426614174000';
@@ -488,6 +489,11 @@ scenario(
 					message: 'Your credit balance is too low to access the Anthropic API.'
 				},
 				[text('never')]
+			],
+			midway: [
+				[use('list_meal_types', {})],
+				{ error: 529, type: 'overloaded_error' },
+				[text('Finished by the second.')]
 			]
 		});
 		const c = await conversation(t, user);
@@ -500,6 +506,23 @@ scenario(
 		await d.send('credit', 'credit please');
 		await idle(t, stuck);
 		await d.events();
+		const other = await claudeUser(t);
+		await t.sql(
+			`UPDATE claude_access SET model = 'claude-sonnet-5', fallback_models = '{claude-haiku-5-5}'
+			 WHERE user_id = $1`,
+			[other.id]
+		);
+		const e = await conversation(t, other, 'midway');
+		await e.send('midway', 'midway');
+		await idle(t, other);
+		await e.events();
+		// Another model gets its own prompt, kept for the conversation from here on.
+		await t.sql(`UPDATE claude_access SET model = 'claude-haiku-5-5' WHERE user_id = $1`, [
+			user.id
+		]);
+		await c.send('midway-next', 'midway again');
+		await idle(t, user, 4);
+		await c.events();
 	},
 	{ ...chat, profile: { ...chat.profile, name: 'claude-fallback' } }
 );
@@ -594,4 +617,72 @@ scenario(
 		await c.send('full', 'another', { imageFilenames: [second] }, 409);
 	},
 	{ ...chat, refusals: true }
+);
+
+scenario(
+	'a queued photo waits with its message and goes with it',
+	async (t) => {
+		const user = await claudeUser(t);
+		const first = await upload(t, user, 'kept', 'RIFF-kept');
+		const second = await upload(t, user, 'dropped', 'RIFF-dropped');
+		const stall = held([text('Looking at it now.')], 3);
+		chats(t, { queued: [stall.turn, [text('Seen.')]] });
+		const c = await conversation(t, user);
+		await c.send('one', 'queued photos');
+		await asked(t, 'queued', stall.arrived);
+		await t.until(
+			'the answer has begun',
+			`SELECT 1 FROM chat_events e JOIN chat_runs r ON r.id = e.run_id
+			 WHERE r.user_id = $1 AND e.type = 'text_delta'`,
+			[user.id]
+		);
+		await c.send('two', 'and this', { imageFilenames: [first] }, 202, true);
+		const dropped = await c.send('three', 'not this', { imageFilenames: [second] }, 202, true);
+		await c.send('two', 'and this', { imageFilenames: [second] }, 202, true);
+		await t.req(user, 'DELETE', `${c.path}/queue/${t.id(`message-three-${user.id}`)}`, {
+			status: 204
+		});
+		for (const side of ['ts', 'go'] as const) {
+			const url = String(dropped[side].json.queued.imageUrls[0]);
+			t.same(
+				`the removed photo on ${side}`,
+				existsSync(join(t.uploads[side], url.slice('/uploads/'.length))),
+				false
+			);
+		}
+		stall.release();
+		await idle(t, user, 2);
+		await c.detail();
+		await c.events();
+	},
+	chat
+);
+
+scenario(
+	'a model that cannot read photos takes none',
+	async (t) => {
+		await withCleanGlobals(t, async () => {
+			const user = await claudeUser(t);
+			const model = await addModel(t, `acme/${t.salt}`, { supports_images: false, enabled: true });
+			await t.sql(`UPDATE claude_access SET model = $2 WHERE user_id = $1`, [user.id, model]);
+			const photo = await upload(t, user, 'blind');
+			const c = await conversation(t, user);
+			await c.send('one', 'look', { imageFilenames: [photo] }, 400);
+			await t.sql(
+				`INSERT INTO chat_raw_messages (conversation_id, position, role, content, bytes, image_bytes)
+				 VALUES ($1, 0, 'user', '[]', 2, 100)`,
+				[c.id]
+			);
+			await c.send('two', 'look', {}, 400);
+			await c.detail();
+		});
+	},
+	{
+		serial: true,
+		refusals: true,
+		profile: {
+			name: 'claude-openrouter',
+			env: { ...chat.profile.env, OPENROUTER_API_KEY: 'sk-or-parity' }
+		}
+	}
 );
