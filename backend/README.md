@@ -4,12 +4,12 @@ A drop-in replacement for the server part of Bissbilanz: same address, same envi
 same database, same uploads, same answers down to the byte. The TypeScript code stays the
 authority. Where the two differ, the Go code is wrong.
 
-The Go server answers what is ported and passes everything else on to the SvelteKit server (the
-web pages, for good; API routes, until they are ported). It starts that server itself with the
+The Go server answers the API, MCP, sign-in and uploads and passes everything else, the web pages,
+on to the SvelteKit server. It starts that server itself with the
 command in `PAGES_COMMAND`, or uses the one running at `PAGES_URL`. Either way it runs with
 `PAGES_ONLY=true` and leaves migrations, clean-ups and workers to Go.
 
-Do not deploy it before every background job in the plan (`docs/plans/go-backend.md`) is ported.
+The plan, how sameness is proven and the known differences are in `docs/plans/go-backend.md`.
 
 ## Commands
 
@@ -142,7 +142,7 @@ not need each other in circles. Keep to it. `internal/weight` is the model of a 
   depend on it, and the first error in the original's order wins.
 - Outgoing requests: same URL, method, headers and body, same timeouts and limits, through
   `outbound`. The harness compares them.
-- If something you need belongs to a package that is not ported yet, declare what you need as a
+- If something you need belongs to a package that imports yours, declare what you need as a
   variable in your package (`var NotifyWidgets = func(…) {}`) and list it in your report. Do not
   port into someone else's package.
 - Comments say what the code cannot. Doc comments name the TypeScript function when the name

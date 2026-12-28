@@ -267,8 +267,15 @@ const merges = (user: User): Step[] => {
 };
 
 /** After ten writes that ran at once, every further one waits, whatever it is. */
-const budget = (user: User): Step[] => {
+const budget = async (t: Scenario, user: User): Promise<Step[]> => {
 	const id = user.ids;
+	// The result of an update lists the entry's day in no fixed order, so it has the day to itself.
+	const alone = t.id(`alone-${user.id}`);
+	await t.sql(
+		`INSERT INTO food_entries (id, user_id, date, meal_type, servings, quick_name, quick_calories)
+		 VALUES ($1, $2, '2026-05-21', 'Lunch', 1, 'Alone', 100)`,
+		[alone, user.id]
+	);
 	const water = (i: number) =>
 		call('set_day_properties', { date: `2026-05-1${i}`, waterMl: 100 + i }, 'none');
 	return [
@@ -284,7 +291,7 @@ const budget = (user: User): Step[] => {
 			fiberGoal: 30
 		}),
 		call('log_weight', { weightKg: 80.5, date: '2026-03-10' }),
-		call('update_entry', { entryId: id.entryFood, servings: 2, notes: null }),
+		call('update_entry', { entryId: alone, servings: 2, notes: null }),
 		call('log_supplement', { supplementId: id.supplementSpecificDays }, 'reject'),
 		call('update_recipe', { recipeId: id.recipeFull, name: 'Nur der Name' }),
 		call('update_food', { foodId: id.foodMagnesium, name: 'Mg', ratingNote: '' }),
@@ -379,8 +386,11 @@ cards('chat cards: missing, foreign and bad arguments', (t) =>
 );
 
 cards('chat cards: writes past the limit', async (t) => {
-	await batch(t, 'budget-en', budget);
-	await batch(t, 'budget-de', budget, { locale: 'de', zone: 'Pacific/Kiritimati' });
+	await batch(t, 'budget-en', (user) => budget(t, user));
+	await batch(t, 'budget-de', (user) => budget(t, user), {
+		locale: 'de',
+		zone: 'Pacific/Kiritimati'
+	});
 });
 
 cards('chat cards: too many lines, long values', (t) =>

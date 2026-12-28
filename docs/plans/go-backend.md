@@ -75,7 +75,7 @@ Parts within a phase are ported at the same time, each with its scenarios and a 
    in the database has to be undone.
 
 The switch is all or nothing for background work: with `PAGES_ONLY=true` the SvelteKit server
-runs none, so every job has to be in Go first.
+runs none. A new job in `src/hooks.server.ts` needs its counterpart in `cmd/server/main.go`.
 
 ## Keeping up with main
 
@@ -97,3 +97,7 @@ Accepted because no client can depend on them:
 - Supplements created at the same moment do not wait for each other.
 - A few inputs the original cannot cope with are answered with an error.
 - Calls to the AI service carry no `x-stainless-*` headers, which only describe the client library.
+- JSON nested more than 10,000 levels deep is refused; the original stops at about 20,000.
+- An `infinity` timestamp written into the database by hand no longer breaks the account export.
+- Meal types named `constructor` or `__proto__` are ordinary names in MCP texts.
+- Requests to other services offer gzip only as compression.

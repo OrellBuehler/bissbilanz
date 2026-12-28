@@ -47,7 +47,7 @@ const INSIDE = [
 	'rolls the whole rename back when a carried write fails', // a database that fails on demand
 	'reopening a task through PATCH', // a model played in the process
 	'requeues the run when every proposed item went stale',
-	'reports the capability next to the preferences',
+	'reports the capability next to the preferences', // a mocked key; compared in chat-runs.ts
 	'reports unavailable for a user without access'
 ];
 

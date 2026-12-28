@@ -474,8 +474,20 @@ export class Scenario {
 			this.diffs.push(`scenario stopped: ${error instanceof Error ? error.stack : String(error)}`);
 		} finally {
 			for (const undo of this.undo) undo();
+			await this.setRetriesAside();
 		}
 		return this.diffs;
+	}
+
+	/** A retry due in a minute would run in the middle of a later scenario, on each side at its own time. */
+	private async setRetriesAside() {
+		for (const table of ['claude_task_runs', 'claude_task_corrections']) {
+			await this.db.both(
+				`UPDATE ${table} SET next_attempt_at = next_attempt_at + interval '1 year'
+				 WHERE state = 'retry_wait' AND user_id = ANY($1)`,
+				[this.users]
+			);
+		}
 	}
 }
 

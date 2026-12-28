@@ -118,20 +118,14 @@ func failure(message string) *Result {
 
 const internalError = "Internal error. The request could not be completed."
 
-var errNotPorted = errors.New("mcp: no handler for this tool")
-
 // run calls a handler; a panic of it is an error like any other.
 func run(ctx context.Context, userID, name string, args any) (out any, err error) {
-	call := handlers[name]
-	if call == nil {
-		return nil, errNotPorted
-	}
 	defer func() {
 		if v := recover(); v != nil {
 			err = fmt.Errorf("panic: %v", v)
 		}
 	}()
-	return call(ctx, userID, args)
+	return handlers[name](ctx, userID, args)
 }
 
 // safe is safe(): the result of a tool, whatever its handler did.
@@ -233,7 +227,7 @@ func prepareCall(ctx context.Context, userID, name string, raw any) (*js.Object,
 		payload, err := run(ctx, userID, name, args)
 		var result *Result
 		// get_ai_task is registered without safe() and reports its own errors.
-		if err != nil && name == "get_ai_task" && !errors.Is(err, errNotPorted) {
+		if err != nil && name == "get_ai_task" {
 			result = failure(db.ClientText(err))
 		} else {
 			result = safe(ctx, payload, err)
