@@ -1,3 +1,4 @@
+import { preferences } from '../lib/diary';
 import { mcp } from '../lib/mcp';
 import { scenario, type Scenario, type User } from '../lib/scenario';
 
@@ -158,3 +159,45 @@ scenario('diary: a meal type the database cannot read', async (t) => {
 	await client.call('update_entry', { entryId: user.ids.entryFood, mealType: 'a\u0000b' });
 	await client.call('update_entry', { entryId: user.ids.entryFood, notes: 'a\u0000b' });
 });
+
+for (const [label, now] of [
+	['spring', '2026-03-28T23:30:00Z'],
+	['autumn', '2026-10-24T22:30:00Z']
+] as const) {
+	scenario(
+		`diary: today by zone, ${label}`,
+		async (t) => {
+			for (const zone of [
+				'Europe/Zurich',
+				'Pacific/Kiritimati',
+				'Pacific/Pago_Pago',
+				'utc',
+				'+05:30',
+				'',
+				'No/Where'
+			]) {
+				const user = await t.user();
+				await preferences(t, user, { time_zone: zone });
+				const client = await connected(t, user);
+				const { ids } = user;
+				await client.call('get_daily_status', {});
+				await client.call('list_entries', {});
+				await client.call('log_food', { mealType: 'Lunch', servings: 1, foodId: ids.foodFull });
+				await client.call('copy_entries', { fromDate: '2026-03-02' });
+				await client.call('get_supplement_status', {});
+				const s = await client.call('create_supplement', {
+					name: 'Zink',
+					scheduleType: 'daily',
+					ingredients: [{ food: { name: 'Zink' } }]
+				});
+				await client.call('log_supplement', { name: 'zin' });
+				await client.call('unlog_supplement', { supplementId: s.ref('supplementId') });
+				await client.call('log_sleep', { durationMinutes: 400, quality: 5 });
+				await client.call('get_meal_plan', {});
+				await client.call('create_shopping_list', {});
+				await client.call('log_weight', { weightKg: 70 });
+			}
+		},
+		{ profile: { name: `mcp diary ${label}`, now } }
+	);
+}
