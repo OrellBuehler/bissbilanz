@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
 	CLAUDE_PROFILE,
 	asked,
@@ -339,6 +341,70 @@ scenario(
 		}
 		t.upstreamCalls();
 		await t.sql(`DELETE FROM claude_task_ledger`);
+	},
+	claude
+);
+
+scenario(
+	'ai task run: photos that cannot be sent',
+	async (t) => {
+		const user = await claudeUser(t, { autoLog: true, empty: true });
+		const other = await t.user({ empty: true });
+		const names = ['mine', 'theirs', 'unowned', 'huge', 'lost'];
+		const files = Object.fromEntries(names.map((name) => [name, `${t.id(`photo-${name}`)}.webp`]));
+		for (const side of ['ts', 'go'] as const) {
+			for (const name of names.filter((n) => n !== 'lost')) {
+				writeFileSync(
+					join(t.uploads[side], files[name]!),
+					Buffer.alloc(name === 'huge' ? 4 * 1024 * 1024 + 1 : 16, 7)
+				);
+			}
+		}
+		for (const name of names.filter((n) => n !== 'unowned')) {
+			await t.sql(`INSERT INTO uploads (filename, user_id) VALUES ($1, $2)`, [
+				files[name],
+				name === 'theirs' ? other.id : user.id
+			]);
+		}
+		conversations(t, { 'see-photos.': [done('Nothing to eat.')], 'see-none.': [done('Nothing.')] });
+		await t.sql(
+			`INSERT INTO ai_tasks (id, user_id, description, photo_urls, date)
+			 VALUES ($1, $2, 'see-photos.', $3, '2026-03-10'), ($4, $2, 'see-none.', $5, '2026-03-10')`,
+			[
+				t.id('seen'),
+				user.id,
+				names.map((name) => `/uploads/${files[name]}`),
+				t.id('unseen'),
+				[`/uploads/${files.theirs}`, `/uploads/${files.lost}`, 'https://a/x.webp']
+			]
+		);
+		let runs = 0;
+		for (const id of ['seen', 'unseen']) {
+			await t.req(user, 'PATCH', `/api/ai-tasks/${t.id(id)}`, { body: { status: 'pending' } });
+			await settled(t, user, ++runs);
+		}
+		t.upstreamCalls();
+	},
+	claude
+);
+
+scenario(
+	'ai task run: a long tool result is cut between UTF-16 units',
+	async (t) => {
+		const user = await claudeUser(t, { autoLog: true, empty: true });
+		// One name is one unit longer than the other, so one of the two cuts falls
+		// inside a surrogate pair.
+		for (const name of ['even ', 'odds x']) {
+			await t.sql(
+				`INSERT INTO foods (id, user_id, name, serving_size, serving_unit, calories, protein, carbs, fat, fiber)
+				 VALUES ($1, $2, $3, 100, 'g', 1, 1, 1, 1, 1)`,
+				[t.id(name), user.id, name + '🥣'.repeat(5000)]
+			);
+		}
+		const search = (query: string) => use('search_foods', { query, limit: 5 });
+		conversations(t, { 'cut-long.': [[search('even'), search('odds')], done('Cut.')] });
+		await runTask(t, user, 'cut-long.');
+		t.upstreamCalls();
 	},
 	claude
 );
