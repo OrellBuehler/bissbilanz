@@ -329,10 +329,13 @@ scenario(
 	'enrichment: a retry after a refusal, and a cancel while waiting',
 	async (t) => {
 		const user = await t.user({ empty: true });
-		let refusals = 1;
-		off(t, () => (refusals-- > 0 ? { status: 429, headers: { 'retry-after': '1' } } : found({})));
-		// Each side asks for itself.
-		refusals = 2;
+		// One refusal for each side.
+		const refused = new Set<string>();
+		t.mock(offHost, (call) => {
+			if (refused.has(call.side)) return found({});
+			refused.add(call.side);
+			return { status: 429, headers: { 'retry-after': '1' } };
+		});
 		await make(t, user, [
 			[1, { barcode: '7610000004001' }],
 			[2, { barcode: '7610000004002' }]
