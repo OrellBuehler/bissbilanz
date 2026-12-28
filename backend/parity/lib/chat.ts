@@ -1,5 +1,5 @@
 import { CLAUDE_HOST, CLAUDE_PROFILE, answer, type ModelRequest, type Turn } from './claude';
-import type { Scenario, User } from './scenario';
+import type { RequestOptions, Scenario, User } from './scenario';
 import type { UpstreamReply } from './upstream';
 
 export const chat = { serial: true, profile: CLAUDE_PROFILE };
@@ -146,12 +146,14 @@ export async function conversation(t: Scenario, user: User, name = 'c') {
 			text: string,
 			body: Record<string, unknown> = {},
 			status = 202,
-			queue = false
+			queue = false,
+			options: RequestOptions = {}
 		) =>
 			t.req(user, 'POST', `${path}/${queue ? 'queue' : 'messages'}`, {
 				body: { id: t.id(`message-${message}-${user.id}`), text, ...body },
 				status,
-				note: `${name}: ${message}`
+				note: `${name}: ${message}`,
+				...options
 			}),
 		detail: (note = name) => t.req(user, 'GET', path, { note }),
 		events: (note = name, query: Record<string, number> = {}) =>
