@@ -70,6 +70,14 @@ func parseTarget(raw string) (*weburl.URL, error) {
 	return u, nil
 }
 
+// CheckImageURL refuses a link that is not downloaded at all, without asking
+// anyone. The original does so before its first await, so of several such links
+// the first one in order is the one that failed first.
+func CheckImageURL(raw string) error {
+	_, err := parseTarget(raw)
+	return err
+}
+
 // resolvePublic resolves the host once and refuses it unless every address is
 // public. The download then dials these addresses, so the name is not resolved
 // again.

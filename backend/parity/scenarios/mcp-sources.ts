@@ -162,3 +162,20 @@ scenario(
 	},
 	{ serial: true, profile: { name: 'mcp-swiss', env: {} } }
 );
+
+scenario(
+	'mcp sources: the search limit is shared with the route',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		const client = await connected(t, user);
+		t.mock(OFF, () => ({ json: { count: 0, products: [] } }));
+		for (let i = 0; i < 6; i++) {
+			await client.call('search_openfoodfacts', { query: `tool ${i}` });
+			await t.req(user, 'GET', `/api/openfoodfacts/search?q=route+${i}`);
+		}
+		await client.call('search_openfoodfacts', { query: 'tool 0' });
+		await t.req(user, 'GET', '/api/openfoodfacts/search?q=tool+1');
+		await client.call('search_openfoodfacts', { query: 'ROUTE  1' });
+	},
+	{ serial: true, profile: { name: 'mcp-off-limit', env: {} } }
+);

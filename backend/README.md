@@ -4,9 +4,10 @@ A drop-in replacement for the server part of Bissbilanz: same address, same envi
 same database, same uploads, same answers down to the byte. The TypeScript code stays the
 authority. Where the two differ, the Go code is wrong.
 
-The Go server answers what is ported and passes everything else on to the SvelteKit server
-named by `PAGES_URL` (the web pages, for good; API routes, until they are ported). That server
-then runs with `PAGES_ONLY=true` and leaves migrations, clean-ups and workers to Go.
+The Go server answers what is ported and passes everything else on to the SvelteKit server (the
+web pages, for good; API routes, until they are ported). It starts that server itself with the
+command in `PAGES_COMMAND`, or uses the one running at `PAGES_URL`. Either way it runs with
+`PAGES_ONLY=true` and leaves migrations, clean-ups and workers to Go.
 
 Do not deploy it before every background job in the plan (`docs/plans/go-backend.md`) is ported.
 
@@ -15,12 +16,13 @@ Do not deploy it before every background job in the plan (`docs/plans/go-backend
 From the repository root. The harness needs Docker and builds what it needs itself.
 
 ```bash
-bun backend/parity/run.ts                         # everything, about 10 s
+bun backend/parity/run.ts                         # everything, a few minutes
 bun backend/parity/run.ts foods '^recipes: copy'  # scenarios whose "file: name" matches
 bun backend/parity/run.ts foods --lines='^internal/foods'   # Go lines nothing has run yet
 bun backend/parity/run.ts foods --coverage='/api/foods'     # endpoints and statuses not compared
 bun backend/parity/run.ts --fuzz=40 '/api/foods'            # random requests, compared the same way
 bun backend/parity/run.ts foods --ts-only         # checks the scenario itself, TypeScript on both sides
+bun backend/parity/run.ts foods --one-connection  # hangs where a transaction wants a second connection
 bun backend/parity/run.ts foods --keep            # keeps logs in backend/.parity/runs/<run>/
 
 cd backend && gofmt -l . && go vet ./... && go test ./...

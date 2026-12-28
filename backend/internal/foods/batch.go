@@ -60,7 +60,7 @@ func BatchAction(ctx context.Context, userID string, input BatchInput) ([]*js.Ob
 			result, err := Delete(ctx, userID, id, force)
 			switch {
 			case err != nil:
-				results = append(results, js.NewObject("id", id, "ok", false, "error", err.Error()))
+				results = append(results, js.NewObject("id", id, "ok", false, "error", db.ClientText(err)))
 			case !result.Blocked:
 				results = append(results, js.NewObject("id", id, "ok", true))
 			// Force cannot override this, so it must not offer the retry.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/widgets"
@@ -233,7 +234,7 @@ func prepareCall(ctx context.Context, userID, name string, raw any) (*js.Object,
 		var result *Result
 		// get_ai_task is registered without safe() and reports its own errors.
 		if err != nil && name == "get_ai_task" && !errors.Is(err, errNotPorted) {
-			result = failure(err.Error())
+			result = failure(db.ClientText(err))
 		} else {
 			result = safe(ctx, payload, err)
 		}

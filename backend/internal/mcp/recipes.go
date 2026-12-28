@@ -75,6 +75,13 @@ func importStepImages(ctx context.Context, userID string, payload *js.Object, ke
 	for batch := range slices.Chunk(links, stepImageConcurrency) {
 		var wait sync.WaitGroup
 		for _, url := range batch {
+			// Before any download of the batch can fail.
+			if err := images.CheckImageURL(url); err != nil {
+				mu.Lock()
+				failures = append(failures, failure{url, err})
+				mu.Unlock()
+				continue
+			}
 			wait.Go(func() {
 				name, err := images.ImportImageFromURL(ctx, url, userID,
 					images.Options{MaxDim: images.RecipeStepMaxDim, Inside: true})
