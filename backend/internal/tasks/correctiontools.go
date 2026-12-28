@@ -240,10 +240,10 @@ func (c *correctionContext) describeFood(ctx context.Context, foodID string) (*j
 		}
 	}
 	copyKey("name")
-	out.Set("brand", food.Get("brand"))
+	out.Set("brand", orNull(food.Get("brand")))
 	copyKey("servingSize")
 	copyKey("servingUnit")
-	out.Set("barcode", food.Get("barcode"))
+	out.Set("barcode", orNull(food.Get("barcode")))
 	for _, key := range macroKeys {
 		copyKey(key)
 	}
@@ -494,7 +494,7 @@ func (c *correctionContext) stageEntryAdd(ctx context.Context, input any) (*js.O
 		if key == "eatenAt" {
 			fields.Set(key, log.eatenAt)
 		} else {
-			fields.Set(key, log.parsed.Get(key))
+			fields.Set(key, orNull(log.parsed.Get(key)))
 		}
 	}
 	entry := &plannedEntry{id: auth.NewUUID(), fields: fields}

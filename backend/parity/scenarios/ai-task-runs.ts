@@ -1,0 +1,397 @@
+import {
+	CLAUDE_PROFILE,
+	claudeUser,
+	conversations,
+	done,
+	results,
+	runTask,
+	text,
+	thinking,
+	use,
+	type Block,
+	type Turn
+} from '../lib/claude';
+import { scenario, type Scenario } from '../lib/scenario';
+
+const OFF = 'world.openfoodfacts.org';
+const MISSING = '123e4567-e89b-12d3-a456-426614174000';
+const claude = { serial: true, profile: CLAUDE_PROFILE };
+
+const log = (values: Record<string, unknown>) => ({
+	foodId: null,
+	recipeId: null,
+	servings: 1,
+	mealType: 'Lunch',
+	eatenAt: null,
+	quickName: null,
+	quickCalories: null,
+	quickProtein: null,
+	quickCarbs: null,
+	quickFat: null,
+	quickFiber: null,
+	quantityDescription: null,
+	...values
+});
+const quick = (name: string, values: Record<string, unknown> = {}) =>
+	use('log_food', log({ quickName: name, quickCalories: 100.5, ...values }));
+
+const food = (values: Record<string, unknown> = {}) => ({
+	name: 'Iced tea',
+	brand: null,
+	servingSize: 330,
+	servingUnit: 'ml',
+	calories: 62.7,
+	protein: 0,
+	carbs: 15,
+	fat: 0,
+	fiber: 0,
+	nutrients: [],
+	swissFoodId: 0,
+	barcode: null,
+	ingredientsText: '',
+	...values
+});
+
+const product = {
+	product_name: 'Cola Parity',
+	brands: 'Marke',
+	quantity: '330 ml',
+	nutriments: {
+		'energy-kcal_100g': 42,
+		proteins_100g: 0,
+		carbohydrates_100g: 10.6,
+		fat_100g: 0,
+		sugars_100g: 10.6
+	},
+	nutriscore_grade: 'e'
+};
+
+const outside = (t: Scenario) => {
+	t.mock(OFF, (call) => {
+		if (call.path.includes('/search')) {
+			const q = new URL(call.path, `https://${OFF}`).searchParams.get('search_terms');
+			if (q === 'down') return { status: 503 };
+			return { json: { count: 1, products: [{ ...product, code: '4000000000079' }] } };
+		}
+		if (call.path.includes('4000000000000')) return { status: 404 };
+		return { json: { status: 1, product } };
+	});
+};
+
+const calls = (t: Scenario) => t.upstreamCalls(undefined, { unordered: true });
+
+scenario(
+	'ai task runs: read tools and refused calls',
+	async (t) => {
+		outside(t);
+		const user = await claudeUser(t, { autoLog: true });
+		const many: Block[] = Array.from({ length: 22 }, () => use('list_recipes', { query: 'zzz' }));
+		conversations(t, {
+			'run-tools': [
+				[
+					thinking(),
+					text('Looking.'),
+					use('search_foods', { query: 'Skyr', limit: 50 }),
+					use('search_foods', { query: '', limit: null }),
+					use('list_recipes', { query: '' }),
+					use('get_recipe', { recipeId: user.ids.recipeFull }),
+					use('get_recipe', { recipeId: MISSING }),
+					use('get_recipe', { recipeId: 'nope' })
+				],
+				[
+					use('find_food_by_barcode', { barcode: '7610000000017' }),
+					use('find_food_by_barcode', { barcode: '4000000000000' }),
+					use('find_food_by_barcode', { barcode: '4000000000079' }),
+					use('search_openfoodfacts', { query: 'cola', limit: 9 }),
+					use('search_openfoodfacts', { query: 'down', limit: null }),
+					use('search_nutrient_database', { query: 'apple' }),
+					use('nothing', {})
+				],
+				[
+					use('log_food', log({ servings: -1 })),
+					use('log_food', log({ mealType: null, quickName: 'x', quickCalories: 1 })),
+					use('log_food', log({ foodId: MISSING })),
+					use('log_food', log({ recipeId: MISSING })),
+					use('log_food', log({ mealType: 'Nope', quickName: 'x', quickCalories: 1 })),
+					use('log_food', log({ quickName: 'x', quickCalories: 1, eatenAt: 'noon' })),
+					use('log_food', log({})),
+					use('log_food', { servings: 'two' }),
+					use('complete_ai_task', { resultSummary: 'too early' }),
+					use('dismiss_ai_task', { reason: 'too early' })
+				],
+				[use('complete_ai_task', { resultSummary: '' }), use('dismiss_ai_task', {})],
+				many,
+				[use('dismiss_ai_task', { reason: 'Nothing to log.' })]
+			]
+		});
+		await runTask(t, user, 'run-tools');
+		calls(t);
+	},
+	claude
+);
+
+scenario(
+	'ai task runs: create and log foods',
+	async (t) => {
+		outside(t);
+		const user = await claudeUser(t, { autoLog: true, locale: 'de' });
+		const cola = food({ name: 'Cola', barcode: '4000000000079', servingSize: 100, carbs: 10.6 });
+		const made: Record<string, string> = {};
+		conversations(t, {
+			'run-create': [
+				[use('find_food_by_barcode', { barcode: '4000000000079' })],
+				[
+					use('create_food', cola),
+					use('create_food', food({ barcode: '7610000000017' })),
+					use('create_food', food({ fdcId: 4, swissFoodId: 5 })),
+					use('create_food', food({ swissFoodId: 290 })),
+					use('create_food', food({ servingSize: -1 })),
+					use('create_food', food({ servingUnit: 'bowl' })),
+					use('create_food', { name: 'x' })
+				],
+				[use('create_food', cola)],
+				(request, side) => {
+					made[side] = results(request)[0].foodId;
+					return [
+						use('create_food', cola),
+						use(
+							'create_food',
+							food({
+								nutrients: [
+									{ nutrient: 'vitaminC', amount: 0 },
+									{ nutrient: 'sugar', amount: 0 },
+									{ nutrient: 'sodium', amount: 12.5 },
+									{ nutrient: 'sodium', amount: 13 }
+								],
+								ingredientsText: 'water',
+								brand: 'Hof',
+								swissFoodId: 290
+							})
+						),
+						use('create_food', food({ barcode: '4000000000086', swissFoodId: 290 }))
+					];
+				},
+				(request, side) => [
+					use('log_food', log({ foodId: made[side], quantityDescription: 'one can' })),
+					use('log_food', log({ foodId: made[side], quantityDescription: 'one can' })),
+					use('log_food', log({ foodId: results(request)[1].foodId, servings: 1.5 })),
+					use(
+						'log_food',
+						log({ recipeId: user.ids.recipeFull, eatenAt: '2026-03-10T23:30:00+05:00' })
+					),
+					quick('Bread', { mealType: 'snack', quickFiber: 2 }),
+					quick('Bread', { mealType: 'snack', quickFiber: 2 })
+				],
+				done('Fertig.')
+			]
+		});
+		await runTask(t, user, 'run-create');
+		await t.req(user, 'GET', '/api/entries', { query: { date: '2026-03-10' } });
+		await t.req(user, 'GET', '/api/foods', { query: { q: 'Cola' } });
+		calls(t);
+		// The ledger keys of new foods hash their random ids.
+		await t.sql(`DELETE FROM claude_task_ledger WHERE summary ~ '(Cola|Iced tea)'`);
+	},
+	claude
+);
+
+scenario(
+	'ai task runs: review and accept',
+	async (t) => {
+		outside(t);
+		const user = await claudeUser(t);
+		conversations(t, {
+			'run-review': [
+				[use('create_food', food({ name: 'Mate', barcode: '4000000000093', calories: 20 }))],
+				(request) => [
+					use('log_food', log({ foodId: results(request)[0].foodId, servings: 2 })),
+					use('log_food', log({ foodId: results(request)[0].foodId, mealType: 'Dinner' })),
+					use('log_food', log({ foodId: user.ids.foodFull, servings: 0.33 })),
+					use('log_food', log({ recipeId: user.ids.recipeFull, servings: 2 })),
+					quick('Cake', { servings: 3 })
+				],
+				done('Please check.')
+			]
+		});
+		const made = await runTask(t, user, 'run-review', { eatenAt: '2026-03-10T07:15:00+01:00' });
+		const accept = `/api/ai-tasks/${made.ref('task.id')}/proposal/accept`;
+		const listed = await t.req(user, 'GET', '/api/ai-tasks', { query: { status: 'pending' } });
+		const item = (n: number) => listed.ref(`tasks.0.claudeProcessing.proposal.items.${n}.id`);
+		await t.req(user, 'POST', accept, { body: { itemIds: [] }, status: 400 });
+		await t.req(user, 'POST', accept, { body: { itemIds: [MISSING] }, status: 400 });
+		await t.req(user, 'POST', accept, { raw: '{', status: 400 });
+		await t.req(user, 'POST', accept, { raw: '[]', status: 400 });
+		await t.req(null, 'POST', accept, { status: 401 });
+		await t.req(user, 'POST', `/api/ai-tasks/${MISSING}/proposal/accept`, { status: 404 });
+		await t.sql(`DELETE FROM food_entries WHERE user_id = $1 AND recipe_id IS NOT NULL`, [user.id]);
+		await t.sql(`DELETE FROM planned_meals WHERE user_id = $1`, [user.id]);
+		await t.sql(`DELETE FROM recipes WHERE user_id = $1 AND name = 'Overnight Oats 🥣'`, [user.id]);
+		await t.req(user, 'POST', accept, { status: 409, note: 'recipe gone' });
+		await t.req(user, 'GET', '/api/ai-tasks', { note: 'stale item dropped' });
+		await t.req(user, 'POST', accept, { body: { itemIds: [item(2), item(0)] } });
+		await t.req(user, 'POST', accept, { status: 409 });
+		await t.req(user, 'GET', '/api/entries', { query: { date: '2026-03-10' } });
+		await t.req(user, 'GET', '/api/ai-tasks');
+		calls(t);
+	},
+	claude
+);
+
+scenario(
+	'ai task runs: stops without finishing',
+	async (t) => {
+		const scripts: Record<string, Turn[]> = {
+			'stop-idle': [[text('Hm.')], [text('Still.')]],
+			'stop-cut': [
+				{ content: [text('Lo')], stop: 'max_tokens' },
+				{ content: [use('log_food', log({}))], stop: 'max_tokens' }
+			],
+			'stop-cut-tool': [{ content: [quick('x')], stop: 'max_tokens' }, done()],
+			'stop-refused': [{ content: [], stop: 'refusal' }],
+			'stop-schema': [
+				{ content: [quick('x')], stop: 'schema_enforcement_failed' },
+				{ content: [quick('x')], stop: 'schema_enforcement_failed' }
+			],
+			'stop-paused': [
+				{
+					content: [{ type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: {} }],
+					stop: 'pause_turn',
+					container: 'box_1'
+				},
+				{
+					content: [{ type: 'web_search_tool_result', tool_use_id: 'srv_1', content: [] }],
+					stop: 'pause_turn'
+				},
+				{
+					content: [{ type: 'server_tool_use', id: 'srv_2', name: 'web_search', input: {} }],
+					stop: 'max_tokens'
+				},
+				done('After the search.')
+			],
+			'stop-other': [{ content: [text('?')], stop: 'stop_sequence' }],
+			'stop-loop': Array.from({ length: 7 }, () => [use('list_recipes', { query: 'zzz' })]),
+			'stop-partial': [[quick('Half')], [text('Hm.')], [text('Still.')]]
+		};
+		conversations(t, scripts);
+		const user = await claudeUser(t, { autoLog: true });
+		let count = 0;
+		for (const name of Object.keys(scripts)) await runTask(t, user, name, {}, ++count);
+		t.upstreamCalls();
+	},
+	claude
+);
+
+scenario(
+	'ai task runs: API errors',
+	async (t) => {
+		const scripts: Record<string, Turn[]> = {
+			'error-bad': [{ error: 400, type: 'invalid_request_error', message: 'bad request' }],
+			'error-bad-too': [{ error: 400, type: 'invalid_request_error', message: 'bad request' }],
+			'error-auth': [{ error: 401, type: 'authentication_error' }],
+			'error-server': [{ error: 500 }, { error: 500 }, { error: 500 }],
+			'error-busy': [{ error: 529, type: 'overloaded_error' }],
+			'error-drop': [{ raw: { drop: true } }, { raw: { drop: true } }, { raw: { drop: true } }],
+			'error-garbage': [{ raw: { body: 'nope' } }],
+			'error-policy': [
+				{
+					error: 400,
+					type: 'invalid_request_error',
+					message: 'Output blocked by content filtering policy'
+				}
+			]
+		};
+		conversations(t, scripts);
+		for (const name of Object.keys(scripts)) {
+			const user = await claudeUser(t, { empty: true });
+			await runTask(t, user, name);
+		}
+		t.upstreamCalls();
+	},
+	claude
+);
+
+scenario(
+	'ai task runs: the next model',
+	async (t) => {
+		conversations(t, {
+			'model-busy': [
+				{ error: 529, type: 'overloaded_error' },
+				[thinking(), text('a'), use('list_recipes', { query: '' })],
+				{ error: 529, type: 'overloaded_error' },
+				done()
+			],
+			'model-none': [
+				{ error: 404, type: 'not_found_error', message: 'model: not found' },
+				{ error: 404, type: 'not_found_error', message: 'model: not found' }
+			]
+		});
+		let count = 0;
+		const user = await claudeUser(t, { empty: true });
+		await t.sql(
+			`UPDATE claude_access SET task_model = 'claude-opus-5-5',
+			 task_fallback_models = '{claude-sonnet-5-5,claude-haiku-4-5}' WHERE user_id = $1`,
+			[user.id]
+		);
+		for (const name of ['model-busy', 'model-none']) await runTask(t, user, name, {}, ++count);
+		t.upstreamCalls();
+	},
+	claude
+);
+
+scenario(
+	'ai task runs: caps of one meal',
+	async (t) => {
+		const creates = (from: number) =>
+			Array.from({ length: 4 }, (_, i) => use('create_food', food({ name: `F${from + i}` })));
+		const logs = () => Array.from({ length: 16 }, () => quick('n'));
+		conversations(t, {
+			'cap-logs': [logs(), logs(), done()],
+			'cap-foods': [creates(0), creates(4), done()]
+		});
+		const user = await claudeUser(t, { empty: true });
+		await runTask(t, user, 'cap-logs', {}, 1);
+		await runTask(t, user, 'cap-foods', {}, 2);
+		calls(t);
+	},
+	claude
+);
+
+scenario(
+	'ai task runs: gates',
+	async (t) => {
+		const poor = await claudeUser(t, { empty: true });
+		await t.sql(`UPDATE claude_access SET monthly_budget_usd = 0.01 WHERE user_id = $1`, [poor.id]);
+		const locked = await claudeUser(t, { empty: true, access: false });
+		const revoked = await claudeUser(t, { empty: true, autoLog: true });
+		const moved = await claudeUser(t, { empty: true });
+		const gone = await claudeUser(t, { empty: true });
+		const logged = await claudeUser(t, { empty: true, autoLog: true });
+		const revoke = (user: { id: string }, sql: string): Turn => {
+			return async (_, side) => {
+				await t.db.sql[side].unsafe(sql, [user.id]);
+				return [quick('x')];
+			};
+		};
+		conversations(t, {
+			'gate-revoked': [
+				revoke(revoked, `UPDATE claude_access SET enabled = false WHERE user_id = $1`)
+			],
+			'gate-moved': [
+				revoke(moved, `UPDATE user_preferences SET ai_task_processor = 'device' WHERE user_id = $1`)
+			],
+			'gate-gone': [revoke(gone, `UPDATE ai_tasks SET status = 'dismissed' WHERE user_id = $1`)],
+			'gate-logged': [
+				[quick('kept')],
+				revoke(logged, `UPDATE claude_access SET enabled = false WHERE user_id = $1`)
+			]
+		});
+		await runTask(t, poor, 'gate-poor');
+		await runTask(t, locked, 'gate-locked');
+		await runTask(t, revoked, 'gate-revoked');
+		await runTask(t, moved, 'gate-moved');
+		await runTask(t, gone, 'gate-gone');
+		await runTask(t, logged, 'gate-logged');
+		t.upstreamCalls();
+	},
+	claude
+);

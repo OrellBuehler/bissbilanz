@@ -24,6 +24,14 @@ func str(v any) string {
 	return s
 }
 
+// orNull is v ?? null.
+func orNull(v any) any {
+	if js.IsNullish(v) {
+		return nil
+	}
+	return v
+}
+
 func emptyProposal() *js.Object { return js.NewObject("summary", nil, "items", []any{}) }
 
 // proposalOf is the stored proposal of a run, an empty one without one.
@@ -72,7 +80,7 @@ func serializeProcessing(r *run, taskStatus string) any {
 			item.Delete("food")
 			var newFood any
 			if food != nil {
-				newFood = js.NewObject("name", food.Get("name"), "brand", food.Get("brand"),
+				newFood = js.NewObject("name", food.Get("name"), "brand", orNull(food.Get("brand")),
 					"servingSize", food.Get("servingSize"), "servingUnit", food.Get("servingUnit"))
 			}
 			items = append(items, item.Set("newFood", newFood))

@@ -743,9 +743,9 @@ func proposeLog(ctx context.Context, input *js.Object, log *preparedLog, c *tool
 	item := js.NewObject(
 		"id", auth.NewUUID(),
 		"name", log.name,
-		"quantityDescription", input.Get("quantityDescription"),
-		"foodId", input.Get("foodId"),
-		"recipeId", input.Get("recipeId"),
+		"quantityDescription", orNull(input.Get("quantityDescription")),
+		"foodId", orNull(input.Get("foodId")),
+		"recipeId", orNull(input.Get("recipeId")),
 		"servings", input.Get("servings"),
 	)
 	for _, macro := range proposalMacros {
