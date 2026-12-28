@@ -126,7 +126,7 @@ export function chats(t: Scenario, scripts: Record<string, Turn[]>) {
 /** Waits until the user has no queued or running run and nothing left to start. */
 export const idle = (t: Scenario, user: User, runs = 1) =>
 	t.until(
-		'the runs pause or end',
+		`the runs pause or end (${runs})`,
 		`SELECT 1 WHERE (SELECT count(*) FROM chat_runs WHERE user_id = $1) >= $2
 		 AND NOT EXISTS (SELECT 1 FROM chat_runs WHERE user_id = $1 AND status IN ('queued', 'running'))
 		 AND NOT EXISTS (SELECT 1 FROM chat_queued_messages WHERE user_id = $1 AND hold_reason IS NULL
@@ -157,4 +157,98 @@ export async function conversation(t: Scenario, user: User, name = 'c') {
 		events: (note = name, query: Record<string, number> = {}) =>
 			t.req(user, 'GET', `${path}/events`, { query, note })
 	};
+}
+
+/** An assistant turn that stays open after the first `count` events until release(). */
+export function held(content: any[], count: number, options: { stop?: string } = {}) {
+	const go = Promise.withResolvers<void>();
+	const arrived = Promise.withResolvers<void>();
+	let asked = 0;
+	const events = streamed({
+		id: 'msg_held',
+		type: 'message',
+		role: 'assistant',
+		model: 'claude-opus-5-5',
+		content,
+		stop_reason: options.stop ?? 'end_turn',
+		stop_sequence: null,
+		usage: { input_tokens: 1000, output_tokens: 200 }
+	});
+	return {
+		turn: (): Turn => {
+			if (++asked === 2) arrived.resolve();
+			const encoder = new TextEncoder();
+			let hungUp = false;
+			const body = new ReadableStream<Uint8Array>({
+				async start(controller) {
+					controller.enqueue(encoder.encode(sse(events.slice(0, count))));
+					await go.promise;
+					if (hungUp) return;
+					controller.enqueue(encoder.encode(sse(events.slice(count))));
+					controller.close();
+				},
+				cancel() {
+					hungUp = true;
+				}
+			});
+			return { raw: { ...eventStream([]), body: body as unknown as Uint8Array } };
+		},
+		arrived: arrived.promise,
+		release: () => go.resolve()
+	};
+}
+
+/**
+ * Reads the event stream of both servers until `until` says it has seen enough, or it
+ * ends, and compares what arrived.
+ */
+export async function readStream(
+	t: Scenario,
+	user: User,
+	path: string,
+	until: (text: string) => boolean,
+	options: { headers?: Record<string, string>; during?: () => Promise<unknown>; note?: string } = {}
+) {
+	const open = await Promise.all(
+		(['ts', 'go'] as const).map(async (side) => {
+			const abort = new AbortController();
+			const response = await fetch(t.url(side) + path, {
+				headers: {
+					authorization: `Bearer ${user.token}`,
+					accept: 'text/event-stream',
+					'x-forwarded-for': t.ip,
+					...options.headers
+				},
+				signal: AbortSignal.any([abort.signal, AbortSignal.timeout(45_000)])
+			});
+			return { response, abort, reader: response.body!.getReader() };
+		})
+	);
+	const during = options.during?.();
+	const read = await Promise.all(
+		open.map(async ({ response, abort, reader }) => {
+			const decoder = new TextDecoder();
+			let text = '';
+			try {
+				while (!until(text)) {
+					const { value, done } = await reader.read();
+					if (done) break;
+					text += decoder.decode(value, { stream: true });
+				}
+			} catch (error) {
+				text += `[${(error as Error).name}]`;
+			}
+			abort.abort();
+			const headers = ['content-type', 'cache-control', 'x-accel-buffering'].map(
+				(name) => `${name}: ${response.headers.get(name)}`
+			);
+			return { status: response.status, headers, text };
+		})
+	);
+	await during;
+	const note = `stream ${path}${options.note ? ` (${options.note})` : ''}`;
+	t.same(`${note}: head`, [read[0].status, read[0].headers], [read[1].status, read[1].headers]);
+	// A keep-alive may fall anywhere between two events.
+	t.same(note, read[0].text.split('\n\n'), read[1].text.split('\n\n'));
+	return read[0].text;
 }
