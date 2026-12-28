@@ -137,3 +137,30 @@ scenario('supplements: create, change and delete', async (t) => {
 	await client.call('delete_supplement', { supplementId: 'x' });
 	await client.call('delete_supplement', { supplementId: ids.supplementDaily });
 });
+
+scenario('supplements: without ingredients, names and repeats', async (t) => {
+	const user = await t.user();
+	const client = await connected(t, user);
+	const made = await client.call('create_supplement', {
+		name: 'Leer',
+		scheduleType: 'daily',
+		ingredients: [{ food: { name: 'Leer' } }]
+	});
+	await t.sql(
+		'delete from supplement_ingredients where supplement_id in (select id from supplements where user_id = $1 and name = $2)',
+		[user.id, 'Leer']
+	);
+	await client.call('log_supplement', { supplementId: made.ref('supplementId') });
+	await client.call('log_supplement', { name: 'LEER', date: '2026-04-01' });
+	await client.call('log_supplement', { name: 'LEER', date: 'nonsense' });
+	await client.call('log_supplement', { supplementId: 'nonsense' });
+	await client.call('log_supplement', { supplementId: '', name: '' });
+	await client.call('unlog_supplement', { supplementId: 'nonsense' });
+	await client.call('delete_supplement', { supplementId: 'nonsense' });
+	await client.call('update_supplement', { supplementId: 'nonsense', name: 'x' });
+	await client.call('update_supplement', { supplementId: made.ref('supplementId') });
+	await client.call('update_supplement', {
+		supplementId: made.ref('supplementId'),
+		ingredients: []
+	});
+});
