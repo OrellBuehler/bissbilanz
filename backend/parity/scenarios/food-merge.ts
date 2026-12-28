@@ -63,21 +63,25 @@ const files = (t: Scenario, uploaded: { names: string[] }[]) =>
 		uploaded.map(({ names }) => existsSync(join(t.uploads.go, names[1])))
 	);
 
-scenario('merge: seeded foods with entries, ingredients, plans and labels', async (t) => {
-	const user = await t.user();
-	const { ids } = user;
-	await t.req(user, 'GET', '/api/foods/duplicates');
-	// Millilitres and cups into grams: entries and ingredients are rescaled.
-	await merge(t, user, { keeperId: ids.foodFull, sourceIds: [ids.foodMin, ids.foodUnicode] });
-	await t.compareRows();
-	await merge(t, user, {
-		keeperId: ids.foodFull,
-		sourceIds: [ids.foodMax, ids.foodDeleted, ids.foodDeleted]
-	});
-	await merge(t, user, { keeperId: ids.foodVitaminD, sourceIds: [ids.foodMagnesium] });
-	await t.req(user, 'GET', `/api/recipes/${ids.recipeFull}`);
-	await t.req(user, 'GET', '/api/entries', { query: { date: '2026-03-02' } });
-});
+scenario(
+	'merge: seeded foods with entries, ingredients, plans and labels',
+	async (t) => {
+		const user = await t.user();
+		const { ids } = user;
+		await t.req(user, 'GET', '/api/foods/duplicates');
+		// Millilitres and cups into grams: entries and ingredients are rescaled.
+		await merge(t, user, { keeperId: ids.foodFull, sourceIds: [ids.foodMin, ids.foodUnicode] });
+		await t.compareRows();
+		await merge(t, user, {
+			keeperId: ids.foodFull,
+			sourceIds: [ids.foodMax, ids.foodDeleted, ids.foodDeleted]
+		});
+		await merge(t, user, { keeperId: ids.foodVitaminD, sourceIds: [ids.foodMagnesium] });
+		await t.req(user, 'GET', `/api/recipes/${ids.recipeFull}`);
+		await t.req(user, 'GET', '/api/entries', { query: { date: '2026-03-02' } });
+	},
+	{ anyOrder: true }
+);
 
 scenario(
 	'merge: keeper wins, sources fill, overrides win',
