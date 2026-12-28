@@ -197,7 +197,7 @@ export const attachActivityCalories = (
  * a week because a fast is filtered by its start instant but marks every day it
  * runs through.
  */
-export const listFastsTouchingRange = (userId: string, startDate: string, endDate: string) =>
+export const listFastsTouchingRange = async (userId: string, startDate: string, endDate: string) =>
 	listFastingSessions(userId, {
 		from: `${shiftDate(startDate, -8)}T00:00:00Z`,
 		to: `${shiftDate(endDate, 1)}T00:00:00Z`,
