@@ -166,6 +166,12 @@ const images = async (t: Scenario) => {
 	t.mock(HOST, (call) => {
 		const name = call.path.split('?')[0];
 		if (name === '/missing.png') return { status: 404 };
+		if (name === '/broken.png') {
+			return { headers: { 'content-type': 'image/png' }, body: png.subarray(0, 40) };
+		}
+		if (name === '/noise.png') {
+			return { headers: { 'content-type': 'image/png' }, body: png.subarray(0, 8) };
+		}
 		if (name === '/page') return { headers: { 'content-type': 'text/html' }, body: '<p>' };
 		return { headers: { 'content-type': 'image/png' }, body: png };
 	});
@@ -212,6 +218,8 @@ scenario(
 		await files(t, user);
 		for (const imageUrl of [
 			`${LINK}missing.png`,
+			`${LINK}broken.png`,
+			`${LINK}noise.png`,
 			`${LINK}page`,
 			'http://bilder.example/a.png',
 			'https://127.0.0.1/a.png',

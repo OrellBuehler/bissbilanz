@@ -261,3 +261,36 @@ scenario('mcp foods: duplicates and merging', async (t) => {
 	await client.call('find_duplicate_foods');
 	await client.call('get_food', { foodId: keeper });
 });
+
+// The overrides of a merge are not validated: whatever is sent reaches the database.
+scenario('mcp foods: merging with odd override values', async (t) => {
+	const user = await t.user();
+	const client = await connected(t, user);
+	const keeper = (await client.call('create_food', base)).ref('foodId');
+	const cases: [string, unknown[]][] = [
+		['name', [123, true, [], ['a', 'b'], [1, [2]], {}, { toString: 1 }, null]],
+		['barcode', [['a', null], '', null]],
+		['calories', [1.5, ' 7 ', ['7'], true]],
+		['calcium', ['', null, 1e300]],
+		['isFavorite', ['yes', 1, null]],
+		['rating', [[3], 9]],
+		['additives', [[null], [1, 'a"b'], [{}], 'x']],
+		['servingUnit', ['ml', 'bag']]
+	];
+	let n = 0;
+	for (const [field, values] of cases) {
+		for (const value of values) {
+			const id = t.id(`source ${n++}`);
+			await t.sql(
+				`insert into foods (id, user_id, name, serving_size, serving_unit, calories, protein, carbs, fat, fiber)
+				values ($1, $2, 'Quelle', 40, 'g', 150, 5, 25, 3, 4)`,
+				[id, user.id]
+			);
+			await client.call(
+				'merge_foods',
+				{ keeperId: keeper, sourceIds: [id], overrides: { [field]: value } },
+				{ note: `${field} = ${JSON.stringify(value)}` }
+			);
+		}
+	}
+});
