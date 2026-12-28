@@ -326,6 +326,26 @@ scenario(
 			'model-none': [
 				{ error: 404, type: 'not_found_error', message: 'model: not found' },
 				{ error: 404, type: 'not_found_error', message: 'model: not found' }
+			],
+			// A switch in the middle of a run: the history goes along without thinking and
+			// web tools, a paused turn starts again, and an unfit fallback is passed over.
+			'model-history': [
+				[thinking(), text('a'), use('list_recipes', { query: '' })],
+				{
+					content: [
+						text('b'),
+						{
+							type: 'server_tool_use',
+							id: 'srv1',
+							name: 'web_search',
+							input: { query: 'x' }
+						}
+					],
+					stop: 'pause_turn'
+				},
+				{ error: 529, type: 'overloaded_error' },
+				{ error: 400, type: 'invalid_request_error', message: 'not for this model' },
+				done()
 			]
 		});
 		let count = 0;
@@ -335,7 +355,8 @@ scenario(
 			 task_fallback_models = '{claude-sonnet-5-5,claude-haiku-4-5}' WHERE user_id = $1`,
 			[user.id]
 		);
-		for (const name of ['model-busy', 'model-none']) await runTask(t, user, name, {}, ++count);
+		for (const name of ['model-busy', 'model-none', 'model-history'])
+			await runTask(t, user, name, {}, ++count);
 		t.upstreamCalls();
 	},
 	claude
