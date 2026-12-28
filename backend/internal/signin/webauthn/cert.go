@@ -536,6 +536,8 @@ func isRevoked(ctx context.Context, c, issuer *certificate) (bool, error) {
 	issuerID := issuer.subjectKeyID()
 	fromExtension := len(issuerID) > 0
 	if !fromExtension {
+		// RFC 5280 names a key by its SHA-1; nothing is trusted because of it.
+		// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1
 		sum := sha1.Sum(issuer.tbs.PublicKey.Key.RightAlign())
 		issuerID = sum[:]
 	}

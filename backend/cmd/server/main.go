@@ -33,6 +33,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	signinroutes "github.com/OrellBuehler/bissbilanz/backend/internal/signin/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/swissfoods"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/tasks"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/widgets"
 )
@@ -93,6 +94,7 @@ func run() error {
 	widgets.Start()
 	enrichment.StartWorker(ctx)
 	push.StartScheduler(ctx)
+	tasks.StartWorker(ctx)
 
 	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
 	if err := handler.ConfigureFromEnv(os.LookupEnv); err != nil {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Semgrep SAST scan — runs open-source rulesets for JavaScript, TypeScript,
+# Semgrep SAST scan — runs open-source rulesets for JavaScript, TypeScript, Go,
 # Docker, secrets, and OWASP top 10 against the repository.
 #
 # Usage:
@@ -22,6 +22,7 @@ echo ""
 semgrep scan \
   --config "p/javascript" \
   --config "p/typescript" \
+  --config "p/golang" \
   --config "p/docker" \
   --config "p/secrets" \
   --config "p/owasp-top-ten" \

@@ -25,6 +25,8 @@ bun backend/parity/run.ts foods --ts-only         # checks the scenario itself, 
 bun backend/parity/run.ts foods --one-connection  # hangs where a transaction wants a second connection
 bun backend/parity/run.ts foods --keep            # keeps logs in backend/.parity/runs/<run>/
 
+bun --bun vitest run --config backend/parity/existing/vitest.config.ts   # tests/integration-db against the Go server
+
 cd backend && gofmt -l . && go vet ./... && go test ./...
 
 bun backend/tools/package-map.ts [package]        # where each TypeScript file goes

@@ -19,3 +19,4 @@ coverage
 backend/**/testdata
 backend/internal/zod/schemas.json
 backend/internal/mcp/definitions.json
+backend/internal/tasks/tools.json

@@ -59,7 +59,7 @@ const decrypt = (body: Buffer) => {
 		const block = body.subarray(at, at + size);
 		const iv = Buffer.from(nonce);
 		iv[11] ^= n;
-		const gcm = createDecipheriv('aes-128-gcm', key, iv);
+		const gcm = createDecipheriv('aes-128-gcm', key, iv, { authTagLength: 16 });
 		gcm.setAuthTag(block.subarray(block.length - 16));
 		const plain = Buffer.concat([gcm.update(block.subarray(0, block.length - 16)), gcm.final()]);
 		delimiters.push(plain[plain.length - 1]);

@@ -1,0 +1,79 @@
+name: Go Backend
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+    paths:
+      - 'backend/**'
+      - 'src/**'
+      - 'drizzle/**'
+      - 'messages/**'
+      - 'tests/fixtures/**'
+      - 'tests/integration-db/**'
+      - 'analytics-parity/**'
+      - 'bun.lock'
+      - 'Dockerfile'
+      - '.github/workflows/backend.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  same-as-typescript:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: .bun-version
+
+      # The runner's Go fetches the version go.mod asks for.
+      - name: Cache Go and Bun dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: backend-${{ runner.os }}-${{ hashFiles('bun.lock', 'backend/go.sum') }}
+          restore-keys: |
+            backend-${{ runner.os }}-
+
+      - run: bun install
+
+      - run: bun run paraglide:compile
+
+      - name: Start PostgreSQL
+        run: |
+          docker run -d --name parity-pg -p 127.0.0.1:55432:5432 \
+            -e POSTGRES_USER=parity -e POSTGRES_PASSWORD=parity -e POSTGRES_DB=parity \
+            postgres:18 -c max_connections=400 -c fsync=off
+          for _ in {1..60}; do
+            docker exec parity-pg pg_isready -h 127.0.0.1 -U parity && exit 0
+            sleep 1
+          done
+          docker logs parity-pg
+          exit 1
+
+      - name: Check and test the Go code
+        working-directory: backend
+        run: |
+          test -z "$(gofmt -l . | tee /dev/stderr)"
+          go vet ./...
+          go test ./...
+        env:
+          PARITY_DATABASE_URL: postgres://parity:parity@localhost:55432/parity
+
+      - name: Compare both servers
+        run: bun backend/parity/run.ts --coverage
+
+      - name: Run the integration tests against the Go server
+        run: bun --bun vitest run --config backend/parity/existing/vitest.config.ts
