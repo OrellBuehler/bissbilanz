@@ -83,7 +83,12 @@ func Breadcrumb(ctx context.Context, category, message string, warning bool, dat
 	if warning {
 		level = sentry.LevelWarning
 	}
-	hub(ctx).AddBreadcrumb(&sentry.Breadcrumb{Category: category, Message: message, Level: level, Data: data}, nil)
+	h := sentry.GetHubFromContext(ctx)
+	if h == nil {
+		// Of a background job: kept for whatever is reported next.
+		h = sentry.CurrentHub()
+	}
+	h.AddBreadcrumb(&sentry.Breadcrumb{Category: category, Message: message, Level: level, Data: data}, nil)
 }
 
 // SetTag tags every later event of the request.

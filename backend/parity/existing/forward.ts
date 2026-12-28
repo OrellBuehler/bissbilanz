@@ -76,7 +76,7 @@ const start = async (name: string, env: Record<string, string | undefined>) => {
 	children.add(child);
 	const base = `http://127.0.0.1:${port}`;
 	for (let i = 0; i < 200 && child.exitCode === null; i++) {
-		const ready = await realFetch(`${base}/api/health`).then(
+		const ready = await Bun.fetch(`${base}/api/health`).then(
 			(response) => response.ok,
 			() => false
 		);
@@ -85,9 +85,6 @@ const start = async (name: string, env: Record<string, string | undefined>) => {
 	}
 	throw new Error(`the Go server did not start\n${readFileSync(logFile, 'utf8').slice(-4000)}`);
 };
-
-/** Tests replace the global one. */
-const realFetch = globalThis.fetch;
 
 const server = async () => {
 	const db = await database();
@@ -131,7 +128,7 @@ export const forward = async (route: string, method: string, event: Event) => {
 	headers.set('x-forwarded-for', address());
 	const body = event.request?.body ? await event.request.arrayBuffer() : undefined;
 	try {
-		const response = await realFetch(`${url}/${path}${event.url?.search ?? ''}`, {
+		const response = await Bun.fetch(`${url}/${path}${event.url?.search ?? ''}`, {
 			method,
 			headers,
 			body,
@@ -175,7 +172,7 @@ export const createMcpServer = (user: string) => {
 				values ('bissbilanz-mobile', ${user}, ${hash(token)}, now() + interval '1 day',
 					'{mcp:access}', now())`);
 			to.onmessage = async (message) => {
-				const response = await realFetch(`${url}/api/mcp`, {
+				const response = await Bun.fetch(`${url}/api/mcp`, {
 					method: 'POST',
 					headers: {
 						authorization: `Bearer ${token}`,
