@@ -35,6 +35,16 @@ RUN bun build scripts/account.ts scripts/admin.ts --target=bun --outdir=cli
 RUN echo "GIT_HASH=${GIT_HASH}" > /app/version.txt && \
     echo "BUILD_TIMESTAMP=${BUILD_TIMESTAMP}" >> /app/version.txt
 
+# The backend. It loads sharp's image library at run time, so it needs cgo.
+FROM golang:1.27-alpine AS backend
+WORKDIR /backend
+RUN apk --no-cache add gcc musl-dev
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+COPY backend/cmd ./cmd
+COPY backend/internal ./internal
+RUN go build -trimpath -ldflags="-s -w" -o /server ./cmd/server
+
 # Production deps - install only production dependencies
 FROM oven/bun:1.4.2-alpine AS prod-deps
 WORKDIR /app
@@ -65,6 +75,7 @@ COPY --from=builder --chown=sveltekit:nodejs /app/package.json ./
 COPY --from=prod-deps --chown=sveltekit:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=sveltekit:nodejs /app/drizzle ./drizzle
 COPY --from=builder --chown=sveltekit:nodejs /app/version.txt ./
+COPY --from=backend /server ./server
 
 RUN mkdir -p /app/uploads && chown sveltekit:nodejs /app/uploads
 
@@ -87,4 +98,8 @@ ENV CONNECTION_IDLE_TIMEOUT=255
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1
 
-CMD ["bun", "--smol", "./build/index.js"]
+# The backend starts the page server itself, on a socket. The TypeScript backend is still in
+# this image: `bun --smol ./build/index.js` as the command runs it instead, on the same data.
+ENV PAGES_COMMAND="bun --smol ./build/index.js"
+
+CMD ["./server"]
