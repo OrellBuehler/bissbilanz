@@ -50,7 +50,7 @@ export const results = (request: ModelRequest): any[] => {
 	return content
 		.filter((block) => block.type === 'tool_result')
 		.map((block) =>
-			block.content.startsWith('{') && block.content.length < 8000
+			block.content.startsWith('{') && block.content.endsWith('}')
 				? JSON.parse(block.content)
 				: block.content
 		);
