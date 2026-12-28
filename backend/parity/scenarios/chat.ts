@@ -478,7 +478,7 @@ scenario(
 		chats(t, {
 			fallback: [
 				[thinking(), text('First answer')],
-				{ error: 529, type: 'overloaded_error' },
+				{ error: 529, type: 'overloaded_error', headers: { 'retry-after': '30' } },
 				[text('Second answer')],
 				[text('Third answer')]
 			],
@@ -492,8 +492,8 @@ scenario(
 			],
 			midway: [
 				[use('list_meal_types', {})],
-				{ error: 529, type: 'overloaded_error' },
-				[text('Finished by the second.')]
+				{ error: 529, type: 'overloaded_error', headers: { 'retry-after': '30' } },
+				[text('Finished after all.')]
 			]
 		});
 		const c = await conversation(t, user);
