@@ -8,7 +8,6 @@ import (
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
-	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weburl"
 )
 
@@ -87,10 +86,7 @@ func prepareRead(ctx context.Context, userID string, id any, requested string) A
 			if err != nil {
 				message := db.ClientText(err)
 				var user *UserError
-				if errors.Is(err, errNotPorted) {
-					report.Error(ctx, err, report.Tag("source", "mcp"))
-					message = internalError
-				} else if errors.As(err, &user) {
+				if errors.As(err, &user) {
 					message = user.Message
 				}
 				return rpcError(id, internalCode, message)
