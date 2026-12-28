@@ -266,3 +266,116 @@ scenario(
 	},
 	{ serial: true }
 );
+
+scenario('mcp recipes: the first refused step link is reported', async (t) => {
+	const user = await t.user();
+	const client = await connected(t, user);
+	const oat = { foodId: user.ids.foodFull, quantity: 100, servingUnit: 'g' };
+	for (let i = 0; i < 8; i++) {
+		await client.call('create_recipe', {
+			name: 'kaputt',
+			totalServings: 1,
+			ingredients: [oat],
+			steps: [
+				{ text: '1', imageUrl: 'http://a.example/1.png' },
+				{ text: '2', imageUrl: 'https://127.0.0.1/2.png' },
+				{ text: '3', imageUrl: 'http://c.example/3.png' },
+				{ text: '4', imageUrl: 'https://localhost/4.png' }
+			]
+		});
+	}
+});
+
+scenario(
+	'mcp recipes: redirects and size of step images',
+	async (t) => {
+		const user = await t.user();
+		const client = await connected(t, user);
+		const png = await sharp({ create: { width: 10, height: 10, channels: 3, background: '#000' } })
+			.png()
+			.toBuffer();
+		t.mock(HOST, (call) => {
+			const to = (location: string) => ({ status: 302, headers: { location } });
+			switch (call.path) {
+				case '/private':
+					return to('https://127.0.0.1/x.png');
+				case '/plain':
+					return to('http://bilder.example/a.png');
+				case '/loop':
+					return to('/loop');
+				case '/none':
+					return { status: 302 };
+				case '/bad':
+					return to('https://[');
+				case '/ok':
+					return to('a.png');
+				case '/big':
+					return {
+						headers: { 'content-type': 'image/png' },
+						body: Buffer.concat([png, Buffer.alloc(11 * 1024 * 1024)])
+					};
+			}
+			return { headers: { 'content-type': 'image/png' }, body: png };
+		});
+		for (const path of ['private', 'plain', 'loop', 'none', 'bad', 'ok', 'big']) {
+			await client.call('create_recipe', {
+				name: path,
+				totalServings: 1,
+				ingredients: [{ foodId: user.ids.foodFull, quantity: 100, servingUnit: 'g' }],
+				steps: [{ text: 'x', imageUrl: LINK + path }]
+			});
+		}
+		await client.call('create_recipe', {
+			name: 'gross',
+			totalServings: 1,
+			ingredients: [{ foodId: user.ids.foodFull, quantity: 100, servingUnit: 'g' }],
+			steps: [{ text: 'x', imageUrl: 'HTTPS://BILDER.example/a.png' }]
+		});
+	},
+	{ serial: true }
+);
+
+scenario('mcp recipes: updating parts of a recipe', async (t) => {
+	const user = await t.user();
+	const other = await t.user();
+	const client = await connected(t, user);
+	const stranger = await connected(t, other);
+	const { recipeFull, recipeHalf, foodFull } = user.ids;
+	for (const patch of [
+		{},
+		{ name: 'neu' },
+		{ cookedWeight: 500 },
+		{ cookedWeight: null },
+		{ imageUrl: null },
+		{ rating: null },
+		{ steps: [] },
+		{ includeRecipes: [] },
+		{ includeRecipes: [{ recipeId: recipeHalf, servings: 1e-9 }] },
+		{ includeRecipes: [{ recipeId: recipeFull, servings: 1 }] },
+		{ includeRecipes: [{ recipeId: recipeHalf, grams: 1e308 }], cookedWeight: 1 },
+		{ includeRecipes: [{ recipeId: recipeFull.toUpperCase(), servings: 1 }] },
+		{
+			ingredients: [{ foodId: foodFull.toUpperCase(), quantity: 1, servingUnit: 'kg' }],
+			includeRecipes: [{ recipeId: NOBODY, servings: 1 }]
+		},
+		{ ingredients: [{ foodId: foodFull, quantity: 1, servingUnit: 'ml' }] },
+		{ totalServings: 1e-300 }
+	]) {
+		for (const recipeId of [recipeFull, NOBODY]) {
+			await client.call('update_recipe', { recipeId, ...patch });
+		}
+		await client.call('get_recipe', { recipeId: recipeFull });
+		await stranger.call('update_recipe', { recipeId: recipeFull, ...patch });
+	}
+	const many = Array.from({ length: 100 }, () => ({
+		foodId: foodFull,
+		quantity: 1,
+		servingUnit: 'g'
+	}));
+	await client.call('create_recipe', {
+		name: 'voll',
+		totalServings: 1,
+		ingredients: many,
+		includeRecipes: [{ recipeId: recipeHalf, servings: 1 }]
+	});
+});

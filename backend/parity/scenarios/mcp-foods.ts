@@ -1,5 +1,6 @@
 import { mcp } from '../lib/mcp';
-import { scenario, type Scenario, type User } from '../lib/scenario';
+import { unordered } from '../lib/normalize';
+import { scenario, type RequestOptions, type Scenario, type User } from '../lib/scenario';
 
 const NOBODY = '00000000-0000-4000-8000-000000000000';
 
@@ -7,6 +8,18 @@ const connected = async (t: Scenario, user: User) => {
 	const client = mcp(t, user);
 	await client.initialize();
 	return client;
+};
+
+// The duplicate search reads the foods without an order, so the members of a group
+// come as the query plan has them.
+const anyOrder: RequestOptions = {
+	compare: (ts, go) => {
+		const [a, b] = [ts, go].map((answer) => {
+			const data = answer.text.split('\n').find((line) => line.startsWith('data: '))!;
+			return unordered(JSON.stringify(JSON.parse(data.slice(6)).result.structuredContent));
+		});
+		return a === b ? [] : [`differs\n    ts: ${a}\n    go: ${b}`];
+	}
 };
 
 const base = {
@@ -226,7 +239,7 @@ scenario('mcp foods: duplicates and merging', async (t) => {
 	const keeper = await make(1, 'Joghurt Natur', { barcode: '7640000000006' });
 	const source = await make(2, 'Joghurt Natur', { brand: 'Coop', calcium: 5 });
 	const second = await make(3, 'joghurt  natur', { rating: 3, imageUrl: '/uploads/x.webp' });
-	await client.call('find_duplicate_foods', {});
+	await client.call('find_duplicate_foods', {}, anyOrder);
 	await t.req(user, 'POST', '/api/entries', {
 		body: { foodId: source, mealType: 'Lunch', servings: 2, date: '2026-03-02' }
 	});
@@ -258,7 +271,7 @@ scenario('mcp foods: duplicates and merging', async (t) => {
 		}
 	});
 	await client.call('merge_foods', { keeperId: keeper, sourceIds: [second], overrides: {} });
-	await client.call('find_duplicate_foods');
+	await client.call('find_duplicate_foods', {}, anyOrder);
 	await client.call('get_food', { foodId: keeper });
 });
 
@@ -293,4 +306,61 @@ scenario('mcp foods: merging with odd override values', async (t) => {
 			);
 		}
 	}
+});
+
+scenario('mcp foods: odd text in labels, searches and writes', async (t) => {
+	const user = await t.user();
+	const client = await connected(t, user);
+	const { foodFull, foodMin, recipeFull } = user.ids;
+	await t.sql(`update foods set ingredients_text = $2 where id = $1`, [
+		foodMin,
+		'x'.repeat(199) + '🍮y'
+	]);
+	await client.call('list_unlabeled_foods', { minLabels: 20 });
+	for (const [tool, key, id] of [
+		['set_food_labels', 'foodId', foodFull],
+		['set_recipe_labels', 'recipeId', recipeFull]
+	]) {
+		for (const label of ['a\u0000b', 'a\ud800', '🍎', 'İstanbul', 'a"b,c{d}', 'x'.repeat(100)]) {
+			await client.call(tool, { [key]: id, labels: [label] });
+			await client.call(`${tool}_batch`, {
+				items: [
+					{ [key]: id, labels: [label, 'cup'] },
+					{ [key]: id, labels: ['bowl'] }
+				]
+			});
+		}
+		await client.call(tool, { [key]: id, labels: [] });
+	}
+	for (const query of ['a\u0000', '%', '_', '\\', 'a\ud800', ' '.repeat(5), 'x'.repeat(500)]) {
+		await client.call('search_foods', { query });
+		await client.call('list_recipes', { query });
+		await client.call('list_food_brands', { query: query.slice(0, 200) });
+	}
+	for (const patch of [
+		{ name: 'a\u0000' },
+		{ name: 'a\ud800b' },
+		{ servingSize: 1e308 },
+		{ calories: 1e39 },
+		{ imageUrl: 'javascript:alert(1)' },
+		{ imageUrl: 'http://x.example/a.png' },
+		{ imageUrl: '/uploads/../x' },
+		{ categoriesTags: ['en:yogurts', 'en:dairies'] },
+		{ categoriesTags: ['en:yogurts'], barcode: '7610000000017' },
+		{ categoriesTags: ['en:yogurts'], barcode: '7610000000017' },
+		{ barcode: '' },
+		{ barcode: 'a\u0000' }
+	]) {
+		const made = await client.call('create_food', { ...base, ...patch });
+		await client.call('update_food', { foodId: foodMin, ...patch });
+		if (made.data?.foodId) await client.call('get_food', { foodId: made.ref('foodId') });
+	}
+	await client.call('get_food', { foodId: 'a\u0000' });
+	await client.call('delete_food', { foodId: 'a\u0000' });
+	await client.call('find_food_by_barcode', { barcode: 'a\u0000' });
+	await client.call('merge_foods', {
+		keeperId: foodFull,
+		sourceIds: [foodMin],
+		overrides: { name: 'a\u0000' }
+	});
 });
