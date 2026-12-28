@@ -219,4 +219,12 @@ struct TrainingSessionsTests {
         #expect(WorkoutInstant.string(WorkoutInstant.millis("2026-03-02T17:00:00Z")) == "2026-03-02T17:00:00.000Z")
         #expect(WorkoutInstant.millis("2026-03-02T17:00:00.250Z") - WorkoutInstant.millis("2026-03-02T17:00:00Z") == 250)
     }
+
+    @Test("A time stays the same millisecond when it is written and read again")
+    func instants() {
+        let start = WorkoutInstant.millis("2026-12-26T23:11:05Z")
+        let moved = (start ..< start + 1000).filter { WorkoutInstant.millis(WorkoutInstant.string($0)) != $0 }
+        #expect(moved.isEmpty)
+        #expect(WorkoutInstant.string(start + 448) == "2026-12-26T23:11:05.448Z")
+    }
 }

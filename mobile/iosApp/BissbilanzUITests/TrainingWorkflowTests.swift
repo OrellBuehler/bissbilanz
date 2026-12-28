@@ -22,7 +22,10 @@ final class TrainingWorkflowTests: WorkflowUITestCase {
         waitFor(button(labelStartingWith: "Workout, Today, \(exercise)"), "the workout in the history")
 
         logARun()
-        waitFor(button(labelStartingWith: "Running, Today, 35 min"), "the run in the history")
+        // The run ended now, so just after midnight it belongs to the day before.
+        let startedToday = Calendar.current.isDateInToday(Date(timeIntervalSinceNow: -35 * 60))
+        let day = startedToday ? "Today" : "Yesterday"
+        waitFor(button(labelStartingWith: "Running, \(day), 35 min"), "the run in the history")
     }
 
     private func switchTrainingOn() {

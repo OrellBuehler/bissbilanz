@@ -215,8 +215,11 @@ enum TrainingNote: String, CaseIterable, Codable, Sendable {
 /// Instants as the server and the other clients write them: UTC with milliseconds, so stored
 /// times sort as text.
 enum WorkoutInstant {
+    /// The format style cuts a time off at the millisecond below, and most milliseconds have no
+    /// exact `Double`: without the quarter, writing and reading a time again would move it back.
     static func string(_ millis: Int64) -> String {
-        date(millis).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        Date(timeIntervalSince1970: (Double(millis) + 0.25) / 1000)
+            .formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
     }
 
     static func string(_ date: Date) -> String {
