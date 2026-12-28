@@ -201,6 +201,10 @@ func Load(lookup Lookup) *Config {
 	}
 	if n := js.ParseNumber(e.or("TRUSTED_PROXY_COUNT", "1")); n > 1 {
 		c.TrustedProxyCount = int(min(n, 1<<30))
+		// A fraction indexes no entry of X-Forwarded-For, which leaves the left-most.
+		if n != math.Trunc(n) {
+			c.TrustedProxyCount = 1 << 30
+		}
 	} else {
 		c.TrustedProxyCount = 1
 	}

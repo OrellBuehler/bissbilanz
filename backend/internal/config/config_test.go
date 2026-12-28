@@ -79,3 +79,14 @@ func TestVectors(t *testing.T) {
 		}
 	}
 }
+
+// getRequestIp takes the entry that many from the right, and the left-most one
+// where there is none: a fraction names no entry at all.
+func TestTrustedProxyCount(t *testing.T) {
+	for value, want := range map[string]int{"": 1, "0": 1, "nonsense": 1, "3": 3, "1.5": 1 << 30, "0.5": 1} {
+		c := Load(func(name string) (string, bool) { return value, name == "TRUSTED_PROXY_COUNT" })
+		if c.TrustedProxyCount != want {
+			t.Errorf("%q: got %d, want %d", value, c.TrustedProxyCount, want)
+		}
+	}
+}
