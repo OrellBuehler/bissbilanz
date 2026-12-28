@@ -99,7 +99,7 @@ func ShutdownTimeout(lookup func(string) (string, bool)) (time.Duration, error) 
 		return 30 * time.Second, nil
 	}
 	n, err := strconv.Atoi(v)
-	if err != nil || n < 0 {
+	if err != nil || !wholeNumber.MatchString(v) {
 		return 0, fmt.Errorf("invalid value for environment variable SHUTDOWN_TIMEOUT: %q (expected a non-negative integer)", v)
 	}
 	return time.Duration(n) * time.Second, nil

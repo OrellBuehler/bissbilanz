@@ -544,3 +544,61 @@ scenario('the last request head that is taken, and the first that is not', async
 		t.same(name, ts, go);
 	}
 });
+
+scenario(
+	'error reports with an unreadable setting',
+	async (t) => {
+		await t.req(null, 'GET', '/api/health');
+	},
+	{
+		profile: {
+			name: 'bad sentry dsn',
+			env: { PUBLIC_SENTRY_DSN: 'nonsense', PUBLIC_SENTRY_ENVIRONMENT: 'parity' }
+		}
+	}
+);
+
+const headerLines = (answer: string) =>
+	answer
+		.split('\r\n\r\n')[0]
+		.split('\r\n')
+		.filter((h) => !/^(date|connection|keep-alive|transfer-encoding):/i.test(h))
+		.map((h) => h.replace(/^[^:]+:/, (name) => name.toLowerCase()))
+		.sort();
+
+scenario(
+	'odd requests for pages',
+	async (t) => {
+		const user = await t.user();
+		const cookie = `Cookie: session=${user.session}\r\n`;
+		for (const [line, extra, body] of [
+			['POST /privacy', '', 'a=1'],
+			['PUT /weight', cookie, ''],
+			['OPTIONS /login', '', ''],
+			['PROPFIND /login', '', ''],
+			['HEAD /privacy', '', ''],
+			['HEAD /nowhere', '', ''],
+			['POST /oauth/consent?/approve', cookie, 'a=1'],
+			['POST /oauth/consent?/deny', 'Origin: http://parity.test\r\n', 'client_id=x'],
+			['GET /favicon.svg', 'Range: bytes=0-9\r\n', ''],
+			['GET /_app/version.json', 'Accept-Encoding: br, gzip\r\n', ''],
+			['GET /privacy', 'Accept-Encoding: br\r\n', ''],
+			['GET /app/weight?x=1', '', ''],
+			['GET /weight', 'X-Forwarded-For: 1.2.3.4\r\n', '']
+		]) {
+			const length = body
+				? `Content-Type: application/x-www-form-urlencoded\r\nContent-Length: ${body.length}\r\n`
+				: '';
+			const text = `${line} HTTP/1.1\r\nHost: parity.test\r\nConnection: close\r\n${extra}${length}\r\n${body}`;
+			const [ts, go] = await Promise.all(
+				SIDES.map(async (side) =>
+					headerLines(await rawRequest(t.url(side), text)).filter(
+						(h) => !/^(etag|last-modified|link|content-security-policy|content-length):/.test(h)
+					)
+				)
+			);
+			t.same(`${line} ${extra}`, ts, go);
+		}
+	},
+	PAGES
+);

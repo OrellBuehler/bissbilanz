@@ -63,7 +63,7 @@ func (s *Server) ConfigureFromEnv(lookup func(string) (string, bool)) error {
 	s.XFFDepth = 1
 	if v, ok := lookup("XFF_DEPTH"); ok {
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 {
+		if err != nil || !wholeNumber.MatchString(v) || n < 1 {
 			return fmt.Errorf("invalid value for environment variable XFF_DEPTH: %q (expected an integer at least 1)", v)
 		}
 		s.XFFDepth = n

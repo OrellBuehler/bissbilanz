@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"strings"
@@ -50,13 +51,28 @@ func main() {
 
 func run() error {
 	if problems := config.Validate(nil); len(problems) > 0 {
-		return fmt.Errorf("invalid environment configuration:\n- %s", strings.Join(problems, "\n- "))
+		return fmt.Errorf("Invalid environment configuration:\n- %s", strings.Join(problems, "\n- "))
 	}
 	cfg := config.Load(nil)
 	if err := report.Start(cfg.Public.SentryDSN, cfg.Public.SentryEnvironment, cfg.App.Version); err != nil {
-		return err
+		// Sentry's SDK only warns about a setting it cannot read.
+		log.Printf("Error reports are off: %v", err)
 	}
 	clock.Shift(cfg.TestShift)
+	// The adapter refuses these before the original touches the database.
+	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
+	if err := handler.ConfigureFromEnv(os.LookupEnv); err != nil {
+		return err
+	}
+	idle, err := web.IdleTimeout(os.LookupEnv)
+	if err != nil {
+		return err
+	}
+	patience, err := web.ShutdownTimeout(os.LookupEnv)
+	if err != nil {
+		return err
+	}
+	handler.Idle = idle
 	if cfg.TestUpstream != "" {
 		if err := outbound.Redirect(cfg.TestUpstream); err != nil {
 			return err
@@ -98,10 +114,6 @@ func run() error {
 	tasks.StartWorker(ctx)
 	chat.StartWorker(ctx)
 
-	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
-	if err := handler.ConfigureFromEnv(os.LookupEnv); err != nil {
-		return err
-	}
 	target := os.Getenv("PAGES_URL")
 	if command := os.Getenv("PAGES_COMMAND"); command != "" {
 		server, err := pageserver.Start(command)
@@ -119,7 +131,7 @@ func run() error {
 		defer pages.Release()
 		handler.Pages = signinroutes.PageFacts(pages)
 	}
-	return serve(ctx, stop, handler)
+	return serve(ctx, stop, handler, patience)
 }
 
 func unexpected(e *web.Event, err error) {
@@ -127,19 +139,11 @@ func unexpected(e *web.Event, err error) {
 	report.Error(e.Ctx(), err)
 }
 
-func serve(ctx context.Context, stop func(), handler *web.Server) error {
-	idle, err := web.IdleTimeout(os.LookupEnv)
-	if err != nil {
-		return err
-	}
-	patience, err := web.ShutdownTimeout(os.LookupEnv)
-	if err != nil {
-		return err
-	}
-	handler.Idle = idle
-	server := &http.Server{Handler: handler, IdleTimeout: idle, ReadHeaderTimeout: idle}
+func serve(ctx context.Context, stop func(), handler *web.Server, patience time.Duration) error {
+	server := &http.Server{Handler: handler, IdleTimeout: handler.Idle, ReadHeaderTimeout: handler.Idle}
 
-	network, address := "tcp", net.JoinHostPort(envOr("HOST", "0.0.0.0"), envOr("PORT", "3000"))
+	host := envOr("HOST", "0.0.0.0")
+	network, address := networkFor(host), net.JoinHostPort(host, envOr("PORT", "3000"))
 	if socket := os.Getenv("SOCKET_PATH"); socket != "" {
 		network, address = "unix", socket
 		if info, err := os.Stat(socket); err == nil && info.Size() == 0 {
@@ -170,6 +174,15 @@ func serve(ctx context.Context, stop func(), handler *web.Server) error {
 	}
 	report.Flush(2 * time.Second)
 	return server.Close()
+}
+
+// networkFor keeps an IPv4 address to IPv4, as Bun does: "tcp" would open
+// 0.0.0.0 to IPv6 as well.
+func networkFor(host string) string {
+	if ip, err := netip.ParseAddr(host); err == nil && ip.Is4() {
+		return "tcp4"
+	}
+	return "tcp"
 }
 
 func envOr(name, fallback string) string {
