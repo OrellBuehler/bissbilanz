@@ -11,6 +11,7 @@ export const SIDES: Side[] = ['ts', 'go'];
 /** Environment both servers get; a scenario's profile adds to it. */
 export const BASE_ENV: Record<string, string> = {
 	NODE_ENV: 'test',
+	DATABASE_POOL_MAX: '1',
 	TZ: 'UTC',
 	HOST: '127.0.0.1',
 	SESSION_SECRET: 'parity-session-secret-0123456789abcdef',

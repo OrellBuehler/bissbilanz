@@ -1,8 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomizer } from '../../tools/vectors/lib';
 import { ADMIN_PROFILE, adminFuzz, withCleanGlobals } from './admin';
 import { ROOT } from './config';
+import { diary, preferences } from './diary';
+import { mcp } from './mcp';
 import type { Definition, RequestOptions, Scenario, User } from './scenario';
 
 type Schema = {
@@ -94,6 +96,8 @@ class Sequence {
 	/** How often a value is not what the schema asks for. */
 	private chaos = 0;
 	private made: string[] = [];
+	/** What a field called just `id` is the id of. */
+	private area = '';
 
 	constructor(
 		seed: number,
@@ -115,7 +119,7 @@ class Sequence {
 	private id(name: string) {
 		const { r } = this;
 		const own = Object.entries(this.user.ids);
-		const kind = name.replace(/Ids?$/i, '').toLowerCase();
+		const kind = (name === 'id' ? this.area : name.replace(/Ids?$/i, '')).toLowerCase();
 		const fitting = own.filter(([key]) => kind.length > 2 && key.toLowerCase().includes(kind));
 		return r.pick([
 			() => r.pick(fitting.length > 0 ? fitting : own)[1],
@@ -284,6 +288,34 @@ class Sequence {
 		return this.last;
 	}
 
+	/** The arguments of one call of a tool; undefined to send none. */
+	args(name: string, schema: Schema): unknown {
+		const { r } = this;
+		this.chaos = r.pick([0, 0, 0, 0.03, 0.15]);
+		this.area = name.split('_').at(-1)!.replace(/s$/, '');
+		if (r.chance(this.chaos / 3)) return r.chance(0.5) ? undefined : this.junk();
+		return this.value(schema, '');
+	}
+
+	pick<T>(values: T[]) {
+		return this.r.pick(values);
+	}
+
+	chance(p: number) {
+		return this.r.chance(p);
+	}
+
+	/** Every id a tool answered with. */
+	learnIds(data: unknown, ref: (path: string) => string, path: string[] = []) {
+		if (!data || typeof data !== 'object' || this.made.length > 200) return;
+		for (const [key, value] of Object.entries(data)) {
+			if (key.includes('.')) continue;
+			if (typeof value === 'object') this.learnIds(value, ref, [...path, key]);
+			else if (/(^id|Id|Ids|^\d+)$/.test(key) && /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(String(value)))
+				this.made.push(ref([...path, key].join('.')));
+		}
+	}
+
 	/** Ids of an answer that later requests can use. */
 	learn(step: { json: unknown; status: number; ref: (path: string) => string }) {
 		if (step.status >= 300 || !step.json || typeof step.json !== 'object') return;
@@ -299,8 +331,73 @@ class Sequence {
 const SKIPPED =
 	/^\w+ \/api\/(auth\/|admin\/|openfoodfacts\/|swiss-foods\/|foods\/enrichment|foods\/\{id\}\/enrich|(account|foods\/package)\/export)/;
 
+/** The tools of the MCP server that wait for outside services. */
+const OUTSIDE = /^search_(openfoodfacts|nutrient_database|swiss_food_database)$/;
+
+const mcpSpec = (): [string, Schema][] => {
+	const { paths }: Spec = JSON.parse(readFileSync(join(ROOT, 'docs/mcp-tools.json'), 'utf8'));
+	return Object.entries(paths)
+		.filter(([path]) => path.startsWith('/tools/'))
+		.map(([path, methods]) => [
+			path.slice('/tools/'.length),
+			methods.post.requestBody?.content['application/json']?.schema ?? {
+				type: 'object',
+				properties: {}
+			}
+		]);
+};
+
+/** The tools the Go server has a handler for, as its registrations name them. */
+const portedTools = () => {
+	const dir = join(ROOT, 'backend/internal/mcp');
+	const names = readdirSync(dir)
+		.filter((file) => file.endsWith('.go') && !file.endsWith('_test.go'))
+		.flatMap((file) => [...readFileSync(join(dir, file), 'utf8').matchAll(/Tool\{"(\w+)"/g)])
+		.map((match) => match[1]);
+	return new Set(names);
+};
+
+/**
+ * `count` random connections of 40 tool calls each, on a diary of two months. The filter
+ * is `mcp`, or `mcp:` and a pattern of the tool names to keep to.
+ */
+const mcpFuzz = (filter: string, count: number, seed: number) => {
+	const pattern = filter.slice('mcp:'.length);
+	const ported = portedTools();
+	const tools = mcpSpec().filter(
+		([name]) =>
+			ported.has(name) && (pattern ? new RegExp(pattern, 'i').test(name) : !OUTSIDE.test(name))
+	);
+	return Array.from({ length: tools.length > 0 ? count : 0 }, (_, n): Definition => {
+		const own = seed + n * 7919;
+		const run = async (t: Scenario) => {
+			const [user, other] = [await t.user(), await t.user()];
+			const sequence = new Sequence(own, user, other, t.now());
+			const today = new Date(t.now()).toISOString().slice(0, 10);
+			await diary(t, user, { seed: own, end: today, days: 60 });
+			if (sequence.chance(0.5)) {
+				await preferences(t, user, {
+					time_zone: sequence.pick(['Pacific/Auckland', 'America/Los_Angeles', 'Asia/Kathmandu'])
+				});
+			}
+			const client = mcp(t, user);
+			await client.initialize();
+			for (let i = 0; i < 40 && t.diffs.length === 0; i++) {
+				const [name, schema] = sequence.pick(tools);
+				const args = sequence.args(name, schema);
+				const step = await client.call(name, args, {
+					note: `${name} ${JSON.stringify(args)?.slice(0, 1500)}`
+				});
+				sequence.learnIds(step.data, step.ref);
+			}
+		};
+		return { name: `mcp ${own}`, file: 'fuzz', run, anything: true };
+	});
+};
+
 /** `count` random sequences of 25 requests for each area with a matching operation. */
 export const fuzzScenarios = (filter: RegExp | undefined, count: number, seed: number) => {
+	if (/^mcp($|:)/.test(filter?.source ?? '')) return mcpFuzz(filter!.source, count, seed);
 	const areas = new Map<string, [string, string, Operation][]>();
 	for (const [path, methods] of Object.entries(spec.paths)) {
 		for (const [name, operation] of Object.entries(methods)) {

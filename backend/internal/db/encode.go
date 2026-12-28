@@ -127,6 +127,14 @@ func encodeColumn(c Column, value any) (param, error) {
 	if p, ok := scalar(v); ok {
 		return p, nil
 	}
+	// postgres.js sends '' + value, which unchecked input can make an array or
+	// an object.
+	switch v.(type) {
+	case []any, *js.Object:
+		if s, ok := js.ToString(v); ok {
+			return text(s), nil
+		}
+	}
 	return param{}, fmt.Errorf("unsupported value %T", value)
 }
 
@@ -157,6 +165,12 @@ func writeArray(b *strings.Builder, v reflect.Value) error {
 			s := strings.ReplaceAll(reflect.ValueOf(item).String(), `\`, `\\`)
 			b.WriteString(`"` + strings.ReplaceAll(s, `"`, `\"`) + `"`)
 		default:
+			// Drizzle writes an object bare, as its text.
+			if o, isObject := item.(*js.Object); isObject {
+				text, _ := js.ToString(o)
+				b.WriteString(text)
+				continue
+			}
 			p, ok := scalar(item)
 			if !ok {
 				return fmt.Errorf("db: unsupported array element %T", item)

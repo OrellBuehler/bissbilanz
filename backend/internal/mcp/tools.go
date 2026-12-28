@@ -141,6 +141,14 @@ func safe(ctx context.Context, payload any, err error) *Result {
 		}
 		return AsText(payload)
 	}
+	// Before the validation errors: the cause of a written message may be one.
+	var user *UserError
+	if errors.As(err, &user) {
+		if user.Cause != nil {
+			report.Error(ctx, user.Cause, report.Tag("source", "mcp"))
+		}
+		return failure(user.Message)
+	}
 	var invalid *zod.Error
 	if errors.As(err, &invalid) {
 		list := make([]any, len(invalid.Issues))
@@ -150,13 +158,6 @@ func safe(ctx context.Context, payload any, err error) *Result {
 		result := AsText(js.NewObject("error", "validation_failed", "issues", list))
 		result.IsError = true
 		return result
-	}
-	var user *UserError
-	if errors.As(err, &user) {
-		if user.Cause != nil {
-			report.Error(ctx, user.Cause, report.Tag("source", "mcp"))
-		}
-		return failure(user.Message)
 	}
 	var refused *api.Error
 	if errors.As(err, &refused) && refused.Status < 500 {
