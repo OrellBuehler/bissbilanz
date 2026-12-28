@@ -89,7 +89,7 @@ func importKey(text string) (*ecdsa.PrivateKey, error) {
 	}, text)
 	der, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(text, "="))
 	if err != nil {
-		return nil, &keyError{"InvalidCharacterError", err.Error()}
+		return nil, &keyError{"SyntaxError", err.Error()}
 	}
 	parsed, err := x509.ParsePKCS8PrivateKey(der)
 	if err != nil {

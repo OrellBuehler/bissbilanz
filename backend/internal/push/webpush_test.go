@@ -2,6 +2,7 @@ package push
 
 import (
 	"encoding/base64"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -28,5 +29,20 @@ func TestValidate(t *testing.T) {
 	}
 	if _, err := signingKey(key(32)); err == nil {
 		t.Error("a zero scalar signs")
+	}
+}
+
+func TestSetPath(t *testing.T) {
+	for path, want := range map[string]string{
+		"/a|b":      "/a|b",
+		"//a/b%2F":  "//a/b%2F",
+		"//a|b":     "//host//a|b",
+		"//a/100%x": "//host//a/100%x",
+	} {
+		u := &url.URL{Scheme: "https", Host: "host"}
+		setPath(u, path)
+		if got := u.RequestURI(); got != want && got != "https:"+want {
+			t.Errorf("%s: %s", path, got)
+		}
 	}
 }

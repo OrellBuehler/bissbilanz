@@ -300,3 +300,29 @@ scenario(
 	},
 	{ refusals: true }
 );
+
+scenario('a supplement whose amount is not a number', async (t) => {
+	const user = await t.user({ empty: true });
+	const supplement = t.id(`${user.id}-supplement`);
+	await t.sql(
+		`insert into supplements (id, user_id, name, schedule_type) values ($1, $2, 'Eisen', 'daily')`,
+		[supplement, user.id]
+	);
+	await insert(
+		t,
+		'food_entries',
+		[{}, { supplement_id: supplement, quick_nutrients: { iron: 'NaN', zinc: 'Infinity' } }].map(
+			(extra, i) => ({
+				id: t.id(`${user.id}-${i}`),
+				user_id: user.id,
+				date: '2026-03-01',
+				meal_type: 'Lunch',
+				servings: 1,
+				quick_calories: i ? 0 : 500,
+				eaten_at: `2026-03-01T0${7 + i}:00:00Z`,
+				...extra
+			})
+		)
+	);
+	await gaps(t, user, { startDate: '2026-03-01', endDate: '2026-03-01' });
+});
