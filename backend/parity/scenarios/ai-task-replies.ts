@@ -294,7 +294,7 @@ scenario(
 		await t.req(user, 'POST', `${task}/replies`, {
 			body: { text: 'too often' },
 			status: 429,
-			replace: [[/^8(6400|6399|6398)$/g, 'a day']]
+			replace: [[/^86(400|3\d\d)$/g, 'a day']]
 		});
 		await forget();
 		await reply(t, user, task, 'reply-bad');

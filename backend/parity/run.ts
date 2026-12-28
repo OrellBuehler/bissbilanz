@@ -90,21 +90,23 @@ const attempt = async (env: Env, item: Definition) => {
 	const first = new Scenario(env, item);
 	const diffs = await first.execute();
 	if (diffs.length === 0) return;
+	const before = [...first.users];
 	// A difference that comes and goes is one too; the second run only tells which kind it is.
 	let again = new Scenario(env, item);
 	await again.execute();
 	for (let i = 2; i < LOOSE_ATTEMPTS && first.startsLoosely && again.startsLoosely; i++) {
+		before.push(...again.users);
 		again = new Scenario(env, item);
 		await again.execute();
 	}
 	if (again.diffs.length === 0) {
+		// Their rows would turn up once more when everything is compared at the end.
+		for (const table of ['food_entries', 'planned_meals', 'supplements', 'recipes']) {
+			await env.db.both(`DELETE FROM ${table} WHERE user_id = ANY($1)`, [before]);
+		}
+		await env.db.both('DELETE FROM users WHERE id = ANY($1)', [before]);
 		if (first.startsLoosely) {
 			reordered.push(`${title}\n  ${diffs[0]}`);
-			// Its rows would turn up once more when everything is compared at the end.
-			for (const table of ['food_entries', 'planned_meals', 'supplements', 'recipes']) {
-				await env.db.both(`DELETE FROM ${table} WHERE user_id = ANY($1)`, [first.users]);
-			}
-			await env.db.both('DELETE FROM users WHERE id = ANY($1)', [first.users]);
 		} else {
 			flaky.push(`${title}\n  ${diffs[0]}`);
 			failed++;

@@ -85,6 +85,8 @@ export type Definition = {
 	refusals?: boolean;
 	/** The requests are random: any status is fine as long as both servers give it. */
 	anything?: boolean;
+	/** Answers list the rows of a day, which the original asks for without an order. */
+	anyOrder?: boolean;
 };
 
 const definitions: Definition[] = [];
@@ -93,7 +95,7 @@ let currentFile = '';
 export const scenario = (
 	name: string,
 	run: (t: Scenario) => Promise<void>,
-	options: Pick<Definition, 'serial' | 'profile' | 'refusals'> = {}
+	options: Pick<Definition, 'serial' | 'profile' | 'refusals' | 'anyOrder'> = {}
 ) => {
 	definitions.push({ name, file: currentFile, run, ...options });
 };
@@ -352,6 +354,8 @@ export class Scenario {
 				// The same.
 			} else if (this.definition.anything && unordered(a) === unordered(b)) {
 				this.env.coverage.reordered(method, path);
+			} else if (this.definition.anyOrder && loosely(a) === loosely(b)) {
+				this.env.coverage.reordered(method, path);
 			} else {
 				if (this.diffs.length === 0) this.startsLoosely = loosely(a) === loosely(b);
 				for (const line of describeDiff(a, b)) report(line);
@@ -474,20 +478,23 @@ export class Scenario {
 			this.diffs.push(`scenario stopped: ${error instanceof Error ? error.stack : String(error)}`);
 		} finally {
 			for (const undo of this.undo) undo();
-			await this.setRetriesAside();
+			await this.leaveNothingToSweep();
 		}
 		return this.diffs;
 	}
 
-	/** A retry due in a minute would run in the middle of a later scenario, on each side at its own time. */
-	private async setRetriesAside() {
-		for (const table of ['claude_task_runs', 'claude_task_corrections']) {
-			await this.db.both(
-				`UPDATE ${table} SET next_attempt_at = next_attempt_at + interval '1 year'
-				 WHERE state = 'retry_wait' AND user_id = ANY($1)`,
-				[this.users]
-			);
-		}
+	/** The sweep comes on each side at its own time: what waits for it would run in a later scenario. */
+	private async leaveNothingToSweep() {
+		await this.db.both(
+			`UPDATE user_preferences SET ai_task_processor = 'assistant'
+			 WHERE ai_task_processor = 'claude' AND user_id = ANY($1)`,
+			[this.users]
+		);
+		await this.db.both(
+			`UPDATE claude_task_corrections SET next_attempt_at = next_attempt_at + interval '1 year'
+			 WHERE state = 'retry_wait' AND user_id = ANY($1)`,
+			[this.users]
+		);
 	}
 }
 

@@ -55,7 +55,7 @@ jobs:
         run: |
           docker run -d --name parity-pg -p 127.0.0.1:55432:5432 \
             -e POSTGRES_USER=parity -e POSTGRES_PASSWORD=parity -e POSTGRES_DB=parity \
-            postgres:18 -c max_connections=400 -c fsync=off
+            postgres:18 -c max_connections=400 -c fsync=off -c autovacuum=off
           for _ in {1..60}; do
             docker exec parity-pg pg_isready -h 127.0.0.1 -U parity && exit 0
             sleep 1

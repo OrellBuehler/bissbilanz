@@ -51,102 +51,106 @@ scenario('diary: a day without goals and with odd preferences', async (t) => {
 	await client.call('get_daily_status', { date: DAY });
 });
 
-scenario('diary: logging food', async (t) => {
-	const user = await t.user();
-	const other = await t.user();
-	const client = await connected(t, user);
-	const { ids } = user;
-	const date = '2026-04-01';
-	const created = await client.call('log_food', {
-		date,
-		mealType: 'breakfast',
-		servings: 1.5,
-		foodId: ids.foodFull,
-		notes: 'Zmorge 🥐'
-	});
-	await client.call('log_food', {
-		date,
-		mealType: 'Brunch',
-		servings: 2,
-		recipeId: ids.recipeFull
-	});
-	await client.call('log_food', {
-		date,
-		mealType: 'Lunch',
-		servings: 1,
-		quickName: 'Fondue',
-		quickCalories: 800.333,
-		quickProtein: null,
-		quickNutrients: { sodium: 1.5, caffeine: 0 },
-		eatenAt: '2026-04-01T12:30:00+02:00'
-	});
-	await client.call('log_food', {
-		date,
-		mealType: 'Dinner',
-		servings: 1,
-		quickCalories: 100,
-		quickNutrients: {}
-	});
-	await client.call('log_food', { mealType: 'Lunch', servings: 1, foodId: ids.foodFull });
-	await client.call('log_food', { date, mealType: 'Zvieri', servings: 1, foodId: ids.foodFull });
-	await client.call('log_food', { date, mealType: 'Lunch', servings: 1 });
-	await client.call('log_food', { date, mealType: 'Lunch', servings: 1, quickCalories: 0 });
-	await client.call('log_food', {
-		date,
-		mealType: 'Lunch',
-		servings: 1,
-		quickCalories: 5,
-		quickNutrients: { nope: 1 }
-	});
-	await client.call('log_food', {
-		date,
-		mealType: 'Lunch',
-		servings: 1,
-		foodId: other.ids.foodFull
-	});
-	await client.call('log_food', { date, mealType: 'Lunch', servings: 1, recipeId: NOBODY });
-	await client.call('log_food', { date, mealType: 'Lunch', servings: 0, foodId: ids.foodFull });
-	await client.call('log_food', { date: '1800-01-01', mealType: 'Lunch', servings: 1 });
+scenario(
+	'diary: logging food',
+	async (t) => {
+		const user = await t.user();
+		const other = await t.user();
+		const client = await connected(t, user);
+		const { ids } = user;
+		const date = '2026-04-01';
+		const created = await client.call('log_food', {
+			date,
+			mealType: 'breakfast',
+			servings: 1.5,
+			foodId: ids.foodFull,
+			notes: 'Zmorge 🥐'
+		});
+		await client.call('log_food', {
+			date,
+			mealType: 'Brunch',
+			servings: 2,
+			recipeId: ids.recipeFull
+		});
+		await client.call('log_food', {
+			date,
+			mealType: 'Lunch',
+			servings: 1,
+			quickName: 'Fondue',
+			quickCalories: 800.333,
+			quickProtein: null,
+			quickNutrients: { sodium: 1.5, caffeine: 0 },
+			eatenAt: '2026-04-01T12:30:00+02:00'
+		});
+		await client.call('log_food', {
+			date,
+			mealType: 'Dinner',
+			servings: 1,
+			quickCalories: 100,
+			quickNutrients: {}
+		});
+		await client.call('log_food', { mealType: 'Lunch', servings: 1, foodId: ids.foodFull });
+		await client.call('log_food', { date, mealType: 'Zvieri', servings: 1, foodId: ids.foodFull });
+		await client.call('log_food', { date, mealType: 'Lunch', servings: 1 });
+		await client.call('log_food', { date, mealType: 'Lunch', servings: 1, quickCalories: 0 });
+		await client.call('log_food', {
+			date,
+			mealType: 'Lunch',
+			servings: 1,
+			quickCalories: 5,
+			quickNutrients: { nope: 1 }
+		});
+		await client.call('log_food', {
+			date,
+			mealType: 'Lunch',
+			servings: 1,
+			foodId: other.ids.foodFull
+		});
+		await client.call('log_food', { date, mealType: 'Lunch', servings: 1, recipeId: NOBODY });
+		await client.call('log_food', { date, mealType: 'Lunch', servings: 0, foodId: ids.foodFull });
+		await client.call('log_food', { date: '1800-01-01', mealType: 'Lunch', servings: 1 });
 
-	const planned = { date, mealType: 'Dinner', servings: 2, foodId: ids.foodFull };
-	await client.call('log_food', { ...planned, plannedMealId: ids.plannedFood });
-	await client.call('log_food', { ...planned, plannedMealId: ids.plannedFood });
-	await client.call('log_food', { ...planned, plannedMealId: ids.plannedLogged });
-	await client.call('log_food', { ...planned, plannedMealId: NOBODY });
-	await client.call('log_food', { ...planned, plannedMealId: other.ids.plannedCook });
+		const planned = { date, mealType: 'Dinner', servings: 2, foodId: ids.foodFull };
+		await client.call('log_food', { ...planned, plannedMealId: ids.plannedFood });
+		await client.call('log_food', { ...planned, plannedMealId: ids.plannedFood });
+		await client.call('log_food', { ...planned, plannedMealId: ids.plannedLogged });
+		await client.call('log_food', { ...planned, plannedMealId: NOBODY });
+		await client.call('log_food', { ...planned, plannedMealId: other.ids.plannedCook });
 
-	const entry = created.ref('entryId');
-	await client.call('update_entry', { entryId: entry, servings: 3 });
-	await client.call('update_entry', { entryId: entry, mealType: 'dinner', notes: null });
-	await client.call('update_entry', { entryId: entry, date: '2026-04-02' });
-	await client.call('update_entry', { entryId: entry, eatenAt: '2026-04-02T06:00:00Z' });
-	await client.call('update_entry', {
-		entryId: entry,
-		quickName: 'x',
-		quickCalories: null,
-		quickNutrients: null,
-		recipeId: ids.recipeHalf
-	});
-	await client.call('update_entry', { entryId: entry });
-	await client.call('update_entry', { entryId: entry, mealType: 'Zvieri' });
-	await client.call('update_entry', { entryId: entry, foodId: other.ids.foodFull });
-	await client.call('update_entry', { entryId: NOBODY, servings: 3 });
-	await client.call('update_entry', { entryId: other.ids.entryFood, servings: 3 });
-	await client.call('update_entry', { entryId: 'x', servings: 3 });
+		const entry = created.ref('entryId');
+		await client.call('update_entry', { entryId: entry, servings: 3 });
+		await client.call('update_entry', { entryId: entry, mealType: 'dinner', notes: null });
+		await client.call('update_entry', { entryId: entry, date: '2026-04-02' });
+		await client.call('update_entry', { entryId: entry, eatenAt: '2026-04-02T06:00:00Z' });
+		await client.call('update_entry', {
+			entryId: entry,
+			quickName: 'x',
+			quickCalories: null,
+			quickNutrients: null,
+			recipeId: ids.recipeHalf
+		});
+		await client.call('update_entry', { entryId: entry });
+		await client.call('update_entry', { entryId: entry, mealType: 'Zvieri' });
+		await client.call('update_entry', { entryId: entry, foodId: other.ids.foodFull });
+		await client.call('update_entry', { entryId: NOBODY, servings: 3 });
+		await client.call('update_entry', { entryId: other.ids.entryFood, servings: 3 });
+		await client.call('update_entry', { entryId: 'x', servings: 3 });
 
-	await client.call('delete_entry', { entryId: entry });
-	await client.call('delete_entry', { entryId: entry });
-	await client.call('delete_entry', { entryId: ids.entryQuick, date: '2026-04-01' });
-	await client.call('delete_entry', { entryId: ids.entryFood, date: 'nonsense' });
-	await client.call('delete_entry', { entryId: other.ids.entryFood });
-	await client.call('delete_entry', { entryId: 'not-a-uuid' });
+		await client.call('delete_entry', { entryId: entry });
+		await client.call('delete_entry', { entryId: entry });
+		await client.call('delete_entry', { entryId: ids.entryQuick, date: '2026-04-01' });
+		await client.call('delete_entry', { entryId: ids.entryFood, date: 'nonsense' });
+		await client.call('delete_entry', { entryId: other.ids.entryFood });
+		await client.call('delete_entry', { entryId: 'not-a-uuid' });
 
-	await client.call('copy_entries', { fromDate: DAY, toDate: '2026-04-05' });
-	await client.call('copy_entries', { fromDate: DAY });
-	await client.call('copy_entries', { fromDate: '2026-07-01', toDate: '2026-04-05' });
-	await client.call('copy_entries', { fromDate: 'x', toDate: '2026-04-05' });
-	await client.call('copy_entries', { fromDate: DAY, toDate: 'x' });
-});
+		await client.call('copy_entries', { fromDate: DAY, toDate: '2026-04-05' });
+		await client.call('copy_entries', { fromDate: DAY });
+		await client.call('copy_entries', { fromDate: '2026-07-01', toDate: '2026-04-05' });
+		await client.call('copy_entries', { fromDate: 'x', toDate: '2026-04-05' });
+		await client.call('copy_entries', { fromDate: DAY, toDate: 'x' });
+	},
+	{ anyOrder: true }
+);
 
 scenario('diary: a meal type the database cannot read', async (t) => {
 	const user = await t.user();

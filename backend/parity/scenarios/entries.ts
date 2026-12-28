@@ -84,7 +84,8 @@ scenario('entries: create', async (t) => {
 		compare: inAnyOrder
 	});
 	await t.req(user, 'GET', '/api/entries/range', {
-		query: { startDate: '2026-04-01', endDate: '2026-04-01' }
+		query: { startDate: '2026-04-01', endDate: '2026-04-01' },
+		compare: inAnyOrder
 	});
 	await post({ ...base, mealType: 'Elevenses', foodId: ids.foodFull }, { status: 400 });
 	await post({ ...base, mealType: 'brunch', foodId: ids.foodFull }, { status: 400 });
