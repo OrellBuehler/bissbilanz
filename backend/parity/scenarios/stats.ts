@@ -294,3 +294,88 @@ scenario(
 	},
 	{ refusals: true }
 );
+
+const quick = (t: Scenario, user: User, rows: Record<string, unknown>[]) =>
+	insert(
+		t,
+		'food_entries',
+		rows.map((row, i) => ({
+			id: t.id(`${user.id}-q-${i}`),
+			user_id: user.id,
+			meal_type: 'Lunch',
+			servings: 1,
+			eaten_at: `${row.date}T12:00:00Z`,
+			...row
+		}))
+	);
+
+scenario(
+	'the day around midnight before summer time',
+	async (t) => {
+		for (const zone of ['Europe/Zurich', 'UTC', 'America/Havana', 'Asia/Beirut']) {
+			const user = await t.user({ empty: true });
+			await preferences(t, user, { time_zone: zone });
+			await quick(
+				t,
+				user,
+				[-30, -29, -7, -6, -1, 0, 1, 2].map((n) => ({
+					date: day('2026-03-28', n),
+					quick_calories: 100 + n
+				}))
+			);
+			for (const route of [...ROUTES, 'top-foods']) {
+				await t.req(user, 'GET', `/api/stats/${route}`);
+			}
+			await t.req(user, 'GET', '/api/analytics/nutrient-gaps');
+		}
+	},
+	{ profile: { name: 'stats spring forward', now: '2026-03-28T23:30:00Z' } }
+);
+
+scenario('names that meet in the top foods, days with only properties', async (t) => {
+	const user = await t.user({ empty: true });
+	const date = todayIn(t, 'UTC');
+	await quick(t, user, [
+		{ date, quick_calories: 10 },
+		{ date, quick_name: 'unknown', quick_calories: 20 },
+		{ date, quick_name: '', quick_calories: 30 },
+		{ date, quick_name: '  ', quick_calories: 'NaN', quick_protein: '-0' }
+	]);
+	await insert(t, 'day_properties', [
+		{ user_id: user.id, date: day(date, -1), activity_calories: 500 },
+		{ user_id: user.id, date: day(date, -2), activity_calories: 0, is_fasting_day: true },
+		{ user_id: user.id, date, activity_calories: 300, notes: '\n' }
+	]);
+	const query = { startDate: day(date, -3), endDate: date };
+	for (const route of ['daily', 'meal-breakdown']) {
+		await t.req(user, 'GET', `/api/stats/${route}`, { query });
+	}
+	for (const route of [...ROUTES, 'top-foods']) await t.req(user, 'GET', `/api/stats/${route}`);
+	await t.req(user, 'GET', '/api/stats/calendar', {
+		query: { month: date.slice(0, 7) },
+		compare: unorderedKeys
+	});
+});
+
+scenario('a stored zone nobody knows', async (t) => {
+	const user = await t.user({ empty: true });
+	await preferences(t, user, { time_zone: 'Mars/Base' });
+	for (const route of [...ROUTES, 'top-foods']) {
+		await t.req(user, 'GET', `/api/stats/${route}`, { status: 500 });
+	}
+	await t.req(user, 'GET', '/api/recaps', { status: 500 });
+	await t.req(user, 'GET', '/api/analytics/nutrient-gaps', { status: 500 });
+	await t.req(user, 'GET', '/api/stats/calendar', { query: { month: '2026-02' } });
+});
+
+scenario('the ends of the calendar', async (t) => {
+	const user = await t.user({ empty: true });
+	for (const [month, status] of [
+		['0100-01', 500],
+		['1000-01', 200],
+		['9999-11', 200],
+		['9999-12', 500]
+	] as const) {
+		await t.req(user, 'GET', '/api/stats/calendar', { query: { month }, status });
+	}
+});

@@ -209,6 +209,72 @@ scenario('merge: pictures that are dropped are removed', async (t) => {
 	files(t);
 });
 
+scenario('merge: every table that refers to a food, and a shared picture', async (t) => {
+	const user = await t.user({ empty: true });
+	const image = await upload(t, user, '#f00');
+	await create(t, user, { name: 'Keeper', isFavorite: true });
+	await create(t, user, {
+		name: 'Source',
+		servingSize: 1,
+		servingUnit: 'cup',
+		imageUrl: image,
+		isFavorite: true
+	});
+	await create(t, user, { name: 'Sharer', imageUrl: image });
+	const keeperId = t.id('k');
+	const sourceId = t.id('s');
+	await t.sql(`UPDATE foods SET id = $1 WHERE user_id = $2 AND name = 'Keeper'`, [
+		keeperId,
+		user.id
+	]);
+	await t.sql(`UPDATE foods SET id = $1 WHERE user_id = $2 AND name = 'Source'`, [
+		sourceId,
+		user.id
+	]);
+	const recipe = t.id('r');
+	await t.sql(`INSERT INTO recipes (id, user_id, name, total_servings) VALUES ($1, $2, 'R', 2)`, [
+		recipe,
+		user.id
+	]);
+	for (const [i, food, unit] of [
+		[0, keeperId, 'g'],
+		[1, sourceId, 'cup'],
+		[2, sourceId, 'g']
+	] as const) {
+		await t.sql(
+			`INSERT INTO recipe_ingredients (id, recipe_id, food_id, quantity, serving_unit, sort_order)
+			 VALUES ($1, $2, $3, 1.5, $4, $5)`,
+			[t.id(`i${i}`), recipe, food, unit, i]
+		);
+	}
+	const supplement = t.id('supp');
+	await t.sql(
+		`INSERT INTO supplements (id, user_id, name, schedule_type) VALUES ($1, $2, 'S', 'daily')`,
+		[supplement, user.id]
+	);
+	for (const [i, food] of [keeperId, sourceId].entries()) {
+		await t.sql(
+			`INSERT INTO supplement_ingredients (id, supplement_id, food_id, servings, sort_order)
+			 VALUES ($1, $2, $3, 2, $4)`,
+			[t.id(`si${i}`), supplement, food, i]
+		);
+	}
+	for (const [i, cooked] of [null, 4].entries()) {
+		await t.sql(
+			`INSERT INTO planned_meals (id, user_id, date, meal_type, food_id, servings, cooked_servings)
+			 VALUES ($1, $2, '2026-03-02', 'Lunch', $3, 2, $4)`,
+			[t.id(`p${i}`), user.id, sourceId, cooked]
+		);
+	}
+	await t.sql(`INSERT INTO swiss_food_matches (food_id, swiss_food_id) VALUES ($1, 5)`, [sourceId]);
+	await t.req(user, 'POST', '/api/foods/merge', {
+		body: { keeperId, sourceIds: [sourceId], overrides: {} }
+	});
+	await t.compareRows();
+	files(t);
+	await t.req(user, 'GET', '/api/foods');
+});
+
 const duplicate = async (t: Scenario, user: User, rows: [string, object?][]) => {
 	await t.req(user, 'POST', '/api/foods/bulk', {
 		raw: () => {

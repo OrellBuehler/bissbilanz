@@ -30,7 +30,7 @@ func plainCode(code string) string {
 			return -1
 		}
 		return r
-	}, strings.ToUpper(code))
+	}, js.ToUpper(code))
 }
 
 // The codes are random enough that a plain hash cannot be searched, and unlike

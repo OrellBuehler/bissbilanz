@@ -801,6 +801,10 @@ func verifyTPM(ctx context.Context, a attestation, statement *cborMap) (bool, er
 func verifyStatement(ctx context.Context, format any, a attestation) (bool, error) {
 	statement, isMap := a.statement.(*cborMap)
 	if format == "none" {
+		// The original reads its size, which fails where there is nothing.
+		if a.statement == nil || a.statement == (undefined{}) {
+			return false, refused("no attestation statement")
+		}
 		if isMap && len(statement.keys) > 0 {
 			return false, refused("none attestation had an attestation statement")
 		}

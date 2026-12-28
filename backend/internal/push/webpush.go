@@ -17,6 +17,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -214,6 +215,23 @@ func (e *deliveryError) Error() string {
 	return "Received unexpected response code " + strconv.Itoa(e.status)
 }
 
+// setPath puts a path on the wire as the URL parser wrote it, which Opaque does.
+// Behind "//" Opaque reads as a host instead, so RawPath carries such a path,
+// and the absolute form where net/http would escape it anew.
+func setPath(u *url.URL, path string) {
+	u.Path, u.Opaque = "", path
+	if !strings.HasPrefix(path, "//") {
+		return
+	}
+	if plain, err := url.PathUnescape(path); err == nil {
+		u.Path, u.RawPath, u.Opaque = plain, path, ""
+		if u.EscapedPath() == path {
+			return
+		}
+	}
+	u.Path, u.RawPath, u.Opaque = "", "", "//"+u.Host+path
+}
+
 // send is sendNotification.
 func send(ctx context.Context, vapid Vapid, endpoint, p256dh, auth string, payload []byte) error {
 	body, err := seal(p256dh, auth, payload)
@@ -228,10 +246,9 @@ func send(ctx context.Context, vapid Vapid, endpoint, p256dh, auth string, paylo
 	if err != nil {
 		return err
 	}
-	// The path goes out as the URL parser wrote it.
-	request.URL.Host, request.URL.Opaque = target.Host(), target.Pathname
+	request.URL.Host, request.Host = target.Host(), target.Host()
 	request.URL.RawQuery = strings.TrimPrefix(target.Search, "?")
-	request.URL.Path, request.Host = "", target.Host()
+	setPath(request.URL, target.Pathname)
 	header := request.Header
 	// Set and empty, so that neither Go nor the transport adds its own.
 	header["User-Agent"], header["Accept"] = nil, nil

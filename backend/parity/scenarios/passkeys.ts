@@ -110,6 +110,7 @@ scenario(
 			[{ flags: 0x41 }, 'not verified'],
 			[{ flags: 0x55 }, 'backed up but not eligible'],
 			[{ flags: 0x05 }, 'no credential'],
+			[{ attStmt: undefined }, 'no attestation statement'],
 			[{ flags: 0xc5 }, 'extensions announced and missing'],
 			[{ crossOrigin: true, topOrigin: ORIGIN }, 'cross origin from a named page'],
 			[{ topOrigin: ORIGIN }, 'a top page without crossing origins']

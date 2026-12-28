@@ -493,3 +493,43 @@ scenario(
 	},
 	{ serial: true, refusals: true, profile: { name: 'enrich-break', env: {} } }
 );
+
+scenario(
+	'enrichment: a food and a comparison that cannot be written',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		off(t, () => found());
+		const [broken] = await make(t, user, [
+			[2, { barcode: '7610000009401' }],
+			[3, { barcode: '7610000009402' }]
+		]);
+		await t.sql(
+			`INSERT INTO foods (id, user_id, name, serving_size, serving_unit, calories, protein, carbs, fat, fiber, barcode)
+			 VALUES ($1, $2, 'generic', 100, 'ml', 1, 1, 1, 1, 1, NULL), ($3, $2, 'generic two', 100, 'g', 1, 1, 1, 1, 1, NULL)`,
+			[`00000008${t.id('food').slice(8)}`, user.id, `00000009${t.id('food').slice(8)}`]
+		);
+		await t.sql(
+			`CREATE FUNCTION parity_break_food() RETURNS trigger LANGUAGE plpgsql AS
+			 $$ BEGIN RAISE EXCEPTION 'broken'; END $$`
+		);
+		await t.sql(
+			`CREATE TRIGGER parity_break_food BEFORE UPDATE ON foods FOR EACH ROW
+			 WHEN (NEW.id = '${broken}') EXECUTE FUNCTION parity_break_food()`
+		);
+		await t.sql(
+			`CREATE TRIGGER parity_break_match BEFORE INSERT ON swiss_food_matches FOR EACH ROW
+			 WHEN (NEW.food_id = '00000009${t.id('food').slice(8)}') EXECUTE FUNCTION parity_break_food()`
+		);
+		t.mock(swissHost, (call) =>
+			call.path.endsWith('versiondb') ? { json: fixture('versiondb.json') } : { json: [] }
+		);
+		await t.req(user, 'POST', '/api/foods/enrichment', { status: 202 });
+		await reached(t, user, `state = 'completed'`, 15_000);
+		await t.req(user, 'GET', '/api/foods/enrichment');
+		await t.compareRows();
+		await t.sql(`DROP TRIGGER parity_break_food ON foods`);
+		await t.sql(`DROP TRIGGER parity_break_match ON swiss_food_matches`);
+		await t.sql(`DROP FUNCTION parity_break_food`);
+	},
+	{ serial: true, refusals: true, profile: { name: 'enrich-break', env: {} } }
+);

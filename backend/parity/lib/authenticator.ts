@@ -42,6 +42,8 @@ export type Ceremony = {
 	counter?: number;
 	crossOrigin?: boolean;
 	topOrigin?: string;
+	/** Instead of the attestation statement; `undefined` leaves it out. */
+	attStmt?: unknown;
 };
 
 /** A software passkey: one ES256 credential that answers options as a browser would. */
@@ -119,7 +121,17 @@ export class Authenticator {
 			authenticatorAttachment: 'platform',
 			response: {
 				clientDataJSON: b64(clientData),
-				attestationObject: b64(cbor({ fmt: format, attStmt: statement, authData })),
+				attestationObject: b64(
+					cbor({
+						fmt: format,
+						...('attStmt' in c
+							? c.attStmt === undefined
+								? {}
+								: { attStmt: c.attStmt }
+							: { attStmt: statement }),
+						authData
+					})
+				),
 				transports: ['internal', 'hybrid']
 			}
 		};
