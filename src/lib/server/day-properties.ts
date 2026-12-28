@@ -17,7 +17,10 @@ const columns = () => ({
 
 // activityCaloriesSource alone never counts as data — it's metadata that only
 // matters alongside a real activityCalories value.
-export const isDayPropertiesRowEmpty = (row: DayPropertiesRow) =>
+export const isDayPropertiesRowEmpty = (
+	row: Pick<DayPropertiesRow, 'isFastingDay'> &
+		Partial<Pick<DayPropertiesRow, 'notes' | 'waterMl' | 'activityCalories' | 'activityNote'>>
+) =>
 	!row.isFastingDay &&
 	row.notes == null &&
 	row.waterMl == null &&
