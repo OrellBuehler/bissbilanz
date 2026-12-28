@@ -37,6 +37,9 @@ func Warning(s *sentry.Scope) { s.SetLevel(sentry.LevelWarning) }
 
 func Tag(name, value string) Option { return func(s *sentry.Scope) { s.SetTag(name, value) } }
 
+// Severe raises a message to the level error.
+func Severe(s *sentry.Scope) { s.SetLevel(sentry.LevelError) }
+
 // Job tags the background job an error comes from.
 func Job(name string) Option { return Tag("job", name) }
 
