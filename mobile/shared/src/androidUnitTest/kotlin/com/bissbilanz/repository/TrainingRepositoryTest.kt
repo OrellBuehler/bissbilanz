@@ -20,6 +20,7 @@ import com.bissbilanz.training.newTrainingItem
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.spyk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -189,6 +190,26 @@ class TrainingRepositoryTest {
             repository.refresh()
 
             assertEquals(setOf("sent", "finished"), ids().toSet())
+        }
+
+    @Test
+    fun aRefreshThatMeetsAWriteOnItsWayToTheQueueKeepsIt() =
+        runTest {
+            serverHas(workout("w1", kg = 80.0), workout("w2"))
+            repository.refresh()
+            val slow = spyk(queue)
+            val racing = TrainingRepository(api, db, cacheDb, slow, json, reporter, mode)
+            coEvery { slow.enqueueDocument(any()) } coAnswers {
+                racing.refresh()
+                callOriginal()
+            }
+
+            val changed = workout("w1", kg = 90.0)
+            racing.saveSession(changed)
+            racing.deleteSession("w2")
+
+            assertEquals(listOf("w1"), ids())
+            assertEquals(changed.doc, repository.session("w1")?.doc)
         }
 
     @Test

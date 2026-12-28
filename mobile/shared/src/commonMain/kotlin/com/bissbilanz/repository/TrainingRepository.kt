@@ -49,6 +49,9 @@ class TrainingRepository(
     /** The number of the last write of every row changed since the app was started. */
     private val writes = MutableStateFlow(emptyMap<String, Int>())
 
+    /** The rows being written right now, twice when two writes of one meet. */
+    private val writing = MutableStateFlow(emptyList<String>())
+
     /** Newest first, a running workout included. */
     fun sessions(): Flow<List<TrainingSession>> =
         queries
@@ -115,22 +118,16 @@ class TrainingRepository(
     /** Stores a workout and queues it as a whole; an older write of it still waiting is dropped. */
     suspend fun saveSession(session: TrainingSession) {
         val stored = session.copy(updatedAt = Clock.System.now().toString())
-        withContext(Dispatchers.IO) { cache(stored) }
-        noteWrite(session.id)
-        syncQueue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.SESSION, session.id, json.requestBody(session)))
+        write(session.id, SyncOperation.UpsertTraining(TrainingKind.SESSION, session.id, json.requestBody(session))) { cache(stored) }
     }
 
     suspend fun deleteSession(id: String) {
-        withContext(Dispatchers.IO) { queries.deleteTraining(TrainingKind.SESSION.key, id) }
-        noteWrite(id)
-        syncQueue.enqueueDocument(SyncOperation.DeleteTraining(TrainingKind.SESSION, id))
+        write(id, SyncOperation.DeleteTraining(TrainingKind.SESSION, id)) { queries.deleteTraining(TrainingKind.SESSION.key, id) }
     }
 
     suspend fun saveExercise(exercise: TrainingExercise) {
         val stored = exercise.copy(updatedAt = Clock.System.now().toString())
-        withContext(Dispatchers.IO) { cache(stored) }
-        noteWrite(exercise.id)
-        syncQueue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.EXERCISE, exercise.id, json.requestBody(exercise)))
+        write(exercise.id, SyncOperation.UpsertTraining(TrainingKind.EXERCISE, exercise.id, json.requestBody(exercise))) { cache(stored) }
     }
 
     /** The done sets of the newest finished workout with this exercise. */
@@ -167,16 +164,31 @@ class TrainingRepository(
         queries.insertTraining(TrainingKind.EXERCISE.key, exercise.id, null, null, json.encodeToString(exercise))
     }
 
-    private fun noteWrite(id: String) = writes.update { it + (id to (it.values.maxOrNull() ?: 0) + 1) }
+    /** Changes the row on this device, then queues the write. */
+    private suspend fun write(
+        id: String,
+        operation: SyncOperation,
+        change: () -> Unit,
+    ) {
+        writing.update { it + id }
+        try {
+            withContext(Dispatchers.IO) { change() }
+            syncQueue.enqueueDocument(operation)
+        } finally {
+            writes.update { it + (id to (it.values.maxOrNull() ?: 0) + 1) }
+            writing.update { it - id }
+        }
+    }
 
     /**
      * The rows a refresh that starts now may not touch: a write that was sent while the server
-     * was asked has left the queue, but its answer does not have it yet.
+     * was asked has left the queue, but its answer does not have it yet, and one that is on its
+     * way to the queue is in neither.
      */
     private suspend fun changedFromNow(): () -> Set<String> {
         val since = writes.value
         val queued = syncQueue.all().filter { it.failedAt == null }.mapNotNull { it.operation.affectedId }
-        return { writes.value.filter { (id, write) -> write != since[id] }.keys + queued }
+        return { writing.value.toSet() + writes.value.filter { (id, write) -> write != since[id] }.keys + queued }
     }
 
     /**
@@ -195,15 +207,15 @@ class TrainingRepository(
                 .all()
                 .filter { it.operation.affectedTable == kind.queueTable }
                 .mapNotNull { it.operation.affectedId }
-                .toSet() + changed()
         withContext(Dispatchers.IO) {
             queries.transaction {
+                val kept = changed() + queued
                 queries
                     .selectTrainingByKind(kind.key)
                     .executeAsList()
-                    .filter { it.id !in queued && it.id !in server && inWindow(it.date) }
+                    .filter { it.id !in kept && it.id !in server && inWindow(it.date) }
                     .forEach { queries.deleteTraining(kind.key, it.id) }
-                server.filterKeys { it !in queued }.values.forEach(store)
+                server.filterKeys { it !in kept }.values.forEach(store)
             }
         }
     }
