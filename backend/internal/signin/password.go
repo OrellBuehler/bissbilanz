@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,10 +70,15 @@ const (
 
 var errHash = errors.New("signin: unreadable password hash")
 
+// Every hash takes 64 MB. Bun works on one per core and lets the others wait.
+var argonSlots = make(chan struct{}, runtime.GOMAXPROCS(0))
+
 // HashPassword writes an Argon2id hash as Bun.password does.
 func HashPassword(password string) string {
 	salt := make([]byte, 32)
 	_, _ = rand.Read(salt)
+	argonSlots <- struct{}{}
+	defer func() { <-argonSlots }()
 	hash := argon2.IDKey([]byte(normalized(password)), salt, argonTime, argonMemory, argonThreads, argonLength)
 	return fmt.Sprintf("$argon2id$v=19$m=%d,t=%d,p=%d$%s$%s", argonMemory, argonTime, argonThreads,
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(hash))
@@ -99,6 +105,8 @@ func VerifyPassword(password, encoded string) (bool, error) {
 		return false, errHash
 	}
 	plain := []byte(normalized(password))
+	argonSlots <- struct{}{}
+	defer func() { <-argonSlots }()
 	var got []byte
 	switch parts[1] {
 	case "argon2id":

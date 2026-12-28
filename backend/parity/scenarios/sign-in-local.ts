@@ -60,6 +60,7 @@ scenario('providers and the signed-in user', async (t) => {
 	await t.req(null, 'GET', '/api/auth/me');
 	await t.req(null, 'GET', '/api/auth/me', { headers: { cookie: 'session=nothing' } });
 	await t.req(null, 'GET', '/api/auth/me', { headers: { cookie: 'session=' } });
+	await t.req(null, 'POST', '/api/auth/mobile/apple', { body: {}, status: 404 });
 	const user = await t.user({ empty: true });
 	await t.req(user, 'GET', '/api/auth/me', { as: 'session' });
 	await t.req(user, 'GET', '/api/auth/me', { as: 'bearer' });
@@ -396,4 +397,90 @@ scenario(
 		}
 	},
 	{ refusals: true }
+);
+
+scenario(
+	'sessions from before their tokens were hashed',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		const old = t.id('legacy');
+		const insert = (id: string, expires: string) =>
+			t.sql(`INSERT INTO sessions (id, user_id, expires_at) VALUES ($1, $2, $3)`, [
+				id,
+				user.id,
+				expires
+			]);
+		const rows = async (name: string) => {
+			const { ts, go } = await t.sql(
+				`SELECT token_hash, id = $2 AS unmoved FROM sessions WHERE user_id = $1 ORDER BY 1, 2`,
+				[user.id, old]
+			);
+			t.same(name, ts, go);
+		};
+		const me = (session: string) =>
+			t.req(null, 'GET', '/api/auth/me', { headers: { cookie: `session=${session}` } });
+		await insert(old, '2099-01-01T00:00:00Z');
+		await me(old);
+		await rows('moved to a hash');
+		await me(old);
+		await insert(t.id('expired'), '2026-01-01T00:00:00Z');
+		await me(t.id('expired'));
+		await insert(t.id('left'), '2099-01-01T00:00:00Z');
+		await page(t, 'POST', '/api/auth/logout', {
+			cookie: `session=${t.id('left')}`,
+			status: undefined
+		});
+		await rows('signed out');
+	},
+	{ refusals: true }
+);
+
+scenario(
+	'no new username where local sign-up is closed',
+	async (t) => {
+		await register(t, username(t), PASSWORD, { status: 403 });
+		await t.req(null, 'GET', '/api/auth/providers');
+		const user = await t.user({ empty: true });
+		await secure(t, user, 'PUT', '/password', {
+			body: { username: username(t), password: PASSWORD }
+		});
+		await login(t, username(t));
+	},
+	{ profile: { name: 'no-local-signup', env: { LOCAL_SIGNUP_ENABLED: 'false' } }, refusals: true }
+);
+
+scenario(
+	'no password where local accounts are off',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		await secure(t, user, 'PUT', '/password', {
+			body: { username: username(t), password: PASSWORD },
+			status: 404
+		});
+		await secure(t, user, 'GET', '');
+		// Nothing to confirm with: an old session may still change the sign-in.
+		await t.sql(`UPDATE sessions SET confirmed_at = NULL WHERE user_id = $1`, [user.id]);
+		const setup = await secure(t, user, 'POST', '/totp');
+		const enable = (steps: number, status: number) =>
+			secure(t, user, 'POST', '/totp/enable', {
+				raw: perSide((s) => ({ code: totp(setup[s].json.secret, steps) })),
+				headers: JSON_TYPE,
+				status
+			});
+		await enable(-1, 200);
+		await enable(0, 403);
+		await t.sql(`UPDATE sessions SET confirmed_at = now() WHERE user_id = $1`, [user.id]);
+		await enable(0, 409);
+	},
+	{
+		profile: {
+			name: 'no-local-accounts',
+			env: {
+				LOCAL_ACCOUNTS_ENABLED: 'false',
+				GOOGLE_CLIENT_ID: 'parity-google',
+				GOOGLE_CLIENT_SECRET: 'google-secret'
+			}
+		},
+		refusals: true
+	}
 );

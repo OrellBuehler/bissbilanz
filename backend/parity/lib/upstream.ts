@@ -39,12 +39,12 @@ const LIBRARY_HEADERS = new Set([
 const SDK_HOSTS = new Set(['api.anthropic.com', 'openrouter.ai']);
 const isSdkHeader = (name: string) => name === 'user-agent' || name.startsWith('x-stainless-');
 
-const headersOf = (host: string, entries: [string, string][]) =>
-	Object.fromEntries(
-		entries.filter(
-			([name]) => !LIBRARY_HEADERS.has(name) && !(SDK_HOSTS.has(host) && isSdkHeader(name))
-		)
+const headersOf = (host: string, path: string, entries: [string, string][]) => {
+	const sdk = SDK_HOSTS.has(host) && path.endsWith('/v1/messages');
+	return Object.fromEntries(
+		entries.filter(([name]) => !LIBRARY_HEADERS.has(name) && !(sdk && isSdkHeader(name)))
 	);
+};
 
 /**
  * Stands in for every service the backend calls. Each side has its own port, so a
@@ -80,7 +80,7 @@ export class Upstream {
 						host,
 						method: request.method,
 						path: target.pathname + target.search,
-						headers: headersOf(host, [...request.headers]),
+						headers: headersOf(host, target.pathname, [...request.headers]),
 						body: Buffer.from(await request.arrayBuffer()).toString('latin1')
 					});
 					if (reply.drop) return new Response(null, { status: 599 });
@@ -106,6 +106,7 @@ export class Upstream {
 						path: String(headers[':path']),
 						headers: headersOf(
 							host,
+							String(headers[':path']),
 							Object.entries(headers).map(([name, value]) => [name, String(value)])
 						),
 						body: Buffer.concat(chunks).toString('latin1')

@@ -6,6 +6,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/account"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/foods"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/images"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/ownership"
@@ -18,12 +19,16 @@ func foodImport(e *web.Event, userID string) (*web.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, _ := data.Get("foods").([]any)
-	result, err := importFoods(e.Ctx(), userID, rows)
+	items, _ := data.Get("foods").([]any)
+	rows := make([]*js.Object, len(items))
+	for i, item := range items {
+		rows[i], _ = item.(*js.Object)
+	}
+	outcome, err := foods.ImportFoods(e.Ctx(), userID, rows)
 	if err != nil {
 		return nil, err
 	}
-	return web.JSONStatus(201, result), nil
+	return web.JSONStatus(201, js.NewObject("foods", outcome.Foods, "created", len(outcome.Foods), "skipped", outcome.Skipped)), nil
 }
 
 func selectionOf(e *web.Event) (*selectionRequest, error) {
