@@ -19,6 +19,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/aitasks"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/auth"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/chat"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/config"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
@@ -95,6 +96,7 @@ func run() error {
 	enrichment.StartWorker(ctx)
 	push.StartScheduler(ctx)
 	tasks.StartWorker(ctx)
+	chat.StartWorker(ctx)
 
 	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
 	if err := handler.ConfigureFromEnv(os.LookupEnv); err != nil {
