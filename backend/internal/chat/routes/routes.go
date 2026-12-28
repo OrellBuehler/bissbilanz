@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"net/http"
 	"strings"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
@@ -260,11 +261,15 @@ func events(e *web.Event, userID string) (*web.Response, error) {
 	after := max(number(input.Get("after")), lastEventID(e))
 
 	if strings.Contains(e.Header("accept"), "text/event-stream") {
-		response := &web.Response{Status: 200, Stream: chat.EventStream(userID, id, after)}
-		response.Set("Content-Type", "text/event-stream; charset=utf-8").
-			Set("Cache-Control", "no-cache, no-transform").
-			Set("X-Accel-Buffering", "no")
-		return response, nil
+		return &web.Response{
+			Status: 200,
+			Header: http.Header{
+				"Content-Type":      {"text/event-stream; charset=utf-8"},
+				"Cache-Control":     {"no-cache, no-transform"},
+				"X-Accel-Buffering": {"no"},
+			},
+			Stream: chat.EventStream(userID, id, after),
+		}, nil
 	}
 	page, err := chat.EventsAfter(ctx, userID, id, after, int(number(input.Get("limit"))))
 	if err != nil {
