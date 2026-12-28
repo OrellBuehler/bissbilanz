@@ -63,8 +63,28 @@ export class Normalizer {
 		return undefined;
 	}
 
-	private times(text: string, requests = true) {
+	/** The chat tells the model the minute, which can turn between the two sides. */
+	private minutes(text: string) {
 		return text.replace(
+			/(Now: (\d{4}-\d\d-\d\d) \(\w+\), )(\d\d:\d\d)(, time zone ([\w/+-]+))/g,
+			(match, head: string, date: string, time: string, tail: string, zone: string) => {
+				const wall = new Intl.DateTimeFormat('sv-SE', {
+					timeZone: zone,
+					dateStyle: 'short',
+					timeStyle: 'short'
+				});
+				const ago = [0, this.shift].map(
+					(shift) =>
+						Date.parse(`${wall.format(Date.now() - shift).replace(' ', 'T')}Z`) -
+						Date.parse(`${date}T${time}Z`)
+				);
+				return ago.some((ms) => ms >= 0 && ms < HOUR_MS / 2) ? `${head}<now>${tail}` : match;
+			}
+		);
+	}
+
+	private times(text: string, requests = true) {
+		return this.minutes(text).replace(
 			INSTANT,
 			(match, separator: string, fraction: string | undefined, zone: string) => {
 				const at = epoch(match);
