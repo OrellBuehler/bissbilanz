@@ -5,6 +5,11 @@ import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
 import { servingUnitValues } from '$lib/units';
 import { scheduleTypeValues } from '$lib/supplement-units';
 import { reminderKindValues } from '$lib/server/schema';
+import {
+	activityCaloriesSourceValues,
+	MAX_ACTIVITY_CALORIES,
+	MAX_WATER_ML
+} from './day-properties';
 import { scheduleRuleSchema } from './supplements';
 import {
 	trainingExerciseWriteSchema,
@@ -40,13 +45,13 @@ export const importFoodSchema = z.object({
 	fat: z.number().min(0),
 	fiber: z.number().min(0),
 	...nutrientShape,
-	barcode: optionalText(50),
+	barcode: optionalText(64),
 	isFavorite: z.boolean().nullish(),
 	rating: z.number().int().min(1).max(5).nullish(),
 	ratingNote: optionalText(500),
 	nutriScore: z.enum(['a', 'b', 'c', 'd', 'e']).nullish(),
 	novaGroup: z.number().int().min(1).max(4).nullish(),
-	ingredientsText: optionalText(5000),
+	ingredientsText: optionalText(10000),
 	createdAt: z.string().nullish()
 });
 
@@ -147,7 +152,12 @@ export const importSleepEntrySchema = z.object({
 
 export const importDayPropertySchema = z.object({
 	date: isoDate,
-	isFastingDay: z.boolean()
+	isFastingDay: z.boolean(),
+	notes: optionalText(2000),
+	waterMl: z.number().int().min(0).max(MAX_WATER_ML).nullish(),
+	activityCalories: z.number().int().min(0).max(MAX_ACTIVITY_CALORIES).nullish(),
+	activityCaloriesSource: z.enum(activityCaloriesSourceValues).nullish(),
+	activityNote: optionalText(200)
 });
 
 export const importReminderSchema = z.object({

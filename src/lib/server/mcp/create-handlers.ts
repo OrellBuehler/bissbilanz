@@ -1956,7 +1956,7 @@ export function createHandlers(d: HandlerDeps) {
 			const [yearStr, monthStr] = args.month.split('-');
 			const year = parseInt(yearStr, 10);
 			const month = parseInt(monthStr, 10) - 1;
-			return d.getCalendarStats(userId, year, month);
+			return await d.getCalendarStats(userId, year, month);
 		} catch (e) {
 			wrapError('get calendar stats', e);
 		}

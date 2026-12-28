@@ -13,6 +13,7 @@ import { getUserTimeZone } from '$lib/server/preferences';
 import { getDB, foodEntries } from '$lib/server/db';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { getDayPropertiesRange, getFastingDays, getNotedDays } from '$lib/server/day-properties';
+import { ApiError } from '$lib/server/errors';
 import { listFastingSessions } from '$lib/server/fasting';
 import { fastLocalDates } from '$lib/utils/fasting';
 import type { TopFoodsSort } from '$lib/server/validation/stats';
@@ -196,7 +197,7 @@ export const attachActivityCalories = (
  * a week because a fast is filtered by its start instant but marks every day it
  * runs through.
  */
-export const listFastsTouchingRange = (userId: string, startDate: string, endDate: string) =>
+export const listFastsTouchingRange = async (userId: string, startDate: string, endDate: string) =>
 	listFastingSessions(userId, {
 		from: `${shiftDate(startDate, -8)}T00:00:00Z`,
 		to: `${shiftDate(endDate, 1)}T00:00:00Z`,
@@ -208,9 +209,11 @@ export const getCalendarStats = async (
 	year: number,
 	month: number
 ): Promise<CalendarStats> => {
-	const startDate = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+	if (year < 1) throw new ApiError(400, 'Invalid month');
+	const isoMonth = `${String(year).padStart(4, '0')}-${String(month + 1).padStart(2, '0')}`;
+	const startDate = `${isoMonth}-01`;
 	const lastDay = new Date(year, month + 1, 0).getDate();
-	const endDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+	const endDate = `${isoMonth}-${String(lastDay).padStart(2, '0')}`;
 	const [entries, fasts, timeZone, notedDates, dayProps] = await Promise.all([
 		listEntriesByDateRange(userId, startDate, endDate),
 		listFastsTouchingRange(userId, startDate, endDate),
