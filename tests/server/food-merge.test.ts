@@ -202,6 +202,8 @@ describe('servingsRescaleFactor', () => {
 
 	test('falls back to the size ratio across mass and volume', () => {
 		expect(servingsRescaleFactor(serving(200, 'ml'), serving(100, 'g'))).toBeCloseTo(2, 10);
+		expect(servingsRescaleFactor(serving(1, 'l'), serving(100, 'g'))).toBeCloseTo(10, 10);
+		expect(servingsRescaleFactor(serving(100, 'ml'), serving(0.1, 'kg'))).toBeCloseTo(1, 10);
 	});
 
 	test('returns 1 when the keeper serving size is not positive', () => {

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, not } from 'drizzle-orm';
 import { unzipSync, strFromU8 } from 'fflate';
 import { getDB } from './db';
 import {
@@ -15,6 +15,8 @@ import {
 	weightEntries
 } from './schema';
 import { ApiError } from './errors';
+import { isDayPropertiesRowEmpty } from './day-properties';
+import { servingsRescaleFactor, type ServingOf } from './food-merge';
 import { resolveScheduleWrite } from './supplements';
 import { collect, inChunks } from './db-chunks';
 import {
@@ -25,6 +27,7 @@ import {
 } from './validation/import';
 import { parseSleepCsv, parseWeightCsv, isInstant, type CsvIssue } from '$lib/import/csv';
 import { zonedTimeToInstant } from '$lib/import/time';
+import { isSameUnitDimension, toBaseUnits, unitDimension } from '$lib/units';
 
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 // The inflated JSON is parsed whole before the row cap applies, so keep it
@@ -284,8 +287,9 @@ async function planImport(userId: string, data: ImportArchive) {
 	// would be dropped by ON CONFLICT DO NOTHING while entries and ingredients
 	// still pointed at its id, aborting the whole transaction on the FK. Point
 	// those references at the surviving food instead.
-	const foodIdRemap = new Map<string, string>();
-	const barcodeOwner = new Map<string, string>();
+	type BarcodeOwner = ServingOf & { id: string };
+	const foodRemap = new Map<string, { source: ServingOf; target: BarcodeOwner }>();
+	const barcodeOwner = new Map<string, BarcodeOwner>();
 	const candidateBarcodes = [
 		...new Set(
 			candidateFoods.map((row) => row.barcode?.trim()).filter((code): code is string => !!code)
@@ -293,28 +297,38 @@ async function planImport(userId: string, data: ImportArchive) {
 	];
 	const ownedByBarcode = await collect(candidateBarcodes, (part) =>
 		db
-			.select({ id: foods.id, barcode: foods.barcode })
+			.select({
+				id: foods.id,
+				barcode: foods.barcode,
+				servingSize: foods.servingSize,
+				servingUnit: foods.servingUnit
+			})
 			.from(foods)
 			.where(and(eq(foods.userId, userId), isNotNull(foods.barcode), inArray(foods.barcode, part)))
 	);
-	for (const row of ownedByBarcode) barcodeOwner.set(row.barcode as string, row.id);
+	for (const row of ownedByBarcode) barcodeOwner.set(row.barcode as string, row);
 
 	const newFoods = candidateFoods.filter((row) => {
 		const barcode = row.barcode?.trim();
 		if (!barcode) return true;
 		const existing = barcodeOwner.get(barcode);
 		if (existing) {
-			foodIdRemap.set(row.id, existing);
+			foodRemap.set(row.id, { source: row, target: existing });
 			issues.push({
 				row: 0,
 				message: `Food "${row.name}" reuses the existing food with barcode ${barcode}`
 			});
 			return false;
 		}
-		barcodeOwner.set(barcode, row.id);
+		barcodeOwner.set(barcode, row);
 		return true;
 	});
-	const remapFoodId = (id: string) => foodIdRemap.get(id) ?? id;
+	const remapServings = <T extends { foodId?: string | null; servings: number }>(row: T): T => {
+		const remap = row.foodId ? foodRemap.get(row.foodId) : undefined;
+		if (!remap) return row;
+		const factor = servingsRescaleFactor(remap.source, remap.target);
+		return { ...row, foodId: remap.target.id, servings: row.servings * factor };
+	};
 	const candidateRecipes = recipeRows.filter(
 		(row) => !recipeState.owned.has(row.id) && !recipeState.foreign.has(row.id)
 	);
@@ -334,7 +348,11 @@ async function planImport(userId: string, data: ImportArchive) {
 		}
 	}
 
-	const usableFoods = new Set([...foodState.owned, ...newFoods.map((row) => row.id)]);
+	const usableFoods = new Set([
+		...foodState.owned,
+		...newFoods.map((row) => row.id),
+		...ownedByBarcode.map((row) => row.id)
+	]);
 	const usableSupplements = new Set([
 		...supplementState.owned,
 		...newSupplements.map((row) => row.id)
@@ -347,7 +365,17 @@ async function planImport(userId: string, data: ImportArchive) {
 	const candidateRecipeIds = new Set(candidateRecipes.map((row) => row.id));
 	const newSupplementIds = new Set(newSupplements.map((row) => row.id));
 	const candidateRecipeIngredients = (data.recipeIngredients ?? [])
-		.map((row) => ({ ...row, foodId: remapFoodId(row.foodId) }))
+		.map((row) => {
+			const target = foodRemap.get(row.foodId)?.target;
+			if (!target) return row;
+			const moved = { ...row, foodId: target.id };
+			if (isSameUnitDimension(row.servingUnit, target.servingUnit)) return moved;
+			return {
+				...moved,
+				quantity: toBaseUnits(row.quantity, row.servingUnit),
+				servingUnit: unitDimension(target.servingUnit) === 'mass' ? ('g' as const) : ('ml' as const)
+			};
+		})
 		.filter((row) => candidateRecipeIds.has(row.recipeId) && usableFoods.has(row.foodId));
 	// A recipe must consist of at least one food ingredient, so one whose
 	// ingredients are all missing or unusable is skipped rather than imported empty.
@@ -364,12 +392,10 @@ async function planImport(userId: string, data: ImportArchive) {
 	const newRecipeIds = new Set(newRecipes.map((row) => row.id));
 	const newRecipeSteps = (data.recipeSteps ?? []).filter((row) => newRecipeIds.has(row.recipeId));
 	const newSupplementIngredients = (data.supplementIngredients ?? [])
-		.map((row) => ({ ...row, foodId: remapFoodId(row.foodId) }))
+		.map(remapServings)
 		.filter((row) => newSupplementIds.has(row.supplementId) && usableFoods.has(row.foodId));
 
-	const entryRows = dedupeBy(data.entries ?? [], (row) => row.id).map((row) =>
-		row.foodId ? { ...row, foodId: remapFoodId(row.foodId) } : row
-	);
+	const entryRows = dedupeBy(data.entries ?? [], (row) => row.id).map(remapServings);
 	const existingEntryIds = new Set(
 		(
 			await collect(
@@ -421,7 +447,9 @@ async function planImport(userId: string, data: ImportArchive) {
 
 	const newWeight = weightRows.filter((row) => !existingWeightDates.has(row.entryDate));
 	const newSleep = sleepRows.filter((row) => !existingSleepDates.has(row.entryDate));
-	const newDays = dayRows.filter((row) => !existingDayDates.has(row.date));
+	const newDays = dayRows.filter(
+		(row) => !existingDayDates.has(row.date) && !isDayPropertiesRowEmpty(row)
+	);
 
 	for (const row of newWeight.slice(0, MAX_SAMPLES))
 		addSample(`${row.entryDate} — ${row.weightKg} kg`);
@@ -461,6 +489,15 @@ async function planImport(userId: string, data: ImportArchive) {
 	};
 }
 
+const emptyDay = () =>
+	and(
+		eq(dayProperties.isFastingDay, false),
+		isNull(dayProperties.notes),
+		isNull(dayProperties.waterMl),
+		isNull(dayProperties.activityCalories),
+		isNull(dayProperties.activityNote)
+	)!;
+
 async function existingDates(
 	userId: string,
 	kind: 'weight' | 'sleep' | 'day',
@@ -490,7 +527,9 @@ async function existingDates(
 			db
 				.select({ date: dayProperties.date })
 				.from(dayProperties)
-				.where(and(eq(dayProperties.userId, userId), inArray(dayProperties.date, part)))
+				.where(
+					and(eq(dayProperties.userId, userId), inArray(dayProperties.date, part), not(emptyDay()))
+				)
 		);
 		for (const row of rows) found.add(row.date);
 	}
@@ -535,6 +574,7 @@ export async function runImport(
 					part.map((row) => ({
 						...row,
 						userId,
+						barcode: row.barcode?.trim() || null,
 						isFavorite: row.isFavorite ?? false,
 						novaGroup: row.novaGroup ?? null,
 						imageUrl: null,
@@ -695,6 +735,18 @@ export async function runImport(
 				.onConflictDoNothing()
 		);
 		await inChunks(plan.newDays, (part) =>
+			tx.delete(dayProperties).where(
+				and(
+					eq(dayProperties.userId, userId),
+					inArray(
+						dayProperties.date,
+						part.map((row) => row.date)
+					),
+					emptyDay()
+				)
+			)
+		);
+		await inChunks(plan.newDays, (part) =>
 			tx
 				.insert(dayProperties)
 				.values(
@@ -702,6 +754,11 @@ export async function runImport(
 						userId,
 						date: row.date,
 						isFastingDay: row.isFastingDay,
+						notes: row.notes ?? null,
+						waterMl: row.waterMl ?? null,
+						activityCalories: row.activityCalories ?? null,
+						activityCaloriesSource: row.activityCaloriesSource ?? null,
+						activityNote: row.activityNote ?? null,
 						createdAt: now,
 						updatedAt: now
 					}))
