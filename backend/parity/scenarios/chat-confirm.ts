@@ -678,3 +678,25 @@ cards('chat cards: a fast without preferences', async (t) => {
 		return [call('delete_fast', { fastId: user.ids.fastShort })];
 	});
 });
+
+/** A food only a logged recipe uses asks before its nutrition changes, one nothing uses only before its photo goes. */
+const indirect = async (t: Scenario, user: User): Promise<Step[]> => {
+	const id = user.ids;
+	await t.sql(`DELETE FROM food_entries WHERE food_id = ANY($1)`, [
+		[id.foodFull, id.foodMagnesium]
+	]);
+	await t.sql(`DELETE FROM recipe_ingredients WHERE food_id = $1`, [id.foodMagnesium]);
+	await t.sql(`DELETE FROM supplement_ingredients WHERE food_id = $1`, [id.foodMagnesium]);
+	await t.sql(`UPDATE foods SET image_url = '/uploads/lonely.webp' WHERE id = $1`, [
+		id.foodMagnesium
+	]);
+	return [
+		call('update_food', { foodId: id.foodFull, protein: 12 }, 'reject'),
+		call('update_food', { foodId: id.foodMagnesium, protein: 12 }, 'none'),
+		call('update_food', { foodId: id.foodMagnesium, imageUrl: null })
+	];
+};
+
+cards('chat cards: foods used only through recipes, or not at all', (t) =>
+	batch(t, 'indirect', (user) => indirect(t, user))
+);
