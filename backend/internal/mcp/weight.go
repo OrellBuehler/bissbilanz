@@ -2,7 +2,10 @@ package mcp
 
 import (
 	"context"
+	"errors"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weight"
 )
@@ -16,14 +19,35 @@ func init() {
 	)
 }
 
-// wrap is wrapError for a failure nobody wrote a message for.
+// wrap is wrapError: a message written for the caller is kept, anything else
+// only names what failed.
 func wrap(op string, err error) error {
+	var user *UserError
+	if errors.As(err, &user) {
+		return Fail("Failed to " + op + ": " + user.Message)
+	}
+	var refused *api.Error
+	if errors.As(err, &refused) && refused.Status < 500 {
+		return Fail("Failed to " + op + ": " + refused.Message)
+	}
 	return &UserError{Message: "Failed to " + op, Cause: err}
+}
+
+// constraintErrors is CONSTRAINT_ERRORS, the checks a partial update can trip
+// although each field it sends is valid.
+var constraintErrors = map[string]string{
+	"fasting_sessions_range_valid": "endedAt must be after startedAt",
+	"reminders_meal_type_required": "mealType is required when kind is 'meal', and must be omitted otherwise",
 }
 
 // resultError is errorPayload for the error of a service: what safe() would
 // say of it, as the payload of a successful handler.
-func resultError(ctx context.Context, err error) any { return safe(ctx, nil, err).Structured }
+func resultError(ctx context.Context, err error) *js.Object {
+	if message, ok := constraintErrors[db.ConstraintName(err)]; ok {
+		return js.NewObject("error", message)
+	}
+	return safe(ctx, nil, err).Structured
+}
 
 func logWeight(ctx context.Context, userID string, args any) (any, error) {
 	a := args.(*js.Object)

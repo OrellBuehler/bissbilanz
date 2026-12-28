@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/aitasks"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/auth"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
@@ -82,6 +83,7 @@ func run() error {
 	jobs.Hourly(ctx, []jobs.Job{
 		{Name: "session-cleanup", Run: auth.CleanExpiredSessions},
 		{Name: "idempotency-cleanup", Run: hooks.CleanupIdempotencyKeys},
+		{Name: "ai-tasks-cleanup", Run: aitasks.Cleanup},
 		{Name: "image-cleanup", Run: images.CleanupOrphanedImages},
 		{Name: "oauth-cleanup", Run: auth.CleanupExpiredOAuthData},
 		{Name: "widget-installations-cleanup", Run: widgets.CleanupStaleInstallations},

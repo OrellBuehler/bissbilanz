@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 
@@ -24,7 +25,11 @@ var swissSources = []string{"schweizer nährwertdatenbank, blv", "swiss food com
 func collapse(s string) string {
 	var b strings.Builder
 	space := false
-	for _, r := range s {
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		// The bytes, not the rune: a lone surrogate is not valid UTF-8.
+		char := s[i : i+size]
+		i += size
 		if js.IsSpace(r) {
 			if !space {
 				b.WriteByte(' ')
@@ -33,7 +38,7 @@ func collapse(s string) string {
 			continue
 		}
 		space = false
-		b.WriteRune(r)
+		b.WriteString(char)
 	}
 	return b.String()
 }
