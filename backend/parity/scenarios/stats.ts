@@ -350,7 +350,21 @@ scenario('names that meet in the top foods, days with only properties', async (t
 	for (const route of ['daily', 'meal-breakdown']) {
 		await t.req(user, 'GET', `/api/stats/${route}`, { query });
 	}
-	for (const route of [...ROUTES, 'top-foods']) await t.req(user, 'GET', `/api/stats/${route}`);
+	for (const route of ROUTES) await t.req(user, 'GET', `/api/stats/${route}`);
+	// The nameless entry and the one named "unknown" are one group, named after whichever
+	// row the database reads first, and groups of equal count keep that order too.
+	await t.req(user, 'GET', '/api/stats/top-foods', {
+		compare: (ts, go) => {
+			const [a, b] = [ts, go].map((answer) =>
+				JSON.stringify(
+					answer.json.data
+						.map((food: unknown) => JSON.stringify(food).replace('"Unknown"', '"unknown"'))
+						.sort()
+				)
+			);
+			return a === b ? [] : [`differs\n    ts: ${a}\n    go: ${b}`];
+		}
+	});
 	await t.req(user, 'GET', '/api/stats/calendar', {
 		query: { month: date.slice(0, 7) },
 		compare: unorderedKeys
