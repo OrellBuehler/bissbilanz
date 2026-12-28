@@ -32,16 +32,31 @@ const (
 		"image_front_url,categories_tags,quantity,serving_size,nutriments"
 )
 
+// request is new Request(target): a barcode can hold anything, which the path
+// and query carry as fetch serialises them.
+func request(ctx context.Context, target string) (*http.Request, error) {
+	u, ok := weburl.Parse(target)
+	if !ok {
+		return nil, errors.New("Invalid URL")
+	}
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, u.Origin(), nil)
+	if err != nil {
+		return nil, err
+	}
+	r.URL.Opaque, r.URL.RawQuery = u.Pathname, strings.TrimPrefix(u.Search, "?")
+	return r, nil
+}
+
 // get sends one request; cancel ends it together with its body.
 func get(ctx context.Context, target string) (*http.Response, context.CancelFunc, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	r, err := request(ctx, target)
 	if err != nil {
 		cancel()
 		return nil, nil, err
 	}
-	request.Header.Set("User-Agent", userAgent)
-	response, err := outbound.Client.Do(request)
+	r.Header.Set("User-Agent", userAgent)
+	response, err := outbound.Client.Do(r)
 	if err != nil {
 		cancel()
 		return nil, nil, err
@@ -318,7 +333,11 @@ func ask(ctx context.Context, query string) ([]*Product, bool) {
 
 var spaces = regexp.MustCompile(`[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]+`)
 
+// first is products.slice(0, count): a negative count leaves out the last ones.
 func first(products []*Product, count int) []*Product {
+	if count < 0 {
+		count += len(products)
+	}
 	return products[:max(0, min(count, len(products)))]
 }
 
@@ -328,7 +347,7 @@ func first(products []*Product, count int) []*Product {
 func Search(ctx context.Context, query string, limit float64) SearchResult {
 	term := spaces.ReplaceAllString(js.Trim(query), " ")
 	key := js.ToLower(term)
-	count := int(min(limit, searchPageSize))
+	count := int(max(min(limit, searchPageSize), -searchPageSize*searchPageSize))
 
 	searches.Lock()
 	cached, known := searches.cache[key]

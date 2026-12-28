@@ -530,8 +530,13 @@ type RecentFood struct {
 	LogCount     int        `json:"logCount" db:"logCount"`
 }
 
-// ListRecent is listRecentFoods, one row per food by its latest entry.
+// ListRecent is listRecentFoods, one row per food by its latest entry. A
+// negative limit is none, as Drizzle leaves it out.
 func ListRecent(ctx context.Context, userID string, limit float64) ([]RecentFood, error) {
+	var bound db.Frag
+	if limit >= 0 {
+		bound = db.F("limit ?", limit)
+	}
 	rows, err := db.All[RecentFood](ctx, app.DB(), db.F(`
 		select ?, recent.servings as "lastServings", recent.created_at as "lastUsedAt", (
 			SELECT count(*)::int FROM food_entries fe
@@ -543,7 +548,7 @@ func ListRecent(ctx context.Context, userID string, limit float64) ([]RecentFood
 			order by food_entries.food_id, food_entries.created_at desc
 		) recent on foods.id = recent.food_id
 		where foods.user_id = ? and foods.kind = ?
-		order by recent.created_at desc limit ?`, db.Foods.Columns("foods"), userID, userID, "food", limit))
+		order by recent.created_at desc`, db.Foods.Columns("foods"), userID, userID, "food").Append(bound))
 	if err != nil {
 		return nil, err
 	}
