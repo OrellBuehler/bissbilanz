@@ -84,4 +84,64 @@ export async function addPrivateSchemas(schemas: Map<string, Schema>) {
 		z.object({ items: z.array(z.string().trim().min(1).max(200)).min(1).max(50) }) as any
 	);
 	schemas.set('shoppingItemsSchema', z.array(item('shoppingItemUpsertSchema')) as any);
+	await addTaskToolSchemas(schemas);
+}
+
+/**
+ * The inputs of the tools of an AI task and of a correction. The latter's are
+ * private to correction-tools.ts, so they are built again here as they are there,
+ * without the transform that turns absent nutrients into none.
+ */
+async function addTaskToolSchemas(schemas: Map<string, Schema>) {
+	const { z } = await import('zod');
+	const { inputSchemas, optionalNumber, NUTRIENT_KEYS } = await import(
+		join(root, 'src/lib/server/claude/tasks/tools.ts')
+	);
+	for (const [name, schema] of Object.entries(inputSchemas)) {
+		schemas.set(`task:${name}`, schema as Schema);
+	}
+	const correction = {
+		get_task_entries: z.object({}),
+		update_entry: z.strictObject({
+			entryId: z.string().uuid(),
+			servings: z.number().positive().nullish(),
+			foodId: z.string().uuid().nullish(),
+			mealType: z.string().min(1).max(50).nullish(),
+			eatenAt: z.string().max(64).nullish(),
+			quickName: z.string().min(1).max(200).nullish(),
+			quickCalories: optionalNumber,
+			quickProtein: optionalNumber,
+			quickCarbs: optionalNumber,
+			quickFat: optionalNumber,
+			quickFiber: optionalNumber
+		}),
+		delete_entry: z.object({ entryId: z.string().uuid() }),
+		update_food: z.strictObject({
+			foodId: z.string().uuid(),
+			name: z.string().nullish(),
+			brand: z.string().nullish(),
+			servingSize: z.number().nullish(),
+			servingUnit: z.string().nullish(),
+			calories: z.number().nullish(),
+			protein: z.number().nullish(),
+			carbs: z.number().nullish(),
+			fat: z.number().nullish(),
+			fiber: z.number().nullish(),
+			nutrients: z
+				.array(
+					z.object({
+						nutrient: z.enum(NUTRIENT_KEYS as [string, ...string[]]),
+						amount: z.number().nullable()
+					})
+				)
+				.nullish(),
+			ingredientsText: z.string().nullish()
+		}),
+		reply_to_user: z.object({ message: z.string().trim().min(1).max(2000) }),
+		log_food: z.strictObject(inputSchemas.log_food.omit({ quantityDescription: true }).shape)
+	};
+	for (const [name, schema] of Object.entries(correction)) {
+		schemas.set(`correction:${name}`, schema as unknown as Schema);
+	}
+	schemas.set('task:eatenAt', z.string().datetime({ offset: true }) as unknown as Schema);
 }
