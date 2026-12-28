@@ -548,3 +548,96 @@ scenario('an export is restored, here and by someone else', async (t) => {
 	await send(other, 'commit');
 	await t.req(other, 'GET', '/api/account');
 });
+
+scenario('each server restores the export of the other', async (t) => {
+	const user = await t.user();
+	const other = await t.user({ empty: true });
+	const exported = {} as Record<'ts' | 'go', Uint8Array>;
+	await t.req(user, 'GET', '/api/account/export', {
+		compare: (ts, go) => {
+			exported.ts = ts.bytes;
+			exported.go = go.bytes;
+			return [];
+		}
+	});
+	await t.req(user, 'DELETE', '/api/account');
+	for (const mode of ['preview', 'commit', 'commit']) {
+		await t.req(other, 'POST', '/api/account/import', {
+			raw: (side) =>
+				form({
+					file: { name: 'export.zip', content: exported[side === 'ts' ? 'go' : 'ts'] },
+					mode
+				})()
+		});
+	}
+	await t.compareRows();
+});
+
+scenario('a food whose barcode is already taken, and what points at it', async (t) => {
+	const user = await t.user();
+	const id = (name: string) => t.id(name);
+	await twice(
+		t,
+		user,
+		JSON.stringify({
+			foods: [food(t, 'taken', { barcode: '7610000000017' })],
+			recipes: [{ id: id('recipe'), name: 'r', totalServings: 1 }],
+			recipeIngredients: [
+				{ recipeId: id('recipe'), foodId: id('taken'), quantity: 1, servingUnit: 'g' }
+			],
+			entries: [
+				{ id: id('entry'), date: '2026-04-01', mealType: 'x', servings: 1, foodId: id('taken') }
+			]
+		})
+	);
+	await t.compareRows();
+});
+
+scenario(
+	'archives that repeat or overflow',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		const day = strToU8('{"weightEntries":[{"entryDate":"2026-04-01","weightKg":80}]}');
+		const files: [string, Uint8Array | string][] = [
+			[
+				'two files of the name',
+				zipped({ 'a/bissbilanz.json': day, 'bissbilanz.json': strToU8('{}') })
+			],
+			['a key twice', '{"foods":5,"foods":[]}'],
+			['prototype keys', '{"__proto__":{"foods":5},"foods":[],"constructor":1}'],
+			['beyond doubles', '{"weightEntries":[{"entryDate":"2026-04-01","weightKg":1e400}]}']
+		];
+		for (const [note, content] of files) await post(t, user, content, { note });
+	},
+	{ refusals: true }
+);
+
+scenario('two commits of one archive at once', async (t) => {
+	const user = await t.user({ empty: true });
+	const json = JSON.stringify({
+		weightEntries: [{ entryDate: '2026-04-01', weightKg: 80 }],
+		foods: [food(t, 'once')]
+	});
+	const commit = form({ file: { name: 'a.json', content: json }, mode: 'commit' });
+	for (const side of ['ts', 'go'] as const) {
+		const answers = await Promise.all(
+			[0, 1, 2, 3].map(() =>
+				fetch(`${t.url(side)}/api/account/import`, {
+					method: 'POST',
+					headers: {
+						authorization: `Bearer ${user.token}`,
+						'x-forwarded-for': t.ip,
+						origin: t.url(side)
+					},
+					body: commit()
+				})
+			)
+		);
+		t.same(
+			`statuses ${side}`,
+			[200, 200, 200, 200],
+			answers.map((a) => a.status)
+		);
+	}
+	await t.compareRows();
+});

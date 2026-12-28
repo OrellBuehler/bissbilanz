@@ -38,10 +38,14 @@ const upload =
 
 // Images are rendered at once, and a failure is noted when its rendering ends.
 const anyIssueOrder = (t: Scenario) => (ts: Answer, go: Answer) => {
-	const sorted = ({ issues = [], ...rest }: Row & { issues?: Row[] }) => ({
-		...rest,
-		issues: issues.map((issue) => JSON.stringify(issue)).sort()
-	});
+	const sorted = ({ issues = [], ...rest }: Row & { issues?: Row[] }) => {
+		const all = issues.map((issue) => JSON.stringify(issue));
+		const ofImages = (issue: string) => /: image (missing from|could not)/.test(issue);
+		return {
+			...rest,
+			issues: [...all.filter((issue) => !ofImages(issue)), ...all.filter(ofImages).sort()]
+		};
+	};
 	t.same('status', ts.status, go.status);
 	t.same('result', sorted(ts.json), sorted(go.json));
 	return [];

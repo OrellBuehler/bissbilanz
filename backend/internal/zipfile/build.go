@@ -1,6 +1,7 @@
 package zipfile
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"hash/crc32"
@@ -53,7 +54,9 @@ func (e *Entry) emit(p []byte) {
 	if e.b.entries[e.b.current] == e {
 		e.b.emit(p)
 	} else {
-		e.waiting = append(e.waiting, p)
+		// A block is a slice of an array as large as the data it was made
+		// from; fflate keeps a copy.
+		e.waiting = append(e.waiting, bytes.Clone(p))
 	}
 }
 
