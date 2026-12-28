@@ -1,5 +1,6 @@
 import { mcp } from '../lib/mcp';
-import { scenario, type Scenario, type User } from '../lib/scenario';
+import { unordered } from '../lib/normalize';
+import { scenario, type RequestOptions, type Scenario, type User } from '../lib/scenario';
 
 const NOBODY = '00000000-0000-4000-8000-000000000000';
 
@@ -7,6 +8,18 @@ const connected = async (t: Scenario, user: User) => {
 	const client = mcp(t, user);
 	await client.initialize();
 	return client;
+};
+
+// The duplicate search reads the foods without an order, so the members of a group
+// come as the query plan has them.
+const anyOrder: RequestOptions = {
+	compare: (ts, go) => {
+		const [a, b] = [ts, go].map((answer) => {
+			const data = answer.text.split('\n').find((line) => line.startsWith('data: '))!;
+			return unordered(JSON.stringify(JSON.parse(data.slice(6)).result.structuredContent));
+		});
+		return a === b ? [] : [`differs\n    ts: ${a}\n    go: ${b}`];
+	}
 };
 
 const base = {
@@ -226,7 +239,7 @@ scenario('mcp foods: duplicates and merging', async (t) => {
 	const keeper = await make(1, 'Joghurt Natur', { barcode: '7640000000006' });
 	const source = await make(2, 'Joghurt Natur', { brand: 'Coop', calcium: 5 });
 	const second = await make(3, 'joghurt  natur', { rating: 3, imageUrl: '/uploads/x.webp' });
-	await client.call('find_duplicate_foods', {});
+	await client.call('find_duplicate_foods', {}, anyOrder);
 	await t.req(user, 'POST', '/api/entries', {
 		body: { foodId: source, mealType: 'Lunch', servings: 2, date: '2026-03-02' }
 	});
@@ -258,7 +271,7 @@ scenario('mcp foods: duplicates and merging', async (t) => {
 		}
 	});
 	await client.call('merge_foods', { keeperId: keeper, sourceIds: [second], overrides: {} });
-	await client.call('find_duplicate_foods');
+	await client.call('find_duplicate_foods', {}, anyOrder);
 	await client.call('get_food', { foodId: keeper });
 });
 
