@@ -1,5 +1,5 @@
 import { day, diary, insert, preferences, random } from '../lib/diary';
-import { scenario, type Scenario, type User } from '../lib/scenario';
+import { scenario, type Answer, type Scenario, type User } from '../lib/scenario';
 
 const ROUTES = [
 	'weight-food',
@@ -10,9 +10,24 @@ const ROUTES = [
 	'food-diversity'
 ];
 
+/**
+ * The recipe sums of the extended nutrients read every user's recipes, so the order in
+ * which the database adds them up, and with it the last digit, is not the same on two
+ * copies with other ids in them: the same statement differs between the copies.
+ */
+const lastDigits = (ts: Answer, go: Answer) => {
+	const [a, b] = [ts.json, go.json].map((json) =>
+		JSON.stringify(json, (_, v) => (typeof v === 'number' ? Number(v.toPrecision(12)) : v))
+	);
+	return a === b ? [] : [`differs\n    ts: ${a.slice(0, 900)}\n    go: ${b.slice(0, 900)}`];
+};
+
 const all = async (t: Scenario, user: User, startDate: string, endDate: string) => {
 	for (const route of ROUTES) {
-		await t.req(user, 'GET', `/api/analytics/${route}`, { query: { startDate, endDate } });
+		await t.req(user, 'GET', `/api/analytics/${route}`, {
+			query: { startDate, endDate },
+			compare: route.startsWith('nutrients-') ? lastDigits : undefined
+		});
 	}
 };
 
