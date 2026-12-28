@@ -66,7 +66,7 @@ func GetPinned(ctx context.Context, target string, addr netip.Addr, accept strin
 	}
 	return transport{&http.Transport{
 		DialContext:       dial,
-		TLSClientConfig:   &tls.Config{ServerName: strings.Trim(r.URL.Hostname(), "[]")},
+		TLSClientConfig:   &tls.Config{ServerName: strings.Trim(r.URL.Hostname(), "[]"), MinVersion: tls.VersionTLS12},
 		DisableKeepAlives: true,
 	}}.RoundTrip(r)
 }
