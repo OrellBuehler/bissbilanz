@@ -15,6 +15,9 @@ project.inlang/*
 analytics-parity/fixtures/golden-vectors.json
 coverage
 
+# What the parity harness of the Go backend builds and logs
+backend/.parity
+
 # Recorded from the TypeScript code by backend/tools
 backend/**/testdata
 backend/internal/zod/schemas.json
