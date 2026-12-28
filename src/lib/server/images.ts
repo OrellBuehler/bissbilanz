@@ -28,6 +28,19 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 /** Decoded pixels a single image may expand to; guards against decompression bombs. */
 const MAX_INPUT_PIXELS = 25_000_000;
 
+sharp.block({ operation: ['VipsForeignLoad'] });
+sharp.unblock({
+	operation: [
+		'VipsForeignLoadJpeg',
+		'VipsForeignLoadUhdr',
+		'VipsForeignLoadPng',
+		'VipsForeignLoadWebp',
+		'VipsForeignLoadNsgif',
+		'VipsForeignLoadTiff',
+		'VipsForeignLoadHeif'
+	]
+});
+
 /**
  * Resize and re-encode an image as WebP. Every byte stored under UPLOAD_DIR
  * goes through here, so metadata is stripped and nothing is trusted as-is.
