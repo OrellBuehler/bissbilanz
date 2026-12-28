@@ -2,6 +2,9 @@ package actions
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
 	"testing"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
@@ -25,6 +28,14 @@ func TestVectors(t *testing.T) {
 	num := func(v any) float64 { return v.(float64) }
 	object := func(v any) *js.Object { o, _ := v.(*js.Object); return o }
 
+	replay("source", func(a []any) (any, error) {
+		source, err := os.ReadFile("../../../../" + text(a[0]))
+		if err != nil {
+			return nil, err
+		}
+		sum := sha256.Sum256(source)
+		return hex.EncodeToString(sum[:]), nil
+	})
 	replay("formatNumber", func(a []any) (any, error) {
 		return FormatNumber(num(a[0]), text(a[1]), int(num(a[2]))), nil
 	})

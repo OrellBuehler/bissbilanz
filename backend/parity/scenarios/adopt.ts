@@ -83,14 +83,12 @@ scenario(
 	'adopt: two saves of one product at once',
 	async (t) => {
 		const user = await t.user({ empty: true });
-		t.mock(offHost, () => ({ json: product(), delayMs: 300 }));
-		const save = (compare?: () => string[]) =>
-			t.req(user, 'POST', '/api/openfoodfacts/3017620422003/save', {
-				compare,
-				status: undefined
-			});
-		// Which of the two wins is not fixed, so only the food that results is compared.
-		await Promise.all([save(() => []), Bun.sleep(100).then(() => save(() => []))]);
+		// Both have looked for the food before either has it; the first one to save wins.
+		const asked = { ts: 0, go: 0 };
+		t.mock(offHost, (call) => ({ json: product(), delayMs: asked[call.side]++ ? 1200 : 600 }));
+		const save = (status: number) =>
+			t.req(user, 'POST', '/api/openfoodfacts/3017620422003/save', { status });
+		await Promise.all([save(201), Bun.sleep(200).then(() => save(409))]);
 	},
 	{ serial: true, refusals: true, profile: { name: 'adopt-off', env: {} } }
 );
