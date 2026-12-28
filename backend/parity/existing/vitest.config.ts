@@ -40,6 +40,17 @@ const goServer: Plugin = {
 	}
 };
 
+/** Tests that replace something inside the server's own process, which the Go server does not see. */
+const INSIDE = [
+	'answers a throttled client with Retry-After semantics', // a mocked rate limit
+	'needs a web session: a bearer token gets 401', // the hook before the handler says 403
+	'rolls the whole rename back when a carried write fails', // a database that fails on demand
+	'reopening a task through PATCH', // a model played in the process
+	'requeues the run when every proposed item went stale',
+	'reports the capability next to the preferences',
+	'reports unavailable for a user without access'
+];
+
 export default defineConfig({
 	root,
 	plugins: [goServer],
@@ -57,6 +68,7 @@ export default defineConfig({
 			'upload-ownership'
 		].map((name) => `tests/integration-db/${name}.test.ts`),
 		globalSetup: ['tests/integration-db/setup.ts'],
+		testNamePattern: new RegExp(`^(?!.*(${INSIDE.join('|')}))`),
 		testTimeout: 60000,
 		hookTimeout: 120000,
 		server: { deps: { inline: ['zod'] } }
