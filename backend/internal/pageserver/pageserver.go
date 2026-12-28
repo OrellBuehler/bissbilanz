@@ -172,6 +172,7 @@ func (s *Server) watch(ctx context.Context, hangs func()) {
 			return new(net.Dialer).DialContext(ctx, "unix", s.socket())
 		},
 	}}
+	began, answered := time.Now(), false
 	for missed := 0; missed < missedAnswers; {
 		select {
 		case <-ctx.Done():
@@ -180,11 +181,14 @@ func (s *Server) watch(ctx context.Context, hangs func()) {
 		}
 		response, err := client.Get("http://pages/_app/version.json")
 		if err != nil {
-			missed++
+			// Until its first answer it may still be starting.
+			if answered || time.Since(began) > startPatience {
+				missed++
+			}
 			continue
 		}
 		_ = response.Body.Close()
-		missed = 0
+		answered, missed = true, 0
 	}
 	if ctx.Err() == nil {
 		hangs()
