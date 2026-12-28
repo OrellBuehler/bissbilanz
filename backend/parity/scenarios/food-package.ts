@@ -84,9 +84,10 @@ const recipe = (ref: string, name: string, ingredients: [string, string?][], mor
 	ref,
 	name,
 	totalServings: 4,
-	ingredients: ingredients.map(([food, servingUnit = 'g']) => ({
+	// No two rows alike, or nothing but their random ids would tell the recipes apart.
+	ingredients: ingredients.map(([food, servingUnit = 'g'], index) => ({
 		food,
-		quantity: 120.5,
+		quantity: 120.5 + Number(ref.slice(1)) + index / 8,
 		servingUnit
 	})),
 	...more
@@ -267,7 +268,7 @@ const content = manifest(
 		food('f9', 'Juice', { role: 'ingredient' }),
 		food('f10', 'Only an ingredient', { role: 'ingredient', imageUrl: '/uploads/x.webp' }),
 		food('f11', 'Unused ingredient', { role: 'ingredient' }),
-		food('f12', 'Flour', { imageUrl: 'not a url' }),
+		food('f12', 'Flour', { imageUrl: 'not a url', calories: 12 }),
 		food('f13', 'Sugar'),
 		food('f14', 'Water', { servingUnit: 'ml' })
 	],
@@ -282,7 +283,7 @@ const content = manifest(
 			]
 		}),
 		recipe('r2', 'Cake', [['f13'], ['f10'], ['f9']]),
-		recipe('r3', 'Cake', [['f13']], { steps: [], image: 'images/broken.png' }),
+		recipe('r3', 'Cake', [['f13']], { steps: [], image: 'images/broken.png', totalServings: 5 }),
 		recipe('r4', 'Fresh', [['f10'], ['f9'], ['f7']], {
 			steps: [{ text: 'a', image: 'images/big.jpg' }]
 		}),
