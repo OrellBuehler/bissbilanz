@@ -56,7 +56,7 @@ export const results = (request: ModelRequest): any[] => {
 		);
 };
 
-const answer = async (
+export const answer = async (
 	turn: Turn,
 	request: ModelRequest,
 	side: Side,
