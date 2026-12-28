@@ -12,6 +12,12 @@ on:
       - 'tests/integration-db/**'
       - 'analytics-parity/**'
       - 'bun.lock'
+      - 'package.json'
+      - '.bun-version'
+      - 'vite.config.ts'
+      - 'csp.config.ts'
+      - 'project.inlang/**'
+      - 'static/**'
       - 'Dockerfile'
       - '.github/workflows/backend.yml'
 
