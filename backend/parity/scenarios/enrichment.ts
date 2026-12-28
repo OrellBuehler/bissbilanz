@@ -462,7 +462,7 @@ scenario(
 	'enrichment: a cancel during a lookup, a food that cannot be written and a run that breaks',
 	async (t) => {
 		const user = await t.user({ empty: true });
-		let slow = 600;
+		let slow = 1500;
 		off(t, async (code) => {
 			await Bun.sleep(slow);
 			return found(code.endsWith('2') ? { ingredients_text: 'Salz\u0000' } : {});
