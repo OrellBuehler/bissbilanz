@@ -15,7 +15,9 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/foods"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/intl"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/zod"
 )
 
 // database is a migrated database of its own, as internal/db's tests make one.
@@ -153,6 +155,39 @@ func TestWithoutRoutes(t *testing.T) {
 		got, err := foods.ExpandIncludedRecipes(ctx, me, includes)
 		check(name, got, err)
 	}
+
+	imports, err := os.ReadFile("testdata/noroute-import.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := js.Parse(imports)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// In the file's order: each import sees what the ones before it left.
+	parsed.(*js.Object).Each(func(name string, list any) {
+		rows := []*js.Object{}
+		for _, raw := range list.([]any) {
+			row, invalid := zod.ParseInto[*js.Object]("foodCreateSchema", raw)
+			if invalid != nil {
+				t.Fatal(invalid)
+			}
+			rows = append(rows, row)
+		}
+		outcome, err := foods.ImportFoods(ctx, "00000000-0000-4000-8000-000000000003", rows)
+		if err != nil {
+			check(name, map[string]any{"error": true}, nil)
+			return
+		}
+		slices.SortStableFunc(outcome.Foods, func(a, b foods.Food) int { return intl.LocaleCompare(a.Name, b.Name) })
+		got := canonical(t, outcome).(map[string]any)
+		for _, food := range got["foods"].([]any) {
+			for _, key := range []string{"id", "userId", "createdAt", "updatedAt", "serverModifiedAt"} {
+				delete(food.(map[string]any), key)
+			}
+		}
+		check(name, got, nil)
+	})
 
 	const minted = "40000000-0000-4000-8000-0000000000aa"
 	for _, c := range []struct {

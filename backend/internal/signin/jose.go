@@ -65,6 +65,13 @@ type jwksSet struct {
 	mu   sync.Mutex
 	keys []*js.Object
 	at   time.Time
+	// The fetch under way, which every caller that needs one waits for.
+	pending *jwksFetch
+}
+
+type jwksFetch struct {
+	done chan struct{}
+	err  error
 }
 
 type discovery struct {
@@ -164,13 +171,34 @@ func keysOf(ctx context.Context, issuer string) (*jwksSet, string, error) {
 	return set, u.Href(), nil
 }
 
-// reload fetches the key set; s is locked.
+// reload renews the key set. s is locked, but not while the key set is on its
+// way: a token whose key is already known does not wait for it.
 func (s *jwksSet) reload(ctx context.Context, target string) error {
+	if f := s.pending; f != nil {
+		s.mu.Unlock()
+		defer s.mu.Lock()
+		<-f.done
+		return f.err
+	}
+	f := &jwksFetch{done: make(chan struct{})}
+	s.pending = f
+	s.mu.Unlock()
+	keys, err := fetchKeys(context.WithoutCancel(ctx), target)
+	s.mu.Lock()
+	if err == nil {
+		s.keys, s.at = keys, clock.Now()
+	}
+	f.err, s.pending = err, nil
+	close(f.done)
+	return err
+}
+
+func fetchKeys(ctx context.Context, target string) ([]*js.Object, error) {
 	ctx, cancel := context.WithTimeout(ctx, jwksTimeout)
 	defer cancel()
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	r.Header.Set("User-Agent", joseAgent)
 	r.Header.Set("Accept", "application/json, application/jwk-set+json")
@@ -181,34 +209,33 @@ func (s *jwksSet) reload(ctx context.Context, target string) error {
 	response, err := outbound.NoRedirect.Do(r)
 	if err != nil {
 		if timedOut(err) {
-			return jose("request timed out")
+			return nil, jose("request timed out")
 		}
-		return err
+		return nil, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return jose("Expected 200 OK from the JSON Web Key Set HTTP response")
+		return nil, jose("Expected 200 OK from the JSON Web Key Set HTTP response")
 	}
 	body, err := readJSON(response.Body)
 	if err != nil {
-		return jose("Failed to parse the JSON Web Key Set HTTP response as JSON")
+		return nil, jose("Failed to parse the JSON Web Key Set HTTP response as JSON")
 	}
 	object, ok := body.(*js.Object)
 	if !ok {
-		return jose("JSON Web Key Set malformed")
+		return nil, jose("JSON Web Key Set malformed")
 	}
 	list, ok := object.Get("keys").([]any)
 	if !ok {
-		return jose("JSON Web Key Set malformed")
+		return nil, jose("JSON Web Key Set malformed")
 	}
 	keys := make([]*js.Object, len(list))
 	for i, v := range list {
 		if keys[i], ok = v.(*js.Object); !ok {
-			return jose("JSON Web Key Set malformed")
+			return nil, jose("JSON Web Key Set malformed")
 		}
 	}
-	s.keys, s.at = keys, clock.Now()
-	return nil
+	return keys, nil
 }
 
 func keyOpsAllow(jwk *js.Object) bool {

@@ -2,7 +2,7 @@ import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:cryp
 import { SIDES, type Side } from '../lib/config';
 import { scenario, type RequestOptions, type Scenario, type Step } from '../lib/scenario';
 import { totp } from '../lib/authenticator';
-import { cookies, page, SECRETS } from '../lib/signin';
+import { cookies, page, SECRETS, username } from '../lib/signin';
 import type { UpstreamReply } from '../lib/upstream';
 
 const signing = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -311,7 +311,12 @@ scenario(
 			'null',
 			'{}',
 			'{"name":{"firstName":""}}',
-			'[1]'
+			'[1]',
+			'{"name":{"firstName":7,"lastName":true}}',
+			'{"name":{"firstName":{},"lastName":["a",null,["b"]]}}',
+			'{"name":{"firstName":0,"lastName":false}}',
+			'{"name":"x"}',
+			'{"name":null}'
 		].entries()) {
 			const sub = `${apple}-${i}`;
 			await signIn(t, answers, 'apple', { claims: { sub }, form: { user: raw } });
@@ -791,9 +796,11 @@ scenario(
 		await signIn(t, answers, 'google', google('allowed@example.com', false, `${sub}-3`));
 		await signIn(t, answers, 'google', google('someone@open.example', true, `${sub}-4`));
 		await signIn(t, answers, 'google', google(undefined, true, `${sub}-5`));
+		await signIn(t, answers, 'google', google('open.example', true, `${sub}-8`));
+		await signIn(t, answers, 'google', google('@open.example', true, `${sub}-9`));
 		// Someone who has an account keeps it.
 		await signIn(t, answers, 'google', google('nobody@example.com', true, `${sub}-2`));
-		for (let i = 1; i <= 5; i++) await account(t, `${sub}-${i}`);
+		for (const i of [1, 2, 3, 4, 5, 8, 9]) await account(t, `${sub}-${i}`);
 
 		const begun = await mobileStart(t, 'google');
 		await mobileBack(t, answers, 'google', begun, { sub: `${sub}-6` });
@@ -801,4 +808,128 @@ scenario(
 		compareCalls(t, answers);
 	},
 	closed
+);
+
+scenario(
+	'disconnecting the ways in',
+	async (t) => {
+		const answers = providers(t);
+		// An account from before identities, which only the old column names.
+		const old = who(t, 'old');
+		await t.sql(`INSERT INTO users (id, infomaniak_sub) VALUES ($1, $2)`, [t.id(old), old]);
+		const claims = { sub: old, email: `${old}@example.org`, email_verified: true };
+		const infomaniak = () =>
+			signIn(t, answers, 'infomaniak', { claims: { sub: old }, userinfo: claims });
+		const cookie = cookies(t, await infomaniak(), 'session');
+		const ways = async (name: string) => {
+			const { ts, go } = await t.sql(
+				`SELECT u.id = $1 AS adopted, u.infomaniak_sub,
+				   (SELECT string_agg(provider, ',' ORDER BY provider) FROM identities WHERE user_id = u.id) AS ways,
+				   (SELECT count(*)::int FROM local_credentials WHERE user_id = u.id) AS passwords
+				 FROM users u WHERE u.id = $1 OR u.infomaniak_sub = $2 ORDER BY 1`,
+				[t.id(old), old]
+			);
+			t.same(name, ts, go);
+		};
+		await ways('adopted');
+
+		const disconnect = async (provider: string, options: RequestOptions = {}) => {
+			const listed = await page(t, 'GET', '/api/auth/identities', { cookie });
+			const path = (side: Side) =>
+				listed[side].json.identities.find((i: { provider: string }) => i.provider === provider)
+					.id as string;
+			const id = t.refOf({ ts: path('ts'), go: path('go') });
+			return page(t, 'DELETE', `/api/auth/identities/${id}`, { cookie, ...options });
+		};
+		await disconnect('infomaniak', { status: 409, note: 'the only way in' });
+		await page(t, 'PUT', '/api/auth/security/password', {
+			cookie,
+			body: { username: username(t), password: 'correct horse battery staple' }
+		});
+		await disconnect('infomaniak');
+		await ways('the old column is cleared');
+		await infomaniak();
+		await signIn(t, answers, 'infomaniak', {
+			link: '1',
+			cookie,
+			claims: { sub: `${old}-2` },
+			userinfo: { sub: `${old}-2` }
+		});
+		await ways('linked again');
+		await disconnect('local');
+		await ways('the password is gone');
+		compareCalls(t, answers);
+	},
+	{ ...all, refusals: true }
+);
+
+scenario(
+	'too many trips to and from a provider',
+	async (t) => {
+		const answers = providers(t);
+		// An address of its own each time: the limits outlive a scenario.
+		const hammer = async (
+			path: string,
+			query: Record<string, string>,
+			times: number,
+			status?: number
+		) => {
+			const from = ip();
+			for (let i = 0; i < times; i++) {
+				await t.req(null, 'GET', path, {
+					query,
+					headers: from,
+					replace: MASKS,
+					status: i < times - 1 ? status : undefined
+				});
+			}
+		};
+		await hammer('/api/auth/login', { provider: 'google' }, 6);
+		await hammer('/api/auth/callback/google', { code: 'c', state: 's' }, 6, 500);
+		await hammer('/api/auth/mobile/login', { state: 's', provider: 'google' }, 11);
+		await hammer('/api/auth/mobile/callback/google', { code: 'c', state: 'nothing' }, 6);
+		const from = ip();
+		for (let i = 0; i < 6; i++) {
+			await t.req(null, 'POST', '/api/auth/callback/apple', {
+				raw: 'code=c&state=s',
+				headers: {
+					'content-type': 'application/x-www-form-urlencoded',
+					origin: ISSUERS.apple,
+					...from
+				},
+				status: undefined
+			});
+		}
+		compareCalls(t, answers);
+	},
+	{ ...all, refusals: true }
+);
+
+scenario(
+	'a connection started for one provider, finished at another',
+	async (t) => {
+		const answers = providers(t);
+		const user = await t.user({ empty: true });
+		const begun = await start(t, 'google', { link: '1', cookie: `session=${user.session}` });
+		const sub = who(t, 'crossed');
+		for (const side of SIDES) {
+			const nonce = location(begun, side).searchParams.get('nonce')!;
+			answers.token[`${side}:crossed`] = {
+				json: { id_token: idToken('infomaniak', { nonce, sub }), access_token: 'crossed' }
+			};
+		}
+		answers.userinfo.crossed = { json: { sub } };
+		await t.req(null, 'GET', '/api/auth/callback', {
+			query: { code: 'crossed', state: param(t, begun, 'state') },
+			headers: {
+				cookie: cookies(t, begun, 'oidc_state', 'oidc_nonce', 'oidc_verifier'),
+				...ip()
+			},
+			replace: MASKS,
+			status: 400
+		});
+		await account(t, sub);
+		compareCalls(t, answers);
+	},
+	{ ...all, refusals: true }
 );

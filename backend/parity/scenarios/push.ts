@@ -256,6 +256,8 @@ scenario(
 		await subscribe(t, german, `${fcm}/201`);
 		await subscribe(t, german, 'https://web.push.apple.com/a%20b/ü/../200?x=1&y=%2F');
 		await subscribe(t, german, 'https://android.googleapis.com/gcm/send/201');
+		await subscribe(t, german, 'https://fcm.googleapis.com//two//slashes/201?a=//b');
+		await subscribe(t, german, 'https://fcm.googleapis.com/a|b^{c}"d/201?');
 		await subscribe(t, german, 'https://a.notify.windows.com/201-standard', {
 			p256dh: browser.getPublicKey().toString('base64'),
 			auth: `${AUTH.toString('base64')}`
