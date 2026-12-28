@@ -1,10 +1,13 @@
 import {
 	CLAUDE_PROFILE,
+	asked,
+	hold,
 	claudeUser,
 	conversations,
 	done,
 	results,
 	runTask,
+	settled,
 	text,
 	thinking,
 	use,
@@ -549,3 +552,140 @@ for (const autoLog of [true, false]) {
 		}
 	);
 }
+
+const toasted: Turn[] = [[quick('Toast')], done('Toast.')];
+const overloaded: Turn = { error: 529, type: 'overloaded_error', message: 'Overloaded' };
+
+scenario(
+	'ai task run: options switched off, and an answer that keeps failing',
+	async (t) => {
+		const user = await claudeUser(t, { autoLog: true });
+		databases(t);
+		await t.sql(
+			`UPDATE user_preferences SET ai_web_research = false, ai_real_servings = false, ai_task_create_foods = false
+			 WHERE user_id = $1`,
+			[user.id]
+		);
+		conversations(t, {
+			'options-off': [
+				[
+					use('find_food_by_barcode', { barcode: '4000000000079' }),
+					use('search_openfoodfacts', { query: 'cola' }),
+					use('create_food', cola()),
+					quick('Toast')
+				],
+				done('Toast.')
+			],
+			'always-busy': [overloaded, overloaded, overloaded]
+		});
+		await runTask(t, user, 'options-off');
+
+		const made = await t.req(user, 'POST', '/api/ai-tasks', {
+			body: { description: 'always-busy', date: '2026-03-10' },
+			status: 201
+		});
+		const task = `/api/ai-tasks/${made.ref('task.id')}`;
+		for (const [failures, state] of [
+			[1, 'retry_wait'],
+			[2, 'retry_wait'],
+			[3, 'dismissed']
+		] as const) {
+			await t.until(
+				`attempt ${failures}`,
+				`SELECT 1 FROM claude_task_runs WHERE user_id = $1 AND state = $2
+				 AND (failures = $3 OR state = 'dismissed')`,
+				[user.id, state, failures]
+			);
+			await t.req(user, 'GET', '/api/ai-tasks', { note: `attempt ${failures}` });
+			if (failures < 3) {
+				// The worker may have taken the run up again before the answer is read.
+				await t.req(user, 'PATCH', task, {
+					body: { description: `always-busy ${failures}` },
+					replace: [[/"state":"(queued|running|retrying)"/g, '"state":"<in flight>"']]
+				});
+			}
+		}
+		t.upstreamCalls((call) => call.host === 'api.anthropic.com');
+		await t.sql(`DELETE FROM claude_task_ledger`);
+	},
+	claude
+);
+
+scenario(
+	'ai task run: web fetch is not accepted',
+	async (t) => {
+		const user = await claudeUser(t, { autoLog: true, empty: true });
+		conversations(t, {
+			'no-fetch': [
+				{ error: 400, type: 'invalid_request_error', message: 'web_fetch is not enabled' },
+				...toasted
+			],
+			'fetch-again': toasted
+		});
+		await runTask(t, user, 'no-fetch');
+		await runTask(t, user, 'fetch-again', {}, 2);
+		t.upstreamCalls();
+		await t.sql(`DELETE FROM claude_task_ledger`);
+	},
+	{ serial: true, profile: { ...CLAUDE_PROFILE, name: 'claude-fetch' } }
+);
+
+scenario(
+	'ai task run: the task changes under the run',
+	async (t) => {
+		const user = await claudeUser(t, { autoLog: true, empty: true });
+		const next: Turn = [quick('Toast')];
+		const held = {
+			edited: hold(next),
+			dismissed: hold(next),
+			deleted: hold(next),
+			processor: hold(next),
+			done: hold(done('Too late.')),
+			lease: hold(next)
+		};
+		const scripts: Record<string, Turn[]> = { 'mid-edited again': [done('Nothing.')] };
+		for (const [name, turn] of Object.entries(held)) scripts[`mid-${name} x`] = [turn.turn];
+		conversations(t, scripts);
+
+		let count = 0;
+		const during = async (
+			name: keyof typeof held,
+			meanwhile: (task: string) => Promise<unknown>
+		) => {
+			const made = await t.req(user, 'POST', '/api/ai-tasks', {
+				body: { description: `mid-${name} x`, date: '2026-03-10' },
+				status: 201
+			});
+			await asked(t, name, held[name].arrived);
+			await meanwhile(`/api/ai-tasks/${made.ref('task.id')}`);
+			held[name].release();
+			count++;
+			if (name !== 'deleted') await settled(t, user, count);
+			await t.until(
+				'the call is paid',
+				`SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM claude_usage WHERE user_id = $1 AND status = 'reserved')`,
+				[user.id]
+			);
+			await t.req(user, 'GET', '/api/ai-tasks', { note: name });
+		};
+		await during('edited', (task) =>
+			t.req(user, 'PATCH', task, { body: { description: 'mid-edited again' } })
+		);
+		await settled(t, user, 1);
+		await during('dismissed', (task) =>
+			t.req(user, 'PATCH', task, { body: { status: 'dismissed' } })
+		);
+		await during('done', (task) => t.req(user, 'PATCH', task, { body: { status: 'completed' } }));
+		await during('processor', () =>
+			t.req(user, 'PATCH', '/api/preferences', { body: { aiTaskProcessor: 'device' } })
+		);
+		await t.req(user, 'PATCH', '/api/preferences', { body: { aiTaskProcessor: 'claude' } });
+		await during('deleted', async (task) => {
+			await t.req(user, 'DELETE', task, { status: 204 });
+			count--;
+		});
+		t.upstreamCalls();
+		await t.sql(`DELETE FROM claude_task_ledger`);
+	},
+	claude
+);

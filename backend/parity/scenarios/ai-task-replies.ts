@@ -1,5 +1,10 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import sharp from 'sharp';
 import {
 	CLAUDE_PROFILE,
+	asked,
+	hold,
 	claudeUser,
 	conversations,
 	done,
@@ -236,31 +241,6 @@ const failing = {
 	}
 };
 
-/** A turn that waits until both servers asked for it and the scenario lets it go. */
-const hold = (turn: Turn) => {
-	const arrived = Promise.withResolvers<void>();
-	const go = Promise.withResolvers<void>();
-	let asked = 0;
-	return {
-		turn: async () => {
-			if (++asked === 2) arrived.resolve();
-			await go.promise;
-			return turn;
-		},
-		arrived: arrived.promise,
-		release: () => go.resolve()
-	};
-};
-
-const asked = async (t: Scenario, what: string, arrived: Promise<void>) => {
-	const timer = Promise.withResolvers<boolean>();
-	const timeout = setTimeout(() => timer.resolve(false), 8000);
-	if (!(await Promise.race([arrived.then(() => true), timer.promise]))) {
-		t.diffs.push(`${what}: the model was not asked`);
-	}
-	clearTimeout(timeout);
-};
-
 const toast = (name = 'Toast'): Turn[] => [
 	[use('log_food', log({ quickName: name, quickCalories: 100, eatenAt: at(1) }))],
 	done('Logged toast.')
@@ -441,6 +421,49 @@ scenario(
 		// The stored answers carry how far the worker had come.
 		await t.sql(`DELETE FROM idempotency_keys`);
 		await t.sql(`DELETE FROM claude_task_ledger`);
+	},
+	failing
+);
+
+scenario(
+	'ai task replies: a model that cannot read photos',
+	async (t) => {
+		const user = await claudeUser(t, { autoLog: true, empty: true, locale: 'de' });
+		conversations(t, { 'photo-toast': toast('photo-toast'), 'reply-photo': [] });
+		const made = await runTask(t, user, 'photo-toast');
+		const task = `/api/ai-tasks/${made.ref('task.id')}`;
+		await t.sql(`DELETE FROM ai_models`);
+		await t.sql(
+			`INSERT INTO ai_models (id, provider, provider_model, label, input_usd_per_mtok, output_usd_per_mtok,
+				cache_read_usd_per_mtok, cache_write_usd_per_mtok, context_length, supports_tools, supports_images, enabled)
+			 VALUES ('openrouter:plain/text', 'openrouter', 'plain/text', 'Text only', 1, 2, 0.1, 1.25, 200000, true, false, true)`
+		);
+		await t.sql(`UPDATE claude_access SET model = 'openrouter:plain/text' WHERE user_id = $1`, [
+			user.id
+		]);
+		await t.sql(
+			`UPDATE ai_tasks SET photo_urls = ARRAY['/uploads/' || $2 || '.webp'] WHERE user_id = $1`,
+			[user.id, t.id('photo')]
+		);
+		const photo = await sharp({
+			create: { width: 8, height: 8, channels: 3, background: '#888' }
+		})
+			.webp()
+			.toBuffer();
+		for (const side of ['ts', 'go'] as const) {
+			writeFileSync(join(t.uploads[side], `${t.id('photo')}.webp`), photo);
+		}
+		await reply(t, user, task, 'reply-photo: and this?');
+
+		const fresh = await t.req(user, 'POST', '/api/ai-tasks', {
+			body: { photoUrls: [`/uploads/${t.id('photo')}.webp`], date: '2026-03-10' },
+			status: 201
+		});
+		await settled(t, user, 2);
+		await t.req(user, 'GET', '/api/ai-tasks', { note: fresh.ref('task.id'), replace: written });
+		t.upstreamCalls();
+		await t.sql(`DELETE FROM claude_task_ledger`);
+		await t.sql(`DELETE FROM ai_models`);
 	},
 	failing
 );

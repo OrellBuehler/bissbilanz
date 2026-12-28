@@ -179,3 +179,28 @@ export const settled = (t: Scenario, user: User, count = 1) =>
 		 AND NOT EXISTS (SELECT 1 FROM claude_task_corrections WHERE user_id = $1 AND state IN ('queued', 'running'))`,
 		[user.id, count]
 	);
+
+/** A turn that waits until both servers asked for it and the scenario lets it go. */
+export const hold = (turn: Turn) => {
+	const arrived = Promise.withResolvers<void>();
+	const go = Promise.withResolvers<void>();
+	let asked = 0;
+	return {
+		turn: async () => {
+			if (++asked === 2) arrived.resolve();
+			await go.promise;
+			return turn;
+		},
+		arrived: arrived.promise,
+		release: () => go.resolve()
+	};
+};
+
+export const asked = async (t: Scenario, what: string, arrived: Promise<void>) => {
+	const timer = Promise.withResolvers<boolean>();
+	const timeout = setTimeout(() => timer.resolve(false), 8000);
+	if (!(await Promise.race([arrived.then(() => true), timer.promise]))) {
+		t.diffs.push(`${what}: the model was not asked`);
+	}
+	clearTimeout(timeout);
+};
