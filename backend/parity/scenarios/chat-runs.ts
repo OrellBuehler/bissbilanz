@@ -557,3 +557,41 @@ scenario(
 	},
 	chat
 );
+
+scenario(
+	'a run another server took over is left alone',
+	async (t) => {
+		const user = await claudeUser(t);
+		const stall = held([text('Written by the old owner, and more of it')], 3);
+		chats(t, { taken: [stall.turn] });
+		const c = await conversation(t, user);
+		await c.send('one', 'taken');
+		await asked(t, 'taken', stall.arrived);
+		await t.until(
+			'the answer has begun',
+			`SELECT 1 FROM chat_events e JOIN chat_runs r ON r.id = e.run_id
+			 WHERE r.user_id = $1 AND e.type = 'text_delta'`,
+			[user.id]
+		);
+		await t.sql(`UPDATE chat_runs SET lease_owner = $2 WHERE user_id = $1`, [
+			user.id,
+			t.id('the-other-server')
+		]);
+		stall.release();
+		await t.until(
+			'the answer is billed',
+			`SELECT 1 FROM claude_usage WHERE user_id = $1 AND status = 'succeeded'`,
+			[user.id]
+		);
+		await Bun.sleep(500);
+		await c.detail('still running elsewhere');
+		await c.events();
+		await t.sql(`UPDATE chat_runs SET heartbeat_at = $2 WHERE user_id = $1`, [
+			user.id,
+			new Date(Date.now() - 3600_000).toISOString()
+		]);
+		await c.detail('the other server is gone');
+		await c.events();
+	},
+	chat
+);
