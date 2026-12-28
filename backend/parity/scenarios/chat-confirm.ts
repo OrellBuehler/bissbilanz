@@ -1,9 +1,8 @@
-import { CLAUDE_HOST, CLAUDE_PROFILE, claudeUser, type ModelRequest } from '../lib/claude';
+import { chat, chats, conversation, idle } from '../lib/chat';
+import { claudeUser, text, use, type Turn } from '../lib/claude';
 import { scenario, type Scenario, type User } from '../lib/scenario';
-import type { UpstreamReply } from '../lib/upstream';
 
 const MISSING = '123e4567-e89b-42d3-a456-426614174000';
-const claude = { serial: true, profile: CLAUDE_PROFILE };
 
 type Call = [string, Record<string, unknown>];
 
@@ -17,14 +16,6 @@ type Step = {
 	meanwhile?: (t: Scenario, user: User) => Promise<unknown>;
 };
 
-const idle = (t: Scenario, user: User) =>
-	t.until(
-		'the run pauses or ends',
-		`SELECT 1 WHERE EXISTS (SELECT 1 FROM chat_runs WHERE user_id = $1)
-		 AND NOT EXISTS (SELECT 1 FROM chat_runs WHERE user_id = $1 AND status IN ('queued', 'running'))`,
-		[user.id]
-	);
-
 /** One message the model answers with all the calls at once; every card is decided in turn. */
 async function confirmations(
 	t: Scenario,
@@ -33,22 +24,13 @@ async function confirmations(
 	steps: Step[],
 	locale: 'en' | 'de' = 'en'
 ) {
-	const conversation = t.id(`conversation-${name}`);
-	await t.req(user, 'POST', '/api/chat/conversations', {
-		body: { id: conversation },
-		status: 201,
-		note: name
-	});
-	await t.req(user, 'POST', `/api/chat/conversations/${conversation}/messages`, {
-		body: { id: t.id(`message-${name}`), text: `case:${name}`, context: { locale } },
-		status: 202,
-		note: name
-	});
+	const c = await conversation(t, user, name);
+	await c.send(name, `case:${name}`, { context: { locale } });
 	await idle(t, user);
 	for (const [i, step] of steps.entries()) {
 		if ((step.decide ?? 'approve') === 'none') continue;
 		const note = `${name} ${i} ${step.call[0]}`;
-		const detail = await t.req(user, 'GET', `/api/chat/conversations/${conversation}`, { note });
+		const detail = await c.detail(note);
 		await step.meanwhile?.(t, user);
 		await t.req(user, 'POST', `/api/chat/actions/${detail.ref('pendingActions.0.id')}`, {
 			body: { decision: step.decide ?? 'approve' },
@@ -56,81 +38,13 @@ async function confirmations(
 		});
 		await idle(t, user);
 	}
-	await t.req(user, 'GET', `/api/chat/conversations/${conversation}`, { note: `${name} end` });
+	await c.detail(`${name} end`);
 }
 
-type Block = { type: 'text'; text: string } | { type: 'tool_use'; name: string; input: unknown };
-
-/** A response of the Messages API as the chat reads it: a stream of server-sent events. */
-const streamed = (turn: number, content: Block[]): UpstreamReply => {
-	const events: Record<string, unknown>[] = [
-		{
-			type: 'message_start',
-			message: {
-				id: `msg_${turn}`,
-				type: 'message',
-				role: 'assistant',
-				model: 'claude-opus-5-5',
-				content: [],
-				stop_reason: null,
-				stop_sequence: null,
-				usage: { input_tokens: 1000, output_tokens: 1 }
-			}
-		}
-	];
-	for (const [index, block] of content.entries()) {
-		const tool = block.type === 'tool_use';
-		events.push(
-			{
-				type: 'content_block_start',
-				index,
-				content_block: tool
-					? { type: 'tool_use', id: `toolu_${turn}_${index}`, name: block.name, input: {} }
-					: { type: 'text', text: '' }
-			},
-			{
-				type: 'content_block_delta',
-				index,
-				delta: tool
-					? { type: 'input_json_delta', partial_json: JSON.stringify(block.input) }
-					: { type: 'text_delta', text: block.text }
-			},
-			{ type: 'content_block_stop', index }
-		);
-	}
-	const usedTool = content.some((block) => block.type === 'tool_use');
-	events.push(
-		{
-			type: 'message_delta',
-			delta: { stop_reason: usedTool ? 'tool_use' : 'end_turn', stop_sequence: null },
-			usage: { output_tokens: 200 }
-		},
-		{ type: 'message_stop' }
-	);
-	return {
-		headers: { 'content-type': 'text/event-stream' },
-		body: events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('')
-	};
-};
-
-/**
- * The model: it answers the first request of a conversation with all its calls, the
- * one with their results with a word. Which is which shows in the request alone.
- */
-const model = (t: Scenario, scripts: Record<string, Step[]>) =>
-	t.mock(CLAUDE_HOST, (call) => {
-		const request = JSON.parse(Buffer.from(call.body, 'latin1').toString('utf8')) as ModelRequest;
-		const first = JSON.stringify(request.messages[0]);
-		const [, steps] = Object.entries(scripts).find(([name]) => first.includes(`case:${name}`))!;
-		const reply =
-			request.messages.length === 1
-				? streamed(
-						1,
-						steps.map((step) => ({ type: 'tool_use', name: step.call[0], input: step.call[1] }))
-					)
-				: streamed(2, [{ type: 'text', text: 'Done.' }]);
-		return reply;
-	});
+const script = (steps: Step[]): Turn[] => [
+	steps.map((step) => use(step.call[0], step.call[1])),
+	[text('Done.')]
+];
 
 /** Runs one batch of calls for a new user, in the given language and time zone. */
 async function batch(
@@ -145,7 +59,7 @@ async function batch(
 		options.zone ?? 'Europe/Zurich'
 	]);
 	const list = await steps(user);
-	model(t, { [name]: list });
+	chats(t, { [`case:${name}`]: script(list) });
 	await confirmations(t, user, name, list, options.locale);
 }
 
@@ -359,7 +273,7 @@ const budget = (user: User): Step[] => {
 		call('set_day_properties', { date: `2026-05-1${i}`, waterMl: 100 + i }, 'none');
 	return [
 		...Array.from({ length: 10 }, (_, i) => water(i)),
-		call('log_food', { foodId: id.foodFull, mealType: 'Lunch', servings: 1.5 }),
+		call('log_food', { foodId: id.foodFull, mealType: 'Lunch', servings: 1.5, date: '2026-05-20' }),
 		call('update_meal_type', { mealTypeId: id.mealBrunch, name: '  Znüni  ', sortOrder: 7 }),
 		call('update_meal_type', { mealTypeId: id.mealUnicode, sortOrder: 0 }, 'reject'),
 		call('update_goals', {
@@ -378,7 +292,61 @@ const budget = (user: User): Step[] => {
 	];
 };
 
-const cards = (name: string, run: (t: Scenario) => Promise<void>) => scenario(name, run, claude);
+/** Photos, steps and recipes folded into another, set up as they are needed. */
+const extras = async (t: Scenario, user: User): Promise<Step[]> => {
+	const id = user.ids;
+	await t.sql(`UPDATE foods SET image_url = '/uploads/old.webp' WHERE id = $1`, [id.foodFull]);
+	await t.sql(`UPDATE foods SET image_url = NULL WHERE id = $1`, [id.foodUnicode]);
+	await t.sql(`UPDATE recipes SET cooked_weight = 900 WHERE id = $1`, [id.recipeHalf]);
+	return [
+		call('update_food', { foodId: id.foodFull, imageUrl: '/uploads/old.webp' }, 'reject'),
+		call('update_food', { foodId: id.foodFull, imageUrl: 'https://example.com/new.webp' }),
+		call('update_food', { foodId: id.foodUnicode, imageUrl: '/uploads/first.webp' }),
+		call('update_recipe', {
+			recipeId: id.recipeFull,
+			imageUrl: '/uploads/dish.webp',
+			includeRecipes: [
+				{ recipeId: id.recipeHalf, grams: 450.5 },
+				{ recipeId: id.recipeHalf, servings: '2' }
+			],
+			steps: [
+				{ text: 'Mix', imageUrl: '/uploads/step.webp' },
+				{ text: 'Bake', imageUrl: null }
+			]
+		}),
+		call('unlog_supplement', { supplementId: MISSING }, 'none')
+	];
+};
+
+const reminded = async (t: Scenario, user: User): Promise<Step[]> => {
+	const id = user.ids;
+	await t.sql(
+		`UPDATE reminders SET meal_type = (SELECT name FROM custom_meal_types WHERE id = $2) WHERE id = $1`,
+		[id.reminderMeal, id.mealUnicode]
+	);
+	return [call('delete_meal_type', { mealTypeId: id.mealUnicode })];
+};
+
+/** A day with more entries than one card holds, and one with exactly as many. */
+const copies = async (t: Scenario, user: User): Promise<Step[]> => {
+	for (const [date, count] of [
+		['2026-06-01', 201],
+		['2026-06-02', 200]
+	]) {
+		await t.sql(
+			`INSERT INTO food_entries (id, user_id, date, meal_type, servings, quick_name, quick_calories, eaten_at)
+			 SELECT gen_random_uuid(), $1, $2::date, 'Lunch', 1, 'item ' || n, n, $2::date + n * interval '1 minute'
+			 FROM generate_series(1, $3::int) n`,
+			[user.id, date, count]
+		);
+	}
+	return [
+		call('copy_entries', { fromDate: '2026-06-01', toDate: '2026-06-03' }, 'none'),
+		call('copy_entries', { fromDate: '2026-06-02', toDate: '2026-06-04' }, 'reject')
+	];
+};
+
+const cards = (name: string, run: (t: Scenario) => Promise<void>) => scenario(name, run, chat);
 
 cards('chat cards: every delete, in english', (t) => batch(t, 'delete-en', deletes));
 
@@ -438,18 +406,25 @@ cards('chat cards: too many lines, long values', (t) =>
 	])
 );
 
+cards('chat cards: photos, reminders and included recipes', async (t) => {
+	await batch(t, 'extras-en', (user) => extras(t, user));
+	await batch(t, 'extras-de', (user) => extras(t, user), { locale: 'de' });
+	await batch(t, 'reminded', (user) => reminded(t, user));
+});
+
+cards('chat cards: as many lines as a card holds', (t) =>
+	batch(t, 'copies', (user) => copies(t, user))
+);
+
 cards('chat cards: expired and answered twice', async (t) => {
-	const user = await claudeUser(t, {});
-	const list = [call('delete_weight', { weightId: user.ids.weightPrev })];
-	model(t, { expired: list });
-	const conversation = t.id('conversation-expired');
-	await t.req(user, 'POST', '/api/chat/conversations', { body: { id: conversation }, status: 201 });
-	await t.req(user, 'POST', `/api/chat/conversations/${conversation}/messages`, {
-		body: { id: t.id('message-expired'), text: 'case:expired' },
-		status: 202
+	const user = await claudeUser(t);
+	chats(t, {
+		'case:expired': script([call('delete_weight', { weightId: user.ids.weightPrev })])
 	});
+	const c = await conversation(t, user, 'expired');
+	await c.send('expired', 'case:expired');
 	await idle(t, user);
-	const detail = await t.req(user, 'GET', `/api/chat/conversations/${conversation}`);
+	const detail = await c.detail('paused');
 	const action = `/api/chat/actions/${detail.ref('pendingActions.0.id')}`;
 	await t.sql(`UPDATE chat_tool_calls SET expires_at = '2026-01-01T00:00:00Z' WHERE user_id = $1`, [
 		user.id
@@ -460,5 +435,5 @@ cards('chat cards: expired and answered twice', async (t) => {
 		note: 'expired'
 	});
 	await t.req(user, 'POST', action, { body: { decision: 'approve' }, status: 409, note: 'again' });
-	await t.req(user, 'GET', `/api/chat/conversations/${conversation}`, { note: 'end' });
+	await c.detail('end');
 });
