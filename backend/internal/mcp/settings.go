@@ -94,7 +94,7 @@ func updatePreferences(ctx context.Context, userID string, args any) (any, error
 			return nil, wrap("update preferences", err)
 		}
 	}
-	patch, message, err := resolvePreferencePatch(requested, custom)
+	patch, message, err := ResolvePreferencePatch(requested, custom)
 	if err != nil {
 		return nil, wrap("update preferences", err)
 	}
