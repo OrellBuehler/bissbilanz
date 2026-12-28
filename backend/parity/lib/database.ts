@@ -218,10 +218,10 @@ export class DatabasePair {
 		) as typeof ids;
 	}
 
-	async close() {
+	async close(keep: boolean) {
 		for (const side of SIDES) {
 			await this.sql[side].end();
-			await dropDatabase(this.names[side]);
+			if (!keep) await dropDatabase(this.names[side]);
 		}
 	}
 }

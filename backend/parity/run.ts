@@ -194,7 +194,7 @@ const runGroup = async ({ profile, items }: { profile: Profile; items: Definitio
 	} finally {
 		await Promise.all(SIDES.map((side) => servers[side]?.stop()));
 		upstream.close();
-		if (!keep) await db.close();
+		await db.close(keep);
 	}
 };
 
