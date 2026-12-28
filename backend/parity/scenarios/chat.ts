@@ -686,3 +686,40 @@ scenario(
 		}
 	}
 );
+
+const refusing = { ...chat, refusals: true };
+
+scenario(
+	'chat: a refused message is not stored under its idempotency key',
+	async (t) => {
+		const user = await claudeUser(t);
+		chats(t, { hello: [[text('Hi.')], [text('Hi again.')]] });
+		const c = await conversation(t, user);
+		for (const [queue, key] of [
+			[false, 'k-messages'],
+			[true, 'k-queue']
+		] as const) {
+			const headers = { 'idempotency-key': key };
+			const path = `${c.path}/${queue ? 'queue' : 'messages'}`;
+			await t.req(user, 'POST', path, { body: { text: 'no id' }, headers, status: 400 });
+			await t.req(user, 'POST', path, { raw: '{', headers, status: 400 });
+			await c.send(`hello-${key}`, `hello ${key}`, {}, 202, queue, { headers });
+			await idle(t, user, queue ? 2 : 1);
+		}
+	},
+	refusing
+);
+
+scenario(
+	'chat: a title cut inside an emoji',
+	async (t) => {
+		const user = await claudeUser(t);
+		chats(t, { emoji: [[text('Hi.')]] });
+		const c = await conversation(t, user);
+		await c.send('emoji', `emoji${'a'.repeat(53)}😀${'b'.repeat(20)}`);
+		await idle(t, user, 1);
+		await c.detail();
+		await t.req(user, 'GET', '/api/chat/conversations');
+	},
+	chat
+);
