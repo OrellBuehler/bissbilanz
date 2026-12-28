@@ -58,7 +58,9 @@ const start = async (name: string, env: Record<string, string | undefined>) => {
 	mkdirSync(join(WORK_DIR, 'existing'), { recursive: true });
 	const logFile = join(WORK_DIR, 'existing', `${name}.log`);
 	const log = openSync(logFile, 'w');
-	const child = spawn(join(WORK_DIR, 'bissbilanz-go'), [], {
+	const binary = join(WORK_DIR, 'bissbilanz-go');
+	// Test runners end their workers without a word: the server has to go with them.
+	const child = spawn('setpriv', ['--pdeathsig', 'KILL', binary], {
 		env: {
 			PATH: process.env.PATH,
 			HOME: process.env.HOME,
