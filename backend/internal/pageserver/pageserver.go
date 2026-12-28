@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,10 +29,16 @@ const (
 	// The server is stopped when no request is left. Its database connections
 	// would keep it alive.
 	stopPatience = time.Second
+	// One that gives no answer this many times in a row hangs and is replaced.
+	missedAnswers = 3
 )
+
+// questions is how often the page server is asked whether it still answers.
+type questions struct{ every, patience time.Duration }
 
 type Server struct {
 	command []string
+	asked   questions
 	dir     string
 	stop    context.CancelFunc
 	stopped chan struct{}
@@ -41,6 +48,10 @@ type Server struct {
 // Start runs command and returns when the server takes connections. One that
 // ends later is started again.
 func Start(command string) (*Server, error) {
+	return launch(command, questions{every: 30 * time.Second, patience: 10 * time.Second})
+}
+
+func launch(command string, asked questions) (*Server, error) {
 	words := strings.Fields(command)
 	if len(words) == 0 {
 		return nil, errors.New("empty command for the page server")
@@ -51,7 +62,7 @@ func Start(command string) (*Server, error) {
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	s := &Server{
-		command: words, dir: dir, stop: stop,
+		command: words, asked: asked, dir: dir, stop: stop,
 		stopped: make(chan struct{}), ended: make(chan error, 1),
 	}
 	go s.supervise(ctx)
@@ -134,5 +145,48 @@ func (s *Server) run(ctx context.Context) error {
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = stopPatience
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
-	return cmd.Run()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	watching, stop := context.WithCancel(ctx)
+	defer stop()
+	hangs := make(chan struct{})
+	go s.watch(watching, func() {
+		close(hangs)
+		_ = cmd.Process.Kill()
+	})
+	err := cmd.Wait()
+	select {
+	case <-hangs:
+		return fmt.Errorf("no answer %d times in a row: %w", missedAnswers, err)
+	default:
+		return err
+	}
+}
+
+// watch asks for a file, which needs neither the database nor a page.
+func (s *Server) watch(ctx context.Context, hangs func()) {
+	client := &http.Client{Timeout: s.asked.patience, Transport: &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, "unix", s.socket())
+		},
+	}}
+	for missed := 0; missed < missedAnswers; {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(s.asked.every):
+		}
+		response, err := client.Get("http://pages/_app/version.json")
+		if err != nil {
+			missed++
+			continue
+		}
+		_ = response.Body.Close()
+		missed = 0
+	}
+	if ctx.Err() == nil {
+		hangs()
+	}
 }

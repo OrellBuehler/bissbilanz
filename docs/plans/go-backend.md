@@ -107,11 +107,10 @@ Differences an operator can notice:
 
 - Two processes run in the container, each with its own database pool: up to twice
   `DATABASE_POOL_MAX` connections.
-- While a page server that ended is being started again (1 to 30 seconds), pages answer 502.
-  `/api/health` does not look at the page server, so the container stays healthy, also with a page
-  server that hangs.
+- Go starts a page server that ended again (after 1 to 30 seconds) and replaces one that has not
+  answered for about two minutes. Until then pages answer 502; `/api/health` speaks for the API only.
 - The consent page fetches a client's metadata document itself, so a client named by a URL is asked
-  twice, and each server keeps its own copy for an hour.
+  twice.
 - Go reads no `.env` file from its working directory (Bun does, so the page server still would),
   trusts extra certificates from `SSL_CERT_FILE` rather than `NODE_EXTRA_CA_CERTS`, and ignores
   `REUSE_PORT`, `IPV6_ONLY` and `DEVELOPMENT`.
