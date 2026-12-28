@@ -121,7 +121,11 @@ func getTopFoods(ctx context.Context, userID string, args any) (any, error) {
 func getCalendarStats(ctx context.Context, userID string, args any) (any, error) {
 	month, _ := args.(*js.Object).Get("month").(string)
 	year, number := js.ParseInt(month[:4]), js.ParseInt(month[5:])
-	return stats.Calendar(ctx, userID, int(year), int(number)-1)
+	calendar, err := stats.Calendar(ctx, userID, int(year), int(number)-1)
+	if err != nil {
+		return nil, wrap("get calendar stats", err)
+	}
+	return calendar, nil
 }
 
 func getStreaks(ctx context.Context, userID string, _ any) (any, error) {

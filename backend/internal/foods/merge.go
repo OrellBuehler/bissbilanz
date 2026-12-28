@@ -66,16 +66,13 @@ func truthy(v any) bool {
 }
 
 // ServingsRescaleFactor is servingsRescaleFactor: what a serving count of the
-// source is multiplied with to mean the same amount of the keeper.
+// source is multiplied with to mean the same amount of the keeper. A gram counts
+// as a milliliter.
 func ServingsRescaleFactor(sourceSize float64, sourceUnit string, keeperSize float64, keeperUnit string) float64 {
 	if !(keeperSize > 0) {
 		return 1
 	}
-	factor, ok := nutrition.ConversionFactor(sourceUnit, keeperUnit)
-	if !ok {
-		factor = 1
-	}
-	return (sourceSize * factor) / keeperSize
+	return nutrition.BaseUnits(sourceSize, sourceUnit) / nutrition.BaseUnits(keeperSize, keeperUnit)
 }
 
 // RescaleIngredient is rescaleIngredient.

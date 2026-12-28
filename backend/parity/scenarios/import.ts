@@ -208,7 +208,7 @@ const archive = (t: Scenario, mine: User, other: User) => {
 			{ entryDate: '2026-04-03', durationMinutes: 60, quality: 2, bedtime: '', source: null }
 		],
 		dayProperties: [
-			{ date: '2026-04-01', isFastingDay: true, notes: 'dropped' },
+			{ date: '2026-04-01', isFastingDay: true, notes: 'Notiz' },
 			{ date: '2026-04-01', isFastingDay: false },
 			{ date: '2026-03-02', isFastingDay: false }
 		],
@@ -473,16 +473,6 @@ scenario('a commit that fails leaves nothing behind', async (t) => {
 			},
 			500
 		],
-		[
-			'an empty barcode twice',
-			{
-				foods: [first, food(t, 'a', { barcode: '' }), food(t, 'b', { barcode: '' })],
-				entries: [
-					{ id: t.id('e'), date: '2026-01-01', mealType: 'x', servings: 1, foodId: t.id('b') }
-				]
-			},
-			500
-		],
 		['a number beyond the column', { foods: [food(t, 'huge', { calories: 1e39 })] }, 500],
 		[
 			'a meal reminder without a meal',
@@ -591,6 +581,242 @@ scenario('a food whose barcode is already taken, and what points at it', async (
 		})
 	);
 	await t.compareRows();
+});
+
+scenario('foods merged by barcode keep their amounts', async (t) => {
+	const user = await t.user({ empty: true });
+	const id = (name: string) => t.id(name);
+	const own: [string, number, string][] = [
+		['m', 100, 'g'],
+		['v', 250, 'ml'],
+		['c', 1, 'cup'],
+		['k', 1.5, 'kg'],
+		['z', 3, 'oz']
+	];
+	for (const [code, servingSize, servingUnit] of own) {
+		await t.req(user, 'POST', '/api/foods', {
+			body: {
+				name: code,
+				servingSize,
+				servingUnit,
+				calories: 100,
+				protein: 1,
+				carbs: 1,
+				fat: 1,
+				fiber: 1,
+				barcode: code
+			},
+			status: 201
+		});
+	}
+	const theirs: [string, number, string][] = [
+		['30g', 30, 'g'],
+		['2lb', 2, 'lb'],
+		['300ml', 300, 'ml'],
+		['2tbsp', 2, 'tbsp'],
+		['0.33l', 0.33, 'l'],
+		['7floz', 7, 'fl_oz']
+	];
+	const pairs = own.flatMap(([code]) => theirs.map((serving) => ({ code, serving })));
+	const name = ({ code, serving }: (typeof pairs)[number]) => `${serving[0]} for ${code}`;
+	const units = ['g', 'oz', 'ml', 'cl', 'cup', 'tsp'];
+	await twice(
+		t,
+		user,
+		JSON.stringify({
+			foods: [
+				...pairs.map((pair) =>
+					food(t, name(pair), {
+						barcode: ` ${pair.code}`,
+						servingSize: pair.serving[1],
+						servingUnit: pair.serving[2]
+					})
+				),
+				food(t, 'first in the file', { barcode: 'new', servingSize: 40 }),
+				food(t, 'second in the file', { barcode: 'new ', servingSize: 2, servingUnit: 'cl' })
+			],
+			recipes: pairs.map((pair) => ({
+				id: id(`recipe ${name(pair)}`),
+				name: name(pair),
+				totalServings: 2
+			})),
+			recipeIngredients: pairs.flatMap((pair) => [
+				...units.map((servingUnit, sortOrder) => ({
+					recipeId: id(`recipe ${name(pair)}`),
+					foodId: id(name(pair)),
+					quantity: 1.1 * (sortOrder + 1),
+					servingUnit,
+					sortOrder
+				})),
+				{
+					recipeId: id(`recipe ${name(pair)}`),
+					foodId: id('second in the file'),
+					quantity: 3,
+					servingUnit: 'tbsp',
+					sortOrder: 9
+				}
+			]),
+			supplements: [{ id: id('supplement'), name: 's', scheduleType: 'daily' }],
+			supplementIngredients: [...pairs.map(name), 'second in the file'].map((food, sortOrder) => ({
+				supplementId: id('supplement'),
+				foodId: id(food),
+				servings: 1.5,
+				sortOrder
+			})),
+			entries: [...pairs.map(name), 'first in the file', 'second in the file'].map((food) => ({
+				id: id(`entry ${food}`),
+				date: '2026-04-01',
+				mealType: 'Lunch',
+				servings: 0.7,
+				foodId: id(food)
+			}))
+		})
+	);
+	await t.compareRows();
+	await t.req(user, 'GET', '/api/entries', { query: { date: '2026-04-01' } });
+	await t.req(user, 'GET', '/api/recipes');
+});
+
+scenario('foods named by the id of the food that has their barcode', async (t) => {
+	const user = await t.user();
+	const other = await t.user();
+	const owned = user.ids.foodFull;
+	const id = (name: string) => t.id(name);
+	await twice(
+		t,
+		user,
+		JSON.stringify({
+			foods: [
+				food(t, 'copy', { barcode: '7610000000017', servingSize: 50 }),
+				food(t, 'foreign', { id: other.ids.foodFull, barcode: '7610000000017' })
+			],
+			recipes: [{ id: id('recipe'), name: 'r', totalServings: 1 }],
+			recipeIngredients: [
+				{ recipeId: id('recipe'), foodId: owned, quantity: 5, servingUnit: 'ml' },
+				{ recipeId: id('recipe'), foodId: other.ids.foodFull, quantity: 6, servingUnit: 'ml' }
+			],
+			entries: [owned, id('copy'), other.ids.foodFull, user.ids.foodMin].map((foodId, i) => ({
+				id: id(`entry ${i}`),
+				date: '2026-04-01',
+				mealType: 'x',
+				servings: 1,
+				foodId
+			}))
+		})
+	);
+	await t.compareRows();
+});
+
+scenario('barcodes as they are stored', async (t) => {
+	const user = await t.user({ empty: true });
+	const codes = ['', '', '   ', '\u00a0\n', null, undefined, ' 4002\t', '4 0 0 3', 'x'.repeat(64)];
+	await twice(
+		t,
+		user,
+		JSON.stringify({
+			foods: codes.map((barcode, i) =>
+				food(t, `code ${i}`, { barcode, ingredientsText: i === 8 ? 'z'.repeat(10_000) : null })
+			),
+			entries: codes.map((_, i) => ({
+				id: t.id(`entry ${i}`),
+				date: '2026-04-01',
+				mealType: 'x',
+				servings: 1,
+				foodId: t.id(`code ${i}`)
+			}))
+		})
+	);
+	await t.compareRows();
+	for (const more of [
+		{ barcode: 'x'.repeat(65) },
+		{ barcode: ` ${'x'.repeat(64)} ` },
+		{ ingredientsText: 'z'.repeat(10_001) }
+	]) {
+		await post(t, user, JSON.stringify({ foods: [food(t, 'long', more)] }), { mode: 'commit' });
+	}
+});
+
+scenario('days with a note, water and activity', async (t) => {
+	const user = await t.user({ empty: true });
+	const other = await t.user({ empty: true });
+	const stored: [string, Record<string, unknown>][] = [
+		['2026-04-02', {}],
+		['2026-04-03', { notes: 'da' }],
+		['2026-04-04', { water_ml: 0 }],
+		['2026-04-05', { activity_calories: 0 }],
+		['2026-04-06', { activity_note: '' }],
+		['2026-04-07', { is_fasting_day: true }],
+		['2026-04-08', { activity_calories_source: 'manual' }],
+		['2026-04-09', {}]
+	];
+	for (const who of [user, other]) {
+		for (const [date, columns] of stored) {
+			const row = { is_fasting_day: false, ...columns };
+			const names = Object.keys(row);
+			await t.sql(
+				`insert into day_properties (user_id, date, ${names.join(', ')})
+				 values ($1, $2, ${names.map((_, i) => `$${i + 3}`).join(', ')})`,
+				[who.id, date, ...Object.values(row)]
+			);
+		}
+	}
+	const full = {
+		isFastingDay: false,
+		notes: '  Notiz 🥣 ',
+		waterMl: 1500,
+		activityCalories: 420,
+		activityCaloriesSource: 'health_connect',
+		activityNote: 'Lauf'
+	};
+	const nothing = {
+		notes: null,
+		waterMl: null,
+		activityCalories: null,
+		activityCaloriesSource: null,
+		activityNote: null
+	};
+	await twice(
+		t,
+		user,
+		JSON.stringify({
+			dayProperties: [
+				...Array.from({ length: 8 }, (_, i) => ({ date: `2026-04-0${i + 1}`, ...full })),
+				{ date: '2026-04-09', isFastingDay: false, ...nothing },
+				{ date: '2026-04-10', isFastingDay: false },
+				{ date: '2026-04-11', isFastingDay: false, activityCaloriesSource: 'manual' },
+				{ date: '2026-04-12', isFastingDay: true, ...nothing },
+				{ date: '2026-04-13', isFastingDay: false, notes: '' },
+				{ date: '2026-04-14', isFastingDay: false, waterMl: 0 },
+				{ date: '2026-04-15', isFastingDay: false, activityCalories: 0 },
+				{ date: '2026-04-16', isFastingDay: false, activityNote: '' },
+				{ date: '2026-04-17', isFastingDay: false },
+				{ date: '2026-04-17', isFastingDay: true }
+			]
+		})
+	);
+	await t.compareRows();
+	await t.req(user, 'GET', '/api/day-properties', {
+		query: { startDate: '2026-04-01', endDate: '2026-04-30' }
+	});
+	for (const day of [
+		{ notes: 'n'.repeat(2000), activityNote: 'a'.repeat(200) },
+		{ notes: 'n'.repeat(2001) },
+		{ activityNote: 'a'.repeat(201) },
+		{ waterMl: -1 },
+		{ waterMl: 1.5 },
+		{ waterMl: 1e9 },
+		{ activityCalories: -1 },
+		{ activityCalories: 0.5 },
+		{ activityCalories: 1e9 },
+		{ activityCaloriesSource: 'strava' },
+		{ isFastingDay: undefined }
+	]) {
+		await post(
+			t,
+			user,
+			JSON.stringify({ dayProperties: [{ date: '2026-05-01', isFastingDay: false, ...day }] })
+		);
+	}
 });
 
 scenario(

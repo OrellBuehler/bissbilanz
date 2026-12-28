@@ -287,7 +287,6 @@ scenario('mcp stats: one entry, and days far from today', async (t) => {
 	}
 });
 
-// The years 0000 and 0013 to 0099 are left out: the calendar stops the TypeScript server there.
 scenario('mcp stats: days the calendar does not have', async (t) => {
 	const user = await t.user();
 	const client = await connected(t, user);
@@ -310,7 +309,17 @@ scenario('mcp stats: days the calendar does not have', async (t) => {
 		await client.call('get_eating_patterns', { endDate: value });
 		await client.call('get_maintenance_calories', { endDate: value });
 	}
-	for (const month of ['0001-05', '0012-12', '0100-01', '9999-01']) {
+	for (const month of [
+		'0000-05',
+		'0001-01',
+		'0001-05',
+		'0012-12',
+		'0013-02',
+		'0050-02',
+		'0099-12',
+		'0100-01',
+		'9999-01'
+	]) {
 		await client.call('get_calendar_stats', { month });
 	}
 });

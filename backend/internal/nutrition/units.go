@@ -31,6 +31,9 @@ func Dimension(unit string) string { return unitBase[unit].dimension }
 
 func SameDimension(a, b string) bool { return Dimension(a) == Dimension(b) }
 
+// BaseUnits is a quantity in grams or milliliters.
+func BaseUnits(quantity float64, unit string) float64 { return quantity * unitBase[unit].unitsPerBase }
+
 // ConversionFactor turns an amount in from into one in to; false between mass and volume.
 func ConversionFactor(from, to string) (float64, bool) {
 	if !SameDimension(from, to) {

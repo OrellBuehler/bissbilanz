@@ -83,6 +83,45 @@ scenario(
 	{ anyOrder: true }
 );
 
+scenario('merge: servings in every pair of units', async (t) => {
+	const servings: [number, string][] = [
+		[30, 'g'],
+		[1.5, 'kg'],
+		[2, 'oz'],
+		[0.7, 'lb'],
+		[250, 'ml'],
+		[33, 'cl'],
+		[0.5, 'l'],
+		[7, 'fl_oz'],
+		[1, 'cup'],
+		[2, 'tbsp'],
+		[3, 'tsp']
+	];
+	for (const [servingSize, servingUnit] of [servings[0], servings[2], servings[5], servings[8]]) {
+		const user = await t.user({ empty: true });
+		const keeper = await create(t, user, { name: servingUnit, servingSize, servingUnit });
+		const sources = [];
+		for (const [size, unit] of servings) {
+			const source = await create(t, user, { name: unit, servingSize: size, servingUnit: unit });
+			sources.push(source.id);
+			await t.req(user, 'POST', '/api/entries', {
+				body: { foodId: source.id, date: '2026-03-02', mealType: 'Lunch', servings: 1.3 },
+				status: 201
+			});
+			await t.req(user, 'POST', '/api/recipes', {
+				body: {
+					name: unit,
+					totalServings: 2,
+					ingredients: [{ foodId: source.id, quantity: 1.7, servingUnit: unit }]
+				},
+				status: 201
+			});
+		}
+		await merge(t, user, { keeperId: keeper.id, sourceIds: sources });
+		await t.compareRows();
+	}
+});
+
 scenario(
 	'merge: keeper wins, sources fill, overrides win',
 	async (t) => {

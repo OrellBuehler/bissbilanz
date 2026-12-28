@@ -64,6 +64,7 @@ export default defineConfig({
 			'mcp-assistant-tools',
 			'offline-sync-replay',
 			'shipped-clients',
+			'stats-calendar',
 			'sync-fixtures',
 			'upload-ownership'
 		].map((name) => `tests/integration-db/${name}.test.ts`),

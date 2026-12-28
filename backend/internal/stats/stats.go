@@ -5,11 +5,13 @@ package stats
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"time"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/analytics"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/dates"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/day"
@@ -286,14 +288,13 @@ func MealBreakdown(ctx context.Context, userID, startDate, endDate string) ([]Me
 
 // Calendar is getCalendarStats; month runs from 0 to 11.
 func Calendar(ctx context.Context, userID string, year, month int) (*CalendarStats, error) {
-	monthText := strconv.Itoa(month + 1)
-	if len(monthText) < 2 {
-		monthText = "0" + monthText
+	if year < 1 {
+		return nil, api.Fail(400, "Invalid month")
 	}
-	prefix := strconv.Itoa(year) + "-" + monthText + "-"
-	// new Date(year, …) reads the years 0 to 99 as 1900 to 1999.
+	prefix := fmt.Sprintf("%04d-%02d-", year, month+1)
+	// new Date(year, …) reads the years 1 to 99 as 1901 to 1999.
 	full := year
-	if year >= 0 && year <= 99 {
+	if year <= 99 {
 		full += 1900
 	}
 	lastDay := time.Date(full, time.Month(month+2), 0, 0, 0, 0, 0, time.UTC).Day()

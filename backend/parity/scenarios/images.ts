@@ -106,16 +106,30 @@ const build = async (): Promise<[string, Buffer][]> => {
 		['photo.tiff', bytes(raw(900, 700).tiff())],
 		['photo.avif', bytes(raw(700, 600).avif({ effort: 1 }))],
 		[
-			'vector.svg',
+			'refused.svg',
 			Buffer.from(
 				'<svg xmlns="http://www.w3.org/2000/svg" width="900" height="700"><rect width="900" height="700" fill="#c33"/><circle cx="450" cy="350" r="200" fill="#36c" opacity="0.5"/></svg>'
 			)
 		],
 		[
-			'vector-small.svg',
+			'refused-namespace.svg',
 			Buffer.from(
-				'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20"><rect width="15" height="20" fill="#3c3"/></svg>'
+				'<?xml version="1.0"?>\n<!-- x -->\n<svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="30" height="20"/>'
 			)
+		],
+		['refused.ppm', Buffer.concat([Buffer.from('P6\n4 3\n255\n'), Buffer.alloc(36, 120)])],
+		['refused-ascii.pgm', Buffer.from('P2\n2 2\n255\n0 50 100 150\n')],
+		['refused.pfm', Buffer.concat([Buffer.from('Pf\n2 2\n-1.0\n'), Buffer.alloc(16)])],
+		[
+			'refused.hdr',
+			Buffer.concat([
+				Buffer.from('#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 2 +X 2\n'),
+				Buffer.alloc(16, 128)
+			])
+		],
+		[
+			'refused.svgz',
+			Buffer.from(Bun.gzipSync('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'))
 		],
 		['one.png', bytes(raw(1, 1).png())],
 		['line.png', bytes(raw(1, 3000).png())],
@@ -174,22 +188,22 @@ const upload = async (
 	return step;
 };
 
-for (const part of [0, 1]) {
+for (const part of [0, 1, 2]) {
 	scenario(`stored bytes of every kind of image, ${part + 1}`, async (t) => {
 		const user = await t.user({ empty: true });
 		for (const [i, [name, data]] of (await (made ??= build())).entries()) {
-			if (i % 2 !== part) continue;
-			const bad = /^(truncated\.|too-many|header|garbage|text|empty|document)/.test(name);
+			if (i % 3 !== part) continue;
+			const bad = /^(truncated\.|too-many|header|garbage|text|empty|document|refused)/.test(name);
 			await upload(t, user, name, data, undefined, bad ? 400 : undefined);
 		}
 	});
 
 	scenario(`stored bytes of recipe step photos, ${part + 1}`, async (t) => {
 		const user = await t.user({ empty: true });
-		const step = /^(photo|tall|wide|times4|rotated|p3|alpha|rgb16-alpha|animated|cmyk|vector|line)/;
+		const step = /^(photo|tall|wide|times4|rotated|p3|alpha|rgb16-alpha|animated|cmyk|line)/;
 		const list = (await (made ??= build())).filter(([name]) => step.test(name));
 		for (const [i, [name, data]] of list.entries()) {
-			if (i % 2 === part) await upload(t, user, name, data, 'recipe_step');
+			if (i % 3 === part) await upload(t, user, name, data, 'recipe_step');
 		}
 	});
 }

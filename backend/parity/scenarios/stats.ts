@@ -257,6 +257,8 @@ scenario(
 			'2026-1',
 			'2026-13',
 			'2026-00',
+			'0000-01',
+			'0000-00',
 			'abcd-ef',
 			'2026-02-01',
 			' 2026-02',
@@ -264,7 +266,6 @@ scenario(
 		]) {
 			await t.req(user, 'GET', '/api/stats/calendar', { query: { month } });
 		}
-		await t.req(user, 'GET', '/api/stats/calendar', { query: { month: '0999-12' }, status: 500 });
 		await t.req(user, 'GET', '/api/stats/calendar');
 		for (const query of [
 			{},
@@ -384,8 +385,22 @@ scenario('a stored zone nobody knows', async (t) => {
 
 scenario('the ends of the calendar', async (t) => {
 	const user = await t.user({ empty: true });
+	await quick(
+		t,
+		user,
+		['0001-02-28', '0004-02-29', '0050-12-31', '0096-02-29', '0999-12-31', '9999-11-30'].map(
+			(date) => ({ date, quick_name: 'alt', quick_calories: 100 })
+		)
+	);
 	for (const [month, status] of [
-		['0100-01', 500],
+		['0001-01', 500],
+		['0001-02', 200],
+		['0004-02', 200],
+		['0050-12', 200],
+		['0096-02', 200],
+		['0099-12', 200],
+		['0100-01', 200],
+		['0999-12', 200],
 		['1000-01', 200],
 		['9999-11', 200],
 		['9999-12', 500]

@@ -13,8 +13,10 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/foods"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/imports"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/nutrition"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/supplements"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/zipfile"
@@ -386,15 +388,25 @@ func splitOwnership(ctx context.Context, userID, table string, rows []*js.Object
 	return out, err
 }
 
-func existingDates(ctx context.Context, userID, table, column string, dates []string) (ids, error) {
+// emptyDay is a stored day that carries nothing.
+const emptyDay = "is_fasting_day = false and notes is null and water_ml is null and activity_calories is null and activity_note is null"
+
+func existingDates(ctx context.Context, userID, table, column, ignored string, dates []string) (ids, error) {
 	found, err := collect[string](ctx, dates, func(part []string) db.Frag {
-		return db.F("select "+column+" from "+table+" where user_id = ? and ?", userID, db.In(db.Raw(column), part))
+		return db.F("select "+column+" from "+table+" where user_id = ? and ? and not ("+ignored+")",
+			userID, db.In(db.Raw(column), part))
 	})
 	out := ids{}
 	for _, date := range found {
 		out[date] = true
 	}
 	return out, err
+}
+
+func isEmptyDay(row *js.Object) bool {
+	fasting, _ := row.Get("isFastingDay").(bool)
+	return !fasting && js.IsNullish(row.Get("notes")) && js.IsNullish(row.Get("waterMl")) &&
+		js.IsNullish(row.Get("activityCalories")) && js.IsNullish(row.Get("activityNote"))
 }
 
 type plan struct {
@@ -463,8 +475,15 @@ func planImport(ctx context.Context, userID string, data *js.Object) (*plan, err
 	// (user, barcode) is unique. A candidate whose barcode is taken would be
 	// dropped while entries and ingredients still pointed at it, so they are
 	// pointed at the food that stays.
-	remap := map[string]string{}
-	barcodeOwner := map[string]string{}
+	type owner struct {
+		ID          string  `db:"id"`
+		Barcode     string  `db:"barcode"`
+		ServingSize float64 `db:"serving_size"`
+		ServingUnit string  `db:"serving_unit"`
+	}
+	type move struct{ source, target owner }
+	remap := map[string]move{}
+	barcodeOwner := map[string]owner{}
 	var barcodes []string
 	seenBarcodes := ids{}
 	for _, row := range candidateFoods {
@@ -473,38 +492,54 @@ func planImport(ctx context.Context, userID string, data *js.Object) (*plan, err
 			barcodes = append(barcodes, code)
 		}
 	}
-	type coded struct {
-		ID      string `db:"id"`
-		Barcode string `db:"barcode"`
-	}
-	taken, err := collect[coded](ctx, barcodes, func(part []string) db.Frag {
-		return db.F("select id, barcode from foods where user_id = ? and barcode is not null and ?",
+	taken, err := collect[owner](ctx, barcodes, func(part []string) db.Frag {
+		return db.F("select id, barcode, serving_size, serving_unit from foods where user_id = ? and barcode is not null and ?",
 			userID, db.In(db.Raw("barcode"), part))
 	})
 	if err != nil {
 		return nil, err
 	}
 	for _, row := range taken {
-		barcodeOwner[row.Barcode] = row.ID
+		barcodeOwner[row.Barcode] = row
 	}
 	p.foods = filter(candidateFoods, func(row *js.Object) bool {
 		barcode := js.Trim(str(row, "barcode"))
 		if barcode == "" {
 			return true
 		}
+		food := owner{str(row, "id"), barcode, number(row, "servingSize"), str(row, "servingUnit")}
 		if existing, ok := barcodeOwner[barcode]; ok {
-			remap[str(row, "id")] = existing
+			remap[food.ID] = move{food, existing}
 			p.issue(`Food "` + str(row, "name") + `" reuses the existing food with barcode ` + barcode)
 			return false
 		}
-		barcodeOwner[barcode] = str(row, "id")
+		barcodeOwner[barcode] = food
 		return true
 	})
-	remapped := func(row *js.Object) *js.Object {
-		if to, ok := remap[str(row, "foodId")]; ok {
-			return row.Clone().Set("foodId", to)
+	remapServings := func(row *js.Object) *js.Object {
+		food, ok := remap[str(row, "foodId")]
+		if !ok {
+			return row
 		}
-		return row
+		factor := foods.ServingsRescaleFactor(food.source.ServingSize, food.source.ServingUnit,
+			food.target.ServingSize, food.target.ServingUnit)
+		return row.Clone().Set("foodId", food.target.ID).Set("servings", number(row, "servings")*factor)
+	}
+	remapQuantity := func(row *js.Object) *js.Object {
+		food, ok := remap[str(row, "foodId")]
+		if !ok {
+			return row
+		}
+		row = row.Clone().Set("foodId", food.target.ID)
+		unit := str(row, "servingUnit")
+		if nutrition.SameDimension(unit, food.target.ServingUnit) {
+			return row
+		}
+		base := "ml"
+		if nutrition.Dimension(food.target.ServingUnit) == "mass" {
+			base = "g"
+		}
+		return row.Set("quantity", nutrition.BaseUnits(number(row, "quantity"), unit)).Set("servingUnit", base)
 	}
 	candidateRecipes := filter(recipeRows, recipeState.unknown)
 	p.supplements = filter(supplementRows, supplementState.unknown)
@@ -520,6 +555,9 @@ func planImport(ctx context.Context, userID string, data *js.Object) (*plan, err
 	for id := range foodState.owned {
 		usableFoods[id] = true
 	}
+	for _, row := range taken {
+		usableFoods[row.ID] = true
+	}
 	usableSupplements := ids{}.addAll(p.supplements)
 	for id := range supplementState.owned {
 		usableSupplements[id] = true
@@ -532,7 +570,7 @@ func planImport(ctx context.Context, userID string, data *js.Object) (*plan, err
 	// Ingredients are made only for what this import adds.
 	candidateRecipeIDs := ids{}.addAll(candidateRecipes)
 	newSupplementIDs := ids{}.addAll(p.supplements)
-	children := func(key, parent string, parents ids) []*js.Object {
+	children := func(key, parent string, parents ids, remapped func(*js.Object) *js.Object) []*js.Object {
 		out := []*js.Object{}
 		for _, row := range rowsFrom(data, key) {
 			if row = remapped(row); parents[str(row, parent)] && usableFoods[str(row, "foodId")] {
@@ -541,7 +579,7 @@ func planImport(ctx context.Context, userID string, data *js.Object) (*plan, err
 		}
 		return out
 	}
-	p.recipeIngredients = children("recipeIngredients", "recipeId", candidateRecipeIDs)
+	p.recipeIngredients = children("recipeIngredients", "recipeId", candidateRecipeIDs, remapQuantity)
 	// A recipe without a usable ingredient is skipped rather than imported empty.
 	withIngredients := ids{}
 	for _, row := range p.recipeIngredients {
@@ -560,13 +598,11 @@ func planImport(ctx context.Context, userID string, data *js.Object) (*plan, err
 	}
 	newRecipeIDs := ids{}.addAll(p.recipes)
 	p.recipeSteps = filter(rowsFrom(data, "recipeSteps"), func(row *js.Object) bool { return newRecipeIDs[str(row, "recipeId")] })
-	p.supplementIngredients = children("supplementIngredients", "supplementId", newSupplementIDs)
+	p.supplementIngredients = children("supplementIngredients", "supplementId", newSupplementIDs, remapServings)
 
 	entryRows := dedupeBy(rowsFrom(data, "entries"), "id")
 	for i, row := range entryRows {
-		if str(row, "foodId") != "" {
-			entryRows[i] = remapped(row)
-		}
+		entryRows[i] = remapServings(row)
 	}
 	found, err := collect[string](ctx, pluck(entryRows, "id"), func(part []string) db.Frag {
 		return db.F("select id from food_entries where ?", db.In(db.Raw("id"), part))
@@ -604,22 +640,22 @@ func planImport(ctx context.Context, userID string, data *js.Object) (*plan, err
 	sleepRows := dedupeBy(rowsFrom(data, "sleepEntries"), "entryDate")
 	dayRows := dedupeBy(rowsFrom(data, "dayProperties"), "date")
 
-	weightDates, err := existingDates(ctx, userID, "weight_entries", "entry_date", pluck(weightRows, "entryDate"))
+	weightDates, err := existingDates(ctx, userID, "weight_entries", "entry_date", "false", pluck(weightRows, "entryDate"))
 	if err != nil {
 		return nil, err
 	}
-	sleepDates, err := existingDates(ctx, userID, "sleep_entries", "entry_date", pluck(sleepRows, "entryDate"))
+	sleepDates, err := existingDates(ctx, userID, "sleep_entries", "entry_date", "false", pluck(sleepRows, "entryDate"))
 	if err != nil {
 		return nil, err
 	}
-	dayDates, err := existingDates(ctx, userID, "day_properties", "date", pluck(dayRows, "date"))
+	dayDates, err := existingDates(ctx, userID, "day_properties", "date", emptyDay, pluck(dayRows, "date"))
 	if err != nil {
 		return nil, err
 	}
 
 	p.weight = filter(weightRows, func(row *js.Object) bool { return !weightDates[str(row, "entryDate")] })
 	p.sleep = filter(sleepRows, func(row *js.Object) bool { return !sleepDates[str(row, "entryDate")] })
-	p.days = filter(dayRows, func(row *js.Object) bool { return !dayDates[str(row, "date")] })
+	p.days = filter(dayRows, func(row *js.Object) bool { return !dayDates[str(row, "date")] && !isEmptyDay(row) })
 
 	// The limit of five counts across the kinds of rows.
 	for _, row := range head(p.weight) {
@@ -704,7 +740,12 @@ func write(ctx context.Context, userID string, p *plan) error {
 		steps := []func() error{
 			func() error {
 				return insert(ctx, tx, db.Foods, p.foods, true, plain(func(row *js.Object) *js.Object {
+					var barcode any
+					if code := js.Trim(str(row, "barcode")); code != "" {
+						barcode = code
+					}
 					return row.Clone().Set("userId", userID).
+						Set("barcode", barcode).
 						Set("isFavorite", value(row, "isFavorite", false)).
 						Set("novaGroup", value(row, "novaGroup", nil)).
 						Set("imageUrl", nil).
@@ -777,8 +818,18 @@ func write(ctx context.Context, userID string, p *plan) error {
 				})
 			},
 			func() error {
+				for part := range slices.Chunk(p.days, chunkSize) {
+					if _, err := db.Exec(ctx, tx, db.F("delete from day_properties where user_id = ? and ? and "+emptyDay,
+						userID, db.In(db.Raw("date"), pluck(part, "date")))); err != nil {
+						return err
+					}
+				}
+				return nil
+			},
+			func() error {
 				return insert(ctx, tx, db.DayProperties, p.days, true, plain(func(row *js.Object) *js.Object {
-					return picked(row, []string{"date", "isFastingDay"}, "userId", userID, "createdAt", now, "updatedAt", now)
+					return picked(row, []string{"date", "isFastingDay", "notes", "waterMl", "activityCalories",
+						"activityCaloriesSource", "activityNote"}, "userId", userID, "createdAt", now, "updatedAt", now)
 				}))
 			},
 			func() error {

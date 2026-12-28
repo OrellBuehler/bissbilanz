@@ -22,7 +22,8 @@ func TestWebP(t *testing.T) {
 	if err != nil || !bytes.HasPrefix(out, []byte("RIFF")) {
 		t.Fatalf("%v %q", err, out)
 	}
-	for _, input := range [][]byte{nil, []byte("not an image"), picture[:20]} {
+	for _, input := range [][]byte{nil, []byte("not an image"), picture[:20],
+		[]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>`), []byte("P2\n1 1\n255\n9\n")} {
 		if _, err := WebP(input, 25_000_000, Options{Max: 16, Quality: 80}); err == nil {
 			t.Errorf("%q was read", input)
 		}

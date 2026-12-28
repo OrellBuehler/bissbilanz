@@ -4,6 +4,7 @@
 // resize() and webp() lead to, in its order and with its options.
 #include <dlfcn.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -16,6 +17,7 @@ typedef size_t GType;
 	X(int, vips_init, (const char *))                                                 \
 	X(void, vips_concurrency_set, (int))                                              \
 	X(void, vips_cache_set_max, (int))                                                \
+	X(void, vips_operation_block_set, (const char *, int))                            \
 	X(const char *, vips_error_buffer, (void))                                        \
 	X(void, vips_error_clear, (void))                                                 \
 	X(void, vips_thread_shutdown, (void))                                             \
@@ -34,7 +36,6 @@ typedef size_t GType;
 	X(VipsImage *, vips_image_new_from_buffer, (const void *, size_t, const char *, ...)) \
 	X(int, vips_jpegload_buffer, (void *, size_t, VipsImage **, ...))                 \
 	X(int, vips_webpload_buffer, (void *, size_t, VipsImage **, ...))                 \
-	X(int, vips_svgload_buffer, (void *, size_t, VipsImage **, ...))                  \
 	X(int, vips_image_get_width, (const VipsImage *))                                 \
 	X(int, vips_image_get_height, (const VipsImage *))                                \
 	X(int, vips_image_get_bands, (const VipsImage *))                                 \
@@ -65,6 +66,34 @@ static struct {
 	int ushort_format;
 } nick;
 
+enum kind { JPEG, WEBP, GIF, HEIF, TIFF, PNG };
+
+static const char loader_prefix[] = "VipsForeignLoad";
+
+// The formats that are read; every other loader is blocked.
+static const struct {
+	const char *name;
+	enum kind kind;
+} types[] = {
+	{"Jpeg", JPEG}, {"Uhdr", JPEG}, {"Png", PNG}, {"Webp", WEBP}, {"Nsgif", GIF}, {"Tiff", TIFF}, {"Heif", HEIF},
+};
+
+// What loaderToType knows, by the class names vips_foreign_find_load_buffer gives.
+static int image_type(const char *loader, enum kind *kind) {
+	size_t prefix = strlen(loader_prefix);
+	if (loader == NULL || strncmp(loader, loader_prefix, prefix) != 0) return 0;
+	loader += prefix;
+	for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+		size_t length = strlen(types[i].name);
+		if (strncmp(loader, types[i].name, length) == 0 &&
+		    (strcmp(loader + length, "Buffer") == 0 || loader[length] == '\0')) {
+			*kind = types[i].kind;
+			return 1;
+		}
+	}
+	return 0;
+}
+
 static void ignore_warning(const char *domain, int level, const char *message, void *data) {}
 
 const char *vips_open(const char *path) {
@@ -82,6 +111,12 @@ const char *vips_open(const char *path) {
 	p_vips_concurrency_set(1);
 #endif
 	p_vips_cache_set_max(0);
+	p_vips_operation_block_set("VipsForeignLoad", 1);
+	for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+		char name[64];
+		snprintf(name, sizeof(name), "%s%s", loader_prefix, types[i].name);
+		p_vips_operation_block_set(name, 0);
+	}
 	p_g_log_set_handler("VIPS", 1 << 4, (void *)ignore_warning, NULL);
 
 #define NICK(field, type, name) nick.field = p_vips_enum_from_nick("bissbilanz", p_##type##_get_type(), name);
@@ -98,33 +133,6 @@ const char *vips_open(const char *path) {
 	return NULL;
 }
 
-enum kind { JPEG, WEBP, SVG, GIF, HEIF, PAGED, PLAIN };
-
-// What loaderToType knows, by the class names vips_foreign_find_load_buffer gives.
-static int image_type(const char *loader, enum kind *kind) {
-	static const struct {
-		const char *name;
-		enum kind kind;
-	} types[] = {
-		{"Jpeg", JPEG},    {"Uhdr", JPEG},   {"Png", PLAIN},   {"Webp", WEBP},  {"Tiff", PAGED},
-		{"Gif", GIF},      {"Nsgif", GIF},   {"Jp2k", PAGED},  {"Svg", SVG},    {"Heif", HEIF},
-		{"Pdf", PAGED},    {"Magick", PAGED}, {"Magick7", PAGED}, {"Ppm", PLAIN}, {"Jxl", PAGED},
-		{"Rad", PLAIN},    {"DcRaw", PLAIN},
-	};
-	static const char prefix[] = "VipsForeignLoad";
-	if (loader == NULL || strncmp(loader, prefix, strlen(prefix)) != 0) return 0;
-	loader += strlen(prefix);
-	for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
-		size_t length = strlen(types[i].name);
-		if (strncmp(loader, types[i].name, length) == 0 &&
-		    (strcmp(loader + length, "Buffer") == 0 || loader[length] == '\0')) {
-			*kind = types[i].kind;
-			return 1;
-		}
-	}
-	return 0;
-}
-
 // Every image made on the way; they are released together at the end.
 struct images {
 	VipsImage *list[24];
@@ -139,13 +147,10 @@ static VipsImage *keep(struct images *images, VipsImage *image) {
 static VipsImage *open_buffer(const void *data, size_t length, enum kind kind, int page) {
 	const char *access = "access", *fail = "fail_on";
 	switch (kind) {
-	case SVG:
-		return p_vips_image_new_from_buffer(data, length, "", access, nick.sequential, fail, nick.warning,
-						    "dpi", 72.0, "stylesheet", "", "high_bitdepth", 0, NULL);
 	case WEBP:
 	case GIF:
 	case HEIF:
-	case PAGED:
+	case TIFF:
 		return p_vips_image_new_from_buffer(data, length, "", access, nick.sequential, fail, nick.warning,
 						    "n", 1, "page", page, NULL);
 	default:
@@ -198,7 +203,6 @@ static int render(struct images *images, const void *data, size_t length, double
 			keep(images, image);
 		}
 	}
-	if (kind == SVG) NEXT(p_vips_copy(image, &out, "xres", 72.0 / 25.4, "yres", 72.0 / 25.4, NULL));
 	if ((double)p_vips_image_get_width(image) * p_vips_image_get_height(image) > limit_pixels) {
 		*failure = "Input image exceeds pixel limit";
 		return -1;
@@ -226,33 +230,17 @@ static int render(struct images *images, const void *data, size_t length, double
 		if (jpeg_shrink > 1 && (int)shrink == jpeg_shrink) jpeg_shrink /= 2;
 	} else if (kind == WEBP && shrink > 1.0) {
 		scale = 1.0 / shrink;
-	} else if (kind == SVG) {
-		scale = 1.0 / shrink;
 	}
 	if (jpeg_shrink > 1) {
 		if (p_vips_jpegload_buffer((void *)data, length, &out, "access", nick.sequential, "fail_on",
 					   nick.warning, "shrink", jpeg_shrink, NULL))
 			return -1;
 		image = keep(images, out);
-	} else if (scale != 1.0 && kind == WEBP) {
+	} else if (scale != 1.0) {
 		if (p_vips_webpload_buffer((void *)data, length, &out, "access", nick.sequential, "fail_on",
 					   nick.warning, "n", 1, "page", 0, "scale", scale, NULL))
 			return -1;
 		image = keep(images, out);
-	} else if (scale != 1.0) {
-		if (p_vips_svgload_buffer((void *)data, length, &out, "access", nick.sequential, "fail_on",
-					  nick.warning, "dpi", 72.0, "stylesheet", "", "high_bitdepth", 0, "scale",
-					  scale, NULL))
-			return -1;
-		image = keep(images, out);
-		if (p_vips_image_get_width(image) > 32767 || p_vips_image_get_height(image) > 32767) {
-			*failure = "Input SVG image will exceed 32767x32767 pixel limit when scaled";
-			return -1;
-		}
-	} else if (kind == SVG &&
-		   (p_vips_image_get_width(image) > 32767 || p_vips_image_get_height(image) > 32767)) {
-		*failure = "Input SVG image exceeds 32767x32767 pixel limit";
-		return -1;
 	}
 
 	if (p_vips_image_get_typeof(image, "gainmap") || p_vips_image_get_typeof(image, "gainmap-data")) {
