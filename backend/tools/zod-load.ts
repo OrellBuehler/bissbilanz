@@ -85,6 +85,10 @@ export async function addPrivateSchemas(schemas: Map<string, Schema>) {
 	);
 	schemas.set('shoppingItemsSchema', z.array(item('shoppingItemUpsertSchema')) as any);
 	await addTaskToolSchemas(schemas);
+	const { PREVIEW_SCHEMAS } = await import(join(root, 'src/lib/server/claude/chat/previews.ts'));
+	for (const [name, schema] of Object.entries(PREVIEW_SCHEMAS)) {
+		schemas.set(`chat:${name}`, schema as unknown as Schema);
+	}
 }
 
 /**

@@ -33,6 +33,10 @@ for (const key of Object.keys(
 )) {
 	if (!key.startsWith('$')) keys.add(key);
 }
+// And tool labels and card lines by the name of a tool or a kind of reminder.
+for (const key of Object.keys(texts[settings.locales[0]])) {
+	if (/^chat_(tool|action)_/.test(key)) keys.add(key);
+}
 for (const path of readdirSync(join(root, 'src/lib/server/claude'), {
 	recursive: true
 }) as string[]) {

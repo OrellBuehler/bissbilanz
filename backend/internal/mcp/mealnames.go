@@ -116,9 +116,10 @@ func needsMealTypes(patch *js.Object) bool {
 	return order || windows
 }
 
-// resolvePreferencePatch is a preferences change as it is stored: lists without
-// repeats, meals under their stored names.
-func resolvePreferencePatch(patch *js.Object, custom []mealtypes.MealType) (*js.Object, string, error) {
+// ResolvePreferencePatch is a preferences change as it is stored: lists without
+// repeats, meals under their stored names. It returns the message for an unknown
+// or mismatched meal.
+func ResolvePreferencePatch(patch *js.Object, custom []mealtypes.MealType) (*js.Object, string, error) {
 	resolved := patch.Clone()
 	for _, key := range listPreferences {
 		if list, ok := resolved.Get(key).([]any); ok {

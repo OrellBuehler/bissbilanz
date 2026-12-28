@@ -8,6 +8,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/admin"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/authroutes"
+	chatroutes "github.com/OrellBuehler/bissbilanz/backend/internal/chat/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/dayproperties"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/enrichment"
@@ -45,6 +46,7 @@ func Routes() *web.Router {
 	swissfoods.Routes(r)
 	weight.Routes(r)
 	preferencesroutes.Routes(r)
+	chatroutes.Routes(r)
 	goals.Routes(r)
 	dayproperties.Routes(r)
 	fasting.Routes(r)

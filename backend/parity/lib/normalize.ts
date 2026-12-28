@@ -53,7 +53,9 @@ export class Normalizer {
 			if (real > Date.now()) {
 				// Rows no scenario owns date from any point of the run: a lifetime of hours
 				// or days must not flip between two ten-second steps.
-				const step = blind && real - start > HOUR_MS ? HOUR_MS : 10_000;
+				// A lifetime of an hour must not flip either when a scenario takes seconds.
+				const coarse = real - start >= HOUR_MS;
+				const step = !coarse ? 10_000 : blind ? HOUR_MS : 60_000;
 				return `+${(Math.round((real - start) / step) * step) / 1000}s`;
 			}
 			return `@${this.moments.findLastIndex((moment) => moment <= real)}`;
