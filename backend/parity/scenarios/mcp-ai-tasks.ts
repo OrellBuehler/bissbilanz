@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ADMIN_PROFILE } from '../lib/admin';
+import { ADMIN_PROFILE, withCleanGlobals } from '../lib/admin';
 import { SIDES } from '../lib/config';
 import { insert, preferences } from '../lib/diary';
 import { mcp } from '../lib/mcp';
@@ -124,18 +124,28 @@ scenario('ai tasks: processor notes', async (t) => {
 
 scenario(
 	'ai tasks: claude processor with access',
-	async (t) => {
-		const user = await t.user();
-		const client = await connected(t, user);
-		await preferences(t, user, { ai_task_processor: 'claude' });
-		await client.call('list_ai_tasks');
-		await t.sql(`insert into claude_access (user_id, enabled) values ($1, true)`, [user.id]);
-		await client.call('list_ai_tasks');
-		await client.call('list_ai_tasks', { status: 'dismissed' });
-		await preferences(t, user, { ai_task_processor: 'assistant' });
-		await client.call('list_ai_tasks');
-		await t.sql(`delete from claude_access where user_id = $1`, [user.id]);
-	},
+	(t) =>
+		withCleanGlobals(t, async () => {
+			const user = await t.user();
+			const client = await connected(t, user);
+			const list = () => client.call('list_ai_tasks');
+			await preferences(t, user, { ai_task_processor: 'claude' });
+			await list();
+			await t.sql(`insert into claude_access (user_id, enabled) values ($1, true)`, [user.id]);
+			// Without the switch Claude is off for everybody.
+			await list();
+			await t.sql(`insert into app_settings (key, value) values ('claude_enabled', 'true')`);
+			await list();
+			await client.call('list_ai_tasks', { status: 'dismissed' });
+			await t.sql(`update claude_access set monthly_budget_usd = 0 where user_id = $1`, [user.id]);
+			await list();
+			await t.sql(`update claude_access set monthly_budget_usd = null where user_id = $1`, [
+				user.id
+			]);
+			await preferences(t, user, { ai_task_processor: 'assistant' });
+			await list();
+			await t.sql(`delete from claude_access where user_id = $1`, [user.id]);
+		}),
 	{ serial: true, profile: ADMIN_PROFILE }
 );
 
