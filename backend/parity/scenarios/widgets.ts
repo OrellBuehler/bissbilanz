@@ -220,8 +220,9 @@ scenario('the summary of a day', async (t) => {
 	await summary(DAY);
 	await preferences(false, 100, 'Pacific/Kiritimati');
 	await summary(DAY);
-	// Today in the user's zone, with entries of its own: meals named like numbers come first.
-	const meals = ['Zweites Frühstück 🥐', '10', 'Breakfast', '2'];
+	// Today in the user's zone, with entries of its own: meals named like numbers come first, and
+	// only one is not, because the order of the others is the database's.
+	const meals = ['Zweites Frühstück 🥐', '10', '2'];
 	for (const [i, meal] of meals.entries()) {
 		await t.sql(
 			`INSERT INTO food_entries (id, user_id, date, meal_type, servings, quick_name, quick_calories, quick_protein, eaten_at)
