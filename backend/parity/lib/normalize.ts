@@ -153,9 +153,25 @@ export const parse = (text: string): unknown => {
 	}
 };
 
-/** The text with every list and every object of days in a fixed order, and all generated ids alike. */
-export const unordered = (text: string) => {
+/** Applies `change` to a JSON text, or to the JSON in an event stream; other text stays. */
+const inJson = (text: string, change: (value: unknown) => unknown): string => {
+	const value = parse(text);
+	if (value !== undefined) return JSON.stringify(change(value));
+	return text
+		.split('\n')
+		.map((line) => (line.startsWith('data: {') ? inJson(line.slice(6), change) : line))
+		.join('\n');
+};
+
+const alike = (text: string) => text.replace(/<id:\d+>/g, '<id>');
+
+/**
+ * The text with every list and every object of days in a fixed order, also in JSON that is a
+ * string itself, and all generated ids alike.
+ */
+export const unordered = (text: string): string => {
 	const sort = (value: unknown): unknown => {
+		if (typeof value === 'string') return /^[{[]/.test(value) ? unordered(value) : value;
 		if (Array.isArray(value)) {
 			return value
 				.map((item) => JSON.stringify(sort(item)))
@@ -167,8 +183,7 @@ export const unordered = (text: string) => {
 		if (entries.every(([key]) => /^\d{4}-\d\d-\d\d$/.test(key))) entries.sort();
 		return Object.fromEntries(entries);
 	};
-	const value = parse(text.replace(/<id:\d+>/g, '<id>'));
-	return value === undefined ? text : JSON.stringify(sort(value));
+	return inJson(alike(text), sort);
 };
 
 /**
@@ -176,13 +191,6 @@ export const unordered = (text: string) => {
  * sorted, also in JSON that is a string itself, and the last digits of sums rounded away.
  */
 export const loosely = (text: string): string => {
-	const value = parse(text.replace(/<id:\d+>/g, '<id>'));
-	if (value === undefined) {
-		return text
-			.split('\n')
-			.map((line) => (line.startsWith('data: {') ? loosely(line.slice(6)) : line))
-			.join('\n');
-	}
 	const sort = (item: unknown): unknown => {
 		if (typeof item === 'number') return Number(item.toPrecision(12));
 		if (typeof item === 'string') return /^[{[]/.test(item) ? loosely(item) : item;
@@ -192,7 +200,7 @@ export const loosely = (text: string): string => {
 			.map(([key, entry]) => JSON.stringify([key, sort(entry)]))
 			.sort();
 	};
-	return JSON.stringify(sort(value));
+	return inJson(alike(text), sort);
 };
 
 const short = (value: unknown) => {
