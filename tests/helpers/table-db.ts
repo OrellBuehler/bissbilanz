@@ -1,10 +1,15 @@
-type Write = { op: 'insert' | 'update' | 'delete'; table: unknown; values?: any };
-type Query = { op: 'select' | Write['op']; table?: unknown; values?: any };
+type Write = {
+	op: 'insert' | 'update' | 'delete' | 'execute';
+	table: unknown;
+	values?: any;
+	where?: any;
+};
+type Query = Omit<Write, 'op' | 'table'> & { op: 'select' | Write['op']; table?: unknown };
 
 /**
  * A Drizzle stand-in for code that asks several tables: a select finds the rows the test
  * put under its table (joined columns belong to the row of the first table), whatever the
- * conditions, and every write is recorded. An update matches one row unless its table is in
+ * conditions, and every write is recorded with its condition. An update matches one row unless its table is in
  * `unmatched`. What the conditions do is for the tests in `tests/integration-db`.
  */
 export function createTableDB() {
@@ -13,9 +18,9 @@ export function createTableDB() {
 	const failures = new Map<unknown, Error>();
 	const writes: Write[] = [];
 
-	const answer = async ({ op, table, values }: Query) => {
+	const answer = async ({ op, table, values, where }: Query) => {
 		if (op === 'select') return rows.get(table) ?? [];
-		writes.push({ op, table, values });
+		writes.push({ op, table, values, where });
 		const failure = failures.get(table);
 		if (failure) throw failure;
 		if (op === 'insert') {
@@ -38,6 +43,7 @@ export function createTableDB() {
 						if (method === 'values' || method === 'set') {
 							return query({ ...state, values: argument });
 						}
+						if (method === 'where') return query({ ...state, where: argument });
 						return query(state);
 					};
 				}
@@ -49,6 +55,7 @@ export function createTableDB() {
 		insert: (table: unknown) => query({ op: 'insert', table }),
 		update: (table: unknown) => query({ op: 'update', table }),
 		delete: (table: unknown) => query({ op: 'delete', table }),
+		execute: (statement: unknown) => query({ op: 'execute', values: statement }),
 		$with: () => ({ as: () => ({}) }),
 		with: () => db,
 		transaction: (run: (tx: unknown) => Promise<unknown>) => run(db)

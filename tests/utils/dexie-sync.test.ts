@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, test, beforeEach } from 'vitest';
-import { db, clearAllData, ensureUserScope } from '../../src/lib/db/index';
+import { db, clearAllData, clearMirror, ensureUserScope } from '../../src/lib/db/index';
 
 beforeEach(async () => {
 	await Promise.all(db.tables.map((t) => t.clear()));
@@ -68,6 +68,16 @@ describe('Dexie sync queue', () => {
 
 		const items = await db.syncQueue.toArray();
 		expect(items).toHaveLength(0);
+	});
+});
+
+describe('clearMirror', () => {
+	test('keeps the writes that still have to reach the server', async () => {
+		await db.shoppingPrefs.put({ key: 'name:milk' } as never);
+		await db.syncQueue.add({ method: 'POST', url: '/api/foods', body: '{}', createdAt: 1 });
+		await clearMirror();
+		expect(await db.shoppingPrefs.count()).toBe(0);
+		expect(await db.syncQueue.count()).toBe(1);
 	});
 });
 
