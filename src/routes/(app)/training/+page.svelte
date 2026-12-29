@@ -4,6 +4,7 @@
 	import { toast } from 'svelte-sonner';
 	import { goto } from '$lib/i18n';
 	import CardioForm from '$lib/components/training/CardioForm.svelte';
+	import WorkoutDetailsForm from '$lib/components/training/WorkoutDetailsForm.svelte';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
 	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
@@ -46,6 +47,7 @@
 	let limit = $state(PAGE);
 	let startOpen = $state(false);
 	let cardioOpen = $state(false);
+	let pastOpen = $state(false);
 	let starting = $state(false);
 
 	const isLiveElsewhere = (session: TrainingSession) =>
@@ -142,19 +144,24 @@
 		</LedgerSection>
 	{/if}
 
-	<div class="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2 md:max-w-md">
-		{#if running}
-			<Button size="lg" href="/training/workout">{m.training_continue()}</Button>
-		{:else}
-			<Button
-				size="lg"
-				disabled={starting}
-				onclick={() => (repeatable.length > 0 ? (startOpen = true) : start())}
-				>{m.training_start()}</Button
+	<div class="flex flex-col gap-1 md:max-w-md">
+		<div class="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
+			{#if running}
+				<Button size="lg" href="/training/workout">{m.training_continue()}</Button>
+			{:else}
+				<Button
+					size="lg"
+					disabled={starting}
+					onclick={() => (repeatable.length > 0 ? (startOpen = true) : start())}
+					>{m.training_start()}</Button
+				>
+			{/if}
+			<Button size="lg" variant="outline" onclick={() => (cardioOpen = true)}
+				>{m.training_log_cardio()}</Button
 			>
-		{/if}
-		<Button size="lg" variant="outline" onclick={() => (cardioOpen = true)}
-			>{m.training_log_cardio()}</Button
+		</div>
+		<Button variant="link" class="h-11! self-start" onclick={() => (pastOpen = true)}
+			>{m.training_enter_past()}</Button
 		>
 	</div>
 
@@ -227,3 +234,4 @@
 </ResponsiveModal>
 
 <CardioForm bind:open={cardioOpen} {library} />
+<WorkoutDetailsForm bind:open={pastOpen} onCreated={(id) => goto(`/training/${id}`)} />

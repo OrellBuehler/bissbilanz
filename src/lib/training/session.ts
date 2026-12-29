@@ -95,16 +95,21 @@ export type LastTime = {
 	sessionId: string;
 	date: string;
 	sets: { kind: SetKind; actual: SetActual }[];
+	restSec: number;
+	weightStepKg: number | null;
+	note: string | null;
 };
 
 /** The done sets of an exercise in a finished workout, null when there are none. */
 export function lastSetsOf(session: TrainingSession, exerciseId: string): LastTime | null {
 	if (!session.endedAt) return null;
-	const sets = session.doc.items
-		.filter((item) => item.exerciseId === exerciseId)
+	const items = session.doc.items.filter((item) => item.exerciseId === exerciseId);
+	const sets = items
 		.flatMap((item) => item.sets)
 		.flatMap((s) => (s.status === 'done' && s.actual ? [{ kind: s.kind, actual: s.actual }] : []));
-	return sets.length > 0 ? { sessionId: session.id, date: session.date, sets } : null;
+	if (sets.length === 0) return null;
+	const { restSec, weightStepKg = null, note } = items.at(-1)!;
+	return { sessionId: session.id, date: session.date, sets, restSec, weightStepKg, note };
 }
 
 const openSet = (kind: SetKind, actual: SetActual | null): TrainingSet => ({
@@ -119,7 +124,10 @@ const openSet = (kind: SetKind, actual: SetActual | null): TrainingSet => ({
 	heart: null
 });
 
-/** An exercise as it is added to a workout: the sets of last time, else the usual number. */
+/**
+ * An exercise as it is added to a workout: the sets, the rest, the weight step and the note
+ * of last time, else the usual ones.
+ */
 export function newItem(
 	info: ExerciseInfo,
 	last: LastTime | null,
@@ -151,8 +159,9 @@ export function newItem(
 		group: null,
 		mode: info.mode,
 		perSide: info.perSide,
-		restSec: info.restSec,
-		note: null,
+		restSec: last?.restSec ?? info.restSec,
+		weightStepKg: last?.weightStepKg ?? null,
+		note: last?.note ?? null,
 		pain: null,
 		sets
 	};
@@ -208,6 +217,22 @@ export function newWorkout(input: {
 		touchedSetIds: []
 	};
 }
+
+/** A strength workout entered afterwards; its exercises are added to it like to any past one. */
+export const pastWorkout = (
+	id: string,
+	date: string,
+	startedAt: string,
+	endedAt: string,
+	bodyWeightKg: number | null
+): TrainingSession => ({
+	id,
+	date,
+	startedAt,
+	endedAt,
+	netKcal: null,
+	doc: { ...emptyDoc(STRENGTH), bodyWeightKg }
+});
 
 export type CardioEntry = {
 	id: string;
@@ -299,9 +324,30 @@ export function editSession(
 	return withResults({ ...session, endedAt, doc: state.doc }, data);
 }
 
-/** A set needs its repetitions or its seconds before it can count as done. */
-export const canBeDone = (item: TrainingItem, set: TrainingSet): boolean =>
-	item.mode === 'reps' ? set.actual?.reps != null : !!set.actual?.seconds;
+/** Adds an exercise to a workout of the past: every set that has its values counts at once. */
+export const addPastItem = (item: TrainingItem, needsWeight: boolean): WorkoutEvent[] => [
+	{ type: 'addItem', item },
+	...item.sets.map((set) => ({ type: 'done' as const, setId: set.id, needsWeight }))
+];
+
+/** Takes an exercise out of a workout of the past, its done sets included. */
+export const removePastItem = (item: TrainingItem): WorkoutEvent[] => [
+	...item.sets
+		.filter((set) => set.status !== 'open')
+		.map((set) => ({ type: 'undo' as const, setId: set.id })),
+	{ type: 'removeItem', itemId: item.id }
+];
+
+/**
+ * A set needs its repetitions or its seconds before it can count as done, and its weight where
+ * the exercise is done with one.
+ */
+export const canBeDone = (item: TrainingItem, set: TrainingSet, needsWeight = false): boolean =>
+	(!needsWeight || set.actual?.kg != null) &&
+	(item.mode === 'reps' ? set.actual?.reps != null : !!set.actual?.seconds);
+
+export const weightStepOf = (item: TrainingItem, info: ExerciseInfo | null): number =>
+	item.weightStepKg ?? info?.weightStepKg ?? 2.5;
 
 export const doneSets = (session: TrainingSession): TrainingSet[] =>
 	session.doc.items.flatMap((item) => item.sets).filter((s) => s.status === 'done');
@@ -321,8 +367,8 @@ type Lookup = {
 };
 
 /**
- * The exercises of an earlier workout with today's starting values. Rests, notes and
- * supersets come along; an exercise that is no longer known keeps its own details.
+ * The exercises of an earlier workout with today's starting values. Rests, weight steps, notes
+ * and supersets come along; an exercise that is no longer known keeps its own details.
  */
 export async function repeatItems(
 	session: TrainingSession,
@@ -355,6 +401,7 @@ export async function repeatItems(
 					item.sets.filter((s) => s.status !== 'skipped').map((s) => s.kind)
 				),
 				restSec: item.restSec,
+				weightStepKg: item.weightStepKg ?? null,
 				note: item.note,
 				group: item.group && groups.get(item.group)!
 			};

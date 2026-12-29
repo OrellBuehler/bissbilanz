@@ -12,10 +12,11 @@
 	shows one set at a time with the weight and repetitions of last time filled in: change what is
 	different, tap
 	<strong>Done</strong>, and the rest timer starts. Timed exercises such as a plank run a timer
-	instead, one side after the other where that applies. You can add sets and warm-ups, change the
-	rest between sets and write a note at any time. <strong>All exercises</strong> lists the whole workout:
-	reorder, swap, skip or remove an exercise there, or join it with the next one as a superset. In the
-	browser, keep the page open to hear the end of a rest.
+	instead, one side after the other where that applies. You can add sets and warm-ups at any time.
+	Tap the name of the exercise to change the rest between sets, the weight step or the note; the
+	next workout with it starts with them. <strong>All exercises</strong> lists the whole workout: reorder,
+	swap, skip or remove an exercise there, or join it with the next one as a superset. In the browser,
+	keep the page open to hear the end of a rest.
 </p>
 <p class="mb-6">
 	After the last set of an exercise Bissbilanz asks how many more repetitions were possible. In
@@ -46,6 +47,8 @@
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Correcting a workout</h2>
 <p class="mb-6">
-	Open a workout from the history to change its sets, times and notes, to do it again, or to delete
-	it.
+	Open a workout from the history to change its sets, times and notes, to add or remove an exercise,
+	to do it again, or to delete it. A workout you did not log at all goes in with
+	<strong>Enter a past workout</strong>: give its start and end, then add the exercises. Their sets
+	are those of last time, so only what was different needs a change.
 </p>

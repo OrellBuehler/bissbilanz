@@ -94,6 +94,23 @@ class TrainingSessionsTest {
     }
 
     @Test
+    fun aKnownExerciseTakesOverRestWeightStepAndNoteOfLastTime() {
+        val day =
+            session("s", listOf(item("i", "bench-press", benchSets).copy(restSec = 0, weightStepKg = 1.25, note = "Rack 7")))
+
+        val item = newTrainingItem(bench, day.lastSetsOf("bench-press"), rules)
+        assertEquals(0, item.restSec)
+        assertEquals("Rack 7", item.note)
+        assertEquals(1.25, item.weightStepOf(bench))
+
+        val first = newTrainingItem(bench, null, rules)
+        assertEquals(120, first.restSec)
+        assertNull(first.weightStepKg)
+        assertNull(first.note)
+        assertEquals(2.5, first.weightStepOf(bench))
+    }
+
+    @Test
     fun aCardioMachineIsOneSetWithoutValues() {
         val item = newTrainingItem(ExerciseInfo("rowing-machine", "Rowing", mode = ItemMode.CARDIO), null, rules)
 
@@ -116,7 +133,7 @@ class TrainingSessionsTest {
                 session(
                     "s",
                     listOf(
-                        item("i1", "bench-press", sets).copy(restSec = 200, note = "Bank flach", group = "g"),
+                        item("i1", "bench-press", sets).copy(restSec = 200, weightStepKg = 5.0, note = "Bank flach", group = "g"),
                         item("i2", "gone", listOf(set("e"))).copy(name = "An old one", group = "g"),
                     ),
                 )
@@ -126,6 +143,7 @@ class TrainingSessionsTest {
 
             assertEquals(listOf(8, 7, 7), first.sets.map { it.actual?.reps })
             assertEquals(200, first.restSec)
+            assertEquals(5.0, first.weightStepKg)
             assertEquals("Bank flach", first.note)
             assertEquals(first.group, second.group)
             assertNotEquals("g", first.group)
@@ -205,6 +223,35 @@ class TrainingSessionsTest {
 
         assertEquals(listOf(10, 8, 6), counted.doneSets.map { it.actual?.reps })
         assertEquals(benchDay.doneSets.map { it.actual?.kg }, counted.doneSets.map { it.actual?.kg })
+    }
+
+    @Test
+    fun anExerciseAddedToAPastWorkoutCountsWithTheSetsOfLastTime() {
+        val empty = pastWorkout("2026-03-04", "2026-03-04T17:00:00.000Z", "2026-03-04T18:00:00.000Z", 70.0)
+        val item = newTrainingItem(bench, benchDay.lastSetsOf("bench-press"), rules)
+
+        val added = empty.edited(addPastItem(item, needsWeight = true), catalog)
+        assertEquals(empty.id, added.id)
+        assertEquals(empty.endedAt, added.endedAt)
+        assertEquals(benchSets.map { it.actual }, added.doneSets.map { it.actual })
+        assertTrue((added.netKcal ?: 0) > 0)
+
+        val removed = added.edited(removePastItem(added.doc.items.single()), catalog)
+        assertTrue(removed.doc.items.isEmpty())
+        assertTrue(removed.doc.rev > added.doc.rev)
+    }
+
+    @Test
+    fun aSetWithoutTheWeightItNeedsStaysOpenUntilItHasOne() {
+        val item = newTrainingItem(bench, null, rules)
+        val added = benchDay.edited(addPastItem(item, needsWeight = true), catalog)
+        val open = added.doc.items[1].sets
+        assertTrue(open.all { it.status == SetStatus.OPEN })
+        assertFalse(item.canBeDone(open.first(), needsWeight = true))
+
+        val typed = added.edited(listOf(WorkoutEvent.Edit(open.first().id, mapOf(SetField.KG to 60.0))), catalog).doc.items[1]
+        assertEquals(List(open.size) { 60.0 }, typed.sets.map { it.actual?.kg })
+        assertTrue(typed.canBeDone(typed.sets.last(), needsWeight = true))
     }
 
     @Test

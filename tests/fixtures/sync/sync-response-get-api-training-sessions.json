@@ -135,7 +135,8 @@
 									"group": "c0000000-0000-4000-8000-000000000008",
 									"perSide": false,
 									"restSec": 120,
-									"exerciseId": "bench-press"
+									"exerciseId": "bench-press",
+									"weightStepKg": 1.25
 								},
 								{
 									"id": "c0000000-0000-4000-8000-000000000009",
@@ -361,7 +362,8 @@
 									"group": "c0000000-0000-4000-8000-000000000008",
 									"perSide": false,
 									"restSec": 120,
-									"exerciseId": "bench-press"
+									"exerciseId": "bench-press",
+									"weightStepKg": 1.25
 								},
 								{
 									"id": "c0000000-0000-4000-8000-000000000009",
@@ -647,6 +649,7 @@
 									"perSide": false,
 									"restSec": 120,
 									"exerciseId": "bench-press",
+									"weightStepKg": 1.25,
 									"zzFutureField": {
 										"addedIn": "9.9.9",
 										"nested": [1, "two", null, { "deep": true }]

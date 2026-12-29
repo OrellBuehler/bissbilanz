@@ -4,6 +4,8 @@
 	import { page } from '$app/state';
 	import { goto } from '$lib/i18n';
 	import CardioForm from '$lib/components/training/CardioForm.svelte';
+	import ExercisePicker from '$lib/components/training/ExercisePicker.svelte';
+	import OwnExerciseForm from '$lib/components/training/OwnExerciseForm.svelte';
 	import SetRow from '$lib/components/training/SetRow.svelte';
 	import WorkoutDetailsForm from '$lib/components/training/WorkoutDetailsForm.svelte';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
@@ -12,7 +14,9 @@
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
 	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
+	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
+	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
+	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { trainingService } from '$lib/services/training-service.svelte';
 	import { FORGOTTEN_AFTER_MS, getWorkout, startWorkout } from '$lib/stores/workout.svelte';
@@ -20,11 +24,16 @@
 	import { distanceText, sessionTitle } from '$lib/training/format';
 	import { useLibrary } from '$lib/training/library.svelte';
 	import {
+		addPastItem,
 		canBeDone,
 		doneSets,
 		durationMinutes,
 		editSession,
-		repeatItems
+		newItem,
+		ownInfo,
+		removePastItem,
+		repeatItems,
+		type ExerciseInfo
 	} from '$lib/training/session';
 	import type { TrainingItem, TrainingSession, TrainingSet } from '$lib/training/types';
 	import type { WorkoutEvent } from '$lib/training/workout-session';
@@ -40,6 +49,11 @@
 	let openRow = $state<string | null>(null);
 	let editOpen = $state(false);
 	let starting = $state(false);
+	let pickerOpen = $state(false);
+	let ownFormOpen = $state(false);
+	let ownName = $state('');
+	let removeOpen = $state(false);
+	let removing = $state<TrainingItem | null>(null);
 
 	const isStrength = $derived(session?.doc.activity === 'strength');
 	/** A workout that still runs, here or on another device, is only shown. */
@@ -86,6 +100,26 @@
 		const setId = crypto.randomUUID();
 		void change({ type: 'addSet', itemId: item.id, setId }, { type: 'done', setId });
 		openRow = setId;
+	};
+	const addExercise = async (info: ExerciseInfo) => {
+		const rules = library.catalog?.rules;
+		if (!session || !rules) return;
+		pickerOpen = false;
+		const item = newItem(info, await trainingService.lastTime(info.id, session.id), rules);
+		await change(...addPastItem(item, info.needsWeight));
+		openRow = item.sets[0].id;
+	};
+	const removeExercise = () => {
+		removeOpen = false;
+		if (removing) void change(...removePastItem(removing));
+	};
+	/** Counts a set and opens the next one that is not counted yet. */
+	const count = (item: TrainingItem, set: TrainingSet) => {
+		void change(...(set.status === 'skipped' ? [{ type: 'undo' as const, setId: set.id }] : []), {
+			type: 'done',
+			setId: set.id
+		});
+		openRow = item.sets.find((other) => other !== set && other.status === 'open')?.id ?? null;
 	};
 	/** Counted out: the set stays listed as skipped, so a slip can be taken back. */
 	const uncount = (set: TrainingSet) =>
@@ -229,14 +263,8 @@
 								<Button
 									variant="outline"
 									size="sm"
-									disabled={!canBeDone(item, set)}
-									onclick={() =>
-										change(
-											...(set.status === 'skipped'
-												? [{ type: 'undo' as const, setId: set.id }]
-												: []),
-											{ type: 'done', setId: set.id }
-										)}>{m.training_done()}</Button
+									disabled={!canBeDone(item, set, info?.needsWeight)}
+									onclick={() => count(item, set)}>{m.training_done()}</Button
 								>
 								<Button
 									variant="destructive"
@@ -249,12 +277,32 @@
 					</SetRow>
 				{/each}
 				{#if !readOnly}
-					<Button variant="link" class="h-11! self-start" onclick={() => addSet(item)}
-						>{m.training_add_set()}</Button
-					>
+					<div class="flex flex-wrap justify-between gap-x-5">
+						<Button variant="link" class="h-11!" onclick={() => addSet(item)}
+							>{m.training_add_set()}</Button
+						>
+						<Button
+							variant="link"
+							class="h-11! text-destructive"
+							onclick={() => {
+								removing = item;
+								removeOpen = true;
+							}}>{m.training_remove_exercise()}</Button
+						>
+					</div>
 				{/if}
 			</LedgerSection>
 		{/each}
+
+		{#if isStrength && !readOnly}
+			<Button
+				size="lg"
+				variant={session.doc.items.length > 0 ? 'outline' : 'default'}
+				class="md:max-w-xs"
+				disabled={!library.catalog}
+				onclick={() => (pickerOpen = true)}>{m.training_add_exercise()}</Button
+			>
+		{/if}
 
 		{#if session.doc.notes}
 			<LedgerSection title={m.training_notes()}>
@@ -275,6 +323,45 @@
 
 	{#if isStrength}
 		<WorkoutDetailsForm bind:open={editOpen} {session} onDelete={remove} />
+		<ResponsiveModal bind:open={pickerOpen} title={m.training_add_exercise()} openFull>
+			<ExercisePicker
+				{library}
+				onPick={(entry) => addExercise(entry.info)}
+				withCardio
+				onCreate={(name) => {
+					ownName = name;
+					ownFormOpen = true;
+				}}
+			/>
+		</ResponsiveModal>
+		<OwnExerciseForm
+			bind:open={ownFormOpen}
+			{library}
+			initialName={ownName}
+			onSaved={(exercise) =>
+				library.catalog && addExercise(ownInfo(exercise, library.catalog.rules))}
+		/>
+		<AlertDialog.Root bind:open={removeOpen}>
+			<AlertDialog.Content>
+				<AlertDialog.Header>
+					<AlertDialog.Title
+						>{m.training_remove_exercise_title({
+							name: removing ? library.nameOf(removing.exerciseId, removing.name) : ''
+						})}</AlertDialog.Title
+					>
+					<AlertDialog.Description
+						>{m.training_remove_exercise_description()}</AlertDialog.Description
+					>
+				</AlertDialog.Header>
+				<AlertDialog.Footer>
+					<AlertDialog.Cancel>{m.training_keep()}</AlertDialog.Cancel>
+					<AlertDialog.Action
+						class={buttonVariants({ variant: 'destructive' })}
+						onclick={removeExercise}>{m.training_remove_exercise()}</AlertDialog.Action
+					>
+				</AlertDialog.Footer>
+			</AlertDialog.Content>
+		</AlertDialog.Root>
 	{:else}
 		<CardioForm bind:open={editOpen} {library} {session} onDelete={remove} />
 	{/if}

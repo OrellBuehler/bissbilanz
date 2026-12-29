@@ -153,6 +153,11 @@ sealed interface WorkoutEvent {
         val note: String?,
     ) : WorkoutEvent
 
+    data class SetWeightStep(
+        val itemId: String,
+        val weightStepKg: Double?,
+    ) : WorkoutEvent
+
     data class Pick(
         val itemId: String,
     ) : WorkoutEvent
@@ -421,6 +426,10 @@ private fun WorkoutState.skip(
 private fun TrainingItem.withoutOpenSets(): TrainingItem? =
     sets.filter { it.status == SetStatus.DONE }.takeIf { it.isNotEmpty() }?.let { copy(sets = it) }
 
+/** An exercise whose partners are gone is no superset any more. */
+private fun List<TrainingItem>.withoutLoneGroups() =
+    map { item -> if (item.group != null && count { it.group == item.group } == 1) item.copy(group = null) else item }
+
 private fun WorkoutState.addSet(event: WorkoutEvent.AddSet): WorkoutState {
     val item = findItem(event.itemId)
     if (item == null || findSet(event.setId) != null) return this
@@ -476,6 +485,8 @@ fun WorkoutState.applyEvent(
             }
         is WorkoutEvent.SetRest -> current.findItem(event.itemId)?.let { current.mapItem(it.id) { i -> i.copy(restSec = event.restSec) } }
         is WorkoutEvent.SetNote -> current.findItem(event.itemId)?.let { current.mapItem(it.id) { i -> i.copy(note = event.note) } }
+        is WorkoutEvent.SetWeightStep ->
+            current.findItem(event.itemId)?.let { current.mapItem(it.id) { i -> i.copy(weightStepKg = event.weightStepKg) } }
         is WorkoutEvent.Pick ->
             current.findItem(event.itemId)?.takeIf { it.hasOpen && current.hold == null }?.let {
                 current.copy(pickedItemId = it.id).bump()
@@ -553,12 +564,13 @@ private fun WorkoutState.removeSet(setId: String): WorkoutState? {
     if (set.status == SetStatus.DONE) return null
     val left = item.sets.filter { it.id != setId }
     val items = doc.items.mapNotNull { if (it.id != item.id) it else it.copy(sets = left).takeIf { left.isNotEmpty() } }
-    return dropSets(listOf(setId)).withItems(items)
+    return dropSets(listOf(setId)).withItems(items.withoutLoneGroups())
 }
 
 private fun WorkoutState.removeItem(itemId: String): WorkoutState? {
     val item = findItem(itemId) ?: return null
-    return dropSets(item.sets.map { it.id }).withItems(doc.items.mapNotNull { if (it.id == itemId) it.withoutOpenSets() else it })
+    val items = doc.items.mapNotNull { if (it.id == itemId) it.withoutOpenSets() else it }
+    return dropSets(item.sets.map { it.id }).withItems(items.withoutLoneGroups())
 }
 
 private fun WorkoutState.moveItem(event: WorkoutEvent.MoveItem): WorkoutState? {

@@ -738,6 +738,7 @@ export async function seedSyncWorld(db: TestDB) {
 							exerciseId: 'bench-press',
 							name: 'Bankdrücken',
 							group: uuid('7a990000', 1),
+							weightStepKg: 1.25,
 							note: 'Griff an der Markierung',
 							pain: { score: 2, note: 'linke Schulter' }
 						}

@@ -99,7 +99,7 @@ export const fullSessionDoc = (): SessionDoc =>
 						heart: { before: 98, peak: 155, after60: 121, samples: 14 }
 					})
 				],
-				{ group: 'A', note: 'Low bar', pain: { score: 2, note: 'Left knee' } }
+				{ group: 'A', weightStepKg: 1.25, note: 'Low bar', pain: { score: 2, note: 'Left knee' } }
 			),
 			trainingItem(
 				trainingId(2),

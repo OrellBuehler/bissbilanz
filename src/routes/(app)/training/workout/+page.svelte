@@ -42,10 +42,16 @@
 	} from '$lib/stores/workout.svelte';
 	import { useTrainingPreferences } from '$lib/training/access.svelte';
 	import { effortLabel } from '$lib/training/effort';
-	import { clockText, setCount, setsText } from '$lib/training/format';
+	import { clockText, setCount, setsText, weightText } from '$lib/training/format';
 	import { useLibrary } from '$lib/training/library.svelte';
 	import { closeSound, endedWatched, playEndSound, unlockSound } from '$lib/training/rest-sound';
-	import { newItem, ownInfo, type ExerciseInfo, type LastTime } from '$lib/training/session';
+	import {
+		newItem,
+		ownInfo,
+		weightStepOf,
+		type ExerciseInfo,
+		type LastTime
+	} from '$lib/training/session';
 	import type { SetField, WorkoutEvent } from '$lib/training/workout-session';
 	import { findSet, nextSetId, phaseOf } from '$lib/training/workout-session';
 	import type { TrainingItem, TrainingSet } from '$lib/training/types';
@@ -54,6 +60,7 @@
 
 	const KEEP_OPEN_HINT = 'workout-keep-open';
 	const REST_CHOICES = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
+	const STEP_CHOICES = [0.5, 1, 1.25, 2, 2.5, 4, 5, 10];
 
 	const library = useLibrary();
 	const training = useTrainingPreferences();
@@ -96,6 +103,7 @@
 	);
 	/** Stays the exercise it was opened for, though a hold may end and the next one begin. */
 	const details = $derived(workout?.doc.items.find((it) => it.id === detailsFor) ?? null);
+	const detailsInfo = $derived(details ? (library.get(details.exerciseId)?.info ?? null) : null);
 	const takesWeight = $derived(item?.mode === 'reps' || item?.mode === 'seconds');
 	const showWeight = $derived(
 		item !== null &&
@@ -479,7 +487,7 @@
 									? m.training_extra_weight_hint()
 									: undefined}
 							value={set.actual?.kg ?? null}
-							step={info?.weightStepKg ?? 2.5}
+							step={weightStepOf(item, info)}
 							signed={extraWeight}
 							invalid={weightMissing}
 							bind:input={weightInput}
@@ -692,18 +700,41 @@
 			<div class="flex flex-col gap-6">
 				<div class="flex flex-col gap-4">
 					{#if details.mode !== 'cardio'}
-						<ChoiceRow
-							label={m.training_rest_between()}
-							value={String(details.restSec)}
-							mono
-							valueLabel={details.restSec === 0 ? m.training_no_rest() : clockText(details.restSec)}
-							options={REST_CHOICES.map((seconds) => ({
-								value: String(seconds),
-								label: seconds === 0 ? m.training_no_rest() : clockText(seconds)
-							}))}
-							onChange={(value) =>
-								send({ type: 'configureItem', itemId: details.id, restSec: Number(value) })}
-						/>
+						<div class="flex flex-col">
+							<ChoiceRow
+								label={m.training_rest_between()}
+								value={String(details.restSec)}
+								mono
+								valueLabel={details.restSec === 0
+									? m.training_no_rest()
+									: clockText(details.restSec)}
+								options={REST_CHOICES.map((seconds) => ({
+									value: String(seconds),
+									label: seconds === 0 ? m.training_no_rest() : clockText(seconds)
+								}))}
+								onChange={(value) =>
+									send({ type: 'configureItem', itemId: details.id, restSec: Number(value) })}
+							/>
+							{#if detailsInfo && !detailsInfo.own}
+								<ChoiceRow
+									label={m.training_weight_step()}
+									value={String(weightStepOf(details, detailsInfo))}
+									mono
+									valueLabel={weightText(weightStepOf(details, detailsInfo), false)}
+									options={STEP_CHOICES.map((kg) => ({
+										value: String(kg),
+										label: weightText(kg, false)
+									}))}
+									onChange={(value) =>
+										send({
+											type: 'configureItem',
+											itemId: details.id,
+											weightStepKg:
+												Number(value) === detailsInfo.weightStepKg ? null : Number(value)
+										})}
+								/>
+							{/if}
+						</div>
 					{/if}
 					<FormField id="training-item-note" label={m.training_note()}>
 						<Input

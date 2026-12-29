@@ -2462,6 +2462,83 @@
 		},
 		{
 			"fn": "workoutSession",
+			"name": "the_exercise_left_of_a_superset_stands_alone",
+			"input": {
+				"workout": "superset",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "removeItem",
+							"itemId": "press"
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 1,
+				"next": "q1",
+				"items": [
+					{
+						"id": "pull",
+						"group": null
+					},
+					{
+						"id": "curl",
+						"group": null
+					}
+				]
+			}
+		},
+		{
+			"fn": "workoutSession",
+			"name": "rest_note_and_weight_step_of_an_exercise",
+			"input": {
+				"workout": "plain",
+				"steps": [
+					{
+						"at": 10,
+						"event": {
+							"type": "configureItem",
+							"itemId": "bench",
+							"restSec": 45
+						}
+					},
+					{
+						"at": 11,
+						"event": {
+							"type": "configureItem",
+							"itemId": "bench",
+							"note": "Rack 7"
+						}
+					},
+					{
+						"at": 12,
+						"event": {
+							"type": "configureItem",
+							"itemId": "bench",
+							"weightStepKg": 1.25
+						}
+					}
+				]
+			},
+			"expected": {
+				"rev": 3,
+				"items": [
+					{
+						"id": "bench",
+						"restSec": 45,
+						"note": "Rack 7",
+						"weightStepKg": 1.25
+					},
+					{
+						"id": "row"
+					}
+				]
+			}
+		},
+		{
+			"fn": "workoutSession",
 			"name": "swap_keeps_the_done_sets_of_the_old_exercise",
 			"input": {
 				"workout": "plain",

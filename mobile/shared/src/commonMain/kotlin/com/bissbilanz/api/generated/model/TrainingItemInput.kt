@@ -32,6 +32,7 @@ import kotlinx.serialization.encoding.*
  * @param sets
  * @param group
  * @param perSide
+ * @param weightStepKg
  * @param note
  * @param pain
  */
@@ -45,6 +46,7 @@ data class TrainingItemInput(
     @SerialName(value = "sets") @Required val sets: kotlin.collections.List<TrainingSetInput>,
     @SerialName(value = "group") val group: kotlin.String? = null,
     @SerialName(value = "perSide") val perSide: kotlin.Boolean? = false,
+    @SerialName(value = "weightStepKg") val weightStepKg: kotlin.Double? = null,
     @SerialName(value = "note") val note: kotlin.String? = null,
     @SerialName(value = "pain") val pain: TrainingPainInput? = null,
 ) {

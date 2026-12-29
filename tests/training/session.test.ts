@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { loadCatalog } from '$lib/training/catalog';
 import { setsText, setText, exerciseNames, clockText, durationText } from '$lib/training/format';
 import {
+	addPastItem,
+	canBeDone,
 	cardioSession,
 	catalogInfo,
 	distinctWorkouts,
@@ -10,11 +12,14 @@ import {
 	editSession,
 	lastSetsOf,
 	newItem,
+	pastWorkout,
 	recentExerciseIds,
+	removePastItem,
 	repeatItems,
 	sessionRow,
 	newWorkout,
 	suggestedEndOf,
+	weightStepOf,
 	type ExerciseInfo,
 	type LastTime
 } from '$lib/training/session';
@@ -88,6 +93,28 @@ describe('a new exercise in a workout', () => {
 		expect(item.sets.every((s) => s.status === 'open' && s.doneAt === null)).toBe(true);
 	});
 
+	test('takes over rest, weight step and note of last time', () => {
+		const day = session({
+			doc: sessionDoc({
+				items: [
+					trainingItem('i1', benchSets, {
+						exerciseId: 'bench-press',
+						restSec: 0,
+						weightStepKg: 1.25,
+						note: 'Rack 7'
+					})
+				]
+			})
+		});
+		const item = newItem(bench, lastSetsOf(day, 'bench-press'), rules);
+		expect(item).toMatchObject({ restSec: 0, weightStepKg: 1.25, note: 'Rack 7' });
+		expect(weightStepOf(item, bench)).toBe(1.25);
+
+		const first = newItem(bench, null, rules);
+		expect(first).toMatchObject({ restSec: 120, weightStepKg: null, note: null });
+		expect(weightStepOf(first, bench)).toBe(2.5);
+	});
+
 	test('a cardio machine is one set without values', () => {
 		const item = newItem({ ...bench, id: 'rowing-machine', mode: 'cardio' }, null, rules);
 		expect(item.sets).toHaveLength(1);
@@ -125,7 +152,13 @@ describe('starting a workout again', () => {
 							trainingSet('c', { status: 'open', actual: null, doneAt: null }),
 							trainingSet('d', { status: 'skipped', actual: null, doneAt: null })
 						],
-						{ exerciseId: 'bench-press', restSec: 200, note: 'Bank flach', group: 'g' }
+						{
+							exerciseId: 'bench-press',
+							restSec: 200,
+							weightStepKg: 5,
+							note: 'Bank flach',
+							group: 'g'
+						}
 					),
 					trainingItem('i2', [trainingSet('e')], { exerciseId: 'gone', group: 'g' })
 				]
@@ -137,7 +170,7 @@ describe('starting a workout again', () => {
 			{ kg: 80, reps: 7 },
 			{ kg: 80, reps: 7 }
 		]);
-		expect(first).toMatchObject({ restSec: 200, note: 'Bank flach' });
+		expect(first).toMatchObject({ restSec: 200, weightStepKg: 5, note: 'Bank flach' });
 		expect(first.group).toBe(second.group);
 		expect(first.group).not.toBe('g');
 		expect(second.name).toBe('Barbell back squat');
@@ -251,6 +284,45 @@ describe('results of a workout', () => {
 			...doneSets(skipped).map((s) => s.actual),
 			{ ...doneSets(benchDay)[2].actual, reps: 6 }
 		]);
+	});
+
+	test('an exercise added to a past workout counts with the sets of last time', () => {
+		const empty = pastWorkout(
+			's9',
+			'2026-03-04',
+			'2026-03-04T17:00:00.000Z',
+			'2026-03-04T18:00:00.000Z',
+			70
+		);
+		const item = newItem(bench, lastSetsOf(benchDay, 'bench-press'), rules);
+		const added = editSession(empty, addPastItem(item, true), catalog);
+		expect(added).toMatchObject({ id: 's9', endedAt: empty.endedAt });
+		expect(doneSets(added).map((s) => s.actual)).toEqual([
+			{ kg: 40, reps: 10 },
+			{ kg: 80, reps: 8 },
+			{ kg: 80, reps: 7 }
+		]);
+		expect(added.netKcal).toBeGreaterThan(0);
+
+		const removed = editSession(added, removePastItem(added.doc.items[0]), catalog);
+		expect(removed.doc.items).toEqual([]);
+		expect(removed.doc.rev).toBeGreaterThan(added.doc.rev);
+	});
+
+	test('a set without the weight it needs stays open until it has one', () => {
+		const item = newItem(bench, null, rules);
+		const added = editSession(benchDay, addPastItem(item, true), catalog);
+		const open = added.doc.items[1].sets;
+		expect(open.map((s) => s.status)).toEqual(['open', 'open', 'open']);
+		expect(canBeDone(item, open[0], true)).toBe(false);
+
+		const typed = editSession(
+			added,
+			[{ type: 'edit', setId: open[0].id, patch: { kg: 60 } }],
+			catalog
+		).doc.items[1];
+		expect(typed.sets.map((s) => s.actual?.kg)).toEqual([60, 60, 60]);
+		expect(canBeDone(typed, typed.sets[2], true)).toBe(true);
 	});
 
 	test('calories typed by hand survive an edit', () => {

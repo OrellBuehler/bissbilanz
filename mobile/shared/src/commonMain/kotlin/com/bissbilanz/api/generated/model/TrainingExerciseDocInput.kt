@@ -32,7 +32,7 @@ import kotlinx.serialization.encoding.*
  */
 @Serializable
 data class TrainingExerciseDocInput(
-    @SerialName(value = "equipment") @Required val equipment: kotlin.String?,
+    @SerialName(value = "equipment") @Required val equipment: kotlin.String,
     @SerialName(value = "mode") @Required val mode: TrainingExerciseDocInput.Mode,
     @SerialName(value = "contributions") @Required val contributions: kotlin.collections.Map<kotlin.String, kotlin.Double>,
     @SerialName(value = "schemaVersion") val schemaVersion: kotlin.Int? = 1,

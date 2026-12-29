@@ -14,8 +14,9 @@
 	siehst immer einen Satz, mit Gewicht und Wiederholungen vom letzten Mal: Ändere, was anders ist,
 	tippe auf <strong>Fertig</strong>, und die Pause läuft. Bei Übungen auf Zeit, etwa einem
 	Unterarmstütz, läuft stattdessen ein Timer, wo nötig für eine Seite nach der anderen. Sätze und
-	Aufwärmsätze hinzufügen, die Pause zwischen den Sätzen ändern und eine Notiz schreiben kannst du
-	jederzeit.
+	Aufwärmsätze kannst du jederzeit hinzufügen. Tippe auf den Namen der Übung, um die Pause zwischen
+	den Sätzen, den Gewichtsschritt oder die Notiz zu ändern; das nächste Workout mit ihr beginnt
+	damit.
 	<strong>Alle Übungen</strong> zeigt das ganze Workout: Dort verschiebst, tauschst, überspringst oder
 	entfernst du eine Übung oder verbindest sie mit der nächsten zu einem Supersatz. Im Browser hörst du
 	das Ende einer Pause nur, solange die Seite offen ist.
@@ -50,6 +51,8 @@
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Ein Workout korrigieren</h2>
 <p class="mb-6">
-	Öffne ein Workout aus dem Verlauf, um Sätze, Zeiten und Notizen zu ändern, es nochmals zu machen
-	oder es zu löschen.
+	Öffne ein Workout aus dem Verlauf, um Sätze, Zeiten und Notizen zu ändern, eine Übung hinzuzufügen
+	oder zu entfernen, es nochmals zu machen oder es zu löschen. Ein Workout, das du gar nicht erfasst
+	hast, trägst du mit <strong>Vergangenes Workout eintragen</strong> nach: Gib Beginn und Ende an und
+	füge dann die Übungen hinzu. Ihre Sätze sind die vom letzten Mal, du änderst also nur, was anders war.
 </p>

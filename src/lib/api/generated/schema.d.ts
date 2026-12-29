@@ -2868,6 +2868,8 @@ export interface components {
 			perSide: boolean;
 			restSec: number;
 			/** @default null */
+			weightStepKg: number | null;
+			/** @default null */
 			note: string | null;
 			/** @default null */
 			pain: components['schemas']['TrainingPainInput'] | null;
@@ -4448,6 +4450,8 @@ export interface components {
 			mode: string;
 			perSide: boolean;
 			restSec: number;
+			/** @description The step of the weight buttons in this workout. Without one it is the exercise's own, else the one of its equipment. */
+			weightStepKg?: number | null;
 			note: string | null;
 			pain: components['schemas']['TrainingPain'] | null;
 			sets: components['schemas']['TrainingSet'][];

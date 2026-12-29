@@ -192,8 +192,10 @@ struct SharedTrainingFixtureTests {
         case "moveItem": return .moveItem(itemId: text("itemId"), toIndex: whole("toIndex"))
         case "swapItem": return try .swapItem(itemId: text("itemId"), item: item())
         case "setGroup": return .setGroup(itemId: text("itemId"), group: raw["group"] as? String)
-        case "setRest": return .setRest(itemId: text("itemId"), restSec: whole("restSec"))
-        case "setNote": return .setNote(itemId: text("itemId"), note: raw["note"] as? String)
+        case "configureItem":
+            if raw["restSec"] != nil { return .setRest(itemId: text("itemId"), restSec: whole("restSec")) }
+            if raw["note"] != nil { return .setNote(itemId: text("itemId"), note: raw["note"] as? String) }
+            return .setWeightStep(itemId: text("itemId"), kg: SharedFixtures.number(raw["weightStepKg"]))
         case "pick": return .pick(itemId: text("itemId"))
         case "extendRest": return .extendRest(seconds: whole("seconds"))
         case "skipRest": return .skipRest

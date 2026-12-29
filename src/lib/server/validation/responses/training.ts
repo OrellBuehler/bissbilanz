@@ -86,6 +86,10 @@ const itemSchema = z
 		mode: open(itemModeValues),
 		perSide: z.boolean(),
 		restSec: z.number().int(),
+		weightStepKg: z.number().nullable().optional().meta({
+			description:
+				"The step of the weight buttons in this workout. Without one it is the exercise's own, else the one of its equipment."
+		}),
 		note: z.string().nullable(),
 		pain: z
 			.object({ score: z.number().int(), note: z.string().nullable() })

@@ -34,6 +34,7 @@ import kotlinx.serialization.encoding.*
  * @param note
  * @param pain
  * @param sets
+ * @param weightStepKg The step of the weight buttons in this workout. Without one it is the exercise's own, else the one of its equipment.
  */
 @Serializable
 data class TrainingItem(
@@ -48,4 +49,6 @@ data class TrainingItem(
     @SerialName(value = "note") @Required val note: kotlin.String?,
     @SerialName(value = "pain") @Required val pain: TrainingPain?,
     @SerialName(value = "sets") @Required val sets: kotlin.collections.List<TrainingSet>,
+    // The step of the weight buttons in this workout. Without one it is the exercise's own, else the one of its equipment.
+    @SerialName(value = "weightStepKg") val weightStepKg: kotlin.Double? = null,
 )

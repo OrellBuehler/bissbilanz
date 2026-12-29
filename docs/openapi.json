@@ -12221,6 +12221,19 @@
 						"minimum": 0,
 						"maximum": 3600
 					},
+					"weightStepKg": {
+						"default": null,
+						"anyOf": [
+							{
+								"type": "number",
+								"exclusiveMinimum": 0,
+								"maximum": 100
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"note": {
 						"default": null,
 						"anyOf": [
@@ -18516,6 +18529,10 @@
 						"type": "integer",
 						"minimum": -9007199254740991,
 						"maximum": 9007199254740991
+					},
+					"weightStepKg": {
+						"description": "The step of the weight buttons in this workout. Without one it is the exercise's own, else the one of its equipment.",
+						"type": ["number", "null"]
 					},
 					"note": {
 						"type": ["string", "null"]

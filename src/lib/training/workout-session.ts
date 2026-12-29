@@ -66,7 +66,13 @@ export type WorkoutEvent =
 	| { type: 'moveItem'; itemId: string; toIndex: number }
 	| { type: 'swapItem'; itemId: string; item: TrainingItem }
 	| { type: 'setGroup'; itemId: string; group: string | null }
-	| { type: 'configureItem'; itemId: string; restSec?: number; note?: string | null }
+	| {
+			type: 'configureItem';
+			itemId: string;
+			restSec?: number;
+			note?: string | null;
+			weightStepKg?: number | null;
+	  }
 	| { type: 'pick'; itemId: string }
 	| { type: 'extendRest'; seconds: number }
 	| { type: 'skipRest' }
@@ -329,6 +335,14 @@ function withoutOpenSets(items: TrainingItem[], itemId: string): TrainingItem[] 
 	});
 }
 
+/** An exercise whose partners are gone is no superset any more. */
+const withoutLoneGroups = (items: TrainingItem[]): TrainingItem[] =>
+	items.map((item) =>
+		item.group !== null && !items.some((it) => it !== item && it.group === item.group)
+			? { ...item, group: null }
+			: item
+	);
+
 function addSet(state: WorkoutState, itemId: string, setId: string, kind?: SetKind): WorkoutState {
 	const item = findItem(state, itemId);
 	if (!item || findSet(state, setId)) return state;
@@ -454,7 +468,7 @@ export function applyEvent(state: WorkoutState, event: WorkoutEvent, now: number
 				const sets = item.sets.filter((s) => s.id !== event.setId);
 				return sets.length > 0 ? [{ ...item, sets }] : [];
 			});
-			return withDoc(dropSets(current, [event.setId]), items);
+			return withDoc(dropSets(current, [event.setId]), withoutLoneGroups(items));
 		}
 		case 'addItem':
 			return findItem(current, event.item.id)
@@ -468,7 +482,7 @@ export function applyEvent(state: WorkoutState, event: WorkoutEvent, now: number
 					current,
 					item.sets.map((s) => s.id)
 				),
-				withoutOpenSets(current.doc.items, event.itemId)
+				withoutLoneGroups(withoutOpenSets(current.doc.items, event.itemId))
 			);
 		}
 		case 'moveItem': {
@@ -507,7 +521,8 @@ export function applyEvent(state: WorkoutState, event: WorkoutEvent, now: number
 			return mapItem(current, event.itemId, (it) => ({
 				...it,
 				restSec: event.restSec ?? it.restSec,
-				note: event.note === undefined ? it.note : event.note
+				note: event.note === undefined ? it.note : event.note,
+				...(event.weightStepKg !== undefined && { weightStepKg: event.weightStepKg })
 			}));
 		}
 		case 'pick': {

@@ -50,6 +50,7 @@ const reps = z.number().int().min(0).max(10_000);
 const seconds = z.number().int().min(0).max(172_800);
 const meters = z.number().min(0).max(1_000_000);
 const effort = z.number().min(0).max(5).multipleOf(0.5);
+const weightStep = z.number().positive().max(100);
 const bpm = z.number().min(0).max(300);
 const repRange = z
 	.array(reps)
@@ -115,6 +116,7 @@ const itemSchema = z
 		mode: z.enum(itemModeValues),
 		perSide: z.boolean().default(false),
 		restSec: z.number().int().min(0).max(3600),
+		weightStepKg: nullable(weightStep),
 		note: nullableText(1000),
 		pain: nullable(
 			z
@@ -295,7 +297,7 @@ export const exerciseDocSchema = z
 			z.number().refine((share) => share === 1 || share === 0.5, 'A share is 1 or 0.5')
 		),
 		alsoInvolved: muscleList.default([]),
-		weightStepKg: nullable(z.number().positive().max(100))
+		weightStepKg: nullable(weightStep)
 	})
 	.meta({ id: 'TrainingExerciseDocInput' }) satisfies z.ZodType<ExerciseDoc>;
 

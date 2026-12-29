@@ -268,7 +268,7 @@ describe('training routes', () => {
 					trainingItem(
 						trainingId(1),
 						[trainingSet(set, { target: null, actual: null, status: 'open', doneAt: null })],
-						{ exerciseId: own, name: 'Curl', restSec: 90 }
+						{ exerciseId: own, name: 'Curl', restSec: 90, weightStepKg: null }
 					)
 				]
 			})

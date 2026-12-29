@@ -11,6 +11,7 @@ import kotlin.math.max
 
 private const val MINUTE_MS = 60_000L
 private const val EQUIPMENT_OTHER = "other"
+private const val DEFAULT_WEIGHT_STEP = 2.5
 private val WEIGHTED = setOf("barbell", "dumbbell", "kettlebell", "machine", "cable")
 
 /** What the logging needs to know of an exercise, from the catalogue or an own one. */
@@ -71,18 +72,23 @@ data class LastTime(
     val sessionId: String,
     val date: String,
     val sets: List<LastSet>,
+    val restSec: Int = 0,
+    val weightStepKg: Double? = null,
+    val note: String? = null,
 )
 
 /** The done sets of an exercise in a finished workout, null when there are none. */
 fun TrainingSession.lastSetsOf(exerciseId: String): LastTime? {
     if (endedAt == null) return null
+    val items = doc.items.filter { it.exerciseId == exerciseId }
     val sets =
-        doc.items
-            .filter { it.exerciseId == exerciseId }
+        items
             .flatMap { it.sets }
             .filter { it.status == SetStatus.DONE }
             .mapNotNull { set -> set.actual?.let { LastSet(set.kind, it) } }
-    return if (sets.isEmpty()) null else LastTime(id, date, sets)
+    if (sets.isEmpty()) return null
+    val item = items.last()
+    return LastTime(id, date, sets, item.restSec, item.weightStepKg, item.note)
 }
 
 private fun openSet(
@@ -100,7 +106,10 @@ private fun openSet(
     heart = null,
 )
 
-/** An exercise as it is added to a workout: the sets of last time, else the usual number. */
+/**
+ * An exercise as it is added to a workout: the sets, the rest, the weight step and the note of
+ * last time, else the usual ones.
+ */
 fun newTrainingItem(
     info: ExerciseInfo,
     last: LastTime?,
@@ -144,8 +153,9 @@ fun newTrainingItem(
         group = null,
         mode = info.mode,
         perSide = info.perSide,
-        restSec = info.restSec,
-        note = null,
+        restSec = last?.restSec ?: info.restSec,
+        weightStepKg = last?.weightStepKg,
+        note = last?.note,
         pain = null,
         sets = sets,
     )
@@ -187,6 +197,21 @@ fun newWorkout(
     doc = emptyTrainingDoc(ACTIVITY_STRENGTH).copy(name = name, bodyWeightKg = bodyWeightKg, items = items),
 )
 
+/** A strength workout entered afterwards; its exercises are added to it like to any past one. */
+fun pastWorkout(
+    date: String,
+    startedAt: String,
+    endedAt: String,
+    bodyWeightKg: Double?,
+) = TrainingSession(
+    id = newTrainingId(),
+    date = date,
+    startedAt = startedAt,
+    endedAt = endedAt,
+    netKcal = null,
+    doc = emptyTrainingDoc(ACTIVITY_STRENGTH).copy(bodyWeightKg = bodyWeightKg),
+)
+
 /** Works out the cardio minutes and the calories of a finished workout and stores them with it. */
 fun TrainingSession.withResults(catalog: TrainingCatalog): TrainingSession {
     val results = workoutResults(startedAt, endedAt, netKcal, doc, catalog)
@@ -218,11 +243,31 @@ fun TrainingSession.edited(
     return copy(endedAt = end, doc = state.doc).withResults(catalog)
 }
 
+/** Adds an exercise to a workout of the past: every set that has its values counts at once. */
+fun addPastItem(
+    item: TrainingItem,
+    needsWeight: Boolean,
+): List<WorkoutEvent> = listOf(WorkoutEvent.AddItem(item)) + item.sets.map { WorkoutEvent.Done(it.id, needsWeight = needsWeight) }
+
+/** Takes an exercise out of a workout of the past, its done sets included. */
+fun removePastItem(item: TrainingItem): List<WorkoutEvent> =
+    item.sets.filter { it.status != SetStatus.OPEN }.map { WorkoutEvent.Undo(it.id) } + WorkoutEvent.RemoveItem(item.id)
+
 val TrainingSession.isStrength: Boolean get() = doc.activity == ACTIVITY_STRENGTH
 
-/** A set needs its repetitions or its seconds before it can count as done. */
-fun TrainingItem.canBeDone(set: TrainingSet): Boolean =
-    if (mode == ItemMode.REPS) set.actual?.reps != null else (set.actual?.seconds ?: 0) > 0
+/**
+ * A set needs its repetitions or its seconds before it can count as done, and its weight where
+ * the exercise is done with one.
+ */
+fun TrainingItem.canBeDone(
+    set: TrainingSet,
+    needsWeight: Boolean = false,
+): Boolean =
+    (!needsWeight || set.actual?.kg != null) &&
+        (if (mode == ItemMode.REPS) set.actual?.reps != null else (set.actual?.seconds ?: 0) > 0)
+
+/** What one tap on the stepper of the weight adds. */
+fun TrainingItem.weightStepOf(info: ExerciseInfo?): Double = weightStepKg ?: info?.weightStepKg ?: DEFAULT_WEIGHT_STEP
 
 val TrainingSession.doneSets: List<TrainingSet> get() = doc.items.flatMap { it.sets }.filter { it.status == SetStatus.DONE }
 
@@ -231,8 +276,8 @@ val TrainingSession.durationMinutes: Int
     get() = endedAt?.let { max(0, jsRound((instantMillis(it) - instantMillis(startedAt)) / MINUTE_MS.toDouble()).toInt()) } ?: 0
 
 /**
- * The exercises of an earlier workout with today's starting values. Rests, notes and supersets
- * come along; an exercise that is no longer known keeps its own details.
+ * The exercises of an earlier workout with today's starting values. Rests, weight steps, notes
+ * and supersets come along; an exercise that is no longer known keeps its own details.
  */
 suspend fun TrainingSession.repeatItems(
     rules: TrainingRules,
@@ -252,6 +297,7 @@ suspend fun TrainingSession.repeatItems(
         val kinds = item.sets.filter { it.status != SetStatus.SKIPPED }.map { it.kind }
         newTrainingItem(info, lastTime(item.exerciseId), rules, kinds).copy(
             restSec = item.restSec,
+            weightStepKg = item.weightStepKg,
             note = item.note,
             group = item.group?.let { groups.getOrPut(it) { newTrainingId() } },
         )

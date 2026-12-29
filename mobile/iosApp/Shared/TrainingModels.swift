@@ -46,6 +46,8 @@ struct TrainingItem: Codable, Equatable, Identifiable, Sendable {
     var mode: String
     var perSide: Bool
     var restSec: Int
+    /// The step of the weight buttons; without one the exercise's own.
+    var weightStepKg: Double?
     var note: String?
     var pain: TrainingPain?
     var sets: [TrainingSet]

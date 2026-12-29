@@ -95,6 +95,8 @@ export type TrainingItem = {
 	mode: ItemMode;
 	perSide: boolean;
 	restSec: number;
+	/** The step of the weight buttons; without one the exercise's own. */
+	weightStepKg?: number | null;
 	note: string | null;
 	/** Stored and shown, read by no rule. */
 	pain: { score: number; note: string | null } | null;

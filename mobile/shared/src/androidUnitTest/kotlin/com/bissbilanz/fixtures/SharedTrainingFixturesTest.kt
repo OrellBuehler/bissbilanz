@@ -216,8 +216,15 @@ class SharedTrainingFixturesTest {
             "moveItem" -> WorkoutEvent.MoveItem(id("itemId"), event.number("toIndex")!!.toInt())
             "swapItem" -> WorkoutEvent.SwapItem(id("itemId"), item(event))
             "setGroup" -> WorkoutEvent.SetGroup(id("itemId"), event.text("group"))
-            "setRest" -> WorkoutEvent.SetRest(id("itemId"), event.number("restSec")!!.toInt())
-            "setNote" -> WorkoutEvent.SetNote(id("itemId"), event.text("note"))
+
+            "configureItem" -> {
+                when {
+                    "restSec" in event -> WorkoutEvent.SetRest(id("itemId"), event.number("restSec")!!.toInt())
+                    "note" in event -> WorkoutEvent.SetNote(id("itemId"), event.text("note"))
+                    else -> WorkoutEvent.SetWeightStep(id("itemId"), event.number("weightStepKg"))
+                }
+            }
+
             "pick" -> WorkoutEvent.Pick(id("itemId"))
             "extendRest" -> WorkoutEvent.ExtendRest(event.number("seconds")!!.toInt())
             "skipRest" -> WorkoutEvent.SkipRest

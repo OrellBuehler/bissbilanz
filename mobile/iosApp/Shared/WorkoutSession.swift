@@ -85,6 +85,7 @@ enum WorkoutEvent: Equatable, Sendable {
     case setGroup(itemId: String, group: String?)
     case setRest(itemId: String, restSec: Int)
     case setNote(itemId: String, note: String?)
+    case setWeightStep(itemId: String, kg: Double?)
     case pick(itemId: String)
     case extendRest(seconds: Int)
     case skipRest
@@ -311,6 +312,8 @@ extension WorkoutState {
             findItem(itemId) == nil ? nil : mapItem(itemId) { $0.restSec = restSec }
         case let .setNote(itemId, note):
             findItem(itemId) == nil ? nil : mapItem(itemId) { $0.note = note }
+        case let .setWeightStep(itemId, kg):
+            findItem(itemId) == nil ? nil : mapItem(itemId) { $0.weightStepKg = kg }
         case let .pick(itemId):
             picking(itemId)
         case let .extendRest(seconds):
@@ -554,13 +557,23 @@ extension WorkoutState {
             copy.sets.removeAll { $0.id == setId }
             return copy.sets.isEmpty ? nil : copy
         }
-        return dropping([setId]).with(items: items)
+        return dropping([setId]).with(items: Self.withoutLoneGroups(items))
+    }
+
+    /// An exercise whose partners are gone is no superset any more.
+    private static func withoutLoneGroups(_ items: [TrainingItem]) -> [TrainingItem] {
+        items.map { item in
+            guard item.group != nil, items.count(where: { $0.group == item.group }) == 1 else { return item }
+            var copy = item
+            copy.group = nil
+            return copy
+        }
     }
 
     private func removingItem(_ itemId: String) -> WorkoutState? {
         guard let item = findItem(itemId) else { return nil }
-        return dropping(item.sets.map(\.id))
-            .with(items: doc.items.compactMap { $0.id == itemId ? $0.withoutOpenSets : $0 })
+        let items = doc.items.compactMap { $0.id == itemId ? $0.withoutOpenSets : $0 }
+        return dropping(item.sets.map(\.id)).with(items: Self.withoutLoneGroups(items))
     }
 
     private func movingItem(_ itemId: String, to index: Int) -> WorkoutState? {

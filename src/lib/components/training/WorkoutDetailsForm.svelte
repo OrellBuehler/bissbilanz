@@ -11,19 +11,22 @@
 	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import { trainingService } from '$lib/services/training-service.svelte';
 	import { loadCatalog } from '$lib/training/catalog';
-	import { withResults } from '$lib/training/session';
+	import { pastWorkout, suggestedEndOf, withResults } from '$lib/training/session';
 	import type { TrainingSession } from '$lib/training/types';
-	import { suggestedEndOf } from '$lib/training/session';
 	import { fromDateTimeInput, localDateOf, toDateTimeInput } from '$lib/utils/fasting';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
 		open: boolean;
-		session: TrainingSession;
-		onDelete: () => void;
+		/** The workout to change; a new one without it. */
+		session?: TrainingSession | null;
+		onDelete?: () => void;
+		onCreated?: (id: string) => void;
 	};
 
-	let { open = $bindable(false), session, onDelete }: Props = $props();
+	let { open = $bindable(false), session = null, onDelete, onCreated }: Props = $props();
+
+	const HOUR_MS = 3_600_000;
 
 	const id = $props.id();
 	let name = $state('');
@@ -31,12 +34,16 @@
 	let end = $state('');
 	let notes = $state('');
 	let saving = $state(false);
+	/** A new workout keeps its length while its start is chosen. */
+	let length = HOUR_MS;
 
 	const fill = () => {
-		name = session.doc.name ?? '';
-		notes = session.doc.notes ?? '';
-		start = toDateTimeInput(Date.parse(session.startedAt));
-		end = toDateTimeInput(Date.parse(session.endedAt ?? suggestedEndOf(session)));
+		name = session?.doc.name ?? '';
+		notes = session?.doc.notes ?? '';
+		const now = Date.now();
+		start = toDateTimeInput(session ? Date.parse(session.startedAt) : now - HOUR_MS);
+		end = toDateTimeInput(session ? Date.parse(session.endedAt ?? suggestedEndOf(session)) : now);
+		length = HOUR_MS;
 	};
 
 	// Only when it opens: a refresh of the row must not take back what is being typed.
@@ -48,34 +55,57 @@
 	const endMs = $derived(fromDateTimeInput(end));
 	const valid = $derived(startMs !== null && endMs !== null && endMs >= startMs);
 
+	const changeStart = (value: string) => {
+		start = value;
+		const from = fromDateTimeInput(value);
+		if (!session && from !== null) end = toDateTimeInput(from + length);
+	};
+	const changeEnd = (value: string) => {
+		end = value;
+		const to = fromDateTimeInput(value);
+		if (startMs !== null && to !== null && to >= startMs) length = to - startMs;
+	};
+
+	const create = async (from: number, to: number): Promise<TrainingSession> => {
+		const date = localDateOf(from, deviceTimeZone());
+		return pastWorkout(
+			crypto.randomUUID(),
+			date,
+			new Date(from).toISOString(),
+			new Date(to).toISOString(),
+			await trainingService.bodyWeightOn(date)
+		);
+	};
+
 	const save = async () => {
 		if (!valid || startMs === null || endMs === null) return;
 		saving = true;
 		try {
+			const base = session ?? (await create(startMs, endMs));
 			// The fields know minutes only; an untouched one keeps its seconds.
 			const same = (iso: string | null, value: string) =>
 				iso !== null && toDateTimeInput(Date.parse(iso)) === value;
-			const startedAt = same(session.startedAt, start)
-				? session.startedAt
+			const startedAt = same(base.startedAt, start)
+				? base.startedAt
 				: new Date(startMs).toISOString();
-			const endedAt = same(session.endedAt, end)
-				? session.endedAt!
+			const endedAt = same(base.endedAt, end)
+				? base.endedAt!
 				: new Date(Math.max(endMs, Date.parse(startedAt))).toISOString();
 			const row: TrainingSession = {
-				...session,
-				date:
-					startedAt === session.startedAt ? session.date : localDateOf(startMs, deviceTimeZone()),
+				...base,
+				date: startedAt === base.startedAt ? base.date : localDateOf(startMs, deviceTimeZone()),
 				startedAt,
 				endedAt,
 				doc: {
-					...session.doc,
-					rev: session.doc.rev + 1,
+					...base.doc,
+					rev: base.doc.rev + 1,
 					name: name.trim() || null,
 					notes: notes.trim() || null
 				}
 			};
 			await trainingService.saveSession(withResults(row, await loadCatalog()));
 			open = false;
+			if (!session) onCreated?.(row.id);
 		} catch (err) {
 			Sentry.captureException(err);
 			toast.error(m.error_generic());
@@ -86,29 +116,42 @@
 </script>
 
 {#snippet actions()}
-	<DeleteButton
-		title={m.training_delete()}
-		description={m.training_delete_description()}
-		onDelete={() => {
-			open = false;
-			onDelete();
-		}}
-	/>
+	{#if session && onDelete}
+		<DeleteButton
+			title={m.training_delete()}
+			description={m.training_delete_description()}
+			onDelete={() => {
+				open = false;
+				onDelete();
+			}}
+		/>
+	{/if}
 {/snippet}
 
 {#snippet footer()}
 	<Button size="lg" class="w-full" disabled={!valid || saving} onclick={save}
-		>{m.training_save()}</Button
+		>{session ? m.training_save() : m.training_continue()}</Button
 	>
 {/snippet}
 
-<ResponsiveModal bind:open title={m.training_edit()} width="narrow" {actions} {footer}>
+<ResponsiveModal
+	bind:open
+	title={session ? m.training_edit() : m.training_enter_past()}
+	width="narrow"
+	{actions}
+	{footer}
+>
 	<div class="flex flex-col gap-4">
 		<FormField id="{id}-name" label={m.training_name()}>
 			<Input id="{id}-name" maxlength={100} placeholder={m.training_workout()} bind:value={name} />
 		</FormField>
 		<FormField id="{id}-start" label={m.training_start_time()}>
-			<Input id="{id}-start" type="datetime-local" class="num" bind:value={start} />
+			<Input
+				id="{id}-start"
+				type="datetime-local"
+				class="num"
+				bind:value={() => start, changeStart}
+			/>
 		</FormField>
 		<div class="flex flex-col">
 			<FormField id="{id}-end" label={m.training_end_time()}>
@@ -117,7 +160,7 @@
 					type="datetime-local"
 					class="num"
 					aria-invalid={!valid || undefined}
-					bind:value={end}
+					bind:value={() => end, changeEnd}
 				/>
 			</FormField>
 			{#if !valid}
