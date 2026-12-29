@@ -1,0 +1,59 @@
+Bissbilanz ist ein Kalorien- und Makro-Tracker, der sich wie ein sorgfältig gebautes persönliches Werkzeug anfühlt: schnell im Eintragen, ehrlich mit deinen Daten und auch ohne Empfang vollständig nutzbar.
+
+Trage eine Mahlzeit in Sekunden ein, sieh sofort, wo dein Tag steht, und behalte deine gesamte Historie in der eigenen Hand.
+
+WAS DU ERFASSEN KANNST
+• Kalorien, Protein, Kohlenhydrate, Fett und Ballaststoffe – gegen Tagesziele, die du selbst setzt
+• 43 erweiterte Nährstoffe, von Vitaminen und Mineralien bis Zucker, Natrium und Omega-3
+• Körpergewicht, mit geglättetem Trend statt täglichem Rauschen
+• Schlafdauer und Schlafqualität
+• Tägliche Supplements
+• Fastentage
+
+SCHNELL EINTRAGEN
+• Barcode-Scanner – Kamera auf ein Produkt richten und die Nährwerte von Open Food Facts laden
+• Nährwerttabelle scannen – kein Barcode? Kamera auf die Tabelle richten, die Werte werden direkt auf deinem Gerät ausgelesen
+• Mahlzeit per Foto schätzen – Teller fotografieren und Kalorien und Makros direkt auf dem Gerät schätzen lassen (Apple Intelligence, iOS 27)
+• Eigene Lebensmitteldatenbank, Favoriten und zuletzt genutzte Einträge – wiederkehrende Mahlzeiten mit einem Tipp
+• Rezept-Baukasten – Zutaten einmal kombinieren, dann pro Portion oder nach gekochtem Gewicht eintragen
+• Rezeptvorschläge, die zu deinen verbleibenden Kalorien und Makros passen
+• KI-gestütztes Eintragen – verbinde Claude, ChatGPT oder einen anderen MCP-Client mit deinem Tagebuch und sag einfach, was du gegessen hast
+
+DEINE WOCHE PLANEN
+• Menüplan mit deinen eigenen Lebensmitteln und Rezepten und den Kalorien jedes geplanten Tages gegen dein Ziel
+• Einkaufsliste aus dem Menüplan, nach Abteilungen geordnet und als Text teilbar
+• Reste werden mitgeplant, und eine geplante Mahlzeit ist mit einem Tipp eingetragen
+• Bewertungen von einem bis fünf Sternen, damit du gute Gerichte wiederfindest
+
+AUSWERTUNGEN, DIE WIRKLICH HELFEN
+• Wochen- und Monatsstatistiken
+• Eine Schätzung deines Erhaltungsbedarfs aus deinem Gewichtstrend und dem, was du tatsächlich gegessen hast
+• Sieh, welche Lebensmittel deine Protein-, Kohlenhydrat- und Fettzufuhr bestimmen
+• Tracking-Serien, Mahlzeiten-Timing und Lebensmittelvielfalt
+• Aufschlüsselung jedes Nährstoffs pro Mahlzeit und pro Tag
+• Eine Jahresbilanz ab dem 31. Dezember, mit einer Karte zum Teilen
+
+FÜR DAS iPHONE GEMACHT
+• Homescreen- und Sperrbildschirm-Widgets zum Eintragen mit einem Tipp
+• Steuerelemente im Kontrollzentrum für Scannen, Schnelleintrag und Fasten
+• Apple-Watch-App – per Sprache, Favoriten oder Zuletzt unterwegs eintragen
+• Apple Health: Gewicht und Schlaf importieren, Gewicht, Schlaf und Nährwerte zurückschreiben und Tagesziele um die im Training verbrannten Kalorien erhöhen
+• Fasten-Timer mit Live Activity
+• Erinnerungen für Gewicht, Mahlzeiten und Schlaf
+• Mit Siri Essen eintragen oder den Tagesstand abfragen
+
+FUNKTIONIERT OFFLINE
+Jedes Gerät speichert dein Tagebuch lokal und gleicht konfliktfrei ab, sobald du wieder online bist. Logge im Flugzeug, im Kellerstudio oder überall ohne Empfang.
+
+OHNE KONTO NUTZBAR
+Du möchtest alles auf dem Gerät behalten? Starte im lokalen Modus: kein Konto, und dein Tagebuch landet nie auf unserem Server. Meldest du dich später an, wandern deine lokalen Daten in dein Konto.
+
+NUR FÜR DICH
+• Kostenlos, ohne Werbung und ohne Käufe
+• Keine Tracking-SDKs, kein Datenverkauf
+• Lösche dein Konto und sämtliche Daten jederzeit direkt in der App
+• Der vollständige Quellcode ist öffentlich
+
+Es gibt zusätzlich eine Web-App, damit dasselbe Tagebuch in jedem Browser verfügbar ist.
+
+Bissbilanz ist kein Medizinprodukt und dient nicht dazu, Krankheiten zu diagnostizieren, zu behandeln, zu heilen oder ihnen vorzubeugen.
