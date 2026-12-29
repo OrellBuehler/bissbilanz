@@ -217,16 +217,12 @@
 	const defaultMealSet = new Set(DEFAULT_MEAL_TYPES as readonly string[]);
 
 	const buildMealOrder = (order: string[]) => {
-		mealOrder = order.map((name) => ({
+		const names = new Set([...order, ...mealTypes.map((mt) => mt.name)]);
+		mealOrder = [...names].map((name) => ({
 			id: name,
 			name,
 			isDefault: defaultMealSet.has(name)
 		}));
-		for (const mt of mealTypes) {
-			if (!order.includes(mt.name)) {
-				mealOrder = [...mealOrder, { id: mt.name, name: mt.name, isDefault: false }];
-			}
-		}
 	};
 
 	const loadMealTypes = async () => {

@@ -52,6 +52,20 @@ struct RatingTests {
         #expect(try JSONDecoder().decode(RatingPatch.self, from: queued) == .stars(nil))
     }
 
+    @Test("A food with another rating is another value, or SwiftUI keeps drawing the old one")
+    func ratedFoodDiffers() throws {
+        let food = try JSONPatch.decode(Food.self, from: [
+            "id": "f1", "userId": "", "name": "Curry", "servingSize": 100, "servingUnit": "g",
+            "calories": 130, "protein": 9, "carbs": 15, "fat": 4, "fiber": 2, "isFavorite": false,
+        ])
+        var rated = food
+        rated.rating = 4
+        #expect(rated != food)
+        #expect(rated.hashValue == food.hashValue)
+        rated.rating = nil
+        #expect(rated == food)
+    }
+
     // MARK: - Repositories
 
     @Test("Rating a food changes the local row at once and uploads the stars alone")
@@ -91,6 +105,31 @@ struct RatingTests {
         let food = try #require(harness.foodRepository.food(id: "f1"))
         #expect(food.rating == nil)
         #expect(food.ratingNote == "Zu süss")
+    }
+
+    @Test("Removing the rating clears stars and note in one update, and both can be put back")
+    func removesTheVerdict() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.foodRepository
+        try insertFood(harness, id: "f1", name: "Curry", rating: 4, note: "Zu süss")
+        let removal = RatingPatch.verdict(stars: nil, note: nil)
+
+        let removed = try await repo.rate(id: "f1", removal)
+
+        #expect(removed.rating == nil)
+        #expect(removed.ratingNote == nil)
+        guard case let .rateFood(_, patch)? = harness.syncManager.queuedRows().last?.operation() else {
+            Issue.record("expected a queued rating")
+            return
+        }
+        #expect(patch == removal)
+        let sent = try JSONPatch.dictionary(of: patch)
+        #expect(sent["rating"] is NSNull)
+        #expect(sent["ratingNote"] is NSNull)
+
+        let restored = try await repo.rate(id: "f1", .verdict(stars: 4, note: "Zu süss"))
+        #expect(restored.rating == 4)
+        #expect(restored.ratingNote == "Zu süss")
     }
 
     @Test("A food not uploaded yet carries its rating in the queued create, and an edit keeps it")

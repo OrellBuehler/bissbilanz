@@ -12,6 +12,8 @@
     <string name="rating_note">Note</string>
     <string name="rating_note_placeholder">What was good, what wasn\'t?</string>
     <string name="rating_note_quote">“%1$s”</string>
+    <string name="rating_remove">Remove</string>
+    <string name="rating_remove_spoken">Remove rating</string>
     <string name="rating_save_failed">Couldn\'t save the rating</string>
 
     <!-- Foods: the Rated tab. -->

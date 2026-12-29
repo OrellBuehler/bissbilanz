@@ -48,7 +48,8 @@
 <p class="mb-6">
 	Gib einem Lebensmittel oder Rezept auf seiner Seite einen bis fünf Sterne und auf Wunsch eine
 	Notiz: praktisch für Fertiggerichte, die du wieder bestellen willst oder eben nicht. Tippe noch
-	einmal auf denselben Stern, um die Bewertung zu löschen. Der Tab <strong>Bewertet</strong> unter Lebensmittel
-	zeigt alles Bewertete, das Beste zuerst. Sobald du etwas bewertet hast, fragt die Seite Heute höchstens
-	einmal am Tag, wie die grösste noch unbewertete Mahlzeit von gestern war.
+	einmal auf denselben Stern, um die Sterne zu löschen, oder auf <strong>Entfernen</strong>, um
+	Sterne und Notiz zu löschen. Der Tab <strong>Bewertet</strong> unter Lebensmittel zeigt alles Bewertete,
+	das Beste zuerst. Sobald du etwas bewertet hast, fragt die Seite Heute höchstens einmal am Tag, wie
+	die grösste noch unbewertete Mahlzeit von gestern war.
 </p>

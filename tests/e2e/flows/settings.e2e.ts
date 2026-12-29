@@ -80,3 +80,36 @@ test('add a reminder from the reminders tab', async ({ page }) => {
 	await expect(list).toContainText('07:30');
 	await expect(list).toContainText('Mon, Tue, Wed, Thu, Fri, Sat');
 });
+
+test('a new custom meal joins the list and the saved order', async ({ page }) => {
+	const list = page.locator('.ssl-root').first();
+	await page.getByLabel('Add meal type').fill('Second breakfast');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(list.locator('.ssl-item').filter({ hasText: 'Second breakfast' })).toHaveCount(1);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				async () => (await (await fetch('/api/preferences')).json()).preferences.mealOrder
+			)
+		)
+		.toEqual(['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Second breakfast']);
+	await expect(page.getByRole('heading', { name: 'Settings', exact: true }).first()).toBeVisible();
+});
+
+test('a custom meal from another device shows before the saved order arrives', async ({ page }) => {
+	await expect(page.locator('.ssl-item')).toHaveCount(4);
+	await page.evaluate(() =>
+		fetch('/api/meal-types', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ name: 'Late snack', sortOrder: 1 })
+		})
+	);
+	await page.route('**/api/preferences', async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 2000));
+		await route.continue();
+	});
+	await page.reload();
+	await expect(page.locator('.ssl-item').filter({ hasText: 'Late snack' })).toHaveCount(1);
+	await expect(page.locator('.ssl-item')).toHaveCount(5);
+});
