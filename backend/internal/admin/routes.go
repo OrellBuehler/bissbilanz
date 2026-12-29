@@ -1,10 +1,14 @@
 package admin
 
 import (
+	"errors"
+
+	"github.com/OrellBuehler/bissbilanz/backend/internal/accountmerge"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/claude"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/signin"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 )
 
@@ -206,6 +210,34 @@ func Routes(r *web.Router) {
 				return nil, err
 			}
 			return web.JSON(js.NewObject("access", access)), nil
+		}),
+	})
+
+	r.Handle("/api/admin/users/[id]/merge", web.Methods{
+		POST: api.Try(func(e *web.Event) (*web.Response, error) {
+			actor, err := RequireActor(e)
+			if err != nil {
+				return nil, err
+			}
+			id, err := api.UUID(e.Params["id"])
+			if err != nil {
+				return nil, err
+			}
+			choice, err := api.Parse[accountmerge.Choice](e, "adminUserMergeSchema")
+			if err != nil {
+				return nil, err
+			}
+			if err := signin.RequireConfirmation(e.Ctx(), e.Locals.Session); err != nil {
+				var refused *signin.AuthError
+				if errors.As(err, &refused) {
+					return web.JSONStatus(refused.Status(), js.NewObject("error", refused.Error(), "code", refused.Code)), nil
+				}
+				return nil, err
+			}
+			if err := accountmerge.Merge(e.Ctx(), actor, id, choice); err != nil {
+				return nil, err
+			}
+			return web.JSON(js.NewObject("ok", true)), nil
 		}),
 	})
 }

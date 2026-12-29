@@ -64,6 +64,7 @@ const map: [RegExp, string][] = [
 	],
 	[/^routes\/(api\/oauth|token|authorize|\.well-known)/, 'authroutes'],
 	[/^lib\/auth-rules\.ts/, 'auth'],
+	[/^lib\/server\/account-merge\.ts/, 'accountmerge'],
 	[/^lib\/server\/(auth-|oidc|apple-|mobile-auth|account\.ts|local-auth\/)/, 'signin'],
 	[/^routes\/api\/(auth)\//, 'signin/routes'],
 

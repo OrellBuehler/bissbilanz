@@ -5,7 +5,7 @@ package db
 import "time"
 
 var (
-	AdminAuditActionValues         = []string{"admin.grant", "admin.revoke", "claude_access.grant", "claude_access.revoke", "claude_access.update", "settings.claude_enabled", "settings.claude_models", "ai_model.create", "ai_model.update", "ai_model.delete"}
+	AdminAuditActionValues         = []string{"admin.grant", "admin.revoke", "claude_access.grant", "claude_access.revoke", "claude_access.update", "settings.claude_enabled", "settings.claude_models", "ai_model.create", "ai_model.update", "ai_model.delete", "account.merge"}
 	AIModelProviderValues          = []string{"openrouter"}
 	AITaskProcessedByKindValues    = []string{"assistant", "on_device", "private_cloud", "claude"}
 	AITaskProcessedByValues        = []string{"assistant", "on_device", "private_cloud"}

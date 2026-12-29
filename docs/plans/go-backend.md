@@ -34,7 +34,7 @@ client -> Go server (PORT) -> PostgreSQL, uploads, outside services
    server on two copies of one database, sends each request to both and compares status, headers,
    body bytes, every database row, uploaded files and calls to outside services.
 2. **Recorded answers** of the TypeScript functions for calculations, validation (57,000 inputs
-   for 286 schemas), number and date texts, time zones and translated texts.
+   for 287 schemas), number and date texts, time zones and translated texts.
 3. **Two gates against blind spots:** which endpoints and documented statuses no scenario has
    compared, and which lines of Go nothing has run.
 4. **A review of every part** by someone who did not write it, against the TypeScript code.
