@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import {
 	foods,
 	foodEntries,
+	oauthClients,
 	recipes,
 	recipeIngredients,
 	sessions,
@@ -257,6 +258,25 @@ export async function endConfirmations() {
 	const client = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
 	try {
 		await drizzle(client).update(sessions).set({ confirmedAt: null });
+	} finally {
+		await client.end();
+	}
+}
+
+/** A client the test user registered under Settings › MCP. */
+export async function addOAuthClient(clientId: string, redirectUri: string) {
+	const client = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+	try {
+		await drizzle(client)
+			.insert(oauthClients)
+			.values({
+				userId: TEST_USER_ID,
+				clientId,
+				clientName: 'Test assistant',
+				allowedRedirectUris: [redirectUri],
+				tokenEndpointAuthMethod: 'none'
+			})
+			.onConflictDoNothing();
 	} finally {
 		await client.end();
 	}
