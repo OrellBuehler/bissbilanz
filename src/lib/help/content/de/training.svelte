@@ -18,8 +18,9 @@
 	den Sätzen, den Gewichtsschritt oder die Notiz zu ändern; das nächste Workout mit ihr beginnt
 	damit.
 	<strong>Alle Übungen</strong> zeigt das ganze Workout: Dort verschiebst, tauschst, überspringst oder
-	entfernst du eine Übung oder verbindest sie mit der nächsten zu einem Supersatz. Im Browser hörst du
-	das Ende einer Pause nur, solange die Seite offen ist.
+	entfernst du eine Übung oder verbindest sie mit der nächsten zu einem Supersatz. Das Ende einer Pause
+	hörst du, solange das Workout auf dem Bildschirm ist; sonst können dich die Apps für iPhone und Android
+	benachrichtigen.
 </p>
 <p class="mb-6">
 	Nach dem letzten Satz einer Übung fragt Bissbilanz, wie viele Wiederholungen noch gegangen wären.

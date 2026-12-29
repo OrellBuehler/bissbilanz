@@ -15,8 +15,9 @@
 	instead, one side after the other where that applies. You can add sets and warm-ups at any time.
 	Tap the name of the exercise to change the rest between sets, the weight step or the note; the
 	next workout with it starts with them. <strong>All exercises</strong> lists the whole workout: reorder,
-	swap, skip or remove an exercise there, or join it with the next one as a superset. In the browser,
-	keep the page open to hear the end of a rest.
+	swap, skip or remove an exercise there, or join it with the next one as a superset. The end of a rest
+	sounds while the workout is on the screen; the iPhone and Android apps can also notify you when it is
+	not.
 </p>
 <p class="mb-6">
 	After the last set of an exercise Bissbilanz asks how many more repetitions were possible. In
