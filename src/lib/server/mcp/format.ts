@@ -78,7 +78,7 @@ export const formatDailyStatus = ({
 	const byMeal: Record<
 		string,
 		{ calories: number; protein: number; carbs: number; fat: number; fiber: number }
-	> = {};
+	> = Object.create(null);
 	for (const entry of entries) {
 		const meal = entry.mealType ?? 'Other';
 		if (!byMeal[meal]) byMeal[meal] = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };

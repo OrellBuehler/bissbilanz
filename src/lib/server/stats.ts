@@ -127,7 +127,7 @@ export const getMealBreakdown = async (
 	endDate: string
 ): Promise<Array<{ mealType: string } & MacroTotals>> => {
 	const entries = await listEntriesByDateRange(userId, startDate, endDate);
-	const groups: Record<string, MacroTotals> = {};
+	const groups: Record<string, MacroTotals> = Object.create(null);
 	for (const entry of entries) {
 		const key = entry.mealType;
 		if (!groups[key]) groups[key] = emptyTotals();

@@ -23,6 +23,27 @@ describe('formatDailyStatus', () => {
 		expect(result.totals.calories).toBe(1100);
 	});
 
+	test('keeps the meal type names as they are', () => {
+		const names = ['Lunch', 'constructor', '__proto__', 'toString'];
+		const result = formatDailyStatus({
+			entries: names.map((mealType) => ({
+				mealType,
+				calories: 100,
+				protein: 10,
+				carbs: 20,
+				fat: 5,
+				fiber: 2,
+				servings: 2
+			})),
+			goals: null
+		});
+		expect(Object.entries(result.byMeal)).toEqual(
+			names.map((name) => [name, { calories: 200, protein: 20, carbs: 40, fat: 10, fiber: 4 }])
+		);
+		expect(Object.keys(JSON.parse(JSON.stringify(result.byMeal)))).toEqual(names);
+		expect(Object.keys(Object.prototype)).toEqual([]);
+	});
+
 	test('leaves goals untouched when activity goal adjustment is disabled', () => {
 		const result = formatDailyStatus({
 			entries: [],
