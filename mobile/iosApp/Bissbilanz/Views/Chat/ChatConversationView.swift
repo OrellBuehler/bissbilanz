@@ -86,6 +86,11 @@ struct ChatConversationView: View {
             .onDisappear {
                 store.close(route.id)
             }
+            .onChange(of: store.replacement) { _, replacement in
+                guard let replacement, replacement.shownId == route.id else { return }
+                store.replacement = nil
+                onOpen(replacement.route)
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background {
                     wasBackgrounded = true
