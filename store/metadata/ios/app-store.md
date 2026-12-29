@@ -1,10 +1,10 @@
 # App Store metadata (en-US primary, de-DE localization)
 
-App Store Connect listing copy for the first public release (previously used for the TestFlight beta information sheet).
+App Store Connect listing copy. The app is public; every new version starts with the texts of the one before, so change them there too.
 
 ## Name
 
-Bissbilanz — Calorie Tracker (de: Bissbilanz — Kalorienzähler)
+Bissbilanz - Calorie Tracker (de: Bissbilanz — Kalorienzähler)
 
 ## Subtitle (30 chars max)
 
@@ -18,41 +18,15 @@ Bissbilanz — Calorie Tracker (de: Bissbilanz — Kalorienzähler)
 
 ## Description
 
-Base copy is `store/metadata/android/<locale>/full_description.txt`, but two spots there are Android-specific and need editing before pasting into App Store Connect — the shared file is Play-accurate, not verbatim-portable:
-
-1. In the "LOG FAST" / "SCHNELL EINTRAGEN" section, replace the widgets bullet — drop the Wear OS mention (Wear OS doesn't exist on iOS; Apple Watch is covered in the iOS-only paragraph below):
-   - en: `• Home-screen widgets for logging with one tap`
-   - de: `• Homescreen-Widgets zum Eintragen mit einem Tipp`
-2. Remove the "HEALTH CONNECT" / same-named section entirely (Android-only API) — Apple Health is covered in the iOS-only paragraph below instead.
-
-Then add this iOS-only paragraph before the closing "ONLY FOR YOU" / "NUR FÜR DICH" section:
-
-- en:
-
-  ```
-  MADE FOR iPHONE
-  • Home-screen and lock-screen widgets for one-tap logging
-  • Apple Watch app for logging on the go
-  • Apple Health: import weight, sleep and workout calories, write back weight, sleep and nutrition
-  • Fasting timer with Live Activity
-  • Ask Siri to log food or check today's stats
-  ```
-
-- de:
-
-  ```
-  FÜR DAS iPHONE GEMACHT
-  • Homescreen- und Sperrbildschirm-Widgets zum Loggen mit einem Tipp
-  • Apple-Watch-App für unterwegs
-  • Apple Health: Gewicht, Schlaf und Trainingskalorien importieren, Gewicht, Schlaf und Nährwerte zurückschreiben
-  • Fasten-Timer mit Live Activity
-  • Mit Siri Essen loggen oder den Tagesstand abfragen
-  ```
+Full texts, paste-ready (4000 characters at most): `store/metadata/ios/en-US/description.txt` and
+`store/metadata/ios/de-DE/description.txt`. They share most lines with the Play texts in
+`store/metadata/android/<locale>/full_description.txt`; change both together. The texts for
+"What's New" are in `store/metadata/whats-new.md`.
 
 ## Keywords (100 chars)
 
-- en: `calorie,counter,macro,tracker,food,diary,barcode,scanner,protein,diet,nutrition,fasting`
-- de: `kalorien,zähler,makro,tracker,ernährung,tagebuch,barcode,scanner,protein,diät,fasten`
+- en: `counter,macro,food,diary,barcode,scanner,protein,diet,nutrition,fasting,weight,meal,kcal,health`
+- de: `kalorien,zähler,makro,tracker,ernährung,tagebuch,barcode,scanner,protein,diät,fasten,gewicht`
 
 ## URLs
 

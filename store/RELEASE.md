@@ -22,7 +22,7 @@ use is a custom **closed track named "beta-track"**, not Play's standard
 2. Verify the build (install via the internal-testers link).
 3. **Promote → beta-track** (the closed testing track testers are actually on)
    — reuses the same AAB, no rebuild.
-4. On promotion Play asks for release notes; copy from the GitHub release.
+4. On promotion Play asks for release notes; copy from `store/metadata/whats-new.md`.
 5. Full production: **Promote → Production** from the beta-track release.
 
 Rationale for not automating: a bad web deploy is fixable in minutes; a bad
@@ -37,9 +37,11 @@ formula. Re-running a failed release job gets a fresh, strictly higher
 ## iOS path
 
 1. Build lands in TestFlight automatically; internal group sees it immediately.
-2. For the first public release: create a version in App Store Connect, attach
-   the build, fill metadata from `store/metadata/ios/app-store.md`, and submit
-   for App Review.
+2. For a public release: create a version in App Store Connect, attach the
+   build, fill in the texts from `store/metadata/ios/` and
+   `store/metadata/whats-new.md`, and submit for App Review. A new record type
+   in the local schema has to be deployed to production in the CloudKit
+   Dashboard first.
 3. (Pre-production only, for reference: the external group "Bissbilanz
    Testers" needed **Beta App Review** (~1 day) the first time it was used,
    submitted from TestFlight → the external group; its public link is
@@ -61,15 +63,17 @@ Rendered by `store/promo/` into `store/promo/out/` and uploaded on 2026-11-25:
       need a 14-day / 12-tester **closed** test before production. The
       existing closed "beta-track" (not the standard "Open testing" track,
       which is unused) may already satisfy this — verify tester count and
-      duration in the Console before requesting production access.
+      duration in the Console before requesting production access. As of
+      2026-12-29 the production track has never had a release, and "beta-track"
+      is limited to Austria and Switzerland.
 - [ ] Play: a stale `alpha` track draft (1.35.0) exists — confirm whether it
       still needs cleaning up before the first production release.
 - [ ] Play: do the Health apps declaration and Data safety form cover the
       workout permissions (exercise, active calories burned; Fitness info)?
       See `store/play-data-safety.md`.
-- [ ] App Store: has Beta App Review ever passed for the external group?
-- [ ] App Store: App Privacy labels filled? (Prepared in
-      `store/metadata/ios/app-store.md`.)
+- [x] App Store: the app is public in all territories.
+- [x] App Store: App Privacy labels are published (see
+      `store/metadata/ios/app-store.md`).
 - [x] App Store: `mobile/iosApp/Bissbilanz/PrivacyInfo.xcprivacy` declares the
       collected data types from the App Privacy labels. The widget and watch
       targets make no network calls and declare none.
