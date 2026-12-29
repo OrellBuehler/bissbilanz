@@ -12,7 +12,9 @@ SIGN-IN: The app offers two modes on first launch:
    cross-device sync are available. You can review the entire app this way.
 2. Sign in with an account, used for sync with the web app. Infomaniak,
    Google and Sign in with Apple are offered; on iOS, Sign in with Apple
-   runs natively. Demo account credentials are provided below.
+   runs natively. "Continue with a passkey" is only for people who added a
+   passkey to their account on the web. Demo account credentials are
+   provided below.
 
 CAMERA: used only for barcode scanning and on-device nutrition-label OCR,
 reached from the dashboard's "+" button → Scan. Frames are processed on
@@ -49,7 +51,9 @@ SIGN-IN: The app offers two modes on first launch:
    cross-device sync are available. You can review the entire app this way.
 2. Sign in with an account, used for sync with the web app. Infomaniak,
    Google and Sign in with Apple are offered; Sign in with Apple runs
-   natively. Demo account credentials (Infomaniak) are provided above.
+   natively. "Continue with a passkey" is only for people who added a passkey
+   to their account on the web. Demo account credentials (Infomaniak) are
+   provided above.
 
 SERVER: The app uses the official Bissbilanz server by default; please review
 with it. The "Server" option on the sign-in screen is for people who run their

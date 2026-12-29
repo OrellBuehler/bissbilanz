@@ -10,7 +10,8 @@ const MEAL_TYPE_ALIASES: Record<string, DefaultMealType> = {
 };
 
 export const normalizeMealType = (value: string): string => {
-	return MEAL_TYPE_ALIASES[value.toLowerCase()] ?? value;
+	const key = value.toLowerCase();
+	return Object.hasOwn(MEAL_TYPE_ALIASES, key) ? MEAL_TYPE_ALIASES[key] : value;
 };
 
 export const mergeMealTypes = (defaults: string[], custom: string[]) => {

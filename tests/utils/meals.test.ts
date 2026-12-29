@@ -30,6 +30,10 @@ describe('normalizeMealType', () => {
 		expect(normalizeMealType('Brunch')).toBe('Brunch');
 		expect(normalizeMealType('Late Night')).toBe('Late Night');
 	});
+
+	test.each(['constructor', '__proto__', '__PROTO__'])('passes %s through', (name) => {
+		expect(normalizeMealType(name)).toBe(name);
+	});
 });
 
 describe('mergeMealTypes', () => {
