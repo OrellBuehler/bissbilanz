@@ -128,7 +128,7 @@ if [ -z "$dump" ]; then
 else
 	need_disk $((15 * $(du -k "$dump" | cut -f1) / 1024 + 2 * $(du -sk "$uploads" | cut -f1) / 1024 + 1500))
 	cp "$settings" "$work/live.env"
-	grep -vE '^(ANTHROPIC_|OPENROUTER_|VAPID_|APNS_|FDC_|SENTRY_|PUBLIC_SENTRY_|DATABASE_URL|UPLOAD_DIR|PORT|HOST)' "$settings" >"$work/safe.env" || true
+	grep -vE '^(ANTHROPIC_|OPENROUTER_|VAPID_|APNS_|FDC_|SENTRY_|PUBLIC_SENTRY_|DATABASE_URL|UPLOAD_DIR|PORT|HOST|SOCKET_PATH)' "$settings" >"$work/safe.env" || true
 	: >"$work/flags"
 	major=$(docker run --rm -i postgres:18-alpine pg_restore -l <"$dump" | sed -nE 's/.*Dumped from database version: ([0-9]+).*/\1/p')
 	database=${POSTGRES_IMAGE:-postgres:$major-alpine}
