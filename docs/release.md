@@ -191,6 +191,9 @@ docker buildx imagetools create \
   ghcr.io/orellbuehler/bissbilanz:1.44.0                    # the previous good tag (no "v")
 ```
 
+To go back only from the Go backend to the TypeScript one, no other image is needed: see "Switching,
+and back" in `docs/plans/go-backend.md`.
+
 Rolling back the image does not roll back the database. Migrations are expand/contract
 (`docs/api-stability.md`), so the previous image keeps working against the new schema. A
 release whose migration needs reverting requires a hand-written down-migration, or a restore

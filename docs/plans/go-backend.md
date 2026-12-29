@@ -40,8 +40,8 @@ client -> Go server (PORT) -> PostgreSQL, uploads, outside services
 4. **A review of every part** by someone who did not write it, against the TypeScript code.
 5. **Before the switch:** random requests generated from the validation rules, the existing
    integration tests of the repository against the Go server, the API gate
-   (`scripts/api/verify.sh`), then a copy of the production database with read requests answered
-   by both.
+   (`scripts/api/verify.sh`), the browser tests of the web app, then the trial on a copy of the
+   production database.
 
 ## The existing database
 
@@ -54,22 +54,65 @@ client -> Go server (PORT) -> PostgreSQL, uploads, outside services
 
 ## State
 
-Everything is ported and reviewed. What is left before the switch: the changes `main` brings in the
-meantime, and a trial on a copy of the production database.
+Everything is ported and reviewed, and the browser tests pass against the Go server. What is left
+before the switch: the changes `main` brings in the meantime, and the trial on the data of the
+production server.
 
 `bun backend/tools/package-map.ts` lists every file, its place in Go and what depends on what.
 
 ## Switching, and back
 
-1. The image holds both servers and needs no new setting: Go takes the port and starts SvelteKit
-   inside the container.
-2. Try it on a copy of the production database, then deploy it as a normal release.
-3. Back: deploy the previous image, or set the container's command to
-   `bun --smol ./build/index.js`, which runs the TypeScript backend out of the same image. Nothing
-   in the database has to be undone.
+The image holds both servers and needs no new setting: Go takes the port and starts SvelteKit
+inside the container. Every published release is on the production server within minutes
+(`docs/release.md`), so the merge of this branch decides which release is the switch:
+
+1. Releases that must not switch are tagged from `main` before the merge.
+2. The trial (below) passes on the production server.
+3. `main` is merged into the branch one last time, the comparison runs again, and the pull request
+   is merged with green checks, right before the release.
+4. Publish the release. `Verify rollout` waits for the new version to report healthy, as always.
+5. Look at it: open the web app and a phone app, log something, ask over MCP, read the container's
+   log and Sentry. The next reminder and the next AI task show that the background work runs.
+
+Back, when something is wrong:
+
+- **By itself:** a release that does not report healthy is replaced by the previous image.
+- **By hand, without a new image:** set the command of the container to
+  `bun --smol ./build/index.js` (`command:` in the compose file) and recreate it. It runs the
+  TypeScript backend out of the same image.
+- **By hand, with the previous image:** "Rollback" in `docs/release.md`.
+
+Nothing in the database has to be undone, and nobody is signed out, in either direction. A restored
+dump is not needed and would lose what was logged since.
 
 The switch is all or nothing for background work: with `PAGES_ONLY=true` the SvelteKit server
 runs none. A new job in `src/hooks.server.ts` needs its counterpart in `cmd/server/main.go`.
+
+### The trial
+
+`backend/trial/trial.sh`, on the server itself, so that no data leaves it:
+
+```bash
+git clone --depth 1 -b <this branch> https://github.com/OrellBuehler/bissbilanz.git
+bissbilanz/backend/trial/trial.sh
+```
+
+It only reads the running server: it dumps the database, copies the pictures and reads the
+container's settings and limits. Then it starts both servers on their own copy, in containers
+without a way out to the internet, compares them and removes everything. It checks:
+
+- Go starts with the real settings, on the real limits (memory, read-only file system, user).
+- After the start, every row of both copies is the same: Go migrates nothing the other would not.
+- Every read the apps and the web make, for every account: each food, recipe and supplement, each
+  day, month and range, the pictures, the export, the pages, the reading MCP tools.
+- Saves like those of the apps on every account's own data, a merge of foods, and each export
+  restored into a new account, then every row again.
+- The way back: the TypeScript server on the database the Go server has written to.
+
+The report, printed and written to `bissbilanz-trial-<time>.txt`, names routes, fields and counts,
+no names, ids or values. It needs Docker, 5 GB of space, 2 GB of free memory (4 GB to build the
+image, which can also happen elsewhere: see the script) and takes about ten minutes. The live server
+has priority over it.
 
 ## Keeping up with main
 
@@ -91,7 +134,6 @@ Accepted because no client can depend on them:
 - Calls to the AI service carry no `x-stainless-*` headers, which only describe the client library.
 - JSON nested more than 10,000 levels deep is refused; the original stops at about 20,000.
 - An `infinity` timestamp written into the database by hand no longer breaks the account export.
-- Meal types named `constructor` or `__proto__` are ordinary names in MCP texts.
 - Requests to other services offer gzip only as compression.
 - A `HEAD` request is answered with the length of the body it would have; the original often says 0.
 
