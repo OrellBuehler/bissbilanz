@@ -54,6 +54,7 @@
 	};
 
 	const remove = () => {
+		if (removed) return;
 		if (timer) clearTimeout(timer);
 		timer = null;
 		removed = { rating: rating ?? null, ratingNote: draftNote() };
@@ -66,8 +67,15 @@
 		if (!removed) return;
 		draft = removed.ratingNote ?? '';
 		onSave(itemId, removed);
-		removed = null;
 	};
+
+	// Not in undo(): the action would be gone, and the focus with it, until the stars are back.
+	$effect(() => {
+		if (rated) untrack(() => (removed = null));
+	});
+
+	// Keeps the focus in the note, whose blur would send the note beside the removal.
+	const keepFocus = (event: MouseEvent) => event.preventDefault();
 
 	const onInput = () => {
 		dirty = true;
@@ -91,6 +99,7 @@
 		label={rated ? m.ledger_rating_remove_label() : m.ledger_rating_undo()}
 		aria-label={rated ? m.ledger_rating_remove_label() : undefined}
 		class="-mr-2"
+		onmousedown={keepFocus}
 		onclick={rated ? remove : undo}
 	>
 		{rated ? m.ledger_rating_remove() : m.ledger_rating_undo()}

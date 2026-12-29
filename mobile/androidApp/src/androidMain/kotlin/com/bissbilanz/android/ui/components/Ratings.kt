@@ -142,6 +142,7 @@ fun RatingSection(
 ) {
     val stars = ratingOrNull(rating)
     val stored = note.orEmpty()
+    val rated = stars != null || stored.isNotBlank()
     var draft by remember { mutableStateOf(stored) }
     var focused by remember { mutableStateOf(false) }
     var removed by remember { mutableStateOf<RatingEdit.Verdict?>(null) }
@@ -164,6 +165,10 @@ fun RatingSection(
         delay(NOTE_DEBOUNCE_MS)
         commit()
     }
+    // Not on the tap: the action would be gone, and TalkBack's focus with it, until the stars are back.
+    LaunchedEffect(rated) {
+        if (rated) removed = null
+    }
     DisposableEffect(Unit) {
         onDispose { commit() }
     }
@@ -179,15 +184,17 @@ fun RatingSection(
                 )
             }
             val taken = removed
-            if (stars != null || stored.isNotBlank()) {
+            if (rated) {
                 val spoken = stringResource(R.string.rating_remove_spoken)
                 SectionTextAction(
                     stringResource(R.string.rating_remove),
                     onClick = {
-                        removed = RatingEdit.Verdict(stars, draft)
-                        draft = ""
-                        focusManager.clearFocus()
-                        onEdit(RatingEdit.Removed)
+                        if (removed == null) {
+                            removed = RatingEdit.Verdict(stars, draft)
+                            draft = ""
+                            focusManager.clearFocus()
+                            onEdit(RatingEdit.Removed)
+                        }
                     },
                     modifier = Modifier.semantics { contentDescription = spoken },
                 )
@@ -195,7 +202,6 @@ fun RatingSection(
                 SectionTextAction(
                     stringResource(R.string.undo),
                     onClick = {
-                        removed = null
                         draft = taken.note.orEmpty()
                         onEdit(taken)
                     },
@@ -211,7 +217,7 @@ fun RatingSection(
             },
             label = stringResource(R.string.rating_title),
         )
-        if (stars != null || stored.isNotBlank() || draft.isNotBlank() || focused) {
+        if (rated || draft.isNotBlank() || focused) {
             Spacer(modifier = Modifier.height(8.dp))
             LedgerTextArea(
                 value = draft,

@@ -103,6 +103,10 @@ struct RatingSection: View {
         Rating.stars(rating)
     }
 
+    private var isRated: Bool {
+        stars != nil || Rating.note(note) != nil
+    }
+
     private var showsNote: Bool {
         stars != nil || saved != nil || !draft.isEmpty || isNoteFocused
     }
@@ -151,6 +155,9 @@ struct RatingSection: View {
                 draft = received ?? ""
             }
         }
+        .onChange(of: isRated) { _, rated in
+            if rated { removed = nil }
+        }
         .onChange(of: isNoteFocused) { _, focused in
             if !focused { commit() }
         }
@@ -161,6 +168,7 @@ struct RatingSection: View {
     }
 
     private func remove() {
+        guard removed == nil else { return }
         commitTask?.cancel()
         commitTask = nil
         removed = RatingPatch.verdict(stars: stars, note: draft)
@@ -170,8 +178,9 @@ struct RatingSection: View {
         onEdit(.verdict(stars: nil, note: nil))
     }
 
+    /// The verdict stays in `removed` until the stars are back, or the action would
+    /// be gone for a moment and the VoiceOver focus with it.
     private func restore(_ verdict: RatingPatch) {
-        removed = nil
         saved = verdict.ratingNote ?? nil
         draft = saved ?? ""
         onEdit(verdict)
