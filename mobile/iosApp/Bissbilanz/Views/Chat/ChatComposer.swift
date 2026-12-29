@@ -38,6 +38,9 @@ struct ChatComposer: View {
     @State private var photosNotice: String?
     @State private var showPhotoPicker = false
     @State private var showCamera = false
+    /// The same chat can be open on another tab: only the composer on screen
+    /// takes shared photos.
+    @State private var isOnScreen = false
     @State private var voice = VoiceInputController()
     @FocusState private var isFocused: Bool
 
@@ -116,12 +119,13 @@ struct ChatComposer: View {
         .padding(.top, 10)
         .padding(.bottom, 14)
         .onAppear {
+            isOnScreen = true
             text = store.draft(for: conversationId)
             images = store.attachments(for: conversationId)
             takeSharedPhotos()
         }
         .onChange(of: store.readyPhotos(for: conversationId)?.id) { _, ready in
-            guard ready != nil else { return }
+            guard ready != nil, isOnScreen else { return }
             takeSharedPhotos()
         }
         .onChange(of: text) { _, newValue in
@@ -149,7 +153,10 @@ struct ChatComposer: View {
             loadPhotos(items)
         }
         .task { await voice.refreshAvailability() }
-        .onDisappear { voice.cancel() }
+        .onDisappear {
+            isOnScreen = false
+            voice.cancel()
+        }
         .photosPicker(
             isPresented: $showPhotoPicker,
             selection: $pickerItems,

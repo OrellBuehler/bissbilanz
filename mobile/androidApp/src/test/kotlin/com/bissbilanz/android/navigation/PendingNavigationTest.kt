@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -24,6 +25,7 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [31], application = PendingNavigationTest.TestApp::class)
@@ -176,6 +178,30 @@ class PendingNavigationTest {
     }
 
     @Test
+    fun sharedImagesLeaveTheChatOnScreenWhereItIs() = assertShareKeepsTheChat(listOf("dashboard", "chat", "settings"))
+
+    @Test
+    fun sharedImagesLeaveAChatOpenedFromAnotherScreenWhereItIs() = assertShareKeepsTheChat(listOf("dashboard", "settings"))
+
+    private fun assertShareKeepsTheChat(barRoutes: List<String>) {
+        composeTestRule.setContent { NavShell(barRoutes = barRoutes) }
+        awaitText("dashboard screen")
+        composeTestRule.runOnIdle { shellNavController.openDestination("chat", barRoutes) }
+        awaitText("chat screen")
+        val entry = composeTestRule.runOnIdle { shellNavController.currentBackStackEntry }
+
+        val share = PendingChatShare.Request(listOf(byteArrayOf(1)))
+        PendingChatShare.request(share)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.runOnIdle {
+            assertSame(entry, shellNavController.currentBackStackEntry)
+            assertEquals(1, chatOpened)
+        }
+        PendingChatShare.consume(share)
+    }
+
+    @Test
     fun sharedImagesAreDroppedWhenTheChatNeedsAnAccount() {
         PendingChatShare.request(PendingChatShare.Request(listOf(byteArrayOf(1))))
 
@@ -299,6 +325,7 @@ class PendingNavigationTest {
 
     private lateinit var shellNavController: NavHostController
     private lateinit var shellLanding: LandingTab
+    private var chatOpened = 0
 
     /** The route on top and the one under it. */
     private fun NavHostController.topRoutes(): List<String?> =
@@ -330,7 +357,10 @@ class PendingNavigationTest {
                 composable("weight") { Text("weight screen") }
                 composable("weight-entry") { Text("weight entry screen") }
                 composable("food-package-import") { Text("package screen") }
-                composable("chat") { Text("chat screen") }
+                composable("chat") {
+                    LaunchedEffect(Unit) { chatOpened++ }
+                    Text("chat screen")
+                }
             }
         }
     }
