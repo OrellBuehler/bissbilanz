@@ -103,16 +103,18 @@ without a way out to the internet, compares them and removes everything. It chec
 
 - Go starts with the real settings, on the real limits (memory, read-only file system, user).
 - After the start, every row of both copies is the same: Go migrates nothing the other would not.
-- Every read the apps and the web make, for every account: each food, recipe and supplement, each
-  day, month and range, the pictures, the export, the pages, the reading MCP tools.
-- Saves like those of the apps on every account's own data, a merge of foods, and each export
+- The reads the apps and the web make, for the 25 busiest accounts (`--users`): foods, recipes and
+  supplements, days, months and ranges, the pictures, the export, the pages, the reading MCP tools.
+- Saves like those of the apps on each of these accounts' own data, a merge of foods, and each export
   restored into a new account, then every row again.
 - The way back: the TypeScript server on the database the Go server has written to.
 
 The report, printed and written to `bissbilanz-trial-<time>.txt`, names routes, fields and counts,
-no names, ids or values. It needs Docker, 5 GB of space, 2 GB of free memory (4 GB to build the
-image, which can also happen elsewhere: see the script) and takes about ten minutes. The live server
-has priority over it.
+no names, ids or values (with `--show` it does). The log of a server that does not start is shown on
+the terminal only. It needs Docker, 5 GB of space, 2 GB of free memory (4 GB to build the image,
+which can also happen elsewhere: see the script) and takes about ten minutes. Its containers yield
+the processor to the live server; building the image and the load of the dump on the database do
+not. The built image `bissbilanz-trial` stays.
 
 ## Keeping up with main
 
