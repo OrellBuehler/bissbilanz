@@ -41,6 +41,15 @@ struct MealPlanTextTests {
         )
     }
 
+    @Test("A range of one day names it once")
+    func range() {
+        let monday = MealPlanText.dayMonth("2026-06-08")
+        let sunday = MealPlanText.dayMonth("2026-06-14")
+        #expect(MealPlanText.range(from: "2026-06-08", to: "2026-06-08") == monday)
+        #expect(MealPlanText.range(from: "2026-06-08", to: "2026-06-14")
+            == L10n.mealPlanRange(from: monday, to: sunday))
+    }
+
     @Test("A caption lists only what applies, in order")
     func caption() {
         L10n.currentLocale = .en
