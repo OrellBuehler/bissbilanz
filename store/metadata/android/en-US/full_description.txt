@@ -18,11 +18,18 @@ LOG FAST
 • Home-screen widgets and a Wear OS app for logging with one tap
 • AI-assisted logging — connect Claude, ChatGPT or another MCP client to your diary and just say what you ate: foods are found, portions estimated and logged for you
 
+PLAN YOUR WEEK
+• Meal plan with your own foods and recipes, and the calories of each planned day against your goal
+• Shopping list built from the plan, grouped by department and shareable as text
+• Leftovers are planned in, and a planned meal is logged with one tap
+• Ratings from one to five stars, so you find the dishes you liked again
+
 INSIGHTS THAT ACTUALLY HELP
 • Weekly and monthly statistics
 • An estimate of your maintenance calories from your weight trend and what you actually ate
 • Streaks, meal timing and food diversity
 • A breakdown of every nutrient per meal and per day
+• A year in review from 31 December, with a card to share
 
 WORKS OFFLINE
 Every device stores your diary locally and syncs conflict-free once you're back online. Log on a plane, in a basement gym, or anywhere without reception.
