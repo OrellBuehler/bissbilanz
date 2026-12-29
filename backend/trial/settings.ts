@@ -28,11 +28,37 @@ const usable = given.filter((line) => !OWN.test(line) && !line.includes('\n'));
 const file = (lines: string[]) => lines.map((line) => `${line}\n`).join('');
 writeFileSync(`${dir}/live.env`, file(usable));
 writeFileSync(`${dir}/safe.env`, file(usable.filter((line) => !OUTSIDE.test(line))));
-writeFileSync(`${dir}/database.env`, `LIVE_DATABASE_URL=${env.get('DATABASE_URL') ?? ''}\n`);
-writeFileSync(
-	`${dir}/uploads`,
-	posix.resolve(app.Config.WorkingDir || '/', env.get('UPLOAD_DIR') || './uploads')
-);
+/**
+ * The database as the settings libpq reads, taken apart the way postgres.js does it: a URL would
+ * show the password in the process list, and libpq does not read every URL the server takes.
+ */
+const libpq = (address: string) => {
+	const after = address.slice(address.indexOf('://') + 3).split(/[?/]/)[0];
+	const hosts = decodeURIComponent(after.slice(after.indexOf('@') + 1));
+	const url = new URL(address.replace(hosts, hosts.split(',')[0]));
+	const user = decodeURIComponent(url.username) || env.get('PGUSER');
+	const ssl = url.searchParams.get('sslmode') ?? url.searchParams.get('ssl');
+	const settings = {
+		PGHOST: url.hostname.replace(/^\[|\]$/g, '') || env.get('PGHOST') || 'localhost',
+		PGPORT: url.port || env.get('PGPORT'),
+		PGUSER: user,
+		PGPASSWORD: decodeURIComponent(url.password) || env.get('PGPASSWORD'),
+		PGDATABASE: decodeURIComponent(url.pathname.slice(1)) || env.get('PGDATABASE') || user,
+		PGSSLMODE: ssl === 'true' ? 'require' : ssl === 'false' ? 'disable' : ssl,
+		PGSSLROOTCERT: ssl === 'verify-full' ? 'system' : undefined
+	};
+	return Object.entries(settings).flatMap(([name, value]) => (value ? [`${name}=${value}`] : []));
+};
+try {
+	writeFileSync(`${dir}/database.env`, file(libpq(env.get('DATABASE_URL') ?? '')));
+} catch {
+	// The error would name the address, with its password.
+	console.log('✗ DATABASE_URL of the running container cannot be read');
+	process.exit(1);
+}
+const uploads = posix.resolve(app.Config.WorkingDir || '/', env.get('UPLOAD_DIR') || './uploads');
+writeFileSync(`${dir}/uploads`, uploads);
+writeFileSync(`${dir}/user`, app.Config.User || image.Config.User || 'root');
 
 const host = app.HostConfig;
 const flags: string[] = [];
@@ -70,6 +96,15 @@ for (const name of ['NODE_EXTRA_CA_CERTS', 'REUSE_PORT', 'IPV6_ONLY']) {
 }
 if ((app.Mounts ?? []).some((mount: any) => /\/\.env[^/]*$/.test(mount.Destination))) {
 	say(false, 'the settings come from a mounted .env file, which the Go server does not read');
+}
+const mounted = (app.Mounts ?? []).some((mount: any) =>
+	`${uploads}/`.startsWith(`${mount.Destination}/`)
+);
+if (!mounted) {
+	say(
+		false,
+		'the pictures are on no volume: they are not compared, and a new container loses them'
+	);
 }
 const pool = Number(env.get('DATABASE_POOL_MAX') || 10);
 console.log(`  connections to the database: up to ${pool * 2} instead of ${pool}`);

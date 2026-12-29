@@ -32,53 +32,101 @@ while [ $# -gt 0 ]; do
 	esac
 done
 
+exec 9<"$0"
+flock -n 9 || { echo 'A trial is running already.' && exit 2; }
 work=$(mktemp -d)
 # The live server goes first when both want the processor.
 gentle=(--cpu-shares 128)
+# For containers that do one thing and go: --init so that an interrupt reaches the program, and no
+# log, because the log driver would keep a second copy of the dump, or send it elsewhere.
+helper=(--rm --init --log-driver none "${gentle[@]}")
+remove_helpers() {
+	docker rm -fv $name-live $name-read $name-copy $name-compare >/dev/null 2>&1 || true
+}
 remove() {
+	remove_helpers
 	docker rm -fv $name-db $name-ts $name-go $name-back $name-settings >/dev/null 2>&1 || true
 	docker network rm $name >/dev/null 2>&1 || true
 	docker volume rm $name-ts $name-go >/dev/null 2>&1 || true
 }
 finish() {
+	trap '' INT TERM HUP
+	if [ -z "$keep" ]; then remove; else remove_helpers; fi
 	rm -rf "$work"
-	if [ -z "$keep" ]; then remove; fi
 }
 trap finish EXIT
+# Without this, bash goes on with the next step when the interrupted program ends by itself.
+trap 'exit 130' INT TERM HUP
 remove
-exec > >(tee "bissbilanz-trial-$(date +%Y%m%d-%H%M).txt") 2>&1
+# What may hold data goes to the terminal only, through 3.
+exec 3>&2
+exec > >(
+	trap '' INT TERM HUP
+	exec tee "bissbilanz-trial-$(date +%Y%m%d-%H%M).txt"
+) 2>&1
 echo "Trial of the Go backend, $(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo 'unknown version')"
+
+# A full disk or a machine out of memory would stop the live server too.
+need_memory() {
+	local free
+	free=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
+	[ "$free" -ge "$1" ] || { echo "✗ $2 needs $1 MB of free memory, there are $free MB" && exit 2; }
+}
+# The file system Docker keeps containers and volumes on.
+need_disk() {
+	local free
+	free=$(docker run "${helper[@]}" --name $name-read --network none postgres:18-alpine df -Pk / |
+		awk 'NR == 2 {print int($4 / 1024)}')
+	[ "$free" -ge "$1" ] || { echo "✗ the trial needs $1 MB of free space for Docker, there are $free MB" && exit 2; }
+}
+need_memory 2000 'the trial'
 
 image=${IMAGE:-$name}
 if [ -z "${IMAGE:-}" ]; then
+	need_memory 4000 'building the image (see --help to build it elsewhere)'
+	need_disk 5000
 	echo '… building the image'
 	docker build -q -t "$image" --build-arg APP_VERSION=trial "$root" >/dev/null
 fi
 
 if [ -z "$dump" ]; then
 	if [ -z "$app" ]; then
-		app=$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /orellbuehler\/bissbilanz/ {print $1; exit}')
+		app=$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /orellbuehler\/bissbilanz/ {print $1}')
+		case $app in *$'\n'*)
+			echo 'Several containers run Bissbilanz: name the one to try.'
+			echo "$app" >&3
+			exit 2
+			;;
+		esac
 	fi
 	[ -n "$app" ] || { echo 'No running container of Bissbilanz: name it, or give a dump.' && exit 2; }
 	docker inspect "$app" >"$work/app.json"
 	docker inspect "$(docker inspect -f '{{.Image}}' "$app")" >"$work/image.json"
-	docker run --rm --network none --user "$(id -u):$(id -g)" -v "$work:/work" -v "$root/backend:/app/backend:ro" \
+	docker run "${helper[@]}" --name $name-read --network none --user "$(id -u):$(id -g)" -v "$work:/work" -v "$root/backend:/app/backend:ro" \
 		--entrypoint bun "$image" backend/trial/settings.ts
 	live() {
-		docker run --rm --network "container:$app" --env-file "$work/database.env" "$@"
+		docker run "${helper[@]}" --name $name-live --network "container:$app" --volumes-from "$app:ro" \
+			--env-file "$work/database.env" "$@"
 	}
-	version=$(live postgres:18-alpine sh -c 'psql "$LIVE_DATABASE_URL" -Atc "select version()"')
-	live postgres:18-alpine sh -c 'psql "$LIVE_DATABASE_URL" -Atc "select format('"'"'  database: PostgreSQL %s, %s, %s of %s connections in use'"'"',
+	version=$(live postgres:18-alpine sh -c 'psql -Atc "select version()"')
+	live postgres:18-alpine sh -c 'psql -Atc "select format('"'"'  database: PostgreSQL %s, %s, %s of %s connections in use'"'"',
 		current_setting('"'"'server_version'"'"'), pg_size_pretty(pg_database_size(current_database())),
 		(select count(*) from pg_stat_activity), current_setting('"'"'max_connections'"'"'))"'
 	major=$(sed -E 's/^PostgreSQL ([0-9]+).*/\1/' <<<"$version")
 	case $version in *Alpine* | *musl*) major=$major-alpine ;; esac
 	database=${POSTGRES_IMAGE:-postgres:$major}
-	echo '… copying the database and the pictures'
-	live "$database" sh -c 'pg_dump -Fc --no-owner --no-acl "$LIVE_DATABASE_URL"' >"$work/live.dump"
-	from=(--volumes-from "$app:ro")
 	uploads=$(cat "$work/uploads")
+	owner=$(cat "$work/user")
+	megabytes=$(live postgres:18-alpine sh -c 'psql -Atc "select pg_database_size(current_database()) / 1048576"')
+	pictures=$(docker run "${helper[@]}" --name $name-copy --network none --user 0 --volumes-from "$app:ro" \
+		--entrypoint du "$image" -sk "$uploads" 2>/dev/null | awk '{print int($1 / 1024)}') || pictures=0
+	# The dump twice and two databases; two copies of the pictures.
+	need_disk $((3 * megabytes + 2 * ${pictures:-0} + 1500))
+	echo '… copying the database and the pictures'
+	live "$database" sh -c 'pg_dump -Fc --no-owner --no-acl' >"$work/live.dump"
+	from=(--volumes-from "$app:ro")
 else
+	need_disk $((15 * $(du -k "$dump" | cut -f1) / 1024 + 2 * $(du -sk "$uploads" | cut -f1) / 1024 + 1500))
 	cp "$settings" "$work/live.env"
 	grep -vE '^(ANTHROPIC_|OPENROUTER_|VAPID_|APNS_|FDC_|SENTRY_|PUBLIC_SENTRY_|DATABASE_URL|UPLOAD_DIR|PORT|HOST)' "$settings" >"$work/safe.env" || true
 	: >"$work/flags"
@@ -87,14 +135,16 @@ else
 	cp "$dump" "$work/live.dump"
 	from=(-v "$uploads:/from:ro")
 	uploads=/from
+	owner=sveltekit
 fi
 mapfile -t flags <"$work/flags"
 
 docker network create --internal $name >/dev/null
-docker run --rm --network none --user 0 "${from[@]}" -v $name-ts:/trial/ts -v $name-go:/trial/go --entrypoint sh "$image" \
-	-c 'for side in ts go; do cp -a "$1/." /trial/$side/ && chown -R sveltekit /trial/$side; done' sh "$uploads"
+docker run "${helper[@]}" --name $name-copy --network none --user 0 "${from[@]}" -v $name-ts:/trial/ts -v $name-go:/trial/go --entrypoint sh "$image" \
+	-c 'for side in ts go; do cp -a "$1/." /trial/$side/; done && chown -R sveltekit /trial/ts && chown -R "$2" /trial/go' \
+	sh "$uploads" "$owner"
 
-docker run -d --name $name-db --network $name "${gentle[@]}" -e POSTGRES_USER=trial -e POSTGRES_PASSWORD=trial "$database" \
+docker run -d --name $name-db --network $name --log-driver json-file "${gentle[@]}" -e POSTGRES_USER=trial -e POSTGRES_PASSWORD=trial "$database" \
 	-c autovacuum=off -c fsync=off -c max_connections=200 >/dev/null
 for _ in {1..60}; do
 	docker exec $name-db pg_isready -q -h 127.0.0.1 -U trial && break
@@ -103,7 +153,11 @@ done
 sql() { docker exec $name-db psql -qAt -v ON_ERROR_STOP=1 -U trial -d "$1" -c "$2"; }
 docker exec -i $name-db sh -c 'cat >/tmp/live.dump' <"$work/live.dump"
 sql trial 'drop database postgres'
-docker exec $name-db pg_restore -U trial -d trial -C --no-owner --no-acl --exit-on-error /tmp/live.dump
+if ! docker exec $name-db pg_restore -U trial -d trial -C --no-owner --no-acl --exit-on-error /tmp/live.dump 2>"$work/restore.log"; then
+	echo '✗ the copy could not be restored; why is shown here, not in the report'
+	cat "$work/restore.log" >&3
+	exit 1
+fi
 docker exec $name-db rm /tmp/live.dump
 restored=$(sql trial "select datname from pg_database where not datistemplate and datname <> 'trial'")
 sql trial "alter database \"$restored\" rename to trial_ts"
@@ -119,7 +173,7 @@ start() {
 	local arguments=()
 	while [ "$1" != -- ]; do arguments+=("$1") && shift; done
 	shift
-	docker run -d --name "$container" --network $name "${gentle[@]}" --env-file "$file" -e PORT=3000 -e HOST=0.0.0.0 \
+	docker run -d --name "$container" --network $name --log-driver json-file "${gentle[@]}" --env-file "$file" -e PORT=3000 -e HOST=0.0.0.0 \
 		-e UPLOAD_DIR=/app/uploads -e "DATABASE_URL=postgres://trial:trial@$name-db:5432/$base" \
 		"${arguments[@]}" "$image" "$@" >/dev/null
 	for _ in {1..90}; do
@@ -127,12 +181,12 @@ start() {
 		if [ "$(docker inspect -f '{{.State.Running}}' "$container")" != true ]; then break; fi
 		sleep 1
 	done
-	echo "✗ $container did not start:"
-	docker logs --tail 20 "$container"
+	echo "✗ $container did not start; its log is shown here, not in the report"
+	docker logs --tail 20 "$container" >&3 2>&1
 	exit 1
 }
 compare() {
-	docker run --rm --network $name "${gentle[@]}" -v "$root/backend:/app/backend:ro" -v "$root/docs:/app/docs:ro" \
+	docker run "${helper[@]}" --name $name-compare --network $name --user "$(id -u):$(id -g)" -v "$root/backend:/app/backend:ro" -v "$root/docs:/app/docs:ro" \
 		-e "PUBLIC_APP_URL=$(sed -n 's/^PUBLIC_APP_URL=//p' "$work/safe.env")" -e "USERS=$users" -e "SHOW=$show" \
 		-e "TS_URL=http://$name-$2:3000" -e "GO_URL=http://$name-go:3000" \
 		-e "TS_DATABASE_URL=postgres://trial:trial@$name-db:5432/$3" \
