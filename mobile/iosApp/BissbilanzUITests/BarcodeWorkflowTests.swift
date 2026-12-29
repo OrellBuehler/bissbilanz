@@ -4,6 +4,10 @@ import XCTest
 /// scanner reads the code from `UI_TEST_SCANNED_BARCODE` (see `UITestLaunch` in the app) and runs
 /// the same lookup and log step a real scan does.
 final class BarcodeWorkflowTests: WorkflowUITestCase {
+    override class var launchesWithoutAnimations: Bool {
+        false
+    }
+
     func testScanAKnownBarcodeAndLogIt() throws {
         let barcode = "2912345678901"
         let yogurt = TestFood(name: "Test Yogurt", calories: 120, protein: 10, carbs: 8, fat: 6, fiber: 2, barcode: barcode)
