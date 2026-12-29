@@ -45,10 +45,11 @@ struct MealPlanBalanceView: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 24) {
-            LedgerScreenHeader(
-                eyebrow: week.map { L10n.balanceEyebrow(week: $0.isoWeek, planned: $0.plannedDays) },
-                title: L10n.balanceTitle
-            )
+            if let week {
+                Text(L10n.balanceEyebrow(week: week.isoWeek, planned: week.plannedDays))
+                    .ledgerType(.eyebrow)
+                    .foregroundStyle(Ledger.secondary)
+            }
             if let balance {
                 if balance.groups.isEmpty {
                     LedgerFormNote(L10n.balanceEmpty)

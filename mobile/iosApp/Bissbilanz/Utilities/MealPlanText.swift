@@ -50,8 +50,9 @@ enum MealPlanText {
         "\(weekday(isoDate)) \(dayMonth(isoDate))"
     }
 
+    /// "8 Jun to 14 Jun", one day alone when both are the same.
     static func range(from: String, to: String) -> String {
-        L10n.mealPlanRange(from: dayMonth(from), to: dayMonth(to))
+        from == to ? dayMonth(from) : L10n.mealPlanRange(from: dayMonth(from), to: dayMonth(to))
     }
 
     static func weekEyebrow(_ week: MealPlanWeek) -> String {
