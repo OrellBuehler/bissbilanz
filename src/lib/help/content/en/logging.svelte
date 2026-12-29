@@ -43,7 +43,10 @@
 <h2 class="mb-3 mt-8 text-xl font-semibold">Ratings</h2>
 <p class="mb-6">
 	Give a food or recipe one to five stars on its own page, with a note if you like: useful for ready
-	meals you want to order again, or never again. Tap the same star once more to clear the rating.
-	The <strong>Rated</strong> tab under Foods lists everything you rated, best first. Once you have rated
-	something, Today may ask how yesterday's biggest unrated meal was, at most once a day.
+	meals you want to order again, or never again. Tap the same star once more to clear the stars, or <strong
+		>Remove</strong
+	>
+	to take away stars and note. The <strong>Rated</strong> tab under Foods lists everything you rated,
+	best first. Once you have rated something, Today may ask how yesterday's biggest unrated meal was, at
+	most once a day.
 </p>
