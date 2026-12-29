@@ -33,11 +33,6 @@ func FormatDailyStatus(entries []StatusEntry, goals *js.Object, properties *dayp
 		macros := nutrition.EntryTotals(nutrition.Macros{Calories: &e.Calories, Protein: &e.Protein, Carbs: &e.Carbs,
 			Fat: &e.Fat, Fiber: &e.Fiber}, e.Servings)
 		totals = totals.Add(macros)
-		// A meal named like a member of Object.prototype finds that member instead
-		// of an empty sum, and is missing from the result.
-		if isInherited(e.MealType) {
-			continue
-		}
 		if meals[e.MealType] == nil {
 			meals[e.MealType] = &nutrition.Totals{}
 			names.Set(e.MealType, nil)

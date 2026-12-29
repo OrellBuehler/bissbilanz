@@ -116,6 +116,7 @@ scenario(
 					use('log_food', log({ foodId: MISSING })),
 					use('log_food', log({ recipeId: MISSING })),
 					use('log_food', log({ mealType: 'Nope', quickName: 'x', quickCalories: 1 })),
+					use('log_food', log({ mealType: 'constructor', quickName: 'y', quickCalories: 1 })),
 					use('log_food', log({ quickName: 'x', quickCalories: 1, eatenAt: 'noon' })),
 					use('log_food', log({})),
 					use('log_food', { servings: 'two' }),

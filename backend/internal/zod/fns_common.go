@@ -26,20 +26,11 @@ var _ = transform(
 	"foodsPaginationSchema.offset.transform")
 
 func normalizeMealType(v any) any {
-	s := str(v)
-	// The alias table is a plain object, so these two names read its prototype:
-	// a function, which JSON leaves out, and the prototype object.
-	switch js.ToLower(s) {
-	case "constructor":
-		return js.Undef
-	case "__proto__":
-		return js.NewObject()
-	}
-	return meals.Normalize(s)
+	return meals.Normalize(str(v))
 }
 
 var _ = transform(
-	"164519ee1cb5175fe21fc3570ddfd522b3ee83a6ca55dd09cd1cfe81099e1220",
+	"c00f20f26031d3e43eea284541f30ae37904d11caab45c28ff1b7bb587d68531",
 	normalizeMealType,
 	"aiTaskCreateSchema.mealType.transform")
 

@@ -733,10 +733,7 @@ func updatePreferences(ctx context.Context, input *js.Object, c PreviewContext) 
 	if err != nil {
 		return PreviewResult{}, err
 	}
-	patch, message, err := mcp.ResolvePreferencePatch(input, custom)
-	if err != nil {
-		return PreviewResult{}, err
-	}
+	patch, message := mcp.ResolvePreferencePatch(input, custom)
 	if message != "" {
 		return refused(message)
 	}

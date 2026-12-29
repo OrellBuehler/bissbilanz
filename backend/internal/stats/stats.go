@@ -238,11 +238,6 @@ type MealTotals struct {
 	nutrition.Totals
 }
 
-// A meal named like a property of every JavaScript object starts from that
-// property instead of zero, and "__proto__" sets the prototype, not a key.
-var prototypeKeys = []string{"constructor", "toString", "toLocaleString", "valueOf", "hasOwnProperty",
-	"isPrototypeOf", "propertyIsEnumerable", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__"}
-
 // MealBreakdown is getMealBreakdown.
 func MealBreakdown(ctx context.Context, userID, startDate, endDate string) ([]MealTotals, error) {
 	entries, err := foods.ListByDateRange(ctx, userID, startDate, endDate, false)
@@ -253,16 +248,9 @@ func MealBreakdown(ctx context.Context, userID, startDate, endDate string) ([]Me
 	groups := map[string]nutrition.Totals{}
 	for _, e := range entries {
 		key := e.MealType
-		if key == "__proto__" {
-			continue
-		}
 		sum, seen := groups[key]
 		if !seen {
 			order = append(order, key)
-			if slices.Contains(prototypeKeys, key) {
-				nan := js.ParseNumber("NaN")
-				sum = nutrition.Totals{Calories: nan, Protein: nan, Carbs: nan, Fat: nan, Fiber: nan}
-			}
 		}
 		groups[key] = sum.Add(entryTotals(e))
 	}

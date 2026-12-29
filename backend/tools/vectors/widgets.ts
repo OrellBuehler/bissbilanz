@@ -142,6 +142,7 @@ const meal = () =>
 		'10',
 		'2',
 		'constructor',
+		'__proto__',
 		'toString',
 		''
 	]);

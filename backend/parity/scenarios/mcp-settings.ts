@@ -220,7 +220,6 @@ scenario('settings: meal names that are members of an object', async (t) => {
 	const user = await t.user();
 	const client = await connected(t, user);
 	const made = await client.call('create_meal_type', { name: 'Znacht' });
-	// The alias table is a plain object: these two names read its prototype.
 	for (const name of ['constructor', ' Constructor ', '__proto__', 'toString']) {
 		await client.call('create_reminder', { kind: 'meal', mealType: name, time: '08:00' });
 		await client.call('update_preferences', { mealOrder: [name, 'lunch'] });

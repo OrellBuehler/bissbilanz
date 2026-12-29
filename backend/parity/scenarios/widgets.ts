@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { mcp } from '../lib/mcp';
 import { scenario, type Scenario, type User } from '../lib/scenario';
 
 const DAY = '2026-03-02';
@@ -235,4 +236,28 @@ scenario('the summary of a day', async (t) => {
 	await t.sql(`DELETE FROM user_goals WHERE user_id = $1`, [user.id]);
 	await t.sql(`DELETE FROM weight_entries WHERE user_id = $1`, [user.id]);
 	await summary();
+});
+
+scenario('meal types named like parts of an object', async (t) => {
+	const user = await t.user({ empty: true });
+	const client = mcp(t, user);
+	await client.initialize();
+	for (const [i, mealType] of ['constructor', '__proto__', '__PROTO__', 'toString'].entries()) {
+		const date = `2026-04-0${i + 1}`;
+		await t.req(user, 'POST', '/api/meal-types', {
+			body: { name: mealType, sortOrder: i },
+			status: 201
+		});
+		const entry = { date, mealType, servings: 1.5, quickName: 'x', quickCalories: 100.5 };
+		await t.req(user, 'POST', '/api/entries', { body: entry, status: 201 });
+		await t.req(user, 'GET', '/api/widgets/summary', { query: { date } });
+		await t.req(user, 'GET', '/api/stats/meal-breakdown', { query: { date } });
+		await client.call('get_daily_status', { date });
+		await client.call('log_food', entry);
+		await client.call('get_meal_breakdown', { startDate: date, endDate: date });
+		await t.req(user, 'POST', '/api/ai-tasks', {
+			body: { description: 'soup', date, mealType, source: 'web' },
+			status: 201
+		});
+	}
 });

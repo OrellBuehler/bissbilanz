@@ -94,10 +94,7 @@ func updatePreferences(ctx context.Context, userID string, args any) (any, error
 			return nil, wrap("update preferences", err)
 		}
 	}
-	patch, message, err := ResolvePreferencePatch(requested, custom)
-	if err != nil {
-		return nil, wrap("update preferences", err)
-	}
+	patch, message := ResolvePreferencePatch(requested, custom)
 	if message != "" {
 		return js.NewObject("error", message), nil
 	}
@@ -151,13 +148,10 @@ func listMealTypes(ctx context.Context, userID string, _ any) (any, error) {
 
 const int4Max = 2147483647
 
-func mealTypeTaken(name string, others []mealtypes.MealType) (bool, error) {
-	key, err := mealKey(name)
-	if err != nil {
-		return false, err
-	}
+func mealTypeTaken(name string, others []mealtypes.MealType) bool {
+	key := mealKey(name)
 	return slices.ContainsFunc(meals.DefaultMealTypes, func(m string) bool { return js.ToLower(m) == key }) ||
-		slices.ContainsFunc(others, func(m mealtypes.MealType) bool { return js.ToLower(m.Name) == key }), nil
+		slices.ContainsFunc(others, func(m mealtypes.MealType) bool { return js.ToLower(m.Name) == key })
 }
 
 func mealTypeExists(name string) *js.Object {
@@ -172,14 +166,8 @@ func createMealType(ctx context.Context, userID string, args any) (any, error) {
 	}
 	name, _ := a.Get("name").(string)
 	name = js.Trim(name)
-	if name != "" {
-		taken, err := mealTypeTaken(name, existing)
-		if err != nil {
-			return nil, wrap("create meal type", err)
-		}
-		if taken {
-			return mealTypeExists(name), nil
-		}
+	if name != "" && mealTypeTaken(name, existing) {
+		return mealTypeExists(name), nil
 	}
 	sortOrder, ok := a.Get("sortOrder").(float64)
 	if !ok {
@@ -212,14 +200,8 @@ func updateMealType(ctx context.Context, userID string, args any) (any, error) {
 	current := list[at]
 	name, named := patch.Get("name").(string)
 	name = js.Trim(name)
-	if name != "" && name != current.Name {
-		taken, err := mealTypeTaken(name, slices.Delete(slices.Clone(list), at, at+1))
-		if err != nil {
-			return nil, wrap("update meal type", err)
-		}
-		if taken {
-			return mealTypeExists(name), nil
-		}
+	if name != "" && name != current.Name && mealTypeTaken(name, slices.Delete(slices.Clone(list), at, at+1)) {
+		return mealTypeExists(name), nil
 	}
 	changes := js.NewObject()
 	if named {
@@ -294,10 +276,7 @@ func storedMealName(ctx context.Context, userID string, args *js.Object) (string
 	if err != nil {
 		return "", err
 	}
-	meal, _, known, err := canonicalMeal(name, custom)
-	if err != nil {
-		return "", err
-	}
+	meal, _, known := canonicalMeal(name, custom)
 	if !known {
 		return unknownMeal(name), nil
 	}
