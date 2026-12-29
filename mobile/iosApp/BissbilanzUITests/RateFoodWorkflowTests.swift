@@ -3,6 +3,10 @@ import XCTest
 /// Rate a food on its page: the stars show while the page stays open, "Remove" takes them away and
 /// "Undo" brings them back.
 final class RateFoodWorkflowTests: WorkflowUITestCase {
+    override class var launchesWithoutAnimations: Bool {
+        false
+    }
+
     func testStarsShowAtOnceAndCanBeRemoved() throws {
         let curry = TestFood(name: "Test Curry", calories: 130, protein: 9, carbs: 15, fat: 4, fiber: 2)
         try launch(foods: [curry])
