@@ -540,7 +540,9 @@ describe('eatenAt', () => {
 		['Lunch', '12:30'],
 		['Dinner', '19:00'],
 		['Snacks', '15:30'],
-		['Brunch', '12:00']
+		['Brunch', '12:00'],
+		['constructor', '12:00'],
+		['__proto__', '12:00']
 	])('%s defaults to %s in the user time zone', async (mealType, time) => {
 		const ctx = makeCtx({ task: { id: 'task-1', date: '2026-10-12', mealType, eatenAt: null } });
 		await runTaskTool('log_food', logInput({ quickName: 'x', quickCalories: 1 }), ctx);

@@ -74,7 +74,8 @@ vi.mock('$lib/server/day-properties', () => ({
 }));
 
 // Import after mocking
-const { getWeeklyStats, getMonthlyStats, getTopFoods } = await import('$lib/server/stats');
+const { getWeeklyStats, getMonthlyStats, getMealBreakdown, getTopFoods } =
+	await import('$lib/server/stats');
 
 describe('stats-db', () => {
 	beforeEach(() => {
@@ -567,6 +568,33 @@ describe('stats-db', () => {
 			expect(result.carbs).toBe(70);
 			expect(result.fat).toBe(26.7);
 			expect(result.fiber).toBe(13.7);
+		});
+	});
+
+	describe('getMealBreakdown', () => {
+		test('keeps the default meals first and every other name as it is', async () => {
+			setMockEntries(
+				['constructor', 'Dinner', '__proto__', 'Lunch', 'Lunch'].map(
+					(mealType) =>
+						({
+							date: '2026-01-01',
+							servings: 1,
+							calories: 100,
+							protein: 10,
+							carbs: 20,
+							fat: 5,
+							fiber: 2,
+							mealType
+						}) as never
+				)
+			);
+			const result = await getMealBreakdown(TEST_USER.id, '2026-01-01', '2026-01-01');
+			expect(result.map(({ mealType, calories }) => [mealType, calories])).toEqual([
+				['Lunch', 200],
+				['Dinner', 100],
+				['__proto__', 100],
+				['constructor', 100]
+			]);
 		});
 	});
 
