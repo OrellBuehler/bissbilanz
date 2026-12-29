@@ -2,7 +2,7 @@
 	"$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
 	"testRunner": "vitest",
 	"plugins": ["@stryker-mutator/vitest-runner"],
-	"vitest": { "configFile": "vitest.config.ts" },
+	"vitest": { "configFile": "vitest.stryker.config.ts" },
 	"mutate": [
 		"src/lib/nutrients.ts",
 		"src/lib/units.ts",
