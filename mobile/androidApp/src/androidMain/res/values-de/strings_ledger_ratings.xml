@@ -11,6 +11,8 @@
     <string name="rating_note">Notiz</string>
     <string name="rating_note_placeholder">Was war gut, was nicht?</string>
     <string name="rating_note_quote">„%1$s“</string>
+    <string name="rating_remove">Entfernen</string>
+    <string name="rating_remove_spoken">Bewertung entfernen</string>
     <string name="rating_save_failed">Die Bewertung konnte nicht gespeichert werden</string>
 
     <string name="rating_tab">Bewertet</string>

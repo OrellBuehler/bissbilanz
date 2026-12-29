@@ -34,6 +34,18 @@ extension L10n {
         localized("rating_note_quote", en: "“\(note)”", de: "„\(note)“")
     }
 
+    static var ratingRemove: String {
+        localized("rating_remove", en: "Remove", de: "Entfernen")
+    }
+
+    static var ratingRemoveSpoken: String {
+        localized("rating_remove_spoken", en: "Remove rating", de: "Bewertung entfernen")
+    }
+
+    static var ratingUndo: String {
+        localized("rating_undo", en: "Undo", de: "Rückgängig")
+    }
+
     static var ratingSaveFailed: String {
         localized(
             "rating_save_failed",

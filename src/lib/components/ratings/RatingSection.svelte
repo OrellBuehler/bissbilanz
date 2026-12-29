@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import StarRating from '$lib/components/ledger/StarRating.svelte';
 	import FormField from '$lib/components/ledger/FormField.svelte';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
@@ -18,47 +20,92 @@
 
 	let draft = $state('');
 	let dirty = $state(false);
+	/** What "Remove" took away, offered back until the next star or note. */
+	let removed = $state.raw<RatingPatch | null>(null);
 
-	// The stored note is the source of truth unless it is being edited.
+	// The props read the whole food, so without these every saved change would count as another
+	// item and another note.
+	const openItem = $derived(itemId);
+	const stored = $derived(note ?? '');
+
+	// The stored note is the source of truth unless it is being edited. A note just sent stays in
+	// the field: the stored one follows a moment later.
 	$effect(() => {
-		const stored = note ?? '';
-		if (!dirty) draft = stored;
+		const received = stored;
+		if (!untrack(() => dirty)) draft = received;
 	});
 
 	let timer: ReturnType<typeof setTimeout> | null = null;
+
+	const rated = $derived(!!rating || !!note);
+	const draftNote = () => draft.trim().slice(0, MAX_RATING_NOTE) || null;
 
 	const commit = (target: string = itemId) => {
 		if (timer) clearTimeout(timer);
 		timer = null;
 		if (!dirty) return;
 		dirty = false;
-		onSave(target, { ratingNote: draft.trim().slice(0, MAX_RATING_NOTE) || null });
+		onSave(target, { ratingNote: draftNote() });
+	};
+
+	const rate = (value: number | null) => {
+		removed = null;
+		onSave(itemId, { rating: value });
+	};
+
+	const remove = () => {
+		if (timer) clearTimeout(timer);
+		timer = null;
+		removed = { rating: rating ?? null, ratingNote: draftNote() };
+		dirty = false;
+		draft = '';
+		onSave(itemId, { rating: null, ratingNote: null });
+	};
+
+	const undo = () => {
+		if (!removed) return;
+		draft = removed.ratingNote ?? '';
+		onSave(itemId, removed);
+		removed = null;
 	};
 
 	const onInput = () => {
 		dirty = true;
+		removed = null;
 		if (timer) clearTimeout(timer);
 		timer = setTimeout(() => commit(), 1200);
 	};
 
 	$effect(() => {
-		const target = itemId;
-		return () => commit(target);
+		const target = openItem;
+		draft = untrack(() => stored);
+		return () => {
+			commit(target);
+			removed = null;
+		};
 	});
 </script>
+
+{#snippet action()}
+	<SectionAction
+		label={rated ? m.ledger_rating_remove_label() : m.ledger_rating_undo()}
+		aria-label={rated ? m.ledger_rating_remove_label() : undefined}
+		class="-mr-2"
+		onclick={rated ? remove : undo}
+	>
+		{rated ? m.ledger_rating_remove() : m.ledger_rating_undo()}
+	</SectionAction>
+{/snippet}
 
 <!-- The user's own verdict on a food or recipe: stars, then a note once there is something to note. -->
 <LedgerSection
 	title={m.ledger_rating()}
 	status={rating ? m.ledger_rating_of_five({ count: rating }) : undefined}
+	trailing={rated || removed ? action : undefined}
 	id="rating"
 	gap="tight"
 >
-	<StarRating
-		value={rating}
-		label={m.ledger_rating()}
-		onChange={(value) => onSave(itemId, { rating: value })}
-	/>
+	<StarRating value={rating} label={m.ledger_rating()} onChange={rate} />
 	{#if rating || note || dirty}
 		<FormField id="rating-note" label={m.ledger_rating_note()}>
 			<Textarea

@@ -841,6 +841,32 @@ class FoodRepositoryTest {
         }
 
     @Test
+    fun removingTheRatingClearsStarsAndNoteInOneUpdateAndCanBePutBack() =
+        runTest {
+            seedFoodInCache(TestFixtures.food(id = "srv-1", name = "Every Curry").copy(rating = 2, ratingNote = "Too salty"))
+            val queued = mutableListOf<SyncOperation>()
+            coEvery { syncQueue.enqueue(capture(queued)) } returns Unit
+
+            val removed = repository.rateFood("srv-1", RatingEdit.Removed)
+
+            assertNull(removed?.rating)
+            assertNull(removed?.ratingNote)
+            assertEquals(emptyList(), repository.ratedFoods().first())
+
+            repository.rateFood("srv-1", RatingEdit.Verdict(2, "Too salty"))
+
+            assertEquals(2, storedFood("srv-1").rating)
+            assertEquals("Too salty", storedFood("srv-1").ratingNote)
+            assertEquals(
+                listOf<SyncOperation>(
+                    SyncOperation.PatchFood("srv-1", "{}", listOf("rating", "ratingNote")),
+                    SyncOperation.PatchFood("srv-1", """{"rating":2,"ratingNote":"Too salty"}""", emptyList()),
+                ),
+                queued,
+            )
+        }
+
+    @Test
     fun ratingAFoodThatIsNotUploadedYetGoesIntoItsQueuedCreate() =
         runTest {
             val queue = SyncQueue(cacheDb, json, appModeManager())

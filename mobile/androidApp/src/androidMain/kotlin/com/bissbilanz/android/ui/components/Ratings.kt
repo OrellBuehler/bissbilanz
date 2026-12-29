@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -130,7 +131,7 @@ fun RatingStars(
 /**
  * The user's own verdict on a food or recipe: stars, then a note once there is something to note.
  * The note is saved 1.2 s after the last key, on blur and when the screen is left, so [onEdit] has
- * to outlive the screen.
+ * to outlive the screen. "Remove" clears both and turns into "Undo" until the next star.
  */
 @Composable
 fun RatingSection(
@@ -143,11 +144,14 @@ fun RatingSection(
     val stored = note.orEmpty()
     var draft by remember { mutableStateOf(stored) }
     var focused by remember { mutableStateOf(false) }
+    var removed by remember { mutableStateOf<RatingEdit.Verdict?>(null) }
+    val focusManager = LocalFocusManager.current
     val currentDraft by rememberUpdatedState(draft)
     val currentStored by rememberUpdatedState(stored)
     val currentOnEdit by rememberUpdatedState(onEdit)
 
     fun commit() {
+        if (removed != null) return
         if (ratingNoteOrNull(currentDraft) != ratingNoteOrNull(currentStored)) currentOnEdit(RatingEdit.Note(currentDraft))
     }
 
@@ -174,18 +178,47 @@ fun RatingSection(
                     maxLines = 1,
                 )
             }
+            val taken = removed
+            if (stars != null || stored.isNotBlank()) {
+                val spoken = stringResource(R.string.rating_remove_spoken)
+                SectionTextAction(
+                    stringResource(R.string.rating_remove),
+                    onClick = {
+                        removed = RatingEdit.Verdict(stars, draft)
+                        draft = ""
+                        focusManager.clearFocus()
+                        onEdit(RatingEdit.Removed)
+                    },
+                    modifier = Modifier.semantics { contentDescription = spoken },
+                )
+            } else if (taken != null) {
+                SectionTextAction(
+                    stringResource(R.string.undo),
+                    onClick = {
+                        removed = null
+                        draft = taken.note.orEmpty()
+                        onEdit(taken)
+                    },
+                )
+            }
         }
         Spacer(modifier = Modifier.height(4.dp))
         StarRating(
             value = stars,
-            onChange = { onEdit(RatingEdit.Stars(it)) },
+            onChange = {
+                removed = null
+                onEdit(RatingEdit.Stars(it))
+            },
             label = stringResource(R.string.rating_title),
         )
         if (stars != null || stored.isNotBlank() || draft.isNotBlank() || focused) {
             Spacer(modifier = Modifier.height(8.dp))
             LedgerTextArea(
                 value = draft,
-                onValueChange = { draft = it.take(MAX_RATING_NOTE) },
+                onValueChange = {
+                    removed = null
+                    draft = it.take(MAX_RATING_NOTE)
+                },
                 label = stringResource(R.string.rating_note),
                 placeholder = stringResource(R.string.rating_note_placeholder),
                 modifier =

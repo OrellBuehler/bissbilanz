@@ -81,12 +81,10 @@ struct Food: Codable, Identifiable, Hashable {
     var rating: Int? = nil
     var ratingNote: String? = nil
 
+    /// The id alone is enough to hash. `==` compares every field: SwiftUI does not redraw for a
+    /// state set to an equal value, so foods equal by id kept showing the old rating.
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
-    }
-
-    static func == (lhs: Food, rhs: Food) -> Bool {
-        lhs.id == rhs.id
     }
 
     /// First element is the nutrient key; the app target localizes it with

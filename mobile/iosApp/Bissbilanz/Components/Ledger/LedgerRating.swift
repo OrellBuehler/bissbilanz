@@ -72,7 +72,8 @@ struct RatingStars: View {
 
 /// The user's own verdict on a food or recipe: stars, then a note once there is
 /// something to note. The note is saved 1.2 s after the last key, when the field
-/// loses the focus, and when the screen or the app is left.
+/// loses the focus, and when the screen or the app is left. "Remove" clears both
+/// and turns into "Undo" until the next star.
 struct RatingSection: View {
     let rating: Int?
     let note: String?
@@ -85,6 +86,8 @@ struct RatingSection: View {
     /// saves an edit once.
     @State private var saved: String?
     @State private var commitTask: Task<Void, Never>?
+    /// What "Remove" took away.
+    @State private var removed: RatingPatch?
     @FocusState private var isNoteFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
 
@@ -113,9 +116,21 @@ struct RatingSection: View {
                         .foregroundStyle(Ledger.secondary)
                         .lineLimit(1)
                 }
+                if stars != nil || saved != nil {
+                    LedgerSectionAction(
+                        title: L10n.ratingRemove,
+                        accessibilityLabel: L10n.ratingRemoveSpoken,
+                        action: remove
+                    )
+                } else if let removed {
+                    LedgerSectionAction(title: L10n.ratingUndo) { restore(removed) }
+                }
             }
-            StarRating(stars: stars, label: L10n.ratingTitle) { onEdit(.stars($0)) }
-                .padding(.top, 4)
+            StarRating(stars: stars, label: L10n.ratingTitle) {
+                removed = nil
+                onEdit(.stars($0))
+            }
+            .padding(.top, 4)
             if showsNote {
                 LedgerTextArea(title: L10n.ratingNote, text: $draft, prompt: L10n.ratingNotePlaceholder)
                     .focused($isNoteFocused)
@@ -143,6 +158,23 @@ struct RatingSection: View {
             if phase != .active { commit() }
         }
         .onDisappear { commit() }
+    }
+
+    private func remove() {
+        commitTask?.cancel()
+        commitTask = nil
+        removed = RatingPatch.verdict(stars: stars, note: draft)
+        draft = ""
+        saved = nil
+        isNoteFocused = false
+        onEdit(.verdict(stars: nil, note: nil))
+    }
+
+    private func restore(_ verdict: RatingPatch) {
+        removed = nil
+        saved = verdict.ratingNote ?? nil
+        draft = saved ?? ""
+        onEdit(verdict)
     }
 
     private func scheduleCommit() {
