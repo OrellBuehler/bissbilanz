@@ -22,7 +22,7 @@ use is a custom **closed track named "beta-track"**, not Play's standard
 2. Verify the build (install via the internal-testers link).
 3. **Promote → beta-track** (the closed testing track testers are actually on)
    — reuses the same AAB, no rebuild.
-4. On promotion Play asks for release notes; copy from the GitHub release.
+4. On promotion Play asks for release notes; copy from `store/metadata/whats-new.md`.
 5. Full production: **Promote → Production** from the beta-track release.
 
 Rationale for not automating: a bad web deploy is fixable in minutes; a bad

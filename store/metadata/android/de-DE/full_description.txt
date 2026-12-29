@@ -18,11 +18,18 @@ SCHNELL EINTRAGEN
 • Homescreen-Widgets und eine Wear OS App zum Eintragen mit einem Tipp
 • KI-gestütztes Eintragen – verbinde Claude, ChatGPT oder einen anderen MCP-Client mit deinem Tagebuch und sag einfach, was du gegessen hast: Lebensmittel werden gefunden, Portionen geschätzt und eingetragen
 
+DEINE WOCHE PLANEN
+• Menüplan mit deinen eigenen Lebensmitteln und Rezepten und den Kalorien jedes geplanten Tages gegen dein Ziel
+• Einkaufsliste aus dem Menüplan, nach Abteilungen geordnet und als Text teilbar
+• Reste werden mitgeplant, und eine geplante Mahlzeit ist mit einem Tipp eingetragen
+• Bewertungen von einem bis fünf Sternen, damit du gute Gerichte wiederfindest
+
 AUSWERTUNGEN, DIE WIRKLICH HELFEN
 • Wochen- und Monatsstatistiken
 • Eine Schätzung deines Erhaltungsbedarfs aus deinem Gewichtstrend und dem, was du tatsächlich gegessen hast
 • Tracking-Serien, Mahlzeiten-Timing und Lebensmittelvielfalt
 • Aufschlüsselung jedes Nährstoffs pro Mahlzeit und pro Tag
+• Eine Jahresbilanz ab dem 31. Dezember, mit einer Karte zum Teilen
 
 FUNKTIONIERT OFFLINE
 Jedes Gerät speichert dein Tagebuch lokal und gleicht konfliktfrei ab, sobald du wieder online bist. Logge im Flugzeug, im Kellerstudio oder überall ohne Empfang.
