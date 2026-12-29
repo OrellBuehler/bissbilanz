@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -72,6 +73,13 @@ class TrainingFlowTest {
     private fun store(): WorkoutStore = GlobalContext.get().get()
 
     private fun sessions(): List<TrainingSession> = runBlocking { repository().sessions().first() }
+
+    /** A change of a past workout is stored after the tap, and shown after that. */
+    private fun awaitStored(isStored: (TrainingSession) -> Boolean) =
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.waitForIdle()
+            isStored(sessions().single())
+        }
 
     private fun ownExercise(
         id: String,
@@ -169,8 +177,9 @@ class TrainingFlowTest {
         // The weight is missing, so nothing counts yet.
         compose.onNodeWithText("Done").performScrollTo().assertIsNotEnabled()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("80")
+        awaitStored { compose.onAllNodes(hasText("Done") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Done").performScrollTo().performClick()
-        compose.settle("Remove exercise")
+        awaitStored { it.doneSets.isNotEmpty() }
 
         val workout = sessions().single()
         assertEquals(60, workout.durationMinutes)
@@ -180,8 +189,8 @@ class TrainingFlowTest {
         compose.onNodeWithText("Remove exercise").performScrollTo().performClick()
         compose.settle("Remove Barbell back squat?")
         compose.onNode(hasText("Remove exercise") and hasAnyAncestor(isDialog())).performClick()
+        awaitStored { it.doc.items.isEmpty() }
         compose.settle("Summary", "Add exercise")
-        assertEquals(emptyList(), sessions().single().doc.items)
     }
 
     @Test
