@@ -36,12 +36,14 @@
 	let problem = $state<string | null>(null);
 	let appLink = $state<string | null>(null);
 	let browserHasPasskeys = $state(true);
+	let ready = $state(false);
 
 	const passkeys = $derived(data.passkeys && browserHasPasskeys);
 	const app = $derived(data.app ?? undefined);
 
 	onMount(() => {
 		browserHasPasskeys = browserSupportsWebAuthn();
+		ready = true;
 	});
 
 	async function signIn(way: 'form' | 'passkey', run: () => Promise<AuthResult<SignInResult>>) {
@@ -99,10 +101,10 @@
 
 			<div class="flex flex-col gap-6">
 				{#if data.localAccounts.enabled}
-					<form class="flex flex-col gap-4" onsubmit={submit}>
+					<form method="post" class="flex flex-col gap-4" onsubmit={submit}>
 						<UsernameField id="signin-username" isNew={creating} bind:value={username} />
 						<PasswordField id="signin-password" isNew={creating} bind:value={password} />
-						<Button type="submit" size="lg" class="mt-1 w-full" disabled={busy !== null}>
+						<Button type="submit" size="lg" class="mt-1 w-full" disabled={!ready || busy !== null}>
 							{#if busy === 'form'}<LoaderCircle class="animate-spin" />{/if}
 							{creating ? m.signin_create() : m.signin_submit()}
 						</Button>
