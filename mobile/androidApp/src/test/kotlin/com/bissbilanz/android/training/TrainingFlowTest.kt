@@ -2,11 +2,14 @@ package com.bissbilanz.android.training
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -146,6 +149,67 @@ class TrainingFlowTest {
         // Nobody has logged a body weight, so there is nothing to work the calories out from.
         assertNull(run.netKcal)
         compose.onNodeWithText("Running Today").assertIsDisplayed()
+    }
+
+    @Test
+    fun aWorkoutOfThePastWithAnExerciseAddedAndRemoved() {
+        open()
+        compose.settle("No workouts yet")
+        tap("Enter a past workout")
+        compose.settle("Continue")
+        tap("Continue")
+        compose.settle("Summary", "Add exercise")
+
+        tap("Add exercise")
+        compose.settle("Search exercises")
+        compose.onNode(hasSetTextAction()).performTextInput("barbell back")
+        compose.settle("Barbell back squat")
+        tap("Barbell back squat")
+        compose.settle("Remove exercise", "Done")
+        // The weight is missing, so nothing counts yet.
+        compose.onNodeWithText("Done").performScrollTo().assertIsNotEnabled()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("80")
+        compose.onNodeWithText("Done").performScrollTo().performClick()
+        compose.settle("Remove exercise")
+
+        val workout = sessions().single()
+        assertEquals(60, workout.durationMinutes)
+        val set = workout.doneSets.single()
+        assertEquals(80.0, set.actual?.kg)
+
+        compose.onNodeWithText("Remove exercise").performScrollTo().performClick()
+        compose.settle("Remove Barbell back squat?")
+        compose.onNode(hasText("Remove exercise") and hasAnyAncestor(isDialog())).performClick()
+        compose.settle("Summary", "Add exercise")
+        assertEquals(emptyList(), sessions().single().doc.items)
+    }
+
+    @Test
+    fun theWeightStepOfAnExerciseIsKeptForTheNextTime() {
+        open()
+        compose.settle("No workouts yet")
+        tap("Start workout")
+        compose.settle("No exercise yet")
+        tap("Add exercise")
+        compose.settle("Search exercises")
+        compose.onNode(hasSetTextAction()).performTextInput("barbell back")
+        compose.settle("Barbell back squat")
+        tap("Barbell back squat")
+        compose.settle("Set 1 of 3")
+        tap("Barbell back squat")
+        compose.settle("Weight step")
+        compose.onNodeWithText("Weight step").performClick()
+        compose.settle("1.25 kg")
+        tap("1.25 kg")
+        compose.settle("Weight step")
+
+        val running = assertNotNull(store().workout.value)
+        assertEquals(
+            1.25,
+            running.doc.items
+                .single()
+                .weightStepKg,
+        )
     }
 
     @Test

@@ -44,12 +44,14 @@ import com.bissbilanz.android.ui.components.HeaderTextAction
 import com.bissbilanz.android.ui.components.LedgerBottomSheet
 import com.bissbilanz.android.ui.components.LedgerDetailRow
 import com.bissbilanz.android.ui.components.LedgerSheetContent
+import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.training.CardioSheet
+import com.bissbilanz.android.ui.components.training.WorkoutDetailsSheet
 import com.bissbilanz.android.ui.components.training.distanceText
 import com.bissbilanz.android.ui.components.training.durationText
 import com.bissbilanz.android.ui.components.training.exerciseCount
@@ -98,6 +100,7 @@ fun TrainingScreen(
     var now by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
     var startOpen by rememberSaveable { mutableStateOf(false) }
     var cardioOpen by rememberSaveable { mutableStateOf(false) }
+    var pastOpen by rememberSaveable { mutableStateOf(false) }
 
     UiMessageSnackbar(message, snackbarHostState, viewModel::clearMessage)
     LifecycleResumeEffect(Unit) {
@@ -179,6 +182,7 @@ fun TrainingScreen(
                             modifier = Modifier.fillMaxWidth(),
                             large = true,
                         )
+                        LinkAction(stringResource(R.string.training_enter_past), { pastOpen = true })
                     }
                 }
                 elsewhere(elsewhere, library, ::openSession)
@@ -208,6 +212,20 @@ fun TrainingScreen(
 
     if (startOpen) {
         StartSheet(repeatable, library, onStart = ::start, onDismiss = { startOpen = false })
+    }
+    if (pastOpen && library != null) {
+        WorkoutDetailsSheet(
+            session = null,
+            catalog = library.catalog,
+            onSave = { workout ->
+                viewModel.enterPast(workout) {
+                    pastOpen = false
+                    openSession(workout.id)
+                }
+            },
+            onDelete = null,
+            onDismiss = { pastOpen = false },
+        )
     }
     if (cardioOpen && library != null) {
         CardioSheet(

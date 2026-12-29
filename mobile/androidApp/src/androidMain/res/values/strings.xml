@@ -2152,6 +2152,7 @@
     <string name="training_title">Training</string>
     <string name="training_start">Start workout</string>
     <string name="training_log_cardio">Log cardio</string>
+    <string name="training_enter_past">Enter a past workout</string>
     <string name="training_exercises">Exercises</string>
     <string name="training_running">Workout running</string>
     <string name="training_running_since">Since %1$s</string>
@@ -2212,6 +2213,14 @@
     <string name="training_rest_less">15 seconds less rest</string>
     <string name="training_rest_more">30 seconds more rest</string>
     <string name="training_skip_rest">Skip rest</string>
+    <string name="training_rest_over">Rest is over</string>
+    <string name="training_time_up">Time is up</string>
+    <string name="training_alert">End of a rest</string>
+    <string name="training_alert_channel_desc">Tells you when a rest or a timed set is over</string>
+    <string name="training_alert_notifications">Allow notifications to hear that a rest is over while you use another app.</string>
+    <string name="training_alert_exact">Your phone may announce the end of a rest too late. Allow exact alarms so it comes on time.</string>
+    <string name="training_alert_allow">Allow</string>
+    <string name="training_alert_dismiss">Not now</string>
     <string name="training_reps_left">Reps left</string>
     <string name="training_reps_left_question">How many more reps were possible?</string>
     <string name="training_reps_left_five">5 or more</string>
@@ -2233,6 +2242,8 @@
     <string name="training_add_first">Add your first exercise to begin.</string>
     <string name="training_swap">Swap exercise</string>
     <string name="training_remove_exercise">Remove exercise</string>
+    <string name="training_remove_exercise_title">Remove %1$s?</string>
+    <string name="training_remove_exercise_description">Its sets are deleted from this workout.</string>
     <string name="training_superset_with_next">Superset with the next one</string>
     <string name="training_leave_superset">Leave the superset</string>
     <string name="training_superset">Superset</string>

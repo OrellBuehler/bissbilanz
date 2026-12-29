@@ -45,6 +45,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlarmManager
 import kotlin.time.Instant
 
 private const val MINUTE = 60_000L
@@ -175,9 +176,12 @@ class TrainingScreenshotTest {
         vararg expect: String,
         running: Boolean = true,
         whole: Boolean = false,
+        alarms: Boolean = true,
         act: () -> Unit = {},
     ) {
         seeded.open("home")
+        // Without it the workout asks for exact alarms while the rest runs.
+        ShadowAlarmManager.setCanScheduleExactAlarms(alarms)
         seed(running)
         compose.setContent {
             BissbilanzTheme {
@@ -226,6 +230,17 @@ class TrainingScreenshotTest {
     fun workoutGerman() = shot("training_workout_de_light", "training/workout", "Letztes Mal")
 
     @Test
+    @Config(qualifiers = "+de")
+    fun workoutAsksForAlarmsGerman() = shot("training_alerts_de_light", "training/workout", "Letztes Mal", "Erlauben", alarms = false)
+
+    @Test
+    fun exerciseSheet() =
+        shot("training_workout_exercise_light", "training/workout", "Last time") {
+            compose.onAllNodesWithText("Bench press", useUnmergedTree = true).onFirst().performClick()
+            compose.settle("Weight step", "Rest between sets")
+        }
+
+    @Test
     fun workoutSummary() =
         shot("training_summary_light", "training/workout", "Last time") {
             compose.onNodeWithContentDescription("More").performClick()
@@ -240,6 +255,10 @@ class TrainingScreenshotTest {
             compose.settle("All exercises")
             tap("All exercises")
         }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun pastWorkoutGerman() = shot("training_past_de_light", "training", "Legs") { tap("Workout nachtragen") }
 
     @Test
     fun cardioSheet() = shot("training_cardio_light", "training", "Legs") { tap("Log cardio") }

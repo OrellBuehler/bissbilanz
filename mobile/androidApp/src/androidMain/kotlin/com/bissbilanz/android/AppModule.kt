@@ -40,6 +40,7 @@ import com.bissbilanz.android.sync.AndroidPhotoLocalizer
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.training.TrainingAssets
+import com.bissbilanz.android.training.WorkoutAlerts
 import com.bissbilanz.android.training.WorkoutDraftFile
 import com.bissbilanz.android.training.WorkoutStore
 import com.bissbilanz.android.ui.AppLanguage
@@ -190,7 +191,17 @@ internal val appModule =
         single { FastingManager(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
         single { TrainingAssets(androidContext()) }
         single { WorkoutDraftFile(File(androidContext().filesDir, "training"), get(), get()) }
-        single { WorkoutStore(file = get(), repository = get(), assets = get(), errorReporter = get(), scope = get()) }
+        single { WorkoutAlerts(androidContext()) }
+        single {
+            WorkoutStore(
+                file = get(),
+                repository = get(),
+                assets = get(),
+                errorReporter = get(),
+                scope = get(),
+                onChange = get<WorkoutAlerts>()::follow,
+            )
+        }
         single<RecapFasts> {
             val store: FastingSessionStore = get()
             RecapFasts {

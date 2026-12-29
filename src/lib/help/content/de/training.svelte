@@ -53,6 +53,6 @@
 <p class="mb-6">
 	Öffne ein Workout aus dem Verlauf, um Sätze, Zeiten und Notizen zu ändern, eine Übung hinzuzufügen
 	oder zu entfernen, es nochmals zu machen oder es zu löschen. Ein Workout, das du gar nicht erfasst
-	hast, trägst du mit <strong>Vergangenes Workout eintragen</strong> nach: Gib Beginn und Ende an und
-	füge dann die Übungen hinzu. Ihre Sätze sind die vom letzten Mal, du änderst also nur, was anders war.
+	hast, gibst du mit <strong>Workout nachtragen</strong> ein: Wähle Beginn und Ende und füge dann die
+	Übungen hinzu. Ihre Sätze sind die vom letzten Mal, du änderst also nur, was anders war.
 </p>

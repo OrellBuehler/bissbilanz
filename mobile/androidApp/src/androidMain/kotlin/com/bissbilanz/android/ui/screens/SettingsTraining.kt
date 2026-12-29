@@ -16,6 +16,7 @@ import com.bissbilanz.android.ui.components.LedgerSheetContent
 import com.bissbilanz.android.ui.components.SettingActionRow
 import com.bissbilanz.android.ui.components.SettingToggleRow
 import com.bissbilanz.android.ui.components.SettingsSection
+import com.bissbilanz.android.ui.components.training.WorkoutAlertRow
 import com.bissbilanz.api.generated.model.Preferences
 import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.training.EffortPrompt
@@ -41,6 +42,7 @@ internal fun TrainingSettingsSection(
             divider = enabled,
         )
         if (enabled) {
+            WorkoutAlertRow()
             val prompts =
                 listOf(
                     stringResource(R.string.training_prompt_last) to PreferencesUpdate.EffortPrompt.last,

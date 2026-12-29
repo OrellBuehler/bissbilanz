@@ -46,12 +46,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
+import com.bissbilanz.android.training.WorkoutAlerts
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.BottomActionBar
@@ -85,6 +87,7 @@ import com.bissbilanz.android.ui.components.training.RestStrip
 import com.bissbilanz.android.ui.components.training.SetRow
 import com.bissbilanz.android.ui.components.training.SetTicks
 import com.bissbilanz.android.ui.components.training.ValueStepper
+import com.bissbilanz.android.ui.components.training.WorkoutAlertNotice
 import com.bissbilanz.android.ui.components.training.WorkoutExercisesSheet
 import com.bissbilanz.android.ui.components.training.WorkoutSummary
 import com.bissbilanz.android.ui.components.training.clockText
@@ -93,6 +96,7 @@ import com.bissbilanz.android.ui.components.training.nameOf
 import com.bissbilanz.android.ui.components.training.setCount
 import com.bissbilanz.android.ui.components.training.setLabel
 import com.bissbilanz.android.ui.components.training.setsText
+import com.bissbilanz.android.ui.components.training.weightText
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
@@ -120,6 +124,7 @@ import com.bissbilanz.training.effortLabel
 import com.bissbilanz.training.findSet
 import com.bissbilanz.training.nextSetId
 import com.bissbilanz.training.phaseAt
+import com.bissbilanz.training.weightStepOf
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -140,6 +145,7 @@ private const val TONE_VOLUME = 80
 private const val TONE_MS = 350
 private const val MAX_NOTE = 1000
 private val REST_CHOICES = listOf(0, 30, 45, 60, 90, 120, 150, 180, 240, 300)
+private val STEP_CHOICES = listOf(0.5, 1.0, 1.25, 2.0, 2.5, 4.0, 5.0, 10.0)
 
 private fun millis(iso: String) = Instant.parse(iso).toEpochMilliseconds()
 
@@ -154,6 +160,7 @@ private enum class Over { LIST, PICKER, OWN, DETAILS, DISCARD }
 @Composable
 fun WorkoutScreen(navController: NavController) {
     val viewModel: TrainingViewModel = koinViewModel()
+    val alerts: WorkoutAlerts = koinInject()
     val workout by viewModel.workout.collectAsStateWithLifecycle()
     val loaded by viewModel.workoutLoaded.collectAsStateWithLifecycle()
     val unsaved by viewModel.workoutUnsaved.collectAsStateWithLifecycle()
@@ -179,6 +186,10 @@ fun WorkoutScreen(navController: NavController) {
     UiMessageSnackbar(message, snackbarHostState, viewModel::clearMessage)
     KeepScreenOn()
     WorkoutTicker(viewModel) { now = it }
+    LifecycleStartEffect(alerts) {
+        alerts.watched = true
+        onStopOrDispose { alerts.watched = false }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.upload() }
     // After a long break another device may have finished or deleted the workout.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.closeForgotten() }
@@ -281,6 +292,7 @@ fun WorkoutScreen(navController: NavController) {
             if (unsaved) {
                 FormNote(stringResource(R.string.training_not_stored), Modifier.padding(bottom = 12.dp), isError = true)
             }
+            if (phase == WorkoutPhase.RESTING) WorkoutAlertNotice()
             if (showSummary) {
                 Text(
                     stringResource(if (complete) R.string.training_all_done else R.string.training_summary),
@@ -635,7 +647,7 @@ private fun SetValues(
                     else -> null
                 },
             value = kg,
-            step = info?.weightStepKg ?: 2.5,
+            step = item.weightStepOf(info),
             signed = extraWeight,
             isError = missing,
             focusRequester = weightFocus,
@@ -901,7 +913,7 @@ private fun RunningRest(
     )
 }
 
-/** The exercise behind the running set: its rest and note to change, then what the catalogue says. */
+/** The exercise behind the running set: its rest, weight step and note to change, then what the catalogue says. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ItemSheet(
@@ -926,6 +938,18 @@ private fun ItemSheet(
                     selected = item.restSec,
                     valueMono = true,
                 )
+                // An own exercise has the step in its own form.
+                library?.get(item.exerciseId)?.info?.takeIf { !it.own }?.let { info ->
+                    val step = item.weightStepOf(info)
+                    ChoiceRow(
+                        label = stringResource(R.string.training_weight_step),
+                        selectedLabel = weightText(step, false),
+                        options = STEP_CHOICES.map { weightText(it, false) to it },
+                        onSelect = { chosen -> onEvent(WorkoutEvent.SetWeightStep(item.id, chosen.takeIf { it != info.weightStepKg })) },
+                        selected = step,
+                        valueMono = true,
+                    )
+                }
                 Spacer(Modifier.height(14.dp))
             }
             LedgerTextField(

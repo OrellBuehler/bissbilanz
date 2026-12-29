@@ -98,7 +98,8 @@
 
 	const addSet = (item: TrainingItem) => {
 		const setId = crypto.randomUUID();
-		void change({ type: 'addSet', itemId: item.id, setId }, { type: 'done', setId });
+		const needsWeight = library.get(item.exerciseId)?.info.needsWeight;
+		void change({ type: 'addSet', itemId: item.id, setId }, { type: 'done', setId, needsWeight });
 		openRow = setId;
 	};
 	const addExercise = async (info: ExerciseInfo) => {

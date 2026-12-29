@@ -2150,6 +2150,7 @@
     <string name="training_title">Training</string>
     <string name="training_start">Workout starten</string>
     <string name="training_log_cardio">Ausdauer erfassen</string>
+    <string name="training_enter_past">Workout nachtragen</string>
     <string name="training_exercises">Übungen</string>
     <string name="training_running">Workout läuft</string>
     <string name="training_running_since">Seit %1$s</string>
@@ -2210,6 +2211,14 @@
     <string name="training_rest_less">15 Sekunden weniger Pause</string>
     <string name="training_rest_more">30 Sekunden mehr Pause</string>
     <string name="training_skip_rest">Pause überspringen</string>
+    <string name="training_rest_over">Pause vorbei</string>
+    <string name="training_time_up">Zeit ist um</string>
+    <string name="training_alert">Ende einer Pause</string>
+    <string name="training_alert_channel_desc">Meldet, wenn eine Pause oder ein Satz auf Zeit vorbei ist</string>
+    <string name="training_alert_notifications">Erlaube Benachrichtigungen, damit du das Ende einer Pause auch in anderen Apps erfährst.</string>
+    <string name="training_alert_exact">Dein Handy meldet das Ende einer Pause vielleicht zu spät. Erlaube genaue Alarme, damit es pünktlich kommt.</string>
+    <string name="training_alert_allow">Erlauben</string>
+    <string name="training_alert_dismiss">Nicht jetzt</string>
     <string name="training_reps_left">Noch möglich</string>
     <string name="training_reps_left_question">Wie viele Wiederholungen wären noch gegangen?</string>
     <string name="training_reps_left_five">5 oder mehr</string>
@@ -2231,6 +2240,8 @@
     <string name="training_add_first">Füge deine erste Übung hinzu.</string>
     <string name="training_swap">Übung tauschen</string>
     <string name="training_remove_exercise">Übung entfernen</string>
+    <string name="training_remove_exercise_title">%1$s entfernen?</string>
+    <string name="training_remove_exercise_description">Die Sätze dieser Übung werden aus dem Workout gelöscht.</string>
     <string name="training_superset_with_next">Supersatz mit der nächsten</string>
     <string name="training_leave_superset">Supersatz auflösen</string>
     <string name="training_superset">Supersatz</string>

@@ -50,6 +50,8 @@ class WorkoutStore(
     private val scope: CoroutineScope,
     /** One at a time and in order: the newest state is always the last one written. */
     private val writer: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
+    /** Hears of every state of the workout, null when there is none. */
+    private val onChange: (WorkoutState?) -> Unit = {},
 ) {
     private val draft = MutableStateFlow<WorkoutDraft?>(null)
     private val _workout = MutableStateFlow<WorkoutState?>(null)
@@ -88,6 +90,7 @@ class WorkoutStore(
     private fun publish(next: WorkoutDraft?) {
         draft.value = next
         _workout.value = next?.state
+        onChange(next?.state)
     }
 
     private fun store(next: WorkoutDraft) {

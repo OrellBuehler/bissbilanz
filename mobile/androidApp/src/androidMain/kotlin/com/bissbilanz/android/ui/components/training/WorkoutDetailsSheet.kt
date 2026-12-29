@@ -34,6 +34,7 @@ import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.api.generated.model.TrainingSession
 import com.bissbilanz.training.TrainingCatalog
 import com.bissbilanz.training.isoInstant
+import com.bissbilanz.training.pastWorkout
 import com.bissbilanz.training.suggestedEnd
 import com.bissbilanz.training.withResults
 import kotlinx.datetime.DateTimeUnit
@@ -43,6 +44,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
@@ -51,6 +54,10 @@ private const val MAX_NOTES = 4000
 
 /** An end before the start is on the next day; longer than this it is taken for a slip. */
 private val LONGEST = 12.hours
+
+/** What a workout entered afterwards starts with: the hour until now. */
+private val USUAL = 1.hours
+private const val DAY_SECONDS = 24 * 60 * 60
 
 /** The times of a workout: untouched ones keep their seconds. Null when the end cannot be right. */
 internal fun workoutTimes(
@@ -73,45 +80,74 @@ internal fun workoutTimes(
     return isoInstant(startedAt.toEpochMilliseconds()) to isoInstant(endedAt.toEpochMilliseconds())
 }
 
-/** Name, day, times and notes of a workout of the past, and the way to delete it. */
+/** The end that keeps the length of the workout when its start moves. */
+internal fun movedEnd(
+    start: String,
+    end: String,
+    newStart: String,
+): String {
+    val length = LocalTime.parse(end).toSecondOfDay() - LocalTime.parse(start).toSecondOfDay()
+    return LocalTime.fromSecondOfDay((LocalTime.parse(newStart).toSecondOfDay() + length).mod(DAY_SECONDS)).clock()
+}
+
+private fun workoutUntil(now: Instant): TrainingSession {
+    val start = now - USUAL
+    return pastWorkout(
+        date = start.toLocalDateTime(TimeZone.currentSystemDefault()).date.toString(),
+        startedAt = isoInstant(start.toEpochMilliseconds()),
+        endedAt = isoInstant(now.toEpochMilliseconds()),
+        bodyWeightKg = null,
+    )
+}
+
+/**
+ * Name, day, times and notes of a workout of the past, and the way to delete it. Without
+ * [session] a new one is entered, which gets its exercises on its own screen afterwards.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutDetailsSheet(
-    session: TrainingSession,
+    session: TrainingSession?,
     catalog: TrainingCatalog,
     onSave: (TrainingSession) -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf(session.doc.name.orEmpty()) }
-    var notes by rememberSaveable { mutableStateOf(session.doc.notes.orEmpty()) }
-    var day by rememberSaveable { mutableStateOf(session.date) }
-    var start by rememberSaveable { mutableStateOf(localTimeOf(session.startedAt).clock()) }
-    var end by rememberSaveable { mutableStateOf(localTimeOf(session.endedAt ?: session.suggestedEnd()).clock()) }
+    val openedAt = rememberSaveable { Clock.System.now().toEpochMilliseconds() }
+    val workout = session ?: remember { workoutUntil(Instant.fromEpochMilliseconds(openedAt)) }
+    var name by rememberSaveable { mutableStateOf(workout.doc.name.orEmpty()) }
+    var notes by rememberSaveable { mutableStateOf(workout.doc.notes.orEmpty()) }
+    var day by rememberSaveable { mutableStateOf(workout.date) }
+    var start by rememberSaveable { mutableStateOf(localTimeOf(workout.startedAt).clock()) }
+    var end by rememberSaveable { mutableStateOf(localTimeOf(workout.endedAt ?: workout.suggestedEnd()).clock()) }
     var pickingDay by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<TimeField?>(null) }
     var deleting by remember { mutableStateOf(false) }
-    val times = workoutTimes(session, day, start, end)
+    val times = workoutTimes(workout, day, start, end)
 
     LedgerBottomSheet(onDismissRequest = onDismiss) {
         LedgerSheetContent(
-            title = stringResource(R.string.training_edit),
+            title = stringResource(if (session == null) R.string.training_enter_past else R.string.training_edit),
             onClose = onDismiss,
-            actions = { HeaderIconAction(Icons.Outlined.Delete, stringResource(R.string.training_delete), { deleting = true }) },
+            actions = {
+                if (onDelete != null) {
+                    HeaderIconAction(Icons.Outlined.Delete, stringResource(R.string.training_delete), { deleting = true })
+                }
+            },
             bottomBar = {
                 PrimaryButton(
-                    stringResource(R.string.training_save),
+                    stringResource(if (session == null) R.string.training_continue else R.string.training_save),
                     {
                         times?.let { (startedAt, endedAt) ->
                             onSave(
-                                session
+                                workout
                                     .copy(
                                         date = day,
                                         startedAt = startedAt,
                                         endedAt = endedAt,
                                         doc =
-                                            session.doc.copy(
-                                                rev = session.doc.rev + 1,
+                                            workout.doc.copy(
+                                                rev = workout.doc.rev + 1,
                                                 name = name.trim().ifEmpty { null },
                                                 notes = notes.trim().ifEmpty { null },
                                             ),
@@ -173,12 +209,17 @@ fun WorkoutDetailsSheet(
             onConfirm = { hour, minute ->
                 picking = null
                 val clock = LocalTime(hour, minute).clock()
-                if (field == TimeField.START) start = clock else end = clock
+                if (field == TimeField.END) {
+                    end = clock
+                } else {
+                    if (session == null && times != null) end = movedEnd(start, end, clock)
+                    start = clock
+                }
             },
             title = stringResource(if (field == TimeField.START) R.string.training_start_time else R.string.training_end_time),
         )
     }
-    if (deleting) DeleteWorkoutDialog(onDelete = onDelete, onDismiss = { deleting = false })
+    if (deleting && onDelete != null) DeleteWorkoutDialog(onDelete = onDelete, onDismiss = { deleting = false })
 }
 
 private enum class TimeField { START, END }

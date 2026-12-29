@@ -2,6 +2,7 @@ package com.bissbilanz.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -33,17 +34,23 @@ import com.bissbilanz.android.training.isLive
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.DestructiveButton
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.FormNote
 import com.bissbilanz.android.ui.components.HeaderTextAction
 import com.bissbilanz.android.ui.components.HeroFigure
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LedgerDetailRow
 import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.LoadingScreen
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.training.CardioSheet
+import com.bissbilanz.android.ui.components.training.ExercisePickerSheet
+import com.bissbilanz.android.ui.components.training.OwnExerciseSheet
 import com.bissbilanz.android.ui.components.training.SetRow
 import com.bissbilanz.android.ui.components.training.WorkoutDetailsSheet
 import com.bissbilanz.android.ui.components.training.distanceText
@@ -61,6 +68,7 @@ import com.bissbilanz.android.util.headerDayLabel
 import com.bissbilanz.api.generated.model.TrainingItem
 import com.bissbilanz.api.generated.model.TrainingSession
 import com.bissbilanz.training.EffortScale
+import com.bissbilanz.training.ExerciseInfo
 import com.bissbilanz.training.SetStatus
 import com.bissbilanz.training.TrainingLibrary
 import com.bissbilanz.training.WorkoutEvent
@@ -73,6 +81,9 @@ import org.koin.androidx.compose.koinViewModel
 import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.time.Clock
+
+/** The two sheets on the way to another exercise. */
+private enum class Adding { PICKER, OWN }
 
 /** A workout of the past: its figures and every set of it, all of which can be corrected. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,6 +103,10 @@ fun TrainingSessionScreen(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var now by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf<Adding?>(null) }
+    var ownName by rememberSaveable { mutableStateOf("") }
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    var openSet by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Kept while the screen slides away after a delete, instead of "not on this device".
     var deleted by remember { mutableStateOf(false) }
@@ -111,6 +126,12 @@ fun TrainingSessionScreen(
             editing = false
             navController.popBackStack()
         }
+    }
+
+    fun add(info: ExerciseInfo) {
+        if (library == null) return
+        adding = null
+        viewModel.addPastExercise(sessionId, info, library) { openSet = it.sets.first().id }
     }
 
     Scaffold(
@@ -149,7 +170,25 @@ fun TrainingSessionScreen(
                     verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
                 ) {
                     Figures(session, readOnly)
-                    Exercises(session, library, effort.scale, readOnly) { events -> viewModel.edit(sessionId, *events) }
+                    Exercises(
+                        session = session,
+                        library = library,
+                        scale = effort.scale,
+                        readOnly = readOnly,
+                        openSet = openSet,
+                        onOpenSet = { openSet = it },
+                        onEdit = { events -> viewModel.edit(sessionId, *events) },
+                        onRemove = { removing = it.id },
+                    )
+                    if (session.isStrength && !readOnly) {
+                        val pick = { adding = Adding.PICKER }
+                        val label = stringResource(R.string.training_add_exercise)
+                        if (session.doc.items.isEmpty()) {
+                            PrimaryButton(label, pick, Modifier.fillMaxWidth(), large = true)
+                        } else {
+                            SecondaryButton(label, pick, Modifier.fillMaxWidth(), large = true)
+                        }
+                    }
                     session.doc.notes?.let { notes ->
                         Column {
                             SectionHeader(stringResource(R.string.training_notes))
@@ -173,6 +212,53 @@ fun TrainingSessionScreen(
         }
     }
 
+    if (library != null) {
+        when (adding) {
+            Adding.PICKER -> {
+                ExercisePickerSheet(
+                    title = stringResource(R.string.training_add_exercise),
+                    library = library,
+                    sessions = sessions.orEmpty(),
+                    onPick = { add(it.info) },
+                    onCreate = {
+                        ownName = it
+                        adding = Adding.OWN
+                    },
+                    onDismiss = { adding = null },
+                )
+            }
+
+            Adding.OWN -> {
+                OwnExerciseSheet(
+                    library = library,
+                    exercise = null,
+                    initialName = ownName,
+                    onSave = { exercise -> viewModel.saveExercise(exercise) { add(ExerciseInfo.of(exercise, library.catalog.rules)) } },
+                    onDismiss = { adding = Adding.PICKER },
+                )
+            }
+
+            null -> {}
+        }
+    }
+    session?.doc?.items?.find { it.id == removing }?.let { item ->
+        LedgerAlertDialog(
+            onDismissRequest = { removing = null },
+            title = stringResource(R.string.training_remove_exercise_title, library.nameOf(item)),
+            text = stringResource(R.string.training_remove_exercise_description),
+            dismissButton = { DialogAction(stringResource(R.string.training_keep), { removing = null }, tone = DialogActionTone.Dismiss) },
+            confirmButton = {
+                DialogAction(
+                    stringResource(R.string.training_remove_exercise),
+                    {
+                        removing = null
+                        viewModel.removePastExercise(sessionId, item)
+                    },
+                    tone = DialogActionTone.Destructive,
+                )
+            },
+        )
+    }
     if (editing && session != null && library != null) {
         if (session.isStrength) {
             WorkoutDetailsSheet(
@@ -277,10 +363,13 @@ private fun Exercises(
     library: TrainingLibrary,
     scale: EffortScale,
     readOnly: Boolean,
+    openSet: String?,
+    onOpenSet: (String?) -> Unit,
     onEdit: (Array<WorkoutEvent>) -> Unit,
+    onRemove: (TrainingItem) -> Unit,
 ) {
-    var openSet by rememberSaveable { mutableStateOf<String?>(null) }
     session.doc.items.forEach { item ->
+        val needsWeight = library[item.exerciseId]?.info?.needsWeight ?: false
         Column {
             SectionHeader(library.nameOf(item)) {
                 if (item.group != null) {
@@ -297,7 +386,7 @@ private fun Exercises(
                     extraWeight = library.hasExtraWeight(item),
                     scale = scale,
                     open = !readOnly && openSet == set.id,
-                    onToggle = if (readOnly) null else ({ openSet = if (openSet == set.id) null else set.id }),
+                    onToggle = if (readOnly) null else ({ onOpenSet(if (openSet == set.id) null else set.id) }),
                     onEdit = { field, value -> onEdit(arrayOf(WorkoutEvent.Edit(set.id, mapOf(field to value)))) },
                     onEffort = { onEdit(arrayOf(WorkoutEvent.Effort(set.id, it))) },
                 ) {
@@ -313,14 +402,24 @@ private fun Exercises(
                             {
                                 val done = WorkoutEvent.Done(set.id)
                                 onEdit(if (set.status == SetStatus.SKIPPED) arrayOf(WorkoutEvent.Undo(set.id), done) else arrayOf(done))
+                                // On to the next one that is not counted yet.
+                                onOpenSet(item.sets.firstOrNull { it.id != set.id && it.status == SetStatus.OPEN }?.id)
                             },
-                            enabled = item.canBeDone(set),
+                            enabled = item.canBeDone(set, needsWeight),
                         )
                         DestructiveButton(stringResource(R.string.training_remove_set), { onEdit(arrayOf(WorkoutEvent.RemoveSet(set.id))) })
                     }
                 }
             }
-            if (!readOnly) AddSet(item) { events, setId -> onEdit(events).also { openSet = setId } }
+            if (!readOnly) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    AddSet(item, needsWeight) { events, setId ->
+                        onEdit(events)
+                        onOpenSet(setId)
+                    }
+                    LinkAction(stringResource(R.string.training_remove_exercise), { onRemove(item) }, color = Ledger.colors.destructive)
+                }
+            }
         }
     }
 }
@@ -328,13 +427,14 @@ private fun Exercises(
 @Composable
 private fun AddSet(
     item: TrainingItem,
+    needsWeight: Boolean,
     onAdd: (Array<WorkoutEvent>, String) -> Unit,
 ) {
     LinkAction(
         text = stringResource(R.string.training_add_set),
         onClick = {
             val setId = UUID.randomUUID().toString()
-            onAdd(arrayOf(WorkoutEvent.AddSet(item.id, setId), WorkoutEvent.Done(setId)), setId)
+            onAdd(arrayOf(WorkoutEvent.AddSet(item.id, setId), WorkoutEvent.Done(setId, needsWeight)), setId)
         },
     )
 }

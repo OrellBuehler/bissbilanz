@@ -12,6 +12,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.training.TrainingAssets
 import com.bissbilanz.android.training.WorkoutStore
 import com.bissbilanz.api.generated.model.TrainingExercise
+import com.bissbilanz.api.generated.model.TrainingItem
 import com.bissbilanz.api.generated.model.TrainingSession
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.TrainingRepository
@@ -24,10 +25,13 @@ import com.bissbilanz.training.TrainingCatalog
 import com.bissbilanz.training.TrainingLibrary
 import com.bissbilanz.training.WorkoutEvent
 import com.bissbilanz.training.WorkoutState
+import com.bissbilanz.training.addPastItem
 import com.bissbilanz.training.edited
 import com.bissbilanz.training.findSet
 import com.bissbilanz.training.newTrainingItem
+import com.bissbilanz.training.removePastItem
 import com.bissbilanz.training.repeatItems
+import com.bissbilanz.training.withResults
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -166,12 +170,44 @@ class TrainingViewModel(
     fun edit(
         sessionId: String,
         vararg events: WorkoutEvent,
-    ) = launchReporting {
+    ) = launchReporting { change(sessionId, events.toList()) }
+
+    private suspend fun change(
+        sessionId: String,
+        events: List<WorkoutEvent>,
+    ) {
         val catalog = assets.catalog()
         edits.withLock {
-            repository.session(sessionId)?.let { repository.saveSession(it.edited(events.toList(), catalog)) }
+            repository.session(sessionId)?.let { repository.saveSession(it.edited(events, catalog)) }
         }
     }
+
+    /** Stores a workout that was entered afterwards, with the body weight of its day. */
+    fun enterPast(
+        session: TrainingSession,
+        onSaved: () -> Unit,
+    ) = launchOnce {
+        val weighed = session.copy(doc = session.doc.copy(bodyWeightKg = repository.bodyWeightOn(session.date)))
+        repository.saveSession(weighed.withResults(assets.catalog()))
+        onSaved()
+    }
+
+    /** Adds [info] with the sets of last time to a workout of the past. */
+    fun addPastExercise(
+        sessionId: String,
+        info: ExerciseInfo,
+        library: TrainingLibrary,
+        onAdded: (TrainingItem) -> Unit,
+    ) = launchReporting {
+        val item = newTrainingItem(info, repository.lastTime(info.id, sessionId), library.catalog.rules)
+        change(sessionId, addPastItem(item, info.needsWeight))
+        onAdded(item)
+    }
+
+    fun removePastExercise(
+        sessionId: String,
+        item: TrainingItem,
+    ) = launchReporting { change(sessionId, removePastItem(item)) }
 
     fun save(
         session: TrainingSession,
