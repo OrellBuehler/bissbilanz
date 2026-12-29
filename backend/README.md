@@ -42,7 +42,7 @@ cd backend && gofmt -l . && go vet ./... && go test ./...
 bun backend/tools/package-map.ts [package]        # where each TypeScript file goes
 backend/tools/bun.sh --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/<name>.ts   # record answers
 backend/tools/worktree.sh foods                   # a checkout to work in beside others
-backend/trial/trial.sh                            # on a server: both backends on a copy of its data
+backend/trial/trial.sh --host USER@SERVER         # both backends here, on a copy of a server's data
 ```
 
 After a change to the TypeScript code, regenerate what was derived from it:

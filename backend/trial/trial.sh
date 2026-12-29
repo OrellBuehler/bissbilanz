@@ -1,37 +1,40 @@
 #!/usr/bin/env bash
 # Tries the Go backend on a copy of a server's data. The running server is only read: its database
 # is dumped and its pictures are copied, everything else happens in containers of its own, without
-# a way out to the internet, and is removed at the end. Needs Docker and about 5 GB of space.
+# a way out to the internet, and is removed at the end. Needs Docker, about 5 GB of space and 4 GB
+# of memory.
 #
 #   backend/trial/trial.sh [container]     the running container (found by its image otherwise)
 #
+#   --host USER@SERVER   the container runs there: this computer copies the data over SSH and does
+#                        the rest itself. No container is started and no file written there.
 #   --dump FILE --uploads DIR --env FILE   work from a dump of pg_dump -Fc instead of a container
 #   --users N     compare at most N accounts, the busiest first (25)
 #   --show        print the values that differ; without it the report names no data
 #   --keep        leave the containers, to look at them (the next run removes them)
 #
-# The image is built from this checkout, which needs about 4 GB of memory. To build it elsewhere:
-#   docker build -t bissbilanz-trial . && docker save bissbilanz-trial | ssh SERVER docker load
-# and start this with IMAGE=bissbilanz-trial. POSTGRES_IMAGE names another image of the database,
-# for one with extensions.
+# IMAGE names an image that is built already, POSTGRES_IMAGE another one of the database, for one
+# with extensions.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 name=bissbilanz-trial
-app='' dump='' uploads='' settings='' users=25 show='' keep=''
+app='' host='' dump='' uploads='' settings='' users=25 show='' keep=''
 while [ $# -gt 0 ]; do
 	case $1 in
+	--host) host=$2 && shift 2 ;;
 	--dump) dump=$(realpath "$2") && shift 2 ;;
 	--uploads) uploads=$(realpath "$2") && shift 2 ;;
 	--env) settings=$(realpath "$2") && shift 2 ;;
 	--users) users=$2 && shift 2 ;;
 	--show) show=1 && shift ;;
 	--keep) keep=1 && shift ;;
-	-*) sed -n '2,20s/^# \{0,1\}//p' "$0" && exit 2 ;;
+	-*) sed -n '2,21s/^# \{0,1\}//p' "$0" && exit 2 ;;
 	*) app=$1 && shift ;;
 	esac
 done
 
+[ -z "$host" ] || [ -z "$dump" ] || { echo 'Give --host or --dump, not both.' && exit 2; }
 exec 9<"$0"
 flock -n 9 || { echo 'A trial is running already.' && exit 2; }
 work=$(mktemp -d)
@@ -47,10 +50,11 @@ remove() {
 	remove_helpers
 	docker rm -fv $name-db $name-ts $name-go $name-back $name-settings >/dev/null 2>&1 || true
 	docker network rm $name >/dev/null 2>&1 || true
-	docker volume rm $name-ts $name-go >/dev/null 2>&1 || true
+	docker volume rm $name-ts $name-go $name-live >/dev/null 2>&1 || true
 }
 finish() {
 	trap '' INT TERM HUP
+	[ -z "$host" ] || ssh -o "ControlPath=$work/ssh" -O exit "$host" 2>/dev/null || true
 	if [ -z "$keep" ]; then remove; else remove_helpers; fi
 	rm -rf "$work"
 }
@@ -65,6 +69,25 @@ exec > >(
 	exec tee "bissbilanz-trial-$(date +%Y%m%d-%H%M).txt"
 ) 2>&1
 echo "Trial of the Go backend, $(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo 'unknown version')"
+
+trap 'echo "✗ the trial stopped; what went wrong is shown on the terminal"' ERR
+
+# docker where the running server is: here, or over one SSH connection for everything. A lost
+# connection ends the trial (ProxyCommand) instead of opening others.
+over=()
+if [ -n "$host" ]; then
+	echo '… connecting to the server'
+	ssh -fNM -o "ControlPath=$work/ssh" -o ServerAliveInterval=15 "$host" 2>&3 3>&- 9>&- ||
+		{ echo '✗ no connection; why is shown here, not in the report' && exit 2; }
+	over=(ssh -o "ControlPath=$work/ssh" -o ProxyCommand=false "$host")
+	for remote in docker 'sudo -n docker' ''; do
+		[ -n "$remote" ] || { echo '✗ this user cannot use Docker on the server' && exit 2; }
+		if "${over[@]}" "$remote ps -q" >/dev/null 2>&1 </dev/null; then break; fi
+	done
+fi
+server() {
+	if [ -z "$host" ]; then docker "$@"; else "${over[@]}" "$remote $(printf '%q ' "$@")"; fi </dev/null 2>&3
+}
 
 # A full disk or a machine out of memory would stop the live server too.
 need_memory() {
@@ -81,17 +104,9 @@ need_disk() {
 }
 need_memory 2000 'the trial'
 
-image=${IMAGE:-$name}
-if [ -z "${IMAGE:-}" ]; then
-	need_memory 4000 'building the image (see --help to build it elsewhere)'
-	need_disk 5000
-	echo '… building the image'
-	docker build -q -t "$image" --build-arg APP_VERSION=trial "$root" >/dev/null
-fi
-
 if [ -z "$dump" ]; then
 	if [ -z "$app" ]; then
-		app=$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /orellbuehler\/bissbilanz/ {print $1}')
+		app=$(server ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /orellbuehler\/bissbilanz/ {print $1}')
 		case $app in *$'\n'*)
 			echo 'Several containers run Bissbilanz: name the one to try.'
 			echo "$app" >&3
@@ -100,31 +115,63 @@ if [ -z "$dump" ]; then
 		esac
 	fi
 	[ -n "$app" ] || { echo 'No running container of Bissbilanz: name it, or give a dump.' && exit 2; }
-	docker inspect "$app" >"$work/app.json"
-	docker inspect "$(docker inspect -f '{{.Image}}' "$app")" >"$work/image.json"
+	server inspect "$app" >"$work/app.json"
+	server inspect "$(server inspect -f '{{.Image}}' "$app")" >"$work/image.json"
+fi
+
+image=${IMAGE:-$name}
+if [ -z "${IMAGE:-}" ]; then
+	need_memory 4000 'building the image'
+	need_disk 5000
+	echo '… building the image'
+	docker build -q -t "$image" --build-arg APP_VERSION=trial "$root" >/dev/null
+fi
+
+if [ -z "$dump" ]; then
 	docker run "${helper[@]}" --name $name-read --network none --user "$(id -u):$(id -g)" -v "$work:/work" -v "$root/backend:/app/backend:ro" \
 		--entrypoint bun "$image" backend/trial/settings.ts
+	# live <image> <command …>, with the settings of the database: next to the running server, or in
+	# the container of the database itself, so that the server has nothing to download or start.
 	live() {
-		docker run "${helper[@]}" --name $name-live --network "container:$app" --volumes-from "$app:ro" \
-			--env-file "$work/database.env" "$@"
+		if [ -z "$host" ]; then
+			docker run "${helper[@]}" --name $name-live --network "container:$app" --volumes-from "$app:ro" \
+				--env-file "$work/database.env" "$@"
+		else
+			"${over[@]}" "cat | $remote exec --env-file /dev/stdin $db $(printf '%q ' "${@:2}")" <"$work/database.env"
+		fi 2>&3
 	}
-	version=$(live postgres:18-alpine sh -c 'psql -Atc "select version()"')
-	live postgres:18-alpine sh -c 'psql -Atc "select format('"'"'  database: PostgreSQL %s, %s, %s of %s connections in use'"'"',
-		current_setting('"'"'server_version'"'"'), pg_size_pretty(pg_database_size(current_database())),
-		(select count(*) from pg_stat_activity), current_setting('"'"'max_connections'"'"'))"'
+	if [ -n "$host" ]; then
+		addresses=$(server exec "$app" getent ahosts "$(sed -n 's/^PGHOST=//p' "$work/database.env")" | awk '{printf "%s ", $1}') || true
+		mapfile -t containers < <(server ps -q)
+		db=$(server inspect -f '{{.Id}}{{range .NetworkSettings.Networks}} {{.IPAddress}} {{.GlobalIPv6Address}}{{end}}' "${containers[@]}" |
+			awk -v "addresses=$addresses" 'BEGIN {n = split(addresses, list, " "); for (i = 1; i <= n; i++) wanted[list[i]]}
+				{for (i = 2; i <= NF; i++) if ($i in wanted) {print $1; exit}}')
+		[ -n "$db" ] || { echo '✗ the database runs in no container of the server: give a dump instead (--help)' && exit 2; }
+	fi
+	ask() { live postgres:18-alpine psql -Atc "$1"; }
+	version=$(ask 'select version()')
+	sizes="current_setting('server_version'), pg_size_pretty(pg_database_size(current_database()))"
+	used="(select count(*) from pg_stat_activity), current_setting('max_connections')"
+	ask "select format('  database: PostgreSQL %s, %s, %s of %s connections in use', $sizes, $used)"
 	major=$(sed -E 's/^PostgreSQL ([0-9]+).*/\1/' <<<"$version")
 	case $version in *Alpine* | *musl*) major=$major-alpine ;; esac
 	database=${POSTGRES_IMAGE:-postgres:$major}
 	uploads=$(cat "$work/uploads")
 	owner=$(cat "$work/user")
-	megabytes=$(live postgres:18-alpine sh -c 'psql -Atc "select pg_database_size(current_database()) / 1048576"')
-	pictures=$(docker run "${helper[@]}" --name $name-copy --network none --user 0 --volumes-from "$app:ro" \
-		--entrypoint du "$image" -sk "$uploads" 2>/dev/null | awk '{print int($1 / 1024)}') || pictures=0
-	# The dump twice and two databases; two copies of the pictures.
-	need_disk $((3 * megabytes + 2 * ${pictures:-0} + 1500))
+	megabytes=$(ask 'select pg_database_size(current_database()) / 1048576')
+	pictures=$(server exec "$app" du -sk "$uploads" | awk '{print int($1 / 1024)}') || pictures=0
+	# The dump twice and two databases; two copies of the pictures, or three over SSH.
+	need_disk $((3 * megabytes + 3 * ${pictures:-0} + 1500))
 	echo '… copying the database and the pictures'
-	live "$database" sh -c 'pg_dump -Fc --no-owner --no-acl' >"$work/live.dump"
-	from=(--volumes-from "$app:ro")
+	live "$database" pg_dump -Fc --no-owner --no-acl >"$work/live.dump"
+	if [ -z "$host" ]; then
+		from=(--volumes-from "$app:ro")
+	else
+		server exec "$app" tar -C "$uploads" -cf - . |
+			docker run -i "${helper[@]}" --name $name-copy --network none --user 0 -v $name-live:/live --entrypoint tar "$image" -C /live -xf -
+		from=(-v "$name-live:/live:ro")
+		uploads=/live
+	fi
 else
 	need_disk $((15 * $(du -k "$dump" | cut -f1) / 1024 + 2 * $(du -sk "$uploads" | cut -f1) / 1024 + 1500))
 	cp "$settings" "$work/live.env"

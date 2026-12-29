@@ -67,7 +67,7 @@ inside the container. Every published release is on the production server within
 (`docs/release.md`), so the merge of this branch decides which release is the switch:
 
 1. Releases that must not switch are tagged from `main` before the merge.
-2. The trial (below) passes on the production server.
+2. The trial (below) passes on a copy of the production data.
 3. `main` is merged into the branch one last time, the comparison runs again, and the pull request
    is merged with green checks, right before the release.
 4. Publish the release. `Verify rollout` waits for the new version to report healthy, as always.
@@ -90,12 +90,19 @@ runs none. A new job in `src/hooks.server.ts` needs its counterpart in `cmd/serv
 
 ### The trial
 
-`backend/trial/trial.sh`, on the server itself, so that no data leaves it:
+`backend/trial/trial.sh`, on a computer with Docker that reaches the server over SSH:
 
 ```bash
 git clone --depth 1 -b <this branch> https://github.com/OrellBuehler/bissbilanz.git
-bissbilanz/backend/trial/trial.sh
+bissbilanz/backend/trial/trial.sh --host USER@SERVER
 ```
+
+It runs two servers, a PostgreSQL and the comparison at once, which is too much for a small server.
+With `--host` the server only hands out the copy: `pg_dump` runs in the container of its database
+and `tar` in the one of the app, no container is started and no file written there. The copy and the
+settings of the server are on the computer until the end of the trial (with `--keep` until the next
+one). On a server with 4 GB of free memory the
+script also runs right there, without `--host`, and no data leaves it.
 
 It only reads the running server: it dumps the database, copies the pictures and reads the
 container's settings and limits. Then it starts both servers on their own copy, in containers
@@ -111,10 +118,9 @@ without a way out to the internet, compares them and removes everything. It chec
 
 The report, printed and written to `bissbilanz-trial-<time>.txt`, names routes, fields and counts,
 no names, ids or values (with `--show` it does). The log of a server that does not start is shown on
-the terminal only. It needs Docker, 5 GB of space, 2 GB of free memory (4 GB to build the image,
-which can also happen elsewhere: see the script) and takes about ten minutes. Its containers yield
-the processor to the live server; building the image and the load of the dump on the database do
-not. The built image `bissbilanz-trial` stays.
+the terminal only. It needs 5 GB of space and 4 GB of free memory (2 GB with an image that is built
+already) and takes about ten minutes. No release may be published while it copies: the restart
+would end it. The built image `bissbilanz-trial` stays.
 
 ## Keeping up with main
 
