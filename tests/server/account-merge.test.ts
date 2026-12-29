@@ -94,6 +94,17 @@ describe('merging two accounts', () => {
 		});
 	});
 
+	test.each([
+		['this', 'en', 'de', 'en'],
+		['this', null, 'de', 'de'],
+		['other', 'en', 'de', 'de'],
+		['other', 'en', null, 'en']
+	] as const)('preferring %s with %s and %s keeps %s', async (prefer, mine, theirs, locale) => {
+		store.rows.set(t.users, [account(KEPT, { locale: mine }), account(GONE, { locale: theirs })]);
+		await merge(prefer);
+		expect(about(t.users).at(-1)!.values).toMatchObject({ locale });
+	});
+
 	test('it is written down who did it, and the widgets are told', async () => {
 		store.rows.set(t.identities, [{ provider: 'google' }, { provider: 'local' }]);
 		await merge('other');

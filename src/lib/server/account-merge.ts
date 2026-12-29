@@ -463,6 +463,7 @@ export async function mergeAccounts(
 					name: kept.name ?? gone.name,
 					avatarUrl: kept.avatarUrl ?? gone.avatarUrl,
 					infomaniakSub: kept.infomaniakSub ?? gone.infomaniakSub,
+					locale: prefer === 'this' ? (kept.locale ?? gone.locale) : (gone.locale ?? kept.locale),
 					createdAt: created.length > 0 ? new Date(Math.min(...created.map(Number))) : null,
 					updatedAt: new Date()
 				})
