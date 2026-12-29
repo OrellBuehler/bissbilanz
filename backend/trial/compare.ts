@@ -21,6 +21,8 @@ const show = process.env.SHOW === '1';
 const maxUsers = Number(process.env.USERS || 25);
 const maxWrites = 90;
 
+class Stop extends Error {}
+
 const need = (name: string) => {
 	const value = process.env[name];
 	if (!value) throw new Error(`${name} is missing`);
@@ -80,6 +82,17 @@ const kind = (value: unknown) => {
 	return typeof value;
 };
 
+/** Names of the API and of columns, the only keys that are safe to print. */
+const fields = new Set<string>(
+	['openapi.json', 'mcp-tools.json'].flatMap((file) =>
+		[
+			...readFileSync(join(import.meta.dirname, '../../docs', file), 'utf8').matchAll(
+				/"([A-Za-z_]\w*)"\s*:/g
+			)
+		].map((match) => match[1])
+	)
+);
+
 /** Where two bodies differ and how, without what they say. */
 const outline = (ts: string, go: string): string[] => {
 	const out: string[] = [];
@@ -92,7 +105,7 @@ const outline = (ts: string, go: string): string[] => {
 			const before = out.length;
 			for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
 				// Keys of an object may be days or names of meals.
-				const plain = /^[a-z][A-Za-z0-9]*$/.test(key) ? key : '<key>';
+				const plain = fields.has(key) ? key : '<key>';
 				walk(left[key], right[key], path ? `${path}.${plain}` : plain);
 			}
 			if (out.length === before) out.push(`${path || 'body'}: another order of the keys`);
@@ -666,10 +679,12 @@ const step = async (name: string, run: () => Promise<unknown>) => {
 };
 
 const main = async () => {
-	for (const { table, column } of await rowsOf(
-		`select table_name as table, column_name as column from information_schema.columns
-		 where table_schema = 'public' and data_type = 'uuid'`
+	for (const { table, column, type } of await rowsOf(
+		`select table_name as table, column_name as column, data_type as type
+		 from information_schema.columns where table_schema = 'public'`
 	)) {
+		fields.add(column);
+		if (type !== 'uuid') continue;
 		for (const { id } of await rowsOf(`select distinct "${column}"::text as id from "${table}"`)) {
 			if (id) known.ids.add(id);
 		}
@@ -684,6 +699,15 @@ const main = async () => {
 	const users: User[] = [];
 	for (const [i, { id, admin }] of people.slice(0, maxUsers).entries()) {
 		users.push(await signIn(id, `account ${i + 1}`, admin));
+	}
+	// Two servers that both refuse everything would look the same.
+	if (users.length === 0) throw new Stop('no account to compare');
+	for (const user of users) {
+		for (const as of ['token', 'session'] as const) {
+			const call = { route: '/api/account', path: '/api/account', as };
+			const { status } = await send('ts', user, call);
+			if (status !== 200) throw new Stop(`${user.name} cannot sign in by ${as}: status ${status}`);
+		}
 	}
 	await step('what everybody can read', () =>
 		inParallel(
@@ -739,4 +763,15 @@ const main = async () => {
 	process.exit(differences === 0 ? 0 : 1);
 };
 
-await main();
+try {
+	await main();
+} catch (error) {
+	// Errors carry what was sent and read; only their kind belongs in the report.
+	const { name, code, message, stack } = error as Error & { code?: string };
+	const at = stack?.split('\n').find((line) => /^\s+at .*compare\.ts/.test(line));
+	console.log(
+		`\n✗ the comparison stopped: ${error instanceof Stop || show ? message : `${name} ${code ?? ''}`}`
+	);
+	if (at) console.log(at);
+	process.exit(1);
+}
