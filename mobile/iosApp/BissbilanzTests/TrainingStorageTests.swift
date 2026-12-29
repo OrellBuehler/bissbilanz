@@ -135,6 +135,31 @@ struct TrainingStorageTests {
         #expect(repository.sessions?.map(\.id) == ["w1"])
     }
 
+    @Test("In Local mode a refresh shows what iCloud brought, each document once")
+    func localRefresh() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let repository = harness.trainingRepository
+        repository.save(TrainingSamples.session(id: "w1", rev: 1))
+        await repository.load()
+
+        for (id, rev) in [("w1", 5), ("w2", 1)] {
+            let session = TrainingSamples.session(id: id, rev: rev)
+            let row = LocalTrainingDocument(
+                kind: .session, id: id, date: session.date, startedAt: session.startedAt,
+                jsonData: LocalStoreCoding.encode(session)
+            )
+            row.modifiedAt += 60
+            harness.context.insert(row)
+        }
+        try harness.context.save()
+        LocalDedup.sweep(in: harness.context)
+        try await repository.refresh()
+
+        #expect(repository.sessions?.map(\.id).sorted() == ["w1", "w2"])
+        #expect(repository.session(id: "w1")?.doc.rev == 5)
+        #expect(harness.recordedRequests.isEmpty)
+    }
+
     @Test("Last time and the body weight come from the device")
     func deviceReads() async throws {
         let harness = try RepositoryHarness(mode: .local)

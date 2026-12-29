@@ -295,6 +295,35 @@ struct WorkoutStoreTests {
         #expect(file.read() != nil)
     }
 
+    @MainActor
+    private final class Told {
+        var states: [WorkoutState?] = []
+    }
+
+    @Test("Every change is told, and that no workout runs any more")
+    func tellsChanges() {
+        let told = Told()
+        let store = WorkoutStore(repository: repository, file: file) { told.states.append($0) }
+
+        store.start(items: [Self.squat()])
+        store.dispatch(Self.done("a1"))
+        #expect(told.states.count == 2)
+        #expect(told.states.last??.rest != nil)
+        store.dispatch(Self.done("a1"))
+        #expect(told.states.count == 2, "a tap that was ignored changes nothing")
+
+        store.finish()
+        #expect(told.states.count == 3)
+        #expect(told.states.last == .some(nil))
+        store.start()
+        store.discard()
+        #expect(told.states.last == .some(nil))
+        store.start()
+        store.wipe()
+        #expect(told.states.count == 7)
+        #expect(told.states.last == .some(nil))
+    }
+
     @Test("Signing out wipes the draft and what was put aside")
     func wipes() throws {
         let store = store()

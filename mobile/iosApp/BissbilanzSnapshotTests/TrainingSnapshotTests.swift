@@ -6,7 +6,8 @@ import UIKit
 extension SnapshotTests {
     /// The training screens on three workouts of the last days, with one running since 11:45
     /// whose last set was closed 40 seconds ago: the overview, the running workout and its
-    /// summary, a past workout, the exercises and the cardio form.
+    /// summary, a past workout, the form for a new one, the settings of an exercise, the exercises
+    /// and the cardio form.
     @MainActor
     @Suite
     struct Training {
@@ -34,6 +35,17 @@ extension SnapshotTests {
             try await snapshot(whole: true, running: nil) {
                 NavigationStack { TrainingSessionView(sessionId: TrainingDemo.push) }
             }
+        }
+
+        @Test func pastWorkoutGerman() async throws {
+            try await snapshot(locale: .de, styles: [.light], running: nil) { WorkoutDetailsSheet { _ in } }
+        }
+
+        @Test func exerciseSettings() async throws {
+            let library = try await TrainingDemo.library(.en)
+            let session = try TrainingDemo.pushed(library)
+            let item = try #require(session.doc.items.first)
+            try await snapshot(styles: [.light]) { WorkoutItemSheet(item: item, library: library) { _ in } }
         }
 
         @Test func exercises() async throws {
@@ -132,6 +144,10 @@ private enum TrainingDemo {
 
     private static var now: Int64 {
         WorkoutInstant.millis(SnapshotEnvironment.now)
+    }
+
+    static func pushed(_ library: TrainingLibrary) throws -> TrainingSession {
+        try #require(history(library).first)
     }
 
     private static func history(_ library: TrainingLibrary) throws -> [TrainingSession] {

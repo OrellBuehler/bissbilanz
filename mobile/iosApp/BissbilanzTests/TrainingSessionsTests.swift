@@ -65,6 +65,36 @@ struct TrainingSessionsTests {
         #expect(cardio.sets.first?.actual == nil)
     }
 
+    @Test("An exercise keeps its rest, weight step and note from last time")
+    func carriesSettings() async throws {
+        let rules = try await TrainingAssets.shared.catalog().rules
+        let fresh = TrainingItem.new(Self.bench, last: nil, rules: rules)
+        #expect(fresh.restSec == 120)
+        #expect(fresh.weightStepKg == nil)
+        #expect(fresh.note == nil)
+
+        var done = Self.item("i1", "bench-press", Self.benchSets)
+        done.weightStepKg = 1.25
+        done.note = "Bank Loch 4"
+        let known = TrainingItem.new(
+            Self.bench, last: Self.session("s", [done]).lastSets(of: "bench-press"), rules: rules
+        )
+        #expect(known.restSec == 90)
+        #expect(known.weightStepKg == 1.25)
+        #expect(known.note == "Bank Loch 4")
+    }
+
+    @Test("One tap on the weight adds the chosen step, else that of the exercise")
+    func weightSteps() {
+        var item = Self.item("i1", "bench-press", [])
+        var bench = Self.bench
+        bench.weightStepKg = 5
+        #expect(item.weightStep(bench) == 5)
+        #expect(item.weightStep(nil) == 2.5)
+        item.weightStepKg = 1
+        #expect(item.weightStep(bench) == 1)
+    }
+
     @Test("Last time only counts finished workouts and done sets")
     func lastTime() {
         var running = Self.benchDay
@@ -169,6 +199,53 @@ struct TrainingSessionsTests {
         let item = Self.item("i1", "bench-press", Self.benchSets)
         #expect(item.canBeDone(Self.set("a1")))
         #expect(!item.canBeDone(Self.set("a1", status: TrainingValue.Status.skipped)))
+    }
+
+    @Test("A set counts only with its weight where the exercise is done with one")
+    func countableWithWeight() {
+        let item = Self.item("i1", "bench-press", Self.benchSets)
+        var set = Self.set("a1")
+        #expect(item.canBeDone(set, needsWeight: true))
+        set.actual?.kg = nil
+        #expect(item.canBeDone(set))
+        #expect(!item.canBeDone(set, needsWeight: true))
+    }
+
+    @Test("A past workout is entered with its exercises, whose sets count at once")
+    func enteringPast() async throws {
+        let rules = try await TrainingAssets.shared.catalog().rules
+        let past = TrainingSession.past(
+            date: "2026-03-01", startedAt: "2026-03-01T17:00:00.000Z", endedAt: "2026-03-01T18:00:00.000Z",
+            bodyWeightKg: 80
+        )
+        #expect(past.isStrength)
+        #expect(past.durationMinutes == 60)
+        #expect(past.doc.bodyWeightKg == 80)
+
+        let item = TrainingItem.new(Self.bench, last: Self.benchDay.lastSets(of: "bench-press"), rules: rules)
+        let entered = past.applying(item.addedToPast(needsWeight: true))
+        #expect(entered.endedAt == past.endedAt)
+        #expect(entered.doneSets.map(\.actual) == Self.benchSets.map(\.actual))
+        #expect(entered.doneSets.allSatisfy { $0.doneAt == past.endedAt })
+
+        // Without a last time the weight is missing, so nothing counts yet.
+        let fresh = TrainingItem.new(Self.bench, last: nil, rules: rules)
+        #expect(past.applying(fresh.addedToPast(needsWeight: true)).doneSets.isEmpty)
+        #expect(entered.applying(item.removedFromPast).doc.items.isEmpty)
+    }
+
+    @Test("Removing an exercise of a past workout takes its done sets along and ends its superset")
+    func removingFromPast() {
+        var first = Self.item("i1", "bench-press", Self.benchSets)
+        first.group = "g"
+        var second = Self.item("i2", "row", [Self.set("b1")])
+        second.group = "g"
+
+        let left = Self.session("s", [first, second]).applying(first.removedFromPast)
+
+        #expect(left.doc.items.map(\.id) == ["i2"])
+        #expect(left.doc.items.first?.group == nil)
+        #expect(left.doneSets.map(\.id) == ["b1"])
     }
 
     @Test("A workout that ended just now has the day it started on")

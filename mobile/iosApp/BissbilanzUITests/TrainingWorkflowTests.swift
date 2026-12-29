@@ -1,7 +1,8 @@
 import XCTest
 
 /// Switch Training on in Settings, where it takes the place of Favorites in the full tab bar, log
-/// a workout of one exercise set by set and a run by hand, and find both in the history.
+/// a workout of one exercise set by set and a run by hand, and find both in the history; or enter
+/// a workout of the past with its exercise.
 final class TrainingWorkflowTests: WorkflowUITestCase {
     private let exercise = "Barbell back squat"
 
@@ -28,6 +29,28 @@ final class TrainingWorkflowTests: WorkflowUITestCase {
         waitFor(button(labelStartingWith: "Running, \(day), 35 min"), "the run in the history")
     }
 
+    func testEnterAPastWorkout() throws {
+        try launch()
+        awaitToday()
+        switchTrainingOn()
+
+        openTab("training")
+        tap(element("training.enterPast"), "Enter a past workout")
+        tap(element("training.saveDetails"), "Continue on the details")
+        tap(element("training.addExercise"), "Add exercise in the past workout")
+        pickExercise()
+
+        let weight = app.textFields["Weight (kg)"]
+        tap(weight, "the weight of the first set")
+        awaitFocus(weight, "the weight of the first set")
+        weight.typeText("62.5")
+        tap(button(labeled: "Hide keyboard"), "Hide keyboard")
+        tap(button(labeled: "Done"), "Done on the first set")
+        waitFor(button(labelStartingWith: "Set 1, 62.5 kg × "), "the first set, counted")
+        back()
+        waitFor(button(labelStartingWith: "Workout, "), "the workout in the history")
+    }
+
     private func switchTrainingOn() {
         openTab("settings")
         let toggle = app.switches["settings.training"]
@@ -39,12 +62,16 @@ final class TrainingWorkflowTests: WorkflowUITestCase {
 
     private func addExercise() {
         tap(button(labeled: "Add exercise"), "Add exercise in the empty workout")
+        pickExercise()
+        waitFor(element("workout.done"), "the first set")
+    }
+
+    private func pickExercise() {
         let search = app.textFields["Search exercises"]
         tap(search, "the exercise search field")
         awaitFocus(search, "the exercise search field")
         search.typeText("back squat")
         tap(button(labelStartingWith: exercise), "\(exercise) in the results")
-        waitFor(element("workout.done"), "the first set")
     }
 
     /// The first set asks for its weight, the others take it over. Done closes a set here, so the

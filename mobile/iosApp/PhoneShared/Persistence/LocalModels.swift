@@ -518,6 +518,8 @@ final class LocalTrainingDocument {
     var jsonData: Data = Data()
     var modifiedAt: Double = 0
 
+    var dedupKey: String { "\(kind)/\(id)" }
+
     init(kind: TrainingKind, id: String, date: String? = nil, startedAt: String? = nil, jsonData: Data) {
         self.id = id
         self.kind = kind.rawValue

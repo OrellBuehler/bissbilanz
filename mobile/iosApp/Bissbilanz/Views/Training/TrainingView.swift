@@ -16,6 +16,9 @@ struct TrainingView: View {
     @State private var showsExercises = false
     @State private var showsStart = false
     @State private var showsCardio = false
+    @State private var showsPast = false
+    /// Entered in its sheet, which has to go first.
+    @State private var entered: String?
     @State private var toastMessage: String?
     /// Started from the sheet, which has to go first.
     @State private var startedFromSheet = false
@@ -51,6 +54,9 @@ struct TrainingView: View {
         .opensWorkouts(isRunningShown: $isRunningShown, opened: $opened)
         .sheet(isPresented: $showsStart, onDismiss: openStarted) { startSheet.ledgerSheet() }
         .sheet(isPresented: $showsCardio) { cardioSheet.ledgerSheet() }
+        .sheet(isPresented: $showsPast, onDismiss: openEntered) {
+            WorkoutDetailsSheet { entered = $0 }.ledgerSheet()
+        }
         .loadsTraining()
         .toast(message: $toastMessage)
         .refreshable { await refresh() }
@@ -86,6 +92,9 @@ struct TrainingView: View {
             Button(L10n.trainingLogCardio) { showsCardio = true }
                 .buttonStyle(.ledgerSecondaryWide)
                 .accessibilityIdentifier("training.logCardio")
+            Button { showsPast = true } label: { LedgerAddRowLabel(title: L10n.trainingEnterPast) }
+                .buttonStyle(.ledgerPress)
+                .accessibilityIdentifier("training.enterPast")
         }
         .controlSize(.large)
         .ledgerBlockRow(top: 18)
@@ -142,6 +151,11 @@ struct TrainingView: View {
         guard startedFromSheet else { return }
         startedFromSheet = false
         isRunningShown = true
+    }
+
+    private func openEntered() {
+        opened = entered
+        entered = nil
     }
 
     @ViewBuilder private var cardioSheet: some View {

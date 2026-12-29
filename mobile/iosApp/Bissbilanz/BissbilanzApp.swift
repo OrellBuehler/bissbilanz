@@ -53,6 +53,7 @@ struct BissbilanzApp: App {
     @State private var sleepRepository: SleepRepository
     @State private var trainingRepository: TrainingRepository
     @State private var workoutStore: WorkoutStore
+    @State private var workoutAlerts: WorkoutAlerts
     @State private var supplementRepository: SupplementRepository
     @State private var reminderRepository: ReminderRepository
     @State private var goalsRepository: GoalsRepository
@@ -269,9 +270,11 @@ struct BissbilanzApp: App {
         let trainingRepo = TrainingRepository(
             context: context, api: api, appMode: appMode, syncManager: sync, weightRepository: weightRepo
         )
-        let workouts = WorkoutStore(repository: trainingRepo)
+        let alerts = WorkoutAlerts()
+        let workouts = WorkoutStore(repository: trainingRepo) { alerts.follow($0) }
         _trainingRepository = State(wrappedValue: trainingRepo)
         _workoutStore = State(wrappedValue: workouts)
+        _workoutAlerts = State(wrappedValue: alerts)
         let supplementRepo = SupplementRepository(
             context: context, api: api, appMode: appMode, syncManager: sync
         )
@@ -578,6 +581,7 @@ struct BissbilanzApp: App {
             weightRepository: weightRepo,
             sleepRepository: sleepRepo,
             entryRepository: entryRepo,
+            workoutAlerts: alerts,
             router: router
         )
         UNUserNotificationCenter.current().delegate = SupplementNotificationDelegate.shared
@@ -629,6 +633,7 @@ struct BissbilanzApp: App {
             .environment(sleepRepository)
             .environment(trainingRepository)
             .environment(workoutStore)
+            .environment(workoutAlerts)
             .environment(supplementRepository)
             .environment(reminderRepository)
             .environment(goalsRepository)

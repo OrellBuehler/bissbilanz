@@ -119,10 +119,11 @@ private struct ExercisePast: View {
     }
 }
 
-/// The exercise behind the running set: its rest and note to change, then what the catalogue
-/// says.
+/// The exercise behind the running set: its rest, weight step and note to change, then what the
+/// catalogue says.
 struct WorkoutItemSheet: View {
     private static let rests = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300]
+    private static let weightSteps = [0.5, 1, 1.25, 2, 2.5, 4, 5, 10]
     /// What the server takes.
     private static let longestNote = 1000
 
@@ -164,18 +165,7 @@ struct WorkoutItemSheet: View {
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if item.mode != TrainingValue.Mode.cardio {
-                LedgerChoiceRow(
-                    L10n.trainingRestBetween,
-                    selection: Binding(
-                        get: { item.restSec },
-                        set: { onEvent(.setRest(itemId: item.id, restSec: $0)) }
-                    ),
-                    options: Self.rests.contains(item.restSec) ? Self.rests : (Self.rests + [item.restSec]).sorted(),
-                    isNumeric: item.restSec > 0,
-                    title: { $0 == 0 ? L10n.trainingNoRest : TrainingFormat.clock($0) }
-                )
-            }
+            if item.mode != TrainingValue.Mode.cardio { choices }
             LedgerLabeledField(L10n.trainingNote) {
                 TextField(L10n.trainingNote, text: $note, prompt: ledgerPrompt(L10n.trainingNotePlaceholder))
                     .submitLabel(.done)
@@ -187,5 +177,36 @@ struct WorkoutItemSheet: View {
                 onEvent(.setNote(itemId: item.id, note: trimmed.isEmpty ? nil : trimmed))
             }
         }
+    }
+
+    private var choices: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerChoiceRow(
+                L10n.trainingRestBetween,
+                selection: Binding(
+                    get: { item.restSec },
+                    set: { onEvent(.setRest(itemId: item.id, restSec: $0)) }
+                ),
+                options: Self.rests.contains(item.restSec) ? Self.rests : (Self.rests + [item.restSec]).sorted(),
+                isNumeric: item.restSec > 0,
+                title: { $0 == 0 ? L10n.trainingNoRest : TrainingFormat.clock($0) }
+            )
+            // An own exercise has the step in its own form.
+            if let info = library[item.exerciseId]?.info, !info.own { weightStepRow(info) }
+        }
+    }
+
+    private func weightStepRow(_ info: TrainingExerciseInfo) -> some View {
+        let step = item.weightStep(info)
+        return LedgerChoiceRow(
+            L10n.trainingWeightStep,
+            selection: Binding(
+                get: { step },
+                set: { onEvent(.setWeightStep(itemId: item.id, kg: $0 == info.weightStepKg ? nil : $0)) }
+            ),
+            options: Self.weightSteps.contains(step) ? Self.weightSteps : (Self.weightSteps + [step]).sorted(),
+            isNumeric: true,
+            title: { TrainingFormat.weight($0, isExtra: false) }
+        )
     }
 }

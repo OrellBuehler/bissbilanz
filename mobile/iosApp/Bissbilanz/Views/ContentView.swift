@@ -239,6 +239,7 @@ struct ContentView: View {
             }
             .ledgerSheet()
         }
+        .opensWorkoutFromAlerts()
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             isKeyboardVisible = true
         }

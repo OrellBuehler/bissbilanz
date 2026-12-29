@@ -21,14 +21,20 @@ final class WorkoutStore {
 
     private let file: WorkoutDraftFile
     private let repository: TrainingRepository
+    /// Runs after every change with the workout as it is now, nil when none runs any more.
+    private let onChange: @MainActor (WorkoutState?) -> Void
 
     var workout: WorkoutState? {
         draft?.state
     }
 
-    init(repository: TrainingRepository, file: WorkoutDraftFile = .standard()) {
+    init(
+        repository: TrainingRepository, file: WorkoutDraftFile = .standard(),
+        onChange: @escaping @MainActor (WorkoutState?) -> Void = { _ in }
+    ) {
         self.repository = repository
         self.file = file
+        self.onChange = onChange
         draft = file.read()
     }
 
@@ -50,6 +56,7 @@ final class WorkoutStore {
             if !isUnsaved { ErrorReporter.capture(error, context: ["operation": "WorkoutStore.store"]) }
             isUnsaved = true
         }
+        onChange(next.state)
     }
 
     /// Starts a workout unless one already runs.
@@ -195,12 +202,14 @@ final class WorkoutStore {
         draft = nil
         isUnsaved = false
         file.wipe()
+        onChange(nil)
     }
 
     private func forget() {
         draft = nil
         isUnsaved = false
         file.delete()
+        onChange(nil)
     }
 }
 

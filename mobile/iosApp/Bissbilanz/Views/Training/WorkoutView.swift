@@ -82,6 +82,7 @@ struct WorkoutView: View {
             Text(L10n.trainingDiscardDescription)
         }
         .loadsTraining()
+        .watchesWorkout()
         .keepsScreenAwake()
         .onAppear { effort = TrainingEffortSettings(preferencesRepository.preferences()) }
         .task(id: scenePhase) {
@@ -260,6 +261,7 @@ private struct WorkoutPage: View {
                 }
             )
         } else if let current = workout.current {
+            if phase == .resting { WorkoutAlertNotice() }
             WorkoutCurrentSet(
                 workout: workout,
                 item: current.item,

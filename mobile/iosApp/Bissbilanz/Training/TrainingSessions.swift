@@ -5,6 +5,9 @@ struct TrainingLastTime: Equatable, Sendable {
     let sessionId: String
     let date: String
     let sets: [WorkoutLastSet]
+    var restSec = 0
+    var weightStepKg: Double?
+    var note: String?
 }
 
 extension TrainingSession {
@@ -26,9 +29,22 @@ extension TrainingSession {
     /// The done sets of an exercise in a finished workout, nil when there are none.
     func lastSets(of exerciseId: String) -> TrainingLastTime? {
         guard endedAt != nil else { return nil }
-        let sets = doc.items.filter { $0.exerciseId == exerciseId }.flatMap(\.sets).filter(\.isDone)
+        let items = doc.items.filter { $0.exerciseId == exerciseId }
+        let sets = items.flatMap(\.sets).filter(\.isDone)
             .compactMap { set in set.actual.map { WorkoutLastSet(kind: set.kind, actual: $0) } }
-        return sets.isEmpty ? nil : TrainingLastTime(sessionId: id, date: date, sets: sets)
+        guard let item = items.last, !sets.isEmpty else { return nil }
+        return TrainingLastTime(
+            sessionId: id, date: date, sets: sets,
+            restSec: item.restSec, weightStepKg: item.weightStepKg, note: item.note
+        )
+    }
+
+    /// A strength workout entered afterwards; its exercises are added to it like to any past one.
+    static func past(date: String, startedAt: String, endedAt: String, bodyWeightKg: Double? = nil) -> TrainingSession {
+        TrainingSession(
+            id: TrainingValue.newId(), date: date, startedAt: startedAt, endedAt: endedAt,
+            doc: TrainingSessionDoc(bodyWeightKg: bodyWeightKg, activity: TrainingValue.strength)
+        )
     }
 
     private var reopened: WorkoutState {
@@ -52,8 +68,8 @@ extension TrainingSession {
         return copy
     }
 
-    /// The exercises of an earlier workout with today's starting values. Rests, notes and
-    /// supersets come along; an exercise that is no longer known keeps its own details.
+    /// The exercises of an earlier workout with today's starting values. Rests, weight steps, notes
+    /// and supersets come along; an exercise that is no longer known keeps its own details.
     func itemsToRepeat(library: TrainingLibrary, lastTimes: [String: TrainingLastTime]) -> [TrainingItem] {
         let rules = library.catalog.rules
         var groups: [String: String] = [:]
@@ -68,6 +84,7 @@ extension TrainingSession {
             let kinds = item.sets.filter { $0.status != TrainingValue.Status.skipped }.map(\.kind)
             var copy = TrainingItem.new(info, last: lastTimes[item.exerciseId], rules: rules, planned: kinds)
             copy.restSec = item.restSec
+            copy.weightStepKg = item.weightStepKg
             copy.note = item.note
             if let group = item.group {
                 copy.group = groups[group] ?? TrainingValue.newId()
@@ -79,12 +96,32 @@ extension TrainingSession {
 }
 
 extension TrainingItem {
-    /// A set needs its repetitions or its seconds before it can count as done.
-    func canBeDone(_ set: TrainingSet) -> Bool {
-        mode == TrainingValue.Mode.reps ? set.actual?.reps != nil : (set.actual?.seconds ?? 0) > 0
+    private static let usualWeightStep = 2.5
+
+    /// A set needs its repetitions or its seconds before it can count as done, and its weight
+    /// where the exercise is done with one.
+    func canBeDone(_ set: TrainingSet, needsWeight: Bool = false) -> Bool {
+        if needsWeight, set.actual?.kg == nil { return false }
+        return mode == TrainingValue.Mode.reps ? set.actual?.reps != nil : (set.actual?.seconds ?? 0) > 0
     }
 
-    /// An exercise as it is added to a workout: the sets of last time, else the usual number.
+    /// What one tap on the stepper of the weight adds.
+    func weightStep(_ info: TrainingExerciseInfo?) -> Double {
+        weightStepKg ?? info?.weightStepKg ?? Self.usualWeightStep
+    }
+
+    /// Adds this exercise to a workout of the past: every set that has its values counts at once.
+    func addedToPast(needsWeight: Bool) -> [WorkoutEvent] {
+        [WorkoutEvent.addItem(self)] + sets.map { WorkoutEvent.done(setId: $0.id, needsWeight: needsWeight) }
+    }
+
+    /// Takes this exercise out of a workout of the past, its done sets included.
+    var removedFromPast: [WorkoutEvent] {
+        sets.filter { !$0.isOpen }.map { WorkoutEvent.undo(setId: $0.id) } + [WorkoutEvent.removeItem(itemId: id)]
+    }
+
+    /// An exercise as it is added to a workout: the sets, the rest, the weight step and the note
+    /// of last time, else the usual ones.
     static func new(
         _ info: TrainingExerciseInfo, last: TrainingLastTime?, rules: TrainingRules, planned: [String]? = nil
     ) -> TrainingItem {
@@ -121,7 +158,9 @@ extension TrainingItem {
             name: info.name,
             mode: info.mode,
             perSide: info.perSide,
-            restSec: info.restSec,
+            restSec: last?.restSec ?? info.restSec,
+            weightStepKg: last?.weightStepKg,
+            note: last?.note,
             sets: sets
         )
     }

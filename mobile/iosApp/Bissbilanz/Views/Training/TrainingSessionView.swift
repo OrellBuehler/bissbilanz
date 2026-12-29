@@ -43,6 +43,11 @@ struct TrainingSessionView: View {
     @State private var isDeleted = false
     @State private var isRunningShown = false
     @State private var opened: String?
+    @State private var openSet: String?
+    @State private var addsExercise = false
+    /// Named in the question, also while that closes.
+    @State private var removed: TrainingItem?
+    @State private var asksToRemove = false
 
     private var session: TrainingSession? {
         trainingRepository.sessions?.first { $0.id == sessionId }
@@ -67,7 +72,7 @@ struct TrainingSessionView: View {
                     .padding(.vertical, 48)
             }
         }
-        .keyboardDismissable()
+        .keyboardDismissable(withIcon: true)
         .ledgerScreenBackground()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -80,6 +85,15 @@ struct TrainingSessionView: View {
         .loadsTraining()
         .onAppear { scale = EffortScale(stored: preferencesRepository.preferences()?.effortScale) }
         .sheet(item: $edited, onDismiss: leaveIfDeleted) { editor(of: $0).ledgerSheet() }
+        .sheet(isPresented: $addsExercise) { picker.ledgerSheet() }
+        .alert(removeTitle, isPresented: $asksToRemove, presenting: removed) { item in
+            Button(L10n.trainingRemoveExercise, role: .destructive) {
+                trainingRepository.edit(sessionId: sessionId, item.removedFromPast)
+            }
+            Button(L10n.trainingKeep, role: .cancel) {}
+        } message: { _ in
+            Text(L10n.trainingRemoveExerciseDescription)
+        }
         .opensWorkouts(isRunningShown: $isRunningShown, opened: $opened)
     }
 
@@ -88,7 +102,15 @@ struct TrainingSessionView: View {
         return VStack(alignment: .leading, spacing: Ledger.Metric.blockGap) {
             TrainingSessionHeader(session: session, library: library, isReadOnly: isReadOnly)
             TrainingSessionFigures(session: session)
-            TrainingSessionExercises(session: session, library: library, scale: scale, isReadOnly: isReadOnly)
+            TrainingSessionExercises(
+                session: session,
+                library: library,
+                scale: scale,
+                isReadOnly: isReadOnly,
+                openSet: $openSet,
+                onRemove: askToRemove
+            )
+            if session.isStrength, !isReadOnly { addButton(isFirst: session.doc.items.isEmpty) }
             if let notes = session.doc.notes {
                 TrainingSection(title: L10n.trainingNotes) {
                     Text(notes)
@@ -106,6 +128,42 @@ struct TrainingSessionView: View {
         }
         .padding(.bottom, Ledger.Metric.screenPadding)
         .ledgerScreenPadding()
+    }
+
+    @ViewBuilder
+    private func addButton(isFirst: Bool) -> some View {
+        let button = Button(L10n.trainingAddExercise) { addsExercise = true }
+            .controlSize(.large)
+            .accessibilityIdentifier("training.addExercise")
+        if isFirst {
+            button.buttonStyle(.ledgerPrimaryWide)
+        } else {
+            button.buttonStyle(.ledgerSecondaryWide)
+        }
+    }
+
+    @ViewBuilder private var picker: some View {
+        if let library = trainingRepository.library {
+            ExercisePickerSheet(title: L10n.trainingAddExercise, library: library) { add($0, library: library) }
+        }
+    }
+
+    private var removeTitle: String {
+        L10n.trainingRemoveExerciseTitle(removed.map { trainingRepository.library?.name(of: $0) ?? $0.name } ?? "")
+    }
+
+    private func askToRemove(_ item: TrainingItem) {
+        removed = item
+        asksToRemove = true
+    }
+
+    /// Adds an exercise with the sets of last time and opens the first of them.
+    private func add(_ info: TrainingExerciseInfo, library: TrainingLibrary) {
+        let last = trainingRepository.lastTime(info.id, except: sessionId)
+        let item = TrainingItem.new(info, last: last, rules: library.catalog.rules)
+        trainingRepository.edit(sessionId: sessionId, item.addedToPast(needsWeight: info.needsWeight))
+        openSet = item.sets.first?.id
+        addsExercise = false
     }
 
     @ViewBuilder
@@ -239,9 +297,10 @@ private struct TrainingSessionExercises: View {
     let library: TrainingLibrary
     let scale: EffortScale
     let isReadOnly: Bool
+    @Binding var openSet: String?
+    let onRemove: (TrainingItem) -> Void
 
     @Environment(TrainingRepository.self) private var trainingRepository
-    @State private var openSet: String?
 
     var body: some View {
         ForEach(session.doc.items) { item in
@@ -268,8 +327,12 @@ private struct TrainingSessionExercises: View {
                     )
                 }
                 if !isReadOnly {
-                    Button { addSet(to: item) } label: { LedgerAddRowLabel(title: L10n.trainingAddSet) }
-                        .buttonStyle(.ledgerPress)
+                    HStack(spacing: 12) {
+                        Button { addSet(to: item) } label: { LedgerAddRowLabel(title: L10n.trainingAddSet) }
+                            .buttonStyle(.ledgerPress)
+                        Button(L10n.trainingRemoveExercise, role: .destructive) { onRemove(item) }
+                            .buttonStyle(.ledgerTertiary)
+                    }
                 }
             }
         }
@@ -284,9 +347,11 @@ private struct TrainingSessionExercises: View {
         } else {
             Button(L10n.trainingDone) {
                 edit(set.isOpen ? [.done(setId: set.id)] : [.undo(setId: set.id), .done(setId: set.id)])
+                // On to the next one that is not counted yet.
+                openSet = item.sets.first { $0.id != set.id && $0.isOpen }?.id
             }
             .buttonStyle(.ledgerSecondary)
-            .disabled(!item.canBeDone(set))
+            .disabled(!item.canBeDone(set, needsWeight: needsWeight(item)))
             Button(L10n.trainingRemoveSet, role: .destructive) { edit([.removeSet(setId: set.id)]) }
                 .buttonStyle(.ledgerSecondary)
         }
@@ -294,8 +359,12 @@ private struct TrainingSessionExercises: View {
 
     private func addSet(to item: TrainingItem) {
         let setId = TrainingValue.newId()
-        edit([.addSet(itemId: item.id, setId: setId), .done(setId: setId)])
+        edit([.addSet(itemId: item.id, setId: setId), .done(setId: setId, needsWeight: needsWeight(item))])
         openSet = setId
+    }
+
+    private func needsWeight(_ item: TrainingItem) -> Bool {
+        library[item.exerciseId]?.info.needsWeight ?? false
     }
 
     private func edit(_ events: [WorkoutEvent]) {

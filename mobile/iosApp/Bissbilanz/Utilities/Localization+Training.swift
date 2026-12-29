@@ -17,6 +17,10 @@ extension L10n {
         localized("training_log_cardio", en: "Log cardio", de: "Ausdauer erfassen")
     }
 
+    static var trainingEnterPast: String {
+        localized("training_enter_past", en: "Enter a past workout", de: "Workout nachtragen")
+    }
+
     static var trainingExercises: String {
         localized("training_exercises", en: "Exercises", de: "Übungen")
     }
@@ -246,6 +250,30 @@ extension L10n {
         localized("training_skip_rest", en: "Skip rest", de: "Pause überspringen")
     }
 
+    static var trainingRestOver: String {
+        localized("training_rest_over", en: "Rest is over", de: "Pause vorbei")
+    }
+
+    static var trainingTimeUp: String {
+        localized("training_time_up", en: "Time is up", de: "Zeit ist um")
+    }
+
+    static var trainingAlert: String {
+        localized("training_alert", en: "End of a rest", de: "Ende einer Pause")
+    }
+
+    static var trainingAlertNotifications: String {
+        localized(
+            "training_alert_notifications",
+            en: "Allow notifications to hear that a rest is over while you use another app.",
+            de: "Erlaube Benachrichtigungen, damit du das Ende einer Pause auch in anderen Apps erfährst."
+        )
+    }
+
+    static var trainingAlertAllow: String {
+        localized("training_alert_allow", en: "Allow", de: "Erlauben")
+    }
+
     static var trainingRepsLeft: String {
         localized("training_reps_left", en: "Reps left", de: "Noch möglich")
     }
@@ -332,6 +360,18 @@ extension L10n {
 
     static var trainingRemoveExercise: String {
         localized("training_remove_exercise", en: "Remove exercise", de: "Übung entfernen")
+    }
+
+    static func trainingRemoveExerciseTitle(_ name: String) -> String {
+        localized("training_remove_exercise_title", en: "Remove \(name)?", de: "\(name) entfernen?")
+    }
+
+    static var trainingRemoveExerciseDescription: String {
+        localized(
+            "training_remove_exercise_description",
+            en: "Its sets are deleted from this workout.",
+            de: "Die Sätze dieser Übung werden aus dem Workout gelöscht."
+        )
     }
 
     static var trainingSupersetWithNext: String {

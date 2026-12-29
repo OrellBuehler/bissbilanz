@@ -37,8 +37,12 @@ struct SettingsTrainingSection: View {
                     isOn: Binding(get: { isOn }, set: { switchTraining(on: $0) })
                 )
                 .accessibilityIdentifier("settings.training")
-                if isOn { choices }
+                if isOn {
+                    choices
+                    WorkoutAlertRow()
+                }
             }
+            .looksForAlertAccess()
             .sheet(isPresented: $asksForTab) {
                 TrainingTabSheet(tabs: layout.visibleTabs(signedIn: isSignedIn), onReplace: replace)
                     .ledgerSheet()

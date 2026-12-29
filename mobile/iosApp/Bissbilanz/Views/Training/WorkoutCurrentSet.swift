@@ -163,7 +163,7 @@ private struct WorkoutSetValues: View {
         TrainingStepper(
             label: isExtra ? L10n.trainingExtraWeight : L10n.trainingWeight,
             value: kg,
-            step: library[item.exerciseId]?.info.weightStepKg ?? library.catalog.rules.weightStep("other"),
+            step: item.weightStep(library[item.exerciseId]?.info),
             unit: L10n.ledgerKgUnit,
             hint: weightHint,
             kind: isExtra ? .signed : .decimal,
