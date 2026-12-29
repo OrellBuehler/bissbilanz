@@ -16,12 +16,16 @@
 	let recovery = $state(false);
 	let code = $state('');
 	let field = $state<HTMLInputElement | null>(null);
+	let ready = $state(false);
 	let busy = $state(false);
 	let problem = $state<string | null>(null);
 	let expired = $state(false);
 	let appLink = $state<string | null>(null);
 
-	onMount(() => field?.focus());
+	onMount(() => {
+		ready = true;
+		field?.focus();
+	});
 
 	async function submit(event?: SubmitEvent) {
 		event?.preventDefault();
@@ -73,7 +77,7 @@
 		title={m.signin_verify_title()}
 		text={recovery ? m.signin_verify_recovery_text() : m.signin_verify_text()}
 	>
-		<form class="flex flex-col gap-4" onsubmit={submit}>
+		<form method="post" class="flex flex-col gap-4" onsubmit={submit}>
 			{#if problem}
 				<p role="alert" class="type-body-dense text-destructive" data-testid="signin-problem">
 					{problem}
@@ -98,7 +102,7 @@
 					/>
 				</FormField>
 			{/key}
-			<Button type="submit" size="lg" class="mt-1 w-full" disabled={busy}>
+			<Button type="submit" size="lg" class="mt-1 w-full" disabled={!ready || busy}>
 				{#if busy}<LoaderCircle class="animate-spin" />{/if}
 				{m.signin_verify_submit()}
 			</Button>
