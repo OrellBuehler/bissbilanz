@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -130,7 +131,7 @@ fun RatingStars(
 /**
  * The user's own verdict on a food or recipe: stars, then a note once there is something to note.
  * The note is saved 1.2 s after the last key, on blur and when the screen is left, so [onEdit] has
- * to outlive the screen.
+ * to outlive the screen. "Remove" clears both and turns into "Undo" until the next star.
  */
 @Composable
 fun RatingSection(
@@ -141,13 +142,17 @@ fun RatingSection(
 ) {
     val stars = ratingOrNull(rating)
     val stored = note.orEmpty()
+    val rated = stars != null || stored.isNotBlank()
     var draft by remember { mutableStateOf(stored) }
     var focused by remember { mutableStateOf(false) }
+    var removed by remember { mutableStateOf<RatingEdit.Verdict?>(null) }
+    val focusManager = LocalFocusManager.current
     val currentDraft by rememberUpdatedState(draft)
     val currentStored by rememberUpdatedState(stored)
     val currentOnEdit by rememberUpdatedState(onEdit)
 
     fun commit() {
+        if (removed != null) return
         if (ratingNoteOrNull(currentDraft) != ratingNoteOrNull(currentStored)) currentOnEdit(RatingEdit.Note(currentDraft))
     }
 
@@ -159,6 +164,10 @@ fun RatingSection(
         if (ratingNoteOrNull(draft) == ratingNoteOrNull(stored)) return@LaunchedEffect
         delay(NOTE_DEBOUNCE_MS)
         commit()
+    }
+    // Not on the tap: the action would be gone, and TalkBack's focus with it, until the stars are back.
+    LaunchedEffect(rated) {
+        if (rated) removed = null
     }
     DisposableEffect(Unit) {
         onDispose { commit() }
@@ -174,18 +183,48 @@ fun RatingSection(
                     maxLines = 1,
                 )
             }
+            val taken = removed
+            if (rated) {
+                val spoken = stringResource(R.string.rating_remove_spoken)
+                SectionTextAction(
+                    stringResource(R.string.rating_remove),
+                    onClick = {
+                        if (removed == null) {
+                            removed = RatingEdit.Verdict(stars, draft)
+                            draft = ""
+                            focusManager.clearFocus()
+                            onEdit(RatingEdit.Removed)
+                        }
+                    },
+                    modifier = Modifier.semantics { contentDescription = spoken },
+                )
+            } else if (taken != null) {
+                SectionTextAction(
+                    stringResource(R.string.undo),
+                    onClick = {
+                        draft = taken.note.orEmpty()
+                        onEdit(taken)
+                    },
+                )
+            }
         }
         Spacer(modifier = Modifier.height(4.dp))
         StarRating(
             value = stars,
-            onChange = { onEdit(RatingEdit.Stars(it)) },
+            onChange = {
+                removed = null
+                onEdit(RatingEdit.Stars(it))
+            },
             label = stringResource(R.string.rating_title),
         )
-        if (stars != null || stored.isNotBlank() || draft.isNotBlank() || focused) {
+        if (rated || draft.isNotBlank() || focused) {
             Spacer(modifier = Modifier.height(8.dp))
             LedgerTextArea(
                 value = draft,
-                onValueChange = { draft = it.take(MAX_RATING_NOTE) },
+                onValueChange = {
+                    removed = null
+                    draft = it.take(MAX_RATING_NOTE)
+                },
                 label = stringResource(R.string.rating_note),
                 placeholder = stringResource(R.string.rating_note_placeholder),
                 modifier =

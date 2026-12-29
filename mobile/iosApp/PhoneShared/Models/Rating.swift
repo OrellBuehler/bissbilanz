@@ -51,6 +51,11 @@ struct RatingPatch: Equatable {
     static func note(_ text: String?) -> RatingPatch {
         RatingPatch(ratingNote: .some(Rating.note(text)))
     }
+
+    /// Stars and note together; both nil removes the verdict.
+    static func verdict(stars: Int?, note: String?) -> RatingPatch {
+        RatingPatch(rating: .some(stars), ratingNote: .some(Rating.note(note)))
+    }
 }
 
 extension RatingPatch: Codable {

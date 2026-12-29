@@ -33,13 +33,14 @@ struct FoodModelTests {
         #expect(food.otherNutrients.isEmpty)
     }
 
-    @Test("Food equality based on id")
+    @Test("Food equality sees every field, not just the id")
     func foodEquality() {
         let food1 = makeFood(id: "1", name: "Apple")
         let food2 = makeFood(id: "1", name: "Banana")
         let food3 = makeFood(id: "2", name: "Apple")
 
-        #expect(food1 == food2)
+        #expect(food1 == makeFood(id: "1", name: "Apple"))
+        #expect(food1 != food2)
         #expect(food1 != food3)
     }
 }
