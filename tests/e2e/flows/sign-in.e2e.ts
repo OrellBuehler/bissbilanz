@@ -32,10 +32,9 @@ async function fillSignIn(page: Page, username: string, password = PASSWORD) {
 	await page.getByLabel('Password', { exact: true }).fill(password);
 }
 
-/** The code page is a new document: a code typed before its scripts run is not noticed. */
 async function codePageReady(page: Page) {
 	await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
-	await page.waitForLoadState('networkidle');
+	await expect(page.getByLabel('Code', { exact: true })).toBeFocused();
 }
 
 async function createAccount(page: Page, username: string) {

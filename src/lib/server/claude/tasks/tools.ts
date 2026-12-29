@@ -474,7 +474,7 @@ export async function resolveEatenAt(
 			>
 		);
 	}
-	const time = DEFAULT_MEAL_TIME[mealType] ?? '12:00';
+	const time = Object.hasOwn(DEFAULT_MEAL_TIME, mealType) ? DEFAULT_MEAL_TIME[mealType] : '12:00';
 	return instantToIso(sql`((${ctx.task.date}::date + ${time}::time) AT TIME ZONE ${ctx.timeZone})`);
 }
 
