@@ -160,3 +160,15 @@ test('the app’s sign-in page ends in the app’s link', async ({ page }) => {
 	await gotoReady(page, '/login?app=unknown');
 	await expect(page.getByRole('alert')).toContainText('This sign-in has expired');
 });
+
+test('a form cannot be sent before the page is ready', async ({ browser, baseURL }) => {
+	const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+	const page = await context.newPage();
+	await page.goto('/login');
+	await fillSignIn(page, 'someone');
+	await page.getByLabel('Password', { exact: true }).press('Enter');
+	await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeDisabled();
+	await expect(page).toHaveURL(/\/login$/);
+	await expect(page.locator('form')).toHaveAttribute('method', 'post');
+	await context.close();
+});
