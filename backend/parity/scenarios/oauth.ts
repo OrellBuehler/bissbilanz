@@ -215,6 +215,49 @@ scenario('consent, code and token exchange', async (t) => {
 });
 
 scenario(
+	'the answer on the consent page',
+	async (t) => {
+		const user = await t.user({ empty: true });
+		const clientId = await addClient(t, 'page', [REDIRECT]);
+		const { response_type: _, ...query } = authorizeQuery(clientId);
+		const fields = query as Record<string, string>;
+		// A plain form gets a redirect, the script of the page the same as JSON.
+		const plain = { ...FORM, accept: 'text/html', origin: 'http://parity.test' };
+		const script = { ...plain, accept: 'application/json', 'x-sveltekit-action': 'true' };
+		const answer = (action: string, raw: string, options: RequestOptions) =>
+			t.req(user, 'POST', `/oauth/consent?/${action}`, {
+				raw,
+				as: 'session',
+				replace: CODE,
+				...options
+			});
+		await answer('deny', form(fields), { headers: plain, status: 302 });
+		await answer('deny', form(fields), { headers: script });
+		await answer('approve', form({ ...fields, state: '' }), { headers: script, status: 400 });
+		await t.req(null, 'POST', '/oauth/consent?/approve', {
+			raw: form(fields),
+			headers: script,
+			status: 401
+		});
+
+		const redirected = await answer('approve', form(fields), { headers: plain, status: 302 });
+		const scripted = await answer('approve', form(fields), { headers: script });
+		const located = (side: Side) =>
+			new URL(JSON.parse(scripted[side].text).location).searchParams.get('code') ?? '';
+		for (const code of [codeOf(t, redirected), t.refOf({ ts: located('ts'), go: located('go') })]) {
+			await token(t, {
+				grant_type: 'authorization_code',
+				client_id: clientId,
+				redirect_uri: REDIRECT,
+				code,
+				code_verifier: VERIFIER
+			});
+		}
+	},
+	{ profile: { name: 'sign-in-pages', pages: true } }
+);
+
+scenario(
 	'token refusals',
 	async (t) => {
 		const user = await t.user({ empty: true });
