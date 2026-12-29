@@ -5,6 +5,10 @@ import XCTest
 /// Today pushes needs an account, so Today's layout editor stands in for it here. Each popped
 /// screen is opened again afterwards: a destination whose state stayed set after the pop would not.
 final class TabRetapWorkflowTests: WorkflowUITestCase {
+    override class var launchesWithoutAnimations: Bool {
+        false
+    }
+
     private var layoutEditor: XCUIElement {
         element(matching: NSPredicate(format: "label == %@", "Dashboard layout"))
     }

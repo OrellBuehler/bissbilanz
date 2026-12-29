@@ -13,9 +13,11 @@ class WorkflowUITestCase: XCTestCase {
 
     nonisolated static let timeout: TimeInterval = 20
 
-    /// Launches the app without animations (`-ui_test_animations off`); the two non-gating tests set it.
+    /// Launches the app without animations (`-ui_test_animations off`): once the keyboard has been up,
+    /// the simulator sometimes never reports them as finished and every later step waits a minute.
+    /// Classes that never open the keyboard turn it off, to go through the transitions users see.
     class var launchesWithoutAnimations: Bool {
-        false
+        true
     }
 
     override func setUp() async throws {
