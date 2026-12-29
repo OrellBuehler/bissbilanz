@@ -150,7 +150,7 @@ type ExerciseDoc = {
 ```
 
 - `items` and `sets` are the state from `logging.md`. Its short-lived fields (`rest`, `hold`, `pickedItemId`, `effortAskedFor`) stay in the device draft and are dropped before upload. One-sided sets follow `logging.md`: one set covers both sides, so there is no `side` field.
-- **All fields are in the schema from phase 1**, even those shown later. Reason: the whole document is replaced on save, and typed app models drop keys they do not know. An old build that edits a workout would erase a later field. If one must be added after all, the server keeps stored keys that a body with a lower `schemaVersion` leaves out.
+- **All fields are in the schema from phase 1**, even those shown later. Reason: the whole document is replaced on save, and typed app models drop keys they do not know. An old build that edits a workout would erase a later field. If one must be added after all, it raises `schemaVersion`, and the server keeps stored keys that a body with a lower one leaves out. For that every build writes its own version on each save, whatever the stored document said, and the build with the new field reads the whole history again once, because its copies of older workouts lack it.
 - **Exercise ids:** built-in ones are slugs (`barbell-back-squat`), own ones are plain UUIDs. The generator refuses a slug that looks like a UUID, and a slug is never renamed, only aliased. The server accepts unknown slugs, because an app can be newer than a self-hosted server.
 - **Active plan:** the one with the latest `activatedAt`; a unique constraint would break with two offline phones.
 - An own exercise that is in use is archived, not deleted.

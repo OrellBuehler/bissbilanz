@@ -1,7 +1,9 @@
 /**
  * The documents of the workout module, as the server stores them and every client
  * keeps them. A document is replaced as a whole, so a field belongs here from the
- * day any build may write it. `null` and an absent key mean the same.
+ * day any build may write it. `null` and an absent key mean the same. A field added after
+ * all raises TRAINING_SCHEMA_VERSION: every save carries the version of its build, so the
+ * server can keep what an older one leaves out.
  */
 
 export const TRAINING_SCHEMA_VERSION = 1;

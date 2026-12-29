@@ -55,6 +55,12 @@ fallback case before adding values.
 4. **Contract.** After the support window, when no supported build uses the old shape,
    remove it in its own PR carrying the `api-breaking-change` label.
 
+**Documents that are replaced as a whole** (`/api/training/*`): an absent key means the same as
+null there, so an app that does not know a new field would erase it with its next save. Every
+save therefore carries the `schemaVersion` of the build that wrote it. A new field raises that
+version, and the server keeps the stored value of every such key that a body with a lower
+version leaves out. Pin it with a recorded write of a shipped build (`tests/fixtures/shipped/writes.json`).
+
 **Support window:** an old shape stays until the oldest mobile build still in use has moved
 off it, and never less than 90 days after the replacement shipped to both stores.
 `bun run clients:versions` (against the production `DATABASE_URL`) lists when each app

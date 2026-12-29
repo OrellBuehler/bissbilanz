@@ -209,6 +209,26 @@ struct TrainingStorageTests {
         #expect(headers["X-Client-Edited-At"] != nil)
     }
 
+    @Test("A document of a later version is written with the version of this build")
+    func ownDocumentVersion() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("PUT", "\(Self.sessionsPath)/w1")
+        harness.stub("PUT", "\(Self.exercisesPath)/own-1")
+        var session = TrainingSamples.session(id: "w1")
+        session.doc.schemaVersion = 2
+        var exercise = TrainingSamples.exercise
+        exercise.doc.schemaVersion = 2
+        harness.trainingRepository.save(session)
+        harness.trainingRepository.save(exercise)
+        await harness.syncManager.drainPendingQueue()
+
+        let sentSession = try #require(harness.recordedBodies("PUT", "\(Self.sessionsPath)/w1").first)
+        let sentExercise = try #require(harness.recordedBodies("PUT", "\(Self.exercisesPath)/own-1").first)
+        #expect(try JSONDecoder().decode(TrainingSessionBody.self, from: sentSession).doc.schemaVersion == 1)
+        #expect(try JSONDecoder().decode(TrainingExerciseBody.self, from: sentExercise).doc.schemaVersion == 1)
+        #expect(harness.trainingRepository.session(id: "w1")?.doc.schemaVersion == 1)
+    }
+
     @Test("A set finished while the workout uploads goes out after it")
     func writeDuringUpload() async throws {
         let harness = try RepositoryHarness()

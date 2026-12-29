@@ -90,6 +90,16 @@ describe('writing a workout', () => {
 		expect(JSON.parse(queue[0].body)).not.toHaveProperty('id');
 	});
 
+	test('a document of a later version is written with the version of this build', async () => {
+		const later = row('s1');
+		Object.assign(later.doc, { schemaVersion: 2, later: 'kept' });
+		await trainingService.saveSession(later);
+		const [queued] = await db.syncQueue.toArray();
+		const stored = await db.trainingSessions.get('s1');
+		for (const doc of [JSON.parse(queued.body).doc, stored?.doc])
+			expect(doc).toMatchObject({ schemaVersion: 1, later: 'kept' });
+	});
+
 	test('a delete replaces the queued write and removes the row', async () => {
 		await trainingService.saveSession(row('s1'));
 		await trainingService.deleteSession('s1');

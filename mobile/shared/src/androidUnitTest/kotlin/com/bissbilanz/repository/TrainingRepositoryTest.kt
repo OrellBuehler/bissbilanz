@@ -2,6 +2,8 @@ package com.bissbilanz.repository
 
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.api.BissbilanzApi
+import com.bissbilanz.api.generated.model.TrainingExercise
+import com.bissbilanz.api.generated.model.TrainingExerciseDoc
 import com.bissbilanz.api.generated.model.TrainingSession
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.sync.ParkReason
@@ -79,6 +81,23 @@ class TrainingRepositoryTest {
         )
     }
 
+    private fun ownExercise(schemaVersion: Int) =
+        TrainingExercise(
+            id = "e1",
+            name = "Sled push",
+            archived = false,
+            doc =
+                TrainingExerciseDoc(
+                    schemaVersion = schemaVersion,
+                    equipment = "machine",
+                    mode = ItemMode.REPS,
+                    perSide = false,
+                    contributions = mapOf("quads" to 1.0),
+                    alsoInvolved = emptyList(),
+                    weightStepKg = null,
+                ),
+        )
+
     private fun serverHas(vararg sessions: TrainingSession) {
         coEvery { api.getTrainingSessions(any()) } returns sessions.toList()
         coEvery { api.getTrainingExercises() } returns emptyList()
@@ -117,6 +136,19 @@ class TrainingRepositoryTest {
 
             val operation = queue.all().single().operation as SyncOperation.UpsertTraining
             assertTrue("\"endedAt\":null" in operation.body)
+        }
+
+    @Test
+    fun aDocumentOfALaterVersionIsWrittenWithTheVersionOfThisBuild() =
+        runTest {
+            val later = workout("w1")
+            repository.saveSession(later.copy(doc = later.doc.copy(schemaVersion = 2)))
+            repository.saveExercise(ownExercise(schemaVersion = 2))
+
+            val bodies = queue.all().map { (it.operation as SyncOperation.UpsertTraining).body }
+            assertEquals(2, bodies.size)
+            assertTrue(bodies.all { "\"schemaVersion\":1" in it })
+            assertEquals(1, repository.session("w1")?.doc?.schemaVersion)
         }
 
     @Test

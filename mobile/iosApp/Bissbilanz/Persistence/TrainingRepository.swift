@@ -4,6 +4,8 @@ import SwiftData
 
 /// Workouts and own exercises. A document is replaced as a whole under an id this device
 /// chose, so there are no temp ids; the queue keeps only the newest write of each document.
+/// A written document carries the version of this build, whatever the stored one said: by it a
+/// later server knows which fields this build could not send, and keeps them.
 @MainActor
 @Observable
 final class TrainingRepository {
@@ -158,6 +160,7 @@ final class TrainingRepository {
     func save(_ session: TrainingSession) -> Bool {
         var stored = session
         stored.updatedAt = WorkoutInstant.string(WorkoutInstant.millis(AppClock.now))
+        stored.doc.schemaVersion = TrainingValue.schemaVersion
         TrainingStore.upsert(stored, in: context)
         let isStored = save(writing: stored.id)
         if var known = sessions {
@@ -200,6 +203,7 @@ final class TrainingRepository {
     func save(_ exercise: TrainingExercise) {
         var stored = exercise
         stored.updatedAt = WorkoutInstant.string(WorkoutInstant.millis(AppClock.now))
+        stored.doc.schemaVersion = TrainingValue.schemaVersion
         TrainingStore.upsert(stored, in: context)
         save(writing: stored.id)
         if let index = exercises?.firstIndex(where: { $0.id == stored.id }) {

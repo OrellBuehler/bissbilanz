@@ -11,6 +11,7 @@ import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.training.LastTime
+import com.bissbilanz.training.TRAINING_SCHEMA_VERSION
 import com.bissbilanz.training.TrainingKind
 import com.bissbilanz.training.lastSetsOf
 import com.bissbilanz.training.requestBody
@@ -33,7 +34,9 @@ import kotlin.time.Clock
 
 /**
  * Workouts and own exercises. A document is replaced as a whole under an id the client chose,
- * so there are no temp ids; the queue keeps only the newest write of each document.
+ * so there are no temp ids; the queue keeps only the newest write of each document. A written
+ * document carries the version of this build, whatever the stored one said: by it a later server
+ * knows which fields this build could not send, and keeps them.
  */
 class TrainingRepository(
     private val api: BissbilanzApi,
@@ -117,8 +120,12 @@ class TrainingRepository(
 
     /** Stores a workout and queues it as a whole; an older write of it still waiting is dropped. */
     suspend fun saveSession(session: TrainingSession) {
-        val stored = session.copy(updatedAt = Clock.System.now().toString())
-        write(session.id, SyncOperation.UpsertTraining(TrainingKind.SESSION, session.id, json.requestBody(session))) { cache(stored) }
+        val stored =
+            session.copy(
+                updatedAt = Clock.System.now().toString(),
+                doc = session.doc.copy(schemaVersion = TRAINING_SCHEMA_VERSION),
+            )
+        write(session.id, SyncOperation.UpsertTraining(TrainingKind.SESSION, session.id, json.requestBody(stored))) { cache(stored) }
     }
 
     suspend fun deleteSession(id: String) {
@@ -126,8 +133,12 @@ class TrainingRepository(
     }
 
     suspend fun saveExercise(exercise: TrainingExercise) {
-        val stored = exercise.copy(updatedAt = Clock.System.now().toString())
-        write(exercise.id, SyncOperation.UpsertTraining(TrainingKind.EXERCISE, exercise.id, json.requestBody(exercise))) { cache(stored) }
+        val stored =
+            exercise.copy(
+                updatedAt = Clock.System.now().toString(),
+                doc = exercise.doc.copy(schemaVersion = TRAINING_SCHEMA_VERSION),
+            )
+        write(exercise.id, SyncOperation.UpsertTraining(TrainingKind.EXERCISE, exercise.id, json.requestBody(stored))) { cache(stored) }
     }
 
     /** The done sets of the newest finished workout with this exercise. */

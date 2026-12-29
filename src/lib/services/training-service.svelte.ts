@@ -11,6 +11,7 @@ import {
 } from '$lib/stores/offline-queue';
 import { shiftDate, today } from '$lib/utils/dates';
 import { lastSetsOf, type LastTime } from '$lib/training/session';
+import { TRAINING_SCHEMA_VERSION } from '$lib/training/types';
 import type { DexieTrainingExercise, DexieTrainingSession } from '$lib/db/types';
 
 /** Every refresh after the first one covers this many days. */
@@ -34,6 +35,15 @@ const exercises = () => liveQuery(() => db.trainingExercises.toArray());
 /** The rows written since the page was loaded, in order. */
 const written: string[] = [];
 const noteWrite = (id: string) => void written.push(id);
+
+/**
+ * A written document carries the version of this build, whatever the stored one said: by it
+ * a later server knows which fields this build could not send, and keeps them.
+ */
+const ownVersion = <T extends { schemaVersion: number }>(doc: T): T => ({
+	...doc,
+	schemaVersion: TRAINING_SCHEMA_VERSION
+});
 
 /**
  * The rows a refresh that starts now may not touch: a write that was sent while the server
@@ -98,7 +108,7 @@ const refresh = () => Promise.all([refreshSessions(), refreshExercises()]);
  */
 async function saveSession(row: DexieTrainingSession): Promise<void> {
 	const { id, date, startedAt, endedAt, netKcal, doc } = $state.snapshot(row);
-	const body = { date, startedAt, endedAt, netKcal, doc };
+	const body = { date, startedAt, endedAt, netKcal, doc: ownVersion(doc) };
 	await db.transaction('rw', db.trainingSessions, db.syncQueue, async () => {
 		const stored = await db.trainingSessions.get(id);
 		await db.trainingSessions.put({
@@ -141,7 +151,7 @@ async function deleteSession(id: string): Promise<void> {
 
 async function saveExercise(row: DexieTrainingExercise): Promise<void> {
 	const { id, name, archived, doc } = $state.snapshot(row);
-	const body = { name, archived, doc };
+	const body = { name, archived, doc: ownVersion(doc) };
 	await db.transaction('rw', db.trainingExercises, db.syncQueue, async () => {
 		const stored = await db.trainingExercises.get(id);
 		await db.trainingExercises.put({
