@@ -32,6 +32,11 @@ async function fillSignIn(page: Page, username: string, password = PASSWORD) {
 	await page.getByLabel('Password', { exact: true }).fill(password);
 }
 
+async function codePageReady(page: Page) {
+	await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+	await expect(page.getByLabel('Code', { exact: true })).toBeFocused();
+}
+
 async function createAccount(page: Page, username: string) {
 	await gotoReady(page, '/login');
 	await page.getByRole('button', { name: 'New here? Create an account' }).click();
@@ -83,7 +88,7 @@ test('an account of the server’s own: create, two factors, recovery code, pass
 		await gotoReady(page, '/login');
 		await fillSignIn(page, username);
 		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-		await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+		await codePageReady(page);
 		await page.getByLabel('Code', { exact: true }).fill('000000');
 		await expect(page.getByTestId('signin-problem')).toBeVisible();
 		await page.getByLabel('Code', { exact: true }).fill(totpCode(secret, totpStep(Date.now())));
@@ -95,6 +100,7 @@ test('an account of the server’s own: create, two factors, recovery code, pass
 		await gotoReady(page, '/login');
 		await fillSignIn(page, username);
 		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await codePageReady(page);
 		await page.getByRole('button', { name: 'Use a recovery code' }).click();
 		await page.getByLabel('Recovery code').fill(recoveryCode.toLowerCase());
 		await page.getByRole('button', { name: 'Continue' }).click();
