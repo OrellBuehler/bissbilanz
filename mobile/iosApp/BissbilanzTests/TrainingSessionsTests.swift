@@ -231,7 +231,8 @@ struct TrainingSessionsTests {
         // Without a last time the weight is missing, so nothing counts yet.
         let fresh = TrainingItem.new(Self.bench, last: nil, rules: rules)
         #expect(past.applying(fresh.addedToPast(needsWeight: true)).doneSets.isEmpty)
-        #expect(entered.applying(item.removedFromPast).doc.items.isEmpty)
+        let added = try #require(entered.doc.items.first)
+        #expect(entered.applying(added.removedFromPast).doc.items.isEmpty)
     }
 
     @Test("Removing an exercise of a past workout takes its done sets along and ends its superset")
