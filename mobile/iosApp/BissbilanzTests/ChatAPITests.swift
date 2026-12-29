@@ -424,7 +424,7 @@ struct ChatAPITests {
     func sharePhotosToNewChat() async throws {
         let store = Self.store(try RepositoryHarness())
         let route = store.startNewChat()
-        store.share(Self.sharedImages(2), to: route)
+        #expect(!store.share(Self.sharedImages(2), to: route))
         #expect(store.requestedRoute == route)
         #expect(store.readyPhotos(for: route.id) == nil)
 
@@ -446,13 +446,55 @@ struct ChatAPITests {
         harness.stub("GET", Self.detailPath, json: try Self.detail(messages: [Self.photoMessage(held)], lastSeq: 1))
         let store = Self.store(harness)
         let route = ChatRoute(id: Self.conversationId, isNew: false)
-        store.share(Self.sharedImages(5), to: route)
+        #expect(!store.share(Self.sharedImages(5), to: route))
         await store.open(route)
         #expect(store.readyPhotos(for: "another-chat") == nil)
 
         let result = try #require(store.takeReadyPhotos(for: route.id, attached: attached))
         #expect(result.images.count == taken)
         #expect(result.leftOut == (taken < 5))
+    }
+
+    @Test("Photos shared to the chat on screen go to its composer without opening it again")
+    func sharePhotosToShownChat() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("GET", Self.detailPath, json: try Self.detail(lastSeq: 1))
+        let store = Self.store(harness)
+        let route = ChatRoute(id: Self.conversationId, isNew: false)
+        await store.open(route)
+
+        #expect(store.share(Self.sharedImages(1), to: route))
+        #expect(store.requestedRoute == nil)
+        #expect(store.replacement == nil)
+        #expect(store.takeReadyPhotos(for: route.id, attached: 0)?.images.count == 1)
+    }
+
+    @Test("Photos shared to another chat ask the one on screen to make way")
+    func sharePhotosPastShownChat() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("GET", Self.detailPath, json: try Self.detail(lastSeq: 1))
+        let store = Self.store(harness)
+        await store.open(ChatRoute(id: Self.conversationId, isNew: false))
+        let other = store.startNewChat()
+
+        #expect(store.share(Self.sharedImages(1), to: other))
+        #expect(store.requestedRoute == nil)
+        #expect(store.replacement == ChatReplacement(shownId: Self.conversationId, route: other))
+        #expect(store.readyPhotos(for: Self.conversationId) == nil)
+    }
+
+    @Test("Photos shared after the chat was left open it again")
+    func sharePhotosToLeftChat() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("GET", Self.detailPath, json: try Self.detail(lastSeq: 1))
+        let store = Self.store(harness)
+        let route = ChatRoute(id: Self.conversationId, isNew: false)
+        await store.open(route)
+        store.close(route.id)
+
+        #expect(!store.share(Self.sharedImages(1), to: route))
+        #expect(store.requestedRoute == route)
+        #expect(store.replacement == nil)
     }
 
     private static func stubCreate(_ harness: RepositoryHarness) throws {

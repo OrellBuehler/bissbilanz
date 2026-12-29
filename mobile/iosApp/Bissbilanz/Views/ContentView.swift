@@ -82,6 +82,9 @@ struct ContentView: View {
     /// Photos shared from another app, until the user picked their chat.
     @State private var sharedPhotos: SharedPhotos?
     @State private var showsSharePicker = false
+    /// The conversation on screen took the shared photos, so no other chat
+    /// screen has to open for them.
+    @State private var sharedChatIsOnScreen = false
     @AppStorage(TabBarLayout.storageKey) private var selectedTabsRaw: String = TabBarLayout.defaultRaw
     @AppStorage(TabBarLayout.landingStorageKey) private var landingTabRaw: String = TabBarLayout.homeId
     /// Nil until the user switches tabs, so the app opens on the landing tab
@@ -216,7 +219,7 @@ struct ContentView: View {
             deepLinkRouter.chatShare = nil
             openSharedChat(batch)
         }
-        .sheet(isPresented: $showsSharePicker, onDismiss: sharePickerDismissed) {
+        .sheet(isPresented: sharePicker(overChatSheet: false), onDismiss: sharePickerDismissed) {
             ChatSharePicker(onPick: sendSharedPhotos)
                 .ledgerSheet()
         }
@@ -229,6 +232,10 @@ struct ContentView: View {
                     } trailing: {
                         EmptyView()
                     }
+            }
+            .sheet(isPresented: sharePicker(overChatSheet: true), onDismiss: sharePickerDismissed) {
+                ChatSharePicker(onPick: sendSharedPhotos)
+                    .ledgerSheet()
             }
             .ledgerSheet()
         }
@@ -363,8 +370,18 @@ struct ContentView: View {
         }
     }
 
+    /// The share picker's sheet: over the chat sheet while that is up, so the
+    /// chat open in it stays open.
+    private func sharePicker(overChatSheet: Bool) -> Binding<Bool> {
+        Binding(
+            get: { showsSharePicker && showsChatSheet == overChatSheet },
+            set: { showsSharePicker = $0 }
+        )
+    }
+
     /// Asks which chat the photos of a share extension batch go to and puts them
-    /// in its composer: on the chat tab when the bar has it, otherwise in a sheet.
+    /// in its composer: in the conversation on screen, else on the chat tab when
+    /// the bar has it, otherwise in a sheet.
     /// Local mode has no chat, so the sheet shows the chat screen's own
     /// sign-in message and the batch stays in the inbox (a day at most) for
     /// the first activation after signing in.
@@ -409,7 +426,6 @@ struct ContentView: View {
                 showSharedChat()
             }
         } else {
-            showsChatSheet = false
             showsSharePicker = true
         }
     }
@@ -419,7 +435,7 @@ struct ContentView: View {
     private func sendSharedPhotos(to route: ChatRoute?) {
         guard let shared = sharedPhotos else { return }
         sharedPhotos = nil
-        chatStore.share(shared.images, to: route ?? chatStore.startNewChat())
+        sharedChatIsOnScreen = chatStore.share(shared.images, to: route ?? chatStore.startNewChat())
         removeSharedBatch(shared.batch)
         showsSharePicker = false
     }
@@ -436,6 +452,7 @@ struct ContentView: View {
     }
 
     private func showSharedChat() {
+        guard !sharedChatIsOnScreen else { return }
         if visibleTabs.contains(.chat) {
             selectedTab = NavigableTab.chat.rawValue
         } else {
