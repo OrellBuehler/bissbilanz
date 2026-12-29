@@ -204,6 +204,14 @@ export async function clearAllData(): Promise<void> {
 	});
 }
 
+/** Clears what was read from the server; writes still on their way there stay queued. */
+export async function clearMirror(): Promise<void> {
+	const mirrored = db.tables.filter((table) => table.name !== db.syncQueue.name);
+	await db.transaction('rw', mirrored, async () => {
+		await Promise.all(mirrored.map((table) => table.clear()));
+	});
+}
+
 /** Clear all Workbox/PWA Cache Storage entries (e.g. on logout or user switch). */
 export async function clearCacheStorage(): Promise<void> {
 	if (typeof caches === 'undefined') return;

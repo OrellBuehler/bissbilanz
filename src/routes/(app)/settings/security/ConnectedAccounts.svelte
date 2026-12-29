@@ -11,19 +11,13 @@
 	import { toast } from 'svelte-sonner';
 	import { failureMessage } from '$lib/sign-in/messages';
 	import * as m from '$lib/paraglide/messages';
+	import MergeAccounts from './MergeAccounts.svelte';
+	import { providerLabel as label } from './providers';
 	import type { Identity, SecuritySettings } from './security.svelte';
 
 	let { security }: { security: SecuritySettings } = $props();
 
 	const LINK_TOAST_ID = 'connected-accounts-link-outcome';
-
-	const providerLabels: Record<string, () => string> = {
-		infomaniak: m.provider_infomaniak,
-		google: m.provider_google,
-		apple: m.provider_apple
-	};
-
-	const label = (provider: string) => providerLabels[provider]?.() ?? provider;
 
 	const identities = $derived(security.identities.filter(({ provider }) => provider !== 'local'));
 	const unlinked = $derived(
@@ -46,25 +40,26 @@
 		await security.load();
 	}
 
+	const LINK_ERRORS: Record<string, () => string> = {
+		confirmation_required: m.signin_error_confirmation_required,
+		already_linked: m.signin_merge_same
+	};
+
+	// The link flow returns here from the provider with its outcome in the URL.
+	const outcome = page.url.searchParams;
+	const linked = outcome.get('linked');
+	const linkError = outcome.get('link_error');
+	const foundSecondAccount = outcome.has('merge');
+	const merged = outcome.has('merged');
+
 	onMount(() => {
-		// The link flow returns here from the provider with its outcome in the URL.
-		const linked = page.url.searchParams.get('linked');
-		const linkError = page.url.searchParams.get('link_error');
 		// A stable id collapses repeats into one toast if the outcome is handled twice.
-		if (linked)
-			toast.success(m.connected_accounts_connected({ provider: label(linked) }), {
-				id: LINK_TOAST_ID
-			});
-		if (linkError) {
-			toast.error(
-				linkError === 'confirmation_required'
-					? m.signin_error_confirmation_required()
-					: m.connected_accounts_conflict(),
-				{ id: LINK_TOAST_ID }
-			);
-		}
+		const once = { id: LINK_TOAST_ID };
+		if (linked) toast.success(m.connected_accounts_connected({ provider: label(linked) }), once);
+		if (merged) toast.success(m.signin_merge_done(), once);
+		if (linkError) toast.error((LINK_ERRORS[linkError] ?? m.connected_accounts_error)(), once);
 		// Drop the outcome params so a reload does not re-toast.
-		if (linked || linkError) {
+		if (linked || linkError || foundSecondAccount || merged) {
 			void goto(page.url.pathname, { replace: true, reset: false });
 		}
 	});
@@ -112,5 +107,8 @@
 				{/snippet}
 			</SettingRow>
 		{/each}
+		{#if security.available.length > 0}
+			<MergeAccounts {security} returned={foundSecondAccount} {connect} />
+		{/if}
 	</LedgerSection>
 {/if}

@@ -36,7 +36,8 @@ const pendingSignIns = createTtlStore<PendingSignIn>(SIGN_IN_TTL_MS);
 
 const newId = () => randomBytes(32).toString('base64url');
 
-const pathFor = (path: string, locale: string | null | undefined) =>
+/** A page of the app in a person's own language. */
+export const pathFor = (path: string, locale: string | null | undefined) =>
 	localizeHref(path, { locale: isLocale(locale) ? locale : baseLocale });
 
 /** Starts a sign-in the app opened on our own page; the id travels in that page's URL. */

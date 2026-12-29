@@ -83,6 +83,16 @@ The authenticator keys are stored encrypted with `SESSION_SECRET`. After changin
 codes from the authenticator app are refused; the recovery codes and
 `disable-2fa` still work.
 
+## Two accounts of the same person
+
+Somebody who signs in with Apple first and with Google later has two accounts. They merge
+them under **Settings › Security › Merge two accounts**: signed in to the account to keep,
+they sign in to the other one through its provider, look at both and confirm. The other
+account's diary, foods, recipes and sign-in methods move over and the account is deleted,
+which can't be undone, so back up the database first if in doubt. An account with only a
+password first needs a provider connected to it, and an administrator's account can only be
+the one that stays.
+
 ## Sign-in providers
 
 Register both redirect URIs with each provider you use:

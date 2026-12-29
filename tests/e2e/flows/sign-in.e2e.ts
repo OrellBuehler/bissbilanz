@@ -172,3 +172,73 @@ test('a form cannot be sent before the page is ready', async ({ browser, baseURL
 	await expect(page.locator('form')).toHaveAttribute('method', 'post');
 	await context.close();
 });
+
+test('two accounts are merged after a look at both', async ({ page }) => {
+	const account = (username: string | null, providers: string[], loggedDays: number) => ({
+		email: null,
+		name: null,
+		username,
+		providers,
+		loggedDays,
+		lastDay: loggedDays ? '2026-03-15' : null,
+		foods: loggedDays * 2,
+		recipes: 0
+	});
+	const calls: string[] = [];
+	await prepare(page);
+	// The provider would have to be real, so the server's part is covered by the database tests.
+	await page.route('**/api/auth/merge', (route) => {
+		const request = route.request();
+		calls.push([request.method(), request.postData()].filter(Boolean).join(' '));
+		return route.fulfill({
+			json:
+				request.method() === 'GET'
+					? { merge: { provider: 'google', needsCode: true } }
+					: { ok: true }
+		});
+	});
+	await page.route('**/api/auth/merge/code', (route) =>
+		route.request().postDataJSON().code === '123456'
+			? route.fulfill({
+					json: {
+						merge: {
+							provider: 'google',
+							needsCode: false,
+							account: account(null, ['apple'], 2),
+							other: account('sam', ['google', 'local'], 40),
+							suggested: 'other',
+							takesSecondFactor: true,
+							dropsUsername: true
+						}
+					}
+				})
+			: route.fulfill({ status: 401, json: { error: 'Wrong code', code: 'invalid_code' } })
+	);
+	await createAccount(page, newUsername());
+	const dialog = page.getByRole('dialog');
+
+	await gotoReady(page, '/settings/security?merge=1');
+	await dialog.getByLabel('Code').fill('000000');
+	await dialog.getByRole('button', { name: 'Continue' }).click();
+	await expect(dialog.getByRole('alert')).toBeVisible();
+	await dialog.getByLabel('Code').fill('123456');
+	await dialog.getByRole('button', { name: 'Continue' }).click();
+
+	const other = dialog.getByRole('radio', { name: /The other account/ });
+	await expect(other).toBeChecked();
+	await expect(dialog.getByText('Google, sam')).toBeVisible();
+	await expect(dialog.getByText('Logged days 40 · Foods 80 · Recipes 0')).toBeVisible();
+	await expect(dialog.getByText('The username “sam” and its password stop working.')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeHidden();
+	await expect.poll(() => calls).toContain('DELETE');
+
+	await gotoReady(page, '/settings/security?merge=1');
+	await dialog.getByLabel('Code').fill('123456');
+	await dialog.getByRole('button', { name: 'Continue' }).click();
+	await dialog.getByRole('radio', { name: /This account/ }).click();
+	await dialog.getByRole('button', { name: 'Merge accounts' }).click();
+	await expect(page.getByText('Your accounts are merged')).toBeVisible();
+	await expect(page).toHaveURL(/\/settings\/security$/);
+	expect(calls).toContain('POST {"prefer":"this"}');
+});

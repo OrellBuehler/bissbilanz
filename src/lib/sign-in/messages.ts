@@ -22,6 +22,8 @@ const MESSAGES: Record<Exclude<AuthFailure, 'cancelled'>, () => string> = {
 	already_enabled: m.signin_error_failed,
 	not_enabled: m.signin_error_failed,
 	not_available: m.signin_error_not_available,
+	merge_busy: m.signin_error_merge_busy,
+	merge_admin: m.signin_error_merge_admin,
 	rate_limited: m.signin_error_rate_limited,
 	offline: m.signin_error_offline,
 	failed: m.signin_error_failed

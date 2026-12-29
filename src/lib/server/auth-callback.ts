@@ -10,7 +10,8 @@ import {
 	IdentityConflictError,
 	SignupClosedError
 } from './auth-account';
-import { completeSignIn } from './local-auth/sign-in';
+import { startMerge } from './local-auth/pending-merge';
+import { completeSignIn, pathFor } from './local-auth/sign-in';
 import { assertState } from './oidc-validate';
 import { rateLimit } from './rate-limit';
 import { noteRateLimited } from './errors';
@@ -112,31 +113,42 @@ async function webSignIn(
 	}
 }
 
-const SETTINGS_PATH = '/settings/security';
-
 /**
  * Completes a link flow: attaches the identity to the signed-in user and returns
- * to settings with the outcome, rather than touching the session at all.
+ * to settings with the outcome, rather than touching the session at all. An identity
+ * that already has an account of its own opens the question whether to merge the two.
  */
 async function completeLink(
 	transaction: WebAuthTransaction,
 	provider: ProviderConfig,
-	profile: ProviderProfile
+	profile: ProviderProfile,
+	cookies: Cookies
 ): Promise<never> {
 	if (transaction.provider !== provider.id || !transaction.userId) {
 		throw error(400, 'Invalid or expired state');
 	}
 
+	const settings = (outcome: string) =>
+		redirect(303, pathFor(`/settings/security?${outcome}`, transaction.locale));
+
+	let outcome;
 	try {
-		await linkIdentity(transaction.userId, provider.id, profile);
+		outcome = await linkIdentity(transaction.userId, provider.id, profile);
 	} catch (e) {
 		if (e instanceof IdentityConflictError) {
-			throw redirect(303, `${SETTINGS_PATH}?link_error=conflict`);
+			await startMerge(cookies, {
+				userId: transaction.userId,
+				other: e.owner,
+				provider: provider.id
+			});
+			throw settings('merge=1');
 		}
 		throw e;
 	}
 
-	throw redirect(303, `${SETTINGS_PATH}?linked=${provider.id}`);
+	throw settings(
+		outcome === 'already_linked' ? 'link_error=already_linked' : `linked=${provider.id}`
+	);
 }
 
 export function clearOidcCookies(cookies: Cookies) {
@@ -182,7 +194,7 @@ export async function handleWebCallback(input: {
 	// Only link flows leave a transaction behind; a plain sign-in has none.
 	const transaction = input.state ? consumeWebTransaction(input.state) : undefined;
 	if (transaction?.flow === 'link') {
-		return completeLink(transaction, provider, profile);
+		return completeLink(transaction, provider, profile, input.cookies);
 	}
 
 	const user = await webSignIn(provider.id, profile, detectLocale(input.request));
@@ -257,7 +269,7 @@ export async function handleFormPostCallback(input: {
 	};
 
 	if (transaction.flow === 'link') {
-		return completeLink(transaction, provider, profile);
+		return completeLink(transaction, provider, profile, input.cookies);
 	}
 
 	const user = await webSignIn(provider.id, profile, detectLocale(input.request));

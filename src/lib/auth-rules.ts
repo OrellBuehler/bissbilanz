@@ -32,4 +32,6 @@ export type AuthErrorCode =
 	| 'already_enabled'
 	| 'not_enabled'
 	| 'not_available'
+	| 'merge_busy'
+	| 'merge_admin'
 	| 'rate_limited';

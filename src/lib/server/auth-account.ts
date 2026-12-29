@@ -19,7 +19,7 @@ function profileUpdates(profile: ProviderProfile) {
 }
 
 export class IdentityConflictError extends Error {
-	constructor() {
+	constructor(readonly owner: User) {
 		super('This account is already connected to another user');
 		this.name = 'IdentityConflictError';
 	}
@@ -140,12 +140,12 @@ export async function linkIdentity(
 	userId: string,
 	provider: ProviderId,
 	profile: ProviderProfile
-): Promise<void> {
+): Promise<'linked' | 'already_linked'> {
 	const db = getDB();
 	const owner = await findUserByIdentity(provider, profile.sub);
 	if (owner) {
-		if (owner.id === userId) return;
-		throw new IdentityConflictError();
+		if (owner.id === userId) return 'already_linked';
+		throw new IdentityConflictError(owner);
 	}
 
 	await db.insert(identities).values({
@@ -154,6 +154,7 @@ export async function linkIdentity(
 		subject: profile.sub,
 		email: profile.email ?? null
 	});
+	return 'linked';
 }
 
 export async function unlinkIdentity(userId: string, identityId: string): Promise<void> {

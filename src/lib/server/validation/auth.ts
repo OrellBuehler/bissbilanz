@@ -2,6 +2,7 @@ import 'zod-openapi';
 import { z } from 'zod';
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { PASSKEY_NAME_MAX_LENGTH } from '$lib/auth-rules';
+import { mergePreferences } from '$lib/sign-in/merge';
 
 // One or the other: an authorization code from the mobile OIDC redirect flow,
 // or a refresh token to mint a new access token without re-authenticating.
@@ -89,4 +90,5 @@ export const setPasswordSchema = z.object({
 export const passkeyNameSchema = z.object({
 	name: z.string().trim().min(1).max(PASSKEY_NAME_MAX_LENGTH)
 });
+export const mergeSchema = z.object({ prefer: z.enum(mergePreferences) });
 export const addPasskeySchema = z.object({ passkey: registration });

@@ -20,6 +20,8 @@ const STATUS: Record<AuthErrorCode, number> = {
 	already_enabled: 409,
 	not_enabled: 409,
 	not_available: 404,
+	merge_busy: 409,
+	merge_admin: 409,
 	rate_limited: 429
 };
 
