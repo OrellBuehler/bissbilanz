@@ -52,6 +52,7 @@ export function createTableDB() {
 
 	const db: any = {
 		select: () => query({ op: 'select' }),
+		selectDistinct: () => query({ op: 'select' }),
 		insert: (table: unknown) => query({ op: 'insert', table }),
 		update: (table: unknown) => query({ op: 'update', table }),
 		delete: (table: unknown) => query({ op: 'delete', table }),

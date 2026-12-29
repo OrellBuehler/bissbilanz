@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { and, asc, eq, getTableName, is, sql } from 'drizzle-orm';
+import { asc, eq, getTableName, is, sql } from 'drizzle-orm';
 import { getTableConfig, PgTable, type PgColumn } from 'drizzle-orm/pg-core';
 import {
 	closeTestDB,
@@ -10,11 +10,9 @@ import {
 } from './helpers';
 import { ids, seedSyncWorld } from './sync-fixtures-seed';
 import * as t from '$lib/server/schema';
-import { totpCode, totpStep } from '$lib/server/local-auth/totp';
-import type { MergePreference } from '$lib/sign-in/merge';
+import type { AdminUserMerge } from '$lib/server/validation/admin';
 
 const DB_NAME = 'test_account_merge';
-const ORIGIN = 'https://food.example.com';
 
 const config = vi.hoisted(() => ({
 	localAccounts: { enabled: true, signup: true },
@@ -26,7 +24,6 @@ const config = vi.hoisted(() => ({
 	apple: { clientId: 'id', teamId: 'team', keyId: 'key', privateKey: 'pem' }
 }));
 const notifyWidgetChange = vi.hoisted(() => vi.fn());
-const provider = vi.hoisted(() => ({ sub: 'other-google' }));
 
 let dbUrl: string;
 const db = () => getTestDB(dbUrl);
@@ -40,15 +37,7 @@ beforeAll(async () => {
 		return { getDB: () => testDb, ...schema };
 	});
 	vi.doMock('$lib/server/env', () => ({ config }));
-	vi.doMock('$lib/server/client-ip', () => ({ getRequestIp: () => '203.0.113.9' }));
-	vi.doMock('$lib/server/rate-limit', () => ({ rateLimit: () => undefined }));
 	vi.doMock('$lib/server/widgets/notify', () => ({ notifyWidgetChange }));
-	vi.doMock('$lib/server/oidc', async (original) => ({
-		...(await original<typeof import('$lib/server/oidc')>()),
-		exchangeCodeForTokens: async () => ({ id_token: 'id', access_token: 'at' }),
-		fetchUserInfo: async () => undefined
-	}));
-	vi.doMock('$lib/server/oidc-jwt', () => ({ verifyIdToken: async () => provider }));
 });
 
 afterAll(async () => {
@@ -71,9 +60,13 @@ beforeEach(async () => {
 	notifyWidgetChange.mockClear();
 });
 
-const merge = async (keptId: string, goneId: string, prefer: MergePreference = 'this') => {
+const merge = async (
+	keptId: string,
+	otherId: string,
+	prefer: AdminUserMerge['prefer'] = 'this'
+) => {
 	const { mergeAccounts } = await import('$lib/server/account-merge');
-	await mergeAccounts({ keptId, goneId, prefer });
+	await mergeAccounts({ userId: null, label: 'admin' }, keptId, { otherId, prefer });
 };
 
 const newUser = async (values: Partial<typeof t.users.$inferInsert> = {}) => {
@@ -242,12 +235,13 @@ const userColumns = (Object.values(t) as unknown[])
 
 const nameOf = (column: PgColumn) => `${getTableName(column.table)}.${column.name}`;
 
-/** All rows of an account by table, without the owner and the stamp a trigger sets. */
+/** All rows of an account by table, without the owner, the stamp a trigger sets and the note of the merge. */
 async function everythingOf(userId: string) {
 	const found: Record<string, unknown[]> = {};
 	for (const { table, column } of userColumns) {
 		const rows = (await db().select().from(table).where(eq(column, userId))) as object[];
 		found[nameOf(column)] = rows
+			.filter((row) => !('action' in row) || row.action !== 'account.merge')
 			.map((row) =>
 				JSON.stringify(row, (key, value) =>
 					value === userId || key === 'serverModifiedAt' ? undefined : value
@@ -767,9 +761,9 @@ describe('how the account signs in afterwards', () => {
 });
 
 describe('when it cannot be done now', () => {
-	const untouched = async (kept: string, gone: string, code: string) => {
+	const untouched = async (kept: string, gone: string) => {
 		const [before, beforeOther] = [await everythingOf(kept), await everythingOf(gone)];
-		await expect(merge(kept, gone)).rejects.toMatchObject({ code });
+		await expect(merge(kept, gone)).rejects.toMatchObject({ status: 409 });
 		expect(await everythingOf(kept)).toEqual(before);
 		expect(await everythingOf(gone)).toEqual(beforeOther);
 	};
@@ -792,7 +786,7 @@ describe('when it cannot be done now', () => {
 				await db().update(t.chatRuns).set({ status: 'running', heartbeatAt: new Date() });
 			}
 			const kept = await newUser();
-			await untouched(kept, ids.user, 'merge_busy');
+			await untouched(kept, ids.user);
 
 			await db()
 				.update(t.claudeTaskRuns)
@@ -811,7 +805,7 @@ describe('when it cannot be done now', () => {
 		const kept = await newUser();
 		const admin = await newUser({ isAdmin: true });
 		await addFood(admin);
-		await untouched(kept, admin, 'merge_admin');
+		await untouched(kept, admin);
 		await merge(admin, kept);
 		const [left, ...rest] = await db().select().from(t.users);
 		expect(rest).toEqual([]);
@@ -844,277 +838,110 @@ describe('when it cannot be done now', () => {
 		const results = await Promise.allSettled([merge(kept, gone), merge(kept, gone)]);
 		expect(results.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
 		expect(results.find((result) => result.status === 'rejected')).toMatchObject({
-			reason: { code: 'expired' }
+			reason: { status: 404 }
 		});
 		expect(await db().select().from(t.foods)).toHaveLength(1);
 	});
 });
 
-// ── The way there: signing in to the other account from the settings ───────────
-const routes = {
-	login: () => import('../../src/routes/api/auth/login/+server'),
-	merge: () => import('../../src/routes/api/auth/merge/+server'),
-	code: () => import('../../src/routes/api/auth/merge/code/+server'),
-	totp: () => import('../../src/routes/api/auth/security/totp/+server'),
-	totpEnable: () => import('../../src/routes/api/auth/security/totp/enable/+server')
-};
-
-function browser() {
-	const jar = new Map<string, string>();
-	const cookies = {
-		get: (name: string) => jar.get(name),
-		set: (name: string, value: string) => void jar.set(name, value),
-		delete: (name: string) => void jar.delete(name)
-	};
-	const send = async (
-		route: keyof typeof routes,
-		method: 'GET' | 'POST' | 'DELETE',
-		body?: unknown,
-		search = ''
-	): Promise<{ status: number; body: any }> => {
-		const { getSessionWithUser } = await import('$lib/server/session');
-		const token = jar.get('session');
-		const signedIn = token ? await getSessionWithUser(token) : null;
-		const url = new URL(`${ORIGIN}/${search}`);
-		const event = {
-			url,
-			cookies,
-			locals: signedIn ? { user: signedIn.user, session: signedIn.session } : {},
-			request: new Request(url, {
-				method,
-				body: body === undefined ? undefined : JSON.stringify(body)
+describe('the admin route', () => {
+	const request = async (
+		as: { userId: string; confirmedAt?: Date } | null,
+		keptId: string,
+		body: unknown
+	) => {
+		const { POST } = await import('../../src/routes/api/admin/users/[id]/merge/+server');
+		let locals = {};
+		if (as) {
+			const { createSession } = await import('$lib/server/session');
+			await createSession(as.userId);
+			const [session] = await db()
+				.update(t.sessions)
+				.set({ confirmedAt: as.confirmedAt ?? null })
+				.where(eq(t.sessions.userId, as.userId))
+				.returning();
+			const [user] = await db().select().from(t.users).where(eq(t.users.id, as.userId));
+			locals = { user, session };
+		}
+		const response = await POST({
+			params: { id: keptId },
+			locals,
+			request: new Request('https://food.example.com', {
+				method: 'POST',
+				body: JSON.stringify(body)
 			})
-		};
-		const handlers = (await routes[route]()) as Record<
-			string,
-			(event: unknown) => Promise<Response>
-		>;
-		const response = await handlers[method](event);
+		} as never);
 		return { status: response.status, body: await response.json() };
 	};
-	return { jar, cookies, send };
-}
 
-type Tab = ReturnType<typeof browser>;
-
-const signedIn = async (userId: string, tab: Tab = browser()) => {
-	const { createSession } = await import('$lib/server/session');
-	tab.jar.set('session', (await createSession(userId)).token);
-	return tab;
-};
-
-/** Starts the connect flow and returns where the provider sends the person back to. */
-const connect = async (tab: Tab, sub: string) => {
-	provider.sub = sub;
-	const start = (await tab
-		.send('login', 'GET', undefined, '?provider=google&link=1')
-		.catch((redirect) => redirect)) as { location: string };
-	const authorize = new URL(start.location);
-	const { handleWebCallback } = await import('$lib/server/auth-callback');
-	const back = await handleWebCallback({
-		providerId: 'google',
-		code: 'code',
-		state: authorize.searchParams.get('state'),
-		cookies: tab.cookies as never,
-		request: new Request(ORIGIN),
-		clientAddress: '203.0.113.9'
-	}).catch((redirect) => redirect as { location: string });
-	return { authorize, location: back.location };
-};
-
-describe('merging from the settings', () => {
-	const twoAccounts = async () => {
+	const accounts = async () => {
 		const { findOrCreateUserByIdentity } = await import('$lib/server/auth-account');
-		const apple = await findOrCreateUserByIdentity(
-			'apple',
-			{ sub: 'a-1', email: 'anna@icloud.com', name: 'Anna' },
-			'de'
-		);
-		const google = await findOrCreateUserByIdentity(
-			'google',
-			{ sub: 'g-1', email: 'anna@gmail.com' },
-			'de'
-		);
+		const apple = await findOrCreateUserByIdentity('apple', { sub: 'a-1', name: 'Anna' }, 'de');
+		const google = await findOrCreateUserByIdentity('google', { sub: 'g-1' }, 'de');
 		await addFood(google.id);
-		await db()
-			.insert(t.foodEntries)
-			.values(
-				['2026-05-01', '2026-05-01', '2026-05-02'].map((date) => ({
-					userId: google.id,
-					date,
-					mealType: 'Lunch',
-					servings: 1,
-					quickName: 'Soup',
-					quickCalories: 100
-				}))
-			);
-		return { apple: apple.id, google: google.id };
+		const admin = await newUser({ isAdmin: true, email: 'admin@example.com' });
+		return { apple: apple.id, google: google.id, admin };
 	};
 
-	const turnOnSecondFactor = async (userId: string) => {
-		const tab = await signedIn(userId);
-		const { body } = await tab.send('totp', 'POST', {});
-		const now = totpStep(Date.now());
-		await tab.send('totpEnable', 'POST', { code: totpCode(body.secret, now - 1) });
-		return totpCode(body.secret, now);
-	};
-
-	it('shows both accounts and folds the other one in', async () => {
-		const accounts = await twoAccounts();
-		const tab = await signedIn(accounts.apple);
-		expect((await tab.send('merge', 'GET')).body).toEqual({ merge: null });
-
-		const { authorize, location } = await connect(tab, 'g-1');
-		expect(authorize.searchParams.get('prompt')).toBe('select_account');
-		expect(location).toBe('/de/settings/security?merge=1');
-
-		expect((await tab.send('merge', 'GET')).body.merge).toEqual({
-			provider: 'google',
-			needsCode: false,
-			account: {
-				email: 'anna@icloud.com',
-				name: 'Anna',
-				username: null,
-				providers: ['apple'],
-				loggedDays: 0,
-				lastDay: null,
-				foods: 0,
-				recipes: 0
-			},
-			other: {
-				email: 'anna@gmail.com',
-				name: null,
-				username: null,
-				providers: ['google'],
-				loggedDays: 2,
-				lastDay: '2026-05-02',
-				foods: 1,
-				recipes: 0
-			},
-			suggested: 'other',
-			takesSecondFactor: false,
-			dropsUsername: false
-		});
-
-		expect(await tab.send('merge', 'POST', { prefer: 'nobody' })).toMatchObject({ status: 400 });
-		expect(await tab.send('merge', 'POST', { prefer: 'other' })).toEqual({
+	it('merges two accounts and writes down who did it', async () => {
+		const { apple, google, admin } = await accounts();
+		expect(await request({ userId: admin }, apple, { otherId: google, prefer: 'other' })).toEqual({
 			status: 200,
 			body: { ok: true }
 		});
-		expect(tab.jar.has('account_merge')).toBe(false);
-		expect(notifyWidgetChange).toHaveBeenCalledExactlyOnceWith(accounts.apple, null);
-		expect(await db().select({ id: t.users.id }).from(t.users)).toEqual([{ id: accounts.apple }]);
-		expect(await db().select().from(t.foodEntries)).toHaveLength(3);
-		expect(await tab.send('merge', 'POST', { prefer: 'this' })).toMatchObject({ status: 410 });
+		expect(notifyWidgetChange).toHaveBeenCalledExactlyOnceWith(apple, null);
+		expect(await db().select().from(t.foods)).toMatchObject([{ userId: apple }]);
+
+		expect(await db().select().from(t.adminAuditLog)).toMatchObject([
+			{
+				action: 'account.merge',
+				actorUserId: admin,
+				actorLabel: 'admin@example.com',
+				targetUserId: apple,
+				before: { mergedId: google, providers: ['google'] },
+				after: { prefer: 'other' }
+			}
+		]);
+		expect(await request({ userId: admin }, apple, { otherId: google, prefer: 'this' })).toEqual({
+			status: 404,
+			body: { error: 'Not found' }
+		});
 	});
 
-	it('only counts in the browser it started in, with the same account signed in', async () => {
-		const accounts = await twoAccounts();
-		const attacker = await signedIn(accounts.apple);
-		// The other person finishes a sign-in someone else started and sent them.
-		const victim = await signedIn(accounts.google);
-		const { startMerge } = await import('$lib/server/local-auth/pending-merge');
-		await startMerge(victim.cookies as never, {
-			userId: accounts.apple,
-			other: { id: accounts.google, isAdmin: false },
-			provider: 'google'
-		});
-
-		expect((await attacker.send('merge', 'GET')).body).toEqual({ merge: null });
-		expect((await victim.send('merge', 'GET')).body).toEqual({ merge: null });
-		for (const tab of [attacker, victim]) {
-			expect(await tab.send('merge', 'POST', { prefer: 'this' })).toMatchObject({ status: 410 });
+	it('is there for administrators only, the owner of both accounts included', async () => {
+		const { apple, google } = await accounts();
+		for (const as of [null, { userId: apple }, { userId: google }]) {
+			expect(await request(as, apple, { otherId: google, prefer: 'this' })).toEqual({
+				status: 404,
+				body: { error: 'Not found' }
+			});
 		}
-		expect(await browser().send('merge', 'GET')).toMatchObject({ status: 401 });
-		expect(await db().select().from(t.users)).toHaveLength(2);
+		expect(await db().select().from(t.users)).toHaveLength(3);
 	});
 
-	it('asks for the other account’s two-factor code before it shows anything of it', async () => {
-		const accounts = await twoAccounts();
-		const code = await turnOnSecondFactor(accounts.google);
-		const tab = await signedIn(accounts.apple);
-		await connect(tab, 'g-1');
-
-		expect((await tab.send('merge', 'GET')).body).toEqual({
-			merge: { provider: 'google', needsCode: true }
-		});
-		expect(await tab.send('merge', 'POST', { prefer: 'this' })).toMatchObject({ status: 410 });
-		expect(await tab.send('code', 'POST', { code: '000000' })).toMatchObject({
-			status: 401,
-			body: { code: 'invalid_code' }
-		});
-		expect((await tab.send('code', 'POST', { code })).body.merge).toMatchObject({
-			needsCode: false,
-			takesSecondFactor: true,
-			other: { email: 'anna@gmail.com' }
-		});
-		expect(await tab.send('merge', 'POST', { prefer: 'this' })).toMatchObject({ status: 200 });
-		expect(await db().select().from(t.totpCredentials)).toMatchObject([{ userId: accounts.apple }]);
-	});
-
-	it('gives up after five wrong codes', async () => {
-		const accounts = await twoAccounts();
-		const code = await turnOnSecondFactor(accounts.google);
-		const tab = await signedIn(accounts.apple);
-		await connect(tab, 'g-1');
-		for (let attempt = 1; attempt < 5; attempt += 1) {
-			expect(await tab.send('code', 'POST', { code: '000000' })).toMatchObject({ status: 401 });
+	it('refuses a body it does not understand', async () => {
+		const { apple, google, admin } = await accounts();
+		for (const body of [
+			{ otherId: google },
+			{ otherId: google, prefer: 'nobody' },
+			{ otherId: 'g-1', prefer: 'this' },
+			{ otherId: apple, prefer: 'this' }
+		]) {
+			expect(await request({ userId: admin }, apple, body)).toMatchObject({ status: 400 });
 		}
-		expect(await tab.send('code', 'POST', { code: '000000' })).toMatchObject({ status: 410 });
-		expect(await tab.send('code', 'POST', { code })).toMatchObject({ status: 410 });
 	});
 
-	it('can be called off', async () => {
-		const accounts = await twoAccounts();
-		const tab = await signedIn(accounts.apple);
-		await connect(tab, 'g-1');
-		expect(await tab.send('merge', 'DELETE')).toMatchObject({ status: 200 });
-		expect((await tab.send('merge', 'GET')).body).toEqual({ merge: null });
-		expect(await db().select().from(t.users)).toHaveLength(2);
-	});
-
-	it('says that an administrator’s account has to be the one that stays', async () => {
-		const accounts = await twoAccounts();
-		await db().update(t.users).set({ isAdmin: true }).where(eq(t.users.id, accounts.google));
-		const tab = await signedIn(accounts.apple);
-		await connect(tab, 'g-1');
-		expect(await tab.send('merge', 'GET')).toMatchObject({
-			status: 409,
-			body: { code: 'merge_admin' }
-		});
-	});
-
-	it('wants a recent proof when the account that stays has one to give', async () => {
-		const accounts = await twoAccounts();
-		await turnOnSecondFactor(accounts.apple);
-		const tab = await signedIn(accounts.apple);
-		await connect(tab, 'g-1');
+	it('wants a recent proof when the administrator has one to give', async () => {
+		const { apple, google, admin } = await accounts();
 		await db()
-			.update(t.sessions)
-			.set({ confirmedAt: later(-16 * 60_000) })
-			.where(eq(t.sessions.userId, accounts.apple));
-		expect(await tab.send('merge', 'POST', { prefer: 'this' })).toMatchObject({
-			status: 403,
-			body: { code: 'confirmation_required' }
-		});
-		expect((await tab.send('merge', 'GET')).body.merge).toMatchObject({ needsCode: false });
-	});
-
-	it('connects a provider that has no account yet, and says when it is this one’s own', async () => {
-		const accounts = await twoAccounts();
-		const tab = await signedIn(accounts.apple);
-		expect((await connect(tab, 'g-new')).location).toBe('/de/settings/security?linked=google');
-		expect((await connect(tab, 'g-new')).location).toBe(
-			'/de/settings/security?link_error=already_linked'
-		);
-		await db().update(t.users).set({ locale: 'en' }).where(eq(t.users.id, accounts.apple));
-		expect((await connect(tab, 'g-new')).location).toBe(
-			'/settings/security?link_error=already_linked'
-		);
-		const mine = await db()
-			.select()
-			.from(t.identities)
-			.where(and(eq(t.identities.userId, accounts.apple), eq(t.identities.provider, 'google')));
-		expect(mine).toHaveLength(1);
+			.insert(t.passkeys)
+			.values({ userId: admin, credentialId: 'key', publicKey: 'pk', name: 'Phone' });
+		const body = { otherId: google, prefer: 'this' };
+		expect(
+			await request({ userId: admin, confirmedAt: later(-16 * 60_000) }, apple, body)
+		).toMatchObject({ status: 403, body: { code: 'confirmation_required' } });
+		expect(
+			await request({ userId: admin, confirmedAt: later(-60_000) }, apple, body)
+		).toMatchObject({ status: 200 });
 	});
 });

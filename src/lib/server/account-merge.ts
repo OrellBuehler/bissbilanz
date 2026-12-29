@@ -1,25 +1,15 @@
-import {
-	and,
-	asc,
-	count,
-	countDistinct,
-	eq,
-	exists,
-	inArray,
-	isNotNull,
-	max,
-	ne,
-	sql
-} from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNotNull, sql } from 'drizzle-orm';
 import { alias, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
+import { writeAudit, type AdminActor } from './admin/audit';
 import { STALE_RUN_MS } from './claude/chat/constants';
 import { getDB } from './db';
+import { ApiError } from './errors';
 import { mergeFoodsIn } from './food-merge';
 import { unlinkUploads } from './images';
 import { LOCAL_PROVIDER } from './local-auth/credentials';
-import { AuthError } from './local-auth/errors';
 import * as t from './schema';
-import type { AccountSummary, MergePreference } from '$lib/sign-in/merge';
+import type { AdminUserMerge } from './validation/admin';
+import { notifyWidgetChange } from './widgets/notify';
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDB>['transaction']>[0]>[0];
 type OwnedTable = PgTable & { userId: PgColumn };
@@ -129,11 +119,13 @@ async function lockAccounts(tx: Tx, { keptId, goneId }: Accounts) {
 		.for('update');
 	const kept = rows.find((row) => row.id === keptId);
 	const gone = rows.find((row) => row.id === goneId);
-	if (!kept || !gone) throw new AuthError('expired');
+	if (!kept || !gone) throw new ApiError(404, 'Not found');
 	// Only the command line grants or takes admin rights.
-	if (gone.isAdmin) throw new AuthError('merge_admin');
+	if (gone.isAdmin) throw new ApiError(409, "An administrator's account cannot be deleted");
 	return { kept, gone };
 }
+
+const busy = () => new ApiError(409, 'The other account is busy, try again in a minute');
 
 /** A running job would go on writing for an account that no longer exists. */
 async function moveRuns(tx: Tx, { keptId, goneId }: Accounts) {
@@ -159,7 +151,7 @@ async function moveRuns(tx: Tx, { keptId, goneId }: Accounts) {
 	}
 	const now = Date.now();
 	if (running.some(({ state, until }) => state === 'running' && until && until.getTime() > now)) {
-		throw new AuthError('merge_busy');
+		throw busy();
 	}
 }
 
@@ -280,7 +272,7 @@ async function moveAssistantAccess(tx: Tx, { keptId, goneId }: Accounts) {
 	await setOwner(tx, t.claudeAccess, goneId, keptId);
 }
 
-/** How the signed-in account signs in never changes here; it only gains ways. */
+/** How the account that stays signs in never changes here; it only gains ways. */
 async function moveSignIn(tx: Tx, { keptId, goneId }: Accounts) {
 	const [username] = await tx
 		.select({ id: t.identities.id })
@@ -416,18 +408,27 @@ const isDeadlock = (err: unknown) => {
 
 /**
  * Moves everything the account `goneId` holds into `keptId` and deletes it, or changes
- * nothing. The account that stays is the one signed in; `prefer` only decides whose value
- * counts where both have one (goals, settings, the weight of a day). Every table that names
- * a user is in one of the lists above; a test fails on one that is not.
+ * nothing. `prefer` only decides whose value counts where both have one (goals, settings,
+ * the weight of a day). Every table that names a user is in one of the lists above; a test
+ * fails on one that is not.
  */
-export async function mergeAccounts(input: Accounts & { prefer: MergePreference }): Promise<void> {
-	const { keptId, goneId } = input;
-	const [winnerId, loserId] = input.prefer === 'this' ? [keptId, goneId] : [goneId, keptId];
+export async function mergeAccounts(
+	actor: AdminActor,
+	keptId: string,
+	{ otherId: goneId, prefer }: AdminUserMerge
+): Promise<void> {
+	if (keptId === goneId) throw new ApiError(400, 'Choose another account');
+	const [winnerId, loserId] = prefer === 'this' ? [keptId, goneId] : [goneId, keptId];
 	const sides: Sides = { keptId, goneId, winnerId, loserId };
 
 	const pictures = await getDB()
 		.transaction(async (tx) => {
 			const { kept, gone } = await lockAccounts(tx, sides);
+			const providers = await tx
+				.selectDistinct({ provider: t.identities.provider })
+				.from(t.identities)
+				.where(eq(t.identities.userId, goneId))
+				.orderBy(asc(t.identities.provider));
 			await moveRuns(tx, sides);
 
 			await reopenSharedRecaps(tx, sides);
@@ -466,44 +467,21 @@ export async function mergeAccounts(input: Accounts & { prefer: MergePreference 
 					updatedAt: new Date()
 				})
 				.where(eq(t.users.id, keptId));
+			await writeAudit(tx, {
+				actorUserId: actor.userId,
+				actorLabel: actor.label,
+				action: 'account.merge',
+				targetUserId: keptId,
+				before: { mergedId: goneId, providers: providers.map(({ provider }) => provider) },
+				after: { prefer }
+			});
 			return orphaned;
 		})
 		.catch((err) => {
 			// One of the two accounts was saving something at the same moment.
-			throw isDeadlock(err) ? new AuthError('merge_busy') : err;
+			throw isDeadlock(err) ? busy() : err;
 		});
 
+	notifyWidgetChange(keptId, null);
 	await unlinkUploads(pictures, keptId);
-}
-
-export async function summarizeAccount(userId: string): Promise<AccountSummary | null> {
-	const db = getDB();
-	const [[user], identities, [diary], [foods], [recipes]] = await Promise.all([
-		db.select().from(t.users).where(eq(t.users.id, userId)),
-		db
-			.select({ provider: t.identities.provider, subject: t.identities.subject })
-			.from(t.identities)
-			.where(eq(t.identities.userId, userId))
-			.orderBy(asc(t.identities.createdAt), asc(t.identities.id)),
-		db
-			.select({ days: countDistinct(t.foodEntries.date), last: max(t.foodEntries.date) })
-			.from(t.foodEntries)
-			.where(eq(t.foodEntries.userId, userId)),
-		db
-			.select({ total: count() })
-			.from(t.foods)
-			.where(and(eq(t.foods.userId, userId), ne(t.foods.kind, 'supplement'))),
-		db.select({ total: count() }).from(t.recipes).where(eq(t.recipes.userId, userId))
-	]);
-	if (!user) return null;
-	return {
-		email: user.email,
-		name: user.name,
-		username: identities.find(({ provider }) => provider === LOCAL_PROVIDER)?.subject ?? null,
-		providers: [...new Set(identities.map(({ provider }) => provider))],
-		loggedDays: diary.days,
-		lastDay: diary.last,
-		foods: foods.total,
-		recipes: recipes.total
-	};
 }

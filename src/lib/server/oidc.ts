@@ -36,7 +36,6 @@ export const buildAuthorizeUrl = (input: {
 	state: string;
 	nonce: string;
 	codeChallenge?: string;
-	isLink?: boolean;
 }) => {
 	const { provider } = input;
 	const url = new URL(provider.authorizeEndpoint);
@@ -49,8 +48,7 @@ export const buildAuthorizeUrl = (input: {
 	if (provider.responseMode) {
 		url.searchParams.set('response_mode', provider.responseMode);
 	}
-	const extraParams = { ...provider.extraAuthParams, ...(input.isLink && provider.linkAuthParams) };
-	for (const [key, value] of Object.entries(extraParams)) {
+	for (const [key, value] of Object.entries(provider.extraAuthParams ?? {})) {
 		url.searchParams.set(key, value);
 	}
 	if (provider.usesPkce && input.codeChallenge) {

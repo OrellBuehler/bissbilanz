@@ -3,7 +3,7 @@ import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { createTableDB } from '../helpers/table-db';
 import * as t from '../../src/lib/server/schema';
-import type { MergePreference } from '../../src/lib/sign-in/merge';
+import type { AdminUserMerge } from '../../src/lib/server/validation/admin';
 
 const KEPT = '00000000-0000-4000-8000-00000000000a';
 const GONE = '00000000-0000-4000-8000-00000000000b';
@@ -11,6 +11,7 @@ const GONE = '00000000-0000-4000-8000-00000000000b';
 const store = createTableDB();
 const mergeFoodsIn = vi.hoisted(() => vi.fn());
 const unlinkUploads = vi.hoisted(() => vi.fn());
+const notifyWidgetChange = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/server/db', async () => ({
 	...(await vi.importActual<typeof import('$lib/server/schema')>('$lib/server/schema')),
@@ -18,8 +19,9 @@ vi.mock('$lib/server/db', async () => ({
 }));
 vi.mock('$lib/server/food-merge', () => ({ mergeFoodsIn }));
 vi.mock('$lib/server/images', () => ({ unlinkUploads }));
+vi.mock('$lib/server/widgets/notify', () => ({ notifyWidgetChange }));
 
-const { mergeAccounts, summarizeAccount, MOVED_TABLES, KEYED_TABLES, RUN_TABLES } =
+const { mergeAccounts, MOVED_TABLES, KEYED_TABLES, RUN_TABLES } =
 	await import('../../src/lib/server/account-merge');
 
 const dialect = new PgDialect();
@@ -46,8 +48,9 @@ const account = (id: string, values: Partial<typeof t.users.$inferSelect> = {}) 
 	createdAt: null,
 	...values
 });
-const merge = (prefer: MergePreference = 'this') =>
-	mergeAccounts({ keptId: KEPT, goneId: GONE, prefer });
+const ACTOR = { userId: '00000000-0000-4000-8000-00000000000c', label: 'admin@example.com' };
+const merge = (prefer: AdminUserMerge['prefer'] = 'this') =>
+	mergeAccounts(ACTOR, KEPT, { otherId: GONE, prefer });
 
 beforeEach(() => {
 	store.reset();
@@ -68,7 +71,10 @@ describe('merging two accounts', () => {
 		}
 		const deleted = store.writes.findIndex(({ op, table }) => op === 'delete' && table === t.users);
 		expect(deletedFrom(t.users)).toEqual([[GONE]]);
-		expect(store.writes.slice(deleted + 1).map(({ table }) => table)).toEqual([t.users]);
+		expect(store.writes.slice(deleted + 1).map(({ table }) => table)).toEqual([
+			t.users,
+			t.adminAuditLog
+		]);
 		expect(store.writes[0].table).toBe(RUN_TABLES[0]);
 	});
 
@@ -86,6 +92,24 @@ describe('merging two accounts', () => {
 			infomaniakSub: null,
 			createdAt: early
 		});
+	});
+
+	test('it is written down who did it, and the widgets are told', async () => {
+		store.rows.set(t.identities, [{ provider: 'google' }, { provider: 'local' }]);
+		await merge('other');
+		expect(store.writes.at(-1)).toMatchObject({
+			op: 'insert',
+			table: t.adminAuditLog,
+			values: {
+				actorUserId: ACTOR.userId,
+				actorLabel: ACTOR.label,
+				action: 'account.merge',
+				targetUserId: KEPT,
+				before: { mergedId: GONE, providers: ['google', 'local'] },
+				after: { prefer: 'other' }
+			}
+		});
+		expect(notifyWidgetChange).toHaveBeenCalledExactlyOnceWith(KEPT, null);
 	});
 
 	test.each([
@@ -193,18 +217,29 @@ describe('foods both accounts have', () => {
 });
 
 describe('a merge that is refused', () => {
+	const BUSY = { status: 409, message: 'The other account is busy, try again in a minute' };
 	const soon = () => new Date(Date.now() + 60_000);
 	const ago = () => new Date(Date.now() - 24 * 60 * 60_000);
 
+	test('of an account with itself', async () => {
+		await expect(
+			mergeAccounts(ACTOR, KEPT, { otherId: KEPT, prefer: 'this' })
+		).rejects.toMatchObject({ status: 400 });
+		expect(store.writes).toEqual([]);
+	});
+
 	test('when one of the accounts is gone', async () => {
 		store.rows.set(t.users, [account(KEPT)]);
-		await expect(merge()).rejects.toMatchObject({ code: 'expired' });
+		await expect(merge()).rejects.toMatchObject({ status: 404 });
 		expect(store.writes).toEqual([]);
 	});
 
 	test("when the other one is an administrator's", async () => {
 		store.rows.set(t.users, [account(KEPT), account(GONE, { isAdmin: true })]);
-		await expect(merge()).rejects.toMatchObject({ code: 'merge_admin', status: 409 });
+		await expect(merge()).rejects.toMatchObject({
+			status: 409,
+			message: "An administrator's account cannot be deleted"
+		});
 		expect(store.writes).toEqual([]);
 	});
 
@@ -213,7 +248,7 @@ describe('a merge that is refused', () => {
 		['an answer', t.chatRuns, () => ({ state: 'running', heartbeatAt: new Date() })]
 	])('while an assistant works on %s', async (_, table, run) => {
 		store.rows.set(table, [run()]);
-		await expect(merge()).rejects.toMatchObject({ code: 'merge_busy', status: 409 });
+		await expect(merge()).rejects.toMatchObject(BUSY);
 		expect(about(t.users)).toEqual([]);
 	});
 
@@ -232,39 +267,10 @@ describe('a merge that is refused', () => {
 	test('by a save at the same moment, and any other failure stays one', async () => {
 		const failure = (code: string) => Object.assign(new Error('failed query'), { cause: { code } });
 		store.failures.set(t.foods, failure('40P01'));
-		await expect(merge()).rejects.toMatchObject({ code: 'merge_busy' });
+		await expect(merge()).rejects.toMatchObject(BUSY);
 		store.failures.set(t.foods, failure('23505'));
 		await expect(merge()).rejects.toThrow('failed query');
 		expect(unlinkUploads).not.toHaveBeenCalled();
-	});
-});
-
-describe('what the page shows of an account', () => {
-	test('names each way to sign in once', async () => {
-		store.rows.set(t.users, [account(KEPT, { email: 'a@example.com', name: 'A' })]);
-		store.rows.set(t.identities, [
-			{ provider: 'google', subject: 'g1' },
-			{ provider: 'google', subject: 'g2' },
-			{ provider: 'local', subject: 'anna' }
-		]);
-		store.rows.set(t.foodEntries, [{ days: 12, last: '2026-12-01' }]);
-		store.rows.set(t.foods, [{ total: 3 }]);
-		store.rows.set(t.recipes, [{ total: 1 }]);
-		expect(await summarizeAccount(KEPT)).toEqual({
-			email: 'a@example.com',
-			name: 'A',
-			username: 'anna',
-			providers: ['google', 'local'],
-			loggedDays: 12,
-			lastDay: '2026-12-01',
-			foods: 3,
-			recipes: 1
-		});
-	});
-
-	test('is nothing for one that is gone', async () => {
-		store.rows.clear();
-		store.rows.set(t.foodEntries, [{ days: 0, last: null }]);
-		expect(await summarizeAccount(GONE)).toBeNull();
+		expect(notifyWidgetChange).not.toHaveBeenCalled();
 	});
 });

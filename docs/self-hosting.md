@@ -83,16 +83,6 @@ The authenticator keys are stored encrypted with `SESSION_SECRET`. After changin
 codes from the authenticator app are refused; the recovery codes and
 `disable-2fa` still work.
 
-## Two accounts of the same person
-
-Somebody who signs in with Apple first and with Google later has two accounts. They merge
-them under **Settings › Security › Merge two accounts**: signed in to the account to keep,
-they sign in to the other one through its provider, look at both and confirm. The other
-account's diary, foods, recipes and sign-in methods move over and the account is deleted,
-which can't be undone, so back up the database first if in doubt. An account with only a
-password first needs a provider connected to it, and an administrator's account can only be
-the one that stays.
-
 ## Sign-in providers
 
 Register both redirect URIs with each provider you use:
@@ -140,7 +130,7 @@ no verified address, so with this list set the form for new ones is closed too, 
 
 ## Admin
 
-The admin page (`/admin`) controls the AI features. Make yourself an admin after your
+The admin page (`/admin`) controls the AI features and merges accounts. Make yourself an admin after your
 first sign-in, by username or email address:
 
 ```bash
@@ -150,6 +140,13 @@ docker compose exec app bun cli/admin.js grant me@example.com
 It also sets which models answer and in which order, for everyone and per user. With both an
 Anthropic and an OpenRouter key, put models of both in the list: the next one answers when the one
 before it cannot (no credit left, rate limit, provider down).
+
+**Two accounts of one person:** somebody who signs in with Apple first and with Google later
+has two accounts. Open the one to keep under **Admin › Users**, choose **Merge accounts** and
+pick the other one. Its diary, foods, recipes and sign-in methods move over and it is deleted,
+which can't be undone, so back up the database first if in doubt. Make sure both belong to the
+same person: every sign-in of either then opens the account that stays. An administrator's
+account can only be the one that stays.
 
 ## Optional features
 

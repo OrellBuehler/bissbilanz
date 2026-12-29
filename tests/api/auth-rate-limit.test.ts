@@ -31,7 +31,6 @@ vi.mock('$lib/server/local-auth/accounts', () => ({ LOCAL_PROVIDER: 'local' }));
 vi.mock('$lib/server/local-auth/confirmation', () => ({}));
 vi.mock('$lib/server/local-auth/passkeys', () => ({}));
 vi.mock('$lib/server/local-auth/sign-in', () => ({}));
-vi.mock('$lib/server/local-auth/pending-merge', () => ({}));
 vi.mock('$lib/server/auth-transactions', () => ({}));
 vi.mock('$lib/server/mobile-auth', () => ({}));
 vi.mock('$lib/server/session', () => ({}));

@@ -14,7 +14,7 @@ import { rateLimit } from '$lib/server/rate-limit';
 import { noteRateLimited } from '$lib/server/errors';
 import { AuthError } from '$lib/server/local-auth/errors';
 import { requireConfirmation } from '$lib/server/local-auth/confirmation';
-import { pathFor } from '$lib/server/local-auth/sign-in';
+import { localizeHref } from '$lib/paraglide/runtime';
 import type { RequestHandler } from './$types';
 import { getRequestIp } from '$lib/server/client-ip';
 
@@ -34,8 +34,7 @@ export const GET: RequestHandler = async (event) => {
 			await requireConfirmation(locals.session);
 		} catch (err) {
 			if (err instanceof AuthError) {
-				const page = `/settings/security?link_error=${err.code}`;
-				throw redirect(303, pathFor(page, locals.user.locale));
+				throw redirect(303, localizeHref(`/settings/security?link_error=${err.code}`));
 			}
 			throw err;
 		}
@@ -62,8 +61,7 @@ export const GET: RequestHandler = async (event) => {
 			nonce,
 			provider: provider.id,
 			flow: isLink ? 'link' : 'login',
-			userId: isLink ? locals.user!.id : undefined,
-			locale: isLink ? locals.user!.locale : undefined
+			userId: isLink ? locals.user!.id : undefined
 		});
 	}
 
@@ -78,8 +76,7 @@ export const GET: RequestHandler = async (event) => {
 		redirectUri: provider.redirectUri,
 		state,
 		nonce,
-		codeChallenge: challenge,
-		isLink
+		codeChallenge: challenge
 	});
 
 	throw redirect(302, authUrl, { external: true });

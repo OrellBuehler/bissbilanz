@@ -50,8 +50,6 @@ export type WebAuthTransaction = {
 	flow: 'login' | 'link';
 	/** Captured when the flow starts, because Apple's POST callback has no session cookie. */
 	userId?: string;
-	/** The language of that person's pages, where the flow returns to. */
-	locale?: string | null;
 };
 
 const WEB_TRANSACTION_TTL_MS = 10 * 60 * 1000;

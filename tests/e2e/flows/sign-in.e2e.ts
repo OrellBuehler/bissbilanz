@@ -1,7 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { totpCode, totpStep } from '../../../src/lib/server/local-auth/totp';
 import { gotoReady, prepare } from '../utils/app';
-import { endConfirmations } from '../utils/db';
+import { endConfirmations, seedSecondAccount } from '../utils/db';
 
 // Needs the server to run with LOCAL_ACCOUNTS_ENABLED=true.
 const PASSWORD = 'three brown horses';
@@ -173,72 +173,29 @@ test('a form cannot be sent before the page is ready', async ({ browser, baseURL
 	await context.close();
 });
 
-test('two accounts are merged after a look at both', async ({ page }) => {
-	const account = (username: string | null, providers: string[], loggedDays: number) => ({
-		email: null,
-		name: null,
-		username,
-		providers,
-		loggedDays,
-		lastDay: loggedDays ? '2026-03-15' : null,
-		foods: loggedDays * 2,
-		recipes: 0
-	});
-	const calls: string[] = [];
+test('an administrator merges two accounts of one person', async ({ page }) => {
+	const admin = newUsername();
+	const person = `anna-${admin}`;
 	await prepare(page);
-	// The provider would have to be real, so the server's part is covered by the database tests.
-	await page.route('**/api/auth/merge', (route) => {
-		const request = route.request();
-		calls.push([request.method(), request.postData()].filter(Boolean).join(' '));
-		return route.fulfill({
-			json:
-				request.method() === 'GET'
-					? { merge: { provider: 'google', needsCode: true } }
-					: { ok: true }
-		});
-	});
-	await page.route('**/api/auth/merge/code', (route) =>
-		route.request().postDataJSON().code === '123456'
-			? route.fulfill({
-					json: {
-						merge: {
-							provider: 'google',
-							needsCode: false,
-							account: account(null, ['apple'], 2),
-							other: account('sam', ['google', 'local'], 40),
-							suggested: 'other',
-							takesSecondFactor: true,
-							dropsUsername: true
-						}
-					}
-				})
-			: route.fulfill({ status: 401, json: { error: 'Wrong code', code: 'invalid_code' } })
-	);
-	await createAccount(page, newUsername());
+	await createAccount(page, admin);
+	const accounts = await seedSecondAccount(admin, person);
+	await endConfirmations();
+
+	await gotoReady(page, `/admin/users/${accounts.apple}`);
+	await page.getByRole('button', { name: 'Merge accounts' }).click();
 	const dialog = page.getByRole('dialog');
-
-	await gotoReady(page, '/settings/security?merge=1');
-	await dialog.getByLabel('Code').fill('000000');
-	await dialog.getByRole('button', { name: 'Continue' }).click();
-	await expect(dialog.getByRole('alert')).toBeVisible();
-	await dialog.getByLabel('Code').fill('123456');
-	await dialog.getByRole('button', { name: 'Continue' }).click();
-
-	const other = dialog.getByRole('radio', { name: /The other account/ });
-	await expect(other).toBeChecked();
-	await expect(dialog.getByText('Google, sam')).toBeVisible();
-	await expect(dialog.getByText('Logged days 40 · Foods 80 · Recipes 0')).toBeVisible();
-	await expect(dialog.getByText('The username “sam” and its password stop working.')).toBeVisible();
-	await dialog.getByRole('button', { name: 'Close' }).click();
-	await expect(dialog).toBeHidden();
-	await expect.poll(() => calls).toContain('DELETE');
-
-	await gotoReady(page, '/settings/security?merge=1');
-	await dialog.getByLabel('Code').fill('123456');
-	await dialog.getByRole('button', { name: 'Continue' }).click();
-	await dialog.getByRole('radio', { name: /This account/ }).click();
+	// The search starts with the person's name, and the account of the page is not offered.
+	await expect(dialog.getByTestId('admin-merge-user')).toHaveCount(1);
+	await dialog.getByRole('button', { name: `${person}@example.com` }).click();
+	await expect(dialog.getByRole('radio', { name: /The other account/ })).toBeChecked();
+	await expect(dialog.getByText(/^Entries 2 · /)).toBeVisible();
 	await dialog.getByRole('button', { name: 'Merge accounts' }).click();
-	await expect(page.getByText('Your accounts are merged')).toBeVisible();
-	await expect(page).toHaveURL(/\/settings\/security$/);
-	expect(calls).toContain('POST {"prefer":"this"}');
+
+	await dialog.getByLabel('Password', { exact: true }).fill(PASSWORD);
+	await dialog.getByRole('button', { name: 'Confirm' }).click();
+	await expect(page.getByText('The accounts are merged')).toBeVisible();
+	await expect(page.getByText('Another account merged into this one')).toBeVisible();
+	await expect(page.getByTestId('admin-user-header')).toContainText('Apple · Google');
+	await gotoReady(page, `/admin/users/${accounts.google}`);
+	await expect(page.getByText('No users found')).toBeVisible();
 });

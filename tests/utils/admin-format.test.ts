@@ -9,7 +9,8 @@ import {
 	modelListText,
 	moveItem,
 	parseBudgetInput,
-	providerLabel
+	providerLabel,
+	signInText
 } from '$lib/components/admin/format';
 
 describe('formatUsd', () => {
@@ -62,6 +63,7 @@ describe('small helpers', () => {
 		expect(providerLabel('google')).toBe('Google');
 		expect(providerLabel('infomaniak')).toBe('Infomaniak');
 		expect(providerLabel('github')).toBe('github');
+		expect(signInText(['apple', 'local'])).toBe('Apple · Password');
 	});
 
 	test('modelLabel uses the listed label and falls back to the raw id', () => {

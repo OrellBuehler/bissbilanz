@@ -1917,6 +1917,23 @@ export interface paths {
 		patch: operations['adminUpdateClaudeAccess'];
 		trace?: never;
 	};
+	'/api/admin/users/{id}/merge': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Merge two accounts of the same person: everything of `otherId` moves into this account, `otherId` is deleted and its ways to sign in open this one. It cannot be undone. The other account's sessions, tokens and assistants end. Writes an audit entry. 409 when the other account is an administrator's or busy with a running AI task or chat. Admin cookie session only; everyone else gets 404. */
+		post: operations['adminMergeUsers'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/admin/claude': {
 		parameters: {
 			query?: never;
@@ -2856,6 +2873,18 @@ export interface components {
 			taskModel?: string | null;
 			/** @description The models tried in this order after `taskModel`, when it or its provider cannot answer (no credit, a rate limit, an outage), from the same `models` list. It replaces the stored list; a repeated id and `taskModel` itself are dropped. Needs a `taskModel`: setting that to null clears it. */
 			taskFallbackModels?: string[];
+		};
+		AdminUserMerge: {
+			/**
+			 * Format: uuid
+			 * @description The account whose data moves into the one in the path and which is then deleted.
+			 */
+			otherId: string;
+			/**
+			 * @description Whose value counts where only one can exist (goals, settings, a day's weight or sleep): `this` is the account in the path, `other` the deleted one.
+			 * @enum {string}
+			 */
+			prefer: 'this' | 'other';
 		};
 		AdminClaudeSettingsUpdate: {
 			enabled?: boolean;
@@ -5150,6 +5179,9 @@ export interface components {
 			effectiveTaskModel?: string;
 			grantedAt: string | null;
 			updatedAt: string;
+		};
+		AdminUserMergeResponse: {
+			ok: boolean;
 		};
 		AdminClaudeOverviewResponse: {
 			configured: boolean;
@@ -9539,6 +9571,44 @@ export interface operations {
 			400: components['responses']['ValidationErrorResponse'];
 			404: components['responses']['NotFoundResponse'];
 			429: components['responses']['RateLimitedResponse'];
+		};
+	};
+	adminMergeUsers: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AdminUserMerge'];
+			};
+		};
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AdminUserMergeResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			/** @description The admin has to confirm first that it is them (POST /api/auth/security/confirm); `code` is `confirmation_required`. */
+			403: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ErrorResponse'];
+				};
+			};
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
 		};
 	};
 	adminGetClaudeOverview: {

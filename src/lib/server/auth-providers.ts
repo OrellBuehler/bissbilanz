@@ -29,9 +29,6 @@ export type ProviderDef = {
 	usesPkce: boolean;
 	responseMode?: 'form_post';
 	extraAuthParams?: Record<string, string>;
-	/** Added when a signed-in person connects the provider: without a choice of account
-	 *  Google goes on with the one it knows, which is often the one already connected. */
-	linkAuthParams?: Record<string, string>;
 	mapClaims: (claims: Claims, userinfo?: UserInfo) => ProviderProfile;
 };
 
@@ -80,7 +77,6 @@ export const providerDefs: Record<ProviderId, ProviderDef> = {
 		tokenEndpoint: 'https://oauth2.googleapis.com/token',
 		scopes: 'openid email profile',
 		usesPkce: true,
-		linkAuthParams: { prompt: 'select_account' },
 		mapClaims: (claims) => ({
 			sub: str(claims.sub) ?? '',
 			email: str(claims.email),
