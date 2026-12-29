@@ -1276,6 +1276,7 @@
 	"oauth_consent_footer": "Mit der Genehmigung erlaubst du dieser Anwendung, in deinem Namen auf deine Bissbilanz-Daten zuzugreifen. Du kannst den Zugriff jederzeit in deinen <a href=\"/settings/mcp\" class=\"underline hover:text-slate-700\">MCP-Einstellungen</a> widerrufen.",
 	"oauth_consent_deny": "Ablehnen",
 	"oauth_consent_approve": "Genehmigen",
+	"oauth_consent_failed": "Das hat nicht geklappt. Geh zurück zur App und verbinde sie erneut.",
 	"oauth_consent_client_host": "Client:",
 	"oauth_consent_redirect_host": "Weiterleitung an:",
 	"oauth_consent_loopback_warning": "Diese Anfrage leitet an eine App auf diesem Computer weiter. Bestätige sie nur, wenn du dich gerade aus einer lokalen App wie Claude Code anmeldest.",
