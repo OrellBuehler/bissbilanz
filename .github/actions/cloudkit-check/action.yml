@@ -1,0 +1,27 @@
+name: Check the CloudKit production schema
+description: Fail when CloudKit production lacks a record type or field of scripts/ios/cloudkit/schema.ckdb
+inputs:
+  management-token:
+    description: CloudKit management token
+    required: true
+  team-id:
+    description: Apple team ID
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      with:
+        bun-version-file: .bun-version
+
+    - name: Install Apple's CloudKit client
+      shell: bash
+      working-directory: scripts/ios/cloudkit
+      run: bun install --frozen-lockfile --ignore-scripts
+
+    - name: Compare the production schema with the app
+      shell: bash
+      env:
+        CLOUDKIT_MANAGEMENT_TOKEN: ${{ inputs.management-token }}
+        APPLE_TEAM_ID: ${{ inputs.team-id }}
+      run: bun scripts/ios/cloudkit/check-production.mjs

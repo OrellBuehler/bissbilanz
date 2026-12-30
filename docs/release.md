@@ -39,6 +39,35 @@ cd mobile
 iOS unit tests run in CI (`mobile-ios.yml`) and are blocking there; there is no practical
 way to run the full suite outside macOS CI.
 
+### CloudKit schema
+
+Without an account, the iOS app syncs its SwiftData store through CloudKit. TestFlight and
+App Store builds use CloudKit's production schema, and data whose record type or field is
+missing there does not sync. `scripts/ios/cloudkit/schema.ckdb` holds the schema:
+
+- `tests/scripts/cloudkit-schema.test.ts` (part of `bun run test`) fails when a model has an
+  attribute the file lacks. Add it there in the same PR.
+- `mobile-release.yml` compares the file with production before the iOS build and stops when
+  something is missing. The Android build goes on.
+
+After a change to the file, and before the release, deploy it in the
+[CloudKit Console](https://icloud.developer.apple.com/) (container `iCloud.com.bissbilanz.ios`):
+
+1. In **Development**, import `schema.ckdb`.
+2. **Deploy Schema Changes…** to production, and check that it lists only the new record
+   types and fields. They can never be removed or change type in production, so keep a field
+   in the file when a model drops it.
+3. Run `gh workflow run "CloudKit Schema"` to confirm it. If a release was stopped, re-run
+   its failed jobs.
+
+The check reads production with a CloudKit management token, stored as
+`CLOUDKIT_MANAGEMENT_TOKEN` in the GitHub environment `cloudkit`, which only `main` and `v*`
+tags can use. It lasts one year. To replace it, create one in the CloudKit Console and run:
+
+```bash
+gh secret set CLOUDKIT_MANAGEMENT_TOKEN --env cloudkit
+```
+
 ### On-device QA
 
 CI does not exercise these paths end-to-end — check the ones touched by the release on a
