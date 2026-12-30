@@ -103,10 +103,22 @@ Search for `is:unresolved backend:go`.
   SvelteKit ended and was started again.
 - **A crash** (`job:crash`) is reported by the next start, from a file in the container's `/tmp`. It
   is lost when the container is replaced before it starts again. When the kernel ends the server
-  for lack of memory, nothing is reported; the uptime monitor and `docker inspect` show it.
+  for lack of memory, nothing is reported; the uptime monitor and `docker inspect` show it (see
+  "Memory").
 
 The alert "Email me about new and returning errors" (Sentry, Alerts) covers the environment
 `production` of the server, the web app and the phone apps.
+
+### Memory
+
+The container holds two processes: Go and the page server (60 to 100 MB of its own). Go learns the
+limit of the container at the start and collects garbage more often from two fifths of it on; the
+log says so (`Memory: aiming at 102 of the container's 256 MB`). `GOMEMLIMIT` sets another value.
+The limit is soft: it bounds the garbage, not what a request really needs. So nothing that grows
+with an account may be held more than once: rows are decoded while they arrive, `/api/foods` writes
+its answer food by food, exports load a few rows at a time, an upload is read once and its files are
+parts of that buffer. In a container of 256 MB, six requests at once against an account with 16,000
+foods take about 120 MB in Go, ten photos of 6 MB in one upload about 140 MB.
 
 ### The trial
 
@@ -121,14 +133,16 @@ It runs two servers, a PostgreSQL and the comparison at once, which is too much 
 With `--host` the server only hands out the copy: `pg_dump` runs in the container of its database
 and `tar` in the one of the app, no container is started and no file written there. The copy and the
 settings of the server are on the computer until the end of the trial (with `--keep` until the next
-one). On a server with 4 GB of free memory the
-script also runs right there, without `--host`, and no data leaves it.
+one). On a server with 4 GB of free memory the script also runs right there, without `--host`, and
+no data leaves it.
 
 It only reads the running server: it dumps the database, copies the pictures and reads the
 container's settings and limits. Then it starts both servers on their own copy, in containers
 without a way out to the internet, compares them and removes everything. It checks:
 
-- Go starts with the real settings, on the real limits (memory, read-only file system, user).
+- Go starts with the real settings, on the real limits (memory, read-only file system, user). Both
+  servers keep these limits for the whole trial. One that runs out of memory is started again and
+  the comparison goes on; the report says so, with the memory each server used for every account.
 - After the start, every row of both copies is the same: Go migrates nothing the other would not.
 - The reads the apps and the web make, for the 25 busiest accounts (`--users`): foods, recipes and
   supplements, days, months and ranges, the pictures, the export, the pages, the reading MCP tools.
