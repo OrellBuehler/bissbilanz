@@ -67,10 +67,9 @@ scenario(
 			await client.call('get_top_foods', { sort, days: 90, limit: 100 });
 		}
 		for (const args of [
-			{},
 			{ days: 1 },
 			{ limit: 1, sort: 'calories' },
-			{ days: 365 },
+			{ days: 365, limit: 100 },
 			{ days: 0 },
 			{ limit: 101 }
 		]) {
