@@ -64,7 +64,7 @@ const eventStream = (events: { seq: number; type: string }[]) =>
 		.map((event) => `id: ${event.seq}\nevent: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
 		.join('');
 
-const stubCapability = (page: Page, capability: Schemas['ChatCapability']) =>
+export const stubCapability = (page: Page, capability: Schemas['ChatCapability']) =>
 	page.route(
 		(url) => url.pathname === '/api/preferences',
 		async (route) => {

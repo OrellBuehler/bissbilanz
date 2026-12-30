@@ -766,6 +766,7 @@ struct MoveServerStateTests {
         defaults.set(42, forKey: BulkUploadState.totalKey)
         defaults.set(true, forKey: BulkUploadState.pausedKey)
         defaults.set(Data([1]), forKey: PreferencesRepository.claudeCapabilityKey)
+        defaults.set(true, forKey: PreferencesRepository.aiUnlockPendingKey)
         defaults.set("kept", forKey: "unrelated")
 
         AccountDowngrader.forgetServerScopedState(in: defaults)
@@ -775,6 +776,7 @@ struct MoveServerStateTests {
         #expect(defaults.object(forKey: BulkUploadState.totalKey) == nil)
         #expect(defaults.object(forKey: BulkUploadState.pausedKey) == nil)
         #expect(defaults.object(forKey: PreferencesRepository.claudeCapabilityKey) == nil)
+        #expect(defaults.object(forKey: PreferencesRepository.aiUnlockPendingKey) == nil)
         #expect(defaults.string(forKey: "unrelated") == "kept")
     }
 

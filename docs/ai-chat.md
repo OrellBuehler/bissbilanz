@@ -551,12 +551,18 @@ touched, without scope, so `run_finished` always covers everything that may have
 | Active runs                   | 1 per conversation                                          | 409 `run_active`, or wait (§4.1)       |
 | Waiting messages              | 10 per conversation, counted in the two limits above        | 409 `queue_full`                       |
 | Model calls per run           | `CLAUDE_MAX_ITERATIONS` (default 20)                        | run `completed` / `iteration_limit`    |
+| Answer of one model call      | the admin's setting, 64,000 output tokens by default        | run `completed` / `output_limit`       |
 | Writes without confirmation   | 10 per run, then every write asks                           | confirmation card                      |
 | Confirmation lifetime         | 60 minutes                                                  | `action_expired`                       |
 | Events endpoint               | 240 requests/min per user (SSE connects included)           | 429 + `Retry-After`                    |
 | SSE streams                   | 3 open per user (a fourth closes the oldest)                | stream ends, reconnect                 |
 | SSE stream                    | ping every 20 s, closed after 10 min                        | reconnect                              |
 | Concurrent runs on the server | 3, at most 2 per user (others wait in `queued`)             | —                                      |
+
+The admin sets the longest answer on `/admin` (16,000 to 128,000 output tokens, thinking included).
+One call gets less when the model allows less or when its reservation would leave the month's budget
+without room for another call, but never less than 16,000. An answer cut off in the middle of its
+tool calls runs none of them.
 
 ## 12. What the assistant can and cannot reach
 

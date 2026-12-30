@@ -30,6 +30,7 @@
 	import { goalsService } from '$lib/services/goals-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
+	import { aiUnlock } from '$lib/utils/ai-unlock';
 	import { todaySectionOrder } from '$lib/utils/widget-order';
 	import { adjustGoalsForActivity } from '$lib/utils/activity-goals';
 	import { weightService } from '$lib/services/weight-service.svelte';
@@ -89,6 +90,9 @@
 	});
 
 	const isToday = $derived(activeDate === today());
+	const aiUnlocked = $derived(
+		aiUnlock(userPrefs?.aiUnlockPending ?? false, userPrefs?.claude?.chat).visible
+	);
 	const dayTitle = $derived.by(() => {
 		const t = today();
 		if (activeDate === t) return m.dashboard_today();
@@ -317,7 +321,16 @@
 			<RecapBanner />
 		{/if}
 
-		{#if !isDismissed('getting-started')}
+		{#if aiUnlocked}
+			<HintCard
+				id="ai-unlocked"
+				title={m.chat_web_unlocked_title()}
+				text={m.chat_web_unlocked_body()}
+				href="/chat"
+				linkLabel={m.chat_web_start_chat()}
+				onDismiss={() => void preferencesService.settleAiUnlock()}
+			/>
+		{:else if !isDismissed('getting-started')}
 			<HintCard
 				id="getting-started"
 				title={m.hint_getting_started_title()}

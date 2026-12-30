@@ -10,10 +10,12 @@ import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.foodpackage.EXTENDED_NUTRIENT_KEYS
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.storage.KeyValueStore
 import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.PreferencesField
+import com.bissbilanz.util.aiUnlock
 import com.bissbilanz.util.decodePreferencesOrNull
 import com.bissbilanz.util.jsonKeys
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
@@ -36,6 +39,7 @@ class PreferencesRepository(
     private val syncQueue: SyncQueue,
     private val json: Json,
     private val appModeManager: AppModeManager,
+    private val storage: KeyValueStore,
 ) {
     fun preferences(): Flow<Preferences?> =
         db.userDataDatabaseQueries
@@ -68,6 +72,26 @@ class PreferencesRepository(
      */
     val chatCapability: StateFlow<ChatCapability?> = _chatCapability.asStateFlow()
 
+    private val aiUnlockPending = MutableStateFlow(storage.load(KEY_AI_UNLOCK_PENDING) != null)
+
+    /** Whether Today says that the assistant was enabled for this account (see [aiUnlock]). */
+    val aiUnlocked: Flow<Boolean> =
+        combine(aiUnlockPending, _chatCapability) { pending, capability -> aiUnlock(pending, capability).visible }
+
+    /** The note was put away, or the chat opened with access. */
+    fun settleAiUnlock() = keepAiUnlockPending(false)
+
+    private fun keepAiUnlockPending(pending: Boolean) {
+        if (aiUnlockPending.value == pending) return
+        aiUnlockPending.value = pending
+        if (pending) storage.save(KEY_AI_UNLOCK_PENDING, "true") else storage.delete(KEY_AI_UNLOCK_PENDING)
+    }
+
+    private fun adoptChatCapability(capability: ChatCapability) {
+        keepAiUnlockPending(aiUnlock(aiUnlockPending.value, capability).pending)
+        _chatCapability.value = capability
+    }
+
     /**
      * [generation] is [accountGeneration] from before the request that carried [capability]: an
      * answer that lands after a sign-out or account switch belongs to the previous account.
@@ -77,7 +101,7 @@ class PreferencesRepository(
         generation: Int,
     ) {
         if (appModeManager.isLocal || generation != accountGeneration) return
-        _chatCapability.value = capability
+        adoptChatCapability(capability)
     }
 
     var accountGeneration = 0
@@ -92,6 +116,7 @@ class PreferencesRepository(
         accountGeneration++
         _claudeCapability.value = null
         _chatCapability.value = null
+        keepAiUnlockPending(false)
     }
 
     suspend fun refresh() {
@@ -104,7 +129,7 @@ class PreferencesRepository(
         val response = api.getPreferencesResponse()
         if (generation != accountGeneration) return
         _claudeCapability.value = response.claude
-        _chatCapability.value = response.claude?.chat ?: _chatCapability.value
+        response.claude?.chat?.let(::adoptChatCapability)
         // Edits still waiting to upload are newer than what the server holds: they are replayed
         // on top of it, so a pending edit of one setting does not hold back the server's others.
         val pending = pendingUpdates()
@@ -133,7 +158,7 @@ class PreferencesRepository(
         val response = api.getPreferencesResponse()
         if (generation != accountGeneration) return
         _claudeCapability.value = response.claude
-        _chatCapability.value = response.claude?.chat ?: _chatCapability.value
+        response.claude?.chat?.let(::adoptChatCapability)
         val current = response.preferences
         if (current.timeZone == deviceTimeZone) return
         updatePreferences(PreferencesUpdate(timeZone = deviceTimeZone))
@@ -270,4 +295,8 @@ class PreferencesRepository(
             maxHeartRate = update.maxHeartRate ?: current.maxHeartRate,
             maxHeartRateSource = update.maxHeartRateSource?.value ?: current.maxHeartRateSource,
         )
+
+    private companion object {
+        const val KEY_AI_UNLOCK_PENDING = "ai_unlock_pending"
+    }
 }

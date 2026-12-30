@@ -11,6 +11,7 @@ import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.foodpackage.EXTENDED_NUTRIENT_KEYS
 import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
+import com.bissbilanz.test.FakeKeyValueStore
 import com.bissbilanz.test.TestFixtures
 import com.bissbilanz.test.appModeManager
 import com.bissbilanz.test.inMemoryCacheDatabase
@@ -44,6 +45,7 @@ class PreferencesRepositoryTest {
     private lateinit var cacheDb: BissbilanzDatabase
     private lateinit var syncQueue: SyncQueue
     private lateinit var repository: PreferencesRepository
+    private val storage = FakeKeyValueStore()
     private val json = Json { ignoreUnknownKeys = true }
 
     @BeforeTest
@@ -53,7 +55,7 @@ class PreferencesRepositoryTest {
         cacheDb = inMemoryCacheDatabase()
         val appMode = appModeManager()
         syncQueue = SyncQueue(cacheDb, json, appMode)
-        repository = PreferencesRepository(api, db, cacheDb, syncQueue, json, appMode)
+        repository = PreferencesRepository(api, db, cacheDb, syncQueue, json, appMode, storage)
     }
 
     /** The cached preferences row, read synchronously so the test never waits on a flow. */
@@ -427,6 +429,52 @@ class PreferencesRepositoryTest {
         repository.updateChatCapability(ChatCapability(false, "no_access"), repository.accountGeneration)
         assertEquals("no_access", repository.chatCapability.value?.blockedReason)
     }
+
+    private suspend fun refreshWith(chat: ChatCapability?) {
+        coEvery { api.getPreferencesResponse() } returns
+            PreferencesResponse(TestFixtures.preferences(), ClaudeCapability(available = false, chat = chat))
+        repository.refresh()
+    }
+
+    @Test
+    fun accessAfterNoneIsAnnouncedUntilItIsSettled() =
+        runTest {
+            refreshWith(ChatCapability(false, "no_access"))
+            assertEquals(false, repository.aiUnlocked.first())
+
+            refreshWith(ChatCapability(available = true))
+            assertEquals(true, repository.aiUnlocked.first())
+
+            repository.settleAiUnlock()
+            assertEquals(false, repository.aiUnlocked.first())
+            refreshWith(ChatCapability(available = true))
+            assertEquals(false, repository.aiUnlocked.first())
+        }
+
+    @Test
+    fun missingAccessIsRememberedAcrossARestart() =
+        runTest {
+            refreshWith(ChatCapability(false, "no_access"))
+
+            repository = PreferencesRepository(api, db, cacheDb, syncQueue, json, appModeManager(), storage)
+            refreshWith(null)
+            assertEquals(false, repository.aiUnlocked.first())
+            refreshWith(ChatCapability(available = true))
+
+            assertEquals(true, repository.aiUnlocked.first())
+        }
+
+    @Test
+    fun theNextAccountDoesNotInheritTheAnnouncement() =
+        runTest {
+            refreshWith(ChatCapability(false, "no_access"))
+
+            repository.clearClaudeCapability()
+            refreshWith(ChatCapability(available = true))
+
+            assertEquals(false, repository.aiUnlocked.first())
+            assertEquals(emptyMap(), storage.values)
+        }
 
     @Test
     fun aRefreshInFlightDuringASignOutIsDropped() =

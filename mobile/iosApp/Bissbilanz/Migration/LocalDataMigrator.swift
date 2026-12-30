@@ -220,6 +220,7 @@ final class LocalDataMigrator {
         MovedFromServer.forget(in: defaults)
         defaults.removeObject(forKey: PreferencesRepository.claudeCapabilityKey)
         TrainingStore.forgetRefresh(defaults)
+        defaults.removeObject(forKey: PreferencesRepository.aiUnlockPendingKey)
         FoodMirrorState.reset(defaults)
         BulkUploadState.reset(defaults)
         FoodEnrichmentState.reset(defaults)

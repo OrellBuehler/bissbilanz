@@ -22,7 +22,11 @@ final class PreferencesRepository {
     /// Whether the training screens are on, for the tab bar and the lists of screens.
     private(set) var isTrainingEnabled = false
 
+    /// The account was seen without access to the assistant (see `AiUnlock`).
+    private(set) var aiUnlockPending = false
+
     nonisolated static let claudeCapabilityKey = "claudeCapability"
+    nonisolated static let aiUnlockPendingKey = "aiUnlockPending"
 
     init(
         context: ModelContext,
@@ -36,13 +40,38 @@ final class PreferencesRepository {
         self.appMode = appMode
         self.syncManager = syncManager
         self.defaults = defaults
-        claudeCapability = Self.decodeCapability(defaults.data(forKey: Self.claudeCapabilityKey))
+        let capability = Self.decodeCapability(defaults.data(forKey: Self.claudeCapabilityKey))
+        claudeCapability = capability
+        // The capability an older build stored counts too: the update that
+        // brings the note may arrive after the assistant was enabled.
+        aiUnlockPending = AiUnlock.resolve(
+            pending: defaults.bool(forKey: Self.aiUnlockPendingKey), capability: capability?.chat
+        ).pending
+        if aiUnlockPending {
+            defaults.set(true, forKey: Self.aiUnlockPendingKey)
+        }
         reloadTraining()
     }
 
     /// Reads the switch from the store again, after something else changed or removed the row.
     func reloadTraining() {
         isTrainingEnabled = preferences()?.trainingEnabled == true
+    }
+
+    /// Whether Today says that the assistant was enabled for this account.
+    var aiUnlocked: Bool {
+        AiUnlock.resolve(pending: aiUnlockPending, capability: claudeCapability?.chat).visible
+    }
+
+    /// The note was put away, or the chat opened with access.
+    func settleAiUnlock() {
+        keepAiUnlockPending(false)
+    }
+
+    private func keepAiUnlockPending(_ pending: Bool) {
+        guard aiUnlockPending != pending else { return }
+        aiUnlockPending = pending
+        defaults.set(pending, forKey: Self.aiUnlockPendingKey)
     }
 
     nonisolated static func encodeCapability(_ capability: ClaudeCapability?) -> Data? {
@@ -57,6 +86,7 @@ final class PreferencesRepository {
 
     func clearClaudeCapability() {
         storeCapability(nil)
+        keepAiUnlockPending(false)
     }
 
     /// The chat half of the capability, as a conversation read, a finished
@@ -71,6 +101,7 @@ final class PreferencesRepository {
 
     private func storeCapability(_ capability: ClaudeCapability?) {
         claudeCapability = capability
+        keepAiUnlockPending(AiUnlock.resolve(pending: aiUnlockPending, capability: capability?.chat).pending)
         if let data = Self.encodeCapability(capability) {
             defaults.set(data, forKey: Self.claudeCapabilityKey)
         } else {

@@ -225,6 +225,8 @@
 	"admin_claude_openrouter_not_configured": "No OpenRouter key",
 	"admin_claude_default_models": "Default models",
 	"admin_claude_default_models_hint": "For every user without a list of their own.",
+	"admin_claude_answer_length": "Longest chat answer",
+	"admin_claude_answer_length_hint": "In output tokens, the model's thinking included. An answer that needs more is cut off. A higher limit costs more only when an answer uses it.",
 	"admin_claude_spend_note": "Counts only the calls of this server. Other use of the same account shows up only in the provider's console.",
 	"admin_model_list_hint": "Tried from top to bottom: the next model takes over when the one above has no credit left, hits a limit or is down. No other model is used.",
 	"admin_model_list_default": "Default list: {models}",

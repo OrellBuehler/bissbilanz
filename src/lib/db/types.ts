@@ -230,7 +230,13 @@ export type DexieUserPreferences = {
 	customNutrientReferences?: Record<string, number> | null;
 	aiTaskProcessor?: string;
 	aiTaskProcessorKind?: string;
-	claude?: { available: boolean; remainingBudgetUsd?: number };
+	claude?: {
+		available: boolean;
+		remainingBudgetUsd?: number;
+		chat?: { available: boolean; blockedReason?: string };
+	};
+	/** This device saw the account without access to the assistant (see aiUnlock). */
+	aiUnlockPending?: boolean;
 	aiTaskAutoLog?: boolean;
 	aiResearchNutrients?: boolean;
 	aiWebResearch?: boolean;

@@ -8,6 +8,8 @@
 	"chat_web_untitled": "New chat",
 	"chat_web_empty_list_title": "No chats yet",
 	"chat_web_empty_list_message": "Ask the assistant about your diary, or have it log a meal for you.",
+	"chat_web_unlocked_title": "The AI assistant is now enabled for you",
+	"chat_web_unlocked_body": "Ask it about your diary, or describe a meal and it logs it for you.",
 	"chat_web_start_chat": "Start a chat",
 	"chat_web_status_working": "Working…",
 	"chat_web_status_waiting": "Waiting for you",

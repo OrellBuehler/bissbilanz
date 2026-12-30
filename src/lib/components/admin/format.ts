@@ -3,6 +3,9 @@ import { appLocale } from '$lib/utils/ledger-dates';
 
 export const MAX_BUDGET_USD = 1000;
 
+// The answer lengths offered for the chat, within the range the API takes.
+export const CHAT_ANSWER_TOKENS = [16_000, 32_000, 64_000, 128_000];
+
 export function formatUsd(value: number, locale: string = appLocale()): string {
 	return new Intl.NumberFormat(locale, {
 		style: 'currency',

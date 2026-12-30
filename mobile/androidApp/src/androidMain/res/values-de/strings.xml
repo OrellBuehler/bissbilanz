@@ -1729,6 +1729,9 @@
     <string name="bulk_upload_sign_out_confirm">Trotzdem abmelden</string>
     <!-- Assistant chat -->
     <string name="chat_title">Assistent</string>
+    <string name="chat_unlocked_title">Der KI-Assistent ist jetzt für dich freigeschaltet</string>
+    <string name="chat_unlocked_text">Frag ihn zu deinem Tagebuch, oder beschreibe eine Mahlzeit und er trägt sie für dich ein.</string>
+    <string name="chat_unlocked_open">Chat starten</string>
     <string name="chat_new">Neuer Chat</string>
     <string name="chat_ask">Assistent fragen</string>
     <string name="chat_all_chats">Alle Chats</string>

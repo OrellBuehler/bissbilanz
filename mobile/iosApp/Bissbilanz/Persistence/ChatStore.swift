@@ -194,6 +194,11 @@ final class ChatStore {
         preferences.claudeCapability?.chat
     }
 
+    /// Today need not announce an assistant the user has opened.
+    func settleUnlock() {
+        preferences.settleAiUnlock()
+    }
+
     var unavailableNotice: ChatNotice? {
         capability.flatMap(ChatNotice.forCapability)
     }

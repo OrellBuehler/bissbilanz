@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CloudOff
@@ -80,6 +81,7 @@ import com.bissbilanz.android.ui.components.FastingCard
 import com.bissbilanz.android.ui.components.FavoritesQuickLogWidget
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.LedgerNotice
 import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.MacroColumn
 import com.bissbilanz.android.ui.components.MacroColumns
@@ -168,6 +170,7 @@ fun DashboardScreen(navController: NavController) {
     val adjustedGoals by viewModel.adjustedGoals.collectAsStateWithLifecycle()
 
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+    val aiUnlocked by viewModel.aiUnlocked.collectAsStateWithLifecycle()
     val heroFigure by viewModel.heroFigure.collectAsStateWithLifecycle()
     val appModeManager: AppModeManager = koinInject()
     val appMode by appModeManager.mode.collectAsStateWithLifecycle()
@@ -197,6 +200,7 @@ fun DashboardScreen(navController: NavController) {
             // refresh; the first resume is the initial load the view model already did.
             if (!firstResume) viewModel.loadData()
             firstResume = false
+            viewModel.refreshPreferences()
             while (true) {
                 viewModel.rollOverToToday()
                 delay(millisUntilNextDay())
@@ -232,8 +236,8 @@ fun DashboardScreen(navController: NavController) {
     val activeTipId =
         rememberActiveTipId(
             listOf(
-                TipIds.DASHBOARD_LAYOUT to true,
-                TipIds.WIDGETS to (tipFoodLoggedCount >= 10),
+                TipIds.DASHBOARD_LAYOUT to !aiUnlocked,
+                TipIds.WIDGETS to (tipFoodLoggedCount >= 10 && !aiUnlocked),
             ),
         )
 
@@ -341,6 +345,13 @@ fun DashboardScreen(navController: NavController) {
             ) {
                 if (selectedDate == today) {
                     RecapBanner(koinInject(), tipStore, onOpen = { navController.navigate("recap/$it") { launchSingleTop = true } })
+                }
+                if (aiUnlocked) {
+                    AiUnlockedNotice(
+                        onOpen = { navController.openDestination("chat", barRoutes) },
+                        onDismiss = viewModel::dismissAiUnlocked,
+                    )
+                    Spacer(modifier = Modifier.height(Dimens.CardGap))
                 }
                 TodayHeadline(
                     hero =
@@ -656,6 +667,22 @@ object DashboardTestTags {
 @Composable
 private fun dayEyebrow(date: LocalDate): String =
     if (dayLabel(date) == formatShortDate(date)) date.dayOfWeek.displayName(TextStyle.FULL) else formatHeaderDay(date)
+
+@Composable
+private fun AiUnlockedNotice(
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    LedgerNotice(
+        text = stringResource(R.string.chat_unlocked_text),
+        title = stringResource(R.string.chat_unlocked_title),
+        icon = Icons.AutoMirrored.Filled.Chat,
+        onDismiss = onDismiss,
+        dismissDescription = stringResource(R.string.tip_dismiss),
+    ) {
+        LinkAction(stringResource(R.string.chat_unlocked_open), onOpen)
+    }
+}
 
 @Composable
 private fun macroColumn(

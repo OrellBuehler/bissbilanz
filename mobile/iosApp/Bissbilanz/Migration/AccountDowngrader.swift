@@ -83,6 +83,7 @@ final class AccountDowngrader {
         FoodEnrichmentState.reset(defaults)
         TrainingStore.forgetRefresh(defaults)
         defaults.removeObject(forKey: PreferencesRepository.claudeCapabilityKey)
+        defaults.removeObject(forKey: PreferencesRepository.aiUnlockPendingKey)
     }
 
     /// Fills the local store with the complete account, or throws before
