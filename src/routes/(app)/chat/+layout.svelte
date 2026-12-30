@@ -5,6 +5,7 @@
 	import ChatList from '$lib/components/chat/ChatList.svelte';
 	import ChatPrivacyNotice from '$lib/components/chat/ChatPrivacyNotice.svelte';
 	import { chatService } from '$lib/services/chat-service.svelte';
+	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { deLocalizeHref } from '$lib/paraglide/runtime';
 	import { cn } from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
@@ -13,6 +14,10 @@
 	let { children }: { children: Snippet } = $props();
 
 	const inConversation = $derived(deLocalizeHref(page.url.pathname).startsWith('/chat/'));
+
+	$effect(() => {
+		if (chatService.capability?.available) void preferencesService.settleAiUnlock();
+	});
 
 	onMount(() => {
 		void chatService.loadList();

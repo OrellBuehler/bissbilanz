@@ -4,6 +4,7 @@ import { liveQuery } from 'dexie';
 import { db } from '$lib/db';
 import { api } from '$lib/api/client';
 import { withOfflineFallback } from './base';
+import { aiUnlock } from '$lib/utils/ai-unlock';
 import { storedProcessorFields } from '$lib/utils/claude-tasks';
 import type { DexieUserPreferences } from '$lib/db/types';
 import type { paths } from '$lib/api/generated/schema';
@@ -72,8 +73,13 @@ async function refresh() {
 					sortOrder: t.sortOrder
 				}))
 			};
-			await db.userPreferences.where('userId').notEqual('me').delete();
-			await db.userPreferences.put(row);
+			await db.transaction('rw', db.userPreferences, async () => {
+				const cached = await db.userPreferences.get('me');
+				const pending = cached?.aiUnlockPending ?? aiUnlock(false, cached?.claude?.chat).pending;
+				row.aiUnlockPending = aiUnlock(pending, row.claude?.chat).pending;
+				await db.userPreferences.where('userId').notEqual('me').delete();
+				await db.userPreferences.put(row);
+			});
 		}
 	} catch (err) {
 		// fire-and-forget
@@ -130,8 +136,24 @@ async function reportTimeZone() {
 	}
 }
 
+/** The note that the assistant was enabled was put away, or the chat opened with access. */
+async function settleAiUnlock(): Promise<void> {
+	try {
+		await db.userPreferences.toCollection().modify({ aiUnlockPending: false });
+	} catch (err) {
+		Sentry.captureException(err, { extra: { context: 'preferences-service.settleAiUnlock' } });
+	}
+}
+
 function fetchRemote() {
 	return api.GET('/api/preferences');
 }
 
-export const preferencesService = { preferences, refresh, update, reportTimeZone, fetchRemote };
+export const preferencesService = {
+	preferences,
+	refresh,
+	update,
+	reportTimeZone,
+	settleAiUnlock,
+	fetchRemote
+};

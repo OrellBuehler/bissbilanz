@@ -16,6 +16,7 @@ import {
 } from '$lib/utils/recipe-yield';
 import { recipeScaleFactor, scaleIngredients } from '$lib/utils/recipe-scaling';
 import { isVolumeBasis, parseDecimal, parseRows } from '$lib/label-parser';
+import { aiUnlock } from '$lib/utils/ai-unlock';
 import { todayHero } from '$lib/utils/today-hero';
 import { ratingPrompt, type RatingPromptInput } from '$lib/utils/rating-prompt';
 import {
@@ -225,6 +226,8 @@ function run(c: FixtureCase): unknown {
 			return legacyScheduleFromRule(parseScheduleRule(i.rule)!);
 		case 'ratingPrompt':
 			return ratingPrompt(i as unknown as RatingPromptInput);
+		case 'aiUnlock':
+			return aiUnlock(i.pending, i.capability);
 		case 'supplementScheduleRule':
 			return ruleText(supplementScheduleRule(i as Parameters<typeof supplementScheduleRule>[0]));
 		case 'nextScheduleDay':
@@ -256,6 +259,7 @@ for (const file of [
 	'budget-suggestions.json',
 	'today-hero.json',
 	'rating-prompt.json',
+	'ai-unlock.json',
 	'nutrient-references.json',
 	'apple-nonce.json',
 	'chat-steps.json',

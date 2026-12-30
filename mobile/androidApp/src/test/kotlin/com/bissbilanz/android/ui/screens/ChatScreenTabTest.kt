@@ -40,9 +40,11 @@ import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.ChatRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.sync.ConnectivityProvider
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -102,7 +104,10 @@ class ChatScreenTabTest {
         chat =
             ChatViewModel(
                 chatRepo,
-                mockk<PreferencesRepository> { every { chatCapability } returns capability },
+                mockk<PreferencesRepository> {
+                    every { chatCapability } returns capability
+                    every { settleAiUnlock() } just Runs
+                },
                 ChatOutbox(chatRepo, mockk(relaxed = true), refresher, errorReporter, scope),
                 watcher,
                 refresher,

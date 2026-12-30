@@ -10,7 +10,7 @@ extension SnapshotTests {
     /// up, one stopped during a step, two failed answers of which only the last
     /// offers Try again, the closed row in German, where a long step label
     /// gives way to "11 Schritte", and two messages waiting behind a running
-    /// answer.
+    /// answer. Also Today's note that the assistant was enabled.
     @MainActor
     @Suite
     struct Chat {
@@ -33,6 +33,14 @@ extension SnapshotTests {
 
         @Test func stepsGerman() async throws {
             try await snapshotTranscript(Self.germanTurns, locale: .de, styles: [.light])
+        }
+
+        @Test func unlockedNotice() async throws {
+            try await snapshotNotice(ChatUnlockedNotice(onOpen: {}, onDismiss: {}))
+        }
+
+        @Test func unlockedNoticeGerman() async throws {
+            try await snapshotNotice(ChatUnlockedNotice(onOpen: {}, onDismiss: {}), locale: .de, styles: [.light])
         }
 
         /// Two failed answers: only the one the chat ends with offers Try again.
@@ -258,6 +266,39 @@ extension SnapshotTests {
                 .background(Ledger.ground)
                 .environment(\.chatStepSpinnerIsStill, true)
                 .ledgerTheme()
+                let image = try await SnapshotRenderer.block(block, style: style)
+                assertImageSnapshot(
+                    image,
+                    named: style.snapshotName,
+                    fileID: fileID,
+                    filePath: filePath,
+                    testName: testName,
+                    line: line,
+                    column: column
+                )
+            }
+        }
+
+        private func snapshotNotice(
+            _ notice: ChatUnlockedNotice,
+            locale: AppLocale = .en,
+            styles: [UIUserInterfaceStyle] = [.light, .dark],
+            fileID: StaticString = #fileID,
+            filePath: StaticString = #filePath,
+            testName: String = #function,
+            line: UInt = #line,
+            column: UInt = #column
+        ) async throws {
+            try SnapshotEnvironment.require()
+            L10n.currentLocale = locale
+            defer { L10n.currentLocale = .en }
+            for style in styles {
+                let block = notice
+                    .padding(.horizontal, Ledger.Metric.screenPadding)
+                    .padding(.vertical, 20)
+                    .frame(width: SnapshotRenderer.width, alignment: .leading)
+                    .background(Ledger.ground)
+                    .ledgerTheme()
                 let image = try await SnapshotRenderer.block(block, style: style)
                 assertImageSnapshot(
                     image,

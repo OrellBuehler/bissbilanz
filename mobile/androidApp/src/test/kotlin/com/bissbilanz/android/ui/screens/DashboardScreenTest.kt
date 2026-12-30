@@ -3,6 +3,7 @@ package com.bissbilanz.android.ui.screens
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.testing.TestNavHostController
@@ -33,6 +34,7 @@ import com.bissbilanz.repository.MealPlanRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +67,7 @@ class DashboardScreenTest {
     val composeTestRule = createComposeRule()
 
     private val testDispatcher = UnconfinedTestDispatcher()
+    private val aiUnlocked = MutableStateFlow(false)
     private lateinit var entriesFlow: MutableStateFlow<List<Entry>>
     private lateinit var goalsFlow: MutableStateFlow<Goals?>
     private lateinit var prefsFlow: MutableStateFlow<Preferences?>
@@ -94,6 +97,8 @@ class DashboardScreenTest {
         prefsRepo =
             mockk(relaxed = true) {
                 every { preferences() } returns prefsFlow
+                every { aiUnlocked } returns this@DashboardScreenTest.aiUnlocked
+                every { settleAiUnlock() } answers { this@DashboardScreenTest.aiUnlocked.value = false }
             }
         refreshManager = mockk(relaxed = true)
         fastingManager =
@@ -207,6 +212,33 @@ class DashboardScreenTest {
         showTodayWithReviews(RecapYear(2026, preview = true))
 
         composeTestRule.onNodeWithText("Your 2026 is closed").assertDoesNotExist()
+    }
+
+    @Test
+    fun theUnlockedAssistantIsAnnouncedUntilItIsPutAway() {
+        composeTestRule.setContent {
+            BissbilanzTheme { DashboardScreen(TestNavHostController(ApplicationProvider.getApplicationContext())) }
+        }
+        composeTestRule.onNodeWithText("The AI assistant is now enabled for you").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Make this screen yours").assertExists()
+
+        aiUnlocked.value = true
+        composeTestRule.onNodeWithText("The AI assistant is now enabled for you").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Make this screen yours").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Start a chat").assertIsDisplayed()
+
+        composeTestRule.onNodeWithContentDescription("Dismiss").performClick()
+        composeTestRule.onNodeWithText("The AI assistant is now enabled for you").assertDoesNotExist()
+    }
+
+    @Test
+    fun openingTodayAsksForThePreferences() {
+        composeTestRule.setContent {
+            BissbilanzTheme { DashboardScreen(TestNavHostController(ApplicationProvider.getApplicationContext())) }
+        }
+        composeTestRule.waitForIdle()
+
+        coVerify(exactly = 1) { prefsRepo.refresh() }
     }
 
     @Test
