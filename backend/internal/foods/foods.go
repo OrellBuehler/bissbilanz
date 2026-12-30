@@ -134,7 +134,6 @@ type ListResult struct {
 	Total int
 	// NextCursor is set in delta mode only; nil there ends the pages.
 	NextCursor *string
-	Delta      bool
 }
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
@@ -148,8 +147,8 @@ func searchPattern(raw string) (query, pattern string) {
 	return query, "%" + likeEscaper.Replace(query) + "%"
 }
 
-// List is listFoods.
-func List(ctx context.Context, userID string, o ListOptions) (ListResult, error) {
+// selection is the condition of listFoods and what follows it outside delta mode.
+func selection(userID string, o ListOptions) (where, rest db.Frag) {
 	query, pattern := searchPattern(o.Query)
 	var match, nameMatch, brandMatch, labelMatch, kind, count db.Frag
 	if pattern != "" {
@@ -175,11 +174,7 @@ func List(ctx context.Context, userID string, o ListOptions) (ListResult, error)
 	if minLabels != nil {
 		count = db.F("(SELECT count(*) FROM food_labels fl WHERE fl.food_id = foods.id) < ?", *minLabels)
 	}
-	where := db.And(db.F("foods.user_id = ?", userID), match, kind, count)
-
-	if o.After != nil || o.ModifiedSince != "" {
-		return listDelta(ctx, where, o)
-	}
+	where = db.And(db.F("foods.user_id = ?", userID), match, kind, count)
 
 	order := db.Raw("order by foods.name, foods.id")
 	if pattern != "" {
@@ -200,7 +195,16 @@ func List(ctx context.Context, userID string, o ListOptions) (ListResult, error)
 	if o.Offset != 0 {
 		offset = db.F("offset ?", o.Offset)
 	}
-	items, err := db.All[Food](ctx, app.DB(), db.F("select ? from foods where ?", Columns(), where).Append(order, limit, offset))
+	return where, db.Frag{}.Append(order, limit, offset)
+}
+
+// List is listFoods.
+func List(ctx context.Context, userID string, o ListOptions) (ListResult, error) {
+	where, rest := selection(userID, o)
+	if o.After != nil || o.ModifiedSince != "" {
+		return listDelta(ctx, where, o)
+	}
+	items, err := db.All[Food](ctx, app.DB(), db.F("select ? from foods where ?", Columns(), where).Append(rest))
 	if err != nil {
 		return ListResult{}, err
 	}
@@ -209,6 +213,33 @@ func List(ctx context.Context, userID string, o ListOptions) (ListResult, error)
 		return ListResult{}, err
 	}
 	return ListResult{Items: nutrition.Round(items), Total: total}, nil
+}
+
+// ListJSON is what the API answers with List: { foods, total }. It holds one food
+// at a time, because the apps ask for all of them at once. Not for delta mode.
+func ListJSON(ctx context.Context, userID string, o ListOptions) ([]byte, error) {
+	where, rest := selection(userID, o)
+	total, err := countRows(ctx, app.DB(), db.F("select count(*) from foods where ?", where))
+	if err != nil {
+		return nil, err
+	}
+	expected := total
+	if o.Limit != nil {
+		expected = min(total, int(*o.Limit))
+	}
+	b := []byte(`{"foods":[`)
+	start, done := len(b), 0
+	err = db.Each(ctx, app.DB(), db.F("select ? from foods where ?", Columns(), where).Append(rest), func(food *Food) {
+		if done > 0 {
+			b = append(b, ',')
+		}
+		b = js.AppendJSON(js.Reserve(b, start, done, max(done, expected)), nutrition.Round(food))
+		done++
+	})
+	if err != nil {
+		return nil, err
+	}
+	return append(js.AppendJSON(append(b, `],"total":`...), total), '}'), nil
 }
 
 func countRows(ctx context.Context, q db.Q, f db.Frag) (int, error) {
@@ -245,7 +276,7 @@ func listDelta(ctx context.Context, where db.Frag, o ListOptions) (ListResult, e
 		return ListResult{}, err
 	}
 	page := rows[:min(len(rows), int(limit))]
-	out := ListResult{Items: make([]Food, len(page)), Total: len(page), Delta: true}
+	out := ListResult{Items: make([]Food, len(page)), Total: len(page)}
 	for i, r := range page {
 		out.Items[i] = r.Food
 	}

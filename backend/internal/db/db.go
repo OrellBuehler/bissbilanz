@@ -3,10 +3,8 @@
 package db
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"slices"
 	"strconv"
 	"sync"
 
@@ -20,7 +18,17 @@ type DB struct{ pool *pgxpool.Pool }
 
 // Q is what statements run on: a *DB or a *Tx.
 type Q interface {
-	run(ctx context.Context, sql string, values [][]byte, oids []uint32) (*pgconn.Result, error)
+	run(ctx context.Context, sql string, values [][]byte, oids []uint32, rows sink) (pgconn.CommandTag, error)
+}
+
+// sink takes the rows of a statement as they arrive, so that a big result is
+// not held as text next to what is made of it. The bytes of a row are only
+// valid during the call. A sink keeps its own errors: the rows after one still
+// have to be read.
+type sink interface {
+	// begin starts a result; of several statements the last one counts.
+	begin(fds []pgconn.FieldDescription)
+	row(values [][]byte)
 }
 
 // Open prepares the pool; connections are made when first needed.
@@ -41,57 +49,48 @@ func (d *DB) Close() { d.pool.Close() }
 // Ping checks that the database answers.
 func (d *DB) Ping(ctx context.Context) error { return wrap(d.pool.Ping(ctx)) }
 
-// collect is ResultReader.Read, which forgets the columns of an empty result.
-func collect(rr *pgconn.ResultReader) (*pgconn.Result, error) {
-	res := &pgconn.Result{FieldDescriptions: slices.Clone(rr.FieldDescriptions())}
-	for rr.NextRow() {
-		row := rr.Values()
-		for i := range row {
-			row[i] = bytes.Clone(row[i])
-		}
-		res.Rows = append(res.Rows, slices.Clone(row))
+func read(rr *pgconn.ResultReader, rows sink) (pgconn.CommandTag, error) {
+	if rows != nil {
+		rows.begin(rr.FieldDescriptions())
 	}
-	var err error
-	res.CommandTag, err = rr.Close()
-	return res, err
+	for rr.NextRow() {
+		if rows != nil {
+			rows.row(rr.Values())
+		}
+	}
+	return rr.Close()
 }
 
 // execute sends a statement without parameters over the simple protocol, as
 // postgres.js does, so it may hold several statements.
-func execute(ctx context.Context, conn *pgconn.PgConn, sql string, values [][]byte, oids []uint32) (*pgconn.Result, error) {
+func execute(ctx context.Context, conn *pgconn.PgConn, sql string, values [][]byte, oids []uint32, rows sink) (pgconn.CommandTag, error) {
 	if len(values) > 0 {
-		res, err := collect(conn.ExecParams(ctx, sql, values, oids, nil, nil))
-		if err != nil {
-			return nil, wrap(err)
-		}
-		return res, nil
+		tag, err := read(conn.ExecParams(ctx, sql, values, oids, nil, nil), rows)
+		return tag, wrap(err)
 	}
 	results := conn.Exec(ctx, sql)
-	last := &pgconn.Result{}
+	var last pgconn.CommandTag
 	var failed error
 	for results.NextResult() {
-		res, err := collect(results.ResultReader())
+		tag, err := read(results.ResultReader(), rows)
 		if err != nil {
 			failed = err
 		}
-		last = res
+		last = tag
 	}
 	if err := results.Close(); err != nil {
 		failed = err
 	}
-	if failed != nil {
-		return nil, wrap(failed)
-	}
-	return last, nil
+	return last, wrap(failed)
 }
 
-func (d *DB) run(ctx context.Context, sql string, values [][]byte, oids []uint32) (*pgconn.Result, error) {
+func (d *DB) run(ctx context.Context, sql string, values [][]byte, oids []uint32, rows sink) (pgconn.CommandTag, error) {
 	conn, err := d.pool.Acquire(ctx)
 	if err != nil {
-		return nil, wrap(err)
+		return pgconn.CommandTag{}, wrap(err)
 	}
 	defer conn.Release()
-	return execute(ctx, conn.Conn().PgConn(), sql, values, oids)
+	return execute(ctx, conn.Conn().PgConn(), sql, values, oids, rows)
 }
 
 type txConn struct {
@@ -110,23 +109,23 @@ type Tx struct {
 
 var errTxDone = errors.New("db: transaction has already ended")
 
-func (t *Tx) run(ctx context.Context, sql string, values [][]byte, oids []uint32) (*pgconn.Result, error) {
+func (t *Tx) run(ctx context.Context, sql string, values [][]byte, oids []uint32, rows sink) (pgconn.CommandTag, error) {
 	t.c.mu.Lock()
 	defer t.c.mu.Unlock()
 	if t.done {
-		return nil, errTxDone
+		return pgconn.CommandTag{}, errTxDone
 	}
-	res, err := execute(ctx, t.c.conn, sql, values, oids)
+	tag, err := execute(ctx, t.c.conn, sql, values, oids, rows)
 	if err != nil && t.failed == nil {
 		t.failed = err
 	}
-	return res, err
+	return tag, err
 }
 
 func (t *Tx) control(ctx context.Context, sql string) error {
 	t.c.mu.Lock()
 	defer t.c.mu.Unlock()
-	_, err := execute(ctx, t.c.conn, sql, nil, nil)
+	_, err := execute(ctx, t.c.conn, sql, nil, nil, nil)
 	return err
 }
 
@@ -185,49 +184,60 @@ func (t *Tx) Tx(ctx context.Context, fn func(tx *Tx) error) error {
 	return child.scope(ctx, "rollback to "+name, "", fn)
 }
 
-func query(ctx context.Context, q Q, f Frag) (*pgconn.Result, error) {
+func query(ctx context.Context, q Q, f Frag, rows sink) (pgconn.CommandTag, error) {
 	sql, values, oids, err := f.build()
 	if err != nil {
-		return nil, err
+		return pgconn.CommandTag{}, err
 	}
 	statement := sql[:min(len(sql), 2000)]
 	defer report.Span(ctx, "db.sql.query", statement)()
-	res, err := q.run(ctx, sql, values, oids)
+	tag, err := q.run(ctx, sql, values, oids, rows)
 	var failed *Error
 	if errors.As(err, &failed) && failed.statement == "" {
 		failed.statement = statement
 	}
-	return res, err
+	return tag, err
 }
 
 // All runs the statement and returns its rows, an empty slice without any. T is
 // a struct with `db` tags, a scalar or *js.Object.
 func All[T any](ctx context.Context, q Q, f Frag) ([]T, error) {
-	res, err := query(ctx, q, f)
-	if err != nil {
+	return rowsOf[T](ctx, q, f, 0)
+}
+
+func rowsOf[T any](ctx context.Context, q Q, f Frag, limit int) ([]T, error) {
+	d := &decoder[T]{limit: limit}
+	if _, err := query(ctx, q, f, d); err != nil {
 		return nil, err
 	}
-	return decodeRows[T](res, 0)
+	return d.result()
 }
 
 // One returns the first row, or nil without one.
 func One[T any](ctx context.Context, q Q, f Frag) (*T, error) {
-	res, err := query(ctx, q, f)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := decodeRows[T](res, 1)
+	rows, err := rowsOf[T](ctx, q, f, 1)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
 	return &rows[0], nil
 }
 
+// Each calls fn with one row after the other, for results too big to hold. The
+// connection is busy until the last one: fn must not run statements.
+func Each[T any](ctx context.Context, q Q, f Frag, fn func(row *T)) error {
+	d := &decoder[T]{each: fn}
+	if _, err := query(ctx, q, f, d); err != nil {
+		return err
+	}
+	_, err := d.result()
+	return err
+}
+
 // Exec runs the statement and returns the number of rows it affected.
 func Exec(ctx context.Context, q Q, f Frag) (int64, error) {
-	res, err := query(ctx, q, f)
+	tag, err := query(ctx, q, f, nil)
 	if err != nil {
 		return 0, err
 	}
-	return res.CommandTag.RowsAffected(), nil
+	return tag.RowsAffected(), nil
 }

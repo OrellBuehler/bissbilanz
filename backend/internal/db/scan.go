@@ -92,29 +92,68 @@ func (p *structPlan) walk(t reflect.Type, prefix string, index []int, in int) er
 	return nil
 }
 
-func decodeRows[T any](res *pgconn.Result, limit int) ([]T, error) {
-	t := reflect.TypeFor[T]()
-	rows := res.Rows
-	if limit > 0 && len(rows) > limit {
-		rows = rows[:limit]
-	}
-	out := make([]T, len(rows))
-	fds := res.FieldDescriptions
+// decoder is the sink that makes a T of each row.
+type decoder[T any] struct {
+	// limit is how many rows to keep, 0 for all.
+	limit int
+	// each gets the rows instead of out.
+	each   func(row *T)
+	begun  bool
+	fds    []pgconn.FieldDescription
+	decode func(dst reflect.Value, row [][]byte) error
+	out    []T
+	err    error
+}
 
+func (d *decoder[T]) begin(fds []pgconn.FieldDescription) {
+	d.begun, d.out = true, []T{}
+	// The connection uses the slice again for the next result.
+	d.fds = slices.Clone(fds)
+	d.decode, d.err = decoderFor(reflect.TypeFor[T](), d.fds)
+}
+
+func (d *decoder[T]) row(values [][]byte) {
+	if d.err != nil || (d.limit > 0 && len(d.out) == d.limit) {
+		return
+	}
+	if d.each != nil {
+		v := new(T)
+		if d.err = d.decode(reflect.ValueOf(v).Elem(), values); d.err == nil {
+			d.each(v)
+		}
+		return
+	}
+	var v T
+	d.out = append(d.out, v)
+	d.err = d.decode(reflect.ValueOf(&d.out[len(d.out)-1]).Elem(), values)
+}
+
+func (d *decoder[T]) result() ([]T, error) {
+	if !d.begun {
+		d.begin(nil)
+	}
+	if d.err != nil {
+		return nil, d.err
+	}
+	return d.out, nil
+}
+
+// decoderFor prepares the decoding of rows with these columns into t.
+func decoderFor(t reflect.Type, fds []pgconn.FieldDescription) (func(dst reflect.Value, row [][]byte) error, error) {
 	switch {
 	case t == objectType:
-		for r, row := range rows {
-			o := js.NewObject()
+		return func(dst reflect.Value, row [][]byte) error {
+			o := js.NewObjectSize(len(fds))
 			for i, fd := range fds {
 				v, err := dynamic(row[i], fd)
 				if err != nil {
-					return nil, fmt.Errorf("db: column %q: %w", fd.Name, err)
+					return fmt.Errorf("db: column %q: %w", fd.Name, err)
 				}
 				o.Set(fd.Name, v)
 			}
-			reflect.ValueOf(&out[r]).Elem().Set(reflect.ValueOf(o))
-		}
-		return out, nil
+			dst.Set(reflect.ValueOf(o))
+			return nil
+		}, nil
 
 	case t.Kind() == reflect.Struct && t != timeType:
 		plan, err := planFor(t)
@@ -145,7 +184,7 @@ func decodeRows[T any](res *pgconn.Result, limit int) ([]T, error) {
 				return nil, fmt.Errorf("db: %s: no column %q in the result", t, f.name)
 			}
 		}
-		for r, row := range rows {
+		return func(dst reflect.Value, row [][]byte) error {
 			clear(present)
 			for i := range fds {
 				if row[i] == nil {
@@ -155,7 +194,6 @@ func decodeRows[T any](res *pgconn.Result, limit int) ([]T, error) {
 					present[g] = true
 				}
 			}
-			dst := reflect.ValueOf(&out[r]).Elem()
 		columns:
 			for i, fd := range fds {
 				f := plan.fields[targets[i]]
@@ -165,22 +203,22 @@ func decodeRows[T any](res *pgconn.Result, limit int) ([]T, error) {
 					}
 				}
 				if err := assign(fieldByPath(dst, f.index), row[i], fd); err != nil {
-					return nil, fmt.Errorf("db: column %q: %w", fd.Name, err)
+					return fmt.Errorf("db: column %q: %w", fd.Name, err)
 				}
 			}
-		}
-		return out, nil
+			return nil
+		}, nil
 	}
 
 	if len(fds) != 1 {
 		return nil, fmt.Errorf("db: %s needs one column, the result has %d", t, len(fds))
 	}
-	for r, row := range rows {
-		if err := assign(reflect.ValueOf(&out[r]).Elem(), row[0], fds[0]); err != nil {
-			return nil, fmt.Errorf("db: column %q: %w", fds[0].Name, err)
+	return func(dst reflect.Value, row [][]byte) error {
+		if err := assign(dst, row[0], fds[0]); err != nil {
+			return fmt.Errorf("db: column %q: %w", fds[0].Name, err)
 		}
-	}
-	return out, nil
+		return nil
+	}, nil
 }
 
 // fieldByPath is FieldByIndex that allocates the nil pointers on the way.

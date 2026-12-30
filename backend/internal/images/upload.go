@@ -24,16 +24,32 @@ func ReadCappedForm(e *web.Event, maxBytes int64, tooLarge func() error) (web.Fo
 	if declared := js.ParseNumber(e.Header("Content-Length")); declared > float64(limit) {
 		return nil, tooLarge()
 	}
-	data, err := io.ReadAll(io.LimitReader(e.Body(), limit+1))
+	data, err := readBody(io.LimitReader(e.Body(), limit+1), js.ParseNumber(e.Header("Content-Length")))
 	if int64(len(data)) > limit {
 		return nil, tooLarge()
 	}
 	if err != nil {
 		return nil, notForm
 	}
-	form, err := web.ParseForm(e.Header("Content-Type"), bytes.NewReader(data))
+	form, err := web.ParseForm(e.Header("Content-Type"), data)
 	if err != nil {
 		return nil, notForm
 	}
 	return form, nil
+}
+
+// readBody is io.ReadAll for a body that says how long it is: a buffer that
+// grows step by step takes more than twice the memory. A declared length is only
+// believed once the first megabyte has come.
+func readBody(r io.Reader, declared float64) ([]byte, error) {
+	const first = 1 << 20
+	var b bytes.Buffer
+	if _, err := b.ReadFrom(io.LimitReader(r, first)); err != nil {
+		return nil, err
+	}
+	if rest := declared - first; b.Len() == first && rest > 0 {
+		b.Grow(int(rest) + bytes.MinRead)
+	}
+	_, err := b.ReadFrom(r)
+	return b.Bytes(), err
 }

@@ -2,9 +2,9 @@ package web
 
 import (
 	"errors"
-	"io"
 	"path"
 	"strings"
+	"unsafe"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weburl"
@@ -15,8 +15,9 @@ var ErrForm = errors.New("the body is not form data")
 // ParseForm reads form data as Bun's request.formData() does, which is not how
 // RFC 7578 reads: a part's Content-Type counts only when it stands before the
 // Content-Disposition, so a file is normally typed by the extension of its name,
-// and by its first bytes where the name says nothing.
-func ParseForm(contentType string, r io.Reader) (Form, error) {
+// and by its first bytes where the name says nothing. The files are parts of
+// data, not copies: an upload can take most of the memory there is.
+func ParseForm(contentType string, data []byte) (Form, error) {
 	lower := asciiLower(contentType)
 	urlencoded := strings.Contains(lower, "application/x-www-form-urlencoded")
 	var boundary string
@@ -26,10 +27,6 @@ func ParseForm(contentType string, r io.Reader) (Form, error) {
 			return nil, ErrForm
 		}
 	}
-	data, err := io.ReadAll(r)
-	if err != nil {
-		return nil, err
-	}
 	if urlencoded {
 		var form Form
 		// Unlike URLSearchParams, a leading question mark is part of the first name.
@@ -38,7 +35,7 @@ func ParseForm(contentType string, r io.Reader) (Form, error) {
 		}
 		return form, nil
 	}
-	return parseMultipart(string(data), boundary)
+	return parseMultipart(unsafe.String(unsafe.SliceData(data), len(data)), boundary)
 }
 
 func asciiLower(s string) string {
@@ -133,14 +130,17 @@ func parseMultipart(input, boundary string) (Form, error) {
 		if name == "" {
 			continue
 		}
-		field := Field{Name: js.ValidUTF8(name)}
+		field := Field{Name: strings.Clone(js.ValidUTF8(name))}
 		if isFile {
 			if kind == "" || !isASCII(kind) {
 				if kind = typeByExtension(filename); kind == "" {
 					kind = typeByContent(body)
 				}
 			}
-			field.File = &File{Name: js.ValidUTF8(filename), Type: kind, Bytes: []byte(body)}
+			field.File = &File{
+				Name: strings.Clone(js.ValidUTF8(filename)), Type: strings.Clone(kind),
+				Bytes: unsafe.Slice(unsafe.StringData(body), len(body)),
+			}
 		} else {
 			field.Text = js.DecodeText([]byte(body))
 		}

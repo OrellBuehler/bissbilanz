@@ -2,10 +2,12 @@ package js
 
 // Indent is JSON.stringify(v, null, 2) of a dynamic value: nil, bool, float64,
 // string, time.Time, []any and *Object.
-func Indent(v any) []byte { return appendIndented(nil, v, "") }
+func Indent(v any) []byte { return AppendIndented(nil, v, "", "  ") }
 
-func appendIndented(b []byte, v any, indent string) []byte {
-	inner := indent + "  "
+// AppendIndented is JSON.stringify(v, null, unit) of a value that starts on a
+// line indented by indent.
+func AppendIndented(b []byte, v any, indent, unit string) []byte {
+	inner := indent + unit
 	switch x := v.(type) {
 	case []any:
 		if len(x) == 0 {
@@ -17,7 +19,7 @@ func appendIndented(b []byte, v any, indent string) []byte {
 				b = append(b, ',')
 			}
 			b = append(append(b, '\n'), inner...)
-			b = appendIndented(b, item, inner)
+			b = AppendIndented(b, item, inner, unit)
 		}
 		return append(append(append(b, '\n'), indent...), ']')
 	case *Object:
@@ -33,7 +35,7 @@ func appendIndented(b []byte, v any, indent string) []byte {
 			wrote = true
 			b = append(append(b, '\n'), inner...)
 			b = append(AppendJSON(b, key), ": "...)
-			b = appendIndented(b, item, inner)
+			b = AppendIndented(b, item, inner, unit)
 		})
 		if wrote {
 			b = append(append(b, '\n'), indent...)

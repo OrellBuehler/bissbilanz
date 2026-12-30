@@ -3,9 +3,7 @@
 package account
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path"
@@ -91,6 +89,22 @@ func toCSV(headers []string, rows [][]any) string {
 	return "\uFEFF" + csvLines(append([][]any{head}, rows...))
 }
 
+// csvPage collects the lines of a page of rows.
+type csvPage struct {
+	file  *zipfile.Entry
+	lines strings.Builder
+}
+
+func (p *csvPage) add(rows [][]any) { p.lines.WriteString(csvLines(rows)) }
+
+func (p *csvPage) write() error {
+	_, err := p.file.WriteString(p.lines.String())
+	p.lines.Reset()
+	return err
+}
+
+func nothing() error { return nil }
+
 func rowsOf(list []*js.Object, row func(*js.Object) []any) [][]any {
 	out := make([][]any, len(list))
 	for i, item := range list {
@@ -157,12 +171,6 @@ type jsonFile struct {
 	fields int
 }
 
-func pretty(value any, depth int) (string, error) {
-	var out bytes.Buffer
-	err := json.Indent(&out, js.Stringify(value), strings.Repeat("\t", depth), "\t")
-	return out.String(), err
-}
-
 func (f *jsonFile) key(name string) string {
 	separator := "{"
 	if f.fields > 0 {
@@ -173,46 +181,66 @@ func (f *jsonFile) key(name string) string {
 }
 
 func (f *jsonFile) field(name string, value any) error {
-	key := f.key(name)
-	body, err := pretty(value, 1)
-	if err != nil {
-		return err
-	}
-	_, err = f.entry.WriteString(key + body)
+	_, err := f.entry.Write(js.AppendIndented([]byte(f.key(name)), value, "\t", "\t"))
 	return err
 }
 
-// list writes an array a batch at a time; each yields the batches.
-func (f *jsonFile) list(name string, each func(batch func([]*js.Object) error) error) error {
+// rows is field for a list of rows.
+func (f *jsonFile) rows(name string, rows []*js.Object) error {
+	list := make([]any, len(rows))
+	for i, row := range rows {
+		list[i] = row
+	}
+	return f.field(name, list)
+}
+
+// pages writes the rows behind ids as an array, in the order of ids. The archive
+// gets pageSize rows at a time; read at once are only step of them, because a row
+// takes several times the memory of its text. each sees them before that text is
+// written, and written is called after.
+func (f *jsonFile) pages(name string, ids []string, step int, load func([]string) ([]*js.Object, error), each func([]*js.Object), written func() error) error {
 	if _, err := f.entry.WriteString(f.key(name) + "["); err != nil {
 		return err
 	}
 	count := 0
-	err := each(func(rows []*js.Object) error {
-		var b strings.Builder
-		for _, row := range rows {
-			body, err := pretty(row, 2)
+	for page := range slices.Chunk(ids, pageSize) {
+		var b []byte
+		for part := range slices.Chunk(page, step) {
+			loaded, err := load(part)
 			if err != nil {
 				return err
 			}
-			if count > 0 {
-				b.WriteByte(',')
+			byID := make(map[string]*js.Object, len(loaded))
+			for _, row := range loaded {
+				byID[text(row.Get("id"))] = row
 			}
-			count++
-			b.WriteString("\n\t\t")
-			b.WriteString(body)
+			rows := make([]*js.Object, 0, len(part))
+			for _, id := range part {
+				row, ok := byID[id]
+				if !ok {
+					continue
+				}
+				rows = append(rows, row)
+				if count > 0 {
+					b = append(b, ',')
+				}
+				count++
+				b = js.AppendIndented(append(b, "\n\t\t"...), row, "\t\t", "\t")
+			}
+			each(rows)
 		}
-		_, err := f.entry.WriteString(b.String())
-		return err
-	})
-	if err != nil {
-		return err
+		if _, err := f.entry.Write(b); err != nil {
+			return err
+		}
+		if err := written(); err != nil {
+			return err
+		}
 	}
 	end := "]"
 	if count > 0 {
 		end = "\n\t]"
 	}
-	_, err = f.entry.WriteString(end)
+	_, err := f.entry.WriteString(end)
 	return err
 }
 
@@ -221,30 +249,6 @@ func (f *jsonFile) close() error {
 		return err
 	}
 	return f.entry.Close()
-}
-
-// pages loads the rows behind ids a page at a time, in the order of ids.
-func pages(ids []string, load func([]string) ([]*js.Object, error), each func([]*js.Object) error) error {
-	for part := range slices.Chunk(ids, pageSize) {
-		loaded, err := load(part)
-		if err != nil {
-			return err
-		}
-		byID := make(map[string]*js.Object, len(loaded))
-		for _, row := range loaded {
-			byID[text(row.Get("id"))] = row
-		}
-		rows := make([]*js.Object, 0, len(part))
-		for _, id := range part {
-			if row, ok := byID[id]; ok {
-				rows = append(rows, row)
-			}
-		}
-		if err := each(rows); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 var entryCSVHeaders = []string{"date", "eaten_at", "meal", "name", "brand", "source", "servings", "calories", "protein", "carbs", "fat", "fiber", "notes"}
@@ -379,7 +383,7 @@ func (x *exporter) table(field string, t *db.Table, order string) ([]*js.Object,
 	if err != nil {
 		return nil, err
 	}
-	return rows, x.json.field(field, rows)
+	return rows, x.json.rows(field, rows)
 }
 
 func (x *exporter) ids(f db.Frag) ([]string, error) { return db.All[string](x.ctx, x.tx, f) }
@@ -425,7 +429,7 @@ func (x *exporter) write() error {
 	if err != nil {
 		return err
 	}
-	if err := x.json.field("identities", identities); err != nil {
+	if err := x.json.rows("identities", identities); err != nil {
 		return err
 	}
 
@@ -449,21 +453,16 @@ func (x *exporter) foods() error {
 	if _, err := file.WriteString(toCSV(foodCSVHeaders, nil)); err != nil {
 		return err
 	}
-	err = x.json.list("foods", func(batch func([]*js.Object) error) error {
-		return pages(ids, func(part []string) ([]*js.Object, error) {
-			return x.query(db.F("select ? from foods where user_id = ? and ?",
-				columns(db.Foods, "userId"), x.userID, db.In(db.Raw("foods.id"), part)))
-		}, func(rows []*js.Object) error {
-			if err := batch(rows); err != nil {
-				return err
-			}
-			for _, food := range rows {
-				x.images.add(food.Get("imageUrl"))
-			}
-			_, err := file.WriteString(csvLines(rowsOf(rows, foodCSVRow)))
-			return err
-		})
-	})
+	lines := csvPage{file: file}
+	err = x.json.pages("foods", ids, 100, func(part []string) ([]*js.Object, error) {
+		return x.query(db.F("select ? from foods where user_id = ? and ?",
+			columns(db.Foods, "userId"), x.userID, db.In(db.Raw("foods.id"), part)))
+	}, func(rows []*js.Object) {
+		for _, food := range rows {
+			x.images.add(food.Get("imageUrl"))
+		}
+		lines.add(rowsOf(rows, foodCSVRow))
+	}, lines.write)
 	if err != nil {
 		return err
 	}
@@ -479,7 +478,7 @@ func (x *exporter) recipes() error {
 	for _, recipe := range recipes {
 		x.images.add(recipe.Get("imageUrl"))
 	}
-	if err := x.json.field("recipes", recipes); err != nil {
+	if err := x.json.rows("recipes", recipes); err != nil {
 		return err
 	}
 	err = x.csv("recipes.csv",
@@ -502,7 +501,7 @@ func (x *exporter) recipes() error {
 	if err != nil {
 		return err
 	}
-	if err := x.json.field("recipeIngredients", ingredients); err != nil {
+	if err := x.json.rows("recipeIngredients", ingredients); err != nil {
 		return err
 	}
 	err = x.csv("recipe-ingredients.csv", []string{"recipe", "food", "quantity", "serving_unit"},
@@ -523,7 +522,7 @@ func (x *exporter) recipes() error {
 	for _, step := range steps {
 		x.images.add(step.Get("imageUrl"))
 	}
-	if err := x.json.field("recipeSteps", steps); err != nil {
+	if err := x.json.rows("recipeSteps", steps); err != nil {
 		return err
 	}
 	return x.csv("recipe-steps.csv", []string{"recipe", "step", "text", "image"},
@@ -545,17 +544,11 @@ func (x *exporter) entries() error {
 	if _, err := file.WriteString(toCSV(entryCSVHeaders, nil)); err != nil {
 		return err
 	}
-	err = x.json.list("entries", func(batch func([]*js.Object) error) error {
-		return pages(ids, func(part []string) ([]*js.Object, error) {
-			return loadEntries(x.ctx, x.tx, x.userID, part)
-		}, func(rows []*js.Object) error {
-			if err := batch(rows); err != nil {
-				return err
-			}
-			_, err := file.WriteString(csvLines(rowsOf(rows, entryCSVRow)))
-			return err
-		})
-	})
+	lines := csvPage{file: file}
+	// Each of these queries adds up all recipes, so they are few.
+	err = x.json.pages("entries", ids, pageSize, func(part []string) ([]*js.Object, error) {
+		return loadEntries(x.ctx, x.tx, x.userID, part)
+	}, func(rows []*js.Object) { lines.add(rowsOf(rows, entryCSVRow)) }, lines.write)
 	if err != nil {
 		return err
 	}
@@ -587,7 +580,7 @@ func (x *exporter) supplements() error {
 		list[i] = object
 	}
 	names := namesByID(list)
-	if err := x.json.field("supplements", list); err != nil {
+	if err := x.json.rows("supplements", list); err != nil {
 		return err
 	}
 	err = x.csv("supplements.csv",
@@ -610,7 +603,7 @@ func (x *exporter) supplements() error {
 	if err != nil {
 		return err
 	}
-	if err := x.json.field("supplementIngredients", ingredients); err != nil {
+	if err := x.json.rows("supplementIngredients", ingredients); err != nil {
 		return err
 	}
 	return x.csv("supplement-ingredients.csv", []string{"supplement", "food", "servings"},
@@ -667,7 +660,7 @@ func (x *exporter) planning() error {
 	if err != nil {
 		return err
 	}
-	if err := x.json.field("plannedMeals", planned); err != nil {
+	if err := x.json.rows("plannedMeals", planned); err != nil {
 		return err
 	}
 	if err := x.csv("meal-plan.csv", []string{"date", "meal", "name", "servings", "people", "cooked_servings"},
@@ -743,20 +736,14 @@ func (x *exporter) assistant() error {
 	if err != nil {
 		return err
 	}
-	err = x.json.list("aiTasks", func(batch func([]*js.Object) error) error {
-		return pages(taskIDs, func(part []string) ([]*js.Object, error) {
-			return x.query(db.F("select ? from ai_tasks where user_id = ? and ?",
-				columns(db.AITasks, "userId"), x.userID, db.In(db.Raw("ai_tasks.id"), part)))
-		}, func(rows []*js.Object) error {
-			if err := batch(rows); err != nil {
-				return err
-			}
-			for _, task := range rows {
-				x.images.addList(task.Get("photoUrls"))
-			}
-			return nil
-		})
-	})
+	err = x.json.pages("aiTasks", taskIDs, 100, func(part []string) ([]*js.Object, error) {
+		return x.query(db.F("select ? from ai_tasks where user_id = ? and ?",
+			columns(db.AITasks, "userId"), x.userID, db.In(db.Raw("ai_tasks.id"), part)))
+	}, func(rows []*js.Object) {
+		for _, task := range rows {
+			x.images.addList(task.Get("photoUrls"))
+		}
+	}, nothing)
 	if err != nil {
 		return err
 	}
@@ -766,7 +753,7 @@ func (x *exporter) assistant() error {
 	if err != nil {
 		return err
 	}
-	if err := x.json.field("aiTaskMessages", messages); err != nil {
+	if err := x.json.rows("aiTaskMessages", messages); err != nil {
 		return err
 	}
 	conversations, err := x.query(db.F(`select id as "id", title as "title", created_at as "createdAt",
@@ -774,7 +761,7 @@ func (x *exporter) assistant() error {
 	if err != nil {
 		return err
 	}
-	if err := x.json.field("chatConversations", conversations); err != nil {
+	if err := x.json.rows("chatConversations", conversations); err != nil {
 		return err
 	}
 
@@ -782,22 +769,17 @@ func (x *exporter) assistant() error {
 	if err != nil {
 		return err
 	}
-	err = x.json.list("chatMessages", func(batch func([]*js.Object) error) error {
-		return pages(messageIDs, func(part []string) ([]*js.Object, error) {
-			return x.query(db.F(`select chat_messages.id as "id", chat_messages.conversation_id as "conversationId",
-				chat_messages.role as "role", chat_messages.status as "status", chat_messages.reason as "reason",
-				chat_messages.parts as "parts", chat_messages.image_urls as "imageUrls", chat_messages.created_at as "createdAt"
-				from chat_messages where user_id = ? and ?`, x.userID, db.In(db.Raw("chat_messages.id"), part)))
-		}, func(rows []*js.Object) error {
-			if err := batch(rows); err != nil {
-				return err
-			}
-			for _, message := range rows {
-				x.images.addList(message.Get("imageUrls"))
-			}
-			return nil
-		})
-	})
+	// An answer can hold a megabyte of what the tools returned.
+	err = x.json.pages("chatMessages", messageIDs, 10, func(part []string) ([]*js.Object, error) {
+		return x.query(db.F(`select chat_messages.id as "id", chat_messages.conversation_id as "conversationId",
+			chat_messages.role as "role", chat_messages.status as "status", chat_messages.reason as "reason",
+			chat_messages.parts as "parts", chat_messages.image_urls as "imageUrls", chat_messages.created_at as "createdAt"
+			from chat_messages where user_id = ? and ?`, x.userID, db.In(db.Raw("chat_messages.id"), part)))
+	}, func(rows []*js.Object) {
+		for _, message := range rows {
+			x.images.addList(message.Get("imageUrls"))
+		}
+	}, nothing)
 	if err != nil {
 		return err
 	}
@@ -810,7 +792,7 @@ func (x *exporter) assistant() error {
 	for _, message := range queued {
 		x.images.addList(message.Get("imageUrls"))
 	}
-	return x.json.field("chatQueuedMessages", queued)
+	return x.json.rows("chatQueuedMessages", queued)
 }
 
 // BuildExport is buildAccountExport.

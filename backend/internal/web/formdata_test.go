@@ -1,7 +1,6 @@
 package web
 
 import (
-	"bytes"
 	"testing"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
@@ -13,7 +12,7 @@ func TestFormVectors(t *testing.T) {
 		var contentType string
 		var body []byte
 		args.Into(&contentType, &body)
-		form, err := ParseForm(contentType, bytes.NewReader(body))
+		form, err := ParseForm(contentType, body)
 		if err != nil {
 			return nil, err
 		}

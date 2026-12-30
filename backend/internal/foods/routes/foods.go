@@ -97,15 +97,18 @@ func listFoods(e *web.Event, userID string) (*web.Response, error) {
 	if options.After != nil || options.ModifiedSince != "" || query.Has("limit") {
 		options.Limit = &pagination.Limit
 	}
+	if options.After == nil && options.ModifiedSince == "" {
+		body, err := foods.ListJSON(e.Ctx(), userID, options)
+		if err != nil {
+			return nil, err
+		}
+		return web.RawJSON(200, body), nil
+	}
 	list, err := foods.List(e.Ctx(), userID, options)
 	if err != nil {
 		return nil, err
 	}
-	body := js.NewObject("foods", list.Items, "total", list.Total)
-	if list.Delta {
-		body.Set("nextCursor", list.NextCursor)
-	}
-	return web.JSON(body), nil
+	return web.JSON(js.NewObject("foods", list.Items, "total", list.Total, "nextCursor", list.NextCursor)), nil
 }
 
 // deleted answers a delete that may have been blocked.

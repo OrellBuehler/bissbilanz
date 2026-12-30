@@ -59,6 +59,7 @@ func run() error {
 		// Sentry's SDK only warns about a setting it cannot read.
 		log.Printf("Error reports are off: %v", err)
 	}
+	limitMemory()
 	report.Crashes(filepath.Join(os.TempDir(), "bissbilanz-crash"))
 	clock.Shift(cfg.TestShift)
 	// The adapter refuses these before the original touches the database.

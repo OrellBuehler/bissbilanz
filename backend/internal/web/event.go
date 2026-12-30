@@ -168,7 +168,7 @@ func (e *Event) Form() (Form, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ParseForm(e.Header("Content-Type"), bytes.NewReader(b))
+	return ParseForm(e.Header("Content-Type"), b)
 }
 
 // ClientAddress is getClientAddress().

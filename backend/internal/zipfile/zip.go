@@ -153,7 +153,16 @@ const largeBytes = 160000
 // of the files lies in the order fflate finishes them in: the stored ones, the
 // small ones, the large ones; the directory keeps the order given.
 func Pack(files []File) ([]byte, error) {
-	var out []byte
+	size := 0
+	for _, f := range files {
+		if f.Stored {
+			size += len(f.Data)
+		} else {
+			size += len(f.Data) / 4
+		}
+		size += 2 * (64 + len(f.Name))
+	}
+	out := make([]byte, 0, size)
 	headers := make([]*header, len(files))
 	offsets := make([]int64, len(files))
 	rank := func(f File) int {

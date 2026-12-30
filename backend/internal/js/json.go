@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -46,11 +47,12 @@ func AppendJSON(b []byte, v any) []byte {
 		return appendJSONString(b, ISOString(x))
 	case []any:
 		b = append(b, '[')
+		start := len(b)
 		for i, item := range x {
 			if i > 0 {
 				b = append(b, ',')
 			}
-			b = AppendJSON(b, item)
+			b = AppendJSON(Reserve(b, start, i, len(x)), item)
 		}
 		return append(b, ']')
 	case *Object:
@@ -86,6 +88,18 @@ func AppendJSON(b []byte, v any) []byte {
 		return AppendJSON(b, value)
 	}
 	return appendReflect(b, reflect.ValueOf(v))
+}
+
+// Reserve makes room for the rest of a long list from the size of its first
+// items, which started at start: growing step by step holds a big answer twice.
+func Reserve(b []byte, start, done, total int) []byte {
+	if done == 32 || done == 512 || done == 8192 {
+		room := cap(b) - len(b)
+		if rest := (len(b) - start) / done * (total - done); rest > room+room/16 {
+			return slices.Grow(b, rest+rest/8)
+		}
+	}
+	return b
 }
 
 func omitted(v any) bool {
@@ -190,11 +204,12 @@ func appendReflect(b []byte, v reflect.Value) []byte {
 		return append(b, '}')
 	case reflect.Slice, reflect.Array:
 		b = append(b, '[')
+		start := len(b)
 		for i := 0; i < v.Len(); i++ {
 			if i > 0 {
 				b = append(b, ',')
 			}
-			b = AppendJSON(b, v.Index(i).Interface())
+			b = AppendJSON(Reserve(b, start, i, v.Len()), v.Index(i).Interface())
 		}
 		return append(b, ']')
 	case reflect.String:

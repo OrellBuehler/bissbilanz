@@ -3,6 +3,7 @@ package zipfile
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 )
@@ -66,7 +67,7 @@ func latin1(b []byte) string {
 // Unzip is fflate's unzipSync: the entries filter accepts, as the keys of an
 // object in which a later entry of the same name replaces an earlier one. An
 // error of filter is returned as it is; every other error means the archive is
-// damaged.
+// damaged. What was stored without compression is a part of data, not a copy.
 func Unzip(data []byte, filter func(Member) (bool, error)) ([]Extracted, error) {
 	d := archiveBytes(data)
 	length := int64(len(d))
@@ -137,7 +138,7 @@ func Unzip(data []byte, filter func(Member) (bool, error)) ([]Extracted, error) 
 		}
 		switch method {
 		case 0:
-			files.Set(name, append([]byte{}, d.slice(start, start+size)...))
+			files.Set(name, slices.Clip(d.slice(start, start+size)))
 		case 8:
 			out := make([]byte, original)
 			n, err := inflate(d.slice(start, start+size), out)

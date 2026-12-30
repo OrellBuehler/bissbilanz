@@ -1,6 +1,7 @@
 package zipfile
 
 import (
+	"bytes"
 	"math"
 	"slices"
 )
@@ -565,11 +566,17 @@ func (d *stream) push(chunk []byte, final bool, out func([]byte)) {
 		}
 		split := len(d.buf) - d.st.z
 		copy(d.buf[d.st.z:], chunk[:split])
+		rest := chunk[split:]
+		if len(rest) < 32768 {
+			// A big chunk is not needed any more while it is compressed.
+			rest = bytes.Clone(rest)
+		}
+		chunk = nil
 		d.st.z = len(d.buf)
 		d.run(false, out)
 		copy(d.buf, d.buf[len(d.buf)-32768:])
-		copy(d.buf[32768:], chunk[split:])
-		d.st.z = len(chunk) - split + 32768
+		copy(d.buf[32768:], rest)
+		d.st.z = len(rest) + 32768
 		d.st.i, d.st.w = 32766, 32768
 	} else {
 		copy(d.buf[d.st.z:], chunk)

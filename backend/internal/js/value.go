@@ -45,6 +45,11 @@ func NewObject(pairs ...any) *Object {
 	return o
 }
 
+// NewObjectSize is an empty object with room for n keys.
+func NewObjectSize(n int) *Object {
+	return &Object{keys: make([]string, 0, n), vals: make(map[string]any, n)}
+}
+
 func isArrayIndex(key string) bool {
 	if key == "" || len(key) > 10 || (len(key) > 1 && key[0] == '0') {
 		return false
