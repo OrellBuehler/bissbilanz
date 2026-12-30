@@ -103,10 +103,10 @@ short hash. Publishing the release is what fires both `docker.yml` and
   prefix, the commit sha, and (via `docker/metadata-action`'s default `latest=auto`
   flavor) `:latest`, records the release that is currently live (from `/api/health`) and
   pushes all tags to GHCR. Nothing is pushed to the server: `docker-server`'s reconcile
-  timer checks `:latest` every two minutes and, when it moved, dumps the database, pulls
+  timer checks `:latest` every five minutes and, when it moved, dumps the database, pulls
   the image and restarts the app (see "App images deploy on their own" in
   `docker-server/docs/gitops.md`). The **Verify rollout** job then polls
-  `https://bissbilanz.orellbuehler.ch/api/health` from the runner for up to 10 minutes.
+  `https://bissbilanz.orellbuehler.ch/api/health` from the runner for up to 15 minutes.
   If the reported `version` never matches the release tag, the job rolls back
   automatically (see Rollback) and still ends red. Rollouts share a `production-deploy`
   concurrency group (queued, never cancelled), so two releases published back to back are
@@ -183,7 +183,7 @@ failed. If no previous version could be read (site down before the push) the job
 and does nothing.
 
 **Manual:** retag the last known-good image as `:latest` and push it; the server deploys it
-within two minutes:
+within five minutes:
 
 ```bash
 docker buildx imagetools create \
