@@ -2114,6 +2114,41 @@ struct RepositoryTests {
         #expect(PreferencesRepository.affectsWidgets(["activityCreditPercent": 50]))
     }
 
+    @Test("Turning on one approval of the chat stores it, sends only it and leaves the widgets alone")
+    func preferencesChatApprovalSyncs() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.preferencesRepository
+        var stored = Preferences.defaults
+        stored.chatAutoApproveAll = false
+        stored.chatAutoApproveBulkChanges = true
+        harness.context.insert(LocalPreferences(preferences: stored))
+        try harness.context.save()
+        harness.stub("PATCH", "/api/preferences", json: """
+        {"preferences": {
+            "showChartWidget": true, "showFavoritesWidget": true, "showSupplementsWidget": true,
+            "showWeightWidget": true, "showMealBreakdownWidget": true, "showTopFoodsWidget": true,
+            "showSleepWidget": true, "widgetOrder": [], "startPage": "dashboard", "favoriteTapAction": "instant",
+            "favoriteMealAssignmentMode": "time_based", "visibleNutrients": [], "chatAutoApproveAll": true
+        }}
+        """)
+
+        let merged = try await repo.update(ChatApproval.all.update(on: true))
+        #expect(ChatApproval.all.isOn(in: merged))
+        #expect(ChatApproval.bulkChanges.isOn(in: merged))
+        #expect(repo.preferences()?.chatAutoApproveAll == true)
+
+        await harness.syncManager.drainPendingQueue()
+        let body = try #require(harness.recordedBodies("PATCH", "/api/preferences").first)
+        let sent = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(sent["chatAutoApproveAll"] as? Bool == true)
+        #expect(sent.count == 1)
+        for approval in ChatApproval.allCases {
+            let patch = try JSONPatch.dictionary(of: approval.update(on: true))
+            #expect(patch.count == 1)
+            #expect(PreferencesRepository.affectsWidgets(patch) == false)
+        }
+    }
+
     @Test("Custom reference values replace the stored map as a whole and are sent with PATCH /api/preferences")
     func preferencesNutrientReferencesSync() async throws {
         let harness = try RepositoryHarness()

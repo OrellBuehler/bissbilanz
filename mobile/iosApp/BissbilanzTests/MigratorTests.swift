@@ -198,6 +198,14 @@ struct MigratorTests {
         #expect(LocalDataMigrator.preferencesUpdate(from: unknown).todayHeroFigure == nil)
     }
 
+    @Test("First sign-in never sends the chat's approvals, which are the account's")
+    func preferencesUploadLeavesChatApprovalsOut() throws {
+        var preferences = Preferences.defaults
+        preferences.chatAutoApproveAll = true
+        let sent = try JSONPatch.dictionary(of: LocalDataMigrator.preferencesUpdate(from: preferences))
+        #expect(sent.keys.contains { $0.hasPrefix("chatAutoApprove") } == false)
+    }
+
     @Test("The migration's preferences upload carries the device's big number")
     func migrateUploadsTodayHeroFigure() async throws {
         let harness = try RepositoryHarness(mode: .local)

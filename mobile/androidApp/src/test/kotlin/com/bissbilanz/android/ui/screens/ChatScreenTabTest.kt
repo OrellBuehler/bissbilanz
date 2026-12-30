@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -36,6 +37,8 @@ import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.run
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.text
 import com.bissbilanz.android.ui.viewmodels.ChatViewModel
 import com.bissbilanz.api.generated.model.ChatCapability
+import com.bissbilanz.api.generated.model.Preferences
+import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.ChatRepository
 import com.bissbilanz.repository.PreferencesRepository
@@ -63,6 +66,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.preferences as accountPreferences
 
 /**
  * A tap on the chat's own tab goes back to the conversation list as back does: the screen hears
@@ -85,6 +89,12 @@ class ChatScreenTabTest {
     private lateinit var navController: NavHostController
     private lateinit var chatRepo: ChatRepository
     private val capability = MutableStateFlow<ChatCapability?>(null)
+    private val cachedPreferences = MutableStateFlow<Preferences?>(null)
+    private val prefsRepo: PreferencesRepository =
+        mockk(relaxed = true) {
+            every { chatCapability } returns capability
+            every { preferences() } returns cachedPreferences
+        }
 
     @Before
     fun setUp() {
@@ -102,7 +112,7 @@ class ChatScreenTabTest {
         chat =
             ChatViewModel(
                 chatRepo,
-                mockk<PreferencesRepository> { every { chatCapability } returns capability },
+                prefsRepo,
                 ChatOutbox(chatRepo, mockk(relaxed = true), refresher, errorReporter, scope),
                 watcher,
                 refresher,
@@ -178,6 +188,23 @@ class ChatScreenTabTest {
         tapChatTab()
 
         assertEquals(open, chat.state.value.openId)
+    }
+
+    @Test
+    fun theMenuSetsWhatRunsWithoutAskingOnAServerThatKnowsIt() {
+        showChatTab()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("About the assistant").assertExists()
+        compose.onNodeWithText("Approvals").assertDoesNotExist()
+
+        cachedPreferences.value = accountPreferences()
+        compose.waitForIdle()
+        compose.onNodeWithText("Approvals").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Make many changes at once").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        coVerify(exactly = 1) { prefsRepo.updatePreferences(PreferencesUpdate(chatAutoApproveBulkChanges = true), emptySet()) }
     }
 
     @Test
