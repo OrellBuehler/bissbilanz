@@ -580,6 +580,26 @@ struct SharedFixtureTests {
         #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
     }
 
+    @Test("When Today says that the assistant was enabled matches the shared fixtures")
+    func aiUnlock() throws {
+        let failures = try SharedFixtures.check("ai-unlock") { fixtureCase in
+            guard fixtureCase.fn == "aiUnlock" else {
+                throw SharedFixtureError.malformed("no Swift harness for fn \(fixtureCase.fn)")
+            }
+            let input = fixtureCase.input
+            let capability = (input["capability"] as? [String: Any]).map { raw in
+                ChatCapability(
+                    available: raw["available"] as? Bool ?? false, blockedReason: raw["blockedReason"] as? String
+                )
+            }
+            let result = AiUnlock.resolve(pending: input["pending"] as? Bool ?? false, capability: capability)
+            return ["pending": result.pending, "visible": result.visible]
+        }
+        let fixture = try SharedFixtures.load("ai-unlock")
+        #expect(!fixture.cases.isEmpty, "swift is missing from the fixture's implementations")
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
     // MARK: - Sign in with Apple
 
     @Test("The server-bound Apple nonce matches the shared fixtures")

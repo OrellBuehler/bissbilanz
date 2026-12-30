@@ -124,6 +124,53 @@ struct ChatPrivacyCard: View {
     }
 }
 
+/// Today's note that an administrator enabled the assistant for the user,
+/// until it is put away or the chat is opened.
+struct ChatUnlockedNotice: View {
+    let onOpen: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        LedgerNotice(L10n.chatUnlockedBody, title: L10n.chatUnlockedTitle, systemImage: ChatSymbols.chat) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { actions }
+                VStack(alignment: .leading, spacing: 8) { actions }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        Button(L10n.chatStartChat, action: onOpen)
+            .buttonStyle(.ledgerPrimary)
+            .controlSize(.small)
+        Button(L10n.dismiss, action: onDismiss)
+            .buttonStyle(.ledgerQuiet)
+    }
+}
+
+/// Settles Today's note once a chat screen shows with access. Only while it is
+/// on screen: the tab bar keeps a visited chat tab alive behind the others.
+private struct SettlesChatUnlock: ViewModifier {
+    @Environment(ChatStore.self) private var store
+    @State private var isOnScreen = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { isOnScreen = true }
+            .onDisappear { isOnScreen = false }
+            .onChange(of: isOnScreen && store.capability?.available == true, initial: true) { _, isOpened in
+                if isOpened { store.settleUnlock() }
+            }
+    }
+}
+
+extension View {
+    func settlesChatUnlock() -> some View {
+        modifier(SettlesChatUnlock())
+    }
+}
+
 enum ChatPrivacyLink {
     static func url(baseURL: String) -> URL? {
         URL(string: "\(baseURL)/privacy")
