@@ -52,8 +52,10 @@ remove() {
 	docker network rm $name >/dev/null 2>&1 || true
 	docker volume rm $name-ts $name-go $name-live >/dev/null 2>&1 || true
 }
+watching=()
 finish() {
 	trap '' INT TERM HUP
+	[ ${#watching[@]} = 0 ] || kill "${watching[@]}" 2>/dev/null || true
 	[ -z "$host" ] || ssh -o "ControlPath=$work/ssh" -O exit "$host" 2>/dev/null || true
 	if [ -z "$keep" ]; then remove; else remove_helpers; fi
 	rm -rf "$work"
@@ -188,7 +190,7 @@ mapfile -t flags <"$work/flags"
 
 docker network create --internal $name >/dev/null
 docker run "${helper[@]}" --name $name-copy --network none --user 0 "${from[@]}" -v $name-ts:/trial/ts -v $name-go:/trial/go --entrypoint sh "$image" \
-	-c 'for side in ts go; do cp -a "$1/." /trial/$side/; done && chown -R sveltekit /trial/ts && chown -R "$2" /trial/go' \
+	-c 'for side in ts go; do cp -a "$1/." /trial/$side/; done && chown -R "$2" /trial' \
 	sh "$uploads" "$owner"
 
 docker run -d --name $name-db --network $name --log-driver json-file "${gentle[@]}" -e POSTGRES_USER=trial -e POSTGRES_PASSWORD=trial "$database" \
@@ -213,6 +215,44 @@ sql trial 'create database trial_go template trial_ts'
 sql trial 'create database trial_empty'
 echo '✓ copied'
 
+# What compare.ts and the report are told about memory: how much each server uses twice a second,
+# without the files the kernel only keeps until somebody needs the space, and who was killed.
+mkdir "$work/watch"
+watch_memory() {
+	# Not for ever, because --keep leaves the container and this in it.
+	while docker inspect "$1" >/dev/null 2>&1; do
+		docker exec "$1" sh -c 'cd /sys/fs/cgroup && for _ in $(seq 7200); do
+			used=$(cat memory.swap.current 2>/dev/null || echo 0)
+			[ -f memory.stat ] && stat=memory.stat || stat=memory/memory.stat
+			while read -r key bytes; do
+				case $key in anon | total_rss | total_swap) used=$((used + bytes)) ;; esac
+			done <$stat
+			echo "$(date +%s) $((used / 1048576))"
+			sleep 0.5
+		done' >>"$work/watch/$1" 2>/dev/null || true
+		sleep 1
+	done
+}
+docker events --filter type=container --filter event=oom --filter event=die \
+	--format '{{.Time}} {{.Actor.Attributes.name}} {{.Action}} {{.Actor.Attributes.exitCode}}' >"$work/watch/events" 2>&3 9>&- &
+watching+=($!)
+# memory_of <name> <in words>: the report; false when it ran out.
+memory_of() {
+	local most killed inside
+	most=$(sort -nk2 "$work/watch/$name-$1" | tail -1 | cut -d' ' -f2) || true
+	killed=$(grep -c " $name-$1 die 137" "$work/watch/events" || true)
+	inside=$(grep -c " $name-$1 oom" "$work/watch/events" || true)
+	echo "  memory of $2: up to ${most:-?} MB"
+	if [ "$killed" -gt 0 ]; then
+		echo "✗ $2 ran out of memory and was killed: $killed times"
+	elif [ "$inside" -gt 0 ]; then
+		echo "✗ $2 ran out of memory: a process it had started was killed, $inside times"
+	else
+		return 0
+	fi
+	return 1
+}
+
 # start <name> <database> <settings> [docker arguments …] -- [command …]
 start() {
 	local container=$name-$1 base=$2 file=$3
@@ -224,16 +264,24 @@ start() {
 		-e UPLOAD_DIR=/app/uploads -e "DATABASE_URL=postgres://trial:trial@$name-db:5432/$base" \
 		"${arguments[@]}" "$image" "$@" >/dev/null
 	for _ in {1..90}; do
-		if docker exec "$container" wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1; then return; fi
+		if docker exec "$container" wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
+			# From now on it comes back when it runs out of memory, as the live server does.
+			docker update --restart on-failure:20 "$container" >/dev/null
+			watch_memory "$container" 3>&- 9>&- &
+			watching+=($!)
+			return
+		fi
 		if [ "$(docker inspect -f '{{.State.Running}}' "$container")" != true ]; then break; fi
 		sleep 1
 	done
+	if [ "$(docker inspect -f '{{.State.OOMKilled}}' "$container")" = true ]; then echo "✗ $container ran out of memory"; fi
 	echo "✗ $container did not start; its log is shown here, not in the report"
 	docker logs --tail 20 "$container" >&3 2>&1
 	exit 1
 }
 compare() {
 	docker run "${helper[@]}" --name $name-compare --network $name --user "$(id -u):$(id -g)" -v "$root/backend:/app/backend:ro" -v "$root/docs:/app/docs:ro" \
+		-v "$work/watch:/watch:ro" \
 		-e "PUBLIC_APP_URL=$(sed -n 's/^PUBLIC_APP_URL=//p' "$work/safe.env")" -e "USERS=$users" -e "SHOW=$show" \
 		-e "TS_URL=http://$name-$2:3000" -e "GO_URL=http://$name-go:3000" \
 		-e "TS_DATABASE_URL=postgres://trial:trial@$name-db:5432/$3" \
@@ -246,20 +294,23 @@ echo '✓ Go starts with all settings and limits of the server, on an empty data
 docker logs $name-settings 2>&1 | sed 's/^/    /'
 docker rm -fv $name-settings >/dev/null
 
-start ts trial_ts "$work/safe.env" -v $name-ts:/app/uploads -- bun --smol ./build/index.js
+start ts trial_ts "$work/safe.env" -v $name-ts:/app/uploads "${flags[@]}" -- bun --smol ./build/index.js
 start go trial_go "$work/safe.env" -v $name-go:/app/uploads "${flags[@]}" --
-echo '✓ both servers run on their copy'
+echo '✓ both servers run on their copy, with the same limits'
 sleep 20
 result=0
 echo
 compare copies ts trial_ts || result=1
-docker stats --no-stream --format '  memory of {{.Name}}: {{.MemUsage}}' $name-ts $name-go
+memory_of ts 'the TypeScript server' || true
+memory_of go 'the Go server' || result=1
 
 echo
 echo 'The way back: the TypeScript server on the database the Go server wrote to'
-start back trial_go "$work/safe.env" -v $name-go:/app/uploads -- bun --smol ./build/index.js
+start back trial_go "$work/safe.env" -v $name-go:/app/uploads "${flags[@]}" -- bun --smol ./build/index.js
 compare back back trial_go || result=1
+memory_of back 'the TypeScript server' || true
+memory_of go 'the Go server, since its start' || result=1
 
 echo
-if [ $result = 0 ]; then echo '✓ The trial found no differences.'; else echo '✗ The trial found differences, listed above.'; fi
+if [ $result = 0 ]; then echo '✓ The trial found nothing wrong.'; else echo '✗ The trial found problems, marked ✗ above.'; fi
 exit $result

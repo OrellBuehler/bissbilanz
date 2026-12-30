@@ -9,7 +9,7 @@
  * be shown to others. With SHOW=1 it prints the values too.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import postgres from 'postgres';
 import { readArchive } from '../parity/lib/archive';
@@ -128,7 +128,74 @@ const outline = (ts: string, go: string): string[] => {
 
 const describe = (ts: string, go: string) => (show ? describeDiff(ts, go) : outline(ts, go));
 
+/** What trial.sh writes down about a server: `<second> <MB>` in a file each, and who was killed. */
+const watched = (file: string) =>
+	existsSync(`/watch/${file}`)
+		? readFileSync(`/watch/${file}`, 'utf8')
+				.trim()
+				.split('\n')
+				.map((line) => line.split(' '))
+		: [];
+const containers = {
+	ts: new URL(urls.ts).hostname,
+	go: new URL(urls.go).hostname
+};
+const memorySince = (from: number) => {
+	const since = Math.floor(from / 1000);
+	const most = SIDES.flatMap((side) => {
+		const used = watched(containers[side]).filter(([at]) => Number(at) >= since);
+		return used.length > 0 ? [`${side} ${Math.max(...used.map(([, mb]) => Number(mb)))} MB`] : [];
+	});
+	const ends = SIDES.flatMap((side) => {
+		const events = watched('events').filter(
+			([at, name]) => Number(at) >= since && name === containers[side]
+		);
+		if (events.length === 0) return [];
+		const full = events.some(([, , action, code]) => action === 'oom' || code === '137');
+		return [`\n  ✗ ${side} ${full ? 'ran out of memory' : 'ended'} here and was started again`];
+	});
+	return (most.length > 0 ? `, memory up to ${most.join(' and ')}` : '') + ends.join('');
+};
+
+const restarts: Record<Side, number> = { ts: 0, go: 0 };
+const broken = new Map<string, number>();
+/** Waits for a server that Docker starts again; what stopped it from answering, if it does not. */
+const waitFor = async (side: Side) => {
+	let reason = '';
+	for (let i = 0; i < 90; i++) {
+		await Bun.sleep(1000);
+		try {
+			const { ok, status } = await fetch(`${urls[side]}/api/health`);
+			if (ok) return '';
+			reason = `status ${status}`;
+		} catch (error) {
+			reason = (error as { code?: string }).code ?? 'no connection';
+		}
+	}
+	return reason;
+};
+
 const send = async (side: Side, user: User | null, call: Call): Promise<Answer> => {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			return await request(side, user, call);
+		} catch (error) {
+			const { code, name } = error as Error & { code?: string };
+			const what = `${side} ${code ?? name}`;
+			broken.set(what, (broken.get(what) ?? 0) + 1);
+			restarts[side]++;
+			const reason = await waitFor(side);
+			if (reason) throw new Stop(`${side} does not answer any more (${reason})`);
+			const reads = (call.method ?? 'GET') === 'GET' || call.path === '/api/mcp';
+			// Whether the change was made before the connection broke, nobody knows.
+			if (!reads || attempt === 3) {
+				return { status: 0, headers: new Headers(), bytes: new Uint8Array(), ms: 0 };
+			}
+		}
+	}
+};
+
+const request = async (side: Side, user: User | null, call: Call): Promise<Answer> => {
 	const headers = new Headers({
 		host,
 		'x-forwarded-for': '192.0.2.1',
@@ -182,6 +249,7 @@ const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 /** Sends a request to both servers and counts whether the answers are the same. */
 const ask = async (user: User | null, call: Call) => {
 	const route = `${call.method ?? 'GET'} ${call.route}`;
+	const before = restarts.ts + restarts.go;
 	const [ts, go] = await Promise.all(SIDES.map((side) => send(side, user, call)));
 	times.ts.push(ts.ms);
 	times.go.push(go.ms);
@@ -191,7 +259,10 @@ const ask = async (user: User | null, call: Call) => {
 		refused.set(what, (refused.get(what) ?? 0) + 1);
 	}
 	if (ts.status !== go.status) {
-		count(route, 'different', [`status: ts ${ts.status}, go ${go.status}`]);
+		// A server that was started again knows no MCP session.
+		if (call.path === '/api/mcp' && restarts.ts + restarts.go > before) return { ts, go };
+		const said = ({ status }: Answer) => (status === 0 ? 'no answer' : status);
+		count(route, 'different', [`status: ts ${said(ts)}, go ${said(go)}`]);
 		return { ts, go };
 	}
 	const page = (ts.headers.get('content-type') ?? '').startsWith('text/html');
@@ -411,13 +482,19 @@ const readTools = async (user: User) => {
 			headers
 		});
 	};
-	const opened = await rpc('initialize', 'initialize', {
-		protocolVersion: '2025-11-25',
-		capabilities: {},
-		clientInfo: { name: 'trial', version: '1' }
-	});
-	for (const side of SIDES) session[side] = opened[side].headers.get('mcp-session-id') ?? '';
-	if (opened.ts.status !== 200) return;
+	let from = 0;
+	const open = async () => {
+		session.ts = session.go = '';
+		from = restarts.ts + restarts.go;
+		const opened = await rpc('initialize', 'initialize', {
+			protocolVersion: '2025-11-25',
+			capabilities: {},
+			clientInfo: { name: 'trial', version: '1' }
+		});
+		for (const side of SIDES) session[side] = opened[side].headers.get('mcp-session-id') ?? '';
+		return opened.ts.status === 200;
+	};
+	if (!(await open())) return;
 	const spec = JSON.parse(
 		readFileSync(join(import.meta.dirname, '../../docs/mcp-tools.json'), 'utf8')
 	);
@@ -454,6 +531,7 @@ const readTools = async (user: User) => {
 					.map((key) => [key, values[key]])
 			);
 			if (Object.values(args).includes(undefined)) continue;
+			if (restarts.ts + restarts.go !== from) await open();
 			await rpc(name, 'tools/call', { name, arguments: args });
 		}
 	}
@@ -674,7 +752,8 @@ const step = async (name: string, run: () => Promise<unknown>) => {
 	console.log(
 		`${bad === 0 ? '✓' : '✗'} ${name}: ${total('same') - same} answers the same, ${bad} different` +
 			(reordered > 0 ? `, ${reordered} the same in another order` : '') +
-			`, ${((Date.now() - from) / 1000).toFixed(0)} s`
+			`, ${((Date.now() - from) / 1000).toFixed(0)} s` +
+			memorySince(from)
 	);
 };
 
@@ -754,6 +833,10 @@ const main = async () => {
 	console.log(
 		`answer times, both asked at once: ts ${at('ts', 0.5)} ms (95 %: ${at('ts', 0.95)}), go ${at('go', 0.5)} ms (95 %: ${at('go', 0.95)})`
 	);
+	if (broken.size > 0) {
+		console.log('\nConnections that broke, tried again when the server was back:');
+		for (const [what, n] of [...broken].sort()) console.log(`    ${what}: ${n}`);
+	}
 	if (refused.size > 0) {
 		console.log('\nRefused by both, which is part of the comparison:');
 		for (const [what, n] of [...refused].sort()) console.log(`    ${what}: ${n}`);
