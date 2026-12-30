@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.Test
@@ -205,6 +206,25 @@ class TrainingRepositoryTest {
             coVerify(exactly = 1) { api.getTrainingSessions(null) }
             coVerify(exactly = 1) { api.getTrainingSessions(today.minusDays(90).toString()) }
             assertEquals(listOf("old"), ids())
+        }
+
+    @Test
+    fun onceAWeekTheWholeHistoryIsReadAgain() =
+        runTest {
+            serverHas(workout("deleted-elsewhere", today.minusDays(200)))
+            repository.refresh()
+            serverHas(workout("late-entry", today.minusDays(150)))
+            val meta = cacheDb.bissbilanzDatabaseQueries
+            val lately = Instant.now().minus(Duration.ofDays(6)).toString()
+            meta.upsertSyncMeta(TrainingRepository.SYNC_META, lately)
+            repository.refresh()
+            assertTrue("deleted-elsewhere" in ids())
+            assertEquals(lately, meta.selectSyncMeta(TrainingRepository.SYNC_META).executeAsOne())
+
+            meta.upsertSyncMeta(TrainingRepository.SYNC_META, Instant.now().minus(Duration.ofDays(8)).toString())
+            repository.refresh()
+            assertEquals(listOf("late-entry"), ids())
+            coVerify(exactly = 2) { api.getTrainingSessions(null) }
         }
 
     @Test

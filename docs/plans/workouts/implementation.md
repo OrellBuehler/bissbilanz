@@ -195,7 +195,7 @@ day    = max(0, activityCalories - linked) + sum of net_kcal      (finished sess
 | Android | `10.sqm` plus schema snapshot: one table `CachedTraining(kind, id, date, startedAt, updatedAt, jsonData)`; two operations, `UpsertTraining` and `DeleteTraining`                                                                           |
 | iOS     | `LocalSchemaV6` with one model `LocalTrainingDocument`, same fields, all optional or defaulted for CloudKit. First freeze the list used by V4 and V5: both read `LocalStore.dataModels`, so adding a model there would change old versions |
 
-- **History on the phone:** all sessions once, then the last 90 days on each refresh (A). A deletion older than that shows up after the next full load.
+- **History on the phone:** all sessions first and once a week, the last 90 days on every refresh in between (A). So an older workout that was entered late, imported, merged in or deleted elsewhere shows up within a week.
 - **Local mode and first sign-in:** both `LocalDataMigrator`s upload exercises, plans, goals, sessions, measurements, ids unchanged. Preferences go along only if set locally. Sleep is the template; recorded fasts are not migrated today.
 - **Downgrade:** `AccountDowngrader` on both apps downloads all five kinds; `getAccountDataRange` must include session and measurement dates, or old workouts are missed.
 - **Export and import:** five new arrays and `csv/training-sets.csv` with one row per set, pain included. Import by id. `EXPORT_FORMAT_VERSION` stays 1 (only additions).

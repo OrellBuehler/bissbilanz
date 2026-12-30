@@ -169,6 +169,25 @@ describe('reading workouts', () => {
 		expect(await db.trainingSessions.get('old')).toBeDefined();
 	});
 
+	test('once a week the whole history is read again, for old workouts of other devices', async () => {
+		const day = 86_400_000;
+		const read = async (daysAgo: number) => {
+			const at = Date.now() - daysAgo * day;
+			await db.syncMeta.put({ tableName: 'trainingHistory', lastSyncedAt: at });
+			calls = [];
+			await trainingService.refreshSessions();
+			const kept = (await db.syncMeta.get('trainingHistory'))?.lastSyncedAt === at;
+			return { everything: !calls[0].path.includes('from='), kept };
+		};
+		await db.trainingSessions.put(row('deleted', { date: '2020-01-01' }) as never);
+		answer = () =>
+			json(200, { sessions: [row('merged', { date: '2020-02-01' })], nextBefore: null });
+		expect(await read(6)).toEqual({ everything: false, kept: true });
+		expect(await db.trainingSessions.get('deleted')).toBeDefined();
+		expect(await read(8)).toEqual({ everything: true, kept: false });
+		expect(await db.trainingSessions.toCollection().primaryKeys()).toEqual(['merged']);
+	});
+
 	test('an upload before the first refresh does not hide the older workouts', async () => {
 		answer = () => json(200, { success: true });
 		await trainingService.saveSession(row('s1'));
@@ -208,7 +227,7 @@ describe('reading workouts', () => {
 	])('a change %s brings the copy of the server back, however old', async (_, status, headers) => {
 		const old = { date: '2020-01-01', startedAt: '2020-01-01T17:00:00.000Z' };
 		const theirs = row('s1', { ...old, doc: sessionDoc({ notes: 'theirs' }) });
-		await db.syncMeta.put({ tableName: 'trainingHistory', lastSyncedAt: 1 });
+		await db.syncMeta.put({ tableName: 'trainingHistory', lastSyncedAt: Date.now() });
 		await trainingService.saveSession({ ...note('s1', 'mine'), ...old });
 		answer = (call) =>
 			call.method === 'GET'

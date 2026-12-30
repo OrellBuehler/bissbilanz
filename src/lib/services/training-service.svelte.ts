@@ -14,8 +14,10 @@ import { lastSetsOf, type LastTime } from '$lib/training/session';
 import { TRAINING_SCHEMA_VERSION } from '$lib/training/types';
 import type { DexieTrainingExercise, DexieTrainingSession } from '$lib/db/types';
 
-/** Every refresh after the first one covers this many days. */
+/** Between two reads of the whole history a refresh covers this many days. */
 const REFRESH_DAYS = 90;
+/** So often the whole history is read again: an old workout can change on another device too. */
+const HISTORY_INTERVAL_MS = 7 * 86_400_000;
 const PAGE = 100;
 
 /**
@@ -69,15 +71,16 @@ async function fetchSessions(from?: string): Promise<DexieTrainingSession[] | nu
 	return rows;
 }
 
-/** All workouts the first time, the last 90 days after that. False without an answer. */
+/** All workouts the first time and once a week, the last 90 days otherwise. False without an answer. */
 async function refreshSessions(): Promise<boolean> {
 	if (!browser) return false;
-	const known = await db.syncMeta.get(TRAINING_HISTORY_KEY);
-	const from = known ? shiftDate(today(), -REFRESH_DAYS) : undefined;
+	const read = await db.syncMeta.get(TRAINING_HISTORY_KEY);
+	const isRecent = read && Date.now() - read.lastSyncedAt < HISTORY_INTERVAL_MS;
+	const from = isRecent ? shiftDate(today(), -REFRESH_DAYS) : undefined;
 	return refreshTable<DexieTrainingSession>({
 		table: db.trainingSessions,
 		syncTableName: 'trainingSessions',
-		refreshedKey: TRAINING_HISTORY_KEY,
+		refreshedKey: from ? undefined : TRAINING_HISTORY_KEY,
 		keepParked: true,
 		writtenMeanwhile: await changedFromNow('trainingSessions'),
 		fetchServer: () => fetchSessions(from),

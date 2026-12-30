@@ -31,6 +31,8 @@ import kotlinx.datetime.todayIn
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 /**
  * Workouts and own exercises. A document is replaced as a whole under an id the client chose,
@@ -81,19 +83,22 @@ class TrainingRepository(
             .map { rows -> rows.mapNotNull { json.decodeOrNull<TrainingExercise>(it.jsonData) } }
 
     /**
-     * All workouts the first time, the last [REFRESH_DAYS] days after that, and the own exercises.
+     * All workouts the first time and once a week, the last [REFRESH_DAYS] days otherwise, and the
+     * own exercises.
      * False when the server did not answer.
      */
     suspend fun refresh(): Boolean {
         if (appModeManager.isLocal) return true
         return try {
-            val known = cacheDb.bissbilanzDatabaseQueries.selectSyncMeta(SYNC_META).executeAsOneOrNull() != null
+            val now = Clock.System.now()
+            val read = cacheDb.bissbilanzDatabaseQueries.selectSyncMeta(SYNC_META).executeAsOneOrNull()
+            val isRecent = read != null && now - Instant.parse(read) < HISTORY_INTERVAL
             val from =
                 Clock.System
                     .todayIn(TimeZone.currentSystemDefault())
                     .minus(DatePeriod(days = REFRESH_DAYS))
                     .toString()
-                    .takeIf { known }
+                    .takeIf { isRecent }
             val changed = changedFromNow()
             val sessions = api.getTrainingSessions(from)
             val exercises = api.getTrainingExercises()
@@ -104,8 +109,8 @@ class TrainingRepository(
                 inWindow = { from == null || (it ?: "") >= from },
             ) { cache(it) }
             replaceRows(TrainingKind.EXERCISE, exercises.associate { it.id to it }, changed) { cache(it) }
-            withContext(Dispatchers.IO) {
-                cacheDb.bissbilanzDatabaseQueries.upsertSyncMeta(SYNC_META, Clock.System.now().toString())
+            if (from == null) {
+                withContext(Dispatchers.IO) { cacheDb.bissbilanzDatabaseQueries.upsertSyncMeta(SYNC_META, now.toString()) }
             }
             true
         } catch (e: Exception) {
@@ -232,10 +237,13 @@ class TrainingRepository(
     }
 
     companion object {
-        /** Marked once all workouts were read. */
+        /** When all workouts were read last. */
         const val SYNC_META = "training"
 
-        /** Every refresh after the first one covers this many days. */
+        /** Between two reads of the whole history a refresh covers this many days. */
         private const val REFRESH_DAYS = 90
+
+        /** So often the whole history is read again: an old workout can change on another device too. */
+        private val HISTORY_INTERVAL = 7.days
     }
 }

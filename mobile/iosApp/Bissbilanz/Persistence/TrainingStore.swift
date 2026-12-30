@@ -5,10 +5,12 @@ import SwiftData
 /// queue and the moves between Local mode and an account.
 @MainActor
 enum TrainingStore {
-    /// Set once the whole history was loaded; every refresh after that covers the last
-    /// `refreshDays` days.
+    /// When the whole history was read last; between two such reads a refresh covers the last
+    /// `refreshDays` days. It is read again once a week, since an old workout can change on
+    /// another device too.
     static let loadedKey = "training_history_loaded"
     static let refreshDays = 90
+    static let historyInterval: TimeInterval = 7 * 86400
 
     static func forgetRefresh(_ defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: loadedKey)

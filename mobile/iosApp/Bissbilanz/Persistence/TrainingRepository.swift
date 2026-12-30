@@ -95,15 +95,18 @@ final class TrainingRepository {
 
     // MARK: - Refresh (API → store)
 
-    /// All workouts the first time, the last 90 days after that, and the own exercises. In Local
-    /// mode iCloud brings the changes of other devices into the store, which is read again.
+    /// All workouts the first time and once a week, the last 90 days otherwise, and the own
+    /// exercises. In Local mode iCloud brings the changes of other devices into the store, which
+    /// is read again.
     func refresh() async throws {
         guard !appMode.isLocal else {
             if sessions != nil { await load() }
             return
         }
-        let from = defaults.bool(forKey: TrainingStore.loadedKey)
-            ? DateFormatting.isoDay(daysBefore: TrainingStore.refreshDays) : nil
+        let now = AppClock.now
+        let read = defaults.object(forKey: TrainingStore.loadedKey) as? Date
+        let isRecent = read.map { now.timeIntervalSince($0) < TrainingStore.historyInterval } ?? false
+        let from = isRecent ? DateFormatting.isoDay(daysBefore: TrainingStore.refreshDays) : nil
         // A write that was sent while the server was asked has left the queue, but its answer
         // does not have it yet.
         let before = writes
@@ -123,7 +126,7 @@ final class TrainingRepository {
             TrainingStore.upsert($0, in: context)
         }
         save()
-        defaults.set(true, forKey: TrainingStore.loadedKey)
+        if from == nil { defaults.set(now, forKey: TrainingStore.loadedKey) }
         await load()
     }
 

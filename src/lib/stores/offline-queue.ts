@@ -322,11 +322,11 @@ export async function discardFailed(): Promise<void> {
 	});
 }
 
-/** Marked in `syncMeta` once all workouts were read. */
+/** Marked in `syncMeta` when all workouts were read. */
 export const TRAINING_HISTORY_KEY = 'trainingHistory';
 
 /**
- * After the first refresh, workouts are read for the last 90 days only. A change that was
+ * Most refreshes read the workouts of the last 90 days only. A change that was
  * given up may be to an older one, so the next refresh reads all of them again.
  */
 export async function forgetRefreshOf(item: QueuedRequest): Promise<void> {

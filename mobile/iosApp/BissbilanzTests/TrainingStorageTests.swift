@@ -66,7 +66,7 @@ struct TrainingStorageTests {
 
     // MARK: - Repository
 
-    @Test("The whole history is read once, the last 90 days after that")
+    @Test("The whole history is read first, the last 90 days after that")
     func refreshWindows() async throws {
         let harness = try RepositoryHarness()
         let repository = harness.trainingRepository
@@ -83,6 +83,28 @@ struct TrainingStorageTests {
         #expect(queries.first?.contains("from=") == false)
         let from = DateFormatting.isoDay(daysBefore: TrainingStore.refreshDays)
         #expect(queries.last?.contains("from=\(from)") == true)
+    }
+
+    @Test("Once a week the whole history is read again")
+    func weeklyRead() async throws {
+        let harness = try RepositoryHarness()
+        let repository = harness.trainingRepository
+        try stubServer(harness, sessions: [TrainingSamples.session(id: "deleted elsewhere", date: "2020-01-01")])
+        try await repository.refresh()
+        try stubServer(harness, sessions: [TrainingSamples.session(id: "late entry", date: "2020-02-01")])
+
+        let day: TimeInterval = 86400
+        let lately = AppClock.now.addingTimeInterval(-6 * day)
+        harness.defaults.set(lately, forKey: TrainingStore.loadedKey)
+        try await repository.refresh()
+        #expect(repository.sessions?.contains { $0.id == "deleted elsewhere" } == true)
+        #expect(harness.defaults.object(forKey: TrainingStore.loadedKey) as? Date == lately)
+
+        harness.defaults.set(AppClock.now.addingTimeInterval(-8 * day), forKey: TrainingStore.loadedKey)
+        try await repository.refresh()
+        #expect(repository.sessions?.map(\.id) == ["late entry"])
+        let queries = harness.recordedQueries("GET", Self.sessionsPath)
+        #expect(queries.map { $0.contains("from=") } == [false, true, false])
     }
 
     @Test("Every page is read")
