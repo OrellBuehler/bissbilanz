@@ -122,6 +122,34 @@ describe('preferences assistant options (integration)', () => {
 	});
 });
 
+describe('preferences chat approvals (integration)', () => {
+	it('asks for everything by default and stores each approval on its own', async () => {
+		const { updatePreferences, getPreferences } = await import('$lib/server/preferences');
+		const { NO_CHAT_APPROVALS, loadChatApprovals } =
+			await import('$lib/server/claude/chat/approvals');
+		expect(await loadChatApprovals(userId)).toEqual(NO_CHAT_APPROVALS);
+
+		await updatePreferences(userId, { chatAutoApproveDiaryDeletes: true });
+		expect(await loadChatApprovals(userId)).toEqual({ ...NO_CHAT_APPROVALS, diaryDeletes: true });
+		expect(await getPreferences(userId)).toMatchObject({
+			chatAutoApproveAll: false,
+			chatAutoApproveDiaryDeletes: true,
+			chatAutoApproveLibraryDeletes: false,
+			chatAutoApproveLibraryChanges: false,
+			chatAutoApproveBulkChanges: false,
+			chatAutoApprovePreferences: false
+		});
+
+		await updatePreferences(userId, { chatAutoApproveAll: true });
+		await updatePreferences(userId, { showChartWidget: false });
+		expect(await loadChatApprovals(userId)).toEqual({
+			...NO_CHAT_APPROVALS,
+			all: true,
+			diaryDeletes: true
+		});
+	});
+});
+
 describe('preferences todayHeroFigure (integration)', () => {
 	it('defaults to remaining, stores a choice and keeps it through other updates', async () => {
 		const { updatePreferences, getPreferences } = await import('$lib/server/preferences');

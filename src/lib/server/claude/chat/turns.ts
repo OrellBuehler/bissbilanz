@@ -17,6 +17,7 @@ import {
 	MAX_USER_MESSAGES_PER_CONVERSATION
 } from './constants';
 import { appendEvents, type ChatMessageView, type ChatPart } from './events';
+import type { ChatApprovals } from './approvals';
 import { buildUserContent } from './prompt';
 import { serializeMessage, serializeRun } from './store';
 import { appendRaw, transcriptSize } from './transcript';
@@ -33,6 +34,7 @@ export type Turn = {
 	// The user's time zone preference and the moment they wrote the message.
 	timeZone: string;
 	writtenAt: Date;
+	approvals: ChatApprovals;
 };
 
 export type StoredTurn = { message: ChatMessageView; run: ChatRun; seq: number };
@@ -93,7 +95,8 @@ export async function storeTurn(
 			timeZone: turn.timeZone,
 			viewedDate: turn.context.date,
 			deviceTimeZone: turn.context.timezone,
-			locale: turn.context.locale
+			locale: turn.context.locale,
+			approvals: turn.approvals
 		}
 	);
 	await tx.insert(chatMessageLog).values({ userId: turn.userId });

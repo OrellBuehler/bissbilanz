@@ -12,6 +12,7 @@ import {
 	claudeAccess,
 	recipeIngredients,
 	recipes,
+	userPreferences,
 	users,
 	type ChatRun,
 	type ChatToolCall
@@ -24,6 +25,7 @@ import {
 	RETRY_DELAYS_MS,
 	TEXT_FLUSH_MS
 } from '$lib/server/claude/chat/constants';
+import type { ChatApprovals } from '$lib/server/claude/chat/approvals';
 import { subscribeConversation } from '$lib/server/claude/chat/events';
 import {
 	DECLINED_RESULT,
@@ -199,7 +201,8 @@ const T = {
 	foods: getTableName(foods),
 	recipes: getTableName(recipes),
 	access: getTableName(claudeAccess),
-	users: getTableName(users)
+	users: getTableName(users),
+	preferences: getTableName(userPreferences)
 };
 
 const NOW = new Date('2026-11-18T10:00:00Z');
@@ -293,7 +296,8 @@ const fresh = () => ({
 	insertConflicts: 0,
 	claimOk: true,
 	callSeq: 0,
-	lastCall: null as ChatToolCall | null
+	lastCall: null as ChatToolCall | null,
+	approvals: {} as Partial<ChatApprovals>
 });
 let state = fresh();
 
@@ -322,6 +326,8 @@ const route = (query: Query): unknown => {
 			return (state.leaseSeq.length > 0 ? state.leaseSeq.shift() : state.lease)
 				? [{ id: 'run-1' }]
 				: [];
+		case `select:${T.preferences}`:
+			return [state.approvals];
 		case `select:${T.entries}`:
 			return state.hasEntries ? [{ id: 'entry-1' }] : [];
 		case `select:${T.ingredients}`:
@@ -2677,6 +2683,99 @@ describe('which calls wait for the user', () => {
 			script(message([toolUse('delete_entry', { entryId: 'e1' }, 'toolu_1')], 'tool_use'));
 			await go();
 			expect(insertsOf(T.toolCalls)[0]).toMatchObject({ kind: 'confirm' });
+		});
+
+		test('keeps going past the cap once many changes are approved', async () => {
+			state.writeCount = MAX_UNCONFIRMED_WRITES_PER_RUN;
+			state.approvals = { bulkChanges: true };
+			script(
+				message([logFood('toolu_1'), logFood('toolu_2')], 'tool_use'),
+				message([text('Done')])
+			);
+			await go();
+			expect(insertsOf(T.toolCalls).map((values) => values.kind)).toEqual(['write', 'write']);
+			expect(mcp.callTool).toHaveBeenCalledTimes(2);
+			expect(h.buildActionPreview).not.toHaveBeenCalled();
+		});
+
+		test('an approved delete counts towards the cap and asks once it is reached', async () => {
+			state.writeCount = MAX_UNCONFIRMED_WRITES_PER_RUN - 1;
+			state.approvals = { diaryDeletes: true };
+			h.buildActionPreview.mockResolvedValue(asked({ entryId: 'e2' }));
+			script(
+				message(
+					[
+						toolUse('delete_entry', { entryId: 'e1' }, 'toolu_1'),
+						toolUse('delete_entry', { entryId: 'e2' }, 'toolu_2')
+					],
+					'tool_use'
+				)
+			);
+			await go();
+			expect(insertsOf(T.toolCalls).map((values) => values.kind)).toEqual(['write', 'confirm']);
+			expect(mcp.callTool).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	describe('what the user approved for good', () => {
+		const deleteFood = { foodId: FOOD, force: true };
+
+		test.each([
+			['an approved kind', 'delete_entry', { entryId: 'e1' }, { diaryDeletes: true }],
+			['everything', 'delete_entry', { entryId: 'e1' }, { all: true }],
+			[
+				'a write that would ask',
+				'update_recipe',
+				{ recipeId: RECIPE, steps: [] },
+				{ libraryChanges: true }
+			],
+			[
+				'both kinds of a forced delete',
+				'delete_food',
+				deleteFood,
+				{ libraryDeletes: true, diaryDeletes: true }
+			]
+		] as const)('runs without a card: %s', async (_, name, input, approvals) => {
+			state.approvals = approvals;
+			script(
+				message([toolUse(name, { ...input }, 'toolu_1')], 'tool_use'),
+				message([text('Done')])
+			);
+			await go();
+			expect(insertsOf(T.toolCalls)[0]).toMatchObject({ kind: 'write' });
+			expect(mcp.callTool).toHaveBeenCalledWith(name, input);
+			expect(h.buildActionPreview).not.toHaveBeenCalled();
+			expect(appended().map((event) => event.type)).not.toContain('action_required');
+			expect(h.finalizeRun).toHaveBeenCalledWith(
+				'run-1',
+				expect.objectContaining({ status: 'completed' })
+			);
+		});
+
+		test.each([
+			['another kind', 'delete_entry', { entryId: 'e1' }, { libraryDeletes: true }],
+			[
+				'one of the two kinds of a forced delete',
+				'delete_food',
+				deleteFood,
+				{ libraryDeletes: true }
+			]
+		] as const)('still asks when the user approved only %s', async (_, name, input, approvals) => {
+			state.approvals = approvals;
+			h.buildActionPreview.mockResolvedValue(asked(input));
+			script(message([toolUse(name, { ...input }, 'toolu_1')], 'tool_use'));
+			await go();
+			expect(insertsOf(T.toolCalls)[0]).toMatchObject({ kind: 'confirm' });
+			expect(mcp.callTool).not.toHaveBeenCalled();
+		});
+
+		test('does not look the approvals up for a call that never asks', async () => {
+			script(
+				message([toolUse('log_food', { foodId: 'f1', servings: 1 }, 'toolu_1')], 'tool_use'),
+				message([text('Done')])
+			);
+			await go();
+			expect(select(T.preferences)).toBe(0);
 		});
 	});
 });

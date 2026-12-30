@@ -276,6 +276,12 @@ class PreferencesRepository(
                 } ?: current.aiTaskProcessor,
             aiTaskProcessorKind = update.aiTaskProcessor?.value ?: current.aiTaskProcessorKind,
             aiTaskAutoLog = update.aiTaskAutoLog ?: current.aiTaskAutoLog,
+            chatAutoApproveAll = update.chatAutoApproveAll ?: current.chatAutoApproveAll,
+            chatAutoApproveDiaryDeletes = update.chatAutoApproveDiaryDeletes ?: current.chatAutoApproveDiaryDeletes,
+            chatAutoApproveLibraryDeletes = update.chatAutoApproveLibraryDeletes ?: current.chatAutoApproveLibraryDeletes,
+            chatAutoApproveLibraryChanges = update.chatAutoApproveLibraryChanges ?: current.chatAutoApproveLibraryChanges,
+            chatAutoApproveBulkChanges = update.chatAutoApproveBulkChanges ?: current.chatAutoApproveBulkChanges,
+            chatAutoApprovePreferences = update.chatAutoApprovePreferences ?: current.chatAutoApprovePreferences,
             biologicalSex =
                 if (PreferencesField.BIOLOGICAL_SEX in cleared) {
                     null

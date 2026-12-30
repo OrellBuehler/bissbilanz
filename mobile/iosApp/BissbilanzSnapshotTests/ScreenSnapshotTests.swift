@@ -78,6 +78,14 @@ extension SnapshotTests {
             try await snapshotScreen(locale: .de, styles: [.light]) { ReferenceEditorHost() }
         }
 
+        @Test func chatApprovals() async throws {
+            try await snapshotScreen(whole: true) { ChatApprovalsHost(isAllOn: false) }
+        }
+
+        @Test func chatApprovalsGerman() async throws {
+            try await snapshotScreen(locale: .de, styles: [.light], whole: true) { ChatApprovalsHost(isAllOn: true) }
+        }
+
         @Test func mealPlan() async throws {
             try await snapshotScreen(whole: true, prepare: { $0.seedPlan() }) { NavigableTab.mealPlan.tabRoot }
         }
@@ -254,6 +262,30 @@ private struct ReferenceValueRowsHost: View {
         preferences.nutrientReferenceSet = set
         preferences.customNutrientReferences = custom
         return preferences
+    }
+}
+
+/// The chat's approvals under their settings row: one kind on, or everything.
+private struct ChatApprovalsHost: View {
+    @State private var preferences: Preferences
+
+    init(isAllOn: Bool) {
+        var preferences = Preferences.defaults
+        preferences.chatAutoApproveAll = isAllOn
+        preferences.chatAutoApproveDiaryDeletes = true
+        _preferences = State(initialValue: preferences)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            LedgerFormSection(L10n.settingsSectionIntegrations, endsOnRow: true) {
+                SettingsChatApprovalsRow(preferences: $preferences)
+            }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 8)
+            ChatApprovalsSheet(preferences: $preferences)
+        }
+        .ledgerScreenBackground()
     }
 }
 

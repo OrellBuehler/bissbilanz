@@ -223,9 +223,10 @@
 				or recipe, changing a recipe's ingredients or steps (or the servings or cooked weight of a
 				recipe that has diary entries), changing a supplement's ingredients, replacing the time
 				windows for favourites, removing visible nutrients or pinned insights, anything the
-				assistant wants to force, and every change after the first ten in one answer. Photos you
-				attach are copied into the chat, and the conversations and their photos stay stored until
-				you delete them.
+				assistant wants to force, and every change after the first ten in one answer. You can turn
+				this confirmation off for single kinds of changes or for all of them in the chat approvals;
+				the assistant then makes them at once. Photos you attach are copied into the chat, and the
+				conversations and their photos stay stored until you delete them.
 			</p>
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">AI model providers</h2>

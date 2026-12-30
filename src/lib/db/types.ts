@@ -242,6 +242,12 @@ export type DexieUserPreferences = {
 	aiWebResearch?: boolean;
 	aiRealServings?: boolean;
 	aiTaskCreateFoods?: boolean;
+	chatAutoApproveAll?: boolean;
+	chatAutoApproveDiaryDeletes?: boolean;
+	chatAutoApproveLibraryDeletes?: boolean;
+	chatAutoApproveLibraryChanges?: boolean;
+	chatAutoApproveBulkChanges?: boolean;
+	chatAutoApprovePreferences?: boolean;
 	favoriteMealTimeframes: DexieFavoriteMealTimeframe[];
 };
 

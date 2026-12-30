@@ -734,6 +734,20 @@ export const userPreferences = pgTable(
 		aiWebResearch: boolean('ai_web_research').notNull().default(true),
 		aiRealServings: boolean('ai_real_servings').notNull().default(true),
 		aiTaskCreateFoods: boolean('ai_task_create_foods').notNull().default(true),
+		// What the assistant chat may do without a confirmation card. See
+		// claude/chat/approvals.ts; everything asks by default.
+		chatAutoApproveAll: boolean('chat_auto_approve_all').notNull().default(false),
+		chatAutoApproveDiaryDeletes: boolean('chat_auto_approve_diary_deletes')
+			.notNull()
+			.default(false),
+		chatAutoApproveLibraryDeletes: boolean('chat_auto_approve_library_deletes')
+			.notNull()
+			.default(false),
+		chatAutoApproveLibraryChanges: boolean('chat_auto_approve_library_changes')
+			.notNull()
+			.default(false),
+		chatAutoApproveBulkChanges: boolean('chat_auto_approve_bulk_changes').notNull().default(false),
+		chatAutoApprovePreferences: boolean('chat_auto_approve_preferences').notNull().default(false),
 		// The big number on Today: 'remaining' | 'eaten' | 'budget' ($lib/utils/today-hero).
 		todayHeroFigure: text('today_hero_figure').notNull().default('remaining'),
 		// Micronutrient reference values: 'us' | 'ch' | 'custom' ($lib/analytics/nutrient-reference-sets).

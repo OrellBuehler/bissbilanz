@@ -7,6 +7,7 @@
 	import ResponsiveModal from '$lib/components/ui/responsive-modal/ResponsiveModal.svelte';
 	import FormField from '$lib/components/ledger/FormField.svelte';
 	import OutlinedField from '$lib/components/ledger/OutlinedField.svelte';
+	import ChatApprovalsDialog from './ChatApprovalsDialog.svelte';
 	import ChatPrivacyBody from './ChatPrivacyBody.svelte';
 	import { chatService } from '$lib/services/chat-service.svelte';
 	import { chatDialogs } from '$lib/stores/chat-dialogs.svelte';
@@ -94,6 +95,10 @@
 >
 	<ChatPrivacyBody />
 </ResponsiveModal>
+
+<ChatApprovalsDialog
+	bind:open={() => chatDialogs.approvals, (open) => !open && chatDialogs.closeApprovals()}
+/>
 
 <AlertDialog.Root
 	bind:open={() => chatDialogs.deleting !== null, (open) => !open && chatDialogs.closeDelete()}

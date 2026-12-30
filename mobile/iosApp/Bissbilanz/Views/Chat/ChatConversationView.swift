@@ -11,6 +11,7 @@ struct ChatConversationView: View {
     var onOpen: (ChatRoute) -> Void
 
     @Environment(ChatStore.self) private var store
+    @Environment(PreferencesRepository.self) private var preferencesRepository
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,6 +28,9 @@ struct ChatConversationView: View {
     @State private var scrollToBottom = 0
     @State private var wasBackgrounded = false
     @State private var showAbout = false
+    @State private var showApprovals = false
+    /// Read for the approvals in the menu, which are gone while they are unknown.
+    @State private var preferences: Preferences = .defaults
     @State private var showRename = false
     @State private var renameText = ""
     @State private var showDelete = false
@@ -84,6 +88,9 @@ struct ChatConversationView: View {
             .task(id: route.id) {
                 await store.open(route)
             }
+            .task {
+                await loadPreferences()
+            }
             .onDisappear {
                 store.close(route.id)
             }
@@ -103,6 +110,10 @@ struct ChatConversationView: View {
             }
             .sheet(isPresented: $showAbout) {
                 ChatAboutSheet()
+                    .ledgerSheet()
+            }
+            .sheet(isPresented: $showApprovals) {
+                ChatApprovalsSheet(preferences: $preferences)
                     .ledgerSheet()
             }
             .alert(L10n.chatRenameTitle, isPresented: $showRename) {
@@ -348,6 +359,14 @@ struct ChatConversationView: View {
             } label: {
                 Label(L10n.chatRename, systemImage: "pencil")
             }
+            if ChatApproval.isConfigurable(preferences, capability: store.capability) {
+                Button {
+                    preferences = preferencesRepository.preferences() ?? preferences
+                    showApprovals = true
+                } label: {
+                    Label(L10n.chatApprovals, systemImage: "checklist")
+                }
+            }
             Button {
                 showAbout = true
             } label: {
@@ -367,6 +386,14 @@ struct ChatConversationView: View {
     }
 
     // MARK: - Actions
+
+    /// The stored copy, or the server's while that one predates the approvals.
+    private func loadPreferences() async {
+        preferences = preferencesRepository.preferences() ?? .defaults
+        guard preferences.chatAutoApproveAll == nil else { return }
+        try? await preferencesRepository.refresh()
+        preferences = preferencesRepository.preferences() ?? .defaults
+    }
 
     private func send(_ text: String, _ images: [UIImage]) {
         followsBottom = true

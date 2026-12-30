@@ -52,7 +52,8 @@ const h = vi.hoisted(() => ({
 	ownsUpload: vi.fn(),
 	usedUploadBytes: vi.fn(),
 	uploadQuotaBytes: vi.fn(),
-	getUserTimeZone: vi.fn()
+	getUserTimeZone: vi.fn(),
+	loadChatApprovals: vi.fn()
 }));
 
 const { db, queueResults, reset, getCalls } = createMockDB();
@@ -120,10 +121,15 @@ vi.mock('node:fs/promises', async (importOriginal) => ({
 	readFile: h.readFile
 }));
 vi.mock('$lib/server/preferences', () => ({ getUserTimeZone: h.getUserTimeZone }));
+vi.mock('$lib/server/claude/chat/approvals', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/claude/chat/approvals')>()),
+	loadChatApprovals: h.loadChatApprovals
+}));
 
 const service = await import('$lib/server/claude/chat/service');
 const { chatErrorCodeValues } = await import('$lib/server/claude/chat/codes');
 const { ApiError } = await import('$lib/server/errors');
+const { NO_CHAT_APPROVALS } = await import('$lib/server/claude/chat/approvals');
 
 const UPLOAD_DIR = '/uploads-dir';
 const UID = 'user-1';
@@ -244,6 +250,7 @@ beforeEach(() => {
 	h.usedUploadBytes.mockResolvedValue(0);
 	h.uploadQuotaBytes.mockReturnValue(5 * 1024 ** 3);
 	h.getUserTimeZone.mockResolvedValue('Europe/Zurich');
+	h.loadChatApprovals.mockResolvedValue(NO_CHAT_APPROVALS);
 	h.transcriptSize.mockResolvedValue({ bytes: 0, imageBytes: 0 });
 	h.readFile.mockResolvedValue(new Uint8Array(1000));
 	let copies = 0;

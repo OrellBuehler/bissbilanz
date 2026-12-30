@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Info from '@lucide/svelte/icons/info';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -35,6 +36,10 @@
 			{m.chat_web_rename()}
 		</DropdownMenu.Item>
 		{#if withAbout}
+			<DropdownMenu.Item onSelect={() => chatDialogs.showApprovals()}>
+				<ListChecks />
+				{m.chat_web_approvals()}
+			</DropdownMenu.Item>
 			<DropdownMenu.Item onSelect={() => chatDialogs.showAbout()}>
 				<Info />
 				{m.chat_web_about()}

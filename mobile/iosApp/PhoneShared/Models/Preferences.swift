@@ -81,6 +81,14 @@ struct Preferences: Codable, Equatable {
     var todayHeroFigure: String? = nil
     var nutrientReferenceSet: String? = nil
     var customNutrientReferences: [String: Double]? = nil
+    /// What the assistant chat may do without asking (`ChatApproval`). Nil on
+    /// a server that does not have the switches yet.
+    var chatAutoApproveAll: Bool? = nil
+    var chatAutoApproveDiaryDeletes: Bool? = nil
+    var chatAutoApproveLibraryDeletes: Bool? = nil
+    var chatAutoApproveLibraryChanges: Bool? = nil
+    var chatAutoApproveBulkChanges: Bool? = nil
+    var chatAutoApprovePreferences: Bool? = nil
 
     static let aiTaskProcessorAssistant = "assistant"
     static let aiTaskProcessorDevice = "device"
@@ -208,6 +216,8 @@ extension Preferences {
         case activityGoalAdjustment, activityCreditPercent
         case aiTaskProcessor, aiTaskAutoLog, aiTaskProcessorKind, todayHeroFigure
         case nutrientReferenceSet, customNutrientReferences
+        case chatAutoApproveAll, chatAutoApproveDiaryDeletes, chatAutoApproveLibraryDeletes
+        case chatAutoApproveLibraryChanges, chatAutoApproveBulkChanges, chatAutoApprovePreferences
     }
 
     init(from decoder: Decoder) throws {
@@ -247,6 +257,12 @@ extension Preferences {
         todayHeroFigure = try container.decodeIfPresent(String.self, forKey: .todayHeroFigure)
         nutrientReferenceSet = try? container.decodeIfPresent(String.self, forKey: .nutrientReferenceSet)
         customNutrientReferences = LenientNumberMap.decode(container, forKey: .customNutrientReferences)
+        chatAutoApproveAll = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveAll)
+        chatAutoApproveDiaryDeletes = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveDiaryDeletes)
+        chatAutoApproveLibraryDeletes = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveLibraryDeletes)
+        chatAutoApproveLibraryChanges = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveLibraryChanges)
+        chatAutoApproveBulkChanges = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveBulkChanges)
+        chatAutoApprovePreferences = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApprovePreferences)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -281,6 +297,12 @@ extension Preferences {
         try container.encodeIfPresent(todayHeroFigure, forKey: .todayHeroFigure)
         try container.encodeIfPresent(nutrientReferenceSet, forKey: .nutrientReferenceSet)
         try container.encodeIfPresent(customNutrientReferences, forKey: .customNutrientReferences)
+        try container.encodeIfPresent(chatAutoApproveAll, forKey: .chatAutoApproveAll)
+        try container.encodeIfPresent(chatAutoApproveDiaryDeletes, forKey: .chatAutoApproveDiaryDeletes)
+        try container.encodeIfPresent(chatAutoApproveLibraryDeletes, forKey: .chatAutoApproveLibraryDeletes)
+        try container.encodeIfPresent(chatAutoApproveLibraryChanges, forKey: .chatAutoApproveLibraryChanges)
+        try container.encodeIfPresent(chatAutoApproveBulkChanges, forKey: .chatAutoApproveBulkChanges)
+        try container.encodeIfPresent(chatAutoApprovePreferences, forKey: .chatAutoApprovePreferences)
     }
 }
 
@@ -398,6 +420,12 @@ struct PreferencesUpdate: Codable {
     var todayHeroFigure: String?
     var nutrientReferenceSet: String?
     var customNutrientReferences: [String: Double]??
+    var chatAutoApproveAll: Bool?
+    var chatAutoApproveDiaryDeletes: Bool?
+    var chatAutoApproveLibraryDeletes: Bool?
+    var chatAutoApproveLibraryChanges: Bool?
+    var chatAutoApproveBulkChanges: Bool?
+    var chatAutoApprovePreferences: Bool?
 }
 
 /// Declared in an extension so the memberwise initializer survives.
@@ -412,6 +440,8 @@ extension PreferencesUpdate {
         case activityGoalAdjustment, activityCreditPercent
         case aiTaskProcessor, aiTaskAutoLog, todayHeroFigure
         case nutrientReferenceSet, customNutrientReferences
+        case chatAutoApproveAll, chatAutoApproveDiaryDeletes, chatAutoApproveLibraryDeletes
+        case chatAutoApproveLibraryChanges, chatAutoApproveBulkChanges, chatAutoApprovePreferences
     }
 
     init(from decoder: Decoder) throws {
@@ -452,6 +482,12 @@ extension PreferencesUpdate {
             [String: Double].self,
             forKey: .customNutrientReferences
         )
+        chatAutoApproveAll = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveAll)
+        chatAutoApproveDiaryDeletes = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveDiaryDeletes)
+        chatAutoApproveLibraryDeletes = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveLibraryDeletes)
+        chatAutoApproveLibraryChanges = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveLibraryChanges)
+        chatAutoApproveBulkChanges = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveBulkChanges)
+        chatAutoApprovePreferences = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApprovePreferences)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -486,6 +522,12 @@ extension PreferencesUpdate {
         try container.encodeIfPresent(todayHeroFigure, forKey: .todayHeroFigure)
         try container.encodeIfPresent(nutrientReferenceSet, forKey: .nutrientReferenceSet)
         try container.encodeNullable(customNutrientReferences, forKey: .customNutrientReferences)
+        try container.encodeIfPresent(chatAutoApproveAll, forKey: .chatAutoApproveAll)
+        try container.encodeIfPresent(chatAutoApproveDiaryDeletes, forKey: .chatAutoApproveDiaryDeletes)
+        try container.encodeIfPresent(chatAutoApproveLibraryDeletes, forKey: .chatAutoApproveLibraryDeletes)
+        try container.encodeIfPresent(chatAutoApproveLibraryChanges, forKey: .chatAutoApproveLibraryChanges)
+        try container.encodeIfPresent(chatAutoApproveBulkChanges, forKey: .chatAutoApproveBulkChanges)
+        try container.encodeIfPresent(chatAutoApprovePreferences, forKey: .chatAutoApprovePreferences)
     }
 }
 

@@ -7,6 +7,7 @@ import { chatQueuedMessages, type ChatQueuedMessage } from '$lib/server/schema';
 const h = vi.hoisted(() => ({
 	getChatGateState: vi.fn(),
 	getUserTimeZone: vi.fn(),
+	loadChatApprovals: vi.fn(),
 	appendEvents: vi.fn(),
 	notifyConversation: vi.fn(),
 	getActiveRun: vi.fn(),
@@ -18,6 +19,7 @@ const { db, queueResults, reset, getCalls } = createMockDB();
 
 vi.mock('$lib/server/db', () => ({ getDB: () => db }));
 vi.mock('$lib/server/preferences', () => ({ getUserTimeZone: h.getUserTimeZone }));
+vi.mock('$lib/server/claude/chat/approvals', () => ({ loadChatApprovals: h.loadChatApprovals }));
 vi.mock('$lib/server/claude/chat/capability', () => ({ getChatGateState: h.getChatGateState }));
 vi.mock('$lib/server/claude/chat/events', () => ({
 	appendEvents: h.appendEvents,
@@ -57,6 +59,7 @@ beforeEach(() => {
 	for (const fn of Object.values(h)) fn.mockReset();
 	h.getChatGateState.mockResolvedValue({ available: true, blockedBy: null });
 	h.getUserTimeZone.mockResolvedValue('Europe/Zurich');
+	h.loadChatApprovals.mockResolvedValue({ all: true });
 	h.getActiveRun.mockResolvedValue(null);
 	h.hasRoom.mockResolvedValue(true);
 	h.appendEvents.mockResolvedValue([{ seq: 9 }]);
@@ -196,7 +199,8 @@ describe('startNextQueued', () => {
 				imageBytes: 1336,
 				context: CONTEXT,
 				timeZone: 'Europe/Zurich',
-				writtenAt: T
+				writtenAt: T,
+				approvals: { all: true }
 			}
 		]);
 		expect(callsOf('for')[0]!.args).toEqual(['update']);

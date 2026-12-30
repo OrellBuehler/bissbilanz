@@ -24,4 +24,12 @@ describe('chatDialogs', () => {
 		chatDialogs.closeAbout();
 		expect(chatDialogs.about).toBe(false);
 	});
+
+	it('opens and closes the approvals dialog', () => {
+		expect(chatDialogs.approvals).toBe(false);
+		chatDialogs.showApprovals();
+		expect(chatDialogs.approvals).toBe(true);
+		chatDialogs.closeApprovals();
+		expect(chatDialogs.approvals).toBe(false);
+	});
 });
