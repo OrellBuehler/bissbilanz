@@ -80,6 +80,7 @@ struct ChatConversationView: View {
             .ledgerToolbarActions {
                 menu
             }
+            .settlesChatUnlock()
             .task(id: route.id) {
                 await store.open(route)
             }

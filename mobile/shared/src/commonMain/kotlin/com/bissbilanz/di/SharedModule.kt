@@ -101,7 +101,7 @@ val sharedModule =
         single { ShoppingRepository(get(), get(), get(), get(), get(), get(), get()) }
         single { StatsRepository(get(), get(), get(), get(), get()) }
         single { SleepRepository(get(), get(), get(), get(), get(), get(), get()) }
-        single { PreferencesRepository(get(), get(), get(), get(), get(), get()) }
+        single { PreferencesRepository(get(), get(), get(), get(), get(), get(), get<PlainStorage>()) }
         single { LocalAnalytics(get(), get()) }
         single { AnalyticsRepository(get(), get()) }
         single { AiTaskRepository(get(), get(), get()) }

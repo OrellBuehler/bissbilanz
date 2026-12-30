@@ -13,6 +13,7 @@ vi.mock('$lib/stores/offline-queue', async (importOriginal) => ({
 
 import { preferencesService } from '../../src/lib/services/preferences-service.svelte';
 import { api } from '../../src/lib/api/client';
+import { aiUnlock } from '$lib/utils/ai-unlock';
 import { effectiveProcessor } from '$lib/utils/claude-tasks';
 
 const mockApi = api as unknown as {
@@ -156,5 +157,72 @@ describe('preferencesService claude fields', () => {
 		await clearAllData();
 
 		expect(await db.userPreferences.count()).toBe(0);
+	});
+});
+
+describe('the note that the assistant was enabled', () => {
+	const serve = (chat?: { available: boolean; blockedReason?: string }) => {
+		mockApi.GET.mockResolvedValue({
+			data: { preferences: serverPrefs(), ...(chat ? { claude: { available: false, chat } } : {}) }
+		});
+		return preferencesService.refresh();
+	};
+	const note = async () => {
+		const row = await db.userPreferences.toCollection().first();
+		return aiUnlock(row?.aiUnlockPending ?? false, row?.claude?.chat).visible;
+	};
+	const noAccess = { available: false, blockedReason: 'no_access' };
+
+	test('shows once access follows no access, until it is put away', async () => {
+		await serve(noAccess);
+		expect(await note()).toBe(false);
+		await serve({ available: true });
+		expect(await note()).toBe(true);
+		await serve({ available: true });
+		expect(await note()).toBe(true);
+
+		await preferencesService.settleAiUnlock();
+		expect(await note()).toBe(false);
+		await serve({ available: true });
+		expect(await note()).toBe(false);
+	});
+
+	test('stays away for an account that had access on the first look', async () => {
+		await serve({ available: true });
+		expect(await note()).toBe(false);
+	});
+
+	test('reads a row an older build cached without access', async () => {
+		await db.userPreferences.put({
+			userId: 'me',
+			claude: { available: false, chat: noAccess }
+		} as never);
+		await serve({ available: true });
+		expect(await note()).toBe(true);
+	});
+
+	test('a chat opened before the next refresh settles it', async () => {
+		await serve(noAccess);
+		await preferencesService.settleAiUnlock();
+		await serve({ available: true });
+		expect(await note()).toBe(false);
+	});
+
+	test('survives a changed setting and an answer without the capability', async () => {
+		await serve(noAccess);
+		await preferencesService.update({ aiWebResearch: false });
+		await serve();
+		await serve({ available: true });
+		expect(await note()).toBe(true);
+	});
+
+	test('shows again after access was taken away and given back', async () => {
+		await serve(noAccess);
+		await serve({ available: true });
+		await preferencesService.settleAiUnlock();
+		await serve(noAccess);
+		expect(await note()).toBe(false);
+		await serve({ available: true });
+		expect(await note()).toBe(true);
 	});
 });

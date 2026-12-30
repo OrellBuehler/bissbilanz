@@ -26,6 +26,7 @@ import com.bissbilanz.analytics.suggestForRemainingBudget
 import com.bissbilanz.analytics.summarizeGoalAdherence
 import com.bissbilanz.analytics.todayHero
 import com.bissbilanz.analytics.usualServings
+import com.bissbilanz.api.generated.model.ChatCapability
 import com.bissbilanz.api.generated.model.DailyStat
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.Goals
@@ -43,6 +44,7 @@ import com.bissbilanz.util.RatingPromptInput
 import com.bissbilanz.util.RecipeScaleMode
 import com.bissbilanz.util.ScheduleRule
 import com.bissbilanz.util.SupplementSchedule
+import com.bissbilanz.util.aiUnlock
 import com.bissbilanz.util.caloriesPerHundredGrams
 import com.bissbilanz.util.computeRecipePerServingMacros
 import com.bissbilanz.util.convertQuantityForMacros
@@ -105,6 +107,9 @@ class SharedFixturesTest {
 
     @Test
     fun ratingPromptFixture() = runFixture("rating-prompt.json", ::runRatingPrompt)
+
+    @Test
+    fun aiUnlockFixture() = runFixture("ai-unlock.json", ::runAiUnlock)
 
     @Test
     fun supplementIntakeFixture() = runFixture("supplement-intake.json", ::runSupplementIntake)
@@ -291,6 +296,28 @@ class SharedFixturesTest {
                             },
                     ),
                 ).json()
+
+            else -> error("no Kotlin harness for fn ${case.fn}")
+        }
+    }
+
+    private fun runAiUnlock(case: FixtureCase): JsonElement {
+        val i = case.input
+        return when (case.fn) {
+            "aiUnlock" -> {
+                val capability =
+                    (i["capability"] as? JsonObject)?.let {
+                        ChatCapability(
+                            available = it.getValue("available").jsonPrimitive.boolean,
+                            blockedReason = it.stringOrNull("blockedReason"),
+                        )
+                    }
+                val unlock = aiUnlock(i.getValue("pending").jsonPrimitive.boolean, capability)
+                buildJsonObject {
+                    put("pending", unlock.pending)
+                    put("visible", unlock.visible)
+                }
+            }
 
             else -> error("no Kotlin harness for fn ${case.fn}")
         }

@@ -71,6 +71,7 @@ struct ChatHomeView: View {
                 openChat = route
             }
         }
+        .settlesChatUnlock()
         .task {
             await load()
         }

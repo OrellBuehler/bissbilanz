@@ -77,6 +77,7 @@ struct DashboardView: View {
     @State var tipHelpSlug: HelpSlug = .mobileExtras
     @State var showTipHelp = false
     @State private var openRecap: RecapYear?
+    @State private var opensUnlockedChat = false
     @State private var openedPlannedMeal: PlannedMeal?
     @State private var loggingPlannedMeal: PlannedMeal?
 
@@ -93,6 +94,10 @@ struct DashboardView: View {
     private var showsChatEntry: Bool {
         let signedIn = !appModeManager.isLocal
         return signedIn && !TabBarLayout(raw: selectedTabsRaw).visibleTabs(signedIn: signedIn).contains(.chat)
+    }
+
+    private var announcesAssistant: Bool {
+        preferencesRepository.aiUnlocked && !appModeManager.isLocal
     }
 
     var totalCalories: Double {
@@ -186,8 +191,14 @@ struct DashboardView: View {
 
                     // Widgets/watch-app discovery — TipGroup shows at most one
                     // at a time (`.ordered`: the watch tip only once the
-                    // widgets tip has been dismissed).
-                    if let currentTip = dashboardTips.currentTip {
+                    // widgets tip has been dismissed), and none beside the
+                    // note that the assistant was enabled.
+                    if announcesAssistant {
+                        ChatUnlockedNotice(
+                            onOpen: { opensUnlockedChat = true },
+                            onDismiss: { preferencesRepository.settleAiUnlock() }
+                        )
+                    } else if let currentTip = dashboardTips.currentTip {
                         TipView(currentTip) { action in
                             guard action.id == "learn_more" else { return }
                             showHelp(for: .mobileExtras)
@@ -220,6 +231,9 @@ struct DashboardView: View {
             // The Ledger header below replaces the bar on this root screen;
             // pushed screens bring their own.
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $opensUnlockedChat) {
+                ChatHomeView(contextDate: { dateString })
+            }
             // Unstructured so SwiftUI can't cancel it: `loadData` flips
             // `isLoading` straight away, the body re-renders, and the
             // refreshable task got cancelled mid-flight — every request died
@@ -574,7 +588,7 @@ struct DashboardView: View {
             }
             .buttonStyle(.ledgerPress)
             .accessibilityLabel(L10n.editDashboard)
-            .popoverTip(dashboardLayoutTip) { action in
+            .popoverTip(announcesAssistant ? nil : dashboardLayoutTip) { action in
                 guard action.id == "learn_more" else { return }
                 showHelp(for: .gettingStarted)
             }

@@ -10,9 +10,19 @@
 		text: string;
 		/** Guide path, e.g. `/help/getting-started`. */
 		href: string;
+		linkLabel?: string;
+		/** In place of remembering `id` as dismissed. */
+		onDismiss?: () => void;
 	};
 
-	let { id, title, text, href }: Props = $props();
+	let {
+		id,
+		title,
+		text,
+		href,
+		linkLabel = m.hint_learn_more(),
+		onDismiss = () => dismiss(id)
+	}: Props = $props();
 </script>
 
 <!-- A tip is a raised block (the one filled surface in Ledger), dismissible. -->
@@ -23,13 +33,13 @@
 	<p class="text-[0.9375rem] font-semibold text-ink">{title}</p>
 	<p class="type-label text-ink-secondary">
 		{text}
-		<a {href} class="font-medium text-ledger-accent hover:underline">{m.hint_learn_more()}</a>
+		<a {href} class="font-medium text-ledger-accent hover:underline">{linkLabel}</a>
 	</p>
 	<button
 		type="button"
 		class="absolute top-1 right-1 flex size-11 items-center justify-center rounded-lg text-ink-secondary hover:text-ink"
 		aria-label={m.hint_dismiss()}
-		onclick={() => dismiss(id)}
+		onclick={onDismiss}
 	>
 		<X class="size-4" />
 	</button>
