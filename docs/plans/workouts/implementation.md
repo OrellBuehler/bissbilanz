@@ -314,7 +314,7 @@ Design: `health.md`. It follows the plans, because the watch shows the next set 
 | 4.4 Watch screens         | set, rest with a tap on the wrist, list, end, double tap, EN and DE, large text                                                   | a whole workout without touching the phone                       | L    |
 | 4.5 Cardio on the watch   | indoor cardio, intervals with a tap at each change, cardio inside a strength workout                                              | a 4 x 4 interval session with the phone in the locker            | M    |
 
-The owner renews the watch signing profile before 4.2 is released.
+Once the watch app's App ID has HealthKit, the profile "Bissbilanz Watch App Store" (`IOS_PROFILE_WATCH_BASE64`) is no longer valid. The owner renews it again before the first iOS release with 4.2; the renewal of 30 December 2026 came before HealthKit.
 
 ### Phase 5: in the gym (3 PRs)
 
