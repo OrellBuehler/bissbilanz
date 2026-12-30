@@ -55,7 +55,10 @@ remove() {
 watching=()
 finish() {
 	trap '' INT TERM HUP
-	[ ${#watching[@]} = 0 ] || kill "${watching[@]}" 2>/dev/null || true
+	for pid in ${watching[@]+"${watching[@]}"}; do
+		pkill -P "$pid" 2>/dev/null || true
+		kill "$pid" 2>/dev/null || true
+	done
 	[ -z "$host" ] || ssh -o "ControlPath=$work/ssh" -O exit "$host" 2>/dev/null || true
 	if [ -z "$keep" ]; then remove; else remove_helpers; fi
 	rm -rf "$work"
@@ -236,21 +239,19 @@ watch_memory() {
 docker events --filter type=container --filter event=oom --filter event=die \
 	--format '{{.Time}} {{.Actor.Attributes.name}} {{.Action}} {{.Actor.Attributes.exitCode}}' >"$work/watch/events" 2>&3 9>&- &
 watching+=($!)
-# memory_of <name> <in words>: the report; false when it ran out.
+# memory_of <name> <in words>: the report; false when it ran out or ended by itself.
 memory_of() {
-	local most killed inside
+	local most killed inside ended
 	most=$(sort -nk2 "$work/watch/$name-$1" | tail -1 | cut -d' ' -f2) || true
 	killed=$(grep -c " $name-$1 die 137" "$work/watch/events" || true)
 	inside=$(grep -c " $name-$1 oom" "$work/watch/events" || true)
+	ended=$(grep " $name-$1 die " "$work/watch/events" | grep -vc ' die 137' || true)
 	echo "  memory of $2: up to ${most:-?} MB"
-	if [ "$killed" -gt 0 ]; then
-		echo "✗ $2 ran out of memory and was killed: $killed times"
-	elif [ "$inside" -gt 0 ]; then
+	[ "$killed" = 0 ] || echo "✗ $2 ran out of memory and was killed: $killed times"
+	[ "$killed" != 0 ] || [ "$inside" = 0 ] ||
 		echo "✗ $2 ran out of memory: a process it had started was killed, $inside times"
-	else
-		return 0
-	fi
-	return 1
+	[ "$ended" = 0 ] || echo "✗ $2 ended by itself: $ended times"
+	[ "$killed$inside$ended" = 000 ]
 }
 
 # start <name> <database> <settings> [docker arguments …] -- [command …]

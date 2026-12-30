@@ -223,9 +223,9 @@ func ListJSON(ctx context.Context, userID string, o ListOptions) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	expected := total
+	expected := max(total-int(o.Offset), 0)
 	if o.Limit != nil {
-		expected = min(total, int(*o.Limit))
+		expected = min(expected, int(*o.Limit))
 	}
 	b := []byte(`{"foods":[`)
 	start, done := len(b), 0

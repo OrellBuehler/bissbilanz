@@ -92,10 +92,11 @@ func AppendJSON(b []byte, v any) []byte {
 
 // Reserve makes room for the rest of a long list from the size of its first
 // items, which started at start: growing step by step holds a big answer twice.
+// One long item among the first must not make it a hundred times too much.
 func Reserve(b []byte, start, done, total int) []byte {
 	if done == 32 || done == 512 || done == 8192 {
 		room := cap(b) - len(b)
-		if rest := (len(b) - start) / done * (total - done); rest > room+room/16 {
+		if rest := (len(b) - start) / done * min(total-done, 16*done); rest > room+room/16 {
 			return slices.Grow(b, rest+rest/8)
 		}
 	}

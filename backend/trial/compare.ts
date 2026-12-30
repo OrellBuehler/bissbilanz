@@ -258,9 +258,12 @@ const ask = async (user: User | null, call: Call) => {
 		const what = `${ts.status} ${route}`;
 		refused.set(what, (refused.get(what) ?? 0) + 1);
 	}
-	if (ts.status !== go.status) {
-		// A server that was started again knows no MCP session.
-		if (call.path === '/api/mcp' && restarts.ts + restarts.go > before) return { ts, go };
+	if (ts.status !== go.status || ts.status === 0) {
+		// A server that was started again knows no MCP session: readTools asks again.
+		const answered = ts.status !== 0 && go.status !== 0;
+		if (call.path === '/api/mcp' && answered && restarts.ts + restarts.go > before) {
+			return { ts, go };
+		}
 		const said = ({ status }: Answer) => (status === 0 ? 'no answer' : status);
 		count(route, 'different', [`status: ts ${said(ts)}, go ${said(go)}`]);
 		return { ts, go };
@@ -531,7 +534,9 @@ const readTools = async (user: User) => {
 					.map((key) => [key, values[key]])
 			);
 			if (Object.values(args).includes(undefined)) continue;
-			if (restarts.ts + restarts.go !== from) await open();
+			await rpc(name, 'tools/call', { name, arguments: args });
+			if (restarts.ts + restarts.go === from) continue;
+			if (!(await open())) return;
 			await rpc(name, 'tools/call', { name, arguments: args });
 		}
 	}
