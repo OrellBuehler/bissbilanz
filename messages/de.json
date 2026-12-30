@@ -201,6 +201,8 @@
 	"admin_claude_openrouter_not_configured": "Kein OpenRouter-Schlüssel",
 	"admin_claude_default_models": "Standardmodelle",
 	"admin_claude_default_models_hint": "Für alle Nutzer ohne eigene Liste.",
+	"admin_claude_answer_length": "Längste Chat-Antwort",
+	"admin_claude_answer_length_hint": "In Output-Tokens, das Nachdenken des Modells zählt mit. Eine Antwort, die mehr braucht, wird abgeschnitten. Eine höhere Grenze kostet nur mehr, wenn eine Antwort sie ausnutzt.",
 	"admin_claude_spend_note": "Zählt nur die Aufrufe dieses Servers. Andere Nutzung desselben Kontos steht nur in der Konsole des Anbieters.",
 	"admin_model_list_hint": "Von oben nach unten: Das nächste Modell übernimmt, wenn beim oberen das Guthaben aufgebraucht, ein Limit erreicht oder der Anbieter gestört ist. Andere Modelle werden nicht verwendet.",
 	"admin_model_list_default": "Standardliste: {models}",

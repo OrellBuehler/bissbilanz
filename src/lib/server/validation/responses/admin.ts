@@ -193,6 +193,9 @@ export const adminClaudeOverviewResponseSchema = z
 			description:
 				'The models of every user without a list of their own, in the order they are tried.'
 		}),
+		chatMaxOutputTokens: z.number().int().optional().meta({
+			description: 'The longest answer of the AI chat in output tokens, thinking included.'
+		}),
 		models: z.array(adminClaudeModelSchema).optional().meta({
 			description: 'Every model that can be put in a list.'
 		}),
@@ -214,7 +217,8 @@ export const adminClaudeOverviewResponseSchema = z
 export const adminClaudeSettingsResponseSchema = z
 	.object({
 		enabled: z.boolean(),
-		defaultModels: z.array(z.string()).optional()
+		defaultModels: z.array(z.string()).optional(),
+		chatMaxOutputTokens: z.number().int().optional()
 	})
 	.meta({ id: 'AdminClaudeSettingsResponse' });
 

@@ -101,6 +101,14 @@ export async function patchDefaultModels(defaultModels: string[]): Promise<strin
 	return data.defaultModels ?? defaultModels;
 }
 
+export async function patchChatMaxOutputTokens(chatMaxOutputTokens: number): Promise<number> {
+	const { data, error, response } = await client.PATCH('/api/admin/claude', {
+		body: { chatMaxOutputTokens }
+	});
+	if (!data) failure(response, error);
+	return data.chatMaxOutputTokens ?? chatMaxOutputTokens;
+}
+
 export async function fetchAiModels(): Promise<AdminAiModels> {
 	const { data, error, response } = await client.GET('/api/admin/ai-models');
 	if (!data) failure(response, error);

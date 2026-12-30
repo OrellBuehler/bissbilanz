@@ -139,7 +139,8 @@ docker compose exec app bun cli/admin.js grant me@example.com
 
 It also sets which models answer and in which order, for everyone and per user. With both an
 Anthropic and an OpenRouter key, put models of both in the list: the next one answers when the one
-before it cannot (no credit left, rate limit, provider down).
+before it cannot (no credit left, rate limit, provider down). "Longest chat answer" is the number of
+output tokens after which an answer of the chat is cut off.
 
 ## Optional features
 

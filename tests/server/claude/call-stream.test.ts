@@ -159,6 +159,12 @@ describe('streaming calls', () => {
 		mod.setClaudeClientForTests(null);
 	});
 
+	test('a longer answer gets more time', async () => {
+		const { streamTotalMs } = await load();
+		const minutes = (tokens: number) => streamTotalMs(tokens) / 60_000;
+		expect([16_000, 32_000, 64_000, 128_000].map(minutes)).toEqual([10, 15, 30, 60]);
+	});
+
 	test('ends a stalled stream on the idle deadline and a slow one on the total deadline', async () => {
 		const mod = await load();
 		const hang = (_params: unknown, options: { signal?: AbortSignal; onActivity?: () => void }) =>

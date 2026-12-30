@@ -3441,7 +3441,7 @@ export const apiPaths = {
 			operationId: 'adminUpdateClaudeSettings',
 			tags: ['Admin'],
 			description:
-				'Turn the global Claude kill switch on or off. Turning it off stops all in-flight Claude runs. Admin cookie session only; everyone else gets 404.',
+				'Turn the global Claude kill switch on or off, set the default models or the longest chat answer. Turning Claude off stops all in-flight Claude runs. Admin cookie session only; everyone else gets 404.',
 			requestBody: {
 				required: true,
 				content: { 'application/json': { schema: adminClaudeSettingsUpdateSchema } }
