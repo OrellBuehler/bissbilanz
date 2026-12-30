@@ -1,0 +1,92 @@
+{
+	"$comment": "Whether Today says that the assistant was enabled for the user: the device saw the account without access ('no_access') and now sees it with. input is the pending flag kept on the device and the chat capability the server sent (null while unknown); expected.pending is what the device keeps, expected.visible whether the note shows. See 'Assistant enabled' in CLAUDE.md.",
+	"implementations": {
+		"aiUnlock": ["web", "kotlin", "swift"]
+	},
+	"cases": [
+		{
+			"fn": "aiUnlock",
+			"name": "no_access_is_remembered",
+			"input": {
+				"pending": false,
+				"capability": { "available": false, "blockedReason": "no_access" }
+			},
+			"expected": { "pending": true, "visible": false }
+		},
+		{
+			"fn": "aiUnlock",
+			"name": "access_after_none_is_announced",
+			"input": { "pending": true, "capability": { "available": true } },
+			"expected": { "pending": true, "visible": true }
+		},
+		{
+			"fn": "aiUnlock",
+			"name": "an_account_that_always_had_access_hears_nothing",
+			"input": { "pending": false, "capability": { "available": true } },
+			"expected": { "pending": false, "visible": false }
+		},
+		{
+			"fn": "aiUnlock",
+			"name": "still_no_access",
+			"input": {
+				"pending": true,
+				"capability": { "available": false, "blockedReason": "no_access" }
+			},
+			"expected": { "pending": true, "visible": false }
+		},
+		{
+			"fn": "aiUnlock",
+			"name": "waits_while_the_budget_is_spent",
+			"input": {
+				"pending": true,
+				"capability": { "available": false, "blockedReason": "user_budget_exhausted" }
+			},
+			"expected": { "pending": true, "visible": false }
+		},
+		{
+			"fn": "aiUnlock",
+			"name": "a_spent_budget_is_not_missing_access",
+			"input": {
+				"pending": false,
+				"capability": { "available": false, "blockedReason": "user_budget_exhausted" }
+			},
+			"expected": { "pending": false, "visible": false }
+		},
+		{
+			"fn": "aiUnlock",
+			"name": "a_switched_off_server_is_not_missing_access",
+			"input": {
+				"pending": false,
+				"capability": { "available": false, "blockedReason": "disabled" }
+			},
+			"expected": { "pending": false, "visible": false }
+		},
+		{
+			"fn": "aiUnlock",
+			"name": "an_unknown_reason_changes_nothing",
+			"input": {
+				"pending": false,
+				"capability": { "available": false, "blockedReason": "something_new" }
+			},
+			"expected": { "pending": false, "visible": false }
+		},
+		{
+			"fn": "aiUnlock",
+			"name": "no_reason_changes_nothing",
+			"input": { "pending": true, "capability": { "available": false } },
+			"expected": { "pending": true, "visible": false }
+		},
+		{
+			"fn": "aiUnlock",
+			"name": "an_unknown_capability_keeps_the_flag",
+			"input": { "pending": true, "capability": null },
+			"expected": { "pending": true, "visible": false }
+		},
+		{
+			"fn": "aiUnlock",
+			"name": "an_unknown_capability_starts_nothing",
+			"input": { "pending": false, "capability": null },
+			"expected": { "pending": false, "visible": false }
+		}
+	]
+}
