@@ -71,7 +71,11 @@ Rendered by `store/promo/` into `store/promo/out/` and uploaded on 2026-11-25:
 - [ ] Play: do the Health apps declaration and Data safety form cover the
       workout permissions (exercise, active calories burned; Fitness info)?
       See `store/play-data-safety.md`.
-- [x] App Store: the app is public in all territories.
+- [x] App Store: the app is public in every territory except China mainland,
+      which was removed on 2026-12-30. Apple rejects updates for China as long
+      as the store texts or the app mention ChatGPT (guideline 5, deep
+      synthesis rules): the description names it, and the app has a guide for
+      connecting it. Before turning China on again, take both out.
 - [x] App Store: App Privacy labels are published (see
       `store/metadata/ios/app-store.md`).
 - [x] App Store: `mobile/iosApp/Bissbilanz/PrivacyInfo.xcprivacy` declares the
