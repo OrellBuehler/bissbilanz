@@ -7146,6 +7146,66 @@
 				}
 			}
 		},
+		"/api/admin/users/{id}/merge": {
+			"post": {
+				"operationId": "adminMergeUsers",
+				"tags": ["Admin"],
+				"description": "Merge two accounts of the same person: everything of `otherId` moves into this account, `otherId` is deleted and its ways to sign in open this one. It cannot be undone. The other account's sessions, tokens and assistants end. Writes an audit entry. 409 when the other account is an administrator's or busy with a running AI task or chat. Admin cookie session only; everyone else gets 404.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminUserMerge"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AdminUserMergeResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"403": {
+						"description": "The admin has to confirm first that it is them (POST /api/auth/security/confirm); `code` is `confirmation_required`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						}
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
 		"/api/admin/claude": {
 			"get": {
 				"operationId": "adminGetClaudeOverview",
@@ -14091,6 +14151,23 @@
 						}
 					}
 				}
+			},
+			"AdminUserMerge": {
+				"type": "object",
+				"properties": {
+					"otherId": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+						"description": "The account whose data moves into the one in the path and which is then deleted."
+					},
+					"prefer": {
+						"type": "string",
+						"enum": ["this", "other"],
+						"description": "Whose value counts where only one can exist (goals, settings, a day's weight or sleep): `this` is the account in the path, `other` the deleted one."
+					}
+				},
+				"required": ["otherId", "prefer"]
 			},
 			"AdminClaudeSettingsUpdate": {
 				"type": "object",
@@ -24187,6 +24264,16 @@
 					"grantedAt",
 					"updatedAt"
 				],
+				"additionalProperties": false
+			},
+			"AdminUserMergeResponse": {
+				"type": "object",
+				"properties": {
+					"ok": {
+						"type": "boolean"
+					}
+				},
+				"required": ["ok"],
 				"additionalProperties": false
 			},
 			"AdminClaudeOverviewResponse": {

@@ -11,7 +11,7 @@
 	import { toast } from 'svelte-sonner';
 	import { failureMessage } from '$lib/sign-in/messages';
 	import * as m from '$lib/paraglide/messages';
-	import type { Identity, SecuritySettings } from './security.svelte';
+	import type { Identity, SecuritySettings } from '$lib/sign-in/security.svelte';
 
 	let { security }: { security: SecuritySettings } = $props();
 

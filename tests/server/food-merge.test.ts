@@ -1,5 +1,6 @@
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { createMockDB } from '../helpers/mock-db';
+import { createTableDB } from '../helpers/table-db';
 import { TEST_USER, TEST_FOOD, TEST_FOOD_2 } from '../helpers/fixtures';
 import type { foods as foodsTable } from '$lib/server/schema';
 
@@ -17,8 +18,14 @@ vi.mock('$lib/server/db', () => ({
 	...Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, value]))
 }));
 
-const { mergeFoods, computeMergedFood, applyOverrides, servingsRescaleFactor, rescaleIngredient } =
-	await import('$lib/server/food-merge');
+const {
+	mergeFoods,
+	mergeFoodsIn,
+	computeMergedFood,
+	applyOverrides,
+	servingsRescaleFactor,
+	rescaleIngredient
+} = await import('$lib/server/food-merge');
 
 describe('computeMergedFood', () => {
 	test('keeper wins when both have a value', () => {
@@ -239,5 +246,55 @@ describe('rescaleIngredient', () => {
 				{ servingSize: 50, servingUnit: 'g' }
 			)
 		).toEqual({ quantity: 200, servingUnit: 'g' });
+	});
+});
+
+describe('mergeFoodsIn', () => {
+	const { foods, foodEntries, foodLabels, plannedMeals, recipeIngredients, supplementIngredients } =
+		schema;
+	const store = createTableDB();
+	const keeper = food({ brand: null, imageUrl: '/uploads/kept.webp', servingSize: 100 });
+	const source = food2({ brand: 'Bio', imageUrl: '/uploads/dropped.webp', servingSize: 50 });
+	const merge = (input: { keeperId: string; sourceIds: string[] }) =>
+		mergeFoodsIn(store.db, TEST_USER.id, input);
+
+	beforeEach(() => store.reset());
+
+	test('moves everything that names the source, then deletes it and fills the keeper', async () => {
+		store.rows.set(foods, [keeper, source]);
+		store.rows.set(recipeIngredients, [{ id: 'i1', quantity: 200, servingUnit: 'g' }]);
+		store.rows.set(foodLabels, [{ foodId: source.id, label: 'oats', source: 'user' }]);
+
+		const { updated, orphaned } = await merge({
+			keeperId: keeper.id,
+			sourceIds: [source.id, source.id]
+		});
+		expect(updated.id).toBe(keeper.id);
+		expect(orphaned).toEqual(['/uploads/dropped.webp', null]);
+		expect(store.writes.map(({ op, table }) => [op, table])).toEqual([
+			['update', foodEntries],
+			['update', plannedMeals],
+			['update', supplementIngredients],
+			['update', recipeIngredients],
+			['delete', foods],
+			['update', foods]
+		]);
+		expect(store.writes[3].values).toEqual({
+			foodId: keeper.id,
+			quantity: 200,
+			servingUnit: 'g'
+		});
+		expect(store.writes[5].values).toMatchObject({ brand: 'Bio' });
+	});
+
+	test('refuses foods that are not there', async () => {
+		store.rows.set(foods, [keeper]);
+		const input = { keeperId: keeper.id, sourceIds: [source.id] };
+		await expect(merge(input)).rejects.toMatchObject({ status: 404 });
+		store.rows.set(foods, [source, food2({ id: 'third' })]);
+		await expect(merge(input)).rejects.toMatchObject({ status: 404 });
+		store.rows.set(foods, [keeper, source]);
+		store.unmatched.add(foods);
+		await expect(merge(input)).rejects.toMatchObject({ status: 500 });
 	});
 });

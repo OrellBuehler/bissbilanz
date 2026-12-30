@@ -132,6 +132,10 @@ export const adminUserDetailResponseSchema = z
 	})
 	.meta({ id: 'AdminUserDetailResponse' });
 
+export const adminUserMergeResponseSchema = z
+	.object({ ok: z.boolean() })
+	.meta({ id: 'AdminUserMergeResponse' });
+
 const adminClaudeAccessSchema = z
 	.object({
 		enabled: z.boolean(),
