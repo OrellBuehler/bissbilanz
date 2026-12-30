@@ -74,6 +74,7 @@ import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.BackGestureHandler
 import com.bissbilanz.android.ui.components.BackGesturePane
+import com.bissbilanz.android.ui.components.ChatApprovalsSheet
 import com.bissbilanz.android.ui.components.ChatComposer
 import com.bissbilanz.android.ui.components.ChatMessageList
 import com.bissbilanz.android.ui.components.ChatPrivacyNotice
@@ -103,6 +104,7 @@ import com.bissbilanz.android.ui.viewmodels.SharedChatPhotos
 import com.bissbilanz.android.util.formatIsoDateTime
 import com.bissbilanz.api.generated.model.ChatConversationListItem
 import com.bissbilanz.api.generated.model.ChatRun
+import com.bissbilanz.chat.ChatApprovals
 import com.bissbilanz.chat.ChatConnection
 import com.bissbilanz.chat.ChatFolder
 import com.bissbilanz.chat.ChatProblems
@@ -151,6 +153,7 @@ fun ChatScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
     val capability by viewModel.capability.collectAsStateWithLifecycle()
+    val prefs by viewModel.prefs.collectAsStateWithLifecycle()
     val pending by viewModel.pending.collectAsStateWithLifecycle()
     val draftRevision by viewModel.draftRevision.collectAsStateWithLifecycle()
     val attachments by viewModel.attachments.collectAsStateWithLifecycle()
@@ -164,6 +167,7 @@ fun ChatScreen(
     val copiedMessage = stringResource(R.string.chat_copied)
     val focusRequester = remember { FocusRequester() }
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showApprovals by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var gallery by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
@@ -250,6 +254,7 @@ fun ChatScreen(
                         canEdit = openId != null && !state.isNew,
                         onRename = { renaming = openId },
                         onDelete = { deleting = openId },
+                        onApprovals = if (ChatApprovals.configurable(prefs, capability)) ({ showApprovals = true }) else null,
                         onAbout = { showAbout = true },
                     )
                 },
@@ -374,6 +379,10 @@ fun ChatScreen(
             onPick = viewModel::addSharedPhotosTo,
             onDismiss = viewModel::dismissSharedPhotos,
         )
+    }
+
+    prefs?.takeIf { showApprovals }?.let { p ->
+        ChatApprovalsSheet(p, onChange = viewModel::setApproval, onDismiss = { showApprovals = false })
     }
 
     if (showAbout) {
@@ -537,6 +546,7 @@ private fun ChatOverflowMenu(
     canEdit: Boolean,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    onApprovals: (() -> Unit)?,
     onAbout: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -556,6 +566,12 @@ private fun ChatOverflowMenu(
                         onDelete()
                     },
                 )
+            }
+            onApprovals?.let {
+                DropdownMenuItem(text = { Text(stringResource(R.string.chat_approvals)) }, colors = ledgerMenuItemColors(), onClick = {
+                    open = false
+                    it()
+                })
             }
             DropdownMenuItem(text = { Text(stringResource(R.string.chat_about)) }, colors = ledgerMenuItemColors(), onClick = {
                 open = false

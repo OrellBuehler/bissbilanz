@@ -38,7 +38,7 @@ struct SettingsView: View {
                     SettingsBiologicalSexSection(preferences: $preferences)
                     SettingsScreenSections()
                     SettingsPersonalizationSection(preferences: $preferences, mealTypes: $mealTypes)
-                    SettingsIntegrationsSection()
+                    SettingsIntegrationsSection(preferences: $preferences)
                     SettingsAiProcessingSection(preferences: $preferences)
                     SettingsFoodLabelsSection()
                     SettingsHelpSection(showHelpCenter: $showHelpCenter)

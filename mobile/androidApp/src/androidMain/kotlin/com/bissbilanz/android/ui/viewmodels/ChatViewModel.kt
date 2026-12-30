@@ -22,6 +22,8 @@ import com.bissbilanz.api.generated.model.ChatEvent
 import com.bissbilanz.api.generated.model.ChatMessageContext
 import com.bissbilanz.api.generated.model.ChatMessageCreate
 import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
+import com.bissbilanz.chat.ChatApproval
+import com.bissbilanz.chat.ChatApprovals
 import com.bissbilanz.chat.ChatConnection
 import com.bissbilanz.chat.ChatEventType
 import com.bissbilanz.chat.ChatFeedItem
@@ -35,6 +37,7 @@ import com.bissbilanz.chat.ChatSendProblem
 import com.bissbilanz.chat.ChatStatus
 import com.bissbilanz.chat.ChatThread
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.model.Preferences
 import com.bissbilanz.repository.ChatRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.sync.ConnectivityProvider
@@ -105,6 +108,11 @@ class ChatViewModel(
 
     /** Null while unknown (offline, not loaded yet): the composer then stays usable. */
     val capability: StateFlow<ChatCapability?> = prefsRepo.chatCapability
+
+    val prefs: StateFlow<Preferences?> =
+        prefsRepo
+            .preferences()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _state =
         MutableStateFlow(
@@ -334,6 +342,21 @@ class ChatViewModel(
     fun close() {
         setOpen(null, isNew = false, thread = null)
         viewModelScope.launch { refreshConversationsQuietly() }
+    }
+
+    fun setApproval(
+        approval: ChatApproval,
+        on: Boolean,
+    ) {
+        viewModelScope.launch {
+            try {
+                prefsRepo.updatePreferences(ChatApprovals.update(approval, on))
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                errorReporter.captureException(e)
+                _messages.tryEmit(R.string.settings_preference_update_failed)
+            }
+        }
     }
 
     /** One state update, so whatever follows the open conversation never sees a half switch. */

@@ -11,6 +11,7 @@ const {
 	CHAT_TOOL_POLICY,
 	DAY_DETAIL_FIELDS,
 	FOOD_NUTRITION_FIELDS,
+	approvalsFor,
 	chatToolPolicy,
 	needsConfirmation,
 	possibleChanges
@@ -21,6 +22,7 @@ const { FIELD_PREVIEW_BUILDERS, PREVIEW_BUILDERS, PREVIEW_SCHEMAS } =
 	await import('$lib/server/claude/chat/previews');
 const { hasMessage } = await import('$lib/server/claude/chat/labels');
 const { CHAT_SYSTEM_PROMPT, buildUserContent } = await import('$lib/server/claude/chat/prompt');
+const { NO_CHAT_APPROVALS } = await import('$lib/server/claude/chat/approvals');
 const { CHAT_FIRST_CALL_INPUT_TOKENS } = await import('$lib/server/claude/chat/constants');
 const { estimateInputTokens } = await import('$lib/server/claude/call');
 const { CLAUDE_MODELS, taskServerTools } = await import('$lib/server/claude/models');
@@ -385,6 +387,58 @@ describe('confirmations', () => {
 		expect(await needsConfirmation({ kind: 'read' }, { force: true }, lookup(true))).toBe(false);
 	});
 
+	test('names the approval that lets a call run without a card', () => {
+		const kinds: Record<string, string[]> = {};
+		for (const [name, policy] of Object.entries(CHAT_TOOL_POLICY)) {
+			if (policy.kind !== 'confirm' && !(policy.kind === 'write' && policy.confirmWhen)) continue;
+			expect(policy.approval, name).toBeDefined();
+			(kinds[policy.approval!] ??= []).push(name);
+		}
+		expect(kinds).toEqual({
+			diaryDeletes: [
+				'unlog_supplement',
+				'delete_entry',
+				'delete_weight',
+				'delete_sleep',
+				'set_day_properties',
+				'delete_day_properties',
+				'delete_fast'
+			],
+			libraryDeletes: [
+				'delete_food',
+				'merge_foods',
+				'delete_recipe',
+				'delete_supplement',
+				'delete_reminder',
+				'delete_meal_type'
+			],
+			libraryChanges: [
+				'update_food',
+				'update_recipe',
+				'update_supplement',
+				'set_food_labels',
+				'set_recipe_labels'
+			],
+			bulkChanges: ['copy_entries'],
+			preferences: ['update_preferences']
+		});
+	});
+
+	test('a forced delete also needs the approval for diary records', () => {
+		const deleteFood = chatToolPolicy('delete_food')!;
+		expect(approvalsFor(deleteFood, { foodId: 'f' })).toEqual(['libraryDeletes']);
+		expect(approvalsFor(deleteFood, { foodId: 'f', force: false })).toEqual(['libraryDeletes']);
+		expect(approvalsFor(deleteFood, { foodId: 'f', force: true })).toEqual([
+			'libraryDeletes',
+			'diaryDeletes'
+		]);
+		expect(approvalsFor(chatToolPolicy('log_food')!, { force: true })).toEqual([
+			'libraryDeletes',
+			'diaryDeletes'
+		]);
+		expect(approvalsFor({ kind: 'read' }, { force: true })).toEqual([]);
+	});
+
 	test('asks before a photo of any food or recipe is replaced or removed', async () => {
 		const current = '/uploads/a.webp';
 		for (const [name, key] of [
@@ -608,7 +662,15 @@ describe('chat tool definitions', () => {
 							timeZone: 'Europe/Zurich',
 							viewedDate: '2026-11-18',
 							deviceTimeZone: 'America/New_York',
-							locale: 'de'
+							locale: 'de',
+							approvals: {
+								...NO_CHAT_APPROVALS,
+								diaryDeletes: true,
+								libraryDeletes: true,
+								libraryChanges: true,
+								bulkChanges: true,
+								preferences: true
+							}
 						}) as Anthropic.ContentBlockParam[]
 					}
 				]

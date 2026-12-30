@@ -71,6 +71,11 @@
 	for favourites, removing visible nutrients or pinned insights, anything forced, and every change
 	after the first ten in one answer.
 </p>
+<p class="mb-3">
+	You decide what still needs that: under <strong>Settings → Chat approvals</strong>, or
+	<strong>Approvals</strong> in the menu of a chat, you can approve single kinds of actions once and for
+	all, or everything. The assistant then does them right away. Most deletions and changes cannot be undone.
+</p>
 <p class="mb-6">
 	Your messages, the photos you attach, the earlier conversation and whatever diary data the
 	assistant looks up to answer (that can be any of your data) are sent to the provider of the AI

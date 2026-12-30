@@ -63,6 +63,12 @@ async function refresh() {
 				aiWebResearch: p.aiWebResearch,
 				aiRealServings: p.aiRealServings,
 				aiTaskCreateFoods: p.aiTaskCreateFoods,
+				chatAutoApproveAll: p.chatAutoApproveAll,
+				chatAutoApproveDiaryDeletes: p.chatAutoApproveDiaryDeletes,
+				chatAutoApproveLibraryDeletes: p.chatAutoApproveLibraryDeletes,
+				chatAutoApproveLibraryChanges: p.chatAutoApproveLibraryChanges,
+				chatAutoApproveBulkChanges: p.chatAutoApproveBulkChanges,
+				chatAutoApprovePreferences: p.chatAutoApprovePreferences,
 				favoriteMealTimeframes: (p.favoriteMealTimeframes ?? []).map((t) => ({
 					id: t.id,
 					userId: 'me',

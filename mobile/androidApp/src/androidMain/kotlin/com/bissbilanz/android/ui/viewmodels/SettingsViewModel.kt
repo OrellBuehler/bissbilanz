@@ -7,10 +7,13 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.api.BissbilanzApi
+import com.bissbilanz.api.generated.model.ChatCapability
 import com.bissbilanz.api.generated.model.ClaudeCapability
 import com.bissbilanz.api.generated.model.Preferences
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.cache.LocalDataWiper
+import com.bissbilanz.chat.ChatApproval
+import com.bissbilanz.chat.ChatApprovals
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Goals
@@ -56,6 +59,7 @@ class SettingsViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val claudeCapability: StateFlow<ClaudeCapability?> = prefsRepo.claudeCapability
+    val chatCapability: StateFlow<ChatCapability?> = prefsRepo.chatCapability
 
     private val _customMealTypes = MutableStateFlow<List<MealType>>(emptyList())
     val customMealTypes: StateFlow<List<MealType>> = _customMealTypes.asStateFlow()
@@ -247,6 +251,11 @@ class SettingsViewModel(
             }
         }
     }
+
+    fun setChatApproval(
+        approval: ChatApproval,
+        on: Boolean,
+    ) = updatePreference(ChatApprovals.update(approval, on))
 
     fun updateVisibleNutrients(nutrients: List<String>) {
         viewModelScope.launch {

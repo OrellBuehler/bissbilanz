@@ -31,6 +31,7 @@ import {
 } from '../../schema';
 import type { ChatMessageCreate } from '../../validation/chat';
 import { modelSupport } from '../models';
+import { loadChatApprovals } from './approvals';
 import type { ChatErrorCode } from './codes';
 import { getChatCapabilitySafe, getChatGateState, toChatCapability } from './capability';
 import {
@@ -449,6 +450,7 @@ async function acceptMessage(
 		.from(users)
 		.where(eq(users.id, userId));
 	const timeZone = await getUserTimeZone(userId);
+	const approvals = await loadChatApprovals(userId);
 	const context = {
 		date: input.context?.date ?? null,
 		timezone: input.context?.timezone ?? null,
@@ -559,7 +561,8 @@ async function acceptMessage(
 				imageBytes,
 				context,
 				timeZone,
-				writtenAt: new Date()
+				writtenAt: new Date(),
+				approvals
 			});
 		});
 	} catch (error) {
