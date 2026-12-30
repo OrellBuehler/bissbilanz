@@ -282,6 +282,30 @@ DEFINE SCHEMA
         GRANT READ TO "_world"
     );
 
+    RECORD TYPE CD_LocalTrainingDocument (
+        CD_date              STRING,
+        CD_date_ckAsset      ASSET,
+        CD_entityName        STRING,
+        CD_id                STRING,
+        CD_id_ckAsset        ASSET,
+        CD_jsonData          BYTES,
+        CD_jsonData_ckAsset  ASSET,
+        CD_kind              STRING,
+        CD_kind_ckAsset      ASSET,
+        CD_modifiedAt        DOUBLE,
+        CD_startedAt         STRING,
+        CD_startedAt_ckAsset ASSET,
+        "___createTime"      TIMESTAMP,
+        "___createdBy"       REFERENCE,
+        "___etag"            STRING,
+        "___modTime"         TIMESTAMP,
+        "___modifiedBy"      REFERENCE,
+        "___recordID"        REFERENCE QUERYABLE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
     RECORD TYPE CD_LocalWeightEntry (
         CD_entityName        STRING,
         CD_entryDate         STRING,
