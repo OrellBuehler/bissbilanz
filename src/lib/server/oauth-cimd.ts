@@ -76,8 +76,18 @@ export function parseClientIdMetadata(
 		return undefined;
 	}
 
-	if (doc.token_endpoint_auth_method !== undefined && doc.token_endpoint_auth_method !== 'none') {
-		return undefined;
+	// SEP-3149 clients can advertise several methods and a legacy preference.
+	// This server only supports public CIMD clients using PKCE.
+	const methods = doc.token_endpoint_auth_methods_supported;
+	const preferred = doc.token_endpoint_auth_method;
+	if (methods === undefined) {
+		if (preferred !== undefined && preferred !== 'none') return undefined;
+	} else {
+		if (!Array.isArray(methods) || !methods.includes('none')) return undefined;
+		if (!methods.every((method) => typeof method === 'string' && method.length > 0)) {
+			return undefined;
+		}
+		if (preferred !== undefined && !methods.includes(preferred)) return undefined;
 	}
 	if (!includesOrAbsent(doc.grant_types, 'authorization_code')) return undefined;
 	if (!includesOrAbsent(doc.response_types, 'code')) return undefined;

@@ -101,6 +101,52 @@ describe('parseClientIdMetadata', () => {
 		});
 	});
 
+	test('accepts the ChatGPT CIMD public method despite a signed JWT preference', () => {
+		const id = 'https://chatgpt.com/oauth/client.json';
+		const callback = 'https://chatgpt.com/connector_platform_oauth_redirect';
+		const client = parseClientIdMetadata(id, {
+			...DOC,
+			client_id: id,
+			client_name: 'ChatGPT',
+			client_uri: 'https://chatgpt.com/',
+			redirect_uris: [callback],
+			token_endpoint_auth_method: 'private_key_jwt',
+			token_endpoint_auth_methods_supported: ['none', 'private_key_jwt']
+		});
+		expect(client?.clientId).toBe(id);
+		expect(client?.redirectUris).toEqual([callback]);
+	});
+
+	test('accepts a supported list without the legacy field', () => {
+		expect(
+			parseClientIdMetadata(CLIENT_ID, {
+				...DOC,
+				token_endpoint_auth_method: undefined,
+				token_endpoint_auth_methods_supported: ['private_key_jwt', 'none']
+			})
+		).toBeDefined();
+	});
+
+	test.each([
+		{ methods: ['private_key_jwt'], preferred: 'private_key_jwt' },
+		{ methods: ['private_key_jwt'], preferred: undefined },
+		{ methods: ['private_key_jwt'], preferred: 'none' },
+		{ methods: ['none'], preferred: 'client_secret_post' },
+		{ methods: ['none', 0], preferred: 'none' },
+		{ methods: ['none', ''], preferred: undefined },
+		{ methods: [], preferred: undefined },
+		{ methods: 'none', preferred: 'none' },
+		{ methods: null, preferred: undefined }
+	])('rejects invalid or incompatible methods %#', ({ methods, preferred }) => {
+		expect(
+			parseClientIdMetadata(CLIENT_ID, {
+				...DOC,
+				token_endpoint_auth_method: preferred,
+				token_endpoint_auth_methods_supported: methods
+			})
+		).toBeUndefined();
+	});
+
 	test('accepts a minimal document', () => {
 		expect(
 			parseClientIdMetadata(CLIENT_ID, {
