@@ -88,8 +88,9 @@ export class Normalizer {
 			INSTANT,
 			(match, separator: string, fraction: string | undefined, zone: string) => {
 				const at = epoch(match);
-				// Requests carry milliseconds; the database's own clock has more digits.
-				if (this.known.instants.has(at) && !Number(fraction?.slice(3))) return match;
+				// Requests carry milliseconds; the database's own clock has more digits. Among all rows of
+				// a run a server also takes such a time by chance, on one side only.
+				if (requests && this.known.instants.has(at) && !Number(fraction?.slice(3))) return match;
 				const when = this.when(at, !requests);
 				if (when === undefined) return match;
 				// PostgreSQL's own form leaves out zeros at the end: its length says nothing.

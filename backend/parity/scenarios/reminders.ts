@@ -12,7 +12,7 @@ scenario('create and read', async (t) => {
 	const created = await post({ kind: 'weight', time: '00:00' });
 	await post({ kind: 'weight', time: '23:59', weekdays: [], enabled: false });
 	await post({ kind: 'meal', mealType: 'Zmittag', time: '12:00', weekdays: [6, 0, '3', 3, 6] });
-	await post({ kind: 'sleep', mealType: null, time: '12:00', enabled: 'false' });
+	await post({ kind: 'sleep', mealType: null, time: '12:30', enabled: 'false' });
 	await post(
 		{ kind: 'weight', time: '08:00', enabled: 0, extra: true },
 		{ 'x-client-edited-at': '2999-01-01T00:00:00Z' }

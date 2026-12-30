@@ -1,5 +1,5 @@
-import { chat, chats, conversation, idle } from '../lib/chat';
-import { claudeUser, text, use, type Turn } from '../lib/claude';
+import { chat, chats, conversation, held, idle } from '../lib/chat';
+import { asked, claudeUser, text, use, type Turn } from '../lib/claude';
 import { scenario, type Scenario, type User } from '../lib/scenario';
 
 const MISSING = '123e4567-e89b-42d3-a456-426614174000';
@@ -790,6 +790,35 @@ cards('chat approvals: pre-approved calls use up the ten writes', (t) =>
 	})
 );
 
+/** After a pause the count comes from the stored calls. */
+cards('chat approvals: pre-approved calls count on after a card', (t) =>
+	batch(t, 'resumed', async (user) => {
+		await approve(t, user, ['Preferences']);
+		const sets = [['sodium'], ['iron'], ['zinc']];
+		const update = (i: number) =>
+			call('update_preferences', { visibleNutrients: sets[i % 3] }, i < 10 ? 'none' : 'reject');
+		const eleven = Array.from({ length: 11 }, (_, i) => update(i));
+		const card = call('update_food', { foodId: user.ids.foodFull, calories: 123 });
+		return [...eleven.slice(0, 8), card, ...eleven.slice(8)];
+	})
+);
+
+cards('chat approvals: a message that waited in the queue', async (t) => {
+	const user = await claudeUser(t);
+	const first = held([text('The first answer.')], 3);
+	chats(t, {
+		'case:waited': [first.turn, [use('delete_sleep', { id: user.ids.sleepFull })], [text('Done.')]]
+	});
+	const c = await conversation(t, user, 'waited');
+	await c.send('one', 'case:waited');
+	await asked(t, 'case:waited', first.arrived);
+	await c.send('two', 'and the sleep', {}, 202, true);
+	await approve(t, user, ['DiaryDeletes']);
+	first.release();
+	await idle(t, user, 2);
+	await c.detail('end');
+});
+
 /** A switch counts for the next call that would ask, also in an answer that waits for a card. */
 cards('chat approvals: switched while a card waits', async (t) => {
 	await batch(t, 'switched-on', async (user) => [
@@ -822,7 +851,9 @@ cards('chat approvals: switched while a card waits', async (t) => {
 /** The assistant cannot switch its own confirmations off. */
 cards('chat approvals: not from the assistant itself', (t) =>
 	batch(t, 'itself', () => [
-		call('update_preferences', { chatAutoApproveAll: true }, 'none'),
+		...['All', ...KINDS].map((kind) =>
+			call('update_preferences', { [`chatAutoApprove${kind}`]: true }, 'none')
+		),
 		call(
 			'update_preferences',
 			{ chatAutoApproveDiaryDeletes: true, startPage: 'dashboard' },
