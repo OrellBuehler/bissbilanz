@@ -599,8 +599,10 @@ extension L10n {
     static var chatPrivacyChanges: String {
         localized(
             "chat_privacy_changes",
-            en: "The assistant can change your diary. Before deleting anything it asks you first.",
-            de: "Der Assistent kann dein Tagebuch ändern. Bevor er etwas löscht, fragt er dich."
+            en: "The assistant can change your diary. Before deleting anything it asks you first, unless you turn "
+                + "that off under Approvals.",
+            de: "Der Assistent kann dein Tagebuch ändern. Bevor er etwas löscht, fragt er dich, ausser du "
+                + "schaltest das unter Freigaben ab."
         )
     }
 

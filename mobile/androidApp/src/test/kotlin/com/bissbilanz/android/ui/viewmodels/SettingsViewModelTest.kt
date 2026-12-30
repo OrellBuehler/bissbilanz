@@ -8,6 +8,7 @@ import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.cache.LocalDataWiper
+import com.bissbilanz.chat.ChatApproval
 import com.bissbilanz.migration.AccountDowngrader
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
@@ -210,6 +211,16 @@ class SettingsViewModelTest {
                     emptySet(),
                 )
             }
+        }
+
+    @Test
+    fun aChatApprovalSendsOnlyThatField() =
+        runTest {
+            val viewModel = createViewModel()
+
+            viewModel.setChatApproval(ChatApproval.LIBRARY_CHANGES, true)
+
+            coVerify(exactly = 1) { prefsRepo.updatePreferences(PreferencesUpdate(chatAutoApproveLibraryChanges = true), emptySet()) }
         }
 
     @Test

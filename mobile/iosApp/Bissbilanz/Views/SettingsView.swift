@@ -39,7 +39,7 @@ struct SettingsView: View {
                     SettingsScreenSections()
                     SettingsTrainingSection(preferences: $preferences)
                     SettingsPersonalizationSection(preferences: $preferences, mealTypes: $mealTypes)
-                    SettingsIntegrationsSection()
+                    SettingsIntegrationsSection(preferences: $preferences)
                     SettingsAiProcessingSection(preferences: $preferences)
                     SettingsFoodLabelsSection()
                     SettingsHelpSection(showHelpCenter: $showHelpCenter)

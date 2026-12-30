@@ -28,6 +28,8 @@ import com.bissbilanz.api.generated.model.ChatMessagePart
 import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
 import com.bissbilanz.api.generated.model.ChatQueuedMessage
 import com.bissbilanz.api.generated.model.ChatRun
+import com.bissbilanz.api.generated.model.PreferencesUpdate
+import com.bissbilanz.chat.ChatApproval
 import com.bissbilanz.chat.ChatChangeScope
 import com.bissbilanz.chat.ChatDomain
 import com.bissbilanz.chat.ChatFeedItem
@@ -55,6 +57,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -109,8 +112,9 @@ class ChatViewModelTest {
         refresher = mockk(relaxed = true)
         errorReporter = mockk(relaxed = true)
         prefsRepo =
-            mockk {
+            mockk(relaxed = true) {
                 every { chatCapability } returns capability
+                every { preferences() } returns flowOf(null)
                 every { settleAiUnlock() } just Runs
             }
         val connectivity: ConnectivityProvider = mockk { every { isOnline } returns online }
@@ -139,6 +143,19 @@ class ChatViewModelTest {
         outboxScope.cancel()
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun anApprovalSendsOnlyItsOwnSwitchAndAFailureIsReported() =
+        runTest {
+            viewModel.setApproval(ChatApproval.DIARY_DELETES, true)
+            testDispatcher.scheduler.advanceUntilIdle()
+            coVerify(exactly = 1) { prefsRepo.updatePreferences(PreferencesUpdate(chatAutoApproveDiaryDeletes = true), emptySet()) }
+
+            coEvery { prefsRepo.updatePreferences(any(), any()) } throws IllegalStateException("disk full")
+            viewModel.setApproval(ChatApproval.ALL, true)
+            testDispatcher.scheduler.advanceUntilIdle()
+            verify { errorReporter.captureException(match { it.message == "disk full" }) }
+        }
 
     private fun acceptSends(respond: (String, ChatMessageCreate) -> ChatMessageQueuedResponse = ::accepted) {
         coEvery { chatRepo.send(any(), any()) } answers {

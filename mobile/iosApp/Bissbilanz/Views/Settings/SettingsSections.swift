@@ -341,6 +341,7 @@ private struct SettingsAppearancePicker: View {
 /// Apple Health and the server-side AI assistant.
 struct SettingsIntegrationsSection: View {
     @Environment(AppModeManager.self) private var appModeManager
+    @Binding var preferences: Preferences
     private let healthKitService = HealthKitService.shared
 
     var body: some View {
@@ -365,6 +366,7 @@ struct SettingsIntegrationsSection: View {
                     SettingsScreenLink(tab: .aiTasks)
                     // The assistant runs on the server, so the chat needs an account too.
                     SettingsScreenLink(tab: .chat)
+                    SettingsChatApprovalsRow(preferences: $preferences)
                 }
             }
         }

@@ -68,6 +68,12 @@ import kotlinx.serialization.encoding.*
  * @param aiWebResearch
  * @param aiRealServings
  * @param aiTaskCreateFoods
+ * @param chatAutoApproveAll Whether the assistant chat runs everything without a confirmation card. The server always sends the chatAutoApprove fields; absent means an older server that always asks and cannot store them.
+ * @param chatAutoApproveDiaryDeletes
+ * @param chatAutoApproveLibraryDeletes
+ * @param chatAutoApproveLibraryChanges
+ * @param chatAutoApproveBulkChanges
+ * @param chatAutoApprovePreferences
  * @param updatedAt
  * @param userId The signed-in user. Absent until preferences were first saved.
  * @param correlationWindowDays Not settable through the API and not used by the apps. Absent until preferences were first saved.
@@ -127,6 +133,13 @@ data class Preferences(
     @SerialName(value = "aiWebResearch") val aiWebResearch: kotlin.Boolean? = null,
     @SerialName(value = "aiRealServings") val aiRealServings: kotlin.Boolean? = null,
     @SerialName(value = "aiTaskCreateFoods") val aiTaskCreateFoods: kotlin.Boolean? = null,
+    // Whether the assistant chat runs everything without a confirmation card. The server always sends the chatAutoApprove fields; absent means an older server that always asks and cannot store them.
+    @SerialName(value = "chatAutoApproveAll") val chatAutoApproveAll: kotlin.Boolean? = null,
+    @SerialName(value = "chatAutoApproveDiaryDeletes") val chatAutoApproveDiaryDeletes: kotlin.Boolean? = null,
+    @SerialName(value = "chatAutoApproveLibraryDeletes") val chatAutoApproveLibraryDeletes: kotlin.Boolean? = null,
+    @SerialName(value = "chatAutoApproveLibraryChanges") val chatAutoApproveLibraryChanges: kotlin.Boolean? = null,
+    @SerialName(value = "chatAutoApproveBulkChanges") val chatAutoApproveBulkChanges: kotlin.Boolean? = null,
+    @SerialName(value = "chatAutoApprovePreferences") val chatAutoApprovePreferences: kotlin.Boolean? = null,
     @SerialName(value = "updatedAt") val updatedAt: kotlin.String? = null,
     // The signed-in user. Absent until preferences were first saved.
     @SerialName(value = "userId") val userId: kotlin.String? = null,

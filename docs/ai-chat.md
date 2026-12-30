@@ -310,7 +310,7 @@ named `web_search` / `web_fetch` ("Searching the web"); they change nothing.
 
 ## 7. Confirmations
 
-These calls never run without the user's approval:
+These calls need the user's approval, unless the user turned the card off for them (§7.1):
 
 - deleting an entry, food, recipe, supplement, weight or sleep entry, a day's details (water,
   activity, fasting flag, notes), a recorded fast, a reminder or a custom meal type; merging foods;
@@ -381,6 +381,32 @@ Actions expire after **60 minutes** (`expiresAt`); the run then ends `cancelled`
 `action_expired` and the action becomes `expired`. Sending a new message cancels a pending action
 (§4). Cancelling the run (§8) cancels it too. Action `status` values: `pending`, `approved`,
 `rejected`, `expired`, `cancelled`; unknown → treat as resolved.
+
+### 7.1 Approvals the user gives in advance
+
+Six booleans of the preferences (`GET`/`PATCH /api/preferences`), all `false` for everyone until the
+user turns one on, say what runs without a card:
+
+| Preference                      | Runs without a card                                                                                                                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `chatAutoApproveAll`            | everything                                                                                                                                                                           |
+| `chatAutoApproveDiaryDeletes`   | deleting an entry, weight, sleep, a fast or a day's details; clearing a day's note, water or activity; removing a supplement log                                                     |
+| `chatAutoApproveLibraryDeletes` | deleting a food, recipe, supplement, reminder or custom meal type; merging foods                                                                                                     |
+| `chatAutoApproveLibraryChanges` | changing the nutrition, serving size or photo of a food, a recipe's or supplement's ingredients, a recipe's steps, photo, servings or cooked weight; removing the assistant's labels |
+| `chatAutoApproveBulkChanges`    | copying a day of entries; the 11th and later writes of one run                                                                                                                       |
+| `chatAutoApprovePreferences`    | replacing the favourite time windows; removing a visible nutrient, a pinned insight or an own reference value                                                                        |
+
+- A call can need more than one of them and then runs without a card only when each is on: a delete
+  with `force: true` (the food or recipe goes together with its diary entries) needs the library and
+  the diary switch, and the 11th write of a run needs the bulk switch on top of its own.
+- They are read for every call that would ask, so a change applies at once, also in an answer under
+  way. A card that is already waiting stays and needs its answer.
+- A call that ran this way is reported like any other write (`tool_started`, `tool_finished`,
+  `changed`) and counts towards the 10 writes of a run.
+- The assistant cannot turn them on: MCP `update_preferences` refuses them.
+- The fields are optional in the response. A server that does not send them always asks and refuses
+  them in a `PATCH`, so a client shows its settings only when they are there. A `PATCH` without them
+  leaves them alone.
 
 ## 8. Runs
 
@@ -552,7 +578,7 @@ touched, without scope, so `run_finished` always covers everything that may have
 | Waiting messages              | 10 per conversation, counted in the two limits above        | 409 `queue_full`                       |
 | Model calls per run           | `CLAUDE_MAX_ITERATIONS` (default 20)                        | run `completed` / `iteration_limit`    |
 | Answer of one model call      | the admin's setting, 64,000 output tokens by default        | run `completed` / `output_limit`       |
-| Writes without confirmation   | 10 per run, then every write asks                           | confirmation card                      |
+| Writes without confirmation   | 10 per run, then every write asks (§7.1 can lift it)        | confirmation card                      |
 | Confirmation lifetime         | 60 minutes                                                  | `action_expired`                       |
 | Events endpoint               | 240 requests/min per user (SSE connects included)           | 429 + `Retry-After`                    |
 | SSE streams                   | 3 open per user (a fourth closes the oldest)                | stream ends, reconnect                 |

@@ -66,6 +66,12 @@ import kotlinx.serialization.encoding.*
  * @param aiWebResearch
  * @param aiRealServings
  * @param aiTaskCreateFoods
+ * @param chatAutoApproveAll What the assistant chat may do without a confirmation card, all false by default and read for every call: chatAutoApproveAll everything, the other chatAutoApprove fields one kind of action each. A call that needs several kinds runs without a card only when each is on.
+ * @param chatAutoApproveDiaryDeletes Deleting diary records: entries, weight, sleep, fasts, day details and supplement logs. Also needed to delete a food or recipe together with its entries.
+ * @param chatAutoApproveLibraryDeletes Deleting foods, recipes, supplements, reminders and custom meal types, and merging foods.
+ * @param chatAutoApproveLibraryChanges Changes of foods, recipes and supplements that ask today: nutrition of a food in use, ingredients, steps, photos and cleared labels.
+ * @param chatAutoApproveBulkChanges Copying a day of entries, and more than 10 changes in one answer.
+ * @param chatAutoApprovePreferences Replacing the favourite time windows, and removing visible nutrients, pinned insights or own reference values.
  * @param timeZone
  */
 @Serializable
@@ -122,6 +128,18 @@ data class PreferencesUpdate(
     @SerialName(value = "aiWebResearch") val aiWebResearch: kotlin.Boolean? = null,
     @SerialName(value = "aiRealServings") val aiRealServings: kotlin.Boolean? = null,
     @SerialName(value = "aiTaskCreateFoods") val aiTaskCreateFoods: kotlin.Boolean? = null,
+    // What the assistant chat may do without a confirmation card, all false by default and read for every call: chatAutoApproveAll everything, the other chatAutoApprove fields one kind of action each. A call that needs several kinds runs without a card only when each is on.
+    @SerialName(value = "chatAutoApproveAll") val chatAutoApproveAll: kotlin.Boolean? = null,
+    // Deleting diary records: entries, weight, sleep, fasts, day details and supplement logs. Also needed to delete a food or recipe together with its entries.
+    @SerialName(value = "chatAutoApproveDiaryDeletes") val chatAutoApproveDiaryDeletes: kotlin.Boolean? = null,
+    // Deleting foods, recipes, supplements, reminders and custom meal types, and merging foods.
+    @SerialName(value = "chatAutoApproveLibraryDeletes") val chatAutoApproveLibraryDeletes: kotlin.Boolean? = null,
+    // Changes of foods, recipes and supplements that ask today: nutrition of a food in use, ingredients, steps, photos and cleared labels.
+    @SerialName(value = "chatAutoApproveLibraryChanges") val chatAutoApproveLibraryChanges: kotlin.Boolean? = null,
+    // Copying a day of entries, and more than 10 changes in one answer.
+    @SerialName(value = "chatAutoApproveBulkChanges") val chatAutoApproveBulkChanges: kotlin.Boolean? = null,
+    // Replacing the favourite time windows, and removing visible nutrients, pinned insights or own reference values.
+    @SerialName(value = "chatAutoApprovePreferences") val chatAutoApprovePreferences: kotlin.Boolean? = null,
     @SerialName(value = "timeZone") val timeZone: kotlin.String? = null,
 ) {
     /**

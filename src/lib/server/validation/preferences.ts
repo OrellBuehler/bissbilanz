@@ -151,6 +151,29 @@ export const preferencesUpdateSchema = z
 		aiWebResearch: z.boolean().optional(),
 		aiRealServings: z.boolean().optional(),
 		aiTaskCreateFoods: z.boolean().optional(),
+		chatAutoApproveAll: z.boolean().optional().meta({
+			description:
+				'What the assistant chat may do without a confirmation card, all false by default and read for every call: chatAutoApproveAll everything, the other chatAutoApprove fields one kind of action each. A call that needs several kinds runs without a card only when each is on.'
+		}),
+		chatAutoApproveDiaryDeletes: z.boolean().optional().meta({
+			description:
+				'Deleting diary records: entries, weight, sleep, fasts, day details and supplement logs. Also needed to delete a food or recipe together with its entries.'
+		}),
+		chatAutoApproveLibraryDeletes: z.boolean().optional().meta({
+			description:
+				'Deleting foods, recipes, supplements, reminders and custom meal types, and merging foods.'
+		}),
+		chatAutoApproveLibraryChanges: z.boolean().optional().meta({
+			description:
+				'Changes of foods, recipes and supplements that ask today: nutrition of a food in use, ingredients, steps, photos and cleared labels.'
+		}),
+		chatAutoApproveBulkChanges: z.boolean().optional().meta({
+			description: 'Copying a day of entries, and more than 10 changes in one answer.'
+		}),
+		chatAutoApprovePreferences: z.boolean().optional().meta({
+			description:
+				'Replacing the favourite time windows, and removing visible nutrients, pinned insights or own reference values.'
+		}),
 		// IANA timezone reported by the client (e.g. 'Europe/Zurich'). Validated
 		// against Intl so a bad value can't break server-side AT TIME ZONE queries.
 		timeZone: z

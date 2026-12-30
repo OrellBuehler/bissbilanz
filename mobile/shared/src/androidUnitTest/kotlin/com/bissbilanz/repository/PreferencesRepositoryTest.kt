@@ -8,6 +8,8 @@ import com.bissbilanz.api.generated.model.Preferences
 import com.bissbilanz.api.generated.model.PreferencesResponse
 import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.cache.BissbilanzDatabase
+import com.bissbilanz.chat.ChatApproval
+import com.bissbilanz.chat.ChatApprovals
 import com.bissbilanz.foodpackage.EXTENDED_NUTRIENT_KEYS
 import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
@@ -31,7 +33,9 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Resetting a preference to "not set" is a clear. [PreferencesUpdate] encodes both
@@ -151,6 +155,21 @@ class PreferencesRepositoryTest {
             assertEquals("remaining", cached()?.todayHeroFigure)
             val op = syncQueue.drain().last().operation as SyncOperation.UpdatePreferences
             assertEquals("""{"todayHeroFigure":"remaining"}""", op.body)
+        }
+
+    @Test
+    fun aChatApprovalIsCachedQueuedAloneAndKeptByOtherUpdates() =
+        runTest {
+            ChatApproval.entries.forEach { approval ->
+                repository.updatePreferences(ChatApprovals.update(approval, true))
+                val op = syncQueue.drain().last().operation as SyncOperation.UpdatePreferences
+                assertEquals(ChatApprovals.update(approval, true), Json.decodeFromString(op.body))
+
+                val updated = repository.updatePreferences(PreferencesUpdate(timeZone = "Europe/Zurich"))
+
+                assertTrue(ChatApprovals.isOn(approval, updated), approval.name)
+                assertTrue(ChatApprovals.isOn(approval, assertNotNull(cached())), approval.name)
+            }
         }
 
     @Test

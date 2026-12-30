@@ -250,6 +250,12 @@ export type DexieUserPreferences = {
 	trainingNotes?: string[];
 	maxHeartRate?: number | null;
 	maxHeartRateSource?: string | null;
+	chatAutoApproveAll?: boolean;
+	chatAutoApproveDiaryDeletes?: boolean;
+	chatAutoApproveLibraryDeletes?: boolean;
+	chatAutoApproveLibraryChanges?: boolean;
+	chatAutoApproveBulkChanges?: boolean;
+	chatAutoApprovePreferences?: boolean;
 	favoriteMealTimeframes: DexieFavoriteMealTimeframe[];
 };
 

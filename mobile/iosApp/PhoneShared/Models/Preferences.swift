@@ -91,6 +91,14 @@ struct Preferences: Codable, Equatable {
     var hiddenMuscles: [String]? = nil
     /// The optional hints that are on; nil is the default set.
     var trainingNotes: [String]? = nil
+    /// What the assistant chat may do without asking (`ChatApproval`). Nil on
+    /// a server that does not have the switches yet.
+    var chatAutoApproveAll: Bool? = nil
+    var chatAutoApproveDiaryDeletes: Bool? = nil
+    var chatAutoApproveLibraryDeletes: Bool? = nil
+    var chatAutoApproveLibraryChanges: Bool? = nil
+    var chatAutoApproveBulkChanges: Bool? = nil
+    var chatAutoApprovePreferences: Bool? = nil
 
     static let aiTaskProcessorAssistant = "assistant"
     static let aiTaskProcessorDevice = "device"
@@ -219,6 +227,8 @@ extension Preferences {
         case aiTaskProcessor, aiTaskAutoLog, aiTaskProcessorKind, todayHeroFigure
         case nutrientReferenceSet, customNutrientReferences
         case trainingEnabled, effortPrompt, effortScale, hiddenMuscles, trainingNotes
+        case chatAutoApproveAll, chatAutoApproveDiaryDeletes, chatAutoApproveLibraryDeletes
+        case chatAutoApproveLibraryChanges, chatAutoApproveBulkChanges, chatAutoApprovePreferences
     }
 
     init(from decoder: Decoder) throws {
@@ -263,6 +273,12 @@ extension Preferences {
         effortScale = try container.decodeIfPresent(String.self, forKey: .effortScale)
         hiddenMuscles = try container.decodeIfPresent([String].self, forKey: .hiddenMuscles)
         trainingNotes = try container.decodeIfPresent([String].self, forKey: .trainingNotes)
+        chatAutoApproveAll = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveAll)
+        chatAutoApproveDiaryDeletes = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveDiaryDeletes)
+        chatAutoApproveLibraryDeletes = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveLibraryDeletes)
+        chatAutoApproveLibraryChanges = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveLibraryChanges)
+        chatAutoApproveBulkChanges = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveBulkChanges)
+        chatAutoApprovePreferences = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApprovePreferences)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -302,6 +318,12 @@ extension Preferences {
         try container.encodeIfPresent(effortScale, forKey: .effortScale)
         try container.encodeIfPresent(hiddenMuscles, forKey: .hiddenMuscles)
         try container.encodeIfPresent(trainingNotes, forKey: .trainingNotes)
+        try container.encodeIfPresent(chatAutoApproveAll, forKey: .chatAutoApproveAll)
+        try container.encodeIfPresent(chatAutoApproveDiaryDeletes, forKey: .chatAutoApproveDiaryDeletes)
+        try container.encodeIfPresent(chatAutoApproveLibraryDeletes, forKey: .chatAutoApproveLibraryDeletes)
+        try container.encodeIfPresent(chatAutoApproveLibraryChanges, forKey: .chatAutoApproveLibraryChanges)
+        try container.encodeIfPresent(chatAutoApproveBulkChanges, forKey: .chatAutoApproveBulkChanges)
+        try container.encodeIfPresent(chatAutoApprovePreferences, forKey: .chatAutoApprovePreferences)
     }
 }
 
@@ -424,6 +446,12 @@ struct PreferencesUpdate: Codable {
     var effortScale: String?
     var hiddenMuscles: [String]?
     var trainingNotes: [String]?
+    var chatAutoApproveAll: Bool?
+    var chatAutoApproveDiaryDeletes: Bool?
+    var chatAutoApproveLibraryDeletes: Bool?
+    var chatAutoApproveLibraryChanges: Bool?
+    var chatAutoApproveBulkChanges: Bool?
+    var chatAutoApprovePreferences: Bool?
 }
 
 /// Declared in an extension so the memberwise initializer survives.
@@ -439,6 +467,8 @@ extension PreferencesUpdate {
         case aiTaskProcessor, aiTaskAutoLog, todayHeroFigure
         case nutrientReferenceSet, customNutrientReferences
         case trainingEnabled, effortPrompt, effortScale, hiddenMuscles, trainingNotes
+        case chatAutoApproveAll, chatAutoApproveDiaryDeletes, chatAutoApproveLibraryDeletes
+        case chatAutoApproveLibraryChanges, chatAutoApproveBulkChanges, chatAutoApprovePreferences
     }
 
     init(from decoder: Decoder) throws {
@@ -484,6 +514,12 @@ extension PreferencesUpdate {
         effortScale = try container.decodeIfPresent(String.self, forKey: .effortScale)
         hiddenMuscles = try container.decodeIfPresent([String].self, forKey: .hiddenMuscles)
         trainingNotes = try container.decodeIfPresent([String].self, forKey: .trainingNotes)
+        chatAutoApproveAll = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveAll)
+        chatAutoApproveDiaryDeletes = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveDiaryDeletes)
+        chatAutoApproveLibraryDeletes = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveLibraryDeletes)
+        chatAutoApproveLibraryChanges = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveLibraryChanges)
+        chatAutoApproveBulkChanges = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApproveBulkChanges)
+        chatAutoApprovePreferences = try container.decodeIfPresent(Bool.self, forKey: .chatAutoApprovePreferences)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -523,6 +559,12 @@ extension PreferencesUpdate {
         try container.encodeIfPresent(effortScale, forKey: .effortScale)
         try container.encodeIfPresent(hiddenMuscles, forKey: .hiddenMuscles)
         try container.encodeIfPresent(trainingNotes, forKey: .trainingNotes)
+        try container.encodeIfPresent(chatAutoApproveAll, forKey: .chatAutoApproveAll)
+        try container.encodeIfPresent(chatAutoApproveDiaryDeletes, forKey: .chatAutoApproveDiaryDeletes)
+        try container.encodeIfPresent(chatAutoApproveLibraryDeletes, forKey: .chatAutoApproveLibraryDeletes)
+        try container.encodeIfPresent(chatAutoApproveLibraryChanges, forKey: .chatAutoApproveLibraryChanges)
+        try container.encodeIfPresent(chatAutoApproveBulkChanges, forKey: .chatAutoApproveBulkChanges)
+        try container.encodeIfPresent(chatAutoApprovePreferences, forKey: .chatAutoApprovePreferences)
     }
 }
 

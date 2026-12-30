@@ -261,6 +261,21 @@ describe('validation schemas', () => {
 		expect(preferencesUpdateSchema.safeParse({}).success).toBe(true);
 	});
 
+	test('preferencesUpdateSchema accepts each chat approval on its own and rejects a non-boolean', () => {
+		for (const key of [
+			'chatAutoApproveAll',
+			'chatAutoApproveDiaryDeletes',
+			'chatAutoApproveLibraryDeletes',
+			'chatAutoApproveLibraryChanges',
+			'chatAutoApproveBulkChanges',
+			'chatAutoApprovePreferences'
+		]) {
+			expect(preferencesUpdateSchema.safeParse({ [key]: true }).data, key).toEqual({ [key]: true });
+			expect(preferencesUpdateSchema.safeParse({ [key]: 'yes' }).success, key).toBe(false);
+			expect(preferencesUpdateSchema.safeParse({ [key]: null }).success, key).toBe(false);
+		}
+	});
+
 	test('preferencesUpdateSchema rejects unknown keys', () => {
 		const result = preferencesUpdateSchema.safeParse({ unknownField: true });
 		expect(result.success).toBe(false);

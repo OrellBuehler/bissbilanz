@@ -194,3 +194,40 @@ test('an image from the clipboard is attached, copied cells are pasted as text',
 	await expect(page.getByText('That is porridge.')).toBeVisible();
 	await expect(photos).toHaveCount(0);
 });
+
+// Real clock: with the fixed one the PATCH would be older than the seeded row and refused.
+test('what the chat may do without asking is set in the chat menu and in the settings', async ({
+	page
+}) => {
+	await prepare(page);
+	const chat = conversation('How did my week go?');
+	await stubChat(page, { conversations: [chat] });
+	const saved = () =>
+		page.waitForResponse(
+			(response) =>
+				response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH'
+		);
+
+	await gotoReady(page, `/chat/${chat.id}`);
+	await page.getByRole('button', { name: 'More actions' }).last().click();
+	await page.getByRole('menuitem', { name: 'Approvals' }).click();
+	const copying = page.getByRole('switch', { name: 'Make many changes at once' });
+	await expect(copying).not.toBeChecked();
+	const first = saved();
+	await copying.click();
+	expect((await first).status()).toBe(200);
+	await expect(copying).toBeChecked();
+
+	await gotoReady(page, '/settings');
+	const row = page.getByRole('button', { name: /Chat approvals/ });
+	await expect(row).toContainText('1 of 5 on');
+	await row.click();
+	const second = saved();
+	await page.getByRole('switch', { name: 'Approve everything' }).click();
+	expect((await second).status()).toBe(200);
+	const deleting = page.getByRole('switch', { name: 'Delete diary records' });
+	await expect(deleting).toBeChecked();
+	await expect(deleting).toBeDisabled();
+	await page.getByRole('button', { name: 'Close' }).click();
+	await expect(row).toContainText('Approves everything');
+});

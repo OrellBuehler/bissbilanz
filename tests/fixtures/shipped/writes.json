@@ -483,6 +483,26 @@
 			"changes": {
 				"name": "Overnight Oats"
 			}
+		},
+		{
+			"name": "preferences_option_without_chat_approvals",
+			"client": "android 2.8.2",
+			"before": [
+				{
+					"operation": "PATCH /api/preferences",
+					"body": {
+						"chatAutoApproveDiaryDeletes": true,
+						"chatAutoApproveBulkChanges": true
+					}
+				}
+			],
+			"operation": "PATCH /api/preferences",
+			"body": {
+				"aiTaskAutoLog": true
+			},
+			"changes": {
+				"aiTaskAutoLog": true
+			}
 		}
 	]
 }

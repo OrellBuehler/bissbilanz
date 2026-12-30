@@ -70,6 +70,12 @@ async function refresh() {
 				trainingNotes: p.trainingNotes,
 				maxHeartRate: p.maxHeartRate,
 				maxHeartRateSource: p.maxHeartRateSource,
+				chatAutoApproveAll: p.chatAutoApproveAll,
+				chatAutoApproveDiaryDeletes: p.chatAutoApproveDiaryDeletes,
+				chatAutoApproveLibraryDeletes: p.chatAutoApproveLibraryDeletes,
+				chatAutoApproveLibraryChanges: p.chatAutoApproveLibraryChanges,
+				chatAutoApproveBulkChanges: p.chatAutoApproveBulkChanges,
+				chatAutoApprovePreferences: p.chatAutoApprovePreferences,
 				favoriteMealTimeframes: (p.favoriteMealTimeframes ?? []).map((t) => ({
 					id: t.id,
 					userId: 'me',

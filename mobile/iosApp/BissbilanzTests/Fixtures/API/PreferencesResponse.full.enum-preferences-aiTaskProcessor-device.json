@@ -23,6 +23,12 @@
 		"aiWebResearch": true,
 		"biologicalSex": "male",
 		"caloricLagDaysOverride": 3,
+		"chatAutoApproveAll": true,
+		"chatAutoApproveBulkChanges": true,
+		"chatAutoApproveDiaryDeletes": true,
+		"chatAutoApproveLibraryChanges": true,
+		"chatAutoApproveLibraryDeletes": true,
+		"chatAutoApprovePreferences": true,
 		"correlationWindowDays": 3,
 		"customNutrientReferences": {
 			"sample": 12.5

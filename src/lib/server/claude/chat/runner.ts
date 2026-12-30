@@ -32,6 +32,7 @@ import {
 	loadModelList,
 	rejectWebFetch
 } from '../models';
+import { isPreApproved, loadChatApprovals, type ChatApprovalKind } from './approvals';
 import { chatOutputLimit } from './capability';
 import { changedDomains, mergeChanges, parseChanges, type ChatChange } from './changes';
 import {
@@ -52,7 +53,7 @@ import {
 } from './events';
 import { finalizeRun, type RunEnding } from './finalize';
 import { toChatLocale, toolLabel, type ChatLocale } from './labels';
-import { chatToolPolicy, needsConfirmation, type ConfirmLookup } from './policy';
+import { approvalsFor, chatToolPolicy, needsConfirmation, type ConfirmLookup } from './policy';
 import {
 	buildActionPreview,
 	loadAssistantLabels,
@@ -652,12 +653,16 @@ async function handleToolUse(
 			? await parseToolInput(block.name, asRecord(block.input))
 			: { input: asRecord(block.input) };
 	const input = 'input' in parsed ? parsed.input : asRecord(block.input);
-	const confirm =
-		!!offered &&
-		'input' in parsed &&
-		((await needsConfirmation(offered, input, confirmLookup(ctx.userId))) ||
-			(offered.kind === 'write' && ctx.unconfirmedWrites >= MAX_UNCONFIRMED_WRITES_PER_RUN));
-	const kind = confirm ? 'confirm' : (offered?.kind ?? 'read');
+	const needed: ChatApprovalKind[] = [];
+	if (offered && offered.kind !== 'read' && 'input' in parsed) {
+		if (await needsConfirmation(offered, input, confirmLookup(ctx.userId))) {
+			needed.push(...approvalsFor(offered, input));
+		}
+		if (ctx.unconfirmedWrites >= MAX_UNCONFIRMED_WRITES_PER_RUN) needed.push('bulkChanges');
+	}
+	const confirm = needed.length > 0 && !isPreApproved(await loadChatApprovals(ctx.userId), needed);
+	// A confirm tool that runs without a card counts as an unconfirmed write.
+	const kind = confirm ? 'confirm' : needed.length > 0 ? 'write' : (offered?.kind ?? 'read');
 	const [row] = await getDB()
 		.insert(chatToolCalls)
 		.values({

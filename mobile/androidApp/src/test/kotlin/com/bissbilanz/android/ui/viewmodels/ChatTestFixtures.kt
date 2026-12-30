@@ -14,8 +14,47 @@ import com.bissbilanz.api.generated.model.ChatMessagePart
 import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
 import com.bissbilanz.api.generated.model.ChatQueuedMessage
 import com.bissbilanz.api.generated.model.ChatRun
+import com.bissbilanz.api.generated.model.Preferences
 
 object ChatTestFixtures {
+    /** The settings of an account on a server that knows the chat approvals. */
+    fun preferences(approveAll: Boolean = false) =
+        Preferences(
+            showChartWidget = true,
+            showFavoritesWidget = true,
+            showRecipeSuggestionsWidget = true,
+            showSupplementsWidget = true,
+            showWeightWidget = true,
+            showMealBreakdownWidget = true,
+            showTopFoodsWidget = true,
+            showSleepWidget = true,
+            showFastingWidget = true,
+            showDayPropertiesWidget = true,
+            showWaterWidget = true,
+            showActivityWidget = true,
+            showNotesWidget = true,
+            widgetOrder = emptyList(),
+            mealOrder = emptyList(),
+            startPage = "dashboard",
+            favoriteTapAction = "instant",
+            favoriteMealAssignmentMode = "time_based",
+            visibleNutrients = emptyList(),
+            waterGoalMl = 2000,
+            locale = null,
+            timeZone = "UTC",
+            favoriteMealTimeframes = emptyList(),
+            activityGoalAdjustment = false,
+            activityCreditPercent = 100,
+            aiTaskProcessor = Preferences.AiTaskProcessor.assistant,
+            aiTaskAutoLog = false,
+            chatAutoApproveAll = approveAll,
+            chatAutoApproveDiaryDeletes = true,
+            chatAutoApproveLibraryDeletes = false,
+            chatAutoApproveLibraryChanges = false,
+            chatAutoApproveBulkChanges = false,
+            chatAutoApprovePreferences = false,
+        )
+
     const val AT = "2026-11-19T20:56:14.871Z"
     const val RUN = "r1"
     const val ASSISTANT = "m-assistant"

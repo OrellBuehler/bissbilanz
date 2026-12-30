@@ -43,6 +43,8 @@
 	} from '$lib/analytics/nutrient-reference-sets';
 	import AiTaskProcessorSelector from './AiTaskProcessorSelector.svelte';
 	import AssistantOptions from './AssistantOptions.svelte';
+	import ChatApprovalsDialog from '$lib/components/chat/ChatApprovalsDialog.svelte';
+	import { approvalStatusText, chatPossible } from '$lib/chat/approvals';
 	import { effectiveProcessor, type AiProcessor } from '$lib/utils/claude-tasks';
 	import {
 		DEFAULT_TODAY_HERO_FIGURE,
@@ -64,6 +66,7 @@
 	let deleteAccountOpen = $state(false);
 	let deletingAccount = $state(false);
 	let exportingData = $state(false);
+	let approvalsOpen = $state(false);
 	let newName = $state('');
 
 	let mealOrder = $state<Array<{ id: string; name: string; isDefault: boolean }>>([]);
@@ -514,6 +517,15 @@
 				onSave={saveAiTaskProcessor}
 			/>
 			<AssistantOptions prefs={cachedPrefs.value} onSave={saveAssistantOptions} />
+			{#if chatPossible(cachedPrefs.value?.claude)}
+				<SettingRow
+					label={m.chat_web_approvals_setting()}
+					description={m.chat_web_approvals_setting_hint()}
+					value={approvalStatusText(cachedPrefs.value)}
+					chevron
+					onclick={() => (approvalsOpen = true)}
+				/>
+			{/if}
 			<FoodEnrichment />
 		</LedgerSection>
 	</div>
@@ -627,6 +639,8 @@
 		</LedgerSection>
 	</div>
 </div>
+
+<ChatApprovalsDialog bind:open={approvalsOpen} />
 
 <AlertDialog.Root bind:open={deleteAccountOpen}>
 	<AlertDialog.Content>

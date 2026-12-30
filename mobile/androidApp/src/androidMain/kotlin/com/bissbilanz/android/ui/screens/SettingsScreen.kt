@@ -24,6 +24,7 @@ import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.ChatApprovalsSheet
 import com.bissbilanz.android.ui.components.DialogAction
 import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.LedgerAlertDialog
@@ -31,6 +32,7 @@ import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.ServerSheet
 import com.bissbilanz.android.ui.components.SettingNavRow
 import com.bissbilanz.android.ui.components.SettingsSection
+import com.bissbilanz.android.ui.components.chatApprovalsStatus
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.util.rememberPreference
@@ -38,6 +40,7 @@ import com.bissbilanz.android.ui.viewmodels.SettingsViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.auth.AuthState
+import com.bissbilanz.chat.ChatApprovals
 import com.bissbilanz.foodpackage.BulkUploadCounts
 import com.bissbilanz.foodpackage.BulkUploadStore
 import com.bissbilanz.mode.AppMode
@@ -69,12 +72,14 @@ fun SettingsScreen(navController: NavController) {
     val goals by viewModel.goals.collectAsStateWithLifecycle()
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
     val claudeCapability by viewModel.claudeCapability.collectAsStateWithLifecycle()
+    val chatCapability by viewModel.chatCapability.collectAsStateWithLifecycle()
     val customMealTypes by viewModel.customMealTypes.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val authState by authManager.authState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = rememberHaptic()
     var showMealTypeDialog by rememberSaveable { mutableStateOf(false) }
+    var showChatApprovals by rememberSaveable { mutableStateOf(false) }
     var showDeleteAccountDialog by rememberSaveable { mutableStateOf(false) }
     var showDowngradeDialog by rememberSaveable { mutableStateOf(false) }
     var showSignInDialog by rememberSaveable { mutableStateOf(false) }
@@ -129,6 +134,10 @@ fun SettingsScreen(navController: NavController) {
         if (editedNutrients == null && prefs != null) {
             editedNutrients = prefs!!.visibleNutrients.toSet()
         }
+    }
+
+    prefs?.takeIf { showChatApprovals }?.let { p ->
+        ChatApprovalsSheet(p, onChange = viewModel::setChatApproval, onDismiss = { showChatApprovals = false })
     }
 
     if (showMealTypeDialog) {
@@ -326,6 +335,16 @@ fun SettingsScreen(navController: NavController) {
                         onAutoLogChange = { viewModel.updateAiTaskAutoLog(it) },
                         claude = claudeCapability,
                     )
+                    prefs?.takeIf { ChatApprovals.configurable(it, chatCapability) }?.let { p ->
+                        SettingsSection(stringResource(R.string.chat_title)) {
+                            SettingNavRow(
+                                stringResource(R.string.chat_approvals_setting),
+                                { showChatApprovals = true },
+                                supportingText = chatApprovalsStatus(p),
+                                divider = false,
+                            )
+                        }
+                    }
                 }
 
                 SettingsSection(stringResource(R.string.settings_section_personalization)) {

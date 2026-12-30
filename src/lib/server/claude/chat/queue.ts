@@ -4,6 +4,7 @@ import type { TxOrDb } from '../../ownership';
 import { getUserTimeZone } from '../../preferences';
 import { chatConversations, chatQueuedMessages, type ChatQueuedMessage } from '../../schema';
 import type { ClaudeGateState } from '../capability';
+import { loadChatApprovals } from './approvals';
 import { getChatGateState } from './capability';
 import type { ChatHoldReason } from './codes';
 import {
@@ -125,6 +126,7 @@ export async function startNextQueued(
 	if (!candidate || (await getActiveRun(db, conversationId))) return null;
 	const gate = await getChatGateState(candidate.userId);
 	const timeZone = await getUserTimeZone(candidate.userId);
+	const approvals = await loadChatApprovals(candidate.userId);
 
 	const started = await db.transaction(async (tx) => {
 		const [conversation] = await tx
@@ -153,7 +155,8 @@ export async function startNextQueued(
 			imageBytes: next.imageBytes,
 			context: next.context as TurnContext,
 			timeZone,
-			writtenAt: next.createdAt
+			writtenAt: next.createdAt,
+			approvals
 		});
 	});
 	notifyConversation(conversationId);
