@@ -32,6 +32,9 @@ const prompt = await import('$lib/server/claude/chat/prompt');
 const tools = await import('$lib/server/claude/chat/tools');
 const labels = await import('$lib/server/claude/chat/labels');
 const capability = await import('$lib/server/claude/chat/capability');
+const { replaceCatalog } = await import('$lib/server/claude/catalog-cache');
+const { maxCallCostUsd } = await import('$lib/server/claude/pricing');
+const { estimateInputTokens } = await import('$lib/server/claude/call');
 const transcript = await import('$lib/server/claude/chat/transcript');
 const store = await import('$lib/server/claude/chat/store');
 const { NO_CHAT_APPROVALS } = await import('$lib/server/claude/chat/approvals');
@@ -511,6 +514,72 @@ describe('chat capability', () => {
 		h.gateStateFor.mockRejectedValueOnce(new Error('db down'));
 		expect(await capability.getChatCapabilitySafe('u')).toEqual({ available: false });
 		expect(h.captureException).toHaveBeenCalled();
+	});
+});
+
+describe('chatOutputLimit', () => {
+	const MODEL = 'claude-opus-5-5';
+	const OPEN = 'openrouter:openai/gpt-5-mini';
+	const params = {
+		system: [{ type: 'text' as const, text: 'x'.repeat(80_000) }],
+		tools: [],
+		messages: []
+	};
+	const input = estimateInputTokens(params, 0);
+	const costOf = (tokens: number, model = MODEL) => maxCallCostUsd(model, input, tokens);
+	const limitOf = async (stored: unknown, remainingUsd: number, model = MODEL): Promise<number> => {
+		queueResults([stored === undefined ? [] : [{ value: stored }]]);
+		h.gateStateFor.mockResolvedValueOnce({ available: true, remainingUsd, blockedBy: null });
+		return capability.chatOutputLimit({ userId: 'u', model, params, imageCount: 0 });
+	};
+	const catalog = (contextLength: number, maxOutputTokens: number | null) =>
+		replaceCatalog([
+			{
+				id: OPEN,
+				providerModel: 'openai/gpt-5-mini',
+				label: 'GPT-5 mini',
+				pricing: { input: 0.25, output: 2, cacheRead: 0.025, cacheWrite: 0.25 },
+				contextLength,
+				maxOutputTokens,
+				supportsTools: true,
+				supportsImages: true,
+				supportsReasoning: true,
+				enabled: true
+			}
+		]);
+
+	test.each([
+		['nothing stored', undefined, 64_000],
+		['the seed row', 0, 64_000],
+		['a value below the range', 15_999, 64_000],
+		['a value above the range', 128_001, 64_000],
+		['a value that is no number', '32000', 64_000],
+		['the shortest', 16_000, 16_000],
+		['the longest', 128_000, 128_000]
+	])('with %s and enough budget', async (_name, stored, expected) => {
+		expect(await limitOf(stored, 1000)).toBe(expected);
+	});
+
+	test('halves the limit until the budget keeps room for another call', async () => {
+		const spare = capability.minChatCallUsd(MODEL);
+		expect(await limitOf(128_000, costOf(128_000) + spare + 0.001)).toBe(128_000);
+		expect(await limitOf(128_000, costOf(128_000) + spare - 0.001)).toBe(64_000);
+		expect(await limitOf(128_000, costOf(64_000) + spare - 0.001)).toBe(32_000);
+		expect(await limitOf(128_000, costOf(32_000) + spare - 0.001)).toBe(16_000);
+		expect(await limitOf(128_000, 0)).toBe(16_000);
+		expect(await limitOf(50_000, costOf(25_000) + spare - 0.001)).toBe(16_000);
+	});
+
+	test('stays inside what an OpenRouter model takes, but not below the minimum', async () => {
+		catalog(1_000_000, null);
+		expect(await limitOf(undefined, 1000, OPEN)).toBe(64_000);
+		catalog(1_000_000, 40_000);
+		expect(await limitOf(undefined, 1000, OPEN)).toBe(40_000);
+		catalog(input + 30_000, 40_000);
+		expect(await limitOf(undefined, 1000, OPEN)).toBe(30_000);
+		catalog(input + 1_000, 8_000);
+		expect(await limitOf(undefined, 1000, OPEN)).toBe(16_000);
+		replaceCatalog([]);
 	});
 });
 

@@ -63,6 +63,11 @@ export type ClaudeStreamHandlers = {
 // that stalls afterwards is cut by these, like any other unknown outcome.
 export const STREAM_IDLE_TIMEOUT_MS = 90_000;
 export const STREAM_TOTAL_TIMEOUT_MS = 10 * 60_000;
+const MAX_OUTPUT_TOKENS_PER_HOUR = 128_000;
+
+/** How long a stream may take in all: the time the SDK expects for that many tokens, 10 minutes at least. */
+export const streamTotalMs = (maxTokens: number): number =>
+	Math.max(STREAM_TOTAL_TIMEOUT_MS, (maxTokens / MAX_OUTPUT_TOKENS_PER_HOUR) * 60 * 60_000);
 
 export type ClaudeStreamOptions = ClaudeStreamHandlers & { idleMs?: number; totalMs?: number };
 
@@ -371,7 +376,7 @@ async function streamWithDeadlines(
 ): Promise<Anthropic.Message> {
 	const {
 		idleMs = STREAM_IDLE_TIMEOUT_MS,
-		totalMs = STREAM_TOTAL_TIMEOUT_MS,
+		totalMs = streamTotalMs(request.max_tokens),
 		...handlers
 	} = options;
 	const deadline = new AbortController();

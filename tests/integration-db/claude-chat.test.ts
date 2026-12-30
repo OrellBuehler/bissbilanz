@@ -18,6 +18,7 @@ import {
 	users
 } from '$lib/server/schema';
 import * as schema from '$lib/server/schema';
+import { setChatMaxOutputTokens } from '$lib/server/claude/settings';
 import {
 	closeTestDB,
 	createTestDatabase,
@@ -285,7 +286,7 @@ describe('a plain question', () => {
 		expect(tools).toContain('web_search');
 		expect(tools).not.toContain('complete_ai_task');
 		expect(tools).not.toContain('set_food_labels_batch');
-		expect(request.max_tokens).toBe(16000);
+		expect(request.max_tokens).toBe(64_000);
 
 		const raw = await rawOf(conversation.id);
 		expect(raw.map((row) => row.role)).toEqual(['user', 'assistant']);
@@ -2044,6 +2045,23 @@ describe('stop reasons', () => {
 			reason: 'output_limit'
 		});
 		expect((await rawOf(conversation.id)).map((row) => row.role)).toEqual(['user']);
+	});
+
+	it('asks for the longest answer an admin set, and for less when little budget is left', async () => {
+		const longestFor = async (budget?: number) => {
+			const user = await seedUser(db, budget === undefined ? {} : { budget });
+			const conversation = await newConversation(user.id);
+			const fake = fakeClaude([message([textBlock('Done.')], 'end_turn')]);
+			const accepted = await send(user.id, conversation.id);
+			expect((await runOf(accepted.run.id)).status).toBe('completed');
+			return fake.calls[0]!.max_tokens;
+		};
+		await setChatMaxOutputTokens(db, { userId: null, label: 'cli' }, 128_000);
+		expect(await longestFor()).toBe(128_000);
+		expect(await longestFor(4)).toBe(64_000);
+		expect(await longestFor(2)).toBe(16_000);
+		await setChatMaxOutputTokens(db, { userId: null, label: 'cli' }, 32_000);
+		expect(await longestFor()).toBe(32_000);
 	});
 
 	it('fails on a refusal and stops at the iteration cap', async () => {

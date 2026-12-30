@@ -104,7 +104,7 @@ jobs:
       - name: Record the release that is running now
         # The rollback target (config.app.version is the release tag baked into
         # the running image). Read before the push: the server deploys a new
-        # `latest` on its own within two minutes of it.
+        # `latest` on its own within five minutes of it.
         id: previous
         env:
           HEALTH_URL: https://bissbilanz.orellbuehler.ch/api/health
@@ -127,7 +127,7 @@ jobs:
         run: docker image push --all-tags ${{ env.REGISTRY }}/${{ steps.image.outputs.name }}
 
   # There is no push to the server. docker-server's reconcile timer checks the
-  # `latest` tag every two minutes; when it moved, it dumps the database (the new
+  # `latest` tag every five minutes; when it moved, it dumps the database (the new
   # container runs migrations on its first start), then pulls and restarts the
   # app. This job only watches the public site for the result and, if the
   # release does not come up, points `latest` back at the previous one.
@@ -136,7 +136,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     if: github.event_name == 'release'
-    timeout-minutes: 30
+    timeout-minutes: 50
     # One rollout at a time, queued rather than cancelled: two releases
     # published back to back must be verified (and rolled back) in order.
     concurrency:
@@ -155,7 +155,8 @@ jobs:
       - name: Wait for the server to run the release
         # Polls GET /api/health, which does a cheap `SELECT 1` and reports the
         # running release via config.app.version (baked from the Dockerfile's
-        # APP_VERSION build arg). Ten minutes covers the two-minute timer, the
+        # APP_VERSION build arg). Fifteen minutes covers two ticks of the
+        # five-minute timer (one failed image pull must not cause a rollback), the
         # pull, the database dump, the migrations and the container health wait.
         id: verify
         run: |
@@ -163,21 +164,21 @@ jobs:
           echo "Waiting for $HEALTH_URL to report status=ok version=$RELEASE_TAG..."
           status="none"
           version="none"
-          for attempt in $(seq 1 60); do
+          for attempt in $(seq 1 90); do
             if body=$(curl -fsS --max-time 5 "$HEALTH_URL" 2>curl.err); then
               status=$(echo "$body" | jq -r '.status // "none"')
               version=$(echo "$body" | jq -r '.version // "none"')
-              echo "attempt $attempt/60: status=$status version=$version"
+              echo "attempt $attempt/90: status=$status version=$version"
               if [ "$status" = "ok" ] && [ "$version" = "$RELEASE_TAG" ]; then
                 echo "Deployment verified: $RELEASE_TAG is live."
                 exit 0
               fi
             else
-              echo "attempt $attempt/60: request failed: $(cat curl.err)"
+              echo "attempt $attempt/90: request failed: $(cat curl.err)"
             fi
             sleep 10
           done
-          echo "::error::Timed out after 10 minutes waiting for $HEALTH_URL to report status=ok version=$RELEASE_TAG (last seen status=$status version=$version)."
+          echo "::error::Timed out after 15 minutes waiting for $HEALTH_URL to report status=ok version=$RELEASE_TAG (last seen status=$status version=$version)."
           exit 1
 
       # --- Automatic rollback ------------------------------------------------
@@ -219,11 +220,11 @@ jobs:
         if: failure() && steps.rollback_retag.outcome == 'success'
         run: |
           set -uo pipefail
-          for attempt in $(seq 1 60); do
+          for attempt in $(seq 1 90); do
             if body=$(curl -fsS --max-time 5 "$HEALTH_URL" 2>/dev/null); then
               status=$(echo "$body" | jq -r '.status // "none"')
               version=$(echo "$body" | jq -r '.version // "none"')
-              echo "attempt $attempt/60: status=$status version=$version"
+              echo "attempt $attempt/90: status=$status version=$version"
               if [ "$status" = "ok" ] && [ "$version" = "$PREVIOUS_VERSION" ]; then
                 echo "::error::$RELEASE_TAG did not come up healthy and was rolled back to $PREVIOUS_VERSION (now live and healthy). This deploy is still marked failed."
                 exit 0
@@ -231,5 +232,5 @@ jobs:
             fi
             sleep 10
           done
-          echo "::error::Rollback to $PREVIOUS_VERSION did not become healthy within 10 minutes. Production needs manual attention."
+          echo "::error::Rollback to $PREVIOUS_VERSION did not become healthy within 15 minutes. Production needs manual attention."
           exit 1

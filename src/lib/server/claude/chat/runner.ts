@@ -33,10 +33,10 @@ import {
 	rejectWebFetch
 } from '../models';
 import { isPreApproved, loadChatApprovals, type ChatApprovalKind } from './approvals';
+import { chatOutputLimit } from './capability';
 import { changedDomains, mergeChanges, parseChanges, type ChatChange } from './changes';
 import {
 	ACTION_TTL_MS,
-	CHAT_MAX_TOKENS,
 	HEARTBEAT_INTERVAL_MS,
 	MAX_RETRY_AFTER_MS,
 	MAX_TOOL_CALLS_PER_RESPONSE,
@@ -896,16 +896,20 @@ async function callWithRetries(
 		}
 		const request = withCacheBreakpoints(prompt, messages);
 		ctx.writer.endText();
+		const call = {
+			userId: ctx.userId,
+			model: route.model,
+			params: { ...request, ...(ctx.container ? { container: ctx.container } : {}) },
+			imageCount: hydrated.imageCount
+		};
+		const maxTokens = await chatOutputLimit(call);
 		let response: Anthropic.Message;
 		try {
 			response = await callClaude({
-				userId: ctx.userId,
+				...call,
 				feature: CHAT_FEATURE,
-				model: route.model,
 				chatConversationId: ctx.conversationId,
-				params: { ...request, ...(ctx.container ? { container: ctx.container } : {}) },
-				imageCount: hydrated.imageCount,
-				maxTokens: CHAT_MAX_TOKENS,
+				maxTokens,
 				signal: ctx.signal,
 				expectedRejection: (error) =>
 					isPromptTooLong(error) ||

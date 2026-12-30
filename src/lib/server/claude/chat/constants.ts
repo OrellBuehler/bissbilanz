@@ -1,4 +1,6 @@
-export const CHAT_MAX_TOKENS = 16000;
+// Output tokens of one answer, thinking included: the admin's setting (settings.ts) between min and
+// max. A chat is offered while the budget covers an answer of min, and a call never gets less.
+export const CHAT_OUTPUT_TOKENS = { min: 16_000, default: 64_000, max: 128_000 };
 // The reservation estimate (bytes / 2) of the first call of a run: system
 // prompt, the MCP tool set and a short first message; a test keeps
 // it above the real value (chat-policy.test.ts).

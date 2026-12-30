@@ -19,7 +19,6 @@ import {
 } from '$lib/server/schema';
 import {
 	ACTION_TTL_MS,
-	CHAT_MAX_TOKENS,
 	HEARTBEAT_INTERVAL_MS,
 	MAX_TOOL_CALLS_PER_RESPONSE,
 	MAX_UNCONFIRMED_WRITES_PER_RUN,
@@ -53,6 +52,7 @@ import {
 
 const h = vi.hoisted(() => ({
 	callClaude: vi.fn(),
+	chatOutputLimit: vi.fn(async (_call: unknown) => 64_000),
 	assertClaudeGates: vi.fn(),
 	finalizeRun: vi.fn(),
 	appendEvents: vi.fn(),
@@ -157,6 +157,7 @@ vi.mock('$lib/server/claude/assistant-options', async (importOriginal) => ({
 	loadAssistantOptions: async (userId: string) => ({ optionsOf: userId })
 }));
 vi.mock('$lib/server/claude/config', () => ({ claudeConfig: () => h.config }));
+vi.mock('$lib/server/claude/chat/capability', () => ({ chatOutputLimit: h.chatOutputLimit }));
 vi.mock('$lib/server/claude/chat/finalize', () => ({ finalizeRun: h.finalizeRun }));
 vi.mock('$lib/server/claude/chat/previews', () => ({
 	buildActionPreview: h.buildActionPreview,
@@ -650,7 +651,7 @@ describe('starting a run', () => {
 				]
 			},
 			imageCount: 0,
-			maxTokens: CHAT_MAX_TOKENS,
+			maxTokens: 64_000,
 			signal: expect.any(AbortSignal),
 			expectedRejection: expect.any(Function),
 			stream: {
@@ -658,6 +659,13 @@ describe('starting a run', () => {
 				onBlock: expect.any(Function),
 				onActivity: expect.any(Function)
 			}
+		});
+
+		expect(h.chatOutputLimit).toHaveBeenCalledWith({
+			userId: 'user-1',
+			model: 'claude-opus-5-5',
+			params: h.callClaude.mock.calls[0]![0].params,
+			imageCount: 0
 		});
 
 		expect(appended()).toEqual([
