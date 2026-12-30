@@ -6,6 +6,7 @@ export type AdminUserDetail = components['schemas']['AdminUserDetailResponse'];
 export type AdminClaudeOverview = components['schemas']['AdminClaudeOverviewResponse'];
 export type AdminClaudeAccess = components['schemas']['AdminClaudeAccess'];
 export type AdminClaudeAccessUpdate = components['schemas']['AdminClaudeAccessUpdate'];
+export type AdminUserMerge = components['schemas']['AdminUserMerge'];
 export type AdminClaudeModel = components['schemas']['AdminClaudeModel'];
 export type AdminAiModel = components['schemas']['AdminAiModel'];
 export type AdminAiModels = components['schemas']['AdminAiModelsResponse'];
@@ -79,6 +80,14 @@ export async function patchClaudeAccess(
 	return data.access;
 }
 
+export async function mergeUsers(id: string, body: AdminUserMerge): Promise<void> {
+	const { error, response } = await client.POST('/api/admin/users/{id}/merge', {
+		params: { path: { id } },
+		body
+	});
+	if (!response.ok) failure(response, error);
+}
+
 export async function fetchClaudeOverview(): Promise<AdminClaudeOverview> {
 	const { data, error, response } = await client.GET('/api/admin/claude');
 	if (!data) failure(response, error);
@@ -99,6 +108,14 @@ export async function patchDefaultModels(defaultModels: string[]): Promise<strin
 	});
 	if (!data) failure(response, error);
 	return data.defaultModels ?? defaultModels;
+}
+
+export async function patchChatMaxOutputTokens(chatMaxOutputTokens: number): Promise<number> {
+	const { data, error, response } = await client.PATCH('/api/admin/claude', {
+		body: { chatMaxOutputTokens }
+	});
+	if (!data) failure(response, error);
+	return data.chatMaxOutputTokens ?? chatMaxOutputTokens;
 }
 
 export async function fetchAiModels(): Promise<AdminAiModels> {

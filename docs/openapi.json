@@ -6593,6 +6593,66 @@
 				}
 			}
 		},
+		"/api/admin/users/{id}/merge": {
+			"post": {
+				"operationId": "adminMergeUsers",
+				"tags": ["Admin"],
+				"description": "Merge two accounts of the same person: everything of `otherId` moves into this account, `otherId` is deleted and its ways to sign in open this one. It cannot be undone. The other account's sessions, tokens and assistants end. Writes an audit entry. 409 when the other account is an administrator's or busy with a running AI task or chat. Admin cookie session only; everyone else gets 404.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminUserMerge"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AdminUserMergeResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"403": {
+						"description": "The admin has to confirm first that it is them (POST /api/auth/security/confirm); `code` is `confirmation_required`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						}
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictResponse"
+					}
+				}
+			}
+		},
 		"/api/admin/claude": {
 			"get": {
 				"operationId": "adminGetClaudeOverview",
@@ -6617,7 +6677,7 @@
 			"patch": {
 				"operationId": "adminUpdateClaudeSettings",
 				"tags": ["Admin"],
-				"description": "Turn the global Claude kill switch on or off. Turning it off stops all in-flight Claude runs. Admin cookie session only; everyone else gets 404.",
+				"description": "Turn the global Claude kill switch on or off, set the default models or the longest chat answer. Turning Claude off stops all in-flight Claude runs. Admin cookie session only; everyone else gets 404.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -12223,6 +12283,23 @@
 					}
 				}
 			},
+			"AdminUserMerge": {
+				"type": "object",
+				"properties": {
+					"otherId": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+						"description": "The account whose data moves into the one in the path and which is then deleted."
+					},
+					"prefer": {
+						"type": "string",
+						"enum": ["this", "other"],
+						"description": "Whose value counts where only one can exist (goals, settings, a day's weight or sleep): `this` is the account in the path, `other` the deleted one."
+					}
+				},
+				"required": ["otherId", "prefer"]
+			},
 			"AdminClaudeSettingsUpdate": {
 				"type": "object",
 				"properties": {
@@ -12237,6 +12314,12 @@
 						"items": {
 							"type": "string"
 						}
+					},
+					"chatMaxOutputTokens": {
+						"description": "The longest answer of the AI chat in output tokens, thinking included; 64000 until it is set. A single answer gets less, but at least 16000, when little of the budget is left or the model allows less.",
+						"type": "integer",
+						"minimum": 16000,
+						"maximum": 128000
 					}
 				}
 			},
@@ -21125,6 +21208,16 @@
 				],
 				"additionalProperties": false
 			},
+			"AdminUserMergeResponse": {
+				"type": "object",
+				"properties": {
+					"ok": {
+						"type": "boolean"
+					}
+				},
+				"required": ["ok"],
+				"additionalProperties": false
+			},
 			"AdminClaudeOverviewResponse": {
 				"type": "object",
 				"properties": {
@@ -21148,6 +21241,12 @@
 						"items": {
 							"type": "string"
 						}
+					},
+					"chatMaxOutputTokens": {
+						"description": "The longest answer of the AI chat in output tokens, thinking included.",
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
 					},
 					"models": {
 						"description": "Every model that can be put in a list.",
@@ -21311,6 +21410,11 @@
 						"items": {
 							"type": "string"
 						}
+					},
+					"chatMaxOutputTokens": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
 					}
 				},
 				"required": ["enabled"],

@@ -1,7 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { totpCode, totpStep } from '../../../src/lib/server/local-auth/totp';
 import { gotoReady, prepare } from '../utils/app';
-import { endConfirmations } from '../utils/db';
+import { endConfirmations, seedSecondAccount } from '../utils/db';
 
 // Needs the server to run with LOCAL_ACCOUNTS_ENABLED=true.
 const PASSWORD = 'three brown horses';
@@ -171,4 +171,31 @@ test('a form cannot be sent before the page is ready', async ({ browser, baseURL
 	await expect(page).toHaveURL(/\/login$/);
 	await expect(page.locator('form')).toHaveAttribute('method', 'post');
 	await context.close();
+});
+
+test('an administrator merges two accounts of one person', async ({ page }) => {
+	const admin = newUsername();
+	const person = `anna-${admin}`;
+	await prepare(page);
+	await createAccount(page, admin);
+	const accounts = await seedSecondAccount(admin, person);
+	await endConfirmations();
+
+	await gotoReady(page, `/admin/users/${accounts.apple}`);
+	await page.getByRole('button', { name: 'Merge accounts' }).click();
+	const dialog = page.getByRole('dialog');
+	// The search starts with the person's name, and the account of the page is not offered.
+	await expect(dialog.getByTestId('admin-merge-user')).toHaveCount(1);
+	await dialog.getByRole('button', { name: `${person}@example.com` }).click();
+	await expect(dialog.getByRole('radio', { name: /The other account/ })).toBeChecked();
+	await expect(dialog.getByText(/^Entries 2 · /)).toBeVisible();
+	await dialog.getByRole('button', { name: 'Merge accounts' }).click();
+
+	await dialog.getByLabel('Password', { exact: true }).fill(PASSWORD);
+	await dialog.getByRole('button', { name: 'Confirm' }).click();
+	await expect(page.getByText('The accounts are merged')).toBeVisible();
+	await expect(page.getByText('Another account merged into this one')).toBeVisible();
+	await expect(page.getByTestId('admin-user-header')).toContainText('Apple · Google');
+	await gotoReady(page, `/admin/users/${accounts.google}`);
+	await expect(page.getByText('No users found')).toBeVisible();
 });

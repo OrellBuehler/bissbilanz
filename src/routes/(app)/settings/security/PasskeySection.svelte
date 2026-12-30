@@ -16,7 +16,11 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import * as m from '$lib/paraglide/messages';
 	import RemoveDialog from './RemoveDialog.svelte';
-	import type { PasskeySummary, SecuritySettings, SecurityStatus } from './security.svelte';
+	import type {
+		PasskeySummary,
+		SecuritySettings,
+		SecurityStatus
+	} from '$lib/sign-in/security.svelte';
 
 	let { security, status }: { security: SecuritySettings; status: SecurityStatus } = $props();
 

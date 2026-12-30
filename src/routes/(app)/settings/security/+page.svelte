@@ -2,12 +2,12 @@
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as m from '$lib/paraglide/messages';
-	import ConfirmDialog from './ConfirmDialog.svelte';
+	import ConfirmDialog from '$lib/components/auth/ConfirmDialog.svelte';
 	import ConnectedAccounts from './ConnectedAccounts.svelte';
 	import PasskeySection from './PasskeySection.svelte';
 	import PasswordSection from './PasswordSection.svelte';
 	import SecondFactorSection from './SecondFactorSection.svelte';
-	import { SecuritySettings } from './security.svelte';
+	import { SecuritySettings } from '$lib/sign-in/security.svelte';
 
 	const security = new SecuritySettings();
 	const status = $derived(security.status);

@@ -1,5 +1,6 @@
 import 'zod-openapi';
 import { z } from 'zod';
+import { CHAT_OUTPUT_TOKENS } from '$lib/server/claude/chat/constants';
 import { MAX_LISTED_MODELS, isSelectableModel } from '$lib/server/claude/models';
 import { isOpenRouterModelId, isOpenRouterSlug } from '$lib/server/claude/model-ids';
 
@@ -89,6 +90,20 @@ export const adminClaudeAccessUpdateSchema = z
 	)
 	.meta({ id: 'AdminClaudeAccessUpdate' });
 
+export const adminUserMergeSchema = z
+	.object({
+		otherId: z.string().uuid().meta({
+			description:
+				'The account whose data moves into the one in the path and which is then deleted.'
+		}),
+		prefer: z.enum(['this', 'other']).meta({
+			description:
+				"Whose value counts where only one can exist (goals, settings, a day's weight or sleep): `this` is the account in the path, `other` the deleted one."
+		})
+	})
+	.meta({ id: 'AdminUserMerge' });
+export type AdminUserMerge = z.infer<typeof adminUserMergeSchema>;
+
 const usdPerMtok = z.number().min(0).max(10_000);
 
 export const adminAiModelCreateSchema = z
@@ -142,9 +157,22 @@ export const adminClaudeSettingsUpdateSchema = z
 		defaultModels: z.array(listedModel).min(1).max(MAX_LISTED_MODELS).optional().meta({
 			description:
 				'The models of every user without a list of their own, tried in this order: ids from the `models` list of GET /api/admin/claude. Until it is set, the CLAUDE_MODEL setting of the server.'
-		})
+		}),
+		chatMaxOutputTokens: z
+			.number()
+			.int()
+			.min(CHAT_OUTPUT_TOKENS.min)
+			.max(CHAT_OUTPUT_TOKENS.max)
+			.optional()
+			.meta({
+				description: `The longest answer of the AI chat in output tokens, thinking included; ${CHAT_OUTPUT_TOKENS.default} until it is set. A single answer gets less, but at least ${CHAT_OUTPUT_TOKENS.min}, when little of the budget is left or the model allows less.`
+			})
 	})
-	.refine((value) => value.enabled !== undefined || value.defaultModels !== undefined, {
-		message: 'At least one field is required'
-	})
+	.refine(
+		(value) =>
+			value.enabled !== undefined ||
+			value.defaultModels !== undefined ||
+			value.chatMaxOutputTokens !== undefined,
+		{ message: 'At least one field is required' }
+	)
 	.meta({ id: 'AdminClaudeSettingsUpdate' });

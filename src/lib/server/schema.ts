@@ -112,7 +112,8 @@ export const adminAuditActionValues = [
 	'settings.claude_models',
 	'ai_model.create',
 	'ai_model.update',
-	'ai_model.delete'
+	'ai_model.delete',
+	'account.merge'
 ] as const;
 export type AdminAuditAction = (typeof adminAuditActionValues)[number];
 export const foodEnrichmentJobStateValues = [

@@ -39,6 +39,35 @@ cd mobile
 iOS unit tests run in CI (`mobile-ios.yml`) and are blocking there; there is no practical
 way to run the full suite outside macOS CI.
 
+### CloudKit schema
+
+Without an account, the iOS app syncs its SwiftData store through CloudKit. TestFlight and
+App Store builds use CloudKit's production schema, and data whose record type or field is
+missing there does not sync. `scripts/ios/cloudkit/schema.ckdb` holds the schema:
+
+- `tests/scripts/cloudkit-schema.test.ts` (part of `bun run test`) fails when a model has an
+  attribute the file lacks. Add it there in the same PR.
+- `mobile-release.yml` compares the file with production before the iOS build and stops when
+  something is missing. The Android build goes on.
+
+After a change to the file, and before the release, deploy it in the
+[CloudKit Console](https://icloud.developer.apple.com/) (container `iCloud.com.bissbilanz.ios`):
+
+1. In **Development**, import `schema.ckdb`.
+2. **Deploy Schema Changes…** to production, and check that it lists only the new record
+   types and fields. They can never be removed or change type in production, so keep a field
+   in the file when a model drops it.
+3. Run `gh workflow run "CloudKit Schema"` to confirm it. If a release was stopped, re-run
+   its failed jobs.
+
+The check reads production with a CloudKit management token, stored as
+`CLOUDKIT_MANAGEMENT_TOKEN` in the GitHub environment `cloudkit`, which only `main` and `v*`
+tags can use. It lasts one year. To replace it, create one in the CloudKit Console and run:
+
+```bash
+gh secret set CLOUDKIT_MANAGEMENT_TOKEN --env cloudkit
+```
+
 ### On-device QA
 
 CI does not exercise these paths end-to-end — check the ones touched by the release on a
@@ -103,10 +132,10 @@ short hash. Publishing the release is what fires both `docker.yml` and
   prefix, the commit sha, and (via `docker/metadata-action`'s default `latest=auto`
   flavor) `:latest`, records the release that is currently live (from `/api/health`) and
   pushes all tags to GHCR. Nothing is pushed to the server: `docker-server`'s reconcile
-  timer checks `:latest` every two minutes and, when it moved, dumps the database, pulls
+  timer checks `:latest` every five minutes and, when it moved, dumps the database, pulls
   the image and restarts the app (see "App images deploy on their own" in
   `docker-server/docs/gitops.md`). The **Verify rollout** job then polls
-  `https://bissbilanz.orellbuehler.ch/api/health` from the runner for up to 10 minutes.
+  `https://bissbilanz.orellbuehler.ch/api/health` from the runner for up to 15 minutes.
   If the reported `version` never matches the release tag, the job rolls back
   automatically (see Rollback) and still ends red. Rollouts share a `production-deploy`
   concurrency group (queued, never cancelled), so two releases published back to back are
@@ -183,7 +212,7 @@ failed. If no previous version could be read (site down before the push) the job
 and does nothing.
 
 **Manual:** retag the last known-good image as `:latest` and push it; the server deploys it
-within two minutes:
+within five minutes:
 
 ```bash
 docker buildx imagetools create \

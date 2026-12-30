@@ -6,6 +6,7 @@
 	import { buttonVariants } from '$lib/components/ui/button/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import ChoiceRow from '$lib/components/ledger/ChoiceRow.svelte';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
@@ -16,13 +17,14 @@
 		fetchClaudeOverview,
 		AdminRequestError,
 		isUnexpectedFailure,
+		patchChatMaxOutputTokens,
 		patchDefaultModels,
 		patchKillSwitch,
 		runOptimistic,
 		type AdminClaudeOverview
 	} from './admin-api';
 	import ModelListEditor from './ModelListEditor.svelte';
-	import { formatUsd, modelProviderLabel } from './format';
+	import { CHAT_ANSWER_TOKENS, formatTokens, formatUsd, modelProviderLabel } from './format';
 
 	type Props = {
 		onLoad?: (overview: AdminClaudeOverview) => void;
@@ -86,6 +88,26 @@
 				apply: () => (current.enabled = enabled),
 				rollback: () => (current.enabled = previous),
 				request: () => patchKillSwitch(enabled)
+			});
+			toast.success(m.admin_saved(), { duration: 1500 });
+		} catch (error) {
+			if (isUnexpectedFailure(error)) Sentry.captureException(error);
+			toast.error(m.admin_save_failed());
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function saveAnswerLength(tokens: number) {
+		if (!overview || saving) return;
+		const current = overview;
+		const previous = current.chatMaxOutputTokens;
+		saving = true;
+		try {
+			await runOptimistic({
+				apply: () => (current.chatMaxOutputTokens = tokens),
+				rollback: () => (current.chatMaxOutputTokens = previous),
+				request: () => patchChatMaxOutputTokens(tokens)
 			});
 			toast.success(m.admin_saved(), { duration: 1500 });
 		} catch (error) {
@@ -190,6 +212,22 @@
 				/>
 			{/snippet}
 		</LedgerRow>
+		{#if overview.chatMaxOutputTokens}
+			<ChoiceRow
+				id="admin-claude-answer-length"
+				label={m.admin_claude_answer_length()}
+				description={m.admin_claude_answer_length_hint()}
+				value={String(overview.chatMaxOutputTokens)}
+				valueLabel={formatTokens(overview.chatMaxOutputTokens)}
+				options={CHAT_ANSWER_TOKENS.map((tokens) => ({
+					value: String(tokens),
+					label: formatTokens(tokens)
+				}))}
+				mono
+				disabled={saving}
+				onChange={(tokens) => saveAnswerLength(Number(tokens))}
+			/>
+		{/if}
 
 		<SectionHeader title={m.admin_claude_default_models()} level={3} class="mt-7" />
 		<p class="type-label pt-3 pb-1 text-ink-secondary">

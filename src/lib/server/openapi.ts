@@ -210,6 +210,7 @@ import {
 	adminUserListQuerySchema,
 	adminUserDetailQuerySchema,
 	adminClaudeAccessUpdateSchema,
+	adminUserMergeSchema,
 	adminClaudeSettingsUpdateSchema,
 	adminAiModelCreateSchema,
 	adminAiModelIdSchema,
@@ -218,6 +219,7 @@ import {
 import {
 	adminUsersResponseSchema,
 	adminUserDetailResponseSchema,
+	adminUserMergeResponseSchema,
 	adminClaudeAccessResponseSchema,
 	adminClaudeOverviewResponseSchema,
 	adminClaudeSettingsResponseSchema,
@@ -3423,6 +3425,33 @@ export const apiPaths = {
 			}
 		}
 	},
+	'/api/admin/users/{id}/merge': {
+		post: {
+			operationId: 'adminMergeUsers',
+			tags: ['Admin'],
+			description:
+				"Merge two accounts of the same person: everything of `otherId` moves into this account, `otherId` is deleted and its ways to sign in open this one. It cannot be undone. The other account's sessions, tokens and assistants end. Writes an audit entry. 409 when the other account is an administrator's or busy with a running AI task or chat. Admin cookie session only; everyone else gets 404.",
+			requestParams: { path: uuidPathId },
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: adminUserMergeSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: adminUserMergeResponseSchema } }
+				},
+				'400': res400,
+				'403': {
+					description:
+						'The admin has to confirm first that it is them (POST /api/auth/security/confirm); `code` is `confirmation_required`.',
+					content: { 'application/json': { schema: errorResponseSchema } }
+				},
+				'404': res404,
+				'409': res409
+			}
+		}
+	},
 	'/api/admin/claude': {
 		get: {
 			operationId: 'adminGetClaudeOverview',
@@ -3441,7 +3470,7 @@ export const apiPaths = {
 			operationId: 'adminUpdateClaudeSettings',
 			tags: ['Admin'],
 			description:
-				'Turn the global Claude kill switch on or off. Turning it off stops all in-flight Claude runs. Admin cookie session only; everyone else gets 404.',
+				'Turn the global Claude kill switch on or off, set the default models or the longest chat answer. Turning Claude off stops all in-flight Claude runs. Admin cookie session only; everyone else gets 404.',
 			requestBody: {
 				required: true,
 				content: { 'application/json': { schema: adminClaudeSettingsUpdateSchema } }

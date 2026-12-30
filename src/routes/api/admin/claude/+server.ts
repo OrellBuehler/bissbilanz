@@ -5,7 +5,12 @@ import { requireAdminActor } from '$lib/server/admin/claude-access';
 import { getClaudeOverview } from '$lib/server/admin/users';
 import { getDefaultModels, setDefaultModels } from '$lib/server/claude/default-models';
 import { emitClaudeAccessChanged } from '$lib/server/claude/events';
-import { getClaudeEnabled, setClaudeEnabled } from '$lib/server/claude/settings';
+import {
+	getChatMaxOutputTokens,
+	getClaudeEnabled,
+	setChatMaxOutputTokens,
+	setClaudeEnabled
+} from '$lib/server/claude/settings';
 import { getDB } from '$lib/server/db';
 import { handleApiError, parseJsonBody, validationError } from '$lib/server/errors';
 import { adminClaudeSettingsUpdateSchema } from '$lib/server/validation/admin';
@@ -27,7 +32,10 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
 		if (!body.success) return validationError(body.error);
 
 		const db = getDB();
-		const { enabled, defaultModels } = body.data;
+		const { enabled, defaultModels, chatMaxOutputTokens } = body.data;
+		if (chatMaxOutputTokens !== undefined) {
+			await setChatMaxOutputTokens(db, actor, chatMaxOutputTokens);
+		}
 		const changes = [
 			defaultModels && (await setDefaultModels(db, actor, defaultModels)),
 			enabled !== undefined && (await setClaudeEnabled(db, actor, enabled))
@@ -35,7 +43,8 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
 		if (changes.some((change) => change && change.changed)) emitClaudeAccessChanged({});
 		return json({
 			enabled: await getClaudeEnabled(db),
-			defaultModels: await getDefaultModels(db)
+			defaultModels: await getDefaultModels(db),
+			chatMaxOutputTokens: await getChatMaxOutputTokens(db)
 		});
 	} catch (error) {
 		return handleApiError(error);

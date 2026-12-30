@@ -20,7 +20,12 @@ import {
 } from '$lib/server/schema';
 import { listAdmins, resolveUser, setAdminFlag } from '$lib/server/admin/flag';
 import { CLI_ACTOR, writeAudit } from '$lib/server/admin/audit';
-import { getClaudeEnabled, setClaudeEnabled } from '$lib/server/claude/settings';
+import {
+	getChatMaxOutputTokens,
+	getClaudeEnabled,
+	setChatMaxOutputTokens,
+	setClaudeEnabled
+} from '$lib/server/claude/settings';
 import {
 	getMonthSpend,
 	monthCallsSql,
@@ -318,6 +323,26 @@ describe('app settings', () => {
 			sql`UPDATE app_settings SET value = '"true"'::jsonb WHERE key = 'claude_enabled'`
 		);
 		expect(await getClaudeEnabled(db())).toBe(false);
+	});
+
+	it('stores the longest chat answer, audits a change and nothing else', async () => {
+		const actor = { userId: null, label: 'cli' };
+		expect(await getChatMaxOutputTokens(db())).toBe(64_000);
+		await setChatMaxOutputTokens(db(), actor, 32_000);
+		await setChatMaxOutputTokens(db(), actor, 32_000);
+		expect(await getChatMaxOutputTokens(db())).toBe(32_000);
+		await setChatMaxOutputTokens(db(), actor, 128_000);
+		expect(await getChatMaxOutputTokens(db())).toBe(128_000);
+
+		const stored = await db().execute<{ type: string; text: string }>(
+			sql`SELECT jsonb_typeof(value) AS type, value::text AS text FROM app_settings WHERE key = 'chat_max_output_tokens'`
+		);
+		expect(stored[0]).toEqual({ type: 'number', text: '128000' });
+		const audit = await db().select().from(adminAuditLog).orderBy(adminAuditLog.createdAt);
+		expect(audit.map((row) => [row.action, row.before, row.after])).toEqual([
+			['settings.claude_models', { chatMaxOutputTokens: 64_000 }, { chatMaxOutputTokens: 32_000 }],
+			['settings.claude_models', { chatMaxOutputTokens: 32_000 }, { chatMaxOutputTokens: 128_000 }]
+		]);
 	});
 });
 
