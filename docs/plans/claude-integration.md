@@ -468,7 +468,7 @@ prompt, completion } }` with the catalog's base prices (USD per 1M tokens, a hai
   photos before any reservation (`images_unsupported`), and the chat refuses a message to a
   conversation that holds photos, unless another model of the user's list (§6.6) reads them.
 - A model is only added when it supports tools, is served on the Messages API, has a fixed per-token
-  price and a context window of at least `CHAT_FIRST_CALL_INPUT_TOKENS + CHAT_MAX_TOKENS` tokens.
+  price and a context window of at least `CHAT_FIRST_CALL_INPUT_TOKENS + CHAT_OUTPUT_TOKENS.min` tokens.
   A model of the default list (§6.6) can be neither disabled nor deleted.
 
 ### 6.6 Model lists and fallback (added 2026-12)

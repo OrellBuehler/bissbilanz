@@ -6,6 +6,7 @@ import {
 	fetchUsers,
 	isUnexpectedFailure,
 	mergeUsers,
+	patchChatMaxOutputTokens,
 	patchClaudeAccess,
 	patchDefaultModels,
 	patchKillSwitch,
@@ -114,6 +115,12 @@ describe('admin requests', () => {
 		mockFetch(200, { enabled: true, defaultModels: ['a', 'b'] });
 		expect(await patchDefaultModels(['a', 'b', 'a'])).toEqual(['a', 'b']);
 		expect(await requests[0].json()).toEqual({ defaultModels: ['a', 'b', 'a'] });
+	});
+
+	test('patchChatMaxOutputTokens sends the limit and returns the stored one', async () => {
+		mockFetch(200, { enabled: true, chatMaxOutputTokens: 128_000 });
+		expect(await patchChatMaxOutputTokens(128_000)).toBe(128_000);
+		expect(await requests[0].json()).toEqual({ chatMaxOutputTokens: 128_000 });
 	});
 
 	test('fetchClaudeOverview returns the overview', async () => {

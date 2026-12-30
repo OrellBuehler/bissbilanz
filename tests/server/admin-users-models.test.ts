@@ -158,6 +158,7 @@ describe('admin models of a user', () => {
 				{ provider: 'anthropic', spendUsd: 2, calls: 3 }
 			],
 			[catalogRow()],
+			[{ value: 32_000 }],
 			[{ ms: '1795000000000' }],
 			[{ open: 0 }],
 			[],
@@ -172,6 +173,7 @@ describe('admin models of a user', () => {
 		const overview = await users.getClaudeOverview(db as never);
 		expect(overview.openRouterConfigured).toBe(true);
 		expect(overview.defaultModels).toEqual(['claude-opus-5-5', FLASH]);
+		expect(overview.chatMaxOutputTokens).toBe(32_000);
 		expect(overview.model).toBe(FLASH);
 		expect(overview.models.at(-1)?.id).toBe(FLASH);
 		expect(overview.spendByProvider).toEqual([
