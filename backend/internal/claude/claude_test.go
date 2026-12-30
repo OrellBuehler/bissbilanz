@@ -660,3 +660,11 @@ func TestOnDatabase(t *testing.T) {
 	})
 	t.Run("models", func(t *testing.T) { testModels(t, v) })
 }
+
+func TestStreamTotal(t *testing.T) {
+	for tokens, minutes := range map[float64]float64{16_000: 10, 32_000: 15, 64_000: 30, 128_000: 60} {
+		if got := streamTotal(tokens).Minutes(); got != minutes {
+			t.Errorf("%v tokens: %v minutes, want %v", tokens, got, minutes)
+		}
+	}
+}

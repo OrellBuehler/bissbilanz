@@ -2,7 +2,9 @@ package chat
 
 import (
 	"context"
+	"math"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/claude"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/config"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
@@ -10,9 +12,36 @@ import (
 )
 
 var minChatCall = claude.GateMinimum{Feature: config.ChatFeature, Cost: func(model string) float64 {
-	return claude.MaxCallCostUSD(model, config.ChatFirstCallInputTokens, config.ChatMaxTokens,
+	return claude.MaxCallCostUSD(model, config.ChatFirstCallInputTokens, config.ChatMinOutputTokens,
 		claude.ServerToolAllowanceOf(claude.TaskServerTools(model, true)))
 }}
+
+// outputLimit is chatOutputLimit: max_tokens of one chat call. It is the admin's
+// setting, less where the limits of an OpenRouter model end earlier, and halved
+// while its reservation would leave the budget without room for another call.
+func outputLimit(ctx context.Context, userID, model string, params claude.CallParams, imageCount int) (int, error) {
+	limit, err := claude.ChatMaxOutputTokens(ctx, app.DB())
+	if err != nil {
+		return 0, err
+	}
+	state, err := gateState(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	input := claude.EstimateInputTokens(params, imageCount)
+	tools := claude.ServerToolAllowanceOf(params.Tools)
+	spendable := state.RemainingUSD - minChatCall.Cost(model)
+	if entry, ok := claude.Catalog(model); ok {
+		if entry.MaxOutputTokens != nil {
+			limit = min(limit, float64(*entry.MaxOutputTokens))
+		}
+		limit = min(limit, float64(entry.ContextLength)-input)
+	}
+	for limit > config.ChatMinOutputTokens && claude.MaxCallCostUSD(model, input, limit, tools) > spendable {
+		limit = math.Floor(limit / 2)
+	}
+	return int(max(limit, config.ChatMinOutputTokens)), nil
+}
 
 // Capability is ChatCapability.
 type Capability struct {

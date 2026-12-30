@@ -67,7 +67,7 @@ var _ = refine(
 	"adminClaudeAccessUpdateSchema.refine")
 
 var _ = refine(
-	"205af8c45ad9e281acf80782a442bf5a1d717a6e6f862e4b7aacc9e74dca213d",
+	"ab4aac50632abbf8b684d454f0e4b66e0ea7b1bafb223f073cc46a31ccfff479",
 	anySettingsField,
 	"adminClaudeSettingsUpdateSchema.refine")
 
@@ -75,4 +75,4 @@ var anyModelField = anyDefined("enabled", "label", "inputUsdPerMtok", "outputUsd
 
 var anyAccessField = anyDefined("enabled", "monthlyBudgetUsd", "note", "model", "fallbackModels", "taskModel", "taskFallbackModels")
 
-var anySettingsField = anyDefined("enabled", "defaultModels")
+var anySettingsField = anyDefined("enabled", "defaultModels", "chatMaxOutputTokens")

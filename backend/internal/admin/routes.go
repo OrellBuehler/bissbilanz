@@ -112,13 +112,19 @@ func Routes(r *web.Router) {
 				return nil, err
 			}
 			body, err := api.Parse[struct {
-				Enabled       *bool    `json:"enabled"`
-				DefaultModels []string `json:"defaultModels"`
+				Enabled             *bool    `json:"enabled"`
+				DefaultModels       []string `json:"defaultModels"`
+				ChatMaxOutputTokens *float64 `json:"chatMaxOutputTokens"`
 			}](e, "adminClaudeSettingsUpdateSchema")
 			if err != nil {
 				return nil, err
 			}
 			ctx := e.Ctx()
+			if body.ChatMaxOutputTokens != nil {
+				if err := claude.SetChatMaxOutputTokens(ctx, actor, *body.ChatMaxOutputTokens); err != nil {
+					return nil, err
+				}
+			}
 			changed := false
 			if body.DefaultModels != nil {
 				if changed, err = claude.SetDefaultModels(ctx, actor, body.DefaultModels); err != nil {
@@ -143,7 +149,12 @@ func Routes(r *web.Router) {
 			if err != nil {
 				return nil, err
 			}
-			return web.JSON(js.NewObject("enabled", enabled, "defaultModels", defaults)), nil
+			chatMaxOutputTokens, err := claude.ChatMaxOutputTokens(ctx, app.DB())
+			if err != nil {
+				return nil, err
+			}
+			return web.JSON(js.NewObject("enabled", enabled, "defaultModels", defaults,
+				"chatMaxOutputTokens", chatMaxOutputTokens)), nil
 		}),
 	})
 

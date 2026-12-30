@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeUser, asked, results, text, thinking, use, type Turn } from '../lib/claude';
-import { addModel, withCleanGlobals } from '../lib/admin';
+import { addModel, admin, withCleanGlobals } from '../lib/admin';
 import { broken, chat, chats, conversation, held, idle } from '../lib/chat';
 import { scenario, type Scenario, type User } from '../lib/scenario';
 
@@ -664,6 +664,14 @@ scenario(
 	chat
 );
 
+const openRouter = {
+	serial: true,
+	profile: {
+		name: 'claude-openrouter',
+		env: { ...chat.profile.env, OPENROUTER_API_KEY: 'sk-or-parity' }
+	}
+};
+
 scenario(
 	'a model that cannot read photos takes none',
 	async (t) => {
@@ -683,14 +691,81 @@ scenario(
 			await c.detail();
 		});
 	},
-	{
-		serial: true,
-		refusals: true,
-		profile: {
-			name: 'claude-openrouter',
-			env: { ...chat.profile.env, OPENROUTER_API_KEY: 'sk-or-parity' }
-		}
-	}
+	{ ...openRouter, refusals: true }
+);
+
+scenario(
+	'the longest answer a call asks for',
+	async (t) => {
+		await withCleanGlobals(t, async () => {
+			const requests = chats(
+				t,
+				{ long: [[text('Done.')]] },
+				/^(api\.anthropic\.com|openrouter\.ai)$/
+			);
+			const longest = async (setting: unknown, budget: number | null, model: string | null) => {
+				requests.length = 0;
+				const user = await claudeUser(t, { empty: true });
+				await t.sql(
+					`UPDATE claude_access SET monthly_budget_usd = $2, model = $3 WHERE user_id = $1`,
+					[user.id, budget, model]
+				);
+				await t.sql(`DELETE FROM app_settings WHERE key = 'chat_max_output_tokens'`);
+				if (setting !== undefined) {
+					await t.sql(
+						`INSERT INTO app_settings (key, value) VALUES ('chat_max_output_tokens', $1::text::jsonb)`,
+						[JSON.stringify(setting)]
+					);
+				}
+				const marker = `long-${user.id}`;
+				const c = await conversation(t, user);
+				await c.send('one', marker);
+				await idle(t, user);
+				await c.detail(`${setting}, ${budget}, ${model}`);
+				return requests.find(({ side }) => side === 'ts')?.request.max_tokens ?? 0;
+			};
+			const model = (name: string, context: number, output: number | null) =>
+				addModel(t, `acme/${name}-${t.salt}`, {
+					context_length: context,
+					max_output_tokens: output
+				});
+			const free = await model('free', 1_000_000, null);
+			const short = await model('short', 1_000_000, 40_000);
+			const tight = await model('tight', 100_000, null);
+			const least = await model('least', 1_000_000, 8_000);
+			const tiny = await model('tiny', 60_000, null);
+			// A change through the API makes the servers read the catalog again.
+			await t.req(await admin(t), 'PATCH', '/api/admin/ai-models', {
+				as: 'session',
+				body: { id: tiny, label: 'Tiny' }
+			});
+
+			for (const [setting, budget, id, expected] of [
+				[undefined, null, null, 64_000],
+				[0, null, null, 64_000],
+				[15_999, null, null, 64_000],
+				[128_001, null, null, 64_000],
+				[32_000.5, null, null, 64_000],
+				['32000', null, null, 32_000],
+				[null, null, null, 64_000],
+				[16_000, null, null, 16_000],
+				[128_000, null, null, 128_000],
+				[128_000, 6, null, 64_000],
+				[128_000, 5, null, 32_000],
+				[50_001, 4, null, 25_000],
+				[128_000, 2, null, 16_000],
+				[128_000, null, free, 128_000],
+				[128_000, null, short, 40_000],
+				[128_000, null, least, 8_000],
+				[128_000, null, tiny, 16_000]
+			] as const) {
+				t.same(`${setting}, ${budget}, ${id}`, expected, await longest(setting, budget, id));
+			}
+			const rest = await longest(128_000, null, tight);
+			t.same('what the window leaves', true, rest > 16_000 && rest < 100_000);
+		});
+	},
+	openRouter
 );
 
 const refusing = { ...chat, refusals: true };

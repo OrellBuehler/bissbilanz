@@ -21,6 +21,7 @@ export type Block = Record<string, unknown>;
 /** A request to the Messages API, as the fake reads it. */
 export type ModelRequest = {
 	model: string;
+	max_tokens: number;
 	system: { text: string }[];
 	tools: { name?: string; type?: string }[];
 	messages: { role: string; content: any }[];

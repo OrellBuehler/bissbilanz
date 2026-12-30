@@ -100,10 +100,14 @@ export const broken = (
  * conversations of ./claude, answered as streams: a marker in the first message
  * picks the list of turns, and each server gets them in order.
  */
-export function chats(t: Scenario, scripts: Record<string, Turn[]>) {
+export function chats(
+	t: Scenario,
+	scripts: Record<string, Turn[]>,
+	host: string | RegExp = CLAUDE_HOST
+) {
 	const counts = new Map<string, number>();
 	const requests: { side: string; key: string; request: ModelRequest }[] = [];
-	t.mock(CLAUDE_HOST, async (call) => {
+	t.mock(host, async (call) => {
 		const request = JSON.parse(Buffer.from(call.body, 'latin1').toString('utf8')) as ModelRequest;
 		const first = JSON.stringify(request.messages[0]);
 		const key = Object.keys(scripts).find((marker) => first.includes(marker)) ?? '';

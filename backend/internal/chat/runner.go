@@ -697,9 +697,13 @@ func (c *runContext) callWithRetries(paused []rawMessage, continuation bool) (*c
 		params := withCacheBreakpoints(prompt, messages)
 		params.Container = c.container
 		c.writer.endText()
+		maxTokens, err := outputLimit(c.ctx, c.userID, route.Model(), params, imageCount)
+		if err != nil {
+			return nil, err
+		}
 		response, err := claude.Call(c.ctx, claude.CallOptions{
 			UserID: c.userID, Feature: config.ChatFeature, Model: route.Model(), ChatConversationID: c.conversationID,
-			Params: params, ImageCount: imageCount, MaxTokens: config.ChatMaxTokens, Signal: c.signal,
+			Params: params, ImageCount: imageCount, MaxTokens: maxTokens, Signal: c.signal,
 			ExpectedRejection: func(e *claude.APIError) bool {
 				return isPromptTooLong(e) || (mayDropFetch && isWebFetchRejection(e)) || (mayRepair && isHistoryRejection(e))
 			},

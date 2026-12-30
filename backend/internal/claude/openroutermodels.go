@@ -24,7 +24,7 @@ const (
 
 	// MinContextTokens is the smallest window a chat can start in: its first
 	// request and its longest answer.
-	MinContextTokens = config.ChatFirstCallInputTokens + config.ChatMaxTokens
+	MinContextTokens = config.ChatFirstCallInputTokens + config.ChatMinOutputTokens
 )
 
 // ModelInfo is what the catalog stores for a model, read off OpenRouter's record;

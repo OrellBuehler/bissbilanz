@@ -18,7 +18,9 @@ const (
 
 // The limits of claude/chat/constants.ts.
 const (
-	ChatMaxTokens = 16000
+	ChatMinOutputTokens     = 16_000
+	ChatDefaultOutputTokens = 64_000
+	ChatMaxOutputTokens     = 128_000
 	// ChatFirstCallInputTokens is the reservation estimate (bytes / 2) of the
 	// first call of a run.
 	ChatFirstCallInputTokens = 65_000

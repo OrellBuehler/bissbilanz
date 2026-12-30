@@ -267,6 +267,19 @@ scenario(
 			await t.sql(`UPDATE ai_models SET enabled = false WHERE id = 'openrouter:acme/one'`);
 			await patch({ defaultModels: ['claude-sonnet-5-5', 'openrouter:acme/one'] });
 			await patch({ enabled: false, defaultModels: ['claude-haiku-5-5'] });
+			await patch({ chatMaxOutputTokens: 64_000 });
+			await patch({ chatMaxOutputTokens: 64_000 });
+			await patch({ chatMaxOutputTokens: 16_000 });
+			await patch({
+				enabled: true,
+				defaultModels: ['claude-opus-5-5'],
+				chatMaxOutputTokens: 128_000
+			});
+			await patch({ defaultModels: ['openrouter:acme/missing'], chatMaxOutputTokens: 20_001 }, 400);
+			await t.req(boss, 'GET', '/api/admin/claude', session);
+			await t.sql(`UPDATE app_settings SET value = '"5"' WHERE key = 'chat_max_output_tokens'`);
+			await patch({ enabled: true });
+			await patch({ chatMaxOutputTokens: 32_000 });
 			for (const body of [
 				{},
 				[],
@@ -274,6 +287,11 @@ scenario(
 				{ defaultModels: [] },
 				{ defaultModels: ['gpt'] },
 				{ defaultModels: 'claude-opus-5-5' },
+				{ chatMaxOutputTokens: 15_999 },
+				{ chatMaxOutputTokens: 128_001 },
+				{ chatMaxOutputTokens: 32_000.5 },
+				{ chatMaxOutputTokens: '32000' },
+				{ chatMaxOutputTokens: null },
 				{ defaultModels: Array(6).fill('claude-opus-5-5') }
 			]) {
 				await patch(body, 400);

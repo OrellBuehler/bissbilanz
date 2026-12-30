@@ -31,7 +31,14 @@ type CallParams struct {
 const (
 	StreamIdleTimeout  = 90 * time.Second
 	StreamTotalTimeout = 10 * time.Minute
+
+	maxOutputTokensPerHour = 128_000
 )
+
+// streamTotal is streamTotalMs: how long a stream may take in all.
+func streamTotal(maxTokens float64) time.Duration {
+	return max(StreamTotalTimeout, time.Duration(maxTokens/maxOutputTokensPerHour*float64(time.Hour)))
+}
 
 // StreamOptions make a call a stream. A zero timeout is the default.
 type StreamOptions struct {
@@ -330,7 +337,7 @@ func send(signal context.Context, client sdkClient, openRouter bool, request *js
 		idle = StreamIdleTimeout
 	}
 	if total == 0 {
-		total = StreamTotalTimeout
+		total = streamTotal(num(request.Get("max_tokens")))
 	}
 	deadline, cancel := context.WithCancel(signal)
 	defer cancel()

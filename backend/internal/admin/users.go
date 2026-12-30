@@ -457,6 +457,7 @@ type Overview struct {
 	Enabled              bool                   `json:"enabled"`
 	Model                string                 `json:"model"`
 	DefaultModels        []string               `json:"defaultModels"`
+	ChatMaxOutputTokens  float64                `json:"chatMaxOutputTokens"`
 	Models               []ModelOption          `json:"models"`
 	MonthStart           string                 `json:"monthStart"`
 	GlobalBudgetUSD      float64                `json:"globalBudgetUsd"`
@@ -493,6 +494,9 @@ func ClaudeOverview(ctx context.Context) (*Overview, error) {
 		return nil, err
 	}
 	if out.DefaultModels, err = claude.DefaultModels(ctx, app.DB()); err != nil {
+		return nil, err
+	}
+	if out.ChatMaxOutputTokens, err = claude.ChatMaxOutputTokens(ctx, app.DB()); err != nil {
 		return nil, err
 	}
 	monthStart, err := db.One[float64](ctx, app.DB(), db.Raw(
