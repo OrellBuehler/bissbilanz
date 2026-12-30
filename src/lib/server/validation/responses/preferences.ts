@@ -81,6 +81,15 @@ const preferencesSchema = z
 		aiWebResearch: z.boolean().optional(),
 		aiRealServings: z.boolean().optional(),
 		aiTaskCreateFoods: z.boolean().optional(),
+		chatAutoApproveAll: z.boolean().optional().meta({
+			description:
+				'Whether the assistant chat runs everything without a confirmation card. The server always sends the chatAutoApprove fields; absent means an older server that always asks and cannot store them.'
+		}),
+		chatAutoApproveDiaryDeletes: z.boolean().optional(),
+		chatAutoApproveLibraryDeletes: z.boolean().optional(),
+		chatAutoApproveLibraryChanges: z.boolean().optional(),
+		chatAutoApproveBulkChanges: z.boolean().optional(),
+		chatAutoApprovePreferences: z.boolean().optional(),
 		locale: z.string().nullable(),
 		timeZone: z.string(),
 		updatedAt: z.string().optional(),

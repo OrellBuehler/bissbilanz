@@ -2750,6 +2750,18 @@ export interface components {
 			aiWebResearch?: boolean;
 			aiRealServings?: boolean;
 			aiTaskCreateFoods?: boolean;
+			/** @description What the assistant chat may do without a confirmation card, all false by default and read for every call: chatAutoApproveAll everything, the other chatAutoApprove fields one kind of action each. A call that needs several kinds runs without a card only when each is on. */
+			chatAutoApproveAll?: boolean;
+			/** @description Deleting diary records: entries, weight, sleep, fasts, day details and supplement logs. Also needed to delete a food or recipe together with its entries. */
+			chatAutoApproveDiaryDeletes?: boolean;
+			/** @description Deleting foods, recipes, supplements, reminders and custom meal types, and merging foods. */
+			chatAutoApproveLibraryDeletes?: boolean;
+			/** @description Changes of foods, recipes and supplements that ask today: nutrition of a food in use, ingredients, steps, photos and cleared labels. */
+			chatAutoApproveLibraryChanges?: boolean;
+			/** @description Copying a day of entries, and more than 10 changes in one answer. */
+			chatAutoApproveBulkChanges?: boolean;
+			/** @description Replacing the favourite time windows, and removing visible nutrients, pinned insights or own reference values. */
+			chatAutoApprovePreferences?: boolean;
 			timeZone?: string;
 		};
 		FavoriteMealTimeframeInput: {
@@ -4108,6 +4120,13 @@ export interface components {
 			aiWebResearch?: boolean;
 			aiRealServings?: boolean;
 			aiTaskCreateFoods?: boolean;
+			/** @description Whether the assistant chat runs everything without a confirmation card. The server always sends the chatAutoApprove fields; absent means an older server that always asks and cannot store them. */
+			chatAutoApproveAll?: boolean;
+			chatAutoApproveDiaryDeletes?: boolean;
+			chatAutoApproveLibraryDeletes?: boolean;
+			chatAutoApproveLibraryChanges?: boolean;
+			chatAutoApproveBulkChanges?: boolean;
+			chatAutoApprovePreferences?: boolean;
 			locale: string | null;
 			timeZone: string;
 			updatedAt?: string;

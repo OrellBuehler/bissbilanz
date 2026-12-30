@@ -4,6 +4,7 @@
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Info from '@lucide/svelte/icons/info';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
@@ -149,6 +150,12 @@
 						withAbout
 					/>
 				{:else}
+					<HeaderAction
+						label={m.chat_web_approvals()}
+						icon={ListChecks}
+						tone="secondary"
+						onclick={() => chatDialogs.showApprovals()}
+					/>
 					<HeaderAction
 						label={m.chat_web_about()}
 						icon={Info}

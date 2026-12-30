@@ -55,6 +55,36 @@ beforeEach(async () => {
 });
 
 describe('preferencesService claude fields', () => {
+	test('refresh caches the chat approvals and a change keeps the others', async () => {
+		mockApi.GET.mockResolvedValue({
+			data: {
+				preferences: serverPrefs({
+					chatAutoApproveAll: false,
+					chatAutoApproveDiaryDeletes: true,
+					chatAutoApproveLibraryDeletes: false,
+					chatAutoApproveLibraryChanges: false,
+					chatAutoApproveBulkChanges: true,
+					chatAutoApprovePreferences: false
+				})
+			}
+		});
+		await preferencesService.refresh();
+		await preferencesService.update({ chatAutoApproveDiaryDeletes: false });
+		const row = await db.userPreferences.toCollection().first();
+		expect(row).toMatchObject({
+			chatAutoApproveAll: false,
+			chatAutoApproveDiaryDeletes: false,
+			chatAutoApproveLibraryDeletes: false,
+			chatAutoApproveLibraryChanges: false,
+			chatAutoApproveBulkChanges: true,
+			chatAutoApprovePreferences: false
+		});
+		expect(mockApi.PATCH).toHaveBeenCalledWith(
+			'/api/preferences',
+			expect.objectContaining({ body: { chatAutoApproveDiaryDeletes: false } })
+		);
+	});
+
 	test('refresh caches the kind and the capability', async () => {
 		mockApi.GET.mockResolvedValue({
 			data: {

@@ -78,6 +78,14 @@
 	oder angeheftete Einblicke entfernen, alles Erzwungene und jede Änderung nach den ersten zehn in
 	einer Antwort.
 </p>
+<p class="mb-3">
+	Du bestimmst, was diese Bestätigung noch braucht: Unter <strong
+		>Einstellungen → Freigaben im Chat</strong
+	>
+	oder über <strong>Freigaben</strong> im Menü eines Chats kannst du einzelne Arten von Aktionen dauerhaft
+	freigeben, oder alles. Der Assistent führt sie dann sofort aus. Das meiste Gelöschte und Geänderte lässt
+	sich nicht wiederherstellen.
+</p>
 <p class="mb-6">
 	Deine Nachrichten, angehängte Fotos, das bisherige Gespräch und alle Tagebuchdaten, die der
 	Assistent für die Antwort nachschlägt (das können alle deine Daten sein), werden an den Anbieter

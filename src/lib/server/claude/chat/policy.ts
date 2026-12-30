@@ -1,4 +1,5 @@
 import { ALL_NUTRIENTS } from '$lib/nutrients';
+import type { ChatApprovalKind } from './approvals';
 import { change, type ChatChange } from './changes';
 
 export type ChangeLookup = {
@@ -51,6 +52,8 @@ export type ChatToolPolicy =
 			readsEntryBefore?: boolean;
 			// A write that needs the user's confirmation for this input.
 			confirmWhen?: ConfirmWhen;
+			// What the user has to have approved for good to skip that confirmation.
+			approval?: ChatApprovalKind;
 	  };
 
 const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
@@ -63,12 +66,13 @@ const READ: ChatToolPolicy = { kind: 'read' };
 
 const write = (
 	changes: Changes,
-	options: { readsEntryBefore?: boolean; confirmWhen?: ConfirmWhen } = {}
+	options:
+		{ readsEntryBefore?: boolean } | { confirmWhen: ConfirmWhen; approval: ChatApprovalKind } = {}
 ): ChatToolPolicy => ({
 	kind: 'write',
 	changes,
-	readsEntryBefore: options.readsEntryBefore ?? false,
-	...(options.confirmWhen ? { confirmWhen: options.confirmWhen } : {})
+	readsEntryBefore: false,
+	...options
 });
 
 const has = (input: Record<string, unknown>, keys: readonly string[]) =>
@@ -146,10 +150,15 @@ const createsFoods = (input: Record<string, unknown>) =>
 		(ingredient) => !!ingredient && typeof ingredient === 'object' && 'food' in ingredient
 	);
 
-const confirm = (changes: Changes, readsEntryBefore = false): ChatToolPolicy => ({
+const confirm = (
+	approval: ChatApprovalKind,
+	changes: Changes,
+	readsEntryBefore = false
+): ChatToolPolicy => ({
 	kind: 'confirm',
 	changes,
-	readsEntryBefore
+	readsEntryBefore,
+	approval
 });
 
 const AI_TASK_QUEUE =
@@ -160,8 +169,9 @@ const LABEL_SWEEP =
 /**
  * How chat treats every MCP tool. read and write tools run as soon as the model
  * calls them; confirm tools (destructive, bulk or irreversible) wait for the
- * user's approval; excluded tools are never offered. chat-policy.test.ts fails
- * when an MCP tool is missing here.
+ * user's approval, unless the user approved their kind for good; excluded
+ * tools are never offered. chat-policy.test.ts fails when an MCP tool is
+ * missing here.
  */
 export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	get_daily_status: READ,
@@ -170,12 +180,13 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	update_food: write(
 		({ input }) => [change('foods', { ids: [str(input.foodId)] }), change('mealPlan')],
 		{
+			approval: 'libraryChanges',
 			confirmWhen: async (input, lookup) =>
 				(has(input, FOOD_NUTRITION_FIELDS) && (await lookup.foodInUse(input.foodId))) ||
 				(await removesPhoto(input, () => lookup.photoOf('foods', input.foodId)))
 		}
 	),
-	delete_food: confirm(({ input, result }) =>
+	delete_food: confirm('libraryDeletes', ({ input, result }) =>
 		blocked(result)
 			? []
 			: [
@@ -186,7 +197,7 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 					...(input.force === true ? [change('entries')] : [])
 				]
 	),
-	merge_foods: confirm(({ input }) => [
+	merge_foods: confirm('libraryDeletes', ({ input }) => [
 		change('foods', { ids: [str(input.keeperId), ...strings(input.sourceIds)] }),
 		change('entries'),
 		change('recipes'),
@@ -200,6 +211,7 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	update_recipe: write(
 		({ input }) => [change('recipes', { ids: [str(input.recipeId)] }), change('mealPlan')],
 		{
+			approval: 'libraryChanges',
 			confirmWhen: async (input, lookup) =>
 				has(input, ['ingredients', 'includeRecipes', 'steps']) ||
 				(has(input, ['totalServings', 'cookedWeight']) &&
@@ -207,7 +219,7 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 				(await removesPhoto(input, () => lookup.photoOf('recipes', input.recipeId)))
 		}
 	),
-	delete_recipe: confirm(({ input, result }) =>
+	delete_recipe: confirm('libraryDeletes', ({ input, result }) =>
 		blocked(result)
 			? []
 			: [
@@ -238,12 +250,12 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 			change('supplements', { ids: [str(input.supplementId)] }),
 			...(createsFoods(input) ? [change('foods')] : [])
 		],
-		{ confirmWhen: (input) => has(input, ['ingredients']) }
+		{ approval: 'libraryChanges', confirmWhen: (input) => has(input, ['ingredients']) }
 	),
-	delete_supplement: confirm(({ input }) => [
+	delete_supplement: confirm('libraryDeletes', ({ input }) => [
 		change('supplements', { ids: [str(input.supplementId)] })
 	]),
-	unlog_supplement: confirm(async ({ input, lookup }) => [
+	unlog_supplement: confirm('diaryDeletes', async ({ input, lookup }) => [
 		change('supplements', { ids: [str(input.supplementId)] }),
 		change('entries', { dates: [await dateOr(input.date, lookup)] })
 	]),
@@ -255,6 +267,7 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 		{ readsEntryBefore: true }
 	),
 	delete_entry: confirm(
+		'diaryDeletes',
 		({ entryDateBefore }) => [change('entries', { dates: [entryDateBefore] }), change('mealPlan')],
 		true
 	),
@@ -266,7 +279,9 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	list_favorites: READ,
 	log_weight: write(({ result }) => [change('weight', { dates: [str(result?.date)] })]),
 	update_weight: write(({ input }) => [change('weight', { ids: [str(input.weightId)] })]),
-	delete_weight: confirm(({ input }) => [change('weight', { ids: [str(input.weightId)] })]),
+	delete_weight: confirm('diaryDeletes', ({ input }) => [
+		change('weight', { ids: [str(input.weightId)] })
+	]),
 	get_weight: READ,
 	get_weekly_stats: READ,
 	get_monthly_stats: READ,
@@ -275,7 +290,7 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	get_top_foods: READ,
 	get_streaks: READ,
 	get_maintenance_calories: READ,
-	copy_entries: confirm(async ({ input, lookup }) => [
+	copy_entries: confirm('bulkChanges', async ({ input, lookup }) => [
 		change('entries', { dates: [await dateOr(input.toDate, lookup)] })
 	]),
 	find_food_by_barcode: READ,
@@ -285,7 +300,7 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	]),
 	get_sleep: READ,
 	update_sleep: write(({ input }) => [change('sleep', { ids: [str(input.id)] })]),
-	delete_sleep: confirm(({ input }) => [change('sleep', { ids: [str(input.id)] })]),
+	delete_sleep: confirm('diaryDeletes', ({ input }) => [change('sleep', { ids: [str(input.id)] })]),
 	get_food_diversity: READ,
 	get_meal_timing: READ,
 	get_sleep_food_correlation: READ,
@@ -301,9 +316,9 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	get_day_properties: READ,
 	set_day_properties: write(
 		({ input }) => [change('dayProperties', { dates: [str(input.date)] })],
-		{ confirmWhen: clearsDayDetails }
+		{ approval: 'diaryDeletes', confirmWhen: clearsDayDetails }
 	),
-	delete_day_properties: confirm(({ input }) => [
+	delete_day_properties: confirm('diaryDeletes', ({ input }) => [
 		change('dayProperties', { dates: [str(input.date)] })
 	]),
 	get_calendar_stats: READ,
@@ -311,13 +326,19 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	list_labels: READ,
 	set_food_labels: write(
 		({ input }) => [change('labels'), change('foods', { ids: [str(input.foodId)] })],
-		{ confirmWhen: (input, lookup) => clearsLabels('foods', input.foodId, input, lookup) }
+		{
+			approval: 'libraryChanges',
+			confirmWhen: (input, lookup) => clearsLabels('foods', input.foodId, input, lookup)
+		}
 	),
 	set_food_labels_batch: { kind: 'excluded', reason: LABEL_SWEEP },
 	list_unlabeled_recipes: { kind: 'excluded', reason: LABEL_SWEEP },
 	set_recipe_labels: write(
 		({ input }) => [change('labels'), change('recipes', { ids: [str(input.recipeId)] })],
-		{ confirmWhen: (input, lookup) => clearsLabels('recipes', input.recipeId, input, lookup) }
+		{
+			approval: 'libraryChanges',
+			confirmWhen: (input, lookup) => clearsLabels('recipes', input.recipeId, input, lookup)
+		}
 	),
 	set_recipe_labels_batch: { kind: 'excluded', reason: LABEL_SWEEP },
 	list_ai_tasks: { kind: 'excluded', reason: AI_TASK_QUEUE },
@@ -327,16 +348,21 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	list_fasts: READ,
 	log_fast: write(({ result }) => [change('fasting', { ids: [str(result?.fastId)] })]),
 	update_fast: write(({ input }) => [change('fasting', { ids: [str(input.fastId)] })]),
-	delete_fast: confirm(({ input }) => [change('fasting', { ids: [str(input.fastId)] })]),
+	delete_fast: confirm('diaryDeletes', ({ input }) => [
+		change('fasting', { ids: [str(input.fastId)] })
+	]),
 	list_reminders: READ,
 	create_reminder: write(({ result }) => [change('reminders', { ids: [str(result?.reminderId)] })]),
 	update_reminder: write(({ input }) => [change('reminders', { ids: [str(input.reminderId)] })]),
-	delete_reminder: confirm(({ input }) => [change('reminders', { ids: [str(input.reminderId)] })]),
+	delete_reminder: confirm('libraryDeletes', ({ input }) => [
+		change('reminders', { ids: [str(input.reminderId)] })
+	]),
 	get_preferences: READ,
 	// Replacing the favourite time windows drops every window the call leaves
 	// out; replacing the visible nutrients or pinned insights asks when it
 	// removes one that is set now. Orders and single settings do not ask.
 	update_preferences: write(() => [change('preferences')], {
+		approval: 'preferences',
 		confirmWhen: async (input, lookup) =>
 			has(input, ['favoriteMealTimeframes']) || (await dropsPreferenceItems(input, lookup))
 	}),
@@ -351,7 +377,7 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 			? [change('preferences'), change('reminders'), change('mealPlan')]
 			: [])
 	]),
-	delete_meal_type: confirm(({ input }) => [
+	delete_meal_type: confirm('libraryDeletes', ({ input }) => [
 		change('mealTypes', { ids: [str(input.mealTypeId)] }),
 		change('preferences')
 	]),
@@ -400,6 +426,24 @@ export async function needsConfirmation(
 	if (policy.kind !== 'write') return false;
 	if (input.force === true) return true;
 	return policy.confirmWhen ? policy.confirmWhen(input, lookup) : false;
+}
+
+/**
+ * What the user has to have approved for good for a call that needs a
+ * confirmation to run without one. A forced delete takes the diary entries of
+ * the food or recipe with it.
+ */
+export function approvalsFor(
+	policy: ChatToolPolicy,
+	input: Record<string, unknown>
+): ChatApprovalKind[] {
+	if (policy.kind !== 'write' && policy.kind !== 'confirm') return [];
+	return [
+		...new Set<ChatApprovalKind>([
+			policy.approval ?? 'libraryDeletes',
+			...(input.force === true ? (['diaryDeletes'] as const) : [])
+		])
+	];
 }
 
 /**

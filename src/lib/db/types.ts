@@ -230,12 +230,22 @@ export type DexieUserPreferences = {
 	customNutrientReferences?: Record<string, number> | null;
 	aiTaskProcessor?: string;
 	aiTaskProcessorKind?: string;
-	claude?: { available: boolean; remainingBudgetUsd?: number };
+	claude?: {
+		available: boolean;
+		remainingBudgetUsd?: number;
+		chat?: { available: boolean; blockedReason?: string };
+	};
 	aiTaskAutoLog?: boolean;
 	aiResearchNutrients?: boolean;
 	aiWebResearch?: boolean;
 	aiRealServings?: boolean;
 	aiTaskCreateFoods?: boolean;
+	chatAutoApproveAll?: boolean;
+	chatAutoApproveDiaryDeletes?: boolean;
+	chatAutoApproveLibraryDeletes?: boolean;
+	chatAutoApproveLibraryChanges?: boolean;
+	chatAutoApproveBulkChanges?: boolean;
+	chatAutoApprovePreferences?: boolean;
 	favoriteMealTimeframes: DexieFavoriteMealTimeframe[];
 };
 

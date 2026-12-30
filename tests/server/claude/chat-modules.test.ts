@@ -34,6 +34,7 @@ const labels = await import('$lib/server/claude/chat/labels');
 const capability = await import('$lib/server/claude/chat/capability');
 const transcript = await import('$lib/server/claude/chat/transcript');
 const store = await import('$lib/server/claude/chat/store');
+const { NO_CHAT_APPROVALS } = await import('$lib/server/claude/chat/approvals');
 
 beforeEach(() => {
 	reset();
@@ -257,7 +258,8 @@ describe('prompt', () => {
 			timeZone: 'Europe/Zurich',
 			viewedDate: '2026-11-18',
 			deviceTimeZone: 'America/New_York',
-			locale: 'de-CH'
+			locale: 'de-CH',
+			approvals: NO_CHAT_APPROVALS
 		});
 		expect(text).toBe(
 			[
@@ -277,7 +279,8 @@ describe('prompt', () => {
 			timeZone: 'Mars/Olympus',
 			viewedDate: null,
 			deviceTimeZone: 'UTC',
-			locale: 'en'
+			locale: 'en',
+			approvals: NO_CHAT_APPROVALS
 		});
 		expect(text).toContain('Now: 2026-11-19 (Thursday), 22:30, time zone UTC');
 		expect(text).toContain('Day open in the app: 2026-11-19');
@@ -287,13 +290,30 @@ describe('prompt', () => {
 		expect(prompt.languageName('1x')).toBe('1x');
 	});
 
+	test('ends the context with what the user lets run without a card', () => {
+		const text = prompt.buildContextText({
+			now,
+			timeZone: 'UTC',
+			viewedDate: null,
+			deviceTimeZone: null,
+			locale: 'en',
+			approvals: { ...NO_CHAT_APPROVALS, all: true }
+		});
+		expect(text.split('\n').slice(-3)).toEqual([
+			'Reply language: English',
+			expect.stringMatching(/^No confirmation card: the user turned it off for every tool\./),
+			'</context>'
+		]);
+	});
+
 	test('stores images as upload references before the context and the text', () => {
 		const content = prompt.buildUserContent('What is this?', ['a.webp'], {
 			now,
 			timeZone: 'UTC',
 			viewedDate: null,
 			deviceTimeZone: null,
-			locale: 'en'
+			locale: 'en',
+			approvals: NO_CHAT_APPROVALS
 		});
 		expect(content[0]).toEqual({ type: 'image', upload: 'a.webp' });
 		expect(content[2]).toEqual({ type: 'text', text: 'What is this?' });

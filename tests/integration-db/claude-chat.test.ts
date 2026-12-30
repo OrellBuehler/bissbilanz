@@ -14,6 +14,7 @@ import {
 	claudeUsage,
 	foodEntries,
 	foods,
+	userPreferences,
 	users
 } from '$lib/server/schema';
 import * as schema from '$lib/server/schema';
@@ -575,6 +576,39 @@ describe('confirmations', () => {
 			['tool', 'ok'],
 			['text', null]
 		]);
+	});
+
+	it('runs what the user approved for good at once and still asks for the rest', async () => {
+		const user = await seedUser(db);
+		const food = await seedFood(user.id);
+		const entry = await seedEntry(user.id, food.id);
+		await db
+			.update(userPreferences)
+			.set({ chatAutoApproveDiaryDeletes: true })
+			.where(eq(userPreferences.userId, user.id));
+		const conversation = await newConversation(user.id);
+		const fake = fakeClaude([
+			message([toolUse('delete_entry', { entryId: entry.id })], 'tool_use'),
+			message([toolUse('delete_food', { foodId: food.id })], 'tool_use')
+		]);
+		const accepted = await send(user.id, conversation.id, 'Delete my yogurt');
+
+		expect(await db.select().from(foodEntries).where(eq(foodEntries.id, entry.id))).toHaveLength(0);
+		const [result] = toolResultsOf(fake.calls[1]!);
+		expect(result!.is_error).toBeUndefined();
+		const calls = await db
+			.select()
+			.from(chatToolCalls)
+			.where(eq(chatToolCalls.runId, accepted.run.id));
+		expect(
+			calls.map((call) => [call.toolName, call.kind, call.actionStatus, call.execution]).sort()
+		).toEqual([
+			['delete_entry', 'write', null, 'succeeded'],
+			['delete_food', 'confirm', 'pending', null]
+		]);
+		expect((await runOf(accepted.run.id)).status).toBe('awaiting_confirmation');
+		expect(await db.select().from(foods).where(eq(foods.id, food.id))).toHaveLength(1);
+		expect((await rawOf(conversation.id))[0]!.content).toContain('No confirmation card');
 	});
 
 	it('tells the model the user declined and changes nothing', async () => {
