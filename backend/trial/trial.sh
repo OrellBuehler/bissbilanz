@@ -234,6 +234,10 @@ watch_memory() {
 			sleep 0.5
 		done' >>"$work/watch/$1" 2>/dev/null || true
 		sleep 1
+		# What Go is compared with has to answer, so it goes on with more.
+		if [ "$1" != "$name-go" ] && grep -q " $1 die 137" "$work/watch/events"; then
+			docker update --memory 3g --memory-swap 3g "$1" >/dev/null 2>&1 || true
+		fi
 	done
 }
 docker events --filter type=container --filter event=oom --filter event=die \
@@ -241,16 +245,17 @@ docker events --filter type=container --filter event=oom --filter event=die \
 watching+=($!)
 # memory_of <name> <in words>: the report; false when it ran out or ended by itself.
 memory_of() {
-	local most killed inside ended
+	local most killed inside ended mark='✗' then=
+	[ "$1" = go ] || { mark=' ' && then=', and went on with 3 GB'; }
 	most=$(sort -nk2 "$work/watch/$name-$1" | tail -1 | cut -d' ' -f2) || true
 	killed=$(grep -c " $name-$1 die 137" "$work/watch/events" || true)
 	inside=$(grep -c " $name-$1 oom" "$work/watch/events" || true)
 	ended=$(grep " $name-$1 die " "$work/watch/events" | grep -vc ' die 137' || true)
 	echo "  memory of $2: up to ${most:-?} MB"
-	[ "$killed" = 0 ] || echo "✗ $2 ran out of memory and was killed: $killed times"
+	[ "$killed" = 0 ] || echo "$mark $2 ran out of memory and was killed: $killed times$then"
 	[ "$killed" != 0 ] || [ "$inside" = 0 ] ||
-		echo "✗ $2 ran out of memory: a process it had started was killed, $inside times"
-	[ "$ended" = 0 ] || echo "✗ $2 ended by itself: $ended times"
+		echo "$mark $2 ran out of memory: a process it had started was killed, $inside times"
+	[ "$ended" = 0 ] || echo "$mark $2 ended by itself: $ended times"
 	[ "$killed$inside$ended" = 000 ]
 }
 

@@ -152,7 +152,10 @@ const memorySince = (from: number) => {
 		);
 		if (events.length === 0) return [];
 		const full = events.some(([, , action, code]) => action === 'oom' || code === '137');
-		return [`\n  ✗ ${side} ${full ? 'ran out of memory' : 'ended'} here and was started again`];
+		const mark = side === 'go' ? '✗' : ' ';
+		return [
+			`\n  ${mark} ${side} ${full ? 'ran out of memory' : 'ended'} here and was started again`
+		];
 	});
 	return (most.length > 0 ? `, memory up to ${most.join(' and ')}` : '') + ends.join('');
 };
@@ -187,8 +190,9 @@ const send = async (side: Side, user: User | null, call: Call): Promise<Answer> 
 			const reason = await waitFor(side);
 			if (reason) throw new Stop(`${side} does not answer any more (${reason})`);
 			const reads = (call.method ?? 'GET') === 'GET' || call.path === '/api/mcp';
-			// Whether the change was made before the connection broke, nobody knows.
-			if (!reads || attempt === 3) {
+			// Whether a change was made before the connection broke, nobody knows. The server Go is
+			// compared with gets it again all the same: the rows show it if it was made twice.
+			if ((side === 'go' && !reads) || attempt === 3) {
 				return { status: 0, headers: new Headers(), bytes: new Uint8Array(), ms: 0 };
 			}
 		}
