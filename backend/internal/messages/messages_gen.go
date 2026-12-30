@@ -287,6 +287,8 @@ var texts = map[string]map[string]string{
 	"chat_web_tool_failed":                   {"en": "Failed", "de": "Fehlgeschlagen"},
 	"chat_web_tool_running":                  {"en": "In progress", "de": "Läuft"},
 	"chat_web_try_again":                     {"en": "Try again", "de": "Noch einmal versuchen"},
+	"chat_web_unlocked_body":                 {"en": "Ask it about your diary, or describe a meal and it logs it for you.", "de": "Frag ihn zu deinem Tagebuch, oder beschreibe eine Mahlzeit und er trägt sie für dich ein."},
+	"chat_web_unlocked_title":                {"en": "The AI assistant is now enabled for you", "de": "Der KI-Assistent ist jetzt für dich freigeschaltet"},
 	"chat_web_untitled":                      {"en": "New chat", "de": "Neuer Chat"},
 	"chat_web_you":                           {"en": "You", "de": "Du"},
 	"claude_reply_failed":                    {"en": "Claude could not process your reply. Nothing was changed. You can send it again.", "de": "Claude konnte deine Antwort nicht verarbeiten. Es wurde nichts geändert. Du kannst sie erneut senden."},
