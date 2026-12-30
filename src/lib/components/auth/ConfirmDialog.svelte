@@ -9,7 +9,7 @@
 	import { failureMessage } from '$lib/sign-in/messages';
 	import FingerprintPattern from '@lucide/svelte/icons/fingerprint-pattern';
 	import * as m from '$lib/paraglide/messages';
-	import type { SecuritySettings } from './security.svelte';
+	import type { SecuritySettings } from '$lib/sign-in/security.svelte';
 
 	let { security }: { security: SecuritySettings } = $props();
 

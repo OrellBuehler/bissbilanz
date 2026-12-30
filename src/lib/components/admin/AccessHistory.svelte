@@ -2,7 +2,14 @@
 	import * as m from '$lib/paraglide/messages';
 	import NumText from '$lib/components/ledger/NumText.svelte';
 	import type { AdminUserDetail } from './admin-api';
-	import { formatDateTime, formatUsd, listOf, modelListText, type ModelLabel } from './format';
+	import {
+		formatDateTime,
+		formatUsd,
+		listOf,
+		modelListText,
+		signInText,
+		type ModelLabel
+	} from './format';
 
 	type Entry = AdminUserDetail['auditLog'][number];
 
@@ -22,7 +29,8 @@
 		'claude_access.update': () => m.admin_audit_claude_access_update(),
 		'admin.grant': () => m.admin_audit_admin_grant(),
 		'admin.revoke': () => m.admin_audit_admin_revoke(),
-		'settings.claude_enabled': () => m.admin_audit_settings_claude_enabled()
+		'settings.claude_enabled': () => m.admin_audit_settings_claude_enabled(),
+		'account.merge': () => m.admin_audit_account_merge()
 	};
 
 	const budgetText = (value: unknown) =>
@@ -44,6 +52,9 @@
 		const before = entry.before ?? {};
 		const after = entry.after ?? {};
 		const lines: string[] = [];
+		if (Array.isArray(before.providers) && before.providers.length > 0) {
+			lines.push(m.admin_audit_merge_providers({ value: signInText(before.providers) }));
+		}
 		if (!('monthlyBudgetUsd' in after)) return lines;
 		if (before.monthlyBudgetUsd !== after.monthlyBudgetUsd) {
 			lines.push(m.admin_audit_budget({ value: budgetText(after.monthlyBudgetUsd) }));

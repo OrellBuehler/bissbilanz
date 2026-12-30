@@ -1,14 +1,17 @@
 import postgres from 'postgres';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import {
 	foods,
 	foodEntries,
+	identities,
 	oauthClients,
 	recipes,
 	recipeIngredients,
 	sessions,
 	userGoals,
 	userPreferences,
+	users,
 	weightEntries
 } from '../../../src/lib/server/schema';
 
@@ -258,6 +261,36 @@ export async function endConfirmations() {
 	const client = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
 	try {
 		await drizzle(client).update(sessions).set({ confirmedAt: null });
+	} finally {
+		await client.end();
+	}
+}
+
+/** Makes the account of that name an administrator, next to two accounts of one person. */
+export async function seedSecondAccount(admin: string, person: string) {
+	const client = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+	try {
+		const db = drizzle(client);
+		await db.update(users).set({ isAdmin: true }).where(eq(users.name, admin));
+		const [apple, google] = await db
+			.insert(users)
+			.values([{ name: person }, { name: person, email: `${person}@example.com` }])
+			.returning();
+		await db.insert(identities).values([
+			{ userId: apple.id, provider: 'apple', subject: apple.id },
+			{ userId: google.id, provider: 'google', subject: google.id }
+		]);
+		await db.insert(foodEntries).values(
+			['Breakfast', 'Lunch'].map((mealType) => ({
+				userId: google.id,
+				quickName: 'Soup',
+				quickCalories: 100,
+				date: FIXED_DATE,
+				mealType,
+				servings: 1
+			}))
+		);
+		return { apple: apple.id, google: google.id };
 	} finally {
 		await client.end();
 	}
