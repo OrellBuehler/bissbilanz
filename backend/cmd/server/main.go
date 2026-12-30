@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -58,6 +59,7 @@ func run() error {
 		// Sentry's SDK only warns about a setting it cannot read.
 		log.Printf("Error reports are off: %v", err)
 	}
+	report.Crashes(filepath.Join(os.TempDir(), "bissbilanz-crash"))
 	clock.Shift(cfg.TestShift)
 	// The adapter refuses these before the original touches the database.
 	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
@@ -139,8 +141,24 @@ func unexpected(e *web.Event, err error) {
 	report.Error(e.Ctx(), err)
 }
 
+// panics reports what goes wrong after a request got its answer, while the body is sent. net/http
+// itself only writes it to the log.
+func panics(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				if v != http.ErrAbortHandler {
+					report.Error(r.Context(), report.Panicked(v), report.Fatal)
+				}
+				panic(v)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
 func serve(ctx context.Context, stop func(), handler *web.Server, patience time.Duration) error {
-	server := &http.Server{Handler: handler, IdleTimeout: handler.Idle, ReadHeaderTimeout: handler.Idle}
+	server := &http.Server{Handler: panics(handler), IdleTimeout: handler.Idle, ReadHeaderTimeout: handler.Idle}
 
 	host := envOr("HOST", "0.0.0.0")
 	network, address := networkFor(host), net.JoinHostPort(host, envOr("PORT", "3000"))

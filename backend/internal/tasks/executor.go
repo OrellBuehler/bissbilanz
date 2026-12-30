@@ -3,7 +3,6 @@ package tasks
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -75,7 +74,7 @@ func runJob(abort context.Context, cancel context.CancelFunc, j job) {
 	var result processResult
 	defer func() {
 		if v := recover(); v != nil {
-			reportJob(ctx, j, fmt.Errorf("panic: %v", v))
+			reportJob(ctx, j, report.Panicked(v))
 		}
 		cancel()
 		worker.Lock()

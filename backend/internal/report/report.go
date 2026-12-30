@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/getsentry/sentry-go"
+
+	"github.com/OrellBuehler/bissbilanz/backend/internal/weburl"
 )
 
 var release = regexp.MustCompile(`^v?\d{1,6}\.\d{1,6}\.\d{1,6}(?:[-+].*)?$`)
@@ -19,13 +21,20 @@ func Start(dsn, environment, version string) error {
 	if dsn == "" || environment == "" {
 		return nil
 	}
-	options := sentry.ClientOptions{
+	return sentry.Init(options(dsn, environment, version))
+}
+
+func options(dsn, environment, version string) sentry.ClientOptions {
+	o := sentry.ClientOptions{
 		Dsn: dsn, Environment: environment, EnableTracing: true, TracesSampleRate: 0.2, AttachStacktrace: true,
+		// Tells these events from those of the page server and of the TypeScript backend.
+		Tags:       map[string]string{"backend": "go"},
+		BeforeSend: markOwnFrames,
 	}
 	if v := strings.TrimSpace(version); release.MatchString(v) {
-		options.Release = "bissbilanz-web@" + strings.TrimPrefix(v, "v")
+		o.Release = "bissbilanz-web@" + strings.TrimPrefix(v, "v")
 	}
-	return sentry.Init(options)
+	return o
 }
 
 func Flush(timeout time.Duration) { sentry.Flush(timeout) }
@@ -39,6 +48,9 @@ func Tag(name, value string) Option { return func(s *sentry.Scope) { s.SetTag(na
 
 // Severe raises a message to the level error.
 func Severe(s *sentry.Scope) { s.SetLevel(sentry.LevelError) }
+
+// Fatal is the level of what ends a request or a task halfway.
+func Fatal(s *sentry.Scope) { s.SetLevel(sentry.LevelFatal) }
 
 // Job tags the background job an error comes from.
 func Job(name string) Option { return Tag("job", name) }
@@ -58,6 +70,7 @@ func hub(ctx context.Context) *sentry.Hub {
 func Error(ctx context.Context, err error, options ...Option) {
 	h := hub(ctx)
 	h.WithScope(func(s *sentry.Scope) {
+		describe(ctx, s, err)
 		for _, o := range options {
 			o(s)
 		}
@@ -105,13 +118,51 @@ func Annotate(ctx context.Context, name, value string) {
 	}
 }
 
-// Request starts the transaction of a request; call done with the status sent.
-func Request(ctx context.Context, method, route string, headers func(string) string) (_ context.Context, done func(status int)) {
+// Span times a part of a sampled request; call the result when it is over.
+func Span(ctx context.Context, op, description string) func() {
+	parent := sentry.SpanFromContext(ctx)
+	if parent == nil || !parent.Sampled.Bool() {
+		return func() {}
+	}
+	return parent.StartChild(op, sentry.WithDescription(description)).Finish
+}
+
+// sentHeaders are the headers of a request that say something about an error and nothing secret.
+var sentHeaders = []string{
+	"Accept", "Accept-Language", "Content-Length", "Content-Type", "Mcp-Protocol-Version", "User-Agent",
+	"X-Client-Platform", "X-Client-Version",
+}
+
+// secretQuery are the routes whose query holds codes and states of a sign-in.
+var secretQuery = regexp.MustCompile(`^(?:/de)?/(?:api/(?:auth|oauth)|oauth|authorize|login|token)(?:/|$)`)
+
+func describeRequest(method string, u *weburl.URL, headers func(string) string) *sentry.Request {
+	r := &sentry.Request{Method: method, URL: u.Origin() + u.Pathname, Headers: map[string]string{}}
+	if !secretQuery.MatchString(u.Pathname) {
+		r.URL += u.Search
+		r.QueryString = strings.TrimPrefix(u.Search, "?")
+	}
+	for _, name := range sentHeaders {
+		if value := headers(name); value != "" {
+			r.Headers[name] = value
+		}
+	}
+	return r
+}
+
+// Request starts the transaction of a request; call done with the status sent. Every event of the
+// request says which one it was.
+func Request(ctx context.Context, method, route string, u *weburl.URL, headers func(string) string) (_ context.Context, done func(status int)) {
 	if sentry.CurrentHub().Client() == nil {
 		return ctx, func(int) {}
 	}
-	ctx = sentry.SetHubOnContext(ctx, sentry.CurrentHub().Clone())
-	t := sentry.StartTransaction(ctx, method+" "+route,
+	h, name := sentry.CurrentHub().Clone(), method+" "+route
+	request := describeRequest(method, u, headers)
+	h.Scope().AddEventProcessor(func(event *sentry.Event, _ *sentry.EventHint) *sentry.Event {
+		event.Transaction, event.Request = name, request
+		return event
+	})
+	t := sentry.StartTransaction(sentry.SetHubOnContext(ctx, h), name,
 		sentry.WithOpName("http.server"), sentry.WithTransactionSource(sentry.SourceRoute),
 		sentry.ContinueFromHeaders(headers(sentry.SentryTraceHeader), headers(sentry.SentryBaggageHeader)))
 	return t.Context(), func(status int) {
@@ -124,14 +175,15 @@ func Request(ctx context.Context, method, route string, headers func(string) str
 // Go runs a background task that must not take the server down with it.
 func Go(job string, task func()) {
 	go func() {
-		defer func() {
-			if v := recover(); v != nil {
-				log.Printf("[%s] panic: %v", job, v)
-				h := sentry.CurrentHub().Clone()
-				h.Scope().SetTag("job", job)
-				h.Recover(v)
-			}
-		}()
+		defer Recover(context.Background(), job)
 		task()
 	}()
+}
+
+// Recover, deferred, reports a panic of a background task instead of ending the server.
+func Recover(ctx context.Context, job string) {
+	if v := recover(); v != nil {
+		log.Printf("[%s] panic: %v", job, v)
+		Error(ctx, Panicked(v), Job(job), Fatal)
+	}
 }

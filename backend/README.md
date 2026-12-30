@@ -114,7 +114,7 @@ not need each other in circles. Keep to it. `internal/weight` is the model of a 
 | `messages`                                                       | translated texts                                                                                                    |
 | `clock`                                                          | `Date.now()`; never call `time.Now()` directly                                                                      |
 | `outbound`                                                       | every request to another server                                                                                     |
-| `report`                                                         | Sentry, `report.Go` for background work                                                                             |
+| `report`                                                         | Sentry; background work runs in `report.Go`, or in `report.Guard` where its caller waits                            |
 | `app`                                                            | the open database and the configuration                                                                             |
 | `dates`, `nutrition`, `nutrients`, `labels`, `meals`, `schedule` | shared rules                                                                                                        |
 

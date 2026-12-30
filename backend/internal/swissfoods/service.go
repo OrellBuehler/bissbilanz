@@ -70,7 +70,10 @@ func start[T any](work func() (T, error), finish func()) *flight[T] {
 	go func() {
 		defer close(f.done)
 		defer finish()
-		f.value, f.err = work()
+		f.err = report.Guard(context.Background(), "swiss-foods", func() (err error) {
+			f.value, err = work()
+			return err
+		})
 	}()
 	return f
 }
@@ -101,7 +104,6 @@ func checkVersion(ctx context.Context) *flight[struct{}] {
 			version, err := DBVersion(ctx)
 			service.Lock()
 			defer service.Unlock()
-			defer func() { service.versionCheck = nil }()
 			switch {
 			case err == nil:
 				if service.version == nil || *service.version != version {
@@ -116,7 +118,11 @@ func checkVersion(ctx context.Context) *flight[struct{}] {
 				return struct{}{}, err
 			}
 			return struct{}{}, nil
-		}, func() {})
+		}, func() {
+			service.Lock()
+			service.versionCheck = nil
+			service.Unlock()
+		})
 	}
 	return service.versionCheck
 }
@@ -336,12 +342,12 @@ func findHits(ctx context.Context, query, lang, userID string, deadline int64) (
 // left its breadcrumb.
 func reportLate(ctx context.Context, done <-chan struct{}, failed func() error) {
 	ctx = context.WithoutCancel(ctx)
-	go func() {
+	report.Go("swiss-foods", func() {
 		<-done
 		if err := failed(); err != nil && !IsFailure(err) {
 			report.Error(ctx, err, report.Job("swiss-foods"))
 		}
-	}()
+	})
 }
 
 // Result is the records of a search.

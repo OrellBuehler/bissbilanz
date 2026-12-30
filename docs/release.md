@@ -212,7 +212,8 @@ sends an alert; the Verify rollout job then times out and rolls `:latest` back.
 - Watch Sentry for new issues tagged with the release version (`bissbilanz` project,
   `de.sentry.io` org `orells-organization`) for the first hour or so. The web app and server
   report as `bissbilanz-web@<version>`; the Docker build uploads that release's source maps
-  when the `SENTRY_AUTH_TOKEN` repository secret is set, and skips the upload without it.
+  when the `SENTRY_AUTH_TOKEN` repository secret is set, and skips the upload without it. The tag
+  `backend` tells the servers apart ("Errors in Sentry" in `docs/plans/go-backend.md`).
 - Check TestFlight feedback and crash reports once the iOS build clears review.
 - Check Play Console vitals (crash rate, ANR rate) once the Android rollout starts
   serving traffic.

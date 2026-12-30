@@ -2,7 +2,6 @@ package claude
 
 import (
 	"context"
-	"fmt"
 	"sync"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
@@ -51,7 +50,7 @@ func EmitAccessChanged(change AccessChange) {
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
-					report.Error(context.Background(), fmt.Errorf("%v", r), report.Job("claude-access-event"))
+					report.Error(context.Background(), report.Panicked(r), report.Job("claude-access-event"))
 				}
 			}()
 			l.fn(change)

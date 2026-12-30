@@ -10,6 +10,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/foods"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/images"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 )
 
 func init() {
@@ -83,8 +84,12 @@ func importStepImages(ctx context.Context, userID string, payload *js.Object, ke
 				continue
 			}
 			wait.Go(func() {
-				name, err := images.ImportImageFromURL(ctx, url, userID,
-					images.Options{MaxDim: images.RecipeStepMaxDim, Inside: true})
+				var name string
+				err := report.Guard(ctx, "recipe-step-image", func() (err error) {
+					name, err = images.ImportImageFromURL(ctx, url, userID,
+						images.Options{MaxDim: images.RecipeStepMaxDim, Inside: true})
+					return err
+				})
 				mu.Lock()
 				defer mu.Unlock()
 				if err != nil {
@@ -103,6 +108,9 @@ func importStepImages(ctx context.Context, userID string, payload *js.Object, ke
 	if len(failures) > 0 {
 		images.DiscardImportedImages(ctx, imported, userID)
 		url, err := failures[0].url, failures[0].err
+		if report.IsPanic(err) {
+			return nil, nil, err
+		}
 		step := slices.IndexFunc(steps, func(s any) bool {
 			o, _ := s.(*js.Object)
 			return o != nil && o.Get("imageUrl") == url

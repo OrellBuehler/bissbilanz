@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weburl"
 )
 
@@ -327,7 +328,7 @@ func tooLarge(w *pacedWriter) {
 func (s *Server) respond(e *Event) (response *Response) {
 	defer func() {
 		if v := recover(); v != nil {
-			response = e.errorResponse(recovered(v))
+			response = e.errorResponse(report.Panicked(v))
 		}
 	}()
 	if s.Hook == nil {
@@ -357,7 +358,7 @@ func (s *Server) resolve(e *Event) *Response {
 func (s *Server) endpoint(e *Event) (response *Response, err error) {
 	defer func() {
 		if v := recover(); v != nil {
-			response, err = nil, recovered(v)
+			response, err = nil, report.Panicked(v)
 		}
 	}()
 	handler := e.route.methods.get(e.Method)
@@ -365,13 +366,6 @@ func (s *Server) endpoint(e *Event) (response *Response, err error) {
 		return KitText(http.StatusMethodNotAllowed, e.Method+" method not allowed").Set("Allow", e.route.methods.allowed()), nil
 	}
 	return handler(e)
-}
-
-func recovered(v any) error {
-	if err, ok := v.(error); ok {
-		return fmt.Errorf("panic: %w", err)
-	}
-	return fmt.Errorf("panic: %v", v)
 }
 
 func notModified(e *Event, r *Response) *Response {
@@ -471,6 +465,7 @@ func NewPages(target string) (*Pages, error) {
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			if !errors.Is(err, context.Canceled) {
 				log.Printf("page server: %v", err)
+				report.Error(r.Context(), fmt.Errorf("page server: %w", err), report.Warning, report.Job("page-server"))
 			}
 			w.WriteHeader(http.StatusBadGateway)
 		},

@@ -8,6 +8,7 @@ import (
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/mcp/protocol"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/zod"
 )
 
@@ -50,10 +51,16 @@ func CallTool(ctx context.Context, userID, name string, args any) (*js.Object, e
 	answer := Prepare(context.WithoutCancel(ctx), userID, message)
 	response := answer.Response
 	if answer.Run != nil {
-		done := make(chan *js.Object, 1)
-		go func() { done <- answer.Run() }()
+		done, fault := make(chan *js.Object, 1), make(chan error, 1)
+		go func() {
+			if err := report.Guard(ctx, "mcp-tool", func() error { done <- answer.Run(); return nil }); err != nil {
+				fault <- err
+			}
+		}()
 		select {
 		case response = <-done:
+		case err := <-fault:
+			return nil, err
 		case <-time.After(callTimeout):
 			return nil, errors.New("MCP error -32001: Request timed out")
 		}

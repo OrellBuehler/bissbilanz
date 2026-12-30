@@ -72,7 +72,8 @@ inside the container. Every published release is on the production server within
    is merged with green checks, right before the release.
 4. Publish the release. `Verify rollout` waits for the new version to report healthy, as always.
 5. Look at it: open the web app and a phone app, log something, ask over MCP, read the container's
-   log and Sentry. The next reminder and the next AI task show that the background work runs.
+   log and Sentry (below). The next reminder and the next AI task show that the background work
+   runs.
 
 Back, when something is wrong:
 
@@ -87,6 +88,25 @@ dump is not needed and would lose what was logged since.
 
 The switch is all or nothing for background work: with `PAGES_ONLY=true` the SvelteKit server
 runs none. A new job in `src/hooks.server.ts` needs its counterpart in `cmd/server/main.go`.
+
+### Errors in Sentry
+
+Everything stays in the project `bissbilanz`, under the release of the image. The tag `backend` says
+which server reported an error: `go`, `pages` (SvelteKit behind Go) or `typescript` (the way back).
+Search for `is:unresolved backend:go`.
+
+- **An error in a request** names the route, and has the stack down to the line that failed with its
+  code, the address, the user agent and the app version. A database error adds the statement, the
+  code and the constraint, never the values. Cookies and tokens are not sent, nor the parameters of
+  the sign-in routes.
+- **An error in the background** has the tag `job`: a job's name, `startup`, `page-server` when
+  SvelteKit ended and was started again.
+- **A crash** (`job:crash`) is reported by the next start, from a file in the container's `/tmp`. It
+  is lost when the container is replaced before it starts again. When the kernel ends the server
+  for lack of memory, nothing is reported; the uptime monitor and `docker inspect` show it.
+
+The alert "Email me about new and returning errors" (Sentry, Alerts) covers the environment
+`production` of the server, the web app and the phone apps.
 
 ### The trial
 

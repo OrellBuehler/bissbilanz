@@ -12,6 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 )
 
 type DB struct{ pool *pgxpool.Pool }
@@ -188,7 +190,14 @@ func query(ctx context.Context, q Q, f Frag) (*pgconn.Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	return q.run(ctx, sql, values, oids)
+	statement := sql[:min(len(sql), 2000)]
+	defer report.Span(ctx, "db.sql.query", statement)()
+	res, err := q.run(ctx, sql, values, oids)
+	var failed *Error
+	if errors.As(err, &failed) && failed.statement == "" {
+		failed.statement = statement
+	}
+	return res, err
 }
 
 // All runs the statement and returns its rows, an empty slice without any. T is

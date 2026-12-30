@@ -54,8 +54,13 @@ func RenderThumbnail(ctx context.Context, data []byte, o Options) ([]byte, error
 	if o.Quality == 0 {
 		o.Quality = 80
 	}
-	out, err := vips.WebP(data, maxInputPixels, vips.Options{Max: o.MaxDim, Inside: o.Inside, Quality: o.Quality})
-	if errors.Is(err, vips.ErrUnavailable) {
+	// Several run at once, in goroutines a panic would end the server from.
+	var out []byte
+	err := report.Guard(ctx, "image", func() (err error) {
+		out, err = vips.WebP(data, maxInputPixels, vips.Options{Max: o.MaxDim, Inside: o.Inside, Quality: o.Quality})
+		return err
+	})
+	if errors.Is(err, vips.ErrUnavailable) || report.IsPanic(err) {
 		return nil, err
 	}
 	if err != nil {

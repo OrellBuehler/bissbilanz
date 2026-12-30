@@ -169,6 +169,6 @@ func (w *eventWriter) close() {
 // process.
 func recoverJob(ctx context.Context, job string) {
 	if v := recover(); v != nil {
-		report.Error(ctx, panicError(v), report.Job(job))
+		report.Error(ctx, report.Panicked(v), report.Job(job), report.Fatal)
 	}
 }

@@ -122,7 +122,7 @@ const internalError = "Internal error. The request could not be completed."
 func run(ctx context.Context, userID, name string, args any) (out any, err error) {
 	defer func() {
 		if v := recover(); v != nil {
-			err = fmt.Errorf("panic: %v", v)
+			err = report.Panicked(v)
 		}
 	}()
 	return handlers[name](ctx, userID, args)

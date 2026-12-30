@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
 )
 
 // Error is a failed statement. Its text can hold values, so it must never reach
@@ -17,11 +19,21 @@ type Error struct {
 	Detail     string
 	Message    string
 	err        error
+	stack      report.Stack
+	statement  string
 }
 
 func (e *Error) Error() string { return "db: " + e.Message }
 
 func (e *Error) Unwrap() error { return e.err }
+
+// StackTrace is where the statement ran, for an error report.
+func (e *Error) StackTrace() report.Stack { return e.stack }
+
+// ReportContext is what an error report says besides the text: never a value.
+func (e *Error) ReportContext() (string, map[string]any) {
+	return "database", map[string]any{"code": e.Code, "constraint": e.Constraint, "statement": e.statement}
+}
 
 func wrap(err error) error {
 	if err == nil {
@@ -33,9 +45,9 @@ func wrap(err error) error {
 	}
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
-		return &Error{Code: pg.Code, Constraint: pg.ConstraintName, Detail: pg.Detail, Message: pg.Message, err: err}
+		return &Error{Code: pg.Code, Constraint: pg.ConstraintName, Detail: pg.Detail, Message: pg.Message, err: err, stack: report.Callers()}
 	}
-	return &Error{Message: err.Error(), err: err}
+	return &Error{Message: err.Error(), err: err, stack: report.Callers()}
 }
 
 // ClientText is the text of an error for a caller. A failed statement says only that: a lost

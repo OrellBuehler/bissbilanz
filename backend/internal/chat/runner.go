@@ -3,7 +3,6 @@ package chat
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -997,13 +996,6 @@ func (c *runContext) pause() error {
 	return nil
 }
 
-func panicError(v any) error {
-	if err, ok := v.(error); ok {
-		return err
-	}
-	return fmt.Errorf("panic: %v", v)
-}
-
 // executeRun is executeChatRun: it works on a queued run until it finishes or
 // pauses for a confirmation. abort is cancelled for a cancel, a closed gate or
 // the deletion of the conversation, and stopped says which.
@@ -1047,7 +1039,7 @@ func executeRun(abort context.Context, runID, instanceID string, stopped func() 
 	err = func() (err error) {
 		defer func() {
 			if v := recover(); v != nil {
-				err = panicError(v)
+				err = report.Panicked(v)
 			}
 		}()
 		conversation, err := conversationByID(ctx, app.DB(), run.UserID, run.ConversationID)

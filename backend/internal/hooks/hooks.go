@@ -21,7 +21,7 @@ import (
 // widget push, from the outside in.
 func Handle(e *web.Event, resolve web.Resolve) (*web.Response, error) {
 	done := func(int) {}
-	ctx, finish := report.Request(e.Request.Context(), e.Method, e.RouteID, e.Header)
+	ctx, finish := report.Request(e.Request.Context(), e.Method, e.RouteID, e.URL, e.Header)
 	e.Request, done = e.Request.WithContext(ctx), finish
 	response, err := session(e, func(e *web.Event) *web.Response {
 		return clientVersion(e, func(e *web.Event) *web.Response {

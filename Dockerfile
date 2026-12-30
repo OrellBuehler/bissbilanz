@@ -44,6 +44,8 @@ RUN go mod download
 COPY backend/cmd ./cmd
 COPY backend/internal ./internal
 RUN go build -trimpath -ldflags="-s -w" -o /server ./cmd/server
+# What is left goes into the image: error reports show the lines around each frame.
+RUN find . -type f \( ! -name '*.go' -o -name '*_test.go' \) -delete
 
 # Production deps - install only production dependencies
 FROM oven/bun:1.4.2-alpine AS prod-deps
@@ -76,6 +78,7 @@ COPY --from=prod-deps --chown=sveltekit:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=sveltekit:nodejs /app/drizzle ./drizzle
 COPY --from=builder --chown=sveltekit:nodejs /app/version.txt ./
 COPY --from=backend /server ./server
+COPY --from=backend /backend ./backend
 
 RUN mkdir -p /app/uploads && chown sveltekit:nodejs /app/uploads
 

@@ -2,8 +2,6 @@ package enrichment
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log"
 	"slices"
 	"sync"
@@ -124,7 +122,7 @@ func failure(reason string, more map[string]any) *processed {
 // caught turns a panic into the error the step's catch would get.
 func caught(err *error) {
 	if p := recover(); p != nil {
-		*err = fmt.Errorf("panic: %v", p)
+		*err = report.Panicked(p)
 	}
 }
 
@@ -275,14 +273,7 @@ func runQueued(ctx, signal context.Context, userID string) {
 		worker.Unlock()
 		pump(ctx)
 	}()
-	err := func() (err error) {
-		defer func() {
-			if p := recover(); p != nil {
-				err = errors.New(fmt.Sprint(p))
-			}
-		}()
-		return runJob(ctx, signal, userID)
-	}()
+	err := report.Caught(func() error { return runJob(ctx, signal, userID) })
 	if err != nil {
 		report.Error(ctx, err, report.Job("food-enrichment"))
 		if err := finishJob(ctx, userID, instanceID, "failed"); err != nil {
@@ -341,11 +332,15 @@ func sweep(ctx context.Context) {
 // StartWorker is startFoodEnrichmentWorker: jobs left behind are taken up now
 // and every two minutes until ctx ends.
 func StartWorker(ctx context.Context) {
+	guarded := func() {
+		defer report.Recover(ctx, "food-enrichment-sweep")
+		sweep(ctx)
+	}
 	go func() {
 		ticker := time.NewTicker(sweepInterval)
 		defer ticker.Stop()
 		for {
-			sweep(ctx)
+			guarded()
 			select {
 			case <-ctx.Done():
 				return

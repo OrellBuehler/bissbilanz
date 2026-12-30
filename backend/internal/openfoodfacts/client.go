@@ -359,7 +359,7 @@ func Search(ctx context.Context, query string, limit float64) SearchResult {
 	if pending == nil && mayAsk() {
 		pending = &flight{done: make(chan struct{})}
 		searches.running[key] = pending
-		go func() {
+		report.Go("openfoodfacts-search", func() {
 			var products []*Product
 			defer func() {
 				searches.Lock()
@@ -374,7 +374,7 @@ func Search(ctx context.Context, query string, limit float64) SearchResult {
 			if found, answered := ask(context.WithoutCancel(ctx), term); answered {
 				products = found
 			}
-		}()
+		})
 	}
 	searches.Unlock()
 
