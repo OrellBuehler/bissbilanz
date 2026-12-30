@@ -82,6 +82,7 @@ final class AccountDowngrader {
         BulkUploadState.reset(defaults)
         FoodEnrichmentState.reset(defaults)
         defaults.removeObject(forKey: PreferencesRepository.claudeCapabilityKey)
+        defaults.removeObject(forKey: PreferencesRepository.aiUnlockPendingKey)
     }
 
     /// Fills the local store with the complete account, or throws before

@@ -215,6 +215,8 @@ class ChatViewModel(
     private suspend fun follow() {
         coroutineScope {
             launch { loadConversations() }
+            // Today need not announce a chat the user has opened.
+            launch { capability.collect { if (it?.available == true) prefsRepo.settleAiUnlock() } }
             _state.map { it.openId }.distinctUntilChanged().collectLatest { id ->
                 if (id == null) return@collectLatest
                 watcher.stop(id)

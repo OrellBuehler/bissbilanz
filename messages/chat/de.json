@@ -8,6 +8,8 @@
 	"chat_web_untitled": "Neuer Chat",
 	"chat_web_empty_list_title": "Noch keine Chats",
 	"chat_web_empty_list_message": "Frag den Assistenten zu deinem Tagebuch oder lass ihn eine Mahlzeit für dich eintragen.",
+	"chat_web_unlocked_title": "Der KI-Assistent ist jetzt für dich freigeschaltet",
+	"chat_web_unlocked_body": "Frag ihn zu deinem Tagebuch, oder beschreibe eine Mahlzeit und er trägt sie für dich ein.",
 	"chat_web_start_chat": "Chat starten",
 	"chat_web_status_working": "Arbeitet …",
 	"chat_web_status_waiting": "Wartet auf dich",

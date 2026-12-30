@@ -61,13 +61,14 @@
 <h2 class="mb-3 mt-8 text-xl font-semibold">Assistenten-Chat in der App</h2>
 <p class="mb-3">
 	Ist Claude für dein Konto freigeschaltet, kannst du auch direkt in Bissbilanz mit dem Assistenten
-	chatten, ohne etwas zu verbinden. Frag nach deinem Fortschritt, lass dir Mahlzeiten vorschlagen,
-	die zu deinen Zielen passen, oder erzähl, was du gegessen hast: Er schaut deine Daten nach,
-	erfasst, erstellt oder korrigiert Einträge, Lebensmittel, Rezepte, Ziele, Gewicht, Schlaf und
-	Supplemente für dich, ebenso abgeschlossene Fastenzeiten, Erinnerungen, deine eigenen
-	Mahlzeitentypen und Anzeige-Einstellungen wie die Dashboard-Widgets oder das Wasserziel, und sagt,
-	was er geändert hat. Eine laufende Fastenzeit sieht und beendet er nicht, und Sprache, Zeitzone
-	und Kontoeinstellungen bleiben bei dir. Erst nach deiner Bestätigung im Chat passieren: Löschen,
+	chatten, ohne etwas zu verbinden. Schaltet ihn ein Administrator für dich frei, siehst du auf
+	Heute einen Hinweis. Frag nach deinem Fortschritt, lass dir Mahlzeiten vorschlagen, die zu deinen
+	Zielen passen, oder erzähl, was du gegessen hast: Er schaut deine Daten nach, erfasst, erstellt
+	oder korrigiert Einträge, Lebensmittel, Rezepte, Ziele, Gewicht, Schlaf und Supplemente für dich,
+	ebenso abgeschlossene Fastenzeiten, Erinnerungen, deine eigenen Mahlzeitentypen und
+	Anzeige-Einstellungen wie die Dashboard-Widgets oder das Wasserziel, und sagt, was er geändert
+	hat. Eine laufende Fastenzeit sieht und beendet er nicht, und Sprache, Zeitzone und
+	Kontoeinstellungen bleiben bei dir. Erst nach deiner Bestätigung im Chat passieren: Löschen,
 	Lebensmittel zusammenführen, einen Tag kopieren, ein Supplement zurücksetzen, Nährwerte,
 	Portionsgrösse oder Foto eines Lebensmittels ändern, das du schon erfasst hast (direkt oder in
 	einem erfassten Rezept), das Foto eines Lebensmittels oder Rezepts ersetzen oder entfernen, die

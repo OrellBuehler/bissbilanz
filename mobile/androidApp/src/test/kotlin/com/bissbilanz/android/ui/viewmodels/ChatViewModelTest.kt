@@ -40,10 +40,12 @@ import com.bissbilanz.repository.AiTaskRepository
 import com.bissbilanz.repository.ChatRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.sync.ConnectivityProvider
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
@@ -113,6 +115,7 @@ class ChatViewModelTest {
             mockk(relaxed = true) {
                 every { chatCapability } returns capability
                 every { preferences() } returns flowOf(null)
+                every { settleAiUnlock() } just Runs
             }
         val connectivity: ConnectivityProvider = mockk { every { isOnline } returns online }
         val appModeManager: AppModeManager = mockk { every { isLocal } returns false }
@@ -222,6 +225,31 @@ class ChatViewModelTest {
         runCurrent()
         return id
     }
+
+    @Test
+    fun anOpenChatWithAccessNeedsNoAnnouncementOnToday() =
+        runTest {
+            visible()
+            capability.value = ChatCapability(false, "no_access")
+            runCurrent()
+            verify(exactly = 0) { prefsRepo.settleAiUnlock() }
+
+            capability.value = ChatCapability(available = true)
+            runCurrent()
+            verify(exactly = 1) { prefsRepo.settleAiUnlock() }
+        }
+
+    @Test
+    fun aChatThatIsNotOnScreenKeepsTheAnnouncement() =
+        runTest {
+            visible()
+            stopped()
+
+            capability.value = ChatCapability(available = true)
+            runCurrent()
+
+            verify(exactly = 0) { prefsRepo.settleAiUnlock() }
+        }
 
     @Test
     fun withoutAnyChatTheScreenOpensANewOne() =

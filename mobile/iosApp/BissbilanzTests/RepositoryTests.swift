@@ -2283,6 +2283,75 @@ struct RepositoryTests {
         #expect(harness.defaults.data(forKey: PreferencesRepository.claudeCapabilityKey) == nil)
     }
 
+    // MARK: The note that the assistant was enabled
+
+    private static let noChatAccess = ClaudeCapability(
+        available: false, chat: ChatCapability(available: false, blockedReason: "no_access")
+    )
+    private static let chatAccess = ClaudeCapability(available: true, chat: ChatCapability(available: true))
+
+    private func refresh(
+        _ repo: PreferencesRepository, in harness: RepositoryHarness, seeing capability: ClaudeCapability?
+    ) async throws {
+        let response = PreferencesResponse(preferences: .defaults, claude: capability)
+        harness.stub("GET", "/api/preferences", json: try Self.json(response))
+        try await repo.refresh()
+    }
+
+    @Test("The note shows once the account has access it did not have before, until it is settled")
+    func aiUnlockedAfterNoAccess() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.preferencesRepository
+        try await refresh(repo, in: harness, seeing: Self.noChatAccess)
+        #expect(!repo.aiUnlocked)
+
+        // Relaunched: the device still knows, and a server that says nothing changes nothing.
+        let relaunched = harness.preferencesRepository
+        try await refresh(relaunched, in: harness, seeing: nil)
+        #expect(!relaunched.aiUnlocked)
+        try await refresh(relaunched, in: harness, seeing: Self.chatAccess)
+        #expect(relaunched.aiUnlocked)
+        #expect(harness.preferencesRepository.aiUnlocked)
+
+        relaunched.settleAiUnlock()
+
+        #expect(!relaunched.aiUnlocked)
+        try await refresh(relaunched, in: harness, seeing: Self.chatAccess)
+        #expect(!relaunched.aiUnlocked)
+        #expect(!harness.preferencesRepository.aiUnlocked)
+    }
+
+    @Test("An account that always had access is told nothing")
+    func aiUnlockedOnlyAfterNoAccess() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.preferencesRepository
+        try await refresh(repo, in: harness, seeing: Self.chatAccess)
+        #expect(!repo.aiUnlocked)
+    }
+
+    @Test("The capability an older build stored counts, also after a relaunch")
+    func aiUnlockedFromStoredCapability() async throws {
+        let harness = try RepositoryHarness()
+        harness.defaults.set(
+            PreferencesRepository.encodeCapability(Self.noChatAccess),
+            forKey: PreferencesRepository.claudeCapabilityKey
+        )
+        try await refresh(harness.preferencesRepository, in: harness, seeing: Self.chatAccess)
+        #expect(harness.preferencesRepository.aiUnlocked)
+    }
+
+    @Test("The next account starts without the previous one's note")
+    func aiUnlockForgottenOnSignOut() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.preferencesRepository
+        try await refresh(repo, in: harness, seeing: Self.noChatAccess)
+
+        repo.clearClaudeCapability()
+
+        try await refresh(repo, in: harness, seeing: Self.chatAccess)
+        #expect(!repo.aiUnlocked)
+    }
+
     // MARK: AI task proposals
 
     private static func proposalTask(status: String = "pending", proposed: Bool = true) -> AiTask {

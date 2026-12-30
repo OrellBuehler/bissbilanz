@@ -563,6 +563,22 @@ extension L10n {
 
     // MARK: - Privacy
 
+    static var chatUnlockedTitle: String {
+        localized(
+            "chat_unlocked_title",
+            en: "The AI assistant is now enabled for you",
+            de: "Der KI-Assistent ist jetzt für dich freigeschaltet"
+        )
+    }
+
+    static var chatUnlockedBody: String {
+        localized(
+            "chat_unlocked_body",
+            en: "Ask it about your diary, or describe a meal and it logs it for you.",
+            de: "Frag ihn zu deinem Tagebuch, oder beschreibe eine Mahlzeit und er trägt sie für dich ein."
+        )
+    }
+
     static var chatPrivacyTitle: String {
         localized("chat_privacy_title", en: "About the assistant chat", de: "Über den Assistenten-Chat")
     }

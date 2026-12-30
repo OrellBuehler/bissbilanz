@@ -1731,6 +1731,9 @@
     <string name="bulk_upload_sign_out_confirm">Sign out anyway</string>
     <!-- Assistant chat -->
     <string name="chat_title">Assistant</string>
+    <string name="chat_unlocked_title">The AI assistant is now enabled for you</string>
+    <string name="chat_unlocked_text">Ask it about your diary, or describe a meal and it logs it for you.</string>
+    <string name="chat_unlocked_open">Start a chat</string>
     <string name="chat_new">New chat</string>
     <string name="chat_ask">Ask the assistant</string>
     <string name="chat_all_chats">All chats</string>

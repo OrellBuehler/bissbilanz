@@ -125,6 +125,12 @@ class DashboardViewModel(
             .preferences()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    /** The assistant was enabled for this account since the device last looked. */
+    val aiUnlocked: StateFlow<Boolean> =
+        prefsRepo.aiUnlocked.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    fun dismissAiUnlocked() = prefsRepo.settleAiUnlock()
+
     /** Today's big number; null until the cached preferences have been read, so the hero waits for it. */
     val heroFigure: StateFlow<PreferencesUpdate.TodayHeroFigure?> =
         prefsRepo
@@ -222,6 +228,18 @@ class DashboardViewModel(
         if (refreshJob?.isActive == true) return
         loadJob?.cancel()
         loadJob = viewModelScope.launch { loadDay(dateStr) }
+    }
+
+    /** On every return to Today: settings changed elsewhere, and whether the assistant was enabled. */
+    fun refreshPreferences() {
+        viewModelScope.launch {
+            try {
+                prefsRepo.refresh()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                errorReporter.captureException(e)
+            }
+        }
     }
 
     /** Pull-to-refresh: suspends until everything is refreshed, so the indicator tracks the work. */
