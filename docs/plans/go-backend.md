@@ -118,7 +118,7 @@ The limit is soft: it bounds the garbage, not what a request really needs. So no
 with an account may be held more than once: rows are decoded while they arrive, `/api/foods` writes
 its answer food by food, exports load a few rows at a time, an upload is read once and its files are
 parts of that buffer. In a container of 256 MB, six requests at once against an account with 16,000
-foods take about 120 MB in Go, ten photos of 6 MB in one upload about 140 MB.
+foods, each with a picture, take about 120 MB in Go, ten photos of 6 MB in one upload about 140 MB.
 
 ### The trial
 
@@ -141,8 +141,9 @@ container's settings and limits. Then it starts both servers on their own copy, 
 without a way out to the internet, compares them and removes everything. It checks:
 
 - Go starts with the real settings, on the real limits (memory, read-only file system, user). Both
-  servers keep these limits for the whole trial. One that runs out of memory is started again and
-  the comparison goes on; the report says so, with the memory each server used for every account.
+  servers get these limits. One that runs out of memory is started again and the comparison goes on;
+  the report says so, with the memory each server used for every account. Only for Go is that a
+  failure: the TypeScript server goes on with 3 GB, so that there is something to compare with.
 - After the start, every row of both copies is the same: Go migrates nothing the other would not.
 - The reads the apps and the web make, for the 25 busiest accounts (`--users`): foods, recipes and
   supplements, days, months and ranges, the pictures, the export, the pages, the reading MCP tools.

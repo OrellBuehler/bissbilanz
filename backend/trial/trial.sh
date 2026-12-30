@@ -243,6 +243,7 @@ watch_memory() {
 docker events --filter type=container --filter event=oom --filter event=die \
 	--format '{{.Time}} {{.Actor.Attributes.name}} {{.Action}} {{.Actor.Attributes.exitCode}}' >"$work/watch/events" 2>&3 9>&- &
 watching+=($!)
+times() { if [ "$1" = 1 ]; then echo once; else echo "$1 times"; fi; }
 # memory_of <name> <in words>: the report; false when it ran out or ended by itself.
 memory_of() {
 	local most killed inside ended mark='✗' then=
@@ -252,10 +253,10 @@ memory_of() {
 	inside=$(grep -c " $name-$1 oom" "$work/watch/events" || true)
 	ended=$(grep " $name-$1 die " "$work/watch/events" | grep -vc ' die 137' || true)
 	echo "  memory of $2: up to ${most:-?} MB"
-	[ "$killed" = 0 ] || echo "$mark $2 ran out of memory and was killed: $killed times$then"
+	[ "$killed" = 0 ] || echo "$mark $2 ran out of memory and was killed, $(times "$killed")$then"
 	[ "$killed" != 0 ] || [ "$inside" = 0 ] ||
-		echo "$mark $2 ran out of memory: a process it had started was killed, $inside times"
-	[ "$ended" = 0 ] || echo "$mark $2 ended by itself: $ended times"
+		echo "$mark $2 ran out of memory: a process it had started was killed, $(times "$inside")"
+	[ "$ended" = 0 ] || echo "$mark $2 ended by itself, $(times "$ended")"
 	[ "$killed$inside$ended" = 000 ]
 }
 
