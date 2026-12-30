@@ -237,7 +237,7 @@ func TestStore(t *testing.T) {
 			}
 			age := time.Since(parsed)
 			days := math.Round(age.Hours() / 24)
-			if math.Abs(age.Hours()-days*24) < 1.0/6 {
+			if days < 1000 && math.Abs(age.Hours()-days*24) < 1.0/6 {
 				return fmt.Sprintf("<%d days ago>", int(days))
 			}
 			return at

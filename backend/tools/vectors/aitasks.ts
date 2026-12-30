@@ -148,7 +148,9 @@ const stable = (value: unknown) =>
 			.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|\+00:00)/g, (at) => {
 				const age = Date.now() - Date.parse(at);
 				const days = Math.round(age / 86_400_000);
-				return Math.abs(age - days * 86_400_000) < 600_000 ? `<${days} days ago>` : at;
+				return days < 1000 && Math.abs(age - days * 86_400_000) < 600_000
+					? `<${days} days ago>`
+					: at;
 			})
 			.replaceAll(`"${today}"`, '"TODAY"')
 	);
