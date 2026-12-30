@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages';
 import { appLocale } from '$lib/utils/ledger-dates';
 
 export const MAX_BUDGET_USD = 1000;
@@ -99,8 +100,10 @@ const PROVIDER_LABELS: Record<string, string> = {
 };
 
 export function providerLabel(provider: string): string {
-	return PROVIDER_LABELS[provider] ?? provider;
+	return provider === 'local' ? m.signin_password() : (PROVIDER_LABELS[provider] ?? provider);
 }
+
+export const signInText = (providers: string[]): string => providers.map(providerLabel).join(' · ');
 
 export type ModelLabel = { id: string; label: string };
 

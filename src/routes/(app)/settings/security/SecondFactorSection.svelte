@@ -13,7 +13,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import RecoveryCodes from './RecoveryCodes.svelte';
 	import RemoveDialog from './RemoveDialog.svelte';
-	import type { SecuritySettings, SecurityStatus } from './security.svelte';
+	import type { SecuritySettings, SecurityStatus } from '$lib/sign-in/security.svelte';
 
 	let { security, status }: { security: SecuritySettings; status: SecurityStatus } = $props();
 

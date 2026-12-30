@@ -6,6 +6,7 @@ export type AdminUserDetail = components['schemas']['AdminUserDetailResponse'];
 export type AdminClaudeOverview = components['schemas']['AdminClaudeOverviewResponse'];
 export type AdminClaudeAccess = components['schemas']['AdminClaudeAccess'];
 export type AdminClaudeAccessUpdate = components['schemas']['AdminClaudeAccessUpdate'];
+export type AdminUserMerge = components['schemas']['AdminUserMerge'];
 export type AdminClaudeModel = components['schemas']['AdminClaudeModel'];
 export type AdminAiModel = components['schemas']['AdminAiModel'];
 export type AdminAiModels = components['schemas']['AdminAiModelsResponse'];
@@ -77,6 +78,14 @@ export async function patchClaudeAccess(
 	});
 	if (!data) failure(response, error);
 	return data.access;
+}
+
+export async function mergeUsers(id: string, body: AdminUserMerge): Promise<void> {
+	const { error, response } = await client.POST('/api/admin/users/{id}/merge', {
+		params: { path: { id } },
+		body
+	});
+	if (!response.ok) failure(response, error);
 }
 
 export async function fetchClaudeOverview(): Promise<AdminClaudeOverview> {

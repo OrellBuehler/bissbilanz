@@ -90,6 +90,20 @@ export const adminClaudeAccessUpdateSchema = z
 	)
 	.meta({ id: 'AdminClaudeAccessUpdate' });
 
+export const adminUserMergeSchema = z
+	.object({
+		otherId: z.string().uuid().meta({
+			description:
+				'The account whose data moves into the one in the path and which is then deleted.'
+		}),
+		prefer: z.enum(['this', 'other']).meta({
+			description:
+				"Whose value counts where only one can exist (goals, settings, a day's weight or sleep): `this` is the account in the path, `other` the deleted one."
+		})
+	})
+	.meta({ id: 'AdminUserMerge' });
+export type AdminUserMerge = z.infer<typeof adminUserMergeSchema>;
+
 const usdPerMtok = z.number().min(0).max(10_000);
 
 export const adminAiModelCreateSchema = z

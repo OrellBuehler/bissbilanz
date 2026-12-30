@@ -34,7 +34,7 @@
 		initialOf,
 		listOf,
 		modelListText,
-		providerLabel,
+		signInText,
 		type ModelLabel
 	} from './format';
 
@@ -226,7 +226,7 @@
 
 {#snippet providerList(row: AdminUserRow)}
 	{#if row.providers.length > 0}
-		<p class="type-label text-ink-secondary">{row.providers.map(providerLabel).join(' · ')}</p>
+		<p class="type-label text-ink-secondary">{signInText(row.providers)}</p>
 	{/if}
 	{#if row.claude.enabled && models.length > 0}
 		<p class="type-label text-ink-secondary" data-testid="admin-user-models">
