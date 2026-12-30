@@ -141,7 +141,27 @@ jobs:
           # release reads as the previous version.
           releaseName: ${{ steps.version.outputs.tag }}
 
+  # TestFlight and App Store builds use CloudKit's production schema, where a record
+  # type or field that is not deployed yet never syncs. Checked on Linux before the
+  # macOS job starts.
+  cloudkit-schema:
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms != 'android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: cloudkit
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: ./.github/actions/cloudkit-check
+        with:
+          management-token: ${{ secrets.CLOUDKIT_MANAGEMENT_TOKEN }}
+          team-id: ${{ secrets.APPLE_TEAM_ID }}
+
   ios-release:
+    needs: cloudkit-schema
     if: github.event_name != 'workflow_dispatch' || inputs.platforms != 'android'
     # GitHub's arm64 Xcode 27 image, matching the iOS PR build
     # (mobile-ios.yml): its SDK is the first that declares the iOS 27 App
