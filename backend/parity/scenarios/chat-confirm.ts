@@ -700,3 +700,133 @@ const indirect = async (t: Scenario, user: User): Promise<Step[]> => {
 cards('chat cards: foods used only through recipes, or not at all', (t) =>
 	batch(t, 'indirect', (user) => indirect(t, user))
 );
+
+const approve = (t: Scenario, user: User, fields: string[], on = true) =>
+	t.req(user, 'PATCH', '/api/preferences', {
+		body: Object.fromEntries(fields.map((field) => [`chatAutoApprove${field}`, on]))
+	});
+
+/** One call of every kind; those whose kinds are all switched on run without a card. */
+const kinds = (user: User, on: string[]): Step[] => {
+	const id = user.ids;
+	const step = (needed: string[], name: string, input: Record<string, unknown>) =>
+		call(name, input, needed.every((kind) => on.includes(kind)) ? 'none' : 'reject');
+	return [
+		step(['DiaryDeletes'], 'delete_entry', { entryId: id.entryFood }),
+		step(['DiaryDeletes'], 'unlog_supplement', {
+			supplementId: id.supplementDaily,
+			date: '2026-03-02'
+		}),
+		step(['DiaryDeletes'], 'set_day_properties', { date: '2026-03-02', notes: null }),
+		step(['LibraryDeletes'], 'delete_supplement', { supplementId: id.supplementInactive }),
+		step(['LibraryDeletes', 'DiaryDeletes'], 'delete_recipe', {
+			recipeId: id.recipeFull,
+			force: true
+		}),
+		step(['LibraryDeletes'], 'delete_meal_type', { mealTypeId: id.mealUnicode }),
+		step(['LibraryChanges'], 'update_food', { foodId: id.foodFull, calories: 123 }),
+		step(['BulkChanges'], 'copy_entries', { fromDate: '2026-03-02', toDate: '2026-03-09' }),
+		step(['Preferences'], 'update_preferences', { visibleNutrients: ['sodium'] })
+	];
+};
+
+const KINDS = ['DiaryDeletes', 'LibraryDeletes', 'LibraryChanges', 'BulkChanges', 'Preferences'];
+
+cards('chat approvals: one kind at a time', async (t) => {
+	for (const kind of KINDS) {
+		await batch(t, `only-${kind}`, async (user) => {
+			await approve(t, user, [kind]);
+			return kinds(user, [kind]);
+		});
+	}
+});
+
+cards('chat approvals: everything, one by one or at once', async (t) => {
+	for (const [name, fields] of [
+		['none', []],
+		['each', KINDS],
+		['all', ['All']],
+		['both', ['All', 'Preferences']]
+	] as const) {
+		await batch(t, `every-${name}`, async (user) => {
+			await approve(t, user, [...fields]);
+			return kinds(user, fields.length > 0 ? KINDS : []);
+		});
+	}
+});
+
+/** Calls that run without a card count as writes; past ten, only bulk changes run without one. */
+cards('chat approvals: writes past the limit', async (t) => {
+	for (const [name, fields] of [
+		['library', ['LibraryChanges', 'DiaryDeletes']],
+		['bulk', ['BulkChanges']],
+		['both', ['BulkChanges', 'LibraryChanges', 'DiaryDeletes']],
+		['all', ['All']]
+	] as const) {
+		const on = (kind: string) => fields.some((field) => field === 'All' || field === kind);
+		await pastLimit(t, `limit-${name}`, async (user) => {
+			await approve(t, user, [...fields]);
+			const decide = (...needed: string[]) => (needed.every(on) ? 'none' : 'reject');
+			return [
+				call('log_weight', { weightKg: 80.5, date: '2026-03-10' }, decide('BulkChanges')),
+				call(
+					'update_food',
+					{ foodId: user.ids.foodFull, calories: 123 },
+					decide('BulkChanges', 'LibraryChanges')
+				),
+				call('delete_entry', { entryId: user.ids.entryFood }, decide('BulkChanges', 'DiaryDeletes'))
+			];
+		});
+	}
+});
+
+cards('chat approvals: pre-approved calls use up the ten writes', (t) =>
+	batch(t, 'counted', async (user) => {
+		await approve(t, user, ['Preferences']);
+		const sets = [['sodium'], ['iron'], ['zinc']];
+		return Array.from({ length: 12 }, (_, i) =>
+			call('update_preferences', { visibleNutrients: sets[i % 3] }, i < 10 ? 'none' : 'reject')
+		);
+	})
+);
+
+/** A switch counts for the next call that would ask, also in an answer that waits for a card. */
+cards('chat approvals: switched while a card waits', async (t) => {
+	await batch(t, 'switched-on', async (user) => [
+		{
+			call: ['delete_weight', { weightId: user.ids.weightPrev }],
+			decide: 'reject',
+			meanwhile: (t) => approve(t, user, ['DiaryDeletes'])
+		},
+		call('delete_sleep', { id: user.ids.sleepFull }, 'none')
+	]);
+	const user = await claudeUser(t);
+	await approve(t, user, ['All']);
+	chats(t, {
+		'case:later': [
+			[use('delete_weight', { weightId: user.ids.weightPrev })],
+			[text('Done.')],
+			[use('delete_sleep', { id: user.ids.sleepFull })],
+			[text('Done.')]
+		]
+	});
+	const c = await conversation(t, user, 'later');
+	await c.send('one', 'case:later');
+	await idle(t, user);
+	await approve(t, user, ['All'], false);
+	await c.send('two', 'and the sleep');
+	await idle(t, user, 2);
+	await c.detail('end');
+});
+
+/** The assistant cannot switch its own confirmations off. */
+cards('chat approvals: not from the assistant itself', (t) =>
+	batch(t, 'itself', () => [
+		call('update_preferences', { chatAutoApproveAll: true }, 'none'),
+		call(
+			'update_preferences',
+			{ chatAutoApproveDiaryDeletes: true, startPage: 'dashboard' },
+			'none'
+		)
+	])
+);

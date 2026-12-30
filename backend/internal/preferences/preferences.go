@@ -69,6 +69,12 @@ func Default() *js.Object {
 		"aiWebResearch", true,
 		"aiRealServings", true,
 		"aiTaskCreateFoods", true,
+		"chatAutoApproveAll", false,
+		"chatAutoApproveDiaryDeletes", false,
+		"chatAutoApproveLibraryDeletes", false,
+		"chatAutoApproveLibraryChanges", false,
+		"chatAutoApproveBulkChanges", false,
+		"chatAutoApprovePreferences", false,
 		"favoriteMealTimeframes", []any{},
 	)
 }

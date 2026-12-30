@@ -511,6 +511,10 @@ func acceptMessage(ctx context.Context, userID, conversationID string, input *js
 	if err != nil {
 		return nil, err
 	}
+	approvals, err := actions.LoadApprovals(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
 	given := object(input.Get("context"))
 	settings := turnSettings{Locale: "en"}
 	if date, ok := given.Get("date").(string); ok {
@@ -643,7 +647,7 @@ func acceptMessage(ctx context.Context, userID, conversationID string, input *js
 			}
 			stored, err := storeTurn(ctx, tx, locked, turn{
 				id: id, userID: userID, text: text, imageURLs: imageURLs, imageBytes: imageBytes,
-				context: settings, timeZone: timeZone, writtenAt: clock.Now(),
+				context: settings, timeZone: timeZone, writtenAt: clock.Now(), approvals: approvals,
 			})
 			if err != nil {
 				return err

@@ -11,6 +11,7 @@ const root = '../../../src/lib/server/claude/chat';
 const changes = await import(`${root}/changes`);
 const labels = await import(`${root}/labels`);
 const policy = await import(`${root}/policy`);
+const approvals = await import(`${root}/approvals`);
 const { describeValue } = await import(`${root}/previews`);
 const { ALL_NUTRIENT_KEYS } = await import('../../../src/lib/nutrients');
 
@@ -182,7 +183,8 @@ await add(
 			p && {
 				kind: p.kind,
 				reason: (p as any).reason ?? '',
-				before: (p as any).readsEntryBefore ?? false
+				before: (p as any).readsEntryBefore ?? false,
+				approval: (p as any).approval ?? ''
 			}
 		);
 	},
@@ -415,6 +417,33 @@ await add('needsConfirmation', asks, [
 		.filter((n) => policy.CHAT_TOOL_POLICY[n]!.kind !== 'excluded')
 		.flatMap((name) => times(3, () => [name, input(), state()]))
 ]);
+
+await add(
+	'approvalsFor',
+	(name: string, given: any) => policy.approvalsFor(policy.chatToolPolicy(name)!, given),
+	tools.flatMap((name) => [{}, { force: true }, { force: 'true' }].map((given) => [name, given]))
+);
+// Every combination of the six switches.
+const switches = times(64, (i) =>
+	Object.fromEntries(
+		['all', ...approvals.CHAT_APPROVAL_KINDS].map((kind, bit) => [kind, ((i >> bit) & 1) === 1])
+	)
+);
+await add(
+	'approvalsContext',
+	(given: any) => approvals.approvalsContext(given),
+	switches.map((given) => [given])
+);
+await add(
+	'preApproved',
+	(given: any, needed: any) => approvals.isPreApproved(given, needed),
+	switches.flatMap((given) => [
+		[given, []],
+		...approvals.CHAT_APPROVAL_KINDS.map((kind: string) => [given, [kind]]),
+		[given, ['libraryDeletes', 'diaryDeletes']],
+		[given, ['libraryChanges', 'bulkChanges']]
+	])
+);
 
 const value = (depth = 0): unknown =>
 	r.pick<() => unknown>([

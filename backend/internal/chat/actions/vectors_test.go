@@ -51,7 +51,8 @@ func TestVectors(t *testing.T) {
 		if p == nil {
 			return nil, nil
 		}
-		return js.NewObject("kind", p.Kind, "reason", p.Reason, "before", p.ReadsEntryBefore), nil
+		return js.NewObject("kind", p.Kind, "reason", p.Reason, "before", p.ReadsEntryBefore,
+			"approval", string(p.Approval)), nil
 	})
 	replay("merge", func(a []any) (any, error) {
 		list := changeList(a[0])
@@ -129,6 +130,29 @@ func TestVectors(t *testing.T) {
 			},
 		})
 		return js.NewObject("asks", asks, "calls", calls), err
+	})
+	switches := func(v any) Approvals {
+		on := func(key string) bool { return object(v).Get(key) == true }
+		return Approvals{
+			All: on("all"), DiaryDeletes: on("diaryDeletes"), LibraryDeletes: on("libraryDeletes"),
+			LibraryChanges: on("libraryChanges"), BulkChanges: on("bulkChanges"), Preferences: on("preferences"),
+		}
+	}
+	replay("approvalsFor", func(a []any) (any, error) {
+		return ApprovalsFor(ToolPolicy(text(a[0])), object(a[1])), nil
+	})
+	replay("approvalsContext", func(a []any) (any, error) {
+		if line := switches(a[0]).Context(); line != "" {
+			return line, nil
+		}
+		return nil, nil
+	})
+	replay("preApproved", func(a []any) (any, error) {
+		needed := []Approval{}
+		for _, kind := range a[1].([]any) {
+			needed = append(needed, Approval(text(kind)))
+		}
+		return switches(a[0]).PreApproved(needed), nil
 	})
 	replay("describeValue", func(a []any) (any, error) {
 		return describeValue(a[0], map[string]string{"id-1": "Apfel", "id-2": ""}, text(a[1])), nil

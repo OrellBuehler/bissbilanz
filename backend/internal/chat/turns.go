@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/chat/actions"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/config"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
@@ -25,6 +26,7 @@ type turn struct {
 	// The user's time zone preference and the moment they wrote the message.
 	timeZone  string
 	writtenAt time.Time
+	approvals actions.Approvals
 }
 
 type storedTurn struct {
@@ -83,7 +85,7 @@ func storeTurn(ctx context.Context, tx *db.Tx, conversation *db.ChatConversation
 	locale, _ := t.context.Locale.(string)
 	content := buildUserContent(ctx, t.text, uploads, turnContext{
 		now: t.writtenAt, timeZone: t.timeZone, viewedDate: t.context.Date,
-		deviceTimeZone: t.context.Timezone, locale: locale,
+		deviceTimeZone: t.context.Timezone, locale: locale, approvals: t.approvals,
 	})
 	if _, err := db.Exec(ctx, tx, db.InsertInto(db.ChatMessageLog, js.NewObject("userId", t.userID))); err != nil {
 		return nil, err

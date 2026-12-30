@@ -464,17 +464,34 @@ func (c *runContext) handleToolUse(block *js.Object, index int) (toolOutcome, er
 			input = asRecord(parsed)
 		}
 	}
-	confirm := false
-	if offered != nil && invalid == "" {
-		if confirm, err = actions.NeedsConfirmation(c.ctx, offered, input, c.confirmLookup()); err != nil {
+	needed := []actions.Approval{}
+	if offered != nil && offered.Kind != actions.Read && invalid == "" {
+		asks, err := actions.NeedsConfirmation(c.ctx, offered, input, c.confirmLookup())
+		if err != nil {
 			return toolOutcome{}, err
 		}
-		confirm = confirm || (offered.Kind == actions.Write && c.unconfirmedWrites >= config.MaxUnconfirmedWritesPerRun)
+		if asks {
+			needed = actions.ApprovalsFor(offered, input)
+		}
+		if c.unconfirmedWrites >= config.MaxUnconfirmedWritesPerRun {
+			needed = append(needed, actions.BulkChanges)
+		}
+	}
+	confirm := false
+	if len(needed) > 0 {
+		approvals, err := actions.LoadApprovals(c.ctx, c.userID)
+		if err != nil {
+			return toolOutcome{}, err
+		}
+		confirm = !approvals.PreApproved(needed)
 	}
 	kind := actions.Read
 	switch {
 	case confirm:
 		kind = actions.Confirm
+	case len(needed) > 0:
+		// A confirm tool that runs without a card counts as an unconfirmed write.
+		kind = actions.Write
 	case offered != nil:
 		kind = offered.Kind
 	}

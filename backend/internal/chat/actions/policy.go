@@ -23,6 +23,9 @@ type Policy struct {
 	Reason string
 	// ReadsEntryBefore asks for the date of input.entryId before the call runs.
 	ReadsEntryBefore bool
+	// Approval is what the user has to have approved for good to skip the
+	// confirmation of this tool.
+	Approval Approval
 
 	changes     func(context.Context, ChangeContext) ([]Change, error)
 	confirmWhen func(context.Context, *js.Object, ConfirmLookup) (bool, error)
@@ -352,11 +355,13 @@ func onDay(domain, key string) changesOf {
 
 func write(changes changesOf) *Policy { return &Policy{Kind: Write, changes: changes} }
 
-func writeWhen(changes changesOf, when func(context.Context, *js.Object, ConfirmLookup) (bool, error)) *Policy {
-	return &Policy{Kind: Write, changes: changes, confirmWhen: when}
+func writeWhen(approval Approval, changes changesOf, when func(context.Context, *js.Object, ConfirmLookup) (bool, error)) *Policy {
+	return &Policy{Kind: Write, Approval: approval, changes: changes, confirmWhen: when}
 }
 
-func confirm(changes changesOf) *Policy { return &Policy{Kind: Confirm, changes: changes} }
+func confirm(approval Approval, changes changesOf) *Policy {
+	return &Policy{Kind: Confirm, Approval: approval, changes: changes}
+}
 
 func excluded(reason string) *Policy { return &Policy{Kind: Excluded, Reason: reason} }
 
@@ -369,12 +374,13 @@ var read = &Policy{Kind: Read}
 
 // policies is CHAT_TOOL_POLICY: how the chat treats every MCP tool. read and
 // write tools run as soon as the model calls them; confirm tools (destructive,
-// bulk or irreversible) wait for the user; excluded tools are never offered.
+// bulk or irreversible) wait for the user, unless the user approved their kind for
+// good; excluded tools are never offered.
 var policies = map[string]*Policy{
 	"get_daily_status": read,
 	"search_foods":     read,
 	"create_food":      write(ofResult("foods", "foodId")),
-	"update_food": writeWhen(
+	"update_food": writeWhen(LibraryChanges,
 		static(func(input, _ *js.Object) []Change {
 			return []Change{byID("foods", str(input.Get("foodId"))), all("mealPlan")}
 		}),
@@ -387,7 +393,7 @@ var policies = map[string]*Policy{
 			}
 			return removesPhoto(ctx, input, lookup, "foods", "foodId")
 		}),
-	"delete_food": confirm(static(func(input, result *js.Object) []Change {
+	"delete_food": confirm(LibraryDeletes, static(func(input, result *js.Object) []Change {
 		if result.Get("blocked") == true {
 			return []Change{}
 		}
@@ -395,7 +401,7 @@ var policies = map[string]*Policy{
 			byID("foods", str(input.Get("foodId"))), all("recipes"), all("supplements"), all("mealPlan"),
 		}, forced(input, all("entries"))...)
 	})),
-	"merge_foods": confirm(static(func(input, _ *js.Object) []Change {
+	"merge_foods": confirm(LibraryDeletes, static(func(input, _ *js.Object) []Change {
 		return []Change{
 			newChange("foods", nil, append([]any{str(input.Get("keeperId"))}, stringsOf(input.Get("sourceIds"))...)),
 			all("entries"), all("recipes"), all("supplements"), all("labels"), all("mealPlan"),
@@ -404,7 +410,7 @@ var policies = map[string]*Policy{
 	"find_duplicate_foods": read,
 	"list_recent_foods":    read,
 	"create_recipe":        write(ofResult("recipes", "recipeId")),
-	"update_recipe": writeWhen(
+	"update_recipe": writeWhen(LibraryChanges,
 		static(func(input, _ *js.Object) []Change {
 			return []Change{byID("recipes", str(input.Get("recipeId"))), all("mealPlan")}
 		}),
@@ -420,7 +426,7 @@ var policies = map[string]*Policy{
 			}
 			return removesPhoto(ctx, input, lookup, "recipes", "recipeId")
 		}),
-	"delete_recipe": confirm(static(func(input, result *js.Object) []Change {
+	"delete_recipe": confirm(LibraryDeletes, static(func(input, result *js.Object) []Change {
 		if result.Get("blocked") == true {
 			return []Change{}
 		}
@@ -457,7 +463,7 @@ var policies = map[string]*Policy{
 		return changes
 	})),
 	"list_supplements": read,
-	"update_supplement": writeWhen(
+	"update_supplement": writeWhen(LibraryChanges,
 		static(func(input, _ *js.Object) []Change {
 			changes := []Change{byID("supplements", str(input.Get("supplementId")))}
 			if createsFoods(input) {
@@ -468,8 +474,8 @@ var policies = map[string]*Policy{
 		func(_ context.Context, input *js.Object, _ ConfirmLookup) (bool, error) {
 			return has(input, "ingredients"), nil
 		}),
-	"delete_supplement": confirm(ofInput("supplements", "supplementId")),
-	"unlog_supplement": confirm(func(ctx context.Context, c ChangeContext) ([]Change, error) {
+	"delete_supplement": confirm(LibraryDeletes, ofInput("supplements", "supplementId")),
+	"unlog_supplement": confirm(DiaryDeletes, func(ctx context.Context, c ChangeContext) ([]Change, error) {
 		supplement := byID("supplements", str(c.Input.Get("supplementId")))
 		date, err := dateOr(ctx, c.Input.Get("date"), c.Lookup)
 		if err != nil {
@@ -485,7 +491,7 @@ var policies = map[string]*Policy{
 		}
 		return []Change{newChange("entries", []any{optional(c.EntryDateBefore), date}, nil)}, nil
 	}},
-	"delete_entry": {Kind: Confirm, ReadsEntryBefore: true, changes: func(_ context.Context, c ChangeContext) ([]Change, error) {
+	"delete_entry": {Kind: Confirm, Approval: DiaryDeletes, ReadsEntryBefore: true, changes: func(_ context.Context, c ChangeContext) ([]Change, error) {
 		return []Change{onDate("entries", optional(c.EntryDateBefore)), all("mealPlan")}, nil
 	}},
 	"get_goals":                  read,
@@ -496,7 +502,7 @@ var policies = map[string]*Policy{
 	"list_favorites":             read,
 	"log_weight":                 write(static(func(_, result *js.Object) []Change { return []Change{onDate("weight", str(result.Get("date")))} })),
 	"update_weight":              write(ofInput("weight", "weightId")),
-	"delete_weight":              confirm(ofInput("weight", "weightId")),
+	"delete_weight":              confirm(DiaryDeletes, ofInput("weight", "weightId")),
 	"get_weight":                 read,
 	"get_weekly_stats":           read,
 	"get_monthly_stats":          read,
@@ -505,13 +511,13 @@ var policies = map[string]*Policy{
 	"get_top_foods":              read,
 	"get_streaks":                read,
 	"get_maintenance_calories":   read,
-	"copy_entries":               confirm(onDay("entries", "toDate")),
+	"copy_entries":               confirm(BulkChanges, onDay("entries", "toDate")),
 	"find_food_by_barcode":       read,
 	"search_openfoodfacts":       read,
 	"log_sleep":                  write(onDay("sleep", "date")),
 	"get_sleep":                  read,
 	"update_sleep":               write(ofInput("sleep", "id")),
-	"delete_sleep":               confirm(ofInput("sleep", "id")),
+	"delete_sleep":               confirm(DiaryDeletes, ofInput("sleep", "id")),
 	"get_food_diversity":         read,
 	"get_meal_timing":            read,
 	"get_sleep_food_correlation": read,
@@ -525,23 +531,23 @@ var policies = map[string]*Policy{
 	"list_meal_types":            read,
 	"get_supplement_history":     read,
 	"get_day_properties":         read,
-	"set_day_properties": writeWhen(
+	"set_day_properties": writeWhen(DiaryDeletes,
 		static(func(input, _ *js.Object) []Change {
 			return []Change{onDate("dayProperties", str(input.Get("date")))}
 		}), clearsDayDetails),
-	"delete_day_properties": confirm(static(func(input, _ *js.Object) []Change {
+	"delete_day_properties": confirm(DiaryDeletes, static(func(input, _ *js.Object) []Change {
 		return []Change{onDate("dayProperties", str(input.Get("date")))}
 	})),
 	"get_calendar_stats":   read,
 	"list_unlabeled_foods": excluded(labelSweep),
 	"list_labels":          read,
-	"set_food_labels": writeWhen(
+	"set_food_labels": writeWhen(LibraryChanges,
 		static(func(input, _ *js.Object) []Change {
 			return []Change{all("labels"), byID("foods", str(input.Get("foodId")))}
 		}), clearsLabels("foods", "foodId")),
 	"set_food_labels_batch":  excluded(labelSweep),
 	"list_unlabeled_recipes": excluded(labelSweep),
-	"set_recipe_labels": writeWhen(
+	"set_recipe_labels": writeWhen(LibraryChanges,
 		static(func(input, _ *js.Object) []Change {
 			return []Change{all("labels"), byID("recipes", str(input.Get("recipeId")))}
 		}), clearsLabels("recipes", "recipeId")),
@@ -553,16 +559,16 @@ var policies = map[string]*Policy{
 	"list_fasts":              read,
 	"log_fast":                write(ofResult("fasting", "fastId")),
 	"update_fast":             write(ofInput("fasting", "fastId")),
-	"delete_fast":             confirm(ofInput("fasting", "fastId")),
+	"delete_fast":             confirm(DiaryDeletes, ofInput("fasting", "fastId")),
 	"list_reminders":          read,
 	"create_reminder":         write(ofResult("reminders", "reminderId")),
 	"update_reminder":         write(ofInput("reminders", "reminderId")),
-	"delete_reminder":         confirm(ofInput("reminders", "reminderId")),
+	"delete_reminder":         confirm(LibraryDeletes, ofInput("reminders", "reminderId")),
 	"get_preferences":         read,
 	// Replacing the favourite time windows drops every window the call leaves
 	// out; replacing the visible nutrients or pinned insights asks when it
 	// removes one that is set now. Orders and single settings do not ask.
-	"update_preferences": writeWhen(always("preferences"),
+	"update_preferences": writeWhen(Preferences, always("preferences"),
 		func(ctx context.Context, input *js.Object, lookup ConfirmLookup) (bool, error) {
 			if has(input, "favoriteMealTimeframes") {
 				return true, nil
@@ -580,7 +586,7 @@ var policies = map[string]*Policy{
 		}
 		return changes
 	})),
-	"delete_meal_type": confirm(static(func(input, _ *js.Object) []Change {
+	"delete_meal_type": confirm(LibraryDeletes, static(func(input, _ *js.Object) []Change {
 		return []Change{byID("mealTypes", str(input.Get("mealTypeId"))), all("preferences")}
 	})),
 	"get_food_usage":             read,

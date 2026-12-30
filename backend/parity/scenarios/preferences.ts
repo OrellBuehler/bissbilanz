@@ -84,6 +84,46 @@ scenario('every field', async (t) => {
 	}
 });
 
+const APPROVALS = [
+	'chatAutoApproveAll',
+	'chatAutoApproveDiaryDeletes',
+	'chatAutoApproveLibraryDeletes',
+	'chatAutoApproveLibraryChanges',
+	'chatAutoApproveBulkChanges',
+	'chatAutoApprovePreferences'
+];
+
+scenario('what the chat may do without asking', async (t) => {
+	const user = await t.user();
+	for (const key of APPROVALS) {
+		await patch(t, user, { [key]: true });
+		await t.req(user, 'GET', URL);
+		await patch(t, user, { [key]: false });
+	}
+	await patch(t, user, Object.fromEntries(APPROVALS.map((key) => [key, true])));
+	// An app from before these fields saves only what it knows.
+	await patch(t, user, { showChartWidget: false, startPage: 'favorites', locale: 'de' });
+	await t.req(user, 'GET', URL);
+	for (const key of APPROVALS) {
+		const fresh = await t.user({ empty: true });
+		await patch(t, fresh, { [key]: true });
+	}
+});
+
+scenario(
+	'refused approvals of the chat',
+	async (t) => {
+		const user = await t.user();
+		await patch(t, user, { chatAutoApproveBulkChanges: true });
+		for (const key of APPROVALS) {
+			for (const value of [null, 'true', 1, []]) await patch(t, user, { [key]: value }, 400);
+		}
+		await patch(t, user, { chatAutoApproveEverything: true }, 400);
+		await t.req(user, 'GET', URL);
+	},
+	{ refusals: true }
+);
+
 scenario(
 	'refused values',
 	async (t) => {

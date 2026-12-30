@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/chat/actions"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/claude"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/intl"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
@@ -28,7 +29,7 @@ How to work:
 - Supplements: log_supplement marks a supplement taken for the whole day and creates its food entries. Check get_supplement_status first to avoid logging it twice.
 - Food labels are general English nouns for what a food physically is ("banana", "bread", "bottle"), whatever language the food is named in.
 - After you change something, say briefly what you changed (names, amounts, dates) so the user can check it. If a tool fails, say so; do not claim a change that did not happen.
-- Some tools (deleting, merging, copying a day, removing a supplement log) only run after the user confirms them in the app. Call them when the user asks for it; the app shows a confirmation card. If the result says the user declined, or the confirmation expired, accept that and do not try again unless the user asks.
+- Some tools (deleting, merging, copying a day, removing a supplement log) only run after the user confirms them in the app. Call them when the user asks for it; the app shows a confirmation card, unless the context says the user turned it off. If the result says the user declined, or the confirmation expired, accept that and do not try again unless the user asks.
 - Never invent nutrition facts. Use the user's foods, the Swiss Food Composition Database, Open Food Facts, a label the user shows you, or web search results, and say when values are estimates.
 - You are not a doctor or dietitian. Give general nutrition information, not diagnoses or treatment plans, and suggest professional advice for medical conditions, eating disorders, pregnancy or medication.`
 
@@ -65,6 +66,7 @@ type turnContext struct {
 	viewedDate     *string
 	deviceTimeZone *string
 	locale         string
+	approvals      actions.Approvals
 }
 
 func unusable(ctx context.Context, what, value, message string) {
@@ -113,6 +115,9 @@ func buildContextText(ctx context.Context, c turnContext) string {
 	}
 	if device := c.deviceTimeZone; device != nil && *device != "" && validTimeZone(ctx, *device) != zone {
 		lines = append(lines, "The user's device is set to the time zone "+*device+"; the diary uses "+zone+".")
+	}
+	if approvals := c.approvals.Context(); approvals != "" {
+		lines = append(lines, approvals)
 	}
 	return "<context>\n" + strings.Join(lines, "\n") + "\n</context>"
 }

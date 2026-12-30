@@ -1775,6 +1775,12 @@ var UserPreferences = newTable("user_preferences",
 	Column{Key: "aiWebResearch", Name: "ai_web_research", Kind: KindBoolean, NotNull: true, HasDefault: true},
 	Column{Key: "aiRealServings", Name: "ai_real_servings", Kind: KindBoolean, NotNull: true, HasDefault: true},
 	Column{Key: "aiTaskCreateFoods", Name: "ai_task_create_foods", Kind: KindBoolean, NotNull: true, HasDefault: true},
+	Column{Key: "chatAutoApproveAll", Name: "chat_auto_approve_all", Kind: KindBoolean, NotNull: true, HasDefault: true},
+	Column{Key: "chatAutoApproveDiaryDeletes", Name: "chat_auto_approve_diary_deletes", Kind: KindBoolean, NotNull: true, HasDefault: true},
+	Column{Key: "chatAutoApproveLibraryDeletes", Name: "chat_auto_approve_library_deletes", Kind: KindBoolean, NotNull: true, HasDefault: true},
+	Column{Key: "chatAutoApproveLibraryChanges", Name: "chat_auto_approve_library_changes", Kind: KindBoolean, NotNull: true, HasDefault: true},
+	Column{Key: "chatAutoApproveBulkChanges", Name: "chat_auto_approve_bulk_changes", Kind: KindBoolean, NotNull: true, HasDefault: true},
+	Column{Key: "chatAutoApprovePreferences", Name: "chat_auto_approve_preferences", Kind: KindBoolean, NotNull: true, HasDefault: true},
 	Column{Key: "todayHeroFigure", Name: "today_hero_figure", Kind: KindText, NotNull: true, HasDefault: true},
 	Column{Key: "nutrientReferenceSet", Name: "nutrient_reference_set", Kind: KindText, NotNull: true, HasDefault: true},
 	Column{Key: "customNutrientReferences", Name: "custom_nutrient_references", Kind: KindJsonb, NotNull: false, HasDefault: false},
@@ -1782,44 +1788,50 @@ var UserPreferences = newTable("user_preferences",
 )
 
 type UserPreferencesRow struct {
-	UserID                      string     `json:"userId" db:"user_id"`
-	ShowChartWidget             bool       `json:"showChartWidget" db:"show_chart_widget"`
-	ShowFavoritesWidget         bool       `json:"showFavoritesWidget" db:"show_favorites_widget"`
-	ShowSupplementsWidget       bool       `json:"showSupplementsWidget" db:"show_supplements_widget"`
-	ShowWeightWidget            bool       `json:"showWeightWidget" db:"show_weight_widget"`
-	ShowMealBreakdownWidget     bool       `json:"showMealBreakdownWidget" db:"show_meal_breakdown_widget"`
-	ShowTopFoodsWidget          bool       `json:"showTopFoodsWidget" db:"show_top_foods_widget"`
-	ShowSleepWidget             bool       `json:"showSleepWidget" db:"show_sleep_widget"`
-	ShowFastingWidget           bool       `json:"showFastingWidget" db:"show_fasting_widget"`
-	ShowDayPropertiesWidget     bool       `json:"showDayPropertiesWidget" db:"show_day_properties_widget"`
-	ShowWaterWidget             bool       `json:"showWaterWidget" db:"show_water_widget"`
-	ShowActivityWidget          bool       `json:"showActivityWidget" db:"show_activity_widget"`
-	ShowNotesWidget             bool       `json:"showNotesWidget" db:"show_notes_widget"`
-	ShowRecipeSuggestionsWidget bool       `json:"showRecipeSuggestionsWidget" db:"show_recipe_suggestions_widget"`
-	WidgetOrder                 []string   `json:"widgetOrder" db:"widget_order"`
-	StartPage                   string     `json:"startPage" db:"start_page"`
-	FavoriteTapAction           string     `json:"favoriteTapAction" db:"favorite_tap_action"`
-	FavoriteMealAssignmentMode  string     `json:"favoriteMealAssignmentMode" db:"favorite_meal_assignment_mode"`
-	VisibleNutrients            []string   `json:"visibleNutrients" db:"visible_nutrients"`
-	PinnedInsights              []string   `json:"pinnedInsights" db:"pinned_insights"`
-	MealOrder                   []string   `json:"mealOrder" db:"meal_order"`
-	CaloricLagDaysOverride      *int       `json:"caloricLagDaysOverride" db:"caloric_lag_days_override"`
-	BiologicalSex               *string    `json:"biologicalSex" db:"biological_sex"`
-	CorrelationWindowDays       int        `json:"correlationWindowDays" db:"correlation_window_days"`
-	WaterGoalMl                 int        `json:"waterGoalMl" db:"water_goal_ml"`
-	TimeZone                    string     `json:"timeZone" db:"time_zone"`
-	ActivityGoalAdjustment      bool       `json:"activityGoalAdjustment" db:"activity_goal_adjustment"`
-	ActivityCreditPercent       int        `json:"activityCreditPercent" db:"activity_credit_percent"`
-	AITaskProcessor             string     `json:"aiTaskProcessor" db:"ai_task_processor"`
-	AITaskAutoLog               bool       `json:"aiTaskAutoLog" db:"ai_task_auto_log"`
-	AIResearchNutrients         bool       `json:"aiResearchNutrients" db:"ai_research_nutrients"`
-	AIWebResearch               bool       `json:"aiWebResearch" db:"ai_web_research"`
-	AIRealServings              bool       `json:"aiRealServings" db:"ai_real_servings"`
-	AITaskCreateFoods           bool       `json:"aiTaskCreateFoods" db:"ai_task_create_foods"`
-	TodayHeroFigure             string     `json:"todayHeroFigure" db:"today_hero_figure"`
-	NutrientReferenceSet        string     `json:"nutrientReferenceSet" db:"nutrient_reference_set"`
-	CustomNutrientReferences    any        `json:"customNutrientReferences" db:"custom_nutrient_references"`
-	UpdatedAt                   *time.Time `json:"updatedAt" db:"updated_at"`
+	UserID                        string     `json:"userId" db:"user_id"`
+	ShowChartWidget               bool       `json:"showChartWidget" db:"show_chart_widget"`
+	ShowFavoritesWidget           bool       `json:"showFavoritesWidget" db:"show_favorites_widget"`
+	ShowSupplementsWidget         bool       `json:"showSupplementsWidget" db:"show_supplements_widget"`
+	ShowWeightWidget              bool       `json:"showWeightWidget" db:"show_weight_widget"`
+	ShowMealBreakdownWidget       bool       `json:"showMealBreakdownWidget" db:"show_meal_breakdown_widget"`
+	ShowTopFoodsWidget            bool       `json:"showTopFoodsWidget" db:"show_top_foods_widget"`
+	ShowSleepWidget               bool       `json:"showSleepWidget" db:"show_sleep_widget"`
+	ShowFastingWidget             bool       `json:"showFastingWidget" db:"show_fasting_widget"`
+	ShowDayPropertiesWidget       bool       `json:"showDayPropertiesWidget" db:"show_day_properties_widget"`
+	ShowWaterWidget               bool       `json:"showWaterWidget" db:"show_water_widget"`
+	ShowActivityWidget            bool       `json:"showActivityWidget" db:"show_activity_widget"`
+	ShowNotesWidget               bool       `json:"showNotesWidget" db:"show_notes_widget"`
+	ShowRecipeSuggestionsWidget   bool       `json:"showRecipeSuggestionsWidget" db:"show_recipe_suggestions_widget"`
+	WidgetOrder                   []string   `json:"widgetOrder" db:"widget_order"`
+	StartPage                     string     `json:"startPage" db:"start_page"`
+	FavoriteTapAction             string     `json:"favoriteTapAction" db:"favorite_tap_action"`
+	FavoriteMealAssignmentMode    string     `json:"favoriteMealAssignmentMode" db:"favorite_meal_assignment_mode"`
+	VisibleNutrients              []string   `json:"visibleNutrients" db:"visible_nutrients"`
+	PinnedInsights                []string   `json:"pinnedInsights" db:"pinned_insights"`
+	MealOrder                     []string   `json:"mealOrder" db:"meal_order"`
+	CaloricLagDaysOverride        *int       `json:"caloricLagDaysOverride" db:"caloric_lag_days_override"`
+	BiologicalSex                 *string    `json:"biologicalSex" db:"biological_sex"`
+	CorrelationWindowDays         int        `json:"correlationWindowDays" db:"correlation_window_days"`
+	WaterGoalMl                   int        `json:"waterGoalMl" db:"water_goal_ml"`
+	TimeZone                      string     `json:"timeZone" db:"time_zone"`
+	ActivityGoalAdjustment        bool       `json:"activityGoalAdjustment" db:"activity_goal_adjustment"`
+	ActivityCreditPercent         int        `json:"activityCreditPercent" db:"activity_credit_percent"`
+	AITaskProcessor               string     `json:"aiTaskProcessor" db:"ai_task_processor"`
+	AITaskAutoLog                 bool       `json:"aiTaskAutoLog" db:"ai_task_auto_log"`
+	AIResearchNutrients           bool       `json:"aiResearchNutrients" db:"ai_research_nutrients"`
+	AIWebResearch                 bool       `json:"aiWebResearch" db:"ai_web_research"`
+	AIRealServings                bool       `json:"aiRealServings" db:"ai_real_servings"`
+	AITaskCreateFoods             bool       `json:"aiTaskCreateFoods" db:"ai_task_create_foods"`
+	ChatAutoApproveAll            bool       `json:"chatAutoApproveAll" db:"chat_auto_approve_all"`
+	ChatAutoApproveDiaryDeletes   bool       `json:"chatAutoApproveDiaryDeletes" db:"chat_auto_approve_diary_deletes"`
+	ChatAutoApproveLibraryDeletes bool       `json:"chatAutoApproveLibraryDeletes" db:"chat_auto_approve_library_deletes"`
+	ChatAutoApproveLibraryChanges bool       `json:"chatAutoApproveLibraryChanges" db:"chat_auto_approve_library_changes"`
+	ChatAutoApproveBulkChanges    bool       `json:"chatAutoApproveBulkChanges" db:"chat_auto_approve_bulk_changes"`
+	ChatAutoApprovePreferences    bool       `json:"chatAutoApprovePreferences" db:"chat_auto_approve_preferences"`
+	TodayHeroFigure               string     `json:"todayHeroFigure" db:"today_hero_figure"`
+	NutrientReferenceSet          string     `json:"nutrientReferenceSet" db:"nutrient_reference_set"`
+	CustomNutrientReferences      any        `json:"customNutrientReferences" db:"custom_nutrient_references"`
+	UpdatedAt                     *time.Time `json:"updatedAt" db:"updated_at"`
 }
 
 var Users = newTable("users",

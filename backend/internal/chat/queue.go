@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/chat/actions"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/claude"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
@@ -108,6 +109,10 @@ func startNextQueued(ctx context.Context, conversationID string) (runID, userID 
 	if err != nil {
 		return "", "", err
 	}
+	approvals, err := actions.LoadApprovals(ctx, candidate.UserID)
+	if err != nil {
+		return "", "", err
+	}
 	var started *storedTurn
 	err = app.DB().Tx(ctx, func(tx *db.Tx) error {
 		conversation, err := lockConversation(ctx, tx, conversationID)
@@ -157,7 +162,7 @@ func startNextQueued(ctx context.Context, conversationID string) (runID, userID 
 		}
 		started, err = storeTurn(ctx, tx, conversation, turn{
 			id: next.ID, userID: next.UserID, text: next.Text, imageURLs: images, imageBytes: next.ImageBytes,
-			context: settings, timeZone: timeZone, writtenAt: next.CreatedAt,
+			context: settings, timeZone: timeZone, writtenAt: next.CreatedAt, approvals: approvals,
 		})
 		return err
 	})
