@@ -16,6 +16,7 @@
 	import Globe from '@lucide/svelte/icons/globe';
 	import Apple from '@lucide/svelte/icons/apple';
 	import ChefHat from '@lucide/svelte/icons/chef-hat';
+	import Dumbbell from '@lucide/svelte/icons/dumbbell';
 	import Flame from '@lucide/svelte/icons/flame';
 	import GlassWater from '@lucide/svelte/icons/glass-water';
 	import Share2 from '@lucide/svelte/icons/share-2';
@@ -93,6 +94,11 @@
 			desc: m.landing_feature_reminders_desc
 		},
 		{ icon: Scale, title: m.landing_feature_weight_title, desc: m.landing_feature_weight_desc },
+		{
+			icon: Dumbbell,
+			title: m.landing_feature_workouts_title,
+			desc: m.landing_feature_workouts_desc
+		},
 		{
 			icon: Flame,
 			title: m.landing_feature_activity_title,

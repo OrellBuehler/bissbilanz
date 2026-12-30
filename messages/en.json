@@ -77,6 +77,8 @@
 	"landing_feature_privacy_desc": "Free, no ads, no tracking SDKs, no data selling. Use the phone apps without an account, export everything any time, or delete your account and all its data.",
 	"landing_feature_suggestions_title": "Recipe Suggestions",
 	"landing_feature_suggestions_desc": "See which of your recipes fit what's left of today's calories and macros — with a portion that fills the gap.",
+	"landing_feature_workouts_title": "Workout Log",
+	"landing_feature_workouts_desc": "Log strength workouts set by set with a rest timer and the weights from last time, plus runs and other cardio. Over 200 exercises come with instructions. Optional, and hidden until you switch it on.",
 	"landing_feature_activity_title": "Workout-Aware Goals",
 	"landing_feature_activity_desc": "Log workout calories or import them from Apple Health or Health Connect, and optionally raise the day's goals by a share of what you burned.",
 	"landing_feature_day_title": "Water & Day Notes",
