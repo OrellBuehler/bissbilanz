@@ -2,6 +2,7 @@ import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { expectResponseContract } from '../helpers/contract';
 import { adminEvent } from '../helpers/admin';
 import { ApiError } from '$lib/server/errors';
+import { AuthError } from '$lib/server/local-auth/errors';
 
 const USER_ID = '10000000-0000-4000-8000-0000000000a1';
 
@@ -36,6 +37,8 @@ const MODELS = [
 const listAdminUsers = vi.fn();
 const getAdminUserDetail = vi.fn();
 const updateClaudeAccess = vi.fn();
+const mergeAccounts = vi.fn();
+const requireConfirmation = vi.fn();
 
 vi.mock('$lib/server/db', () => ({ getDB: () => ({}) }));
 vi.mock('$lib/server/admin/users', () => ({
@@ -51,9 +54,18 @@ vi.mock('$lib/server/admin/claude-access', async (importOriginal) => {
 	};
 });
 
+vi.mock('$lib/server/account-merge', () => ({
+	mergeAccounts: (...args: unknown[]) => mergeAccounts(...args)
+}));
+vi.mock('$lib/server/local-auth/confirmation', () => ({
+	requireConfirmation: (...args: unknown[]) => requireConfirmation(...args)
+}));
+
 const usersModule = await import('../../src/routes/api/admin/users/+server');
 const userModule = await import('../../src/routes/api/admin/users/[id]/+server');
 const accessModule = await import('../../src/routes/api/admin/users/[id]/claude-access/+server');
+
+const mergeModule = await import('../../src/routes/api/admin/users/[id]/merge/+server');
 
 const notAdmins = ['user', 'bearer-admin', 'anonymous'] as const;
 
@@ -322,5 +334,53 @@ describe('PATCH /api/admin/users/{id}/claude-access', () => {
 		const response = await accessModule.PATCH(patch());
 		await expectResponseContract('PATCH', '/api/admin/users/{id}/claude-access', response);
 		expect(response.status).toBe(404);
+	});
+});
+
+describe('POST /api/admin/users/{id}/merge', () => {
+	const BODY = { otherId: '10000000-0000-4000-8000-0000000000b2', prefer: 'this' };
+	const post = (options: Parameters<typeof adminEvent>[0] = {}, body: unknown = BODY) =>
+		adminEvent({ method: 'POST', params: { id: USER_ID }, body: body as never, ...options });
+	const send = async (event: ReturnType<typeof post>) => {
+		const response = await mergeModule.POST(event);
+		await expectResponseContract('POST', '/api/admin/users/{id}/merge', response);
+		return response;
+	};
+
+	test.each(notAdmins)('is a 404 for %s and merges nothing', async (as) => {
+		expect((await send(post({ as }))).status).toBe(404);
+		expect(mergeAccounts).not.toHaveBeenCalled();
+	});
+
+	test('merges the other account into the one in the path', async () => {
+		const response = await send(post());
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ ok: true });
+		expect(mergeAccounts).toHaveBeenCalledExactlyOnceWith(
+			{ userId: expect.any(String), label: 'test@example.com' },
+			USER_ID,
+			BODY
+		);
+	});
+
+	test('asks for a confirmation first', async () => {
+		requireConfirmation.mockRejectedValueOnce(new AuthError('confirmation_required'));
+		const response = await send(post());
+		expect(response.status).toBe(403);
+		expect(await response.json()).toMatchObject({ code: 'confirmation_required' });
+		expect(mergeAccounts).not.toHaveBeenCalled();
+	});
+
+	test.each([{}, { ...BODY, prefer: 'both' }, { ...BODY, otherId: 'nope' }])(
+		'rejects body %o with 400',
+		async (body) => {
+			expect((await mergeModule.POST(post({}, body))).status).toBe(400);
+			expect(mergeAccounts).not.toHaveBeenCalled();
+		}
+	);
+
+	test('passes a refusal on', async () => {
+		mergeAccounts.mockRejectedValueOnce(new ApiError(409, 'busy'));
+		expect((await send(post())).status).toBe(409);
 	});
 });

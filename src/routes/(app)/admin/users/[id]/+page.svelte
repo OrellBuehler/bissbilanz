@@ -15,6 +15,7 @@
 	import AccessDialog from '$lib/components/admin/AccessDialog.svelte';
 	import ModelListEditor from '$lib/components/admin/ModelListEditor.svelte';
 	import AccessHistory from '$lib/components/admin/AccessHistory.svelte';
+	import MergeAccountsDialog from '$lib/components/admin/MergeAccountsDialog.svelte';
 	import BudgetInput from '$lib/components/admin/BudgetInput.svelte';
 	import RecentCallsTable from '$lib/components/admin/RecentCallsTable.svelte';
 	import UserUsageChart from '$lib/components/admin/UserUsageChart.svelte';
@@ -33,7 +34,7 @@
 		initialOf,
 		listOf,
 		modelListText,
-		providerLabel
+		signInText
 	} from '$lib/components/admin/format';
 	import * as m from '$lib/paraglide/messages';
 
@@ -47,6 +48,7 @@
 	let notFound = $state(false);
 	let saving = $state(false);
 	let dialogOpen = $state(false);
+	let mergeOpen = $state(false);
 	let defaultBudget = $state<number | null>(null);
 	let sequence = 0;
 
@@ -230,7 +232,7 @@
 						<LedgerRow label={m.ledger_foods_admin_sign_in()}>
 							{#snippet valueContent()}
 								<span class="type-label text-right text-ink-secondary">
-									{user.providers.map(providerLabel).join(' · ')}
+									{signInText(user.providers)}
 								</span>
 							{/snippet}
 						</LedgerRow>
@@ -238,6 +240,13 @@
 					{#if user.isAdmin}
 						<LedgerRow label={m.ledger_foods_admin_role()} value={m.nav_admin()} valueTone="ink" />
 					{/if}
+					<LedgerRow label={m.admin_merge_row()} class="min-h-14">
+						{#snippet valueContent()}
+							<Button variant="outline" size="sm" onclick={() => (mergeOpen = true)}>
+								{m.admin_merge_action()}
+							</Button>
+						{/snippet}
+					</LedgerRow>
 				</div>
 			</LedgerSection>
 
@@ -359,5 +368,6 @@
 			{saving}
 			onConfirm={confirmAccess}
 		/>
+		<MergeAccountsDialog bind:open={mergeOpen} {user} onMerged={() => load(id, days)} />
 	{/if}
 </div>

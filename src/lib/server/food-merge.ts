@@ -21,6 +21,7 @@ import type { FoodWithLabels } from '$lib/server/foods';
 import { convertQuantityForMacros, isSameUnitDimension, toBaseUnits } from '$lib/units';
 
 type Food = typeof foods.$inferSelect;
+type Tx = Parameters<Parameters<ReturnType<typeof getDB>['transaction']>[0]>[0];
 
 /**
  * Fields that are allowed in merge overrides. Excludes id/userId/timestamps and
@@ -164,9 +165,6 @@ export type MergeFoodsInput = {
 /**
  * Merge one or more source foods into a keeper food.
  *
- * Atomic: all FK rewrites + source deletion + keeper update happen in a single
- * transaction. On any failure the database is left untouched.
- *
  * Auto-fill rule: keeper wins; source fills empty fields (see computeMergedFood).
  * Overrides win over both.
  *
@@ -190,177 +188,176 @@ export type MergeFoodsInput = {
  * before that delete, since food_labels cascade-deletes with the food row and
  * food_entries/supplement_ingredients would otherwise FK-restrict the delete.
  */
+export async function mergeFoodsIn(
+	tx: Tx,
+	userId: string,
+	input: MergeFoodsInput
+): Promise<{ updated: FoodWithLabels; orphaned: (string | null)[] }> {
+	const { keeperId, sourceIds, overrides } = input;
+	if (sourceIds.length === 0) throw new ApiError(400, 'At least one source food is required');
+	if (sourceIds.includes(keeperId)) throw new ApiError(400, 'A food cannot be merged with itself');
+	const uniqueSources = Array.from(new Set(sourceIds));
+
+	const allIds = [keeperId, ...uniqueSources];
+	const rows = await tx
+		.select()
+		.from(foods)
+		.where(and(eq(foods.userId, userId), inArray(foods.id, allIds)));
+
+	if (rows.length !== allIds.length) {
+		throw new ApiError(404, 'One or more foods not found');
+	}
+
+	const keeper = rows.find((r) => r.id === keeperId);
+	if (!keeper) {
+		throw new ApiError(404, 'Keeper food not found');
+	}
+	const sources = uniqueSources
+		.map((id) => rows.find((r) => r.id === id))
+		.filter((r): r is Food => r !== undefined);
+
+	let merged: Partial<Food> = computeMergedFood(keeper, sources[0]);
+	for (let i = 1; i < sources.length; i++) {
+		merged = computeMergedFood({ ...keeper, ...merged } as Food, sources[i]);
+	}
+	merged = applyOverrides(merged, overrides);
+
+	// Re-point entries (and supplement ingredients, which reference foods by
+	// serving count the same way) to the keeper, rescaling `servings` so the
+	// logged amount — and therefore historical macros — is preserved when
+	// source and keeper define different serving sizes. Macros are
+	// per-serving × servings, and the keeper's servingSize wins the merge,
+	// so without this the past days'/supplements' totals would silently change.
+	for (const source of sources) {
+		const factor = servingsRescaleFactor(source, keeper);
+		await tx
+			.update(foodEntries)
+			.set({ foodId: keeperId, servings: sql`${foodEntries.servings} * ${factor}` })
+			.where(and(eq(foodEntries.userId, userId), eq(foodEntries.foodId, source.id)));
+
+		await tx
+			.update(plannedMeals)
+			.set({
+				foodId: keeperId,
+				servings: sql`${plannedMeals.servings} * ${factor}`,
+				cookedServings: sql`${plannedMeals.cookedServings} * ${factor}`
+			})
+			.where(and(eq(plannedMeals.userId, userId), eq(plannedMeals.foodId, source.id)));
+
+		// Scope to the user's supplements — supplement_ingredients has no
+		// user_id column. foodId has an onDelete: 'restrict' FK, so this must
+		// run before the source is deleted below.
+		await tx
+			.update(supplementIngredients)
+			.set({
+				foodId: keeperId,
+				servings: sql`${supplementIngredients.servings} * ${factor}`
+			})
+			.where(
+				and(
+					eq(supplementIngredients.foodId, source.id),
+					inArray(
+						supplementIngredients.supplementId,
+						tx
+							.select({ id: supplements.id })
+							.from(supplements)
+							.where(eq(supplements.userId, userId))
+					)
+				)
+			);
+	}
+
+	// Recipe ingredients store an absolute quantity + unit that is converted
+	// against the food's serving unit at read time, so they only change when
+	// the keeper's unit is in a different dimension (see rescaleIngredient).
+	// Scope to the user's recipes — recipe_ingredients has no user_id column.
+	const userRecipeIds = tx
+		.select({ id: recipes.id })
+		.from(recipes)
+		.where(eq(recipes.userId, userId));
+	for (const source of sources) {
+		const ingredients = await tx
+			.select()
+			.from(recipeIngredients)
+			.where(
+				and(
+					eq(recipeIngredients.foodId, source.id),
+					inArray(recipeIngredients.recipeId, userRecipeIds)
+				)
+			);
+		for (const ingredient of ingredients) {
+			await tx
+				.update(recipeIngredients)
+				.set({ foodId: keeperId, ...rescaleIngredient(ingredient, source, keeper) })
+				.where(eq(recipeIngredients.id, ingredient.id));
+		}
+	}
+
+	// Union food_labels onto the keeper: adopt any source label the keeper
+	// doesn't already carry. food_labels.food_id cascade-deletes with the
+	// food row, so this has to run before the delete below or the sources'
+	// labels are gone for good instead of merged.
+	const keeperLabelRows = await tx
+		.select({ label: foodLabels.label })
+		.from(foodLabels)
+		.where(eq(foodLabels.foodId, keeperId));
+	const haveLabels = new Set(keeperLabelRows.map((l) => l.label));
+
+	const sourceLabelRows = await tx
+		.select()
+		.from(foodLabels)
+		.where(inArray(foodLabels.foodId, uniqueSources));
+
+	const labelsToInsert: NewFoodLabel[] = [];
+	for (const row of sourceLabelRows) {
+		if (haveLabels.has(row.label)) continue;
+		haveLabels.add(row.label);
+		labelsToInsert.push({
+			foodId: keeperId,
+			userId,
+			label: row.label,
+			source: row.source,
+			confidence: row.confidence
+		});
+	}
+	if (labelsToInsert.length > 0) {
+		await tx.insert(foodLabels).values(labelsToInsert);
+	}
+
+	await tx.delete(foods).where(and(eq(foods.userId, userId), inArray(foods.id, uniqueSources)));
+
+	const [updated] = await tx
+		.update(foods)
+		.set({ ...merged, updatedAt: new Date() })
+		.where(and(eq(foods.id, keeperId), eq(foods.userId, userId)))
+		.returning(foodColumnsWithLabels);
+
+	if (!updated) {
+		throw new ApiError(500, 'Failed to update keeper food after merge');
+	}
+
+	// Source rows are gone and the keeper may have adopted a different
+	// image (from a source, or from an override), so every image the merge
+	// dropped is now unreferenced. Collect here, unlink after the commit.
+	const orphaned = [
+		...sources.map((source) => source.imageUrl),
+		keeper.imageUrl === updated.imageUrl ? null : keeper.imageUrl
+	].filter((url) => url !== updated.imageUrl);
+
+	return { updated, orphaned };
+}
+
+/**
+ * Merges foods in a transaction of its own: on any failure the database is left
+ * untouched. Pictures the merge dropped are removed after the commit.
+ */
 export async function mergeFoods(
 	userId: string,
 	input: MergeFoodsInput
 ): Promise<Result<FoodWithLabels>> {
-	const { keeperId, sourceIds, overrides } = input;
-
-	if (sourceIds.length === 0) {
-		return { success: false, error: new ApiError(400, 'At least one source food is required') };
-	}
-	if (sourceIds.includes(keeperId)) {
-		return {
-			success: false,
-			error: new ApiError(400, 'A food cannot be merged with itself')
-		};
-	}
-	const uniqueSources = Array.from(new Set(sourceIds));
-
-	const db = getDB();
 	try {
-		const result = await db.transaction(async (tx) => {
-			const allIds = [keeperId, ...uniqueSources];
-			const rows = await tx
-				.select()
-				.from(foods)
-				.where(and(eq(foods.userId, userId), inArray(foods.id, allIds)));
-
-			if (rows.length !== allIds.length) {
-				throw new ApiError(404, 'One or more foods not found');
-			}
-
-			const keeper = rows.find((r) => r.id === keeperId);
-			if (!keeper) {
-				throw new ApiError(404, 'Keeper food not found');
-			}
-			const sources = uniqueSources
-				.map((id) => rows.find((r) => r.id === id))
-				.filter((r): r is Food => r !== undefined);
-
-			let merged: Partial<Food> = computeMergedFood(keeper, sources[0]);
-			for (let i = 1; i < sources.length; i++) {
-				merged = computeMergedFood({ ...keeper, ...merged } as Food, sources[i]);
-			}
-			merged = applyOverrides(merged, overrides);
-
-			// Re-point entries (and supplement ingredients, which reference foods by
-			// serving count the same way) to the keeper, rescaling `servings` so the
-			// logged amount — and therefore historical macros — is preserved when
-			// source and keeper define different serving sizes. Macros are
-			// per-serving × servings, and the keeper's servingSize wins the merge,
-			// so without this the past days'/supplements' totals would silently change.
-			for (const source of sources) {
-				const factor = servingsRescaleFactor(source, keeper);
-				await tx
-					.update(foodEntries)
-					.set({ foodId: keeperId, servings: sql`${foodEntries.servings} * ${factor}` })
-					.where(and(eq(foodEntries.userId, userId), eq(foodEntries.foodId, source.id)));
-
-				await tx
-					.update(plannedMeals)
-					.set({
-						foodId: keeperId,
-						servings: sql`${plannedMeals.servings} * ${factor}`,
-						cookedServings: sql`${plannedMeals.cookedServings} * ${factor}`
-					})
-					.where(and(eq(plannedMeals.userId, userId), eq(plannedMeals.foodId, source.id)));
-
-				// Scope to the user's supplements — supplement_ingredients has no
-				// user_id column. foodId has an onDelete: 'restrict' FK, so this must
-				// run before the source is deleted below.
-				await tx
-					.update(supplementIngredients)
-					.set({
-						foodId: keeperId,
-						servings: sql`${supplementIngredients.servings} * ${factor}`
-					})
-					.where(
-						and(
-							eq(supplementIngredients.foodId, source.id),
-							inArray(
-								supplementIngredients.supplementId,
-								tx
-									.select({ id: supplements.id })
-									.from(supplements)
-									.where(eq(supplements.userId, userId))
-							)
-						)
-					);
-			}
-
-			// Recipe ingredients store an absolute quantity + unit that is converted
-			// against the food's serving unit at read time, so they only change when
-			// the keeper's unit is in a different dimension (see rescaleIngredient).
-			// Scope to the user's recipes — recipe_ingredients has no user_id column.
-			const userRecipeIds = tx
-				.select({ id: recipes.id })
-				.from(recipes)
-				.where(eq(recipes.userId, userId));
-			for (const source of sources) {
-				const ingredients = await tx
-					.select()
-					.from(recipeIngredients)
-					.where(
-						and(
-							eq(recipeIngredients.foodId, source.id),
-							inArray(recipeIngredients.recipeId, userRecipeIds)
-						)
-					);
-				for (const ingredient of ingredients) {
-					await tx
-						.update(recipeIngredients)
-						.set({ foodId: keeperId, ...rescaleIngredient(ingredient, source, keeper) })
-						.where(eq(recipeIngredients.id, ingredient.id));
-				}
-			}
-
-			// Union food_labels onto the keeper: adopt any source label the keeper
-			// doesn't already carry. food_labels.food_id cascade-deletes with the
-			// food row, so this has to run before the delete below or the sources'
-			// labels are gone for good instead of merged.
-			const keeperLabelRows = await tx
-				.select({ label: foodLabels.label })
-				.from(foodLabels)
-				.where(eq(foodLabels.foodId, keeperId));
-			const haveLabels = new Set(keeperLabelRows.map((l) => l.label));
-
-			const sourceLabelRows = await tx
-				.select()
-				.from(foodLabels)
-				.where(inArray(foodLabels.foodId, uniqueSources));
-
-			const labelsToInsert: NewFoodLabel[] = [];
-			for (const row of sourceLabelRows) {
-				if (haveLabels.has(row.label)) continue;
-				haveLabels.add(row.label);
-				labelsToInsert.push({
-					foodId: keeperId,
-					userId,
-					label: row.label,
-					source: row.source,
-					confidence: row.confidence
-				});
-			}
-			if (labelsToInsert.length > 0) {
-				await tx.insert(foodLabels).values(labelsToInsert);
-			}
-
-			await tx.delete(foods).where(and(eq(foods.userId, userId), inArray(foods.id, uniqueSources)));
-
-			const [updated] = await tx
-				.update(foods)
-				.set({ ...merged, updatedAt: new Date() })
-				.where(and(eq(foods.id, keeperId), eq(foods.userId, userId)))
-				.returning(foodColumnsWithLabels);
-
-			if (!updated) {
-				throw new ApiError(500, 'Failed to update keeper food after merge');
-			}
-
-			// Source rows are gone and the keeper may have adopted a different
-			// image (from a source, or from an override), so every image the merge
-			// dropped is now unreferenced. Collect here, unlink after the commit.
-			const orphaned = [
-				...sources.map((source) => source.imageUrl),
-				keeper.imageUrl === updated.imageUrl ? null : keeper.imageUrl
-			].filter((url) => url !== updated.imageUrl);
-
-			return { updated, orphaned };
-		});
-
+		const result = await getDB().transaction((tx) => mergeFoodsIn(tx, userId, input));
 		await unlinkUploads(result.orphaned, userId);
-
 		return { success: true, data: roundNutrition(result.updated) };
 	} catch (error) {
 		if (error instanceof ApiError) return { success: false, error };
