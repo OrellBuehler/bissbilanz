@@ -1948,7 +1948,7 @@ export interface paths {
 		delete?: never;
 		options?: never;
 		head?: never;
-		/** @description Turn the global Claude kill switch on or off. Turning it off stops all in-flight Claude runs. Admin cookie session only; everyone else gets 404. */
+		/** @description Turn the global Claude kill switch on or off, set the default models or the longest chat answer. Turning Claude off stops all in-flight Claude runs. Admin cookie session only; everyone else gets 404. */
 		patch: operations['adminUpdateClaudeSettings'];
 		trace?: never;
 	};
@@ -2890,6 +2890,8 @@ export interface components {
 			enabled?: boolean;
 			/** @description The models of every user without a list of their own, tried in this order: ids from the `models` list of GET /api/admin/claude. Until it is set, the CLAUDE_MODEL setting of the server. */
 			defaultModels?: string[];
+			/** @description The longest answer of the AI chat in output tokens, thinking included; 64000 until it is set. A single answer gets less, but at least 16000, when little of the budget is left or the model allows less. */
+			chatMaxOutputTokens?: number;
 		};
 		AdminAiModelCreate: {
 			/** @description The OpenRouter model id (author/model, optionally :variant; never :online). The server reads its name, prices and capabilities from OpenRouter. */
@@ -5192,6 +5194,8 @@ export interface components {
 			model: string;
 			/** @description The models of every user without a list of their own, in the order they are tried. */
 			defaultModels?: string[];
+			/** @description The longest answer of the AI chat in output tokens, thinking included. */
+			chatMaxOutputTokens?: number;
 			/** @description Every model that can be put in a list. */
 			models?: components['schemas']['AdminClaudeModel'][];
 			monthStart: string;
@@ -5229,6 +5233,7 @@ export interface components {
 		AdminClaudeSettingsResponse: {
 			enabled: boolean;
 			defaultModels?: string[];
+			chatMaxOutputTokens?: number;
 		};
 		AdminAiModelsResponse: {
 			models: components['schemas']['AdminAiModel'][];

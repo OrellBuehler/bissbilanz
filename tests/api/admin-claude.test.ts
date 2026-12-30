@@ -8,6 +8,7 @@ const OVERVIEW = {
 	enabled: false,
 	model: 'claude-opus-5-5',
 	defaultModels: ['claude-opus-5-5'],
+	chatMaxOutputTokens: 64_000,
 	models: [
 		{
 			id: 'claude-opus-5-5',
@@ -32,6 +33,7 @@ const OVERVIEW = {
 const getClaudeOverview = vi.fn();
 const setClaudeEnabled = vi.fn();
 const setDefaultModels = vi.fn();
+const setChatMaxOutputTokens = vi.fn();
 
 vi.mock('$lib/server/db', () => ({ getDB: () => ({}) }));
 vi.mock('$lib/server/admin/users', () => ({
@@ -41,7 +43,9 @@ vi.mock('$lib/server/admin/users', () => ({
 }));
 vi.mock('$lib/server/claude/settings', () => ({
 	setClaudeEnabled: (...args: unknown[]) => setClaudeEnabled(...args),
-	getClaudeEnabled: async () => true
+	getClaudeEnabled: async () => true,
+	setChatMaxOutputTokens: (...args: unknown[]) => setChatMaxOutputTokens(...args),
+	getChatMaxOutputTokens: async () => 32_000
 }));
 vi.mock('$lib/server/claude/default-models', () => ({
 	setDefaultModels: (...args: unknown[]) => setDefaultModels(...args),
@@ -102,8 +106,10 @@ describe('PATCH /api/admin/claude', () => {
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({
 			enabled: true,
-			defaultModels: ['claude-opus-5-5', 'openrouter:openai/gpt-5-mini']
+			defaultModels: ['claude-opus-5-5', 'openrouter:openai/gpt-5-mini'],
+			chatMaxOutputTokens: 32_000
 		});
+		expect(setChatMaxOutputTokens).not.toHaveBeenCalled();
 		expect(setDefaultModels).not.toHaveBeenCalled();
 		expect(setClaudeEnabled).toHaveBeenCalledWith(
 			expect.anything(),
@@ -127,6 +133,21 @@ describe('PATCH /api/admin/claude', () => {
 		expect(changes).toEqual([{}]);
 	});
 
+	test('sets the longest answer without interrupting running work', async () => {
+		const response = await claudeModule.PATCH(patch({ chatMaxOutputTokens: 32_000 }));
+		await expectResponseContract('PATCH', '/api/admin/claude', response);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({ chatMaxOutputTokens: 32_000 });
+		expect(setChatMaxOutputTokens).toHaveBeenCalledWith(
+			expect.anything(),
+			{ userId: expect.any(String), label: 'test@example.com' },
+			32_000
+		);
+		expect(setClaudeEnabled).not.toHaveBeenCalled();
+		expect(setDefaultModels).not.toHaveBeenCalled();
+		expect(changes).toEqual([]);
+	});
+
 	test('does not emit when nothing changed', async () => {
 		setClaudeEnabled.mockResolvedValue({ changed: false });
 		const response = await claudeModule.PATCH(patch({ enabled: false }));
@@ -140,13 +161,18 @@ describe('PATCH /api/admin/claude', () => {
 		{ enabled: null },
 		{ defaultModels: [] },
 		{ defaultModels: ['claude-unknown'] },
-		{ defaultModels: Array(6).fill('claude-opus-5-5') }
+		{ defaultModels: Array(6).fill('claude-opus-5-5') },
+		{ chatMaxOutputTokens: 15_999 },
+		{ chatMaxOutputTokens: 128_001 },
+		{ chatMaxOutputTokens: 20_000.5 },
+		{ chatMaxOutputTokens: '64000' }
 	])('rejects body %o with 400', async (body) => {
 		const response = await claudeModule.PATCH(patch(body));
 		// Not asserted: details is ZodError#format()'s recursive tree, which validationErrorResponseSchema can't describe without oasdiff flagging a breaking change (see shared.ts).
 		expect(response.status).toBe(400);
 		expect(setClaudeEnabled).not.toHaveBeenCalled();
 		expect(setDefaultModels).not.toHaveBeenCalled();
+		expect(setChatMaxOutputTokens).not.toHaveBeenCalled();
 	});
 
 	test('rejects a body that is not JSON with 400', async () => {

@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/sveltekit';
-import { serverToolAllowanceOf } from '../call';
+import { getDB } from '../../db';
+import { estimateInputTokens, serverToolAllowanceOf, type ClaudeCallParams } from '../call';
 import {
 	gateStateFor,
 	gateStatesFor,
@@ -8,22 +9,56 @@ import {
 	type ClaudeGateState,
 	type GateMinimum
 } from '../capability';
+import { catalogEntry } from '../catalog-cache';
 import type { ClaudeGateCode } from '../errors';
 import { taskServerTools } from '../models';
 import { maxCallCostUsd } from '../pricing';
 import type { ModelProvider } from '../providers';
-import { CHAT_FIRST_CALL_INPUT_TOKENS, CHAT_MAX_TOKENS } from './constants';
+import { getChatMaxOutputTokens } from '../settings';
+import { CHAT_FIRST_CALL_INPUT_TOKENS, CHAT_OUTPUT_TOKENS } from './constants';
 
 export const minChatCallUsd: GateMinimum = Object.assign(
 	(model: string) =>
 		maxCallCostUsd(
 			model,
 			CHAT_FIRST_CALL_INPUT_TOKENS,
-			CHAT_MAX_TOKENS,
+			CHAT_OUTPUT_TOKENS.min,
 			serverToolAllowanceOf(taskServerTools(model))
 		),
 	{ feature: 'chat' as const }
 );
+
+/**
+ * max_tokens of one chat call: the admin's setting, less where the limits of an OpenRouter model
+ * end earlier, and halved while its reservation would leave the budget without room for another
+ * call. So a long limit never closes the chat, or a second one beside it, sooner than a short one.
+ */
+export async function chatOutputLimit(call: {
+	userId: string;
+	model: string;
+	params: ClaudeCallParams;
+	imageCount: number;
+}): Promise<number> {
+	const { userId, model, params, imageCount } = call;
+	const [setting, { remainingUsd }] = await Promise.all([
+		getChatMaxOutputTokens(getDB()),
+		gateStateFor(userId, minChatCallUsd)
+	]);
+	const inputTokens = estimateInputTokens(params, imageCount);
+	const serverTools = serverToolAllowanceOf(params.tools);
+	const spendableUsd = remainingUsd - minChatCallUsd(model);
+	const entry = catalogEntry(model);
+	let limit = entry
+		? Math.min(setting, entry.maxOutputTokens ?? setting, entry.contextLength - inputTokens)
+		: setting;
+	while (
+		limit > CHAT_OUTPUT_TOKENS.min &&
+		maxCallCostUsd(model, inputTokens, limit, serverTools) > spendableUsd
+	) {
+		limit = Math.floor(limit / 2);
+	}
+	return Math.max(limit, CHAT_OUTPUT_TOKENS.min);
+}
 
 export type ChatCapability = {
 	available: boolean;

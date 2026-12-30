@@ -21,7 +21,7 @@ import {
 	prepareModels
 } from '../claude/models';
 import { isOpenRouterConfigured, type ModelProvider } from '../claude/providers';
-import { getClaudeEnabled } from '../claude/settings';
+import { getChatMaxOutputTokens, getClaudeEnabled } from '../claude/settings';
 import {
 	effectiveUserBudgetUsd,
 	getMonthSpend,
@@ -435,6 +435,7 @@ export async function getClaudeOverview(db: AdminDb) {
 		spendByProvider,
 		models,
 		defaultModels,
+		chatMaxOutputTokens,
 		[monthRow],
 		[reservations],
 		topRows,
@@ -445,6 +446,7 @@ export async function getClaudeOverview(db: AdminDb) {
 		getMonthSpendByProvider(db),
 		assignableModels(db),
 		getDefaultModels(db),
+		getChatMaxOutputTokens(db),
 		db.execute<{ ms: string }>(sql`SELECT extract(epoch FROM ${MONTH_START_SQL}) * 1000 AS ms`),
 		db.select({ open: count() }).from(claudeUsage).where(eq(claudeUsage.status, 'reserved')),
 		db
@@ -495,6 +497,7 @@ export async function getClaudeOverview(db: AdminDb) {
 		enabled,
 		model: leadingModel(modelList(null, 'chat', defaultModels)),
 		defaultModels,
+		chatMaxOutputTokens,
 		models,
 		monthStart: new Date(Number(monthRow.ms)).toISOString(),
 		globalBudgetUsd: config.globalMonthlyBudgetUsd,

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ApiError } from '../errors';
-import { CHAT_FIRST_CALL_INPUT_TOKENS, CHAT_MAX_TOKENS } from './chat/constants';
+import { CHAT_FIRST_CALL_INPUT_TOKENS, CHAT_OUTPUT_TOKENS } from './chat/constants';
 import { openRouterApiKey } from './providers';
 
 export const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
@@ -8,9 +8,9 @@ const MODELS_PAGE_SIZE = 1000;
 const MAX_MODEL_PAGES = 5;
 const FETCH_TIMEOUT_MS = 20_000;
 
-// A chat's first request is estimated at CHAT_FIRST_CALL_INPUT_TOKENS and may answer with up to
-// CHAT_MAX_TOKENS; a model whose window holds less cannot even start a conversation.
-export const MIN_CONTEXT_TOKENS = CHAT_FIRST_CALL_INPUT_TOKENS + CHAT_MAX_TOKENS;
+// A chat's first request is estimated at CHAT_FIRST_CALL_INPUT_TOKENS and may answer with at least
+// CHAT_OUTPUT_TOKENS.min; a model whose window holds less cannot even start a conversation.
+export const MIN_CONTEXT_TOKENS = CHAT_FIRST_CALL_INPUT_TOKENS + CHAT_OUTPUT_TOKENS.min;
 
 const price = z.string().or(z.number()).nullish();
 
