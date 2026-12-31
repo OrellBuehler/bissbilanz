@@ -1,4 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
+import { CLIENT_PLATFORMS } from '$lib/client-version';
+import type { ClientInfo } from '$lib/server/client-version';
 import { randomizer, record, write } from './lib';
 
 const captured: string[] = [];
@@ -23,6 +25,7 @@ const { createWidgetNotifier } = await import('$lib/server/widgets/notify');
 const { buildWidgetPush, classifyApnsResponse } = await import('$lib/server/widgets/apns');
 const { affectsWidgets, changesWidgetGoals } = await import('$lib/server/widgets/triggers');
 const { formatDailyStatus } = await import('$lib/server/mcp/format');
+const { requiredMinimum, updateRequiredResponse } = await import('$lib/server/client-version');
 
 const r = randomizer(7);
 
@@ -552,8 +555,30 @@ write('widgets', {
 	notify: notifications
 });
 write('widgets/routes', { status: record(formatDailyStatus, statuses as never) });
+const oldApps: [ClientInfo, string | null][] = CLIENT_PLATFORMS.flatMap((platform) =>
+	['0.0.1', '1.52.9', '1.53.0', '1.53.0-beta', 'v1.53.1', '1.100.0', '2.0.0'].flatMap((version) =>
+		['1.53.0', 'v1.53.0', '2.0.0-rc.1', '1.53', '', null].map(
+			(minimum): [ClientInfo, string | null] => [{ platform, version }, minimum]
+		)
+	)
+);
+const outdated = await Promise.all(
+	oldApps.map(async ([client, minimum]) => {
+		const required = requiredMinimum(
+			client,
+			minimum === null ? {} : { [client.platform]: minimum }
+		);
+		if (required === null) return { args: [client, minimum], result: null };
+		const response = updateRequiredResponse(client.platform, required);
+		const { status, headers } = response;
+		const sent = [headers.get('content-type'), headers.get('x-client-min-version')];
+		return { args: [client, minimum], result: [status, ...sent, await response.text()] };
+	})
+);
+
 write('hooks', {
 	affects: record(affectsWidgets, affects),
-	changes: record(changesWidgetGoals, changes)
+	changes: record(changesWidgetGoals, changes),
+	outdated
 });
 process.exit(0);

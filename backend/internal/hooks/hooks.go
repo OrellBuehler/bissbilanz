@@ -36,9 +36,6 @@ func Handle(e *web.Event, resolve web.Resolve) (*web.Response, error) {
 	return response, err
 }
 
-// MinClientVersions is the lowest app version the API still serves, per platform.
-var MinClientVersions = map[string]string{}
-
 var versionPattern = regexp.MustCompile(`^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:[-+].*)?$`)
 
 func parseVersion(s string) (v [3]int, ok bool) {
@@ -83,12 +80,20 @@ func clientVersion(e *web.Event, resolve web.Resolve) *web.Response {
 	if e.Locals.User != nil {
 		recordClientVersion(ctx, platform, version)
 	}
-	minimum := MinClientVersions[platform]
-	if min, ok := parseVersion(minimum); ok && older(current, min) {
-		return web.JSONStatus(426, js.NewObject("error", "Update required", "code", "client_update_required",
-			"platform", platform, "minVersion", minimum)).Set("X-Client-Min-Version", minimum)
+	if response := updateRequired(platform, current, minClientVersions); response != nil {
+		return response
 	}
 	return resolve(e)
+}
+
+// updateRequired is the answer to an app older than its platform's minimum, else nil.
+func updateRequired(platform string, current [3]int, minimums map[string]string) *web.Response {
+	minimum := minimums[platform]
+	if min, ok := parseVersion(minimum); !ok || !older(current, min) {
+		return nil
+	}
+	return web.JSONStatus(426, js.NewObject("error", "Update required", "code", "client_update_required",
+		"platform", platform, "minVersion", minimum)).Set("X-Client-Min-Version", minimum)
 }
 
 var recorded = struct {
