@@ -76,9 +76,10 @@ export function parseClientIdMetadata(
 		return undefined;
 	}
 
-	if (doc.token_endpoint_auth_method !== undefined && doc.token_endpoint_auth_method !== 'none') {
-		return undefined;
-	}
+	const methods = doc.token_endpoint_auth_methods_supported;
+	const legacy = doc.token_endpoint_auth_method;
+	if (methods === undefined && legacy !== undefined && legacy !== 'none') return undefined;
+	if (!includesOrAbsent(methods, 'none')) return undefined;
 	if (!includesOrAbsent(doc.grant_types, 'authorization_code')) return undefined;
 	if (!includesOrAbsent(doc.response_types, 'code')) return undefined;
 
