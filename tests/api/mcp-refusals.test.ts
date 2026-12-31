@@ -76,6 +76,13 @@ describe('refused MCP requests say why on their span', () => {
 		});
 	});
 
+	test('opening a session reads the body without cloning the request', async () => {
+		const clone = vi.spyOn(Request.prototype, 'clone');
+		await openSession();
+		expect(clone).not.toHaveBeenCalled();
+		clone.mockRestore();
+	});
+
 	test('an accepted request notes nothing', async () => {
 		await openSession();
 		expect(noted()).toEqual([]);

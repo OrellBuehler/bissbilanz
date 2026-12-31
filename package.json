@@ -156,7 +156,7 @@
 	},
 	"overrides": {
 		"rollup": "^4.59.0",
-		"js-yaml": "^4.3.2",
+		"js-yaml": "^4.3.3",
 		"axios": "^1.15.0",
 		"effect": "^3.20.0",
 		"protobufjs": "^7.5.5",

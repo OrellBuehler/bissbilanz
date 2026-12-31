@@ -1,0 +1,7258 @@
+[
+ {
+  "env": {},
+  "problems": [
+   "DATABASE_URL is required",
+   "SESSION_SECRET is required",
+   "PUBLIC_APP_URL is required",
+   "Configure at least one way to sign in: LOCAL_ACCOUNTS_ENABLED=true, INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)"
+  ],
+  "config": {
+   "database": {
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {},
+   "app": {
+    "secureCookies": false,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": false,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test"
+  },
+  "problems": [
+   "Configure at least one way to sign in: LOCAL_ACCOUNTS_ENABLED=true, INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": false,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "short",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true"
+  },
+  "problems": [
+   "SESSION_SECRET must be at least 32 characters"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "short"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "   ",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true"
+  },
+  "problems": [
+   "SESSION_SECRET is required",
+   "SESSION_SECRET must be at least 32 characters"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "   "
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "mysql://x",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true"
+  },
+  "problems": [
+   "DATABASE_URL must be a postgres:// connection string"
+  ],
+  "config": {
+   "database": {
+    "url": "mysql://x",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgresql://x",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgresql://x",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "INFOMANIAK_CLIENT_ID": "a",
+   "INFOMANIAK_CLIENT_SECRET": "b",
+   "INFOMANIAK_REDIRECT_URI": "c"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {
+    "clientId": "a",
+    "clientSecret": "b",
+    "redirectUri": "c"
+   },
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": false,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "INFOMANIAK_CLIENT_ID": "a"
+  },
+  "problems": [
+   "INFOMANIAK_CLIENT_ID, INFOMANIAK_CLIENT_SECRET, INFOMANIAK_REDIRECT_URI must be set together (or all left unset)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {
+    "clientId": "a"
+   },
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": false,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "GOOGLE_CLIENT_ID": "a"
+  },
+  "problems": [
+   "Configure at least one way to sign in: LOCAL_ACCOUNTS_ENABLED=true, INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)",
+   "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together (or both left unset)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {
+    "clientId": "a"
+   },
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": false,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "GOOGLE_CLIENT_ID": "a",
+   "GOOGLE_CLIENT_SECRET": "b"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {
+    "clientId": "a",
+    "clientSecret": "b"
+   },
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": false,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "APPLE_SERVICES_ID": "a",
+   "APPLE_TEAM_ID": "b",
+   "APPLE_KEY_ID": "c",
+   "APPLE_PRIVATE_KEY": "d"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {
+    "servicesId": "a",
+    "teamId": "b",
+    "keyId": "c",
+    "privateKey": "d"
+   },
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": false,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "APPLE_SERVICES_ID": "a",
+   "APPLE_TEAM_ID": "b",
+   "APPLE_KEY_ID": "",
+   "APPLE_PRIVATE_KEY": "d"
+  },
+  "problems": [
+   "Configure at least one way to sign in: LOCAL_ACCOUNTS_ENABLED=true, INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)",
+   "APPLE_SERVICES_ID, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY must be set together (or all left unset)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {
+    "servicesId": "a",
+    "teamId": "b",
+    "keyId": "",
+    "privateKey": "d"
+   },
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": false,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "TRUE"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": " true "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "yes"
+  },
+  "problems": [
+   "LOCAL_ACCOUNTS_ENABLED must be true or false",
+   "Configure at least one way to sign in: LOCAL_ACCOUNTS_ENABLED=true, INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": false,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "false"
+  },
+  "problems": [
+   "Configure at least one way to sign in: LOCAL_ACCOUNTS_ENABLED=true, INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": false,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": ""
+  },
+  "problems": [
+   "Configure at least one way to sign in: LOCAL_ACCOUNTS_ENABLED=true, INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": false,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "LOCAL_SIGNUP_ENABLED": "TRUE"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "LOCAL_SIGNUP_ENABLED": "false"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "LOCAL_SIGNUP_ENABLED": "no"
+  },
+  "problems": [
+   "LOCAL_SIGNUP_ENABLED must be true or false"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "LOCAL_SIGNUP_ENABLED": " "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "SIGNUP_ALLOWED_EMAILS": "a@b.ch, @c.ch"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": [
+     "a@b.ch",
+     "@c.ch"
+    ]
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "SIGNUP_ALLOWED_EMAILS": "x"
+  },
+  "problems": [
+   "SIGNUP_ALLOWED_EMAILS entry \"x\" must be an address (me@example.com) or a domain (@example.com)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": [
+     "x"
+    ]
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "SIGNUP_ALLOWED_EMAILS": "a@b"
+  },
+  "problems": [
+   "SIGNUP_ALLOWED_EMAILS entry \"a@b\" must be an address (me@example.com) or a domain (@example.com)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": [
+     "a@b"
+    ]
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "SIGNUP_ALLOWED_EMAILS": " , "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "SIGNUP_ALLOWED_EMAILS": "@c.ch,b c@d.ch"
+  },
+  "problems": [
+   "SIGNUP_ALLOWED_EMAILS entry \"b c@d.ch\" must be an address (me@example.com) or a domain (@example.com)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": [
+     "@c.ch",
+     "b c@d.ch"
+    ]
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": false
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "SIGNUP_ALLOWED_EMAILS": "@c.ch",
+   "LOCAL_SIGNUP_ENABLED": "true"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": [
+     "@c.ch"
+    ]
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "VAPID_PUBLIC_KEY": "a"
+  },
+  "problems": [
+   "VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT must be set together (or all left unset)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {
+    "publicKey": "a"
+   },
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "VAPID_PUBLIC_KEY": " a ",
+   "VAPID_PRIVATE_KEY": "b",
+   "VAPID_SUBJECT": "mailto:x"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {
+    "publicKey": "a",
+    "privateKey": "b",
+    "subject": "mailto:x"
+   },
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "VAPID_PUBLIC_KEY": "a",
+   "VAPID_PRIVATE_KEY": "b",
+   "VAPID_SUBJECT": "http://x"
+  },
+  "problems": [
+   "VAPID_SUBJECT must be a mailto: or https:// URL"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {
+    "publicKey": "a",
+    "privateKey": "b",
+    "subject": "http://x"
+   },
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "APNS_KEY_ID": "ABCDEFGHIJ",
+   "APNS_TEAM_ID": "0123456789",
+   "APNS_PRIVATE_KEY": " -----BEGIN PRIVATE KEY-----\nx ",
+   "APNS_BUNDLE_ID": "com.example.app"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {
+    "keyId": "ABCDEFGHIJ",
+    "teamId": "0123456789",
+    "privateKey": "-----BEGIN PRIVATE KEY-----\nx",
+    "bundleId": "com.example.app"
+   },
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "APNS_KEY_ID": "abc",
+   "APNS_TEAM_ID": "0123456789",
+   "APNS_PRIVATE_KEY": "x",
+   "APNS_BUNDLE_ID": "x"
+  },
+  "problems": [
+   "APNS_KEY_ID must be the 10-character identifier from the developer account",
+   "APNS_PRIVATE_KEY must be the contents of the .p8 key file",
+   "APNS_BUNDLE_ID must be the iOS app bundle id, such as com.example.app"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {
+    "keyId": "abc",
+    "teamId": "0123456789",
+    "privateKey": "x",
+    "bundleId": "x"
+   },
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "APNS_KEY_ID": "ABCDEFGHIJ"
+  },
+  "problems": [
+   "APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY, APNS_BUNDLE_ID must be set together (or all left unset)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {
+    "keyId": "ABCDEFGHIJ"
+   },
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": "claude-x-1"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-x-1",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": " claude-x-1 ",
+   "OPENROUTER_API_KEY": "k",
+   "ANTHROPIC_API_KEY": " k "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "apiKey": "k",
+    "model": "claude-x-1",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": true
+   },
+   "openrouter": {
+    "apiKey": "k"
+   },
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": "gpt"
+  },
+  "problems": [
+   "CLAUDE_MODEL must look like claude-<name>"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "gpt",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": " gpt ",
+   "OPENROUTER_API_KEY": "k",
+   "ANTHROPIC_API_KEY": " k "
+  },
+  "problems": [
+   "CLAUDE_MODEL must look like claude-<name>"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "apiKey": "k",
+    "model": "gpt",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": true
+   },
+   "openrouter": {
+    "apiKey": "k"
+   },
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": "openrouter:a/b"
+  },
+  "problems": [
+   "CLAUDE_MODEL names an OpenRouter model, so OPENROUTER_API_KEY is required"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "openrouter:a/b",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": " openrouter:a/b ",
+   "OPENROUTER_API_KEY": "k",
+   "ANTHROPIC_API_KEY": " k "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "apiKey": "k",
+    "model": "openrouter:a/b",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": true
+   },
+   "openrouter": {
+    "apiKey": "k"
+   },
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": "openrouter:a/b:free"
+  },
+  "problems": [
+   "CLAUDE_MODEL names an OpenRouter model, so OPENROUTER_API_KEY is required"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "openrouter:a/b:free",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": " openrouter:a/b:free ",
+   "OPENROUTER_API_KEY": "k",
+   "ANTHROPIC_API_KEY": " k "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "apiKey": "k",
+    "model": "openrouter:a/b:free",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": true
+   },
+   "openrouter": {
+    "apiKey": "k"
+   },
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": "openrouter:a/b:online"
+  },
+  "problems": [
+   "CLAUDE_MODEL must look like openrouter:<author>/<model> (not :online)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "openrouter:a/b:online",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": " openrouter:a/b:online ",
+   "OPENROUTER_API_KEY": "k",
+   "ANTHROPIC_API_KEY": " k "
+  },
+  "problems": [
+   "CLAUDE_MODEL must look like openrouter:<author>/<model> (not :online)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "apiKey": "k",
+    "model": "openrouter:a/b:online",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": true
+   },
+   "openrouter": {
+    "apiKey": "k"
+   },
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": "openrouter:a/b:x.y"
+  },
+  "problems": [
+   "CLAUDE_MODEL must look like openrouter:<author>/<model> (not :online)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "openrouter:a/b:x.y",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": " openrouter:a/b:x.y ",
+   "OPENROUTER_API_KEY": "k",
+   "ANTHROPIC_API_KEY": " k "
+  },
+  "problems": [
+   "CLAUDE_MODEL must look like openrouter:<author>/<model> (not :online)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "apiKey": "k",
+    "model": "openrouter:a/b:x.y",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": true
+   },
+   "openrouter": {
+    "apiKey": "k"
+   },
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": "openrouter:a"
+  },
+  "problems": [
+   "CLAUDE_MODEL must look like openrouter:<author>/<model> (not :online)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "openrouter:a",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": " openrouter:a ",
+   "OPENROUTER_API_KEY": "k",
+   "ANTHROPIC_API_KEY": " k "
+  },
+  "problems": [
+   "CLAUDE_MODEL must look like openrouter:<author>/<model> (not :online)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "apiKey": "k",
+    "model": "openrouter:a",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": true
+   },
+   "openrouter": {
+    "apiKey": "k"
+   },
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": "openrouter:a/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "problems": [
+   "CLAUDE_MODEL names an OpenRouter model, so OPENROUTER_API_KEY is required"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "openrouter:a/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": " openrouter:a/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ",
+   "OPENROUTER_API_KEY": "k",
+   "ANTHROPIC_API_KEY": " k "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "apiKey": "k",
+    "model": "openrouter:a/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": true
+   },
+   "openrouter": {
+    "apiKey": "k"
+   },
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": "openrouter:a/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "problems": [
+   "CLAUDE_MODEL must look like openrouter:<author>/<model> (not :online)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "openrouter:a/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MODEL": " openrouter:a/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ",
+   "OPENROUTER_API_KEY": "k",
+   "ANTHROPIC_API_KEY": " k "
+  },
+  "problems": [
+   "CLAUDE_MODEL must look like openrouter:<author>/<model> (not :online)"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "apiKey": "k",
+    "model": "openrouter:a/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": true
+   },
+   "openrouter": {
+    "apiKey": "k"
+   },
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD": "0"
+  },
+  "problems": [
+   "CLAUDE_DEFAULT_USER_BUDGET_USD must be a number between 0 and CLAUDE_GLOBAL_MONTHLY_BUDGET_USD"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 0,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_DEFAULT_USER_BUDGET_USD": "0"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 0,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD": "10000"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 10000,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_DEFAULT_USER_BUDGET_USD": "10000"
+  },
+  "problems": [
+   "CLAUDE_DEFAULT_USER_BUDGET_USD must be a number between 0 and CLAUDE_GLOBAL_MONTHLY_BUDGET_USD"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10000,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD": "10001"
+  },
+  "problems": [
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD must be a number between 0 and 10000"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 10001,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_DEFAULT_USER_BUDGET_USD": "10001"
+  },
+  "problems": [
+   "CLAUDE_DEFAULT_USER_BUDGET_USD must be a number between 0 and CLAUDE_GLOBAL_MONTHLY_BUDGET_USD"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10001,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD": "-1"
+  },
+  "problems": [
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD must be a number between 0 and 10000"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": -1,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_DEFAULT_USER_BUDGET_USD": "-1"
+  },
+  "problems": [
+   "CLAUDE_DEFAULT_USER_BUDGET_USD must be a number between 0 and CLAUDE_GLOBAL_MONTHLY_BUDGET_USD"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": -1,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD": "x"
+  },
+  "problems": [
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD must be a number between 0 and 10000"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_DEFAULT_USER_BUDGET_USD": "x"
+  },
+  "problems": [
+   "CLAUDE_DEFAULT_USER_BUDGET_USD must be a number between 0 and CLAUDE_GLOBAL_MONTHLY_BUDGET_USD"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD": "5"
+  },
+  "problems": [
+   "CLAUDE_DEFAULT_USER_BUDGET_USD must be a number between 0 and CLAUDE_GLOBAL_MONTHLY_BUDGET_USD"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 5,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_DEFAULT_USER_BUDGET_USD": "5"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 5,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD": "1e3"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 1000,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_DEFAULT_USER_BUDGET_USD": "1e3"
+  },
+  "problems": [
+   "CLAUDE_DEFAULT_USER_BUDGET_USD must be a number between 0 and CLAUDE_GLOBAL_MONTHLY_BUDGET_USD"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 1000,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD": " 7.5 "
+  },
+  "problems": [
+   "CLAUDE_DEFAULT_USER_BUDGET_USD must be a number between 0 and CLAUDE_GLOBAL_MONTHLY_BUDGET_USD"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 7.5,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_DEFAULT_USER_BUDGET_USD": " 7.5 "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 7.5,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD": "Infinity"
+  },
+  "problems": [
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD must be a number between 0 and 10000"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_DEFAULT_USER_BUDGET_USD": "Infinity"
+  },
+  "problems": [
+   "CLAUDE_DEFAULT_USER_BUDGET_USD must be a number between 0 and CLAUDE_GLOBAL_MONTHLY_BUDGET_USD"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_GLOBAL_MONTHLY_BUDGET_USD": "0x10"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 16,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_DEFAULT_USER_BUDGET_USD": "0x10"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 16,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_EFFORT": "low"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "low",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_EFFORT": "max"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "max",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_EFFORT": "Low"
+  },
+  "problems": [
+   "CLAUDE_EFFORT must be one of low, medium, high, xhigh, max"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_EFFORT": "x"
+  },
+  "problems": [
+   "CLAUDE_EFFORT must be one of low, medium, high, xhigh, max"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_ITERATIONS": "0"
+  },
+  "problems": [
+   "CLAUDE_MAX_ITERATIONS must be a whole number between 1 and 50"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 0,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_SEARCHES": "0"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 0,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_FETCHES": "0"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 0,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_ITERATIONS": "1"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 1,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_SEARCHES": "1"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 1,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_FETCHES": "1"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 1,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_ITERATIONS": "50"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 50,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_SEARCHES": "50"
+  },
+  "problems": [
+   "CLAUDE_MAX_WEB_SEARCHES must be a whole number between 0 and 10"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 50,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_FETCHES": "50"
+  },
+  "problems": [
+   "CLAUDE_MAX_WEB_FETCHES must be a whole number between 0 and 10"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 50,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_ITERATIONS": "51"
+  },
+  "problems": [
+   "CLAUDE_MAX_ITERATIONS must be a whole number between 1 and 50"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 51,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_SEARCHES": "51"
+  },
+  "problems": [
+   "CLAUDE_MAX_WEB_SEARCHES must be a whole number between 0 and 10"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 51,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_FETCHES": "51"
+  },
+  "problems": [
+   "CLAUDE_MAX_WEB_FETCHES must be a whole number between 0 and 10"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 51,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_ITERATIONS": "1.5"
+  },
+  "problems": [
+   "CLAUDE_MAX_ITERATIONS must be a whole number between 1 and 50"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 1.5,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_SEARCHES": "1.5"
+  },
+  "problems": [
+   "CLAUDE_MAX_WEB_SEARCHES must be a whole number between 0 and 10"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 1.5,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_FETCHES": "1.5"
+  },
+  "problems": [
+   "CLAUDE_MAX_WEB_FETCHES must be a whole number between 0 and 10"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 1.5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_ITERATIONS": "x"
+  },
+  "problems": [
+   "CLAUDE_MAX_ITERATIONS must be a whole number between 1 and 50"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_SEARCHES": "x"
+  },
+  "problems": [
+   "CLAUDE_MAX_WEB_SEARCHES must be a whole number between 0 and 10"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_FETCHES": "x"
+  },
+  "problems": [
+   "CLAUDE_MAX_WEB_FETCHES must be a whole number between 0 and 10"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_ITERATIONS": " 3 "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 3,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_SEARCHES": " 3 "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 3,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_FETCHES": " 3 "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 3,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_ITERATIONS": "10"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 10,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_SEARCHES": "10"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 10,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_FETCHES": "10"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 10,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_ITERATIONS": "11"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 11,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_SEARCHES": "11"
+  },
+  "problems": [
+   "CLAUDE_MAX_WEB_SEARCHES must be a whole number between 0 and 10"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 11,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "CLAUDE_MAX_WEB_FETCHES": "11"
+  },
+  "problems": [
+   "CLAUDE_MAX_WEB_FETCHES must be a whole number between 0 and 10"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 11,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "SWISS_FOOD_DATABASE_ENABLED": "true"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "SWISS_FOOD_DATABASE_ENABLED": "FALSE"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": false
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "SWISS_FOOD_DATABASE_ENABLED": "off"
+  },
+  "problems": [
+   "SWISS_FOOD_DATABASE_ENABLED must be true or false"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "SWISS_FOOD_DATABASE_ENABLED": ""
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "TEST_MODE": "true"
+  },
+  "problems": [
+   "TEST_AUTH_TOKEN is required when TEST_MODE is enabled"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": true,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "TEST_MODE": "true",
+   "NODE_ENV": "production",
+   "TEST_AUTH_TOKEN": "t"
+  },
+  "problems": [
+   "TEST_MODE must not be enabled in production"
+  ],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": true,
+   "testAuthToken": "t",
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "TEST_MODE": "true",
+   "TEST_AUTH_TOKEN": "t",
+   "TEST_USER_ID": "u"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": true,
+   "testAuthToken": "t",
+   "testUserId": "u"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "TEST_MODE": "TRUE"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "MCP_ENDPOINT_ENABLED": "true",
+   "APP_VERSION": "1.2.3",
+   "FDC_API_KEY": " f "
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "1.2.3"
+   },
+   "mcp": {
+    "enabled": true
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {
+    "apiKey": "f"
+   },
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "http://localhost:4000",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "APP_VERSION": ""
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 5,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 30000,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "bissbilanz"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "http://localhost:4000",
+    "secureCookies": false,
+    "version": ""
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ },
+ {
+  "env": {
+   "DATABASE_URL": "postgres://u:p@h/db",
+   "SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "PUBLIC_APP_URL": "https://app.test",
+   "LOCAL_ACCOUNTS_ENABLED": "true",
+   "DATABASE_POOL_MAX": "9",
+   "DATABASE_IDLE_TIMEOUT_SECONDS": "x",
+   "DATABASE_STATEMENT_TIMEOUT_MS": "",
+   "DATABASE_APPLICATION_NAME": "n"
+  },
+  "problems": [],
+  "config": {
+   "database": {
+    "url": "postgres://u:p@h/db",
+    "poolMax": 9,
+    "idleTimeoutSeconds": 300,
+    "connectTimeoutSeconds": 10,
+    "statementTimeoutMs": 0,
+    "maxLifetimeSeconds": 1800,
+    "applicationName": "n"
+   },
+   "infomaniak": {},
+   "google": {},
+   "apple": {},
+   "session": {
+    "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "app": {
+    "url": "https://app.test",
+    "secureCookies": true,
+    "version": "dev"
+   },
+   "mcp": {
+    "enabled": false
+   },
+   "signup": {
+    "allowedEmails": null
+   },
+   "localAccounts": {
+    "enabled": true,
+    "signup": true
+   },
+   "push": {},
+   "apns": {},
+   "claude": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "maxIterations": 20,
+    "maxWebSearches": 8,
+    "maxWebFetches": 5,
+    "globalMonthlyBudgetUsd": 90,
+    "defaultUserBudgetUsd": 10,
+    "configured": false
+   },
+   "openrouter": {},
+   "fdc": {},
+   "swissFoods": {
+    "enabled": true
+   },
+   "testMode": false,
+   "testUserId": "00000000-0000-0000-0000-000000000001"
+  }
+ }
+]

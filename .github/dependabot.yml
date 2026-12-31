@@ -28,6 +28,12 @@ updates:
           - 'testcontainers'
           - '@testcontainers/*'
 
+  # Go (backend)
+  - package-ecosystem: 'gomod'
+    directory: '/backend'
+    schedule:
+      interval: 'weekly'
+
   # Gradle (Kotlin Multiplatform / Android)
   # Every mobile/** PR costs two macOS runner slots (iOS build + Swift CodeQL)
   # out of the five a personal account gets, so a burst of six single-dep PRs

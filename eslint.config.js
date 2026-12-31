@@ -20,7 +20,8 @@ export default ts.config(
 			'.worktrees/**',
 			'.stryker-tmp/**',
 			'static/**',
-			'store/**'
+			'store/**',
+			'backend/.parity/**'
 		]
 	},
 	js.configs.recommended,

@@ -1,0 +1,232 @@
+{
+	"importMixed": [
+		{
+			"servingSize": 33.3,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "MÜSLI",
+			"brand": " haus "
+		},
+		{
+			"servingSize": 33.4,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Müsli",
+			"brand": "Haus",
+			"sodium": 0.123456,
+			"additives": [
+				"en:e1"
+			],
+			"categoriesTags": [
+				"en:breakfast-cereals"
+			],
+			"rating": 4,
+			"isFavorite": true
+		},
+		{
+			"servingSize": 33.3,
+			"servingUnit": "ml",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Müsli"
+		},
+		{
+			"servingSize": 1,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Zink",
+			"barcode": ""
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Anderer Quark",
+			"barcode": " 40000002 "
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Zink Riegel",
+			"barcode": "40000003"
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Neu",
+			"barcode": "40000004"
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Neu zwei",
+			"barcode": "40000004"
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Neu zwei"
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": " neu ",
+			"brand": ""
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "quark"
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "İ 🥣",
+			"brand": null
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "i̇ 🥣"
+		}
+	],
+	"importAgain": [
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Neu"
+		},
+		{
+			"servingSize": 33.4,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Müsli",
+			"brand": "Haus"
+		}
+	],
+	"importNothing": [],
+	"importBroken": [
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Vor dem Fehler"
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "a\u0000b"
+		}
+	],
+	"importTaken": [
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Nach dem Fehler"
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Padded",
+			"barcode": " 40000009 "
+		},
+		{
+			"servingSize": 100,
+			"servingUnit": "g",
+			"calories": 100.555,
+			"protein": 1.005,
+			"carbs": 10,
+			"fat": 2,
+			"fiber": 0,
+			"name": "Padded too",
+			"barcode": "40000009"
+		}
+	]
+}

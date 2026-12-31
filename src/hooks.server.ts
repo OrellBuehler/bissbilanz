@@ -55,6 +55,8 @@ if (PUBLIC_SENTRY_DSN && PUBLIC_SENTRY_ENVIRONMENT) {
 		dsn: PUBLIC_SENTRY_DSN,
 		environment: PUBLIC_SENTRY_ENVIRONMENT,
 		release: sentryRelease(config.app.version),
+		// Behind the Go server this process only renders pages; Go tags its own events "go".
+		initialScope: { tags: { backend: process.env.PAGES_ONLY === 'true' ? 'pages' : 'typescript' } },
 		tracesSampleRate: import.meta.env.DEV ? 1.0 : 0.2,
 		beforeSendLog: (log) => (import.meta.env.DEV ? log : null)
 	});
@@ -73,6 +75,9 @@ async function startServer() {
 	if (problems.length > 0) {
 		throw new Error(`Invalid environment configuration:\n- ${problems.join('\n- ')}`);
 	}
+	// Behind the Go server this process only renders pages; migrations, clean-ups
+	// and the background workers run there.
+	if (process.env.PAGES_ONLY === 'true') return;
 	if (!migrationsRan) {
 		await runMigrations();
 		migrationsRan = true;
@@ -127,10 +132,17 @@ const PRELOADED_FONTS = /\/geist(-mono)?-latin-wght-normal\.[^/]*\.woff2$/;
 const preloadAsset = ({ type, path }: { type: string; path: string }) =>
 	type === 'js' || type === 'css' || (type === 'font' && PRELOADED_FONTS.test(path));
 
-const paraglideHandle: Handle = ({ event, resolve }) =>
-	paraglideMiddleware(event.request, ({ request: localizedRequest, locale }) => {
-		// Typed read-only since SvelteKit 3, but routes must see the de-localized request.
-		(event as { request: Request }).request = localizedRequest;
+// The middleware clones the request it is given, and Bun keeps a signed-in
+// request with a cloned body in memory for good. So it gets one without the body,
+// and the routes read the original.
+const paraglideHandle: Handle = ({ event, resolve }) => {
+	const { request } = event;
+	const bodiless = new Request(request.url, { method: request.method, headers: request.headers });
+	return paraglideMiddleware(bodiless, ({ request: localizedRequest, locale }) => {
+		if (localizedRequest.url !== request.url) {
+			// Typed read-only since SvelteKit 3, but routes must see the de-localized request.
+			(event as { request: Request }).request = new Request(localizedRequest.url, request);
+		}
 		return resolve(event, {
 			transformPageChunk: ({ html }) => {
 				const page = html.replace('%lang%', locale);
@@ -139,6 +151,7 @@ const paraglideHandle: Handle = ({ event, resolve }) =>
 			preload: preloadAsset
 		});
 	});
+};
 
 const CORS_HEADERS = {
 	'Access-Control-Allow-Origin': '*',

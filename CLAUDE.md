@@ -128,6 +128,15 @@ scripts/api/verify.sh           # Full API stability gate, same as CI (needs Doc
 
 Routes under `src/routes/api/`, `src/lib/server/validation/` and the MCP tools are a public contract: additive changes only, never remove/rename/tighten, semantic changes are breaking, and migrations are expand/contract (no `DROP`/`RENAME`/type change in the release that stops using the column). Validate inputs with Zod, regenerate with `bun run api:generate`, and run `scripts/api/verify.sh` before a PR that touches routes, schemas, MCP tools or migrations. Every released app keeps working: `verify.sh` compares the spec with every release still served, and a new field shipped builds do not send back needs a recorded write in `tests/fixtures/shipped/writes.json`, so their saves never wipe it. Full rules (route conventions, response contracts, deprecation flow, deploy order, forced updates): `src/routes/api/CLAUDE.md`, `src/lib/server/CLAUDE.md` and `docs/api-stability.md`.
 
+### Go backend
+
+`backend/` is the Go server that answers the API, MCP, sign-in and uploads in production; SvelteKit renders the pages behind it. The TypeScript handlers under `src/routes/` and `src/lib/server/` stay: they are the reference the Go code is compared with, and the way back (`bun --smol ./build/index.js` runs them out of the same image). `bun run dev` runs the TypeScript server alone. How it works and how to port: `backend/README.md`; the plan, the switch and the known differences: `docs/plans/go-backend.md`.
+
+- **Every change to the server is made twice in the same pull request**, first in TypeScript, then in Go, with the same status, headers, body bytes and rows. That includes routes, validation, MCP tools, background jobs in `src/hooks.server.ts`, and server rules shared with the web. A fix for the live server is not done until the Go side has it.
+- After a change to Zod schemas, `schema.ts`, texts or constants, regenerate what Go derives from them (`backend/tools/export-*.ts` and the recorders in `backend/tools/vectors/`). Never edit those files by hand.
+- Add a scenario to `backend/parity/scenarios/` for what is new and run `bun backend/parity/run.ts` with `--coverage` (needs Docker). It must report no differences and list no route or documented status that nobody compares.
+- Migrations are written with Drizzle only. Both servers apply the same `drizzle/` files.
+
 ### Sign-in
 
 The code is in `src/lib/server/local-auth/`, the pages are `/login`, `/login/verify` and Settings › Security (`src/routes/(app)/settings/security/`), the texts `messages/sign-in/` (keys `signin_*`). Operators read `docs/self-hosting.md`.

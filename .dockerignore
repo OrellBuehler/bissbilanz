@@ -37,6 +37,9 @@ coverage
 # Paraglide generated (rebuilt during build)
 src/lib/paraglide
 
+# Comparison runs of the backend
+backend/.parity
+
 # Misc
 *.log
 .turbo
