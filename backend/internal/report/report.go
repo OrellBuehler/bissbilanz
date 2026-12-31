@@ -4,6 +4,7 @@ package report
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"regexp"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/getsentry/sentry-go"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weburl"
 )
 
@@ -39,24 +41,48 @@ func options(dsn, environment, version string) sentry.ClientOptions {
 
 func Flush(timeout time.Duration) { sentry.Flush(timeout) }
 
-type Option func(*sentry.Scope)
+// details is what the options of one report fill in.
+type details struct {
+	*sentry.Scope
+	extra sentry.Context
+}
+
+type Option func(*details)
 
 // Warning lowers the level from error.
-func Warning(s *sentry.Scope) { s.SetLevel(sentry.LevelWarning) }
+func Warning(d *details) { d.SetLevel(sentry.LevelWarning) }
 
-func Tag(name, value string) Option { return func(s *sentry.Scope) { s.SetTag(name, value) } }
+func Tag(name, value string) Option { return func(d *details) { d.SetTag(name, value) } }
 
 // Severe raises a message to the level error.
-func Severe(s *sentry.Scope) { s.SetLevel(sentry.LevelError) }
+func Severe(d *details) { d.SetLevel(sentry.LevelError) }
 
 // Fatal is the level of what ends a request or a task halfway.
-func Fatal(s *sentry.Scope) { s.SetLevel(sentry.LevelFatal) }
+func Fatal(d *details) { d.SetLevel(sentry.LevelFatal) }
 
 // Job tags the background job an error comes from.
 func Job(name string) Option { return Tag("job", name) }
 
+// Fingerprint groups events by its parts instead of by stack or text.
+func Fingerprint(parts ...string) Option {
+	return func(d *details) { d.SetFingerprint(parts) }
+}
+
 func Extra(name string, value any) Option {
-	return func(s *sentry.Scope) { s.SetContext("extra", sentry.Context{name: value}) }
+	if object, ok := value.(*js.Object); ok {
+		value = json.RawMessage(js.Stringify(object))
+	}
+	return func(d *details) { d.extra[name] = value }
+}
+
+func apply(s *sentry.Scope, options []Option) {
+	d := &details{s, sentry.Context{}}
+	for _, o := range options {
+		o(d)
+	}
+	if len(d.extra) > 0 {
+		s.SetContext("extra", d.extra)
+	}
 }
 
 func hub(ctx context.Context) *sentry.Hub {
@@ -71,9 +97,7 @@ func Error(ctx context.Context, err error, options ...Option) {
 	h := hub(ctx)
 	h.WithScope(func(s *sentry.Scope) {
 		describe(ctx, s, err)
-		for _, o := range options {
-			o(s)
-		}
+		apply(s, options)
 		h.CaptureException(err)
 	})
 }
@@ -83,9 +107,7 @@ func Message(ctx context.Context, text string, options ...Option) {
 	h := hub(ctx)
 	h.WithScope(func(s *sentry.Scope) {
 		s.SetLevel(sentry.LevelInfo)
-		for _, o := range options {
-			o(s)
-		}
+		apply(s, options)
 		h.CaptureMessage(text)
 	})
 }

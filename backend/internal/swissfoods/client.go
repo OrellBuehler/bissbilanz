@@ -13,8 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/getsentry/sentry-go"
-
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
@@ -197,7 +195,7 @@ func drift(ctx context.Context, path string, found issues) error {
 	found = found[:min(len(found), 5)]
 	if once("drift:" + digitRuns.ReplaceAllString(shape, ":id") + ":" + strings.Join(found, "|")) {
 		report.Message(ctx, "Swiss Food Composition Database answered in an unexpected shape",
-			report.Warning, func(s *sentry.Scope) { s.SetTag("job", "swiss-foods") },
+			report.Warning, report.Job("swiss-foods"),
 			report.Extra("path", path), report.Extra("issues", []string(found)))
 	}
 	return errUnavailable
