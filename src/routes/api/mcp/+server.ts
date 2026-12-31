@@ -120,9 +120,10 @@ function requestMethods(body: unknown): string {
 /** Lets the transport answer, and notes its reason when it refuses the request. */
 async function handleWith(
 	transport: WebStandardStreamableHTTPServerTransport,
-	request: Request
+	request: Request,
+	parsedBody?: unknown
 ): Promise<Response> {
-	const response = await transport.handleRequest(request);
+	const response = await transport.handleRequest(request, { parsedBody });
 	if (response.status < 400) return response;
 	return refused('transport', response, {
 		'mcp.refusal.message': (await refusalMessage(response)).slice(0, ATTRIBUTE_MAX_LENGTH)
@@ -244,10 +245,11 @@ export const POST: RequestHandler = async ({ request, url }) => {
 		return handleWith(transport, request);
 	}
 
-	// No session — validate this is an initialize request using a clone
+	// No session, so this must be an initialize request. The body is read once and
+	// handed on: a clone would stay in memory (see `paraglideHandle`).
 	let body: unknown;
 	try {
-		body = await request.clone().json();
+		body = await request.json();
 	} catch (err) {
 		Sentry.captureException(err, { level: 'warning' });
 		return refused('parse_error', jsonRpcError(400, -32700, 'Parse error: Invalid JSON'));
@@ -268,7 +270,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	}
 
 	const transport = await createSessionTransport(auth.userId);
-	return handleWith(transport, request);
+	return handleWith(transport, request, body);
 };
 
 export const GET: RequestHandler = async ({ request, url }) => {
