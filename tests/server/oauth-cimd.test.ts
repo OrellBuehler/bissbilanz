@@ -101,6 +101,15 @@ describe('parseClientIdMetadata', () => {
 		});
 	});
 
+	test('accepts a client that prefers private_key_jwt but also supports none', () => {
+		const doc = {
+			...DOC,
+			token_endpoint_auth_method: 'private_key_jwt',
+			token_endpoint_auth_methods_supported: ['none', 'private_key_jwt']
+		};
+		expect(parseClientIdMetadata(CLIENT_ID, doc)).toBeDefined();
+	});
+
 	test('accepts a minimal document', () => {
 		expect(
 			parseClientIdMetadata(CLIENT_ID, {
@@ -127,6 +136,7 @@ describe('parseClientIdMetadata', () => {
 		['javascript redirect', { ...DOC, redirect_uris: ['javascript:alert(1)'] }],
 		['http non-loopback redirect', { ...DOC, redirect_uris: ['http://example.com/cb'] }],
 		['confidential auth method', { ...DOC, token_endpoint_auth_method: 'client_secret_post' }],
+		['JWT only', { ...DOC, token_endpoint_auth_methods_supported: ['private_key_jwt'] }],
 		['no authorization_code grant', { ...DOC, grant_types: ['implicit'] }],
 		['no code response type', { ...DOC, response_types: ['token'] }],
 		['array body', [DOC]],
