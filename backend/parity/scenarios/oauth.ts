@@ -79,13 +79,15 @@ const codeOf = (t: Scenario, step: Step) => {
 
 const form = (fields: Record<string, string>) => new URLSearchParams(fields).toString();
 
+const tokenRequest = (fields: Record<string, string>, options: RequestOptions = {}) => ({
+	raw: form(fields).replace(/%7B%7Bref%3A(\d+)%7D%7D/g, '{{ref:$1}}'),
+	headers: FORM,
+	mask: TOKENS,
+	...options
+});
+
 const token = (t: Scenario, fields: Record<string, string>, options: RequestOptions = {}) =>
-	t.req(null, 'POST', '/api/oauth/token', {
-		raw: form(fields).replace(/%7B%7Bref%3A(\d+)%7D%7D/g, '{{ref:$1}}'),
-		headers: FORM,
-		mask: TOKENS,
-		...options
-	});
+	t.req(null, 'POST', '/api/oauth/token', tokenRequest(fields, options));
 
 const exchange = async (t: Scenario, user: User, clientId: string, secret?: string) => {
 	const redirected = await authorize(t, user, authorizeQuery(clientId));
@@ -433,16 +435,27 @@ scenario(
 		const user = await t.user({ empty: true });
 		const clientId = await addClient(t, 'alias', [REDIRECT]);
 		await approve(t, user, clientId);
-		const send = (raw: string | FormData, headers: Record<string, string> = FORM) =>
-			t.req(null, 'POST', '/token', {
-				raw,
-				headers: { accept: 'application/json', ...headers },
-				mask: TOKENS
-			});
-		await send(form({ grant_type: 'refresh_token', client_id: clientId, refresh_token: 'x' }));
+		const send = (fields: Record<string, string>, options: RequestOptions = {}) =>
+			t.req(null, 'POST', '/token', tokenRequest(fields, options));
+
+		const redirected = await authorize(t, user, authorizeQuery(clientId));
+		const fields = {
+			grant_type: 'authorization_code',
+			client_id: clientId,
+			redirect_uri: REDIRECT,
+			code: codeOf(t, redirected),
+			code_verifier: VERIFIER
+		};
+		const issued = await send(fields, { status: 200 });
+		await send(fields, { status: 400, note: 'used code' });
+		const renewal = { grant_type: 'refresh_token', client_id: clientId };
+		await send({ ...renewal, refresh_token: issued.ref('refresh_token') }, { status: 200 });
+		await send({ ...renewal, refresh_token: 'x' }, { status: 400 });
+		await send({ grant_type: 'password' }, { status: 400 });
+
 		const multipart = new FormData();
 		multipart.set('grant_type', 'refresh_token');
-		await t.req(null, 'POST', '/token', { raw: multipart, status: 500 });
+		await t.req(null, 'POST', '/token', { raw: multipart, status: 400 });
 		await t.req(null, 'POST', '/token', { body: { a: 1 }, status: 500 });
 		await t.req(user, 'POST', '/token', {
 			raw: 'a=1',
@@ -451,20 +464,6 @@ scenario(
 		await t.req(user, 'POST', '/token', { raw: 'a=1', headers: FORM });
 		await t.req(null, 'OPTIONS', '/token');
 		await t.req(null, 'GET', '/token', { status: 405 });
-
-		// Only a form hidden inside a value survives the trip.
-		const smuggled = await authorize(t, user, authorizeQuery(clientId));
-		const inner = form({
-			grant_type: 'authorization_code',
-			client_id: clientId,
-			redirect_uri: REDIRECT,
-			code_verifier: VERIFIER
-		});
-		await send(`a=${encodeURIComponent(`&${inner}&code=`)}${codeOf(t, smuggled)}`);
-		await send(`a=${encodeURIComponent(`&${inner}&code=`)}${codeOf(t, smuggled)}%26`);
-		await send(
-			`a=${encodeURIComponent('&grant_type=refresh_token&client_id=nobody&refresh_token=n&')}`
-		);
 	},
 	{ refusals: true }
 );
