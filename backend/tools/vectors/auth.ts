@@ -79,6 +79,20 @@ const documents: unknown[] = [
 	doc({ token_endpoint_auth_method: 'none' }),
 	doc({ token_endpoint_auth_method: 'client_secret_post' }),
 	doc({ token_endpoint_auth_method: null }),
+	doc({ token_endpoint_auth_methods_supported: ['none'] }),
+	doc({ token_endpoint_auth_methods_supported: ['private_key_jwt'] }),
+	doc({ token_endpoint_auth_methods_supported: [] }),
+	doc({ token_endpoint_auth_methods_supported: null }),
+	doc({ token_endpoint_auth_methods_supported: 'none' }),
+	doc({
+		token_endpoint_auth_method: 'private_key_jwt',
+		token_endpoint_auth_methods_supported: ['none', 'private_key_jwt']
+	}),
+	doc({
+		token_endpoint_auth_method: 'none',
+		token_endpoint_auth_methods_supported: ['private_key_jwt']
+	}),
+	doc({ token_endpoint_auth_method: null, token_endpoint_auth_methods_supported: ['none'] }),
 	doc({ grant_types: ['refresh_token', 'authorization_code'] }),
 	doc({ grant_types: [] }),
 	doc({ grant_types: null }),
