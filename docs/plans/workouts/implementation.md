@@ -224,7 +224,7 @@ Folder `training-data/` at the repo root, next to `analytics-parity/`. `docs/pla
 
 ## 4. Shared rules
 
-iOS already runs Kotlin rules through the linked `shared.framework` (`LocalInsights.swift`). So: **two implementations, TypeScript and Kotlin; iOS calls Kotlin.** Swift gets its own copy only where `PhoneShared` needs it, because the widget extension does not link the framework.
+iOS already runs Kotlin rules through the linked `shared.framework` (`LocalInsights.swift`). So: **two implementations, TypeScript and Kotlin; iOS calls Kotlin.** Swift gets its own copy only where `PhoneShared` needs it, because the widget extension does not link the framework. A rule the server itself applies (`training-calories`, `training-match`) also needs a Go port, tested against the same fixture.
 
 | Fixture in `tests/fixtures/shared/` | Functions                                                                        | Swift                                           |
 | ----------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -246,7 +246,7 @@ iOS already runs Kotlin rules through the linked `shared.framework` (`LocalInsig
 
 ## 5. Phases
 
-**In every PR.** Server: Zod schema, `openapi.ts`, contract test, sync fixtures, `scripts/api/verify.sh`. Web: Playwright on a phone width, EN and DE, light and dark. Android: Robolectric and new screenshot goldens. iOS: `ios-gate` green, snapshots recorded by the workflow. Sizes name a past PR; #597 (sync server and both apps) had 48 files, #606 (web) 29, #613 (Android) 34, #612 (iOS) 20.
+**In every PR.** Server: Zod schema, `openapi.ts`, contract test, sync fixtures, `scripts/api/verify.sh`, and the same change in Go in the same PR (`backend/internal/training/`; closures of the Zod schemas in `backend/internal/zod/fns_training.go`; a scenario in `backend/parity/scenarios/training.ts`; rules in `backend/README.md`). Web: Playwright on a phone width, EN and DE, light and dark. Android: Robolectric and new screenshot goldens. iOS: `ios-gate` green, snapshots recorded by the workflow. Sizes name a past PR; #597 (sync server and both apps) had 48 files, #606 (web) 29, #613 (Android) 34, #612 (iOS) 20.
 
 **Order in a phase:** first the rules or server PR, then web, Android and iOS in parallel. Reminders (#722 to #724) and nutrient references were built like this.
 

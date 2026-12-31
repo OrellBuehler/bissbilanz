@@ -1,4 +1,11 @@
 import { strToU8, zipSync, type Zippable } from 'fflate';
+import {
+	exerciseDoc,
+	fullSessionDoc,
+	goalDoc,
+	planDoc,
+	sessionDoc
+} from '../../../tests/helpers/training';
 import { scenario, type Scenario, type User } from '../lib/scenario';
 
 type Fields = Record<string, string | { name: string; content: Uint8Array | string }>;
@@ -53,6 +60,14 @@ const food = (t: Scenario, name: string, more: Record<string, unknown> = {}) => 
 	carbs: 20,
 	fat: 5,
 	fiber: 1,
+	...more
+});
+
+const workout = (id: string, more: Record<string, unknown> = {}) => ({
+	id,
+	date: '2026-04-01',
+	startedAt: '2026-04-01T18:00:00+02:00',
+	doc: sessionDoc(),
 	...more
 });
 
@@ -224,6 +239,28 @@ const archive = (t: Scenario, mine: User, other: User) => {
 			},
 			{ id: id('r3'), kind: 'meal', time: '12:30', weekdays: [6], mealType: 'x' },
 			{ id: id('r3'), kind: 'weight', time: '13:00', weekdays: [6] }
+		],
+		trainingSessions: [
+			workout(id('w1'), { netKcal: 200, endedAt: '2026-04-01T19:00:00+02:00' }),
+			workout(id('w1').toUpperCase(), { netKcal: 201 }),
+			workout(id('w2'), { createdAt: '2020-01-01T00:00:00Z', doc: fullSessionDoc() }),
+			workout(mine.ids.workoutRun),
+			workout(other.ids.workoutRun)
+		],
+		trainingPlans: [
+			{ id: id('p1'), name: ' Plan ', doc: planDoc() },
+			{ id: id('p2'), name: 'Alt', archived: true, doc: { repeat: 'rotation', days: [] } }
+		],
+		trainingGoals: [
+			{ id: id('g1'), startDate: '2026-03-02', mainGoal: 'health', doc: goalDoc() },
+			{ id: id('g1'), startDate: '2026-03-09', mainGoal: 'health', doc: goalDoc() }
+		],
+		trainingExercises: [
+			{ id: id('x1'), name: 'Eigene', doc: exerciseDoc() },
+			{ id: mine.ids.exerciseOwn, name: 'there', doc: exerciseDoc() }
+		],
+		trainingMeasurements: [
+			{ id: id('m1'), kind: 'knee_to_wall', date: '2026-03-02', value: 10.1, side: 'right' }
 		]
 	};
 };
@@ -322,6 +359,21 @@ scenario('what the schema refuses', async (t) => {
 			],
 			weightEntries: Array.from({ length: 80 }, () => ({}))
 		})
+	);
+	await post(
+		t,
+		user,
+		JSON.stringify({
+			trainingSessions: [workout('x'), workout(t.id('w'), { endedAt: '2026-04-01T00:00:00Z' }), {}],
+			trainingPlans: [{ id: t.id('p'), name: '', doc: {} }],
+			trainingGoals: [
+				{ id: t.id('g'), startDate: '2026-03-03', mainGoal: 'health', doc: goalDoc() },
+				{ id: 'x', startDate: '2026-03-03', mainGoal: 'health', doc: goalDoc() }
+			],
+			trainingExercises: 'x',
+			trainingMeasurements: [null]
+		}),
+		{ mode: 'commit' }
 	);
 	await post(t, user, JSON.stringify({}), { mode: 'commit' });
 	await post(t, user, JSON.stringify({ formatVersion: 99 }), { mode: 'commit' });

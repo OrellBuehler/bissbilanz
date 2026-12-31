@@ -15,7 +15,7 @@ const src = join(root, 'src');
 
 /** The first pattern that matches a path below src decides; '-' is ported elsewhere or not at all. */
 const map: [RegExp, string][] = [
-	[/^lib\/server\/(schema|types|validation\/|openapi)/, '-'],
+	[/^lib\/server\/(schema|types|validation\/|openapi)|^lib\/training\/types/, '-'],
 	[/^lib\/paraglide/, 'messages'],
 	[/^hooks\.server|^routes\/(sitemap)|^lib\/help/, '-'],
 	[/^lib\/server\/(db|db-chunks|db-retry|pg-errors)\.ts/, 'db'],
@@ -91,6 +91,9 @@ const map: [RegExp, string][] = [
 	[/^(lib\/server|routes\/api)\/weight/, 'weight'],
 	[/^(lib\/server|routes\/api)\/meal-types/, 'mealtypes'],
 	[/^(lib\/server|routes\/api)\/reminders/, 'reminders'],
+
+	[/^lib\/training\/preferences/, 'preferences'],
+	[/^lib\/server\/training|^routes\/api\/training/, 'training'],
 
 	[/^lib\/server\/(ownership|eaten-entries|exclusive)\.ts/, 'ownership'],
 	[

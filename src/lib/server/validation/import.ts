@@ -169,7 +169,7 @@ export const importReminderSchema = z.object({
 	enabled: z.boolean().nullish()
 });
 
-const trainingRow = <T extends z.ZodType>(row: T) => z.object({ id: uuid.toLowerCase() }).and(row);
+const trainingId = { id: uuid.toLowerCase() };
 
 /**
  * The subset of a Bissbilanz export archive that can be restored. Unknown keys
@@ -189,11 +189,11 @@ export const importArchiveSchema = z.object({
 	sleepEntries: z.array(importSleepEntrySchema).optional(),
 	dayProperties: z.array(importDayPropertySchema).optional(),
 	reminders: z.array(importReminderSchema).optional(),
-	trainingSessions: z.array(trainingRow(trainingSessionWriteSchema)).optional(),
-	trainingPlans: z.array(trainingRow(trainingPlanWriteSchema)).optional(),
-	trainingGoals: z.array(trainingRow(trainingGoalWriteSchema)).optional(),
-	trainingExercises: z.array(trainingRow(trainingExerciseWriteSchema)).optional(),
-	trainingMeasurements: z.array(trainingRow(trainingMeasurementWriteSchema)).optional()
+	trainingSessions: z.array(trainingSessionWriteSchema.safeExtend(trainingId)).optional(),
+	trainingPlans: z.array(trainingPlanWriteSchema.safeExtend(trainingId)).optional(),
+	trainingGoals: z.array(trainingGoalWriteSchema.safeExtend(trainingId)).optional(),
+	trainingExercises: z.array(trainingExerciseWriteSchema.safeExtend(trainingId)).optional(),
+	trainingMeasurements: z.array(trainingMeasurementWriteSchema.safeExtend(trainingId)).optional()
 });
 
 export type ImportArchive = z.infer<typeof importArchiveSchema>;

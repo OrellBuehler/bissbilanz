@@ -27,6 +27,9 @@ const (
 	defaultNutrientReferenceSet = "us"
 )
 
+// defaultHiddenMuscles is DEFAULT_HIDDEN_MUSCLES of the workouts.
+var defaultHiddenMuscles = []string{"rotator-cuff", "forearms", "hip-flexors", "tibialis", "neck", "pelvic-floor"}
+
 // Default is DEFAULT_PREFERENCES, a new object each time.
 func Default() *js.Object {
 	return js.NewObject(
@@ -62,6 +65,13 @@ func Default() *js.Object {
 		"todayHeroFigure", day.DefaultTodayHeroFigure,
 		"nutrientReferenceSet", defaultNutrientReferenceSet,
 		"customNutrientReferences", nil,
+		"trainingEnabled", false,
+		"effortPrompt", "last",
+		"effortScale", "left",
+		"hiddenMuscles", slices.Clone(defaultHiddenMuscles),
+		"trainingNotes", []string{"low_food"},
+		"maxHeartRate", nil,
+		"maxHeartRateSource", nil,
 		"aiTaskProcessor", "assistant",
 		"aiTaskProcessorKind", "assistant",
 		"aiTaskAutoLog", false,
@@ -175,6 +185,8 @@ func Get(ctx context.Context, userID string) (*Preferences, error) {
 	// Clients key their lists by these values; a stored duplicate would crash them.
 	out.VisibleNutrients = unique(row.VisibleNutrients)
 	out.PinnedInsights = unique(row.PinnedInsights)
+	out.HiddenMuscles = unique(row.HiddenMuscles)
+	out.TrainingNotes = unique(row.TrainingNotes)
 	for i, t := range timeframes {
 		out.FavoriteMealTimeframes[i] = Timeframe{t.ID, t.MealType, t.CustomMealTypeID, t.StartMinute, t.EndMinute,
 			timeOfMinute(t.StartMinute), timeOfMinute(t.EndMinute), t.SortOrder}

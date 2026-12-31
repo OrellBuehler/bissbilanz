@@ -34,7 +34,7 @@ var (
 )
 
 // Tables lists every table of the schema.
-var Tables = []*Table{AdminAuditLog, AIModels, AITasks, AppSettings, CatalogAccess, CatalogDatasets, CatalogFoods, ChatConversations, ChatEvents, ChatMessageLog, ChatMessages, ChatPrompts, ChatQueuedMessages, ChatRawMessages, ChatRuns, ChatToolCalls, ClaudeAccess, ClaudeTaskCorrections, ClaudeTaskFoods, ClaudeTaskLedger, ClaudeTaskMessages, ClaudeTaskRuns, ClaudeUsage, ClientVersions, CustomMealTypes, DayProperties, FastingSessions, FavoriteMealTimeframes, FoodEnrichmentJobs, FoodEntries, FoodLabels, Foods, IdempotencyKeys, Identities, LocalCredentials, OauthAuthorizationCodes, OauthAuthorizations, OauthClients, OauthTokens, Passkeys, PlannedMeals, PushSubscriptions, RecipeIngredients, RecipeLabels, RecipeSteps, Recipes, RecoveryCodes, Reminders, Sessions, ShoppingItems, ShoppingPrefs, SleepEntries, SupplementIngredients, Supplements, SwissFoodMatches, SwissFoodSearches, SwissFoods, TotpCredentials, Uploads, UserGoals, UserPreferences, Users, WeightEntries, WidgetInstallations, YearRecaps}
+var Tables = []*Table{AdminAuditLog, AIModels, AITasks, AppSettings, CatalogAccess, CatalogDatasets, CatalogFoods, ChatConversations, ChatEvents, ChatMessageLog, ChatMessages, ChatPrompts, ChatQueuedMessages, ChatRawMessages, ChatRuns, ChatToolCalls, ClaudeAccess, ClaudeTaskCorrections, ClaudeTaskFoods, ClaudeTaskLedger, ClaudeTaskMessages, ClaudeTaskRuns, ClaudeUsage, ClientVersions, CustomMealTypes, DayProperties, FastingSessions, FavoriteMealTimeframes, FoodEnrichmentJobs, FoodEntries, FoodLabels, Foods, IdempotencyKeys, Identities, LocalCredentials, OauthAuthorizationCodes, OauthAuthorizations, OauthClients, OauthTokens, Passkeys, PlannedMeals, PushSubscriptions, RecipeIngredients, RecipeLabels, RecipeSteps, Recipes, RecoveryCodes, Reminders, Sessions, ShoppingItems, ShoppingPrefs, SleepEntries, SupplementIngredients, Supplements, SwissFoodMatches, SwissFoodSearches, SwissFoods, TotpCredentials, TrainingExercises, TrainingGoals, TrainingMeasurements, TrainingPlans, TrainingSessions, Uploads, UserGoals, UserPreferences, Users, WeightEntries, WidgetInstallations, YearRecaps}
 
 var AdminAuditLog = newTable("admin_audit_log",
 	Column{Key: "id", Name: "id", Kind: KindUUID, NotNull: true, HasDefault: true},
@@ -1698,6 +1698,118 @@ type TotpCredentialsRow struct {
 	CreatedAt    time.Time  `json:"createdAt" db:"created_at"`
 }
 
+var TrainingExercises = newTable("training_exercises",
+	Column{Key: "userId", Name: "user_id", Kind: KindUUID, NotNull: true, HasDefault: false},
+	Column{Key: "id", Name: "id", Kind: KindUUID, NotNull: true, HasDefault: false},
+	Column{Key: "createdAt", Name: "created_at", Kind: KindTimestamptz, NotNull: true, HasDefault: true},
+	Column{Key: "updatedAt", Name: "updated_at", Kind: KindTimestamptz, NotNull: true, HasDefault: true},
+	Column{Key: "name", Name: "name", Kind: KindText, NotNull: true, HasDefault: false},
+	Column{Key: "archived", Name: "archived", Kind: KindBoolean, NotNull: true, HasDefault: true},
+	Column{Key: "doc", Name: "doc", Kind: KindJsonb, NotNull: true, HasDefault: false},
+)
+
+type TrainingExercisesRow struct {
+	UserID    string    `json:"userId" db:"user_id"`
+	ID        string    `json:"id" db:"id"`
+	CreatedAt time.Time `json:"createdAt" db:"created_at"`
+	UpdatedAt time.Time `json:"updatedAt" db:"updated_at"`
+	Name      string    `json:"name" db:"name"`
+	Archived  bool      `json:"archived" db:"archived"`
+	Doc       any       `json:"doc" db:"doc"`
+}
+
+var TrainingGoals = newTable("training_goals",
+	Column{Key: "userId", Name: "user_id", Kind: KindUUID, NotNull: true, HasDefault: false},
+	Column{Key: "id", Name: "id", Kind: KindUUID, NotNull: true, HasDefault: false},
+	Column{Key: "createdAt", Name: "created_at", Kind: KindTimestamptz, NotNull: true, HasDefault: true},
+	Column{Key: "updatedAt", Name: "updated_at", Kind: KindTimestamptz, NotNull: true, HasDefault: true},
+	Column{Key: "startDate", Name: "start_date", Kind: KindDate, NotNull: true, HasDefault: false},
+	Column{Key: "endDate", Name: "end_date", Kind: KindDate, NotNull: false, HasDefault: false},
+	Column{Key: "mainGoal", Name: "main_goal", Kind: KindText, NotNull: true, HasDefault: false},
+	Column{Key: "doc", Name: "doc", Kind: KindJsonb, NotNull: true, HasDefault: false},
+)
+
+type TrainingGoalsRow struct {
+	UserID    string    `json:"userId" db:"user_id"`
+	ID        string    `json:"id" db:"id"`
+	CreatedAt time.Time `json:"createdAt" db:"created_at"`
+	UpdatedAt time.Time `json:"updatedAt" db:"updated_at"`
+	StartDate string    `json:"startDate" db:"start_date"`
+	EndDate   *string   `json:"endDate" db:"end_date"`
+	MainGoal  string    `json:"mainGoal" db:"main_goal"`
+	Doc       any       `json:"doc" db:"doc"`
+}
+
+var TrainingMeasurements = newTable("training_measurements",
+	Column{Key: "userId", Name: "user_id", Kind: KindUUID, NotNull: true, HasDefault: false},
+	Column{Key: "id", Name: "id", Kind: KindUUID, NotNull: true, HasDefault: false},
+	Column{Key: "createdAt", Name: "created_at", Kind: KindTimestamptz, NotNull: true, HasDefault: true},
+	Column{Key: "updatedAt", Name: "updated_at", Kind: KindTimestamptz, NotNull: true, HasDefault: true},
+	Column{Key: "kind", Name: "kind", Kind: KindText, NotNull: true, HasDefault: false},
+	Column{Key: "date", Name: "date", Kind: KindDate, NotNull: true, HasDefault: false},
+	Column{Key: "side", Name: "side", Kind: KindText, NotNull: false, HasDefault: false},
+	Column{Key: "value", Name: "value", Kind: KindReal, NotNull: true, HasDefault: false},
+	Column{Key: "doc", Name: "doc", Kind: KindJsonb, NotNull: true, HasDefault: false},
+)
+
+type TrainingMeasurementsRow struct {
+	UserID    string    `json:"userId" db:"user_id"`
+	ID        string    `json:"id" db:"id"`
+	CreatedAt time.Time `json:"createdAt" db:"created_at"`
+	UpdatedAt time.Time `json:"updatedAt" db:"updated_at"`
+	Kind      string    `json:"kind" db:"kind"`
+	Date      string    `json:"date" db:"date"`
+	Side      *string   `json:"side" db:"side"`
+	Value     float64   `json:"value" db:"value"`
+	Doc       any       `json:"doc" db:"doc"`
+}
+
+var TrainingPlans = newTable("training_plans",
+	Column{Key: "userId", Name: "user_id", Kind: KindUUID, NotNull: true, HasDefault: false},
+	Column{Key: "id", Name: "id", Kind: KindUUID, NotNull: true, HasDefault: false},
+	Column{Key: "createdAt", Name: "created_at", Kind: KindTimestamptz, NotNull: true, HasDefault: true},
+	Column{Key: "updatedAt", Name: "updated_at", Kind: KindTimestamptz, NotNull: true, HasDefault: true},
+	Column{Key: "name", Name: "name", Kind: KindText, NotNull: true, HasDefault: false},
+	Column{Key: "archived", Name: "archived", Kind: KindBoolean, NotNull: true, HasDefault: true},
+	Column{Key: "doc", Name: "doc", Kind: KindJsonb, NotNull: true, HasDefault: false},
+)
+
+type TrainingPlansRow struct {
+	UserID    string    `json:"userId" db:"user_id"`
+	ID        string    `json:"id" db:"id"`
+	CreatedAt time.Time `json:"createdAt" db:"created_at"`
+	UpdatedAt time.Time `json:"updatedAt" db:"updated_at"`
+	Name      string    `json:"name" db:"name"`
+	Archived  bool      `json:"archived" db:"archived"`
+	Doc       any       `json:"doc" db:"doc"`
+}
+
+var TrainingSessions = newTable("training_sessions",
+	Column{Key: "userId", Name: "user_id", Kind: KindUUID, NotNull: true, HasDefault: false},
+	Column{Key: "id", Name: "id", Kind: KindUUID, NotNull: true, HasDefault: false},
+	Column{Key: "createdAt", Name: "created_at", Kind: KindTimestamptz, NotNull: true, HasDefault: true},
+	Column{Key: "updatedAt", Name: "updated_at", Kind: KindTimestamptz, NotNull: true, HasDefault: true},
+	Column{Key: "date", Name: "date", Kind: KindDate, NotNull: true, HasDefault: false},
+	Column{Key: "startedAt", Name: "started_at", Kind: KindTimestamptz, NotNull: true, HasDefault: false},
+	Column{Key: "endedAt", Name: "ended_at", Kind: KindTimestamptz, NotNull: false, HasDefault: false},
+	Column{Key: "planId", Name: "plan_id", Kind: KindUUID, NotNull: false, HasDefault: false},
+	Column{Key: "netKcal", Name: "net_kcal", Kind: KindInteger, NotNull: false, HasDefault: false},
+	Column{Key: "doc", Name: "doc", Kind: KindJsonb, NotNull: true, HasDefault: false},
+)
+
+type TrainingSessionsRow struct {
+	UserID    string     `json:"userId" db:"user_id"`
+	ID        string     `json:"id" db:"id"`
+	CreatedAt time.Time  `json:"createdAt" db:"created_at"`
+	UpdatedAt time.Time  `json:"updatedAt" db:"updated_at"`
+	Date      string     `json:"date" db:"date"`
+	StartedAt time.Time  `json:"startedAt" db:"started_at"`
+	EndedAt   *time.Time `json:"endedAt" db:"ended_at"`
+	PlanID    *string    `json:"planId" db:"plan_id"`
+	NetKcal   *int       `json:"netKcal" db:"net_kcal"`
+	Doc       any        `json:"doc" db:"doc"`
+}
+
 var Uploads = newTable("uploads",
 	Column{Key: "filename", Name: "filename", Kind: KindText, NotNull: true, HasDefault: false},
 	Column{Key: "userId", Name: "user_id", Kind: KindUUID, NotNull: true, HasDefault: false},
@@ -1784,6 +1896,13 @@ var UserPreferences = newTable("user_preferences",
 	Column{Key: "todayHeroFigure", Name: "today_hero_figure", Kind: KindText, NotNull: true, HasDefault: true},
 	Column{Key: "nutrientReferenceSet", Name: "nutrient_reference_set", Kind: KindText, NotNull: true, HasDefault: true},
 	Column{Key: "customNutrientReferences", Name: "custom_nutrient_references", Kind: KindJsonb, NotNull: false, HasDefault: false},
+	Column{Key: "trainingEnabled", Name: "training_enabled", Kind: KindBoolean, NotNull: true, HasDefault: true},
+	Column{Key: "effortPrompt", Name: "effort_prompt", Kind: KindText, NotNull: true, HasDefault: true},
+	Column{Key: "effortScale", Name: "effort_scale", Kind: KindText, NotNull: true, HasDefault: true},
+	Column{Key: "hiddenMuscles", Name: "hidden_muscles", Kind: KindTextArray, NotNull: true, HasDefault: true},
+	Column{Key: "trainingNotes", Name: "training_notes", Kind: KindTextArray, NotNull: true, HasDefault: true},
+	Column{Key: "maxHeartRate", Name: "max_heart_rate", Kind: KindInteger, NotNull: false, HasDefault: false},
+	Column{Key: "maxHeartRateSource", Name: "max_heart_rate_source", Kind: KindText, NotNull: false, HasDefault: false},
 	Column{Key: "updatedAt", Name: "updated_at", Kind: KindTimestamptz, NotNull: false, HasDefault: true},
 )
 
@@ -1831,6 +1950,13 @@ type UserPreferencesRow struct {
 	TodayHeroFigure               string     `json:"todayHeroFigure" db:"today_hero_figure"`
 	NutrientReferenceSet          string     `json:"nutrientReferenceSet" db:"nutrient_reference_set"`
 	CustomNutrientReferences      any        `json:"customNutrientReferences" db:"custom_nutrient_references"`
+	TrainingEnabled               bool       `json:"trainingEnabled" db:"training_enabled"`
+	EffortPrompt                  string     `json:"effortPrompt" db:"effort_prompt"`
+	EffortScale                   string     `json:"effortScale" db:"effort_scale"`
+	HiddenMuscles                 []string   `json:"hiddenMuscles" db:"hidden_muscles"`
+	TrainingNotes                 []string   `json:"trainingNotes" db:"training_notes"`
+	MaxHeartRate                  *int       `json:"maxHeartRate" db:"max_heart_rate"`
+	MaxHeartRateSource            *string    `json:"maxHeartRateSource" db:"max_heart_rate_source"`
 	UpdatedAt                     *time.Time `json:"updatedAt" db:"updated_at"`
 }
 
