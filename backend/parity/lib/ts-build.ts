@@ -86,7 +86,14 @@ const build = (target: string) => {
 		run('tar', ['-cf', archive, '--null', '-T', '-'], ROOT, files.join('\0'));
 		run('tar', ['-xf', archive], source);
 		rmSync(archive);
-		symlinkSync(join(main, 'node_modules'), join(source, 'node_modules'));
+		// A folder of its own with links in it: Bun 1.4.2 does not find the config file Vite writes
+		// into node_modules when that is a link itself.
+		const modules = join(source, 'node_modules');
+		mkdirSync(modules);
+		for (const name of readdirSync(join(main, 'node_modules'))) {
+			if (!name.startsWith('.vite'))
+				symlinkSync(join(main, 'node_modules', name), join(modules, name));
+		}
 		run('bun', ['run', 'build'], source);
 
 		const output = join(source, 'build');
