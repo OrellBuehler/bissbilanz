@@ -117,7 +117,12 @@ func ParseClientIDMetadata(ctx context.Context, clientID string, body any) *Clie
 		}
 		redirects[i] = trimSlash(uri)
 	}
-	if method, present := doc.Lookup("token_endpoint_auth_method"); present && method != "none" {
+	_, listed := doc.Lookup("token_endpoint_auth_methods_supported")
+	legacy, present := doc.Lookup("token_endpoint_auth_method")
+	if !listed && present && legacy != "none" {
+		return nil
+	}
+	if !includesOrAbsent(doc, "token_endpoint_auth_methods_supported", "none") {
 		return nil
 	}
 	if !includesOrAbsent(doc, "grant_types", "authorization_code") || !includesOrAbsent(doc, "response_types", "code") {

@@ -520,6 +520,18 @@ scenario(
 			scheme: { json: doc('scheme', { redirect_uris: ['data:x'] }) },
 			number: { json: doc('number', { redirect_uris: [1] }) },
 			secret: { json: doc('secret', { token_endpoint_auth_method: 'client_secret_post' }) },
+			methods: {
+				json: doc('methods', {
+					token_endpoint_auth_method: 'private_key_jwt',
+					token_endpoint_auth_methods_supported: ['none', 'private_key_jwt']
+				})
+			},
+			signed: {
+				json: doc('signed', {
+					token_endpoint_auth_method: 'none',
+					token_endpoint_auth_methods_supported: ['private_key_jwt']
+				})
+			},
 			grants: { json: doc('grants', { grant_types: ['implicit'] }) },
 			types: { json: doc('types', { response_types: 'code' }) },
 			large: { body: JSON.stringify(doc('large')) + ' '.repeat(65 * 1024) }
