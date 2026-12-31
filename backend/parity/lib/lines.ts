@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './config';
+import type { Pattern } from './pattern';
 import { LINES_DIR } from './servers';
 
 const cwd = join(ROOT, 'backend');
@@ -33,11 +34,11 @@ const sources = new Map<string, string[]>();
  * The lines of the Go code neither the scenarios nor the unit tests of the packages
  * have run: what nothing has compared with the original yet.
  */
-export const untouchedLines = (filter: RegExp) => {
+export const untouchedLines = (filter: Pattern) => {
 	const packages = go(['list', './internal/...'])
 		.split('\n')
 		.filter((name) => filter.test(name.replace(/^.*\/backend\//, '')));
-	if (packages.length === 0) throw new Error(`no package matches ${filter}`);
+	if (packages.length === 0) throw new Error(`no package matches ${filter.source}`);
 	const coverpkg = `-coverpkg=${packages.join(',')}`;
 	go(['test', '-cover', coverpkg, ...packages, '-args', `-test.gocoverdir=${LINES_DIR}`]);
 	const file = join(LINES_DIR, 'lines.txt');

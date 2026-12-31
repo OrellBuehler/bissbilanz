@@ -110,8 +110,10 @@ const bits = ['de', 'en', 'fr', '-CH', ';', 'q=', '0', '.', '5', '1', ',', ' ', 
 for (let i = 0; i < 1500; i++) headers.push(r.list(12, () => r.pick(bits)).join(''));
 
 /* ID tokens */
-const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const small = generateKeyPairSync('rsa', { modulusLength: 1024 });
+// The second key is too small on purpose: both servers have to refuse it.
+const [rsa, small] = [2048, 1024].map((modulusLength) =>
+	generateKeyPairSync('rsa', { modulusLength })
+);
 const p256 = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const p384 = generateKeyPairSync('ec', { namedCurve: 'P-384' });
 const p521 = generateKeyPairSync('ec', { namedCurve: 'P-521' });

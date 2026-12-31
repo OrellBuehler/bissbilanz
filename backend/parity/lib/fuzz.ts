@@ -5,6 +5,7 @@ import { ADMIN_PROFILE, adminFuzz, withCleanGlobals } from './admin';
 import { ROOT } from './config';
 import { diary, preferences } from './diary';
 import { mcp } from './mcp';
+import { parsePattern, type Pattern } from './pattern';
 import type { Definition, RequestOptions, Scenario, User } from './scenario';
 
 type Schema = {
@@ -362,11 +363,10 @@ const portedTools = () => {
  * is `mcp`, or `mcp:` and a pattern of the tool names to keep to.
  */
 const mcpFuzz = (filter: string, count: number, seed: number) => {
-	const pattern = filter.slice('mcp:'.length);
+	const names = filter.slice('mcp:'.length);
 	const ported = portedTools();
 	const tools = mcpSpec().filter(
-		([name]) =>
-			ported.has(name) && (pattern ? new RegExp(pattern, 'i').test(name) : !OUTSIDE.test(name))
+		([name]) => ported.has(name) && (names ? parsePattern(names).test(name) : !OUTSIDE.test(name))
 	);
 	return Array.from({ length: tools.length > 0 ? count : 0 }, (_, n): Definition => {
 		const own = seed + n * 7919;
@@ -396,7 +396,7 @@ const mcpFuzz = (filter: string, count: number, seed: number) => {
 };
 
 /** `count` random sequences of 25 requests for each area with a matching operation. */
-export const fuzzScenarios = (filter: RegExp | undefined, count: number, seed: number) => {
+export const fuzzScenarios = (filter: Pattern | undefined, count: number, seed: number) => {
 	if (/^mcp($|:)/.test(filter?.source ?? '')) return mcpFuzz(filter!.source, count, seed);
 	const areas = new Map<string, [string, string, Operation][]>();
 	for (const [path, methods] of Object.entries(spec.paths)) {

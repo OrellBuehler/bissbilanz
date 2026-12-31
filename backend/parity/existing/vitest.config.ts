@@ -25,8 +25,7 @@ const goServer: Plugin = {
 		if (file === join(root, 'src/lib/server/sync/idempotency.ts')) {
 			return `export const withIdempotency = (event, resolve) => resolve(event);`;
 		}
-		const route = /\/src\/routes\/(.*)\/\+server\.ts$/.exec(file)?.[1];
-		if (route === undefined) return;
+		if (!/\/src\/routes\/.*\/\+server\.ts$/.test(file)) return;
 		const methods = readFileSync(file, 'utf8').matchAll(
 			/export (?:const|async function|function) (GET|POST|PUT|PATCH|DELETE)\b/g
 		);
@@ -34,7 +33,7 @@ const goServer: Plugin = {
 			`import { forward } from ${forward};`,
 			...[...methods].map(
 				([, method]) =>
-					`export const ${method} = (event) => forward(${JSON.stringify(route)}, '${method}', event);`
+					`export const ${method} = (event) => forward(import.meta.filename, '${method}', event);`
 			)
 		].join('\n');
 	}

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './config';
+import type { Pattern } from './pattern';
 
 type Route = { pattern: string; regex: RegExp; methods: string[] };
 
@@ -25,7 +26,9 @@ export const readRoutes = (): Route[] => {
 				].map((m) => m[1]);
 				routes.push({
 					pattern: path,
-					regex: new RegExp(`^${path.replace(/\./g, '\\.').replace(/\[[^\]]+\]/g, '[^/]+')}$`),
+					regex: new RegExp(
+						`^${path.replace(/[\\.*+?^${}()|]/g, '\\$&').replace(/\[[^\]]+\]/g, '[^/]+')}$`
+					),
 					methods
 				});
 			}
@@ -62,7 +65,7 @@ export class Coverage {
 	}
 
 	/** Operations without any answer below 400, and documented statuses never seen. */
-	gaps(filter?: RegExp) {
+	gaps(filter?: Pattern) {
 		const missing: string[] = [];
 		const partial: string[] = [];
 		for (const route of this.routes) {

@@ -5,10 +5,10 @@
  *
  * Both servers run on their own copy of one database. Every scenario sends the same
  * requests to both and compares status, headers and body byte by byte, then every row
- * the scenario's users own. A filter is a regular expression on "file: name".
+ * the scenario's users own. A filter is a part of "file: name"; `^`, `$` and `|` work.
  *
- *   --coverage[=regex]   list endpoints and documented statuses no scenario covered
- *   --lines=regex        list the lines of the Go packages that neither the scenarios nor
+ *   --coverage[=pattern] list endpoints and documented statuses no scenario covered
+ *   --lines=pattern      list the lines of the Go packages that neither the scenarios nor
  *                        the packages' unit tests have run
  *   --fuzz[=N]           instead of the scenarios, N random sequences of requests per area
  *                        (default 20); a filter is then matched with "METHOD /api/path"
@@ -27,6 +27,7 @@ import { DatabasePair, dropAbandoned } from './lib/database';
 import { UUID } from './lib/ids';
 import { fuzzScenarios } from './lib/fuzz';
 import { clearLines, untouchedLines } from './lib/lines';
+import { parsePattern } from './lib/pattern';
 import { Known, Normalizer } from './lib/normalize';
 import { Scenario, loadScenarios, type Definition, type Env } from './lib/scenario';
 import { Server, buildGoServer, oneConnection, type Profile } from './lib/servers';
@@ -39,7 +40,7 @@ const flag = (name: string) => {
 	const found = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
 	return found === undefined ? undefined : (found.split('=')[1] ?? '');
 };
-const filters = args.filter((a) => !a.startsWith('--')).map((a) => new RegExp(a, 'i'));
+const filters = args.filter((a) => !a.startsWith('--')).map(parsePattern);
 const tsOnly = flag('ts-only') !== undefined;
 const keep = flag('keep') !== undefined;
 if (flag('one-connection') !== undefined) oneConnection.add('go');
@@ -216,7 +217,7 @@ if (coverage.orders.size > 0) {
 }
 if (flag('coverage') !== undefined) {
 	const { missing, partial, operations } = coverage.gaps(
-		flag('coverage') ? new RegExp(flag('coverage')!) : undefined
+		flag('coverage') ? parsePattern(flag('coverage')!) : undefined
 	);
 	console.log(
 		`\ncoverage: ${missing.length} of ${operations} operations without a successful answer`
@@ -227,7 +228,7 @@ if (flag('coverage') !== undefined) {
 }
 if (lines !== undefined) {
 	console.log('\nlines run:');
-	for (const line of untouchedLines(new RegExp(lines))) console.log(`  ${line}`);
+	for (const line of untouchedLines(parsePattern(lines))) console.log(`  ${line}`);
 }
 console.log(
 	`\n${selected.length - failed} of ${selected.length} scenarios identical, ${((Date.now() - startedAt) / 1000).toFixed(1)} s; memory ${memory.join('; ')}`

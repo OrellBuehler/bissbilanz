@@ -120,9 +120,10 @@ const addToken = async (user: string, token: string, scopes: string[]) => {
 };
 
 /** Sends what a test hands to a route handler to the Go server, signed in as the test says. */
-export const forward = async (route: string, method: string, event: Event) => {
+export const forward = async (file: string, method: string, event: Event) => {
 	const { url, origin } = await server();
 	const db = await database();
+	const route = /\/src\/routes\/(.*)\/\+server\.ts$/.exec(file)![1];
 	const path = route.replace(/\[(\w+)\]/g, (_, name) => encodeURIComponent(event.params![name]));
 	const headers = new Headers(event.request?.headers);
 	const cookies = COOKIES.flatMap((name) => {
