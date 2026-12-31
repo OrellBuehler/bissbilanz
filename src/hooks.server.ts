@@ -55,6 +55,8 @@ if (PUBLIC_SENTRY_DSN && PUBLIC_SENTRY_ENVIRONMENT) {
 		dsn: PUBLIC_SENTRY_DSN,
 		environment: PUBLIC_SENTRY_ENVIRONMENT,
 		release: sentryRelease(config.app.version),
+		// Behind the Go server this process only renders pages; Go tags its own events "go".
+		initialScope: { tags: { backend: process.env.PAGES_ONLY === 'true' ? 'pages' : 'typescript' } },
 		tracesSampleRate: import.meta.env.DEV ? 1.0 : 0.2,
 		beforeSendLog: (log) => (import.meta.env.DEV ? log : null)
 	});
@@ -73,6 +75,9 @@ async function startServer() {
 	if (problems.length > 0) {
 		throw new Error(`Invalid environment configuration:\n- ${problems.join('\n- ')}`);
 	}
+	// Behind the Go server this process only renders pages; migrations, clean-ups
+	// and the background workers run there.
+	if (process.env.PAGES_ONLY === 'true') return;
 	if (!migrationsRan) {
 		await runMigrations();
 		migrationsRan = true;
