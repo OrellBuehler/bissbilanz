@@ -72,7 +72,8 @@ version was seen (`client_versions`, aggregate, not linked to users). Requests w
 headers (old builds, MCP, scripts) are never blocked.
 
 `MIN_CLIENT_VERSIONS` in `src/lib/server/min-client-versions.ts` sets a minimum per platform.
-Below it, every `/api` request gets:
+After changing it, run `bun backend/tools/export-constants.ts`: the Go server, which answers
+`/api` in production, reads the copy this writes. Below the minimum, every `/api` request gets:
 
 ```
 HTTP 426  X-Client-Min-Version: 1.53.0

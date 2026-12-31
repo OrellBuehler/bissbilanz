@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/weburl"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -69,22 +70,56 @@ func seconds(s float64) time.Duration {
 	return time.Duration(s * float64(time.Second))
 }
 
-func (c Config) pool() (*pgxpool.Config, error) {
-	raw := c.URL
+// splitURL reads DATABASE_URL as new URL() does and gives it back in the form pgx
+// takes: that one accepts neither spaces and line breaks around the URL nor a
+// password with an @ or a space in it.
+func splitURL(raw string) (base string, query map[string]string) {
+	raw = strings.TrimFunc(raw, func(r rune) bool { return r <= ' ' })
+	raw = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(raw)
+	raw, _, _ = strings.Cut(raw, "#")
 	base, rawQuery, _ := strings.Cut(raw, "?")
-	query, err := url.ParseQuery(rawQuery)
-	if err != nil {
-		return nil, fmt.Errorf("db: invalid DATABASE_URL query: %w", err)
+	query = map[string]string{}
+	for _, p := range weburl.ParseParams(rawQuery) {
+		query[p.Key] = p.Value
 	}
+
+	scheme, rest, ok := strings.Cut(base, "://")
+	if !ok {
+		return base, query
+	}
+	authority, path, hasPath := strings.Cut(rest, "/")
+	at := strings.LastIndexByte(authority, '@')
+	if at < 0 {
+		return base, query
+	}
+	user, password, hasPassword := strings.Cut(authority[:at], ":")
+	user, userOK := weburl.DecodeURIComponent(user)
+	password, passwordOK := weburl.DecodeURIComponent(password)
+	if !userOK || !passwordOK {
+		return base, query
+	}
+	info := url.User(user)
+	if hasPassword {
+		info = url.UserPassword(user, password)
+	}
+	base = scheme + "://" + info.String() + "@" + authority[at+1:]
+	if hasPath {
+		base += "/" + path
+	}
+	return base, query
+}
+
+func (c Config) pool() (*pgxpool.Config, error) {
+	base, query := splitURL(c.URL)
 
 	// postgres.js speaks TLS only when the URL or PGSSL asks for it.
 	ssl := os.Getenv("PGSSL")
 	for _, key := range []string{"ssl", "sslmode"} {
-		if query.Has(key) {
-			ssl = query.Get(key)
+		if value, ok := query[key]; ok {
+			ssl = value
 		}
 	}
-	if query.Get("sslrootcert") == "system" {
+	if query["sslrootcert"] == "system" {
 		ssl = "verify-full"
 	}
 	mode := "verify-full"
@@ -97,10 +132,10 @@ func (c Config) pool() (*pgxpool.Config, error) {
 		mode = "prefer"
 	}
 	params := url.Values{"sslmode": {mode}}
-	if root := query.Get("sslrootcert"); root != "" && root != "system" {
+	if root := query["sslrootcert"]; root != "" && root != "system" {
 		params.Set("sslrootcert", root)
 	}
-	if t := query.Get("target_session_attrs"); t != "" {
+	if t := query["target_session_attrs"]; t != "" {
 		params.Set("target_session_attrs", t)
 	}
 
@@ -132,9 +167,9 @@ func (c Config) pool() (*pgxpool.Config, error) {
 	if c.StatementTimeoutMs != 0 {
 		runtime["statement_timeout"] = js.NumberString(c.StatementTimeoutMs)
 	}
-	for key, values := range query {
-		if !clientParams[key] && len(values) > 0 {
-			runtime[key] = values[len(values)-1]
+	for key, value := range query {
+		if !clientParams[key] {
+			runtime[key] = value
 		}
 	}
 	for key, value := range runtime {
