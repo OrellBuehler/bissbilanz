@@ -2,6 +2,7 @@ package report
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/getsentry/sentry-go"
 
+	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weburl"
 )
 
@@ -108,6 +110,22 @@ func TestErrorsWithoutAStackAreKeptApart(t *testing.T) {
 	a, b, c := fmt.Sprint(k.events[0].Fingerprint), fmt.Sprint(k.events[1].Fingerprint), fmt.Sprint(k.events[2].Fingerprint)
 	if a != b || a == c || k.events[0].Fingerprint[0] != "{{ default }}" {
 		t.Errorf("%s\n%s\n%s", a, b, c)
+	}
+}
+
+func TestExtrasStandSideBySide(t *testing.T) {
+	k := sent(t)
+	Message(context.Background(), "repaired", Warning, Job("chat-run"),
+		Extra("repairs", js.NewObject("waiting_server_tool", 1)), Extra("runId", "a"))
+	Error(context.Background(), deep(), Extra("path", "/x"), Extra("issues", []string{"b"}))
+	want := []string{`{"repairs":{"waiting_server_tool":1},"runId":"a"}`, `{"issues":["b"],"path":"/x"}`}
+	for i, e := range k.events {
+		if got, err := json.Marshal(e.Contexts["extra"]); err != nil || string(got) != want[i] {
+			t.Errorf("%s, %v; want %s", got, err, want[i])
+		}
+	}
+	if e := k.events[0]; e.Level != sentry.LevelWarning || e.Tags["job"] != "chat-run" {
+		t.Errorf("level %s, tags %v", e.Level, e.Tags)
 	}
 }
 
