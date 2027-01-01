@@ -127,9 +127,10 @@
 				For activity the app reads your workouts and your active energy, adds up per day either the
 				workouts' energy or all of it, as you choose, and keeps only that daily total as the day's
 				activity calories, marked as coming from Apple Health. Workouts are never written to Health.
-				Health data is read and written only on your device with your permission; imported values
-				become normal entries in your log. Bissbilanz never shares Health data with third parties
-				and does not use it for advertising.
+				The app reads what you chose to import when you open it and when Health has new data, also
+				while the app is closed. Health data is read and written only on your device with your
+				permission; imported values become normal entries in your log. Bissbilanz never shares
+				Health data with third parties and does not use it for advertising.
 			</p>
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">Health Connect (Android)</h2>
@@ -150,6 +151,11 @@
 				<li>
 					<strong>Nutrition (write only):</strong> to write the calories and macronutrients of the food
 					you log back to Health Connect. Bissbilanz never reads nutrition data written by other apps.
+				</li>
+				<li>
+					<strong>Reading in the background:</strong> to import the weight, sleep and activity you chose
+					about once an hour while the app is closed. It is off until you switch on "Import in the background",
+					and without it the app reads Health Connect only while it is open.
 				</li>
 				<li>
 					<strong>Hydration (write only):</strong> to write the day's total of your water counter to Health

@@ -24,6 +24,7 @@ import com.bissbilanz.android.chat.ChatRunWatcher
 import com.bissbilanz.android.fasting.FastingManager
 import com.bissbilanz.android.health.HealthExporter
 import com.bissbilanz.android.health.HealthImportLedger
+import com.bissbilanz.android.health.HealthImportWorker
 import com.bissbilanz.android.images.ApiHostAuthInterceptor
 import com.bissbilanz.android.images.LocalImageStore
 import com.bissbilanz.android.images.LocalImageSweeper
@@ -344,6 +345,7 @@ class BissbilanzApplication :
         // Nothing else pulls AI tasks while the app is closed — there is no push
         // channel, and the only other periodic work exists solely for the widgets.
         AiTaskPollWorker.enqueue(this)
+        HealthImportWorker.update(this, koin.get())
 
         val refreshManager = koin.get<RefreshManager>()
         // A conflict means the local row lost to a newer change; pull the server state

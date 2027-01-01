@@ -420,6 +420,8 @@
     <string name="health_activity_scope_workouts">Nur Workouts</string>
     <string name="health_activity_scope_all">Alle aktiven Kalorien</string>
     <string name="health_activity_scope_desc">Alle aktiven Kalorien enthalten auch Alltagsbewegung wie Gehen, soweit deine Uhr oder dein Handy sie in Health Connect schreibt. Wenn dein Ziel sie schon einrechnet, rechne in den Tageszielen einen kleineren Anteil an. Eine Änderung berechnet die letzten 90 Tage neu. Von Hand erfasste Tage bleiben, wie sie sind.</string>
+    <string name="health_background_import">Im Hintergrund importieren</string>
+    <string name="health_background_import_desc">Liest neue Werte etwa einmal pro Stunde, auch wenn die App geschlossen ist, damit Widgets und Uhr aktuell bleiben. Health Connect fragt diese Berechtigung separat ab.</string>
     <string name="health_import_now">Jetzt importieren</string>
     <string name="health_import_done">Aus Health Connect importiert</string>
     <string name="health_import_nothing">Nichts Neues zu importieren</string>

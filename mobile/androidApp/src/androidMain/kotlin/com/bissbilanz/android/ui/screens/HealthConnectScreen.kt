@@ -26,6 +26,7 @@ import com.bissbilanz.android.health.EXTENDED_HEALTH_NUTRIENTS
 import com.bissbilanz.android.health.HealthActivityScope
 import com.bissbilanz.android.health.HealthConnectService
 import com.bissbilanz.android.health.HealthExporter
+import com.bissbilanz.android.health.HealthImportWorker
 import com.bissbilanz.android.health.HealthImporter
 import com.bissbilanz.android.health.HealthSyncPreferences
 import com.bissbilanz.android.ui.components.AppSnackbarHost
@@ -77,6 +78,7 @@ fun HealthConnectScreen(navController: NavController) {
     var activityScope by remember { mutableStateOf(prefs.activityScope) }
     var writeNutrition by remember { mutableStateOf(prefs.writeNutrition) }
     var writeWater by remember { mutableStateOf(prefs.writeWater) }
+    var readInBackground by remember { mutableStateOf(prefs.readInBackground) }
     var isImporting by remember { mutableStateOf(false) }
     var isReimporting by remember { mutableStateOf(false) }
     var showReimportConfirm by remember { mutableStateOf(false) }
@@ -90,6 +92,7 @@ fun HealthConnectScreen(navController: NavController) {
 
     var available by remember { mutableStateOf(health.isAvailable()) }
     var needsUpdate by remember { mutableStateOf(health.needsProviderUpdate()) }
+    val supportsBackgroundReads = remember(available) { available && health.supportsBackgroundReads() }
     val isConnected = granted.isNotEmpty()
     val exportableKeys = remember { EXTENDED_HEALTH_NUTRIENTS.map { it.key }.toSet() }
     val extendedNutrientCategories =
@@ -102,12 +105,19 @@ fun HealthConnectScreen(navController: NavController) {
     val nothingMessage = stringResource(R.string.health_import_nothing)
     val disconnectedMessage = stringResource(R.string.health_disconnected)
 
+    fun setReadInBackground(enabled: Boolean) {
+        readInBackground = enabled
+        prefs.readInBackground = enabled
+        HealthImportWorker.update(context, prefs)
+    }
+
     val permissionLauncher =
         rememberLauncherForActivityResult(
             PermissionController.createRequestPermissionResultContract(),
         ) {
             scope.launch {
                 granted = health.grantedPermissions()
+                if (readInBackground && health.backgroundPermission !in granted) setReadInBackground(false)
                 exporter.exportWater(LocalDate.now().toString())
             }
         }
@@ -151,6 +161,7 @@ fun HealthConnectScreen(navController: NavController) {
                         scope.launch {
                             health.disconnect()
                             prefs.reset()
+                            setReadInBackground(false)
                             readWeight = false
                             writeWeight = false
                             readSleep = false
@@ -331,6 +342,15 @@ fun HealthConnectScreen(navController: NavController) {
                             scope.launch { importer.importActivityIfEnabled() }
                         }
                         SettingCaption(stringResource(R.string.health_activity_scope_desc), Modifier.padding(vertical = 10.dp))
+                    }
+                    if (supportsBackgroundReads && (readWeight || readSleep || readActivity)) {
+                        HealthToggle(stringResource(R.string.health_background_import), readInBackground) {
+                            setReadInBackground(it)
+                            if (it && health.backgroundPermission !in granted) {
+                                permissionLauncher.launch(setOf(health.backgroundPermission))
+                            }
+                        }
+                        SettingCaption(stringResource(R.string.health_background_import_desc), Modifier.padding(vertical = 10.dp))
                     }
                     SettingActionRow(
                         label = stringResource(R.string.health_import_now),

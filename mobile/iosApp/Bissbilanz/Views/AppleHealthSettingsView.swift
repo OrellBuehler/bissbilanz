@@ -228,8 +228,11 @@ struct AppleHealthSettingsView: View {
             set: { enabled in
                 source.wrappedValue = enabled
                 UserDefaults.standard.set(enabled, forKey: key)
-                if enabled {
-                    Task { _ = await onEnable() }
+                Task {
+                    if enabled {
+                        _ = await onEnable()
+                    }
+                    HealthBackgroundDelivery.update()
                 }
             }
         )
@@ -241,7 +244,10 @@ struct AppleHealthSettingsView: View {
             set: { scope in
                 activityScope = scope
                 HealthKitService.activityScope = scope
-                Task { _ = await importActivity() }
+                Task {
+                    _ = await importActivity()
+                    HealthBackgroundDelivery.update()
+                }
             }
         )
     }
@@ -282,7 +288,10 @@ struct AppleHealthSettingsView: View {
     private func connect() {
         weightRead = true
         UserDefaults.standard.set(true, forKey: HealthKitService.syncEnabledKey)
-        Task { _ = await healthKit.requestReadAuthorization() }
+        Task {
+            _ = await healthKit.requestReadAuthorization()
+            HealthBackgroundDelivery.update()
+        }
     }
 
     /// HealthKit has no API to revoke permissions — disconnecting turns every
@@ -302,6 +311,7 @@ struct AppleHealthSettingsView: View {
         defaults.set(false, forKey: HealthKitService.writeWaterEnabledKey)
         defaults.set(false, forKey: HealthKitService.readActivityEnabledKey)
         setAllNutrients(false)
+        HealthBackgroundDelivery.update()
     }
 
     /// All nutrient toggles at once — enabling requests one combined

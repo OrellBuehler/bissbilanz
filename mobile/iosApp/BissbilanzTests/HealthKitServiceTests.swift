@@ -488,6 +488,25 @@ struct NutrientTotalsTests {
     }
 }
 
+@Suite("Apple Health background delivery")
+struct HealthBackgroundDeliveryTests {
+    @Test("Only the types of the switched-on imports wake the app, active energy once an hour")
+    func followsTheSwitches() {
+        func delivered(weight: Bool = false, sleep: Bool = false, activity: HealthActivityScope? = nil) -> [String: HKUpdateFrequency] {
+            let deliveries = HealthBackgroundDelivery.deliveries(weight: weight, sleep: sleep, activity: activity)
+            return Dictionary(uniqueKeysWithValues: deliveries.map { ($0.type.identifier, $0.frequency) })
+        }
+
+        #expect(delivered().isEmpty)
+        #expect(delivered(weight: true, sleep: true) == [
+            HKQuantityTypeIdentifier.bodyMass.rawValue: .immediate,
+            HKCategoryTypeIdentifier.sleepAnalysis.rawValue: .immediate,
+        ])
+        #expect(delivered(activity: .workouts) == [HKObjectType.workoutType().identifier: .immediate])
+        #expect(delivered(activity: .allActivity) == [HKQuantityTypeIdentifier.activeEnergyBurned.rawValue: .hourly])
+    }
+}
+
 @Suite("Water counter write")
 struct WaterCounterWriteTests {
     private func amounts(nutrients: [String], waterMl: Int?, writesCounter: Bool) -> (nutrients: [String], water: [String: Double]) {

@@ -422,6 +422,8 @@
     <string name="health_activity_scope_workouts">Workouts only</string>
     <string name="health_activity_scope_all">All active calories</string>
     <string name="health_activity_scope_desc">All active calories include everyday movement such as walking, as far as your watch or phone writes it to Health Connect. If your goal already covers that, credit a smaller share of it in your daily goals. A change recalculates the last 90 days; days you entered by hand stay as they are.</string>
+    <string name="health_background_import">Import in the background</string>
+    <string name="health_background_import_desc">Reads new values about once an hour while the app is closed, so the widgets and the watch stay current. Health Connect asks for this permission separately.</string>
     <string name="health_import_now">Import now</string>
     <string name="health_import_done">Imported from Health Connect</string>
     <string name="health_import_nothing">Nothing new to import</string>

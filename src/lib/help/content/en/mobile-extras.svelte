@@ -54,7 +54,8 @@
 	entry imported from it follows, unless you have changed it yourself. An entry you delete in the
 	app is not imported again, and when you edit or delete one, what the app wrote to Apple Health or
 	Health Connect for it changes too. The day's total of your water counter can be written there as
-	well.
+	well. On the iPhone the import also runs while the app is closed. On Android you switch that on
+	with "Import in the background", if your phone offers it.
 </p>
 
 <h2 class="mb-3 mt-8 flex items-center gap-2 text-xl font-semibold">

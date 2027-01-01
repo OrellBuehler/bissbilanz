@@ -32,6 +32,8 @@ enum BackgroundRefresher {
         let reminderRepository: ReminderRepository
         let aiTaskStore: AiTaskStore
         let outbox: Outbox
+        /// Imports from Apple Health and says whether anything changed.
+        var importHealth: (@MainActor () async -> Bool)?
     }
 
     private static var dependencies: Dependencies?
@@ -107,7 +109,7 @@ enum BackgroundRefresher {
     /// edit supersedes. The pulls cover exactly what the widget snapshot and
     /// watch state render: today's log, goals, weight, sleep, favorites. Each
     /// step is independent — one failing (offline, expired session) must not
-    /// stop the rest — and all of them no-op in Local mode.
+    /// stop the rest — and all of them but the Health import no-op in Local mode.
     static func pull(_ deps: Dependencies) async {
         await deps.syncManager.drainPendingQueue()
         await deps.outbox.sendEverything()
@@ -115,6 +117,11 @@ enum BackgroundRefresher {
         try? await deps.goalsRepository.refresh()
         try? await deps.weightRepository.refresh()
         try? await deps.sleepRepository.refresh()
+        // Mostly `HealthBackgroundDelivery` has been here already. This catches
+        // what iOS did not wake the app for.
+        if await deps.importHealth?() == true {
+            await deps.syncManager.drainPendingQueue()
+        }
         try? await deps.foodRepository.refreshFavorites()
         // Not widget data: supplements are pulled so the reminder refill below sees
         // schedule and reminder-time edits made on another device. A background run is

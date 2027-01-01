@@ -94,7 +94,8 @@ medical questions. Re-check this answer before the chat ships in the Android app
   Connect (read and write weight and sleep, write nutrition and hydration, read exercise
   and active calories burned). The declaration approved on 2026-08-29 named
   weight, sleep and nutrition; whether it covers the workout permissions is open,
-  and hydration has to be added (see `store/RELEASE.md`). The app still makes no health claims. If the
+  and hydration and reading in the background have to be added (see
+  `store/RELEASE.md`). The app still makes no health claims. If the
   permissions change, the declaration has to be refiled.
 - **Target audience:** 18+ (or 13+; do NOT include under-13 — avoids Families
   policy requirements).
