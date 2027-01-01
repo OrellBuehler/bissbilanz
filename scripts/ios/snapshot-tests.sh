@@ -97,23 +97,69 @@ if [ -n "${SNAPSHOT_ONLY:-}" ]; then
 fi
 
 # TEST_RUNNER_ hands each variable (without the prefix) to the test host.
+run_tests() {
+  TEST_RUNNER_TZ="Europe/Zurich" \
+    TEST_RUNNER_SNAPSHOT_TESTING_RECORD="$MODE" \
+    TEST_RUNNER_SNAPSHOT_ARTIFACTS="$ARTIFACTS" \
+    xcodebuild test-without-building \
+    -project Bissbilanz.xcodeproj \
+    -scheme Bissbilanz \
+    -destination "id=$DEVICE_ID" \
+    -configuration Debug \
+    "${ONLY[@]}" \
+    -parallel-testing-enabled NO \
+    ${REPEAT[@]+"${REPEAT[@]}"} \
+    -testLanguage en \
+    -testRegion CH \
+    -resultBundlePath "$RESULT" \
+    CODE_SIGNING_ALLOWED=NO \
+    ARCHS=arm64
+}
+
+# Runs the tests, but gives up with 124 when none has started in time ($1
+# seconds). The slowest run that got through needed ten minutes for that.
+run_tests_or_give_up() {
+  local log tests tail limit=$((SECONDS + $1)) hung=0 result=0
+  log=$(mktemp)
+  run_tests > "$log" 2>&1 &
+  tests=$!
+  tail -n +1 -f "$log" &
+  tail=$!
+  while kill -0 "$tests" 2>/dev/null && ! grep -q "Test run started" "$log"; do
+    if [ "$SECONDS" -ge "$limit" ]; then
+      hung=1
+      pkill -9 -x xcodebuild || true
+      break
+    fi
+    sleep "${SNAPSHOT_POLL:-5}"
+  done
+  wait "$tests" || result=$?
+  sleep 1
+  kill "$tail"
+  wait "$tail" 2>/dev/null || true
+  rm -f "$log"
+  [ "$hung" = 0 ] || return 124
+  return "$result"
+}
+
+# On GitHub's xcode-27 runner a booted simulator can use up the machine until no
+# test ever starts (actions/runner-images#15553). Started again without an erase
+# it has the work of its first boot behind it, so it gets a second try.
 status=0
-TEST_RUNNER_TZ="Europe/Zurich" \
-  TEST_RUNNER_SNAPSHOT_TESTING_RECORD="$MODE" \
-  TEST_RUNNER_SNAPSHOT_ARTIFACTS="$ARTIFACTS" \
-  xcodebuild test-without-building \
-  -project Bissbilanz.xcodeproj \
-  -scheme Bissbilanz \
-  -destination "id=$DEVICE_ID" \
-  -configuration Debug \
-  "${ONLY[@]}" \
-  -parallel-testing-enabled NO \
-  ${REPEAT[@]+"${REPEAT[@]}"} \
-  -testLanguage en \
-  -testRegion CH \
-  -resultBundlePath "$RESULT" \
-  CODE_SIGNING_ALLOWED=NO \
-  ARCHS=arm64 || status=$?
+if [ "${CI:-false}" = "true" ]; then
+  run_tests_or_give_up "${SNAPSHOT_START_LIMIT:-720}" || status=$?
+  if [ "$status" -eq 124 ]; then
+    echo "::warning::No snapshot test started in time, so the simulator is started again" >&2
+    xcrun simctl shutdown "$DEVICE_ID" >&2 || true
+    xcrun simctl boot "$DEVICE_ID" >&2 || true
+    xcrun simctl bootstatus "$DEVICE_ID" -b
+    rm -rf "$RESULT"
+    status=0
+    run_tests || status=$?
+  fi
+else
+  run_tests || status=$?
+fi
 
 # A booted simulator overloads GitHub's xcode-27 runner more and more
 # (actions/runner-images#15553), until the uploads after the tests hang too.
