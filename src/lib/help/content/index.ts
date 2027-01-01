@@ -5,7 +5,7 @@ import type { Component } from 'svelte';
 // SvelteKit's synchronous SSR render, leaving the initial HTML empty). This
 // file is only imported from the guide detail route, so the index page,
 // sitemap and settings screens — which only need slug/title/summary from
-// `guides.ts` — don't pull all 26 content components into their bundle.
+// `guides.ts` — don't pull all the content components into their bundle.
 import GettingStartedEn from './en/getting-started.svelte';
 import LoggingEn from './en/logging.svelte';
 import ScanningEn from './en/scanning.svelte';
