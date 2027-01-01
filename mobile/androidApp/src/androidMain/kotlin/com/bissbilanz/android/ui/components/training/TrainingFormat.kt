@@ -143,6 +143,20 @@ fun exerciseNames(
     return names.take(NAMES_SHOWN).joinToString(", ") + if (more > 0) " +$more" else ""
 }
 
+/** What a workout was, in one line: its exercises, or how far it went. */
+@Composable
+fun sessionSummary(
+    session: TrainingSession,
+    library: TrainingLibrary?,
+): String? =
+    if (session.isStrength) {
+        exerciseNames(session.doc.items, library).ifEmpty { "${exerciseCount(0)} · ${setCount(0)}" }
+    } else {
+        session.doc.distanceM
+            ?.takeIf { it > 0 }
+            ?.let(::distanceText)
+    }
+
 /** "Set 3", "Warm-up 1". */
 @Composable
 fun setLabel(

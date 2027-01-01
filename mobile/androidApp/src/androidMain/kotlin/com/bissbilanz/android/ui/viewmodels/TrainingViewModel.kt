@@ -90,6 +90,8 @@ class TrainingViewModel(
 
     suspend fun refresh() = repository.refresh()
 
+    fun sessionsOn(date: String): Flow<List<TrainingSession>> = repository.sessionsOn(date)
+
     fun closeForgotten() = store.closeForgotten()
 
     /** Starts an empty workout, or [from] again with today's starting values. */

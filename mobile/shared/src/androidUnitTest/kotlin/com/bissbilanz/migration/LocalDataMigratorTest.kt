@@ -576,6 +576,7 @@ class LocalDataMigratorTest {
                     aiTaskProcessorKind = "device",
                     aiTaskAutoLog = true,
                     trainingEnabled = true,
+                    showTrainingWidget = true,
                     effortPrompt = "never",
                     effortScale = "rpe",
                     hiddenMuscles = listOf("neck"),
@@ -597,6 +598,7 @@ class LocalDataMigratorTest {
             assertEquals(PreferencesUpdate.AiTaskProcessor.device, sent.captured.aiTaskProcessor)
             assertEquals(true, sent.captured.aiTaskAutoLog)
             assertEquals(true, sent.captured.trainingEnabled)
+            assertEquals(true, sent.captured.showTrainingWidget)
             assertEquals(PreferencesUpdate.EffortPrompt.never, sent.captured.effortPrompt)
             assertEquals(PreferencesUpdate.EffortScale.rpe, sent.captured.effortScale)
             assertEquals(listOf("neck"), sent.captured.hiddenMuscles)
@@ -771,6 +773,38 @@ class LocalDataMigratorTest {
                 ),
                 sent[1],
             )
+        }
+
+    @Test
+    fun migrateSendsThePlaceOfTheWorkoutCardInAPatchOfItsOwn() =
+        runTest {
+            queries.insertPreferences(
+                json.encodeToString(preferences().copy(widgetOrder = listOf("training", "chart", "daylog"))),
+            )
+            stubHappyApi()
+            val sent = mutableListOf<PreferencesUpdate>()
+            // A custom server from before the card refuses its key.
+            coEvery { api.updatePreferences(capture(sent)) } answers {
+                if (PreferencesUpdate.WidgetOrder.training in sent.last().widgetOrder.orEmpty()) throw ApiException("Bad request", 400)
+                preferences()
+            }
+
+            migrator.migrate()
+
+            assertEquals(MigrationState.Completed, migrator.state.value)
+            assertEquals(listOf(PreferencesUpdate.WidgetOrder.chart, PreferencesUpdate.WidgetOrder.daylog), sent[0].widgetOrder)
+            assertEquals(
+                PreferencesUpdate(
+                    widgetOrder =
+                        listOf(
+                            PreferencesUpdate.WidgetOrder.training,
+                            PreferencesUpdate.WidgetOrder.chart,
+                            PreferencesUpdate.WidgetOrder.daylog,
+                        ),
+                ),
+                sent[1],
+            )
+            assertEquals(2, sent.size)
         }
 
     @Test

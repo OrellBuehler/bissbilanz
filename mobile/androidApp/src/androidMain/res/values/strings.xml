@@ -2367,6 +2367,11 @@
     <string name="training_settings">Training</string>
     <string name="training_settings_enable">Log workouts and cardio</string>
     <string name="training_settings_enable_desc">Adds the Training screen on all your devices.</string>
+    <string name="training_settings_widget">Training on Today</string>
+    <string name="training_settings_widget_desc">A card with the day\'s workouts. Move it under Dashboard layout.</string>
+    <string name="training_widget_desc">The day\'s workouts, and the one that is running</string>
+    <string name="training_widget_empty">No workout logged</string>
+    <string name="training_widget_log">Log a workout</string>
     <string name="training_settings_prompt">Ask for reps left</string>
     <string name="training_settings_prompt_desc">How many more reps were possible</string>
     <string name="training_prompt_last">After the last set</string>
@@ -2375,9 +2380,10 @@
     <string name="training_settings_scale">Show effort as</string>
     <string name="training_scale_left">Reps left</string>
     <string name="training_scale_rpe">RPE</string>
+    <string name="training_tab_add">As another tab</string>
     <string name="training_tab_instead">Instead of %1$s</string>
     <string name="training_tab_more">Only under More</string>
-    <string name="training_tab_question">Which tab should Training replace?</string>
+    <string name="training_tab_question">Where should Training be?</string>
     <string name="training_tab_question_desc">You can change this in the settings at any time.</string>
     <string name="training_removed">Removed from the list</string>
     <string name="migration_step_uploading_training">Uploading workouts</string>

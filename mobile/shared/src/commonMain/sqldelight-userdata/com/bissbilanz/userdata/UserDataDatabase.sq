@@ -629,6 +629,9 @@ SELECT * FROM CachedTraining;
 selectTrainingSessions:
 SELECT * FROM CachedTraining WHERE kind = 'session' ORDER BY startedAt DESC, id DESC;
 
+selectTrainingSessionsOn:
+SELECT * FROM CachedTraining WHERE kind = 'session' AND date = ? ORDER BY startedAt DESC, id DESC;
+
 selectTraining:
 SELECT * FROM CachedTraining WHERE kind = ? AND id = ?;
 

@@ -1056,17 +1056,22 @@ class LocalDataMigrator(
         val prefs = json.decodePreferencesOrNull(row.jsonData) ?: return done
         progress(done, total, STEP_PREFERENCES)
         api.updatePreferences(prefs.toPreferencesUpdate())
-        prefs.toReferencesUpdate()?.let { uploadReferences(it) }
+        prefs.toReferencesUpdate()?.let { uploadNewer(it, "Nutrient reference values") }
+        prefs.toTrainingOrderUpdate()?.let { uploadNewer(it, "The place of the workout card") }
         progress(++done, total, STEP_PREFERENCES)
         return done
     }
 
-    private suspend fun uploadReferences(update: PreferencesUpdate) {
+    /** Settings that a custom server may be too old for: refused, they do not fail the sign-in. */
+    private suspend fun uploadNewer(
+        update: PreferencesUpdate,
+        what: String,
+    ) {
         try {
             api.updatePreferences(update)
         } catch (e: ApiException) {
             if (e.statusCode != HTTP_STATUS_BAD_REQUEST) throw e
-            errorReporter.captureException(IllegalStateException("Nutrient reference values rejected on sign-in", e))
+            errorReporter.captureException(IllegalStateException("$what rejected on sign-in", e))
         }
     }
 
@@ -1310,10 +1315,7 @@ class LocalDataMigrator(
             showActivityWidget = showActivityWidget,
             showNotesWidget = showNotesWidget,
             showRecipeSuggestionsWidget = showRecipeSuggestionsWidget,
-            widgetOrder =
-                widgetOrder
-                    .mapNotNull { value -> PreferencesUpdate.WidgetOrder.entries.firstOrNull { it.value == value } }
-                    .takeIf { it.isNotEmpty() },
+            widgetOrder = (widgetOrderKeys() - PreferencesUpdate.WidgetOrder.training).takeIf { it.isNotEmpty() },
             startPage = PreferencesUpdate.StartPage.entries.firstOrNull { it.value == startPage },
             favoriteTapAction = PreferencesUpdate.FavoriteTapAction.entries.firstOrNull { it.value == favoriteTapAction },
             favoriteMealAssignmentMode =
@@ -1351,6 +1353,7 @@ class LocalDataMigrator(
             aiTaskAutoLog = aiTaskAutoLog,
             // Like biologicalSex: a value never set on this device leaves the account's own alone.
             trainingEnabled = trainingEnabled,
+            showTrainingWidget = showTrainingWidget,
             effortPrompt = PreferencesUpdate.EffortPrompt.entries.firstOrNull { it.value == effortPrompt },
             effortScale = PreferencesUpdate.EffortScale.entries.firstOrNull { it.value == effortScale },
             hiddenMuscles = hiddenMuscles,
@@ -1359,6 +1362,14 @@ class LocalDataMigrator(
             maxHeartRate = maxHeartRate,
             maxHeartRateSource = PreferencesUpdate.MaxHeartRateSource.entries.firstOrNull { it.value == maxHeartRateSource },
         )
+
+    private fun Preferences.widgetOrderKeys(): List<PreferencesUpdate.WidgetOrder> =
+        widgetOrder.mapNotNull { value -> PreferencesUpdate.WidgetOrder.entries.firstOrNull { it.value == value } }
+
+    private fun Preferences.toTrainingOrderUpdate(): PreferencesUpdate? =
+        widgetOrderKeys()
+            .takeIf { PreferencesUpdate.WidgetOrder.training in it }
+            ?.let { PreferencesUpdate(widgetOrder = it) }
 
     private fun Preferences.toReferencesUpdate(): PreferencesUpdate? {
         val set = PreferencesUpdate.NutrientReferenceSet.entries.firstOrNull { it.value == nutrientReferenceSet }

@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
-import com.bissbilanz.android.navigation.NavTabs
 import com.bissbilanz.android.navigation.tabScreen
 import com.bissbilanz.android.ui.components.ChoiceRow
 import com.bissbilanz.android.ui.components.FormNote
@@ -24,11 +23,12 @@ import com.bissbilanz.training.EffortScale
 
 private const val SUGGESTED_TO_REPLACE = "favorites"
 
-/** The switch that adds the training screens, and how effort is asked and shown. */
+/** The switch that adds the training screens, the card on Today, and how effort is asked and shown. */
 @Composable
 internal fun TrainingSettingsSection(
     prefs: Preferences?,
     onEnabledChange: (Boolean) -> Unit,
+    onWidgetChange: (Boolean) -> Unit,
     onPromptChange: (PreferencesUpdate.EffortPrompt) -> Unit,
     onScaleChange: (PreferencesUpdate.EffortScale) -> Unit,
 ) {
@@ -42,6 +42,12 @@ internal fun TrainingSettingsSection(
             divider = enabled,
         )
         if (enabled) {
+            SettingToggleRow(
+                label = stringResource(R.string.training_settings_widget),
+                supportingText = stringResource(R.string.training_settings_widget_desc),
+                checked = prefs.showTrainingWidget == true,
+                onCheckedChange = onWidgetChange,
+            )
             WorkoutAlertRow()
             val prompts =
                 listOf(
@@ -85,25 +91,30 @@ internal fun TrainingSettingsSection(
     }
 }
 
-/** With a full bar, Training has to take the place of a tab, or stays in Settings only. */
+/** Training stays under More, as before, unless the user gives it a tab: a free place or that of another one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TrainingTabSheet(
     tabs: List<String>,
+    hasRoom: Boolean,
+    onAdd: () -> Unit,
     onReplace: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     LedgerBottomSheet(onDismissRequest = onDismiss) {
         LedgerSheetContent(title = stringResource(R.string.training_tab_question), onClose = onDismiss, titleMaxLines = 2) {
             FormNote(stringResource(R.string.training_tab_question_desc), Modifier.padding(bottom = 8.dp))
-            tabs.sortedByDescending { it == SUGGESTED_TO_REPLACE }.forEach { id ->
+            SettingActionRow(stringResource(R.string.training_tab_more), onDismiss)
+            if (hasRoom) SettingActionRow(stringResource(R.string.training_tab_add), onAdd)
+            val replaceable = tabs.sortedByDescending { it == SUGGESTED_TO_REPLACE }
+            replaceable.forEach { id ->
                 val name = stringResource(tabScreen(id).titleRes)
-                SettingActionRow(stringResource(R.string.training_tab_instead, name), { onReplace(id) })
+                SettingActionRow(
+                    stringResource(R.string.training_tab_instead, name),
+                    { onReplace(id) },
+                    divider = id != replaceable.last(),
+                )
             }
-            SettingActionRow(stringResource(R.string.training_tab_more), onDismiss, divider = false)
         }
     }
 }
-
-/** Whether the bar must give up a tab for Training. */
-internal fun mustReplaceForTraining(tabs: List<String>): Boolean = NavTabs.TRAINING !in tabs && tabs.size >= NavTabs.MAX

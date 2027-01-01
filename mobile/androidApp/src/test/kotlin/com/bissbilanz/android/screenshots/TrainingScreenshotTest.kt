@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -22,6 +23,7 @@ import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.api.generated.model.TrainingItem
 import com.bissbilanz.api.generated.model.TrainingSession
+import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.TrainingRepository
 import com.bissbilanz.training.CardioEntry
@@ -34,18 +36,23 @@ import com.bissbilanz.training.applyEvent
 import com.bissbilanz.training.newTrainingItem
 import com.bissbilanz.training.newWorkout
 import com.bissbilanz.training.toSession
+import io.mockk.coEvery
+import io.mockk.spyk
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
+import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlarmManager
+import kotlin.test.assertEquals
 import kotlin.time.Instant
 
 private const val MINUTE = 60_000L
@@ -105,6 +112,21 @@ class TrainingScreenshotTest {
         return newWorkout(start, startedAt.take(10), 76.8, name, exercises.map { item(catalog, it) }).copy(id = startedAt)
     }
 
+    private fun run(
+        id: String,
+        startedAt: String,
+    ) = CardioEntry(
+        id = id,
+        activity = "running",
+        date = startedAt.take(10),
+        startedAt = startedAt,
+        minutes = 35,
+        distanceM = 6200.0,
+        workoutEffort = 5.0,
+        bodyWeightKg = 76.8,
+        notes = null,
+    )
+
     private fun history(catalog: TrainingCatalog): List<TrainingSession> {
         val push = Instant.parse("2026-11-28T09:00:00Z").toEpochMilliseconds()
         val legs = Instant.parse("2026-11-25T17:30:00Z").toEpochMilliseconds()
@@ -116,17 +138,7 @@ class TrainingScreenshotTest {
                 .applyEvent(WorkoutEvent.Done("plank-0"), push + 47 * MINUTE)
                 .applyEvent(WorkoutEvent.Finish(), push + 52 * MINUTE)
                 .toSession(catalog),
-            CardioEntry(
-                id = "run",
-                activity = "running",
-                date = "2026-11-27",
-                startedAt = "2026-11-27T06:10:00.000Z",
-                minutes = 35,
-                distanceM = 6200.0,
-                workoutEffort = 5.0,
-                bodyWeightKg = 76.8,
-                notes = null,
-            ).toSession(catalog),
+            run("run", "2026-11-27T06:10:00.000Z").toSession(catalog),
             workout(catalog, "2026-11-25T17:30:00Z", "Legs", "barbell-back-squat", "romanian-deadlift", "standing-calf-raise")
                 .lift("barbell-back-squat", 82.5, 6, 1.0, from = legs + 6 * MINUTE)
                 .lift("romanian-deadlift", 70.0, 8, 2.0, from = legs + 22 * MINUTE)
@@ -144,11 +156,25 @@ class TrainingScreenshotTest {
             .lift("barbell-bench-press", 62.5, 8, count = 2, from = now - 40_000 - 4 * MINUTE)
     }
 
-    private fun seed(running: Boolean) {
+    /** [onToday] puts the card with the workouts of the day first on Today; with [ranToday] one is logged already. */
+    private fun seed(
+        running: Boolean,
+        onToday: Boolean,
+        ranToday: Boolean,
+    ) {
         val catalog = runBlocking { koin.get<TrainingAssets>().catalog() }
         onBackground {
             koin.get<PreferencesRepository>().updatePreferences(PreferencesUpdate(trainingEnabled = true))
             val repository = koin.get<TrainingRepository>()
+            if (onToday) {
+                koin.get<PreferencesRepository>().updatePreferences(
+                    PreferencesUpdate(
+                        showTrainingWidget = true,
+                        widgetOrder = listOf(PreferencesUpdate.WidgetOrder.training, PreferencesUpdate.WidgetOrder.daylog),
+                    ),
+                )
+                if (ranToday) repository.saveSession(run("today", "2026-11-30T06:10:00.000Z").toSession(catalog))
+            }
             history(catalog).forEach { repository.saveSession(it) }
             if (running) koin.get<WorkoutDraftFile>().write(WorkoutDraft(running(catalog)))
         }
@@ -177,12 +203,14 @@ class TrainingScreenshotTest {
         running: Boolean = true,
         whole: Boolean = false,
         alarms: Boolean = true,
+        onToday: Boolean = false,
+        ranToday: Boolean = true,
         act: () -> Unit = {},
     ) {
         seeded.open("home")
         // Without it the workout asks for exact alarms while the rest runs.
         ShadowAlarmManager.setCanScheduleExactAlarms(alarms)
-        seed(running)
+        seed(running, onToday, ranToday)
         compose.setContent {
             BissbilanzTheme {
                 if (route == NavTabs.TRAINING) {
@@ -280,6 +308,54 @@ class TrainingScreenshotTest {
         ) {
             compose.onAllNodesWithText("Set 1", useUnmergedTree = true).onFirst().performClick()
         }
+
+    @Test
+    fun today() = shot("training_today_light", "dashboard", "Workout running", "Running", onToday = true)
+
+    @Test
+    @Config(qualifiers = "+de-night")
+    fun todayEmptyGerman() =
+        shot("training_today_empty_de_dark", "dashboard", "Kein Workout erfasst", running = false, onToday = true, ranToday = false)
+
+    /** Switching Training on changes no tab: it stays under More until the user gives it a place. */
+    @Test
+    fun tabQuestion() {
+        seeded.open("home")
+        // Settings in Local mode asks the server which sign-in buttons to show.
+        val auth = spyk(koin.get<AuthManager>()) { coEvery { fetchLoginProviders() } returns null }
+        koin.loadModules(listOf(module { single<AuthManager> { auth } }))
+        val tabs = NavTabPrefs(ApplicationProvider.getApplicationContext<Context>())
+        val before = tabs.tabs()
+        compose.setContent {
+            BissbilanzTheme {
+                val navController = rememberNavController()
+                NavHost(navController, startDestination = NavTabs.SETTINGS) { bissbilanzDestinations(navController) { emptyList() } }
+            }
+        }
+        compose.settle("Log workouts and cardio")
+        compose.onNodeWithText("Log workouts and cardio", useUnmergedTree = true).performScrollTo()
+        tap("Log workouts and cardio")
+        compose.settle("Where should Training be?", "Only under More")
+        assertEquals(before, tabs.tabs())
+        captureScreen("training_tab_light")
+
+        tap("Only under More")
+        compose.settle("Training on Today")
+        assertEquals(before, tabs.tabs())
+
+        compose.onNodeWithText("Training on Today", useUnmergedTree = true).performScrollTo()
+        tap("Training on Today")
+        compose.settle()
+        val preferences = runBlocking { koin.get<PreferencesRepository>().preferences().first() }
+        assertEquals(true, preferences?.trainingEnabled)
+        assertEquals(true, preferences?.showTrainingWidget)
+        compose.onNodeWithText("Show effort as", useUnmergedTree = true).performScrollTo()
+        compose.settle()
+        captureScreen("training_settings_light")
+    }
+
+    @Test
+    fun todayLayout() = shot("training_today_layout_light", "dashboard-layout", "Training", onToday = true)
 
     @Test
     fun picker() = shot("training_exercises_light", "training/exercises", "Recently used")

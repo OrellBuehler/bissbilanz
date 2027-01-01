@@ -52,10 +52,10 @@ import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.training.CardioSheet
 import com.bissbilanz.android.ui.components.training.WorkoutDetailsSheet
-import com.bissbilanz.android.ui.components.training.distanceText
 import com.bissbilanz.android.ui.components.training.durationText
 import com.bissbilanz.android.ui.components.training.exerciseCount
 import com.bissbilanz.android.ui.components.training.exerciseNames
+import com.bissbilanz.android.ui.components.training.sessionSummary
 import com.bissbilanz.android.ui.components.training.sessionTitle
 import com.bissbilanz.android.ui.components.training.setCount
 import com.bissbilanz.android.ui.theme.Dimens
@@ -316,18 +316,10 @@ private fun WorkoutRow(
     library: TrainingLibrary,
     onClick: () -> Unit,
 ) {
-    val summary =
-        if (session.isStrength) {
-            exerciseNames(session.doc.items, library).ifEmpty { "${exerciseCount(0)} · ${setCount(0)}" }
-        } else {
-            session.doc.distanceM
-                ?.takeIf { it > 0 }
-                ?.let(::distanceText)
-        }
     LedgerDetailRow(
         title = sessionTitle(session, library),
         titleSuffix = dayLabel(LocalDate.parse(session.date)),
-        subtitle = summary,
+        subtitle = sessionSummary(session, library),
         value = if (session.endedAt != null) durationText(session.durationMinutes) else "–",
         titleStyle = Ledger.type.body,
         onClick = onClick,

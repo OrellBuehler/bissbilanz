@@ -2365,6 +2365,11 @@
     <string name="training_settings">Training</string>
     <string name="training_settings_enable">Workouts und Ausdauer erfassen</string>
     <string name="training_settings_enable_desc">Fügt auf allen deinen Geräten den Bereich Training hinzu.</string>
+    <string name="training_settings_widget">Training auf Heute</string>
+    <string name="training_settings_widget_desc">Eine Karte mit den Workouts des Tages. Verschieben kannst du sie unter Dashboard-Layout.</string>
+    <string name="training_widget_desc">Die Workouts des Tages und das laufende</string>
+    <string name="training_widget_empty">Kein Workout erfasst</string>
+    <string name="training_widget_log">Workout erfassen</string>
     <string name="training_settings_prompt">Nach möglichen Wiederholungen fragen</string>
     <string name="training_settings_prompt_desc">Wie viele Wiederholungen noch gegangen wären</string>
     <string name="training_prompt_last">Nach dem letzten Satz</string>
@@ -2373,9 +2378,10 @@
     <string name="training_settings_scale">Anstrengung anzeigen als</string>
     <string name="training_scale_left">Noch mögliche Wdh.</string>
     <string name="training_scale_rpe">RPE</string>
+    <string name="training_tab_add">Als weiterer Tab</string>
     <string name="training_tab_instead">Statt %1$s</string>
     <string name="training_tab_more">Nur unter Mehr</string>
-    <string name="training_tab_question">Welchen Tab soll Training ersetzen?</string>
+    <string name="training_tab_question">Wo soll Training stehen?</string>
     <string name="training_tab_question_desc">Du kannst das jederzeit in den Einstellungen ändern.</string>
     <string name="training_removed">Aus der Liste entfernt</string>
     <string name="migration_step_uploading_training">Workouts werden hochgeladen</string>

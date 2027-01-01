@@ -175,6 +175,8 @@ class SettingsViewModel(
 
     fun updateTrainingEnabled(enabled: Boolean) = updatePreference(PreferencesUpdate(trainingEnabled = enabled))
 
+    fun updateTrainingWidget(shown: Boolean) = updatePreference(PreferencesUpdate(showTrainingWidget = shown))
+
     fun updateEffortPrompt(value: GenPreferencesUpdate.EffortPrompt) = updatePreference(PreferencesUpdate(effortPrompt = value))
 
     fun updateEffortScale(value: GenPreferencesUpdate.EffortScale) = updatePreference(PreferencesUpdate(effortScale = value))

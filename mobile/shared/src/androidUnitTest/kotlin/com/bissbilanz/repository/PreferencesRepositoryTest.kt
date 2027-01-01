@@ -189,6 +189,7 @@ class PreferencesRepositoryTest {
             repository.updatePreferences(
                 PreferencesUpdate(
                     trainingEnabled = true,
+                    showTrainingWidget = true,
                     effortPrompt = PreferencesUpdate.EffortPrompt.every,
                     effortScale = PreferencesUpdate.EffortScale.rpe,
                     hiddenMuscles = listOf("neck"),
@@ -200,6 +201,7 @@ class PreferencesRepositoryTest {
 
             val cached = cached()
             assertEquals(true, cached?.trainingEnabled)
+            assertEquals(true, cached?.showTrainingWidget)
             assertEquals("every", cached?.effortPrompt)
             assertEquals("rpe", cached?.effortScale)
             assertEquals(listOf("neck"), cached?.hiddenMuscles)

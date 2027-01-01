@@ -80,7 +80,8 @@ fun DashboardLayoutScreen(navController: NavController) {
         if (p == null) {
             LoadingScreen()
         } else {
-            var sections by remember(p.widgetOrder) { mutableStateOf(dashboardSectionOrder(p.widgetOrder)) }
+            val training = p.trainingEnabled == true
+            var sections by remember(p.widgetOrder, training) { mutableStateOf(dashboardSectionOrder(p.widgetOrder, training)) }
             val lazyListState = rememberLazyListState()
             val reorderableState =
                 rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -178,6 +179,7 @@ private fun DashboardSection.title(): String =
             DashboardSection.FASTING -> R.string.fasting_title
             DashboardSection.WATER -> R.string.day_water_title
             DashboardSection.ACTIVITY -> R.string.day_activity_title
+            DashboardSection.TRAINING -> R.string.training_title
             DashboardSection.NOTES -> R.string.day_notes_title
             DashboardSection.CHART -> R.string.dashboard_calorie_trend_title
             DashboardSection.FAVORITES -> R.string.favorites_title
@@ -198,6 +200,7 @@ private fun DashboardSection.description(): String =
             DashboardSection.FASTING -> R.string.settings_widget_fasting_desc
             DashboardSection.WATER -> R.string.settings_widget_water_desc
             DashboardSection.ACTIVITY -> R.string.settings_widget_activity_desc
+            DashboardSection.TRAINING -> R.string.training_widget_desc
             DashboardSection.NOTES -> R.string.settings_widget_notes_desc
             DashboardSection.CHART -> R.string.dashboard_calorie_trend_desc
             DashboardSection.FAVORITES -> R.string.settings_widget_favorites_desc

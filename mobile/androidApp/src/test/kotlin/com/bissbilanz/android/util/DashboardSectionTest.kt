@@ -4,7 +4,9 @@ import com.bissbilanz.api.generated.model.Preferences
 import com.bissbilanz.api.generated.model.PreferencesUpdate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DashboardSectionTest {
     private fun preferences(
@@ -22,6 +24,8 @@ class DashboardSectionTest {
         showMealBreakdownWidget: Boolean = true,
         showTopFoodsWidget: Boolean = true,
         showSleepWidget: Boolean = true,
+        trainingEnabled: Boolean? = null,
+        showTrainingWidget: Boolean? = null,
     ) = Preferences(
         showChartWidget = showChartWidget,
         showFavoritesWidget = showFavoritesWidget,
@@ -50,6 +54,8 @@ class DashboardSectionTest {
         activityCreditPercent = 100,
         aiTaskProcessor = Preferences.AiTaskProcessor.assistant,
         aiTaskAutoLog = false,
+        trainingEnabled = trainingEnabled,
+        showTrainingWidget = showTrainingWidget,
     )
 
     @Test
@@ -112,7 +118,7 @@ class DashboardSectionTest {
 
     @Test
     fun dashboardSectionOrderAppendsSectionsMissingFromAStaleStoredOrder() {
-        val order = dashboardSectionOrder(listOf("daylog", "chart"))
+        val order = dashboardSectionOrder(listOf("daylog", "chart"), training = true)
 
         assertEquals(DashboardSection.entries.size, order.size)
         assertEquals(DashboardSection.DAYLOG, order[0])
@@ -138,13 +144,13 @@ class DashboardSectionTest {
                 DashboardSection.DAYLOG,
             )
 
-        assertEquals(expected, dashboardSectionOrder(emptyList()))
-        assertEquals(expected, dashboardSectionOrder(null))
+        assertEquals(expected, dashboardSectionOrder(emptyList(), training = false))
+        assertEquals(expected, dashboardSectionOrder(null, training = false))
     }
 
     @Test
     fun dashboardSectionOrderInsertsMissingSplitSectionsAtTheDayPropertiesPosition() {
-        val order = dashboardSectionOrder(listOf("fasting", "day-properties", "chart", "summary", "daylog"))
+        val order = dashboardSectionOrder(listOf("fasting", "day-properties", "chart", "summary", "daylog"), training = false)
 
         assertEquals(
             listOf(
@@ -157,12 +163,12 @@ class DashboardSectionTest {
             ),
             order.take(6),
         )
-        assertEquals(DashboardSection.entries.size, order.size)
+        assertEquals(DashboardSection.entries.size - 1, order.size)
     }
 
     @Test
     fun dashboardSectionOrderOnlyInsertsTheSplitSectionsThatAreMissing() {
-        val order = dashboardSectionOrder(listOf("chart", "notes", "day-properties", "daylog"))
+        val order = dashboardSectionOrder(listOf("chart", "notes", "day-properties", "daylog"), training = false)
 
         assertEquals(
             listOf(
@@ -279,13 +285,69 @@ class DashboardSectionTest {
 
     @Test
     fun applyDashboardReorderFallsBackToTheServerDefaultWhenOriginalIsEmpty() {
-        val newVisibleOrder = dashboardSectionOrder(null)
+        val newVisibleOrder = dashboardSectionOrder(null, training = false)
 
         val result = applyDashboardReorder(emptyList(), newVisibleOrder)
 
         assertEquals(
             DEFAULT_DASHBOARD_WIDGET_ORDER.mapNotNull { key -> PreferencesUpdate.WidgetOrder.entries.firstOrNull { it.value == key } },
             result,
+        )
+    }
+
+    @Test
+    fun trainingIsASectionOnlyWhileItIsSwitchedOn() {
+        val stored = listOf("training", "chart", "daylog")
+
+        assertFalse(DashboardSection.TRAINING in dashboardSectionOrder(stored, training = false))
+        assertFalse(DashboardSection.TRAINING in dashboardSectionOrder(null, training = false))
+        assertEquals(DashboardSection.TRAINING, dashboardSectionOrder(stored, training = true).first())
+    }
+
+    @Test
+    fun trainingFollowsTheActivityUntilTheUserMovesIt() {
+        val order = dashboardSectionOrder(listOf("chart", "activity", "water", "notes", "daylog"), training = true)
+
+        assertEquals(
+            listOf(DashboardSection.CHART, DashboardSection.ACTIVITY, DashboardSection.TRAINING, DashboardSection.WATER),
+            order.take(4),
+        )
+        assertEquals(1, order.count { it == DashboardSection.TRAINING })
+        assertEquals(
+            listOf(DashboardSection.WATER, DashboardSection.ACTIVITY, DashboardSection.TRAINING, DashboardSection.NOTES),
+            dashboardSectionOrder(listOf("day-properties"), training = true).take(4),
+        )
+    }
+
+    @Test
+    fun theWorkoutCardNeedsTrainingAndItsOwnSwitch() {
+        fun shown(
+            trainingEnabled: Boolean?,
+            showTrainingWidget: Boolean?,
+        ) = preferences(trainingEnabled = trainingEnabled, showTrainingWidget = showTrainingWidget)
+            .let { DashboardSection.TRAINING in resolveDashboardSections(it.widgetOrder, it) }
+
+        assertTrue(shown(trainingEnabled = true, showTrainingWidget = true))
+        assertFalse(shown(trainingEnabled = true, showTrainingWidget = false))
+        assertFalse(shown(trainingEnabled = true, showTrainingWidget = null))
+        assertFalse(shown(trainingEnabled = false, showTrainingWidget = true))
+        assertFalse(shown(trainingEnabled = null, showTrainingWidget = null))
+        assertEquals(PreferencesUpdate(showTrainingWidget = true), DashboardSection.TRAINING.visibilityUpdate(true))
+    }
+
+    @Test
+    fun aReorderKeepsThePlaceOfTheSwitchedOffWorkoutCard() {
+        val original = listOf("water", "training", "chart", "daylog")
+        val newVisibleOrder = listOf(DashboardSection.CHART, DashboardSection.DAYLOG, DashboardSection.WATER)
+
+        assertEquals(
+            listOf(
+                PreferencesUpdate.WidgetOrder.chart,
+                PreferencesUpdate.WidgetOrder.training,
+                PreferencesUpdate.WidgetOrder.daylog,
+                PreferencesUpdate.WidgetOrder.water,
+            ),
+            applyDashboardReorder(original, newVisibleOrder),
         )
     }
 }

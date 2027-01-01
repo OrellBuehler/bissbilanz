@@ -256,6 +256,11 @@ fun SettingsScreen(navController: NavController) {
     if (showTrainingTabSheet) {
         TrainingTabSheet(
             tabs = NavTabs.visible(tabConfig.tabs, signedIn = !isLocalMode),
+            hasRoom = tabConfig.tabs.size < NavTabs.MAX,
+            onAdd = {
+                tabPrefs.addTraining()
+                showTrainingTabSheet = false
+            },
             onReplace = {
                 tabPrefs.addTraining(replaced = it)
                 showTrainingTabSheet = false
@@ -319,10 +324,10 @@ fun SettingsScreen(navController: NavController) {
                             viewModel.updateTrainingEnabled(enabled)
                             when {
                                 !enabled -> tabPrefs.removeTraining()
-                                mustReplaceForTraining(tabConfig.tabs) -> showTrainingTabSheet = true
-                                else -> tabPrefs.addTraining()
+                                NavTabs.TRAINING !in tabPrefs.tabs() -> showTrainingTabSheet = true
                             }
                         },
+                        onWidgetChange = { viewModel.updateTrainingWidget(it) },
                         onPromptChange = { viewModel.updateEffortPrompt(it) },
                         onScaleChange = { viewModel.updateEffortScale(it) },
                     )

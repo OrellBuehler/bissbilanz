@@ -65,6 +65,14 @@ class TrainingRepository(
             .mapToList(Dispatchers.IO)
             .map { rows -> rows.mapNotNull { json.decodeOrNull<TrainingSession>(it.jsonData) } }
 
+    /** The workouts of one day, the latest first. */
+    fun sessionsOn(date: String): Flow<List<TrainingSession>> =
+        queries
+            .selectTrainingSessionsOn(date)
+            .asFlow()
+            .mapToList(Dispatchers.IO)
+            .map { rows -> rows.mapNotNull { json.decodeOrNull<TrainingSession>(it.jsonData) } }
+
     suspend fun session(id: String): TrainingSession? =
         withContext(Dispatchers.IO) {
             queries
