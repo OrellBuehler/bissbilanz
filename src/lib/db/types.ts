@@ -4,6 +4,7 @@
  * so cached data can be served directly without transformation.
  */
 import type { components } from '$lib/api/generated/schema';
+import type { OutboxItem } from '$lib/outbox/types';
 
 // ── Foods ──────────────────────────────────────────────────────────
 export type DexieFood = {
@@ -394,6 +395,16 @@ export type DexieSyncQueueItem = {
 	nextAttemptAt?: number;
 	/** Answers that blame this request (a 500), not a server that is down. */
 	serverErrors?: number;
+};
+
+// ── Outbox (chat messages and AI tasks the server has not accepted yet) ─
+export type DexieOutboxItem = OutboxItem;
+
+/** The last answer of the server for something that is not mirrored row by row. */
+export type DexieSnapshot = {
+	key: string;
+	savedAt: number;
+	value: unknown;
 };
 
 // ── Sync Metadata ──────────────────────────────────────────────────

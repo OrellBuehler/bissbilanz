@@ -3,6 +3,7 @@
 	import { setUser } from '$lib/stores/auth.svelte';
 	import { startSyncListener, refreshPendingCount } from '$lib/stores/sync';
 	import { migrateOldOfflineQueue, ensureUserScope } from '$lib/db';
+	import { startOutbox } from '$lib/outbox/start';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import InstallBanner from '$lib/components/pwa/InstallBanner.svelte';
 	import UpdateToast from '$lib/components/pwa/UpdateToast.svelte';
@@ -74,6 +75,7 @@
 		// Migrate any pending items from the old bissbilanz-offline IndexedDB
 		migrateOldOfflineQueue().then(() => refreshPendingCount());
 		startSyncListener();
+		void startOutbox();
 		// Report the device timezone so server-side analytics/MCP use the user's tz.
 		if (data.user?.id) preferencesService.reportTimeZone();
 	});

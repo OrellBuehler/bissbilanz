@@ -31,7 +31,9 @@ const syncState = vi.hoisted(() => ({
 	addSyncError: vi.fn(),
 	clearSyncErrors: vi.fn(),
 	addSyncConflict: vi.fn(),
-	setAuthRequired: vi.fn()
+	setAuthRequired: vi.fn(),
+	setServerDown: vi.fn(),
+	getSyncState: () => ({ serverDown: false })
 }));
 vi.mock('$lib/stores/sync-state.svelte', () => syncState);
 vi.mock('$lib/paraglide/messages', () => ({
@@ -121,6 +123,7 @@ let faults: (Response | 'network-before' | 'network-after')[] = [];
 
 const dispatch = async (input: string, init: RequestInit = {}): Promise<Response> => {
 	const url = new URL(input, 'http://localhost');
+	if (url.pathname === '/api/health') return Response.json({ ok: true });
 	const method = (init.method ?? 'GET').toUpperCase();
 	const request = new Request(url, { ...init, method });
 	const key = request.headers.get('idempotency-key');
@@ -231,7 +234,7 @@ beforeEach(async () => {
 	otherUserId = b.id;
 
 	await Promise.all(dexie.db.tables.map((t) => t.clear()));
-	Object.values(syncState).forEach((fn) => fn.mockClear());
+	Object.values(syncState).forEach((fn) => 'mockClear' in fn && fn.mockClear());
 	calls = [];
 	faults = [];
 	vi.stubGlobal('navigator', { onLine: true });

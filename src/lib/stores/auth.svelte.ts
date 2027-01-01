@@ -4,6 +4,7 @@ import { localizedPath } from '$lib/i18n';
 import type { UserProfile } from '$lib/server/types';
 import { clearAllData, clearCacheStorage } from '$lib/db';
 import { getSyncState } from '$lib/stores/sync-state.svelte';
+import { outbox } from '$lib/outbox/outbox.svelte';
 import { syncQueue } from '$lib/stores/sync';
 
 interface AuthState {
@@ -62,6 +63,18 @@ export function login(provider?: string): void {
 		: '/api/auth/login';
 }
 
+/** What signing out would lose: changes of the diary, and what waits for the assistant. */
+export const unsentCount = (): number => getSyncState().pendingCount + outbox.items.length;
+
+const SIGN_OUT_WAIT_MS = 10_000;
+
+const giveUpAfter = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+async function sendEverything(): Promise<void> {
+	await syncQueue();
+	await outbox.retryNow();
+}
+
 /**
  * Signs the user out. If offline writes are still queued, tries one sync
  * drain first; if changes remain pending after that, `confirmDiscard` (when
@@ -69,14 +82,15 @@ export function login(provider?: string): void {
  */
 export async function logout(confirmDiscard?: () => Promise<boolean>): Promise<void> {
 	try {
-		if (browser && getSyncState().pendingCount > 0) {
-			if (navigator.onLine) await syncQueue();
-			if (getSyncState().pendingCount > 0) {
+		if (browser && unsentCount() > 0) {
+			if (navigator.onLine) await Promise.race([sendEverything(), giveUpAfter(SIGN_OUT_WAIT_MS)]);
+			if (unsentCount() > 0) {
 				const proceed = confirmDiscard ? await confirmDiscard() : true;
 				if (!proceed) return;
 			}
 		}
 		await fetch('/api/auth/logout', { method: 'POST' });
+		outbox.reset();
 		// Clear all cached data from Dexie and Cache Storage to prevent data leaking between users
 		await clearAllData().catch((err) => {
 			console.error('Clear data failed:', err);

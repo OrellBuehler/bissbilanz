@@ -4,6 +4,7 @@
 	import ChatMessage from './ChatMessage.svelte';
 	import ChatNoticeLine from './ChatNoticeLine.svelte';
 	import ChatPhotos from './ChatPhotos.svelte';
+	import StoredPhotos from '$lib/components/outbox/StoredPhotos.svelte';
 	import { chatService } from '$lib/services/chat-service.svelte';
 	import { noticeForHold, offersNewChat, returnsToComposer } from '$lib/chat/notices';
 	import { offersRetry, questionAnsweredBy } from '$lib/chat/retry';
@@ -52,8 +53,7 @@
 	};
 </script>
 
-{#snippet outgoing(text: string, photos: string[])}
-	<ChatPhotos urls={photos} class="justify-end" />
+{#snippet outgoing(text: string)}
 	{#if text}
 		<p
 			class="type-body max-w-full rounded-xl bg-raised px-3.5 py-2.5 break-words whitespace-pre-wrap text-ink md:max-w-[40rem] md:px-4 md:py-3"
@@ -85,7 +85,8 @@
 	{#each queued as message (message.id)}
 		{@const hold = noticeForHold(message.holdReason)}
 		<li class="flex flex-col items-end gap-1.5 pl-10">
-			{@render outgoing(message.text, message.imageUrls)}
+			<ChatPhotos urls={message.imageUrls} class="justify-end" />
+			{@render outgoing(message.text)}
 			{#if hold}
 				<ChatNoticeLine notice={hold} onnewchat={() => onnewchat(message.text)} class="items-end" />
 			{/if}
@@ -108,9 +109,10 @@
 			</div>
 		</li>
 	{/each}
-	{#each pending as message (message.id)}
+	{#each pending as message, index (message.id)}
 		<li class="flex flex-col items-end gap-1.5 pl-10">
-			{@render outgoing(message.text, message.previews)}
+			<StoredPhotos photos={message.photos} class="justify-end" />
+			{@render outgoing(message.text)}
 			{#if message.state === 'sending'}
 				<p class="type-label flex items-center gap-1.5 text-ink-secondary" role="status">
 					<LoaderCircle
@@ -119,6 +121,27 @@
 					/>
 					{m.chat_web_sending()}
 				</p>
+			{:else if message.state === 'waiting'}
+				<div class="flex flex-wrap items-center justify-end gap-2">
+					<p class="type-label text-ink-secondary" role="status">{m.offline_waiting()}</p>
+					<Button
+						variant="ghost"
+						size="sm"
+						onclick={() => void chatService.editPending(message.id)}
+					>
+						{m.chat_web_edit()}
+					</Button>
+					<Button
+						variant="ghost"
+						size="sm"
+						onclick={() => void chatService.discardPending(message.id)}
+					>
+						{m.chat_web_remove_queued()}
+					</Button>
+				</div>
+				{#if index === pending.length - 1}
+					<p class="type-label text-right text-ink-secondary">{m.offline_waiting_hint()}</p>
+				{/if}
 			{:else}
 				<div class="flex flex-col items-end gap-2">
 					<p class="type-label font-semibold text-destructive" role="alert">
@@ -129,7 +152,7 @@
 							<Button
 								variant="outline"
 								size="sm"
-								onclick={() => chatService.editPending(message.id)}
+								onclick={() => void chatService.editPending(message.id)}
 							>
 								{m.chat_web_edit()}
 							</Button>
@@ -145,7 +168,7 @@
 						<Button
 							variant="ghost"
 							size="sm"
-							onclick={() => chatService.discardPending(message.id)}
+							onclick={() => void chatService.discardPending(message.id)}
 						>
 							{m.chat_web_discard()}
 						</Button>

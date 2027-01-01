@@ -11,7 +11,9 @@ import {
 	remapQueuedIds,
 	rewriteIds,
 	backoffDelay,
+	hasLiveWrites,
 	isOutageStatus,
+	isServerDownStatus,
 	isTransientStatus,
 	retryNow,
 	releaseStrandedDependents,
@@ -19,6 +21,7 @@ import {
 	type QueuedRequest
 } from '$lib/stores/offline-queue';
 import { db } from '$lib/db';
+import { serverIsHealthy, watchRequest } from '$lib/stores/server-health';
 import { extractCreatedId, remapLocalId } from '$lib/sync/temp-ids';
 import {
 	setSyncing,
@@ -28,7 +31,8 @@ import {
 	addSyncError,
 	clearSyncErrors,
 	addSyncConflict,
-	setAuthRequired
+	setAuthRequired,
+	setServerDown
 } from '$lib/stores/sync-state.svelte';
 import {
 	IDEMPOTENCY_KEY_HEADER,
@@ -63,20 +67,30 @@ let listenerStarted = false;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 /** A write was queued since the current pass read its batch. */
 let drainRequested = false;
+let currentPass: Promise<number> | null = null;
 
 /** Server errors blamed on one write before it is parked, while the server itself is well. */
 const MAX_RETRIES = 5;
 
-/** Whether the server and its database answer, so an error is about the request and not an outage. */
-async function serverIsHealthy(): Promise<boolean> {
-	return fetch('/api/health', { cache: 'no-store' }).then(
-		(response) => response.ok,
-		() => false
-	);
-}
-
 export async function syncQueue(): Promise<number> {
 	if (!browser || syncing || !navigator.onLine) return 0;
+	const pass = runPass();
+	currentPass = pass;
+	try {
+		return await pass;
+	} finally {
+		if (currentPass === pass) currentPass = null;
+	}
+}
+
+/** Sends what is queued, a running pass included, until nothing is left or nothing moves. */
+export async function drainEverything(): Promise<void> {
+	while (browser && navigator.onLine && (await hasLiveWrites())) {
+		if ((await (currentPass ?? syncQueue())) === 0) return;
+	}
+}
+
+async function runPass(): Promise<number> {
 	syncing = true;
 	drainRequested = false;
 	setSyncing(true);
@@ -121,11 +135,15 @@ export async function syncQueue(): Promise<number> {
 				if (req.idempotencyKey) headers.set(IDEMPOTENCY_KEY_HEADER, req.idempotencyKey);
 				if (req.clientEditedAt) headers.set(CLIENT_EDITED_AT_HEADER, req.clientEditedAt);
 				const day = await dayOf(req);
-				const response = await fetch(req.url, {
-					method: req.method,
-					headers,
-					body: req.method !== 'DELETE' ? req.body : undefined
-				});
+				const response = await watchRequest((signal) =>
+					fetch(req.url, {
+						method: req.method,
+						headers,
+						body: req.method !== 'DELETE' ? req.body : undefined,
+						signal
+					})
+				);
+				if (!isServerDownStatus(response.status)) setServerDown(false);
 
 				const conflict = response.headers.get(SYNC_CONFLICT_HEADER) === SYNC_CONFLICT_SERVER_NEWER;
 

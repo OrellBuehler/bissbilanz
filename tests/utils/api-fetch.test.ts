@@ -175,6 +175,7 @@ describe('isQueued', () => {
 // ── apiFetch integration tests ───────────────────────────────────────────
 
 vi.mock('$lib/stores/offline-queue', () => ({
+	isServerDownStatus: (status: number) => status === 502 || status === 503 || status === 504,
 	enqueue: vi.fn().mockResolvedValue(undefined)
 }));
 
@@ -370,7 +371,7 @@ describe('apiFetch', () => {
 			expect(sent.headers.get('content-type')).toBe('application/json');
 			expect(sent.headers.has('idempotency-key')).toBe(true);
 			expect(await sent.text()).toBe(JSON.stringify({ name: 'Apple' }));
-			expect(init).toEqual({ duplex: 'half' });
+			expect(init).toEqual({ duplex: 'half', signal: expect.any(AbortSignal) });
 		});
 
 		test('queues Request when offline', async () => {
@@ -417,7 +418,7 @@ describe('apiFetch', () => {
 			const [sent, init] = fetchSpy.mock.calls[0] as [Request, RequestInit];
 			expect(sent.url).toBe('http://localhost/api/foods');
 			expect(sent.method).toBe('GET');
-			expect(init).toEqual({ duplex: 'half' });
+			expect(init).toEqual({ duplex: 'half', signal: expect.any(AbortSignal) });
 			expect(enqueue).not.toHaveBeenCalled();
 		});
 	});
@@ -434,7 +435,10 @@ describe('apiFetch', () => {
 			const response = await apiFetch('/api/foods');
 
 			expect(response.status).toBe(200);
-			expect(fetchSpy).toHaveBeenCalledWith('/api/foods', { headers: expect.any(Headers) });
+			expect(fetchSpy).toHaveBeenCalledWith('/api/foods', {
+				headers: expect.any(Headers),
+				signal: expect.any(AbortSignal)
+			});
 		});
 
 		test('sends the web client version headers on release builds', async () => {

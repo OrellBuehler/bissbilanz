@@ -24,9 +24,11 @@ const mocks = vi.hoisted(() => ({
 	stream: vi.fn(),
 	poll: vi.fn(),
 	refreshChatChanges: vi.fn(),
-	syncQueue: vi.fn(),
+	drainEverything: vi.fn(),
+	serverIsHealthy: vi.fn(),
 	uploadPhotos: vi.fn(),
 	fetchRemote: vi.fn(),
+	cachedChatCapability: vi.fn(),
 	captureException: vi.fn(),
 	addBreadcrumb: vi.fn()
 }));
@@ -55,16 +57,26 @@ vi.mock('$lib/chat/photos', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/chat/photos')>()),
 	readPreview: async (file: File) => `data:image/png;name=${file.name}`
 }));
-vi.mock('$lib/stores/sync', () => ({ syncQueue: mocks.syncQueue }));
+vi.mock('$lib/stores/sync', () => ({ drainEverything: mocks.drainEverything }));
+vi.mock('$lib/stores/server-health', () => ({ serverIsHealthy: mocks.serverIsHealthy }));
+vi.mock('$lib/ocr/image', () => ({
+	prepareImage: async (file: File) => file
+}));
 vi.mock('$lib/services/ai-task-service.svelte', () => ({
 	aiTaskService: { uploadPhotos: mocks.uploadPhotos }
 }));
 vi.mock('$lib/services/preferences-service.svelte', () => ({
-	preferencesService: { fetchRemote: mocks.fetchRemote }
+	preferencesService: {
+		fetchRemote: mocks.fetchRemote,
+		cachedChatCapability: mocks.cachedChatCapability
+	}
 }));
 
 import { ChatApiError } from '$lib/chat/errors';
+import { OutboxHttpError } from '$lib/outbox/http-error';
+import { createOutbox, type Outbox } from '$lib/outbox/outbox.svelte';
 import { createChatService } from '$lib/services/chat-service.svelte';
+import { memoryOutboxStore, memorySnapshots } from '../helpers/outbox';
 
 const NOW = '2026-12-19T10:00:00Z';
 const CONTEXT = { date: '2026-12-19', timezone: 'Europe/Zurich', locale: 'en' };
@@ -177,6 +189,17 @@ const channel = () => {
 const feed = (items: ChatEvent[]) => items.map((event): StreamItem => ({ kind: 'event', event }));
 
 let chatService: ReturnType<typeof createChatService>;
+let outbox: Outbox;
+let device: ReturnType<typeof memoryOutboxStore>;
+let copies: ReturnType<typeof memorySnapshots>;
+
+/** The app as it starts again on the same device. */
+const startService = () => {
+	outbox?.stop();
+	outbox?.reset();
+	outbox = createOutbox(device.store);
+	chatService = createChatService(outbox, copies.snapshots);
+};
 let live: ReturnType<typeof channel>;
 
 const rejection = (
@@ -199,15 +222,21 @@ beforeEach(() => {
 	mocks.stream.mockImplementation((_id: string, _after: number, signal: AbortSignal) =>
 		live.iterate(signal)
 	);
-	mocks.syncQueue.mockResolvedValue(0);
+	mocks.drainEverything.mockResolvedValue(undefined);
+	mocks.serverIsHealthy.mockResolvedValue(true);
+	mocks.cachedChatCapability.mockResolvedValue(null);
 	mocks.refreshChatChanges.mockResolvedValue(undefined);
 	mocks.fetchRemote.mockResolvedValue({ data: { claude: { chat: { available: true } } } });
 	mocks.listConversations.mockResolvedValue({ conversations: [], total: 0 });
-	chatService = createChatService();
+	device = memoryOutboxStore();
+	copies = memorySnapshots();
+	startService();
 });
 
 afterEach(() => {
 	chatService.close();
+	outbox.stop();
+	outbox.reset();
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
@@ -249,10 +278,10 @@ describe('opening a conversation', () => {
 	});
 
 	it('reports a failed load with its notice, and loads again when opened again', async () => {
-		mocks.getConversation.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+		mocks.getConversation.mockRejectedValueOnce(rejection(500));
 		await chatService.open('c1');
 		expect(chatService.status).toBe('failed');
-		expect(chatService.loadNotice?.kind).toBe('offline');
+		expect(chatService.loadNotice?.kind).toBe('failed');
 		mocks.getConversation.mockResolvedValue(detailOf());
 		await chatService.open('c1');
 		expect(chatService.status).toBe('ready');
@@ -516,7 +545,7 @@ describe('sending', () => {
 		const sent = await chatService.submit(CONTEXT);
 		expect(sent).toBe(true);
 		expect(mocks.createConversation).toHaveBeenCalledWith('fresh');
-		expect(mocks.syncQueue).toHaveBeenCalledOnce();
+		expect(mocks.drainEverything).toHaveBeenCalledOnce();
 		const [conversationId, body] = mocks.sendMessage.mock.calls[0];
 		expect(conversationId).toBe('fresh');
 		expect(body).toMatchObject({ text: 'Log a yogurt', context: CONTEXT });
@@ -593,13 +622,13 @@ describe('sending', () => {
 
 	it('keeps a refused message as pending and retries it under the same id', async () => {
 		await openEmpty();
-		mocks.sendMessage.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+		mocks.sendMessage.mockRejectedValueOnce(rejection(429, 'daily_limit_reached'));
 		chatService.setDraftText('Hi');
 		expect(await chatService.submit(CONTEXT)).toBe(false);
 		expect(chatService.pending).toHaveLength(1);
 		expect(chatService.pending[0]).toMatchObject({ state: 'failed', text: 'Hi' });
-		expect(chatService.pending[0].notice?.kind).toBe('offline');
-		expect(chatService.notice?.kind).toBe('offline');
+		expect(chatService.pending[0].notice?.kind).toBe('daily_limit');
+		expect(chatService.notice?.kind).toBe('daily_limit');
 		expect(chatService.canSend).toBe(false);
 		const id = chatService.pending[0].id;
 
@@ -618,12 +647,14 @@ describe('sending', () => {
 		chatService.setDraftText('Hi');
 		await chatService.submit(CONTEXT);
 		const [first] = mocks.sendMessage.mock.calls[0].slice(1);
-		expect(chatService.pending[0].id).not.toBe(first.id);
+		expect(chatService.pending[0]).toMatchObject({ id: first.id, state: 'failed' });
 
 		mocks.getConversation.mockClear();
 		mocks.sendMessage.mockRejectedValueOnce(rejection(409, 'run_active'));
-		await chatService.retryPending(chatService.pending[0].id);
-		expect(chatService.pending[0].notice?.kind).toBe('run_active');
+		await chatService.retryPending(first.id);
+		expect(mocks.sendMessage.mock.calls[1][1].id).not.toBe(first.id);
+		expect(chatService.pending).toHaveLength(1);
+		expect(chatService.pending[0]).toMatchObject({ state: 'waiting', notice: null });
 		await vi.waitFor(() => expect(mocks.getConversation).toHaveBeenCalledOnce());
 	});
 
@@ -639,7 +670,7 @@ describe('sending', () => {
 		expect(chatService.capability?.blockedReason).toBe('global_budget_exhausted');
 		expect(mocks.captureException).not.toHaveBeenCalled();
 
-		chatService.discardPending(chatService.pending[0].id);
+		await chatService.discardPending(chatService.pending[0].id);
 		expect(chatService.pending).toEqual([]);
 		mocks.sendMessage.mockRejectedValueOnce(rejection(500));
 		mocks.getConversation.mockResolvedValue(detailOf());
@@ -659,11 +690,12 @@ describe('sending', () => {
 		await chatService.addPhotos([photo]);
 		await chatService.submit(CONTEXT);
 		expect(chatService.pending[0].notice?.kind).toBe('upload_quota');
-		chatService.editPending(chatService.pending[0].id);
+		await chatService.editPending(chatService.pending[0].id);
 		expect(chatService.pending).toEqual([]);
 		expect(chatService.draft.text).toBe('Look');
-		expect(chatService.draft.photos.map((entry) => entry.file)).toEqual([photo]);
-		chatService.editPending('unknown');
+		expect(chatService.draft.photos.map((entry) => entry.file.name)).toEqual(['a.png']);
+		expect(await chatService.draft.photos[0].file.text()).toBe('x');
+		await chatService.editPending('unknown');
 	});
 
 	it('uploads photos once and sends their names, also on a retry', async () => {
@@ -677,14 +709,16 @@ describe('sending', () => {
 		mocks.sendMessage.mockImplementation(async (_id: string, body: { id: string; text: string }) =>
 			accepted(body.id, body.text)
 		);
-		await chatService.retryPending(chatService.pending[0].id);
+		expect(chatService.pending[0].state).toBe('waiting');
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(chatService.pending).toEqual([]);
 		expect(mocks.uploadPhotos).toHaveBeenCalledOnce();
 		expect(mocks.sendMessage.mock.calls.at(-1)?.[1].imageFilenames).toEqual(['/uploads/a.webp']);
 	});
 
 	it('shows a photo upload that failed', async () => {
 		await openEmpty();
-		mocks.uploadPhotos.mockRejectedValue(new Error('photo_upload_failed'));
+		mocks.uploadPhotos.mockRejectedValue(new OutboxHttpError('photo_upload_failed', 400));
 		chatService.setDraftText('Look');
 		await chatService.addPhotos([new File(['x'], 'a.png', { type: 'image/png' })]);
 		await chatService.submit(CONTEXT);
@@ -740,7 +774,7 @@ describe('sending', () => {
 
 	it('does not wait forever for the sync queue', async () => {
 		await openEmpty();
-		mocks.syncQueue.mockImplementation(() => new Promise(() => {}));
+		mocks.drainEverything.mockImplementation(() => new Promise(() => {}));
 		mocks.sendMessage.mockImplementation(async (_id: string, body: { id: string; text: string }) =>
 			accepted(body.id, body.text)
 		);
@@ -749,17 +783,6 @@ describe('sending', () => {
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(await sending).toBe(true);
 		expect(mocks.addBreadcrumb).toHaveBeenCalled();
-	});
-
-	it('skips the sync queue while offline', async () => {
-		await openEmpty();
-		vi.stubGlobal('navigator', { onLine: false });
-		mocks.sendMessage.mockImplementation(async (_id: string, body: { id: string; text: string }) =>
-			accepted(body.id, body.text)
-		);
-		chatService.setDraftText('Hi');
-		await chatService.submit(CONTEXT);
-		expect(mocks.syncQueue).not.toHaveBeenCalled();
 	});
 
 	it('refreshes the list after a send once the list was loaded', async () => {
@@ -804,6 +827,263 @@ describe('sending', () => {
 		await vi.advanceTimersByTimeAsync(5000);
 		await vi.advanceTimersByTimeAsync(100);
 		expect(mocks.refreshChatChanges).toHaveBeenCalledOnce();
+	});
+});
+
+describe('without the server', () => {
+	const back = async () => {
+		vi.stubGlobal('navigator', { onLine: true });
+		await outbox.retryNow();
+	};
+	const write = async (value: string) => {
+		chatService.setDraftText(value);
+		return chatService.submit(CONTEXT);
+	};
+	const acceptQueuedMessages = () =>
+		mocks.queueMessage.mockImplementation(
+			async (conversationId: string, body: { id: string; text: string }) => ({
+				queued: null,
+				...accepted(body.id, body.text, runOf('queued', { conversationId }))
+			})
+		);
+	const texts = () => chatService.pending.map((message) => message.text);
+	const written = () => mocks.queueMessage.mock.calls.map(([, body]) => body.text);
+
+	beforeEach(() => {
+		mocks.fetchRemote.mockResolvedValue({
+			data: { claude: { chat: { available: true, queue: true } } }
+		});
+		acceptQueuedMessages();
+	});
+
+	it('keeps messages on the device and sends them in order, with the time they were written', async () => {
+		vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+		await openEmpty();
+		await chatService.loadCapability();
+		vi.stubGlobal('navigator', { onLine: false });
+		expect(await write('Two eggs')).toBe(true);
+		expect(await write('And a coffee')).toBe(true);
+		expect(texts()).toEqual(['Two eggs', 'And a coffee']);
+		expect(chatService.pending.map((message) => message.state)).toEqual(['waiting', 'waiting']);
+		expect(chatService.notice).toBeNull();
+		expect(chatService.canSend).toBe(true);
+		expect(mocks.queueMessage).not.toHaveBeenCalled();
+
+		chatService.close();
+		await vi.advanceTimersByTimeAsync(3 * 60 * 60_000);
+		startService();
+		await outbox.reload();
+		await back();
+		expect(written()).toEqual(['Two eggs', 'And a coffee']);
+		expect(mocks.queueMessage.mock.calls[0][1].context).toEqual({
+			...CONTEXT,
+			writtenAt: '2026-12-19T10:00:00.000Z'
+		});
+		expect(device.rows.size).toBe(0);
+	});
+
+	it('says nothing about the time of a message that goes out at once', async () => {
+		await openEmpty();
+		await chatService.loadCapability();
+		await write('Hi');
+		expect(mocks.queueMessage.mock.calls[0][1].context).toEqual(CONTEXT);
+	});
+
+	it('lists a chat begun without a connection, opens it again and creates it when it is back', async () => {
+		vi.stubGlobal('navigator', { onLine: false });
+		mocks.listConversations.mockRejectedValue(new TypeError('Failed to fetch'));
+		mocks.getConversation.mockRejectedValue(new TypeError('Failed to fetch'));
+		await chatService.loadList();
+		const id = chatService.startNewChat();
+		await chatService.open(id, { isNew: true });
+		await write('Plan my dinner');
+		chatService.close();
+		await chatService.refreshList();
+		expect(chatService.list).toMatchObject([{ id, title: 'Plan my dinner' }]);
+		expect(chatService.unsentState(id)).toBe('waiting');
+		expect(chatService.listStatus).toBe('ready');
+
+		await chatService.open(id);
+		expect(chatService.exists).toBe(false);
+		expect(chatService.status).toBe('ready');
+		expect(texts()).toEqual(['Plan my dinner']);
+		await back();
+		expect(mocks.createConversation).toHaveBeenCalledExactlyOnceWith(id);
+		expect(written()).toEqual(['Plan my dinner']);
+		expect(chatService.exists).toBe(true);
+		expect(chatService.unsentState(id)).toBeNull();
+		expect(chatService.thread?.messages).toHaveLength(1);
+	});
+
+	it('deletes a chat that never reached the server without asking it', async () => {
+		vi.stubGlobal('navigator', { onLine: false });
+		await chatService.open('fresh', { isNew: true });
+		await write('Hi');
+		await chatService.remove('fresh');
+		expect(chatService.list).toEqual([]);
+		expect(device.rows.size).toBe(0);
+		expect(chatService.conversationId).toBeNull();
+		await back();
+		expect(mocks.deleteConversation).not.toHaveBeenCalled();
+	});
+
+	it('shows the saved copy of a chat, and the chat itself once the server answers', async () => {
+		mocks.getConversation.mockResolvedValue(
+			detailOf({ messages: [user('u1', 'Hi')], lastSeq: 3, activeRun: runOf('running') })
+		);
+		await chatService.open('c1');
+		chatService.close();
+		startService();
+		mocks.getConversation.mockRejectedValue(rejection(502));
+		await chatService.open('c1');
+		expect(chatService.status).toBe('ready');
+		expect(chatService.copy).toBe('saved');
+		expect(chatService.conversation?.title).toBe('Breakfast');
+		expect(chatService.thread?.messages.map((message) => message.id)).toEqual(['u1']);
+		expect(chatService.isRunning).toBe(false);
+
+		mocks.getConversation.mockResolvedValue(
+			detailOf({
+				messages: [user('u1', 'Hi'), messageOf('a1', 'assistant', 'completed', [text('Hello')])],
+				lastSeq: 9
+			})
+		);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(chatService.copy).toBeNull();
+		expect(chatService.thread?.messages).toHaveLength(2);
+	});
+
+	it('takes messages for a chat that is not saved here', async () => {
+		mocks.getConversation.mockRejectedValue(new TypeError('Failed to fetch'));
+		mocks.queueMessage.mockRejectedValue(new TypeError('Failed to fetch'));
+		await chatService.open('c9');
+		expect(chatService.copy).toBe('none');
+		expect(chatService.exists).toBe(true);
+		expect(await write('Hi')).toBe(true);
+		expect(texts()).toEqual(['Hi']);
+		expect(mocks.createConversation).not.toHaveBeenCalled();
+	});
+
+	it('does not wait for a slow server to show the copy', async () => {
+		mocks.getConversation.mockResolvedValue(detailOf({ messages: [user('u1', 'Hi')] }));
+		await chatService.open('c1');
+		chatService.close();
+		startService();
+		mocks.getConversation.mockReturnValue(new Promise(() => undefined));
+		void chatService.open('c1');
+		await vi.advanceTimersByTimeAsync(2_900);
+		expect(chatService.status).toBe('loading');
+		await vi.advanceTimersByTimeAsync(200);
+		expect(chatService.copy).toBe('saved');
+	});
+
+	it('shows the saved list, and the server list once it is back', async () => {
+		mocks.listConversations.mockResolvedValue({
+			conversations: [itemOf('a', { activeRun: runOf('running') })],
+			total: 60
+		});
+		await chatService.loadList();
+		startService();
+		mocks.listConversations.mockRejectedValue(new TypeError('Failed to fetch'));
+		await chatService.loadList();
+		expect(chatService.listStatus).toBe('ready');
+		expect(chatService.list).toMatchObject([{ id: 'a', activeRun: null }]);
+		expect(chatService.hasMore).toBe(false);
+		mocks.listConversations.mockResolvedValue({
+			conversations: [itemOf('a'), itemOf('b')],
+			total: 60
+		});
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(chatService.list).toHaveLength(2);
+		expect(chatService.hasMore).toBe(true);
+	});
+
+	it('begins a chat anew that was deleted elsewhere while a message for it waited', async () => {
+		await openEmpty();
+		await chatService.loadCapability();
+		vi.stubGlobal('navigator', { onLine: false });
+		await write('Still there?');
+		mocks.queueMessage.mockRejectedValueOnce(rejection(404, 'conversation_not_found'));
+		await vi.advanceTimersByTimeAsync(5 * 60_000);
+		await back();
+		expect(mocks.createConversation).toHaveBeenCalledExactlyOnceWith('c1');
+		expect(written()).toEqual(['Still there?', 'Still there?']);
+		expect(chatService.pending).toEqual([]);
+	});
+
+	it('keeps what waits for a chat that is gone', async () => {
+		await openEmpty();
+		vi.stubGlobal('navigator', { onLine: false });
+		await write('Hi');
+		mocks.getConversation.mockRejectedValue(rejection(404, 'conversation_not_found'));
+		await chatService.reload();
+		expect(chatService.status).toBe('ready');
+		expect(chatService.exists).toBe(false);
+		expect(texts()).toEqual(['Hi']);
+	});
+
+	it('takes no more than ten messages, and lets a waiting one be changed or taken back', async () => {
+		await openEmpty();
+		await chatService.loadCapability();
+		vi.stubGlobal('navigator', { onLine: false });
+		for (let i = 0; i < 10; i++) expect(await write(`m${i}`)).toBe(true);
+		expect(chatService.canSend).toBe(false);
+		expect(chatService.notice?.kind).toBe('queue_full');
+		chatService.setDraftText('half a thought');
+		await chatService.editPending(chatService.pending[9].id);
+		expect(chatService.draft.text).toBe('m9\nhalf a thought');
+		await chatService.discardPending(chatService.pending[0].id);
+		expect(texts()).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8']);
+		expect(chatService.canSend).toBe(true);
+	});
+
+	it('waits for a server without the queue while a run is active', async () => {
+		mocks.fetchRemote.mockResolvedValue({ data: { claude: { chat: { available: true } } } });
+		await openEmpty();
+		mocks.sendMessage.mockRejectedValueOnce(rejection(409, 'run_active'));
+		await write('Hi');
+		expect(chatService.pending[0]).toMatchObject({ state: 'waiting', notice: null });
+		mocks.sendMessage.mockImplementation(async (_id: string, body: { id: string; text: string }) =>
+			accepted(body.id, body.text)
+		);
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(chatService.pending).toEqual([]);
+	});
+
+	it('uploads photos again when the first upload is too old to be kept', async () => {
+		await openEmpty();
+		await chatService.loadCapability();
+		mocks.uploadPhotos.mockResolvedValue(['/uploads/a.webp']);
+		mocks.queueMessage.mockRejectedValue(rejection(503));
+		await chatService.addPhotos([new File(['x'], 'a.png', { type: 'image/png' })]);
+		await write('Look');
+		await vi.advanceTimersByTimeAsync(30 * 60_000);
+		expect(mocks.uploadPhotos).toHaveBeenCalledOnce();
+		await vi.advanceTimersByTimeAsync(40 * 60_000);
+		expect(mocks.uploadPhotos).toHaveBeenCalledTimes(2);
+	});
+
+	it('reloads the open chat when another tab sent its message', async () => {
+		await openEmpty();
+		await chatService.loadCapability();
+		mocks.queueMessage.mockRejectedValue(new TypeError('Failed to fetch'));
+		await write('Hi');
+		mocks.getConversation.mockClear();
+		device.rows.clear();
+		await outbox.reload();
+		expect(chatService.pending).toEqual([]);
+		expect(mocks.getConversation).toHaveBeenCalledOnce();
+	});
+
+	it('knows from the last visit that the account has no access, but not that a budget is spent', async () => {
+		mocks.fetchRemote.mockRejectedValue(new TypeError('Failed to fetch'));
+		const blocked = (blockedReason: string) => ({ available: false, blockedReason });
+		mocks.cachedChatCapability.mockResolvedValue(blocked('user_budget_exhausted'));
+		await chatService.loadCapability();
+		expect(chatService.capability).toBeNull();
+		mocks.cachedChatCapability.mockResolvedValue(blocked('no_access'));
+		await chatService.loadCapability();
+		expect(chatService.capability).toEqual(blocked('no_access'));
 	});
 });
 
@@ -1314,10 +1594,38 @@ describe('the conversation list', () => {
 		expect(chatService.list[0].title).toBeNull();
 	});
 
-	it('reports a rename that failed and throws it on', async () => {
-		mocks.renameConversation.mockRejectedValue(rejection(500));
-		await expect(chatService.rename('c1', 'x')).rejects.toMatchObject({ status: 500 });
-		expect(mocks.captureException).toHaveBeenCalledOnce();
+	it('throws on why the server refused a rename and keeps the old title', async () => {
+		mocks.listConversations.mockResolvedValue({ conversations: [itemOf('c1')], total: 1 });
+		await chatService.loadList();
+		mocks.renameConversation.mockRejectedValue(rejection(404, 'conversation_not_found'));
+		await expect(chatService.rename('c1', 'x')).rejects.toMatchObject({
+			notice: { kind: 'conversation_missing' }
+		});
+		expect(chatService.list[0].title).toBe('c1');
+		expect(outbox.items).toEqual([]);
+	});
+
+	it('shows a rename and a delete at once and sends them when the server is back', async () => {
+		mocks.listConversations.mockResolvedValue({
+			conversations: [itemOf('c1'), itemOf('c2')],
+			total: 2
+		});
+		await chatService.loadList();
+		mocks.renameConversation.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+		mocks.deleteConversation.mockRejectedValueOnce(rejection(502));
+		await chatService.rename('c1', 'Lunch');
+		await chatService.remove('c2');
+		expect(chatService.list.map((item) => item.title)).toEqual(['Lunch']);
+		await chatService.open('c2');
+		expect(chatService.status).toBe('missing');
+		mocks.renameConversation.mockImplementation(async (id: string, title: string | null) => ({
+			conversation: { ...detailOf().conversation, id, title }
+		}));
+		mocks.deleteConversation.mockResolvedValue(undefined);
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(outbox.items).toEqual([]);
+		expect(chatService.list.map((item) => item.title)).toEqual(['Lunch']);
+		expect(chatService.listTotal).toBe(1);
 	});
 
 	it('deletes a conversation, closes it and treats a missing one as deleted', async () => {
@@ -1341,11 +1649,13 @@ describe('the conversation list', () => {
 		expect(chatService.listTotal).toBe(0);
 	});
 
-	it('keeps a conversation whose delete failed and throws it on', async () => {
+	it('keeps a conversation the server refused to delete and throws it on', async () => {
 		mocks.listConversations.mockResolvedValue({ conversations: [itemOf('c1')], total: 1 });
 		await chatService.loadList();
-		mocks.deleteConversation.mockRejectedValue(rejection(500));
-		await expect(chatService.remove('c1')).rejects.toMatchObject({ status: 500 });
+		mocks.deleteConversation.mockRejectedValue(rejection(403));
+		await expect(chatService.remove('c1')).rejects.toMatchObject({
+			notice: { kind: 'unavailable' }
+		});
 		expect(chatService.list).toHaveLength(1);
 	});
 });

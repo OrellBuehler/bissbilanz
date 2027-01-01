@@ -190,12 +190,14 @@ describe('chatEventSource', () => {
 	it('polls one page of JSON after a seq', async () => {
 		const page = { events: [], nextAfter: 4, lastSeq: 4, hasMore: false, activeRun: null };
 		answer(() => json(page));
-		const signal = new AbortController().signal;
-		await expect(chatEventSource.poll('c', 4, signal)).resolves.toEqual(page);
+		const abort = new AbortController();
+		await expect(chatEventSource.poll('c', 4, abort.signal)).resolves.toEqual(page);
 		const { path, headers, init } = lastCall();
 		expect(path).toBe('/api/chat/conversations/c/events?after=4&limit=500');
 		expect(headers.get('Accept')).toBe('application/json');
-		expect(init.signal).toBe(signal);
+		expect(init.signal?.aborted).toBe(false);
+		abort.abort();
+		expect(init.signal?.aborted).toBe(true);
 	});
 
 	it('streams events after a seq and says when it opened', async () => {

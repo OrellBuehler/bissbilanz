@@ -31,7 +31,9 @@ vi.mock('$lib/stores/sync-state.svelte', () => ({
 	setFailedCount: vi.fn(),
 	setLastSyncedAt: vi.fn(),
 	clearSyncErrors: vi.fn(),
-	setAuthRequired: vi.fn()
+	setAuthRequired: vi.fn(),
+	setServerDown: vi.fn(),
+	getSyncState: () => ({ serverDown: false })
 }));
 vi.mock('$lib/paraglide/messages', () => ({
 	sync_conflict_superseded: () => 'superseded',
@@ -135,6 +137,7 @@ beforeEach(async () => {
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async (url: string, init: RequestInit) => {
+			if (url === '/api/health') return json(200, { status: 'ok' });
 			const headers = new Headers(init.headers);
 			const method = init.method ?? 'GET';
 			sent.push({

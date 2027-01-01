@@ -80,15 +80,12 @@ export function backoffDelay(retryCount: number): number {
 
 /** The server is down, restarting or busy: nothing is wrong with the request itself. */
 export function isOutageStatus(status: number): boolean {
-	return (
-		status === 502 ||
-		status === 503 ||
-		status === 504 ||
-		status === 408 ||
-		status === 425 ||
-		status === 429
-	);
+	return isServerDownStatus(status) || status === 408 || status === 425 || status === 429;
 }
+
+/** Nobody answered behind the proxy, or nothing did at all. */
+export const isServerDownStatus = (status: number): boolean =>
+	status === 502 || status === 503 || status === 504;
 
 /** Server errors and 408/425/429 mean "try again later", not "this request is invalid" (matches the mobile SyncManager). */
 export function isTransientStatus(status: number): boolean {

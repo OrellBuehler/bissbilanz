@@ -20,7 +20,9 @@ vi.mock('$lib/stores/sync-state.svelte', () => ({
 	addSyncError: vi.fn(),
 	clearSyncErrors: vi.fn(),
 	addSyncConflict: vi.fn(),
-	setAuthRequired: vi.fn()
+	setAuthRequired: vi.fn(),
+	setServerDown: vi.fn(),
+	getSyncState: () => ({ serverDown: false })
 }));
 vi.mock('$lib/paraglide/messages', () => ({
 	sync_conflict_superseded: () => 'superseded',
@@ -66,7 +68,7 @@ const Sentry = await import('@sentry/sveltekit');
 const state = await import('$lib/stores/sync-state.svelte');
 const { db } = await import('$lib/db');
 const { enqueue, markFailed, DEPENDENCY_FAILED_REASON } = await import('$lib/stores/offline-queue');
-const { syncQueue, refreshPendingCount } = await import('$lib/stores/sync');
+const { drainEverything, syncQueue, refreshPendingCount } = await import('$lib/stores/sync');
 const { IDEMPOTENCY_KEY_HEADER, CLIENT_EDITED_AT_HEADER } = await import('$lib/sync/contract');
 const { entryService } = await import('$lib/services/entry-service.svelte');
 const { dayPropertiesService } = await import('$lib/services/day-properties-service.svelte');
@@ -189,6 +191,26 @@ describe('what a queued write sends', () => {
 		expect(sent[0].headers.has(IDEMPOTENCY_KEY_HEADER)).toBe(false);
 		expect(sent[0].headers.has(CLIENT_EDITED_AT_HEADER)).toBe(false);
 		expect(await db.syncQueue.count()).toBe(0);
+	});
+});
+
+describe('drainEverything', () => {
+	test('sends more than one batch, and what a running pass has not read', async () => {
+		serve(() => json(200, {}));
+		for (let i = 0; i < 3; i++) await enqueue('PATCH', `/api/foods/f${i}`, {});
+		const running = syncQueue();
+		await enqueue('PATCH', '/api/foods/late', {});
+		await drainEverything();
+		await running;
+		expect(sent.map((s) => s.url)).toContain('/api/foods/late');
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('gives up when nothing moves', async () => {
+		await enqueue('PATCH', '/api/foods/f1', {});
+		serve(() => json(502, {}));
+		await drainEverything();
+		expect(await db.syncQueue.count()).toBe(1);
 	});
 });
 

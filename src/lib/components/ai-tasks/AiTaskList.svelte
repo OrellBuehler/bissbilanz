@@ -12,9 +12,11 @@
 		onEdit?: (task: AiTask) => void;
 		onDismiss?: (id: string) => void | Promise<void>;
 		onDelete: (id: string) => void;
+		/** Something is listed above already, so nothing here is not "nothing yet". */
+		quietWhenEmpty?: boolean;
 	};
 
-	let { tasks, onEdit, onDismiss, onDelete }: Props = $props();
+	let { tasks, onEdit, onDismiss, onDelete, quietWhenEmpty = false }: Props = $props();
 
 	type TabId = 'pending' | 'completed' | 'dismissed';
 
@@ -58,7 +60,9 @@
 </script>
 
 {#if tasks.length === 0}
-	<EmptyState title={m.ai_tasks_empty_title()} message={m.ai_tasks_empty_description()} />
+	{#if !quietWhenEmpty}
+		<EmptyState title={m.ai_tasks_empty_title()} message={m.ai_tasks_empty_description()} />
+	{/if}
 {:else}
 	<div class="flex flex-col">
 		<UnderlineTabs

@@ -15,15 +15,24 @@
 	import { today, timeToIsoString, formatTime24h } from '$lib/utils/dates';
 	import { DEFAULT_MEAL_TYPES } from '$lib/utils/meals';
 	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
-	import { aiTaskService, type AiTask } from '$lib/services/ai-task-service.svelte';
+	import {
+		aiTaskService,
+		type AiTask,
+		type WaitingTask
+	} from '$lib/services/ai-task-service.svelte';
+	import { readPreview } from '$lib/chat/photos';
+	import { filesOf, previewsOf, shrinkPhoto } from '$lib/outbox/photos';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import type { DexieCustomMealType } from '$lib/db/types';
+	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
 		open?: boolean;
 		task?: AiTask | null;
+		/** A meal that was captured but not sent yet. */
+		waiting?: WaitingTask | null;
 		aiTaskProcessor?: 'assistant' | 'device' | 'claude';
 		autoLog?: boolean;
 		onClose?: () => void;
@@ -33,6 +42,7 @@
 	let {
 		open = $bindable(false),
 		task = null,
+		waiting = null,
 		aiTaskProcessor = 'assistant',
 		autoLog = false,
 		onClose,
@@ -61,30 +71,46 @@
 	type Photo = { file?: File; previewUrl: string };
 	let photos: Photo[] = $state([]);
 	let saving = $state(false);
+	let reading = $state(0);
 	let fileInputEl: HTMLInputElement | null = $state(null);
 
-	const canSubmit = $derived(!saving && (description.trim().length > 0 || photos.length > 0));
-	const photosFull = $derived(photos.length >= MAX_AI_TASK_PHOTOS);
+	const canSubmit = $derived(
+		!saving && reading === 0 && (description.trim().length > 0 || photos.length > 0)
+	);
+	const edits = $derived(task !== null || waiting !== null);
+	const photosFull = $derived(photos.length + reading >= MAX_AI_TASK_PHOTOS);
 
 	const removePhoto = (index: number) => {
-		const removed = photos[index];
-		if (removed?.file) URL.revokeObjectURL(removed.previewUrl);
 		photos = photos.filter((_, i) => i !== index);
 	};
 
 	const clearPhotos = () => {
-		for (const photo of photos) if (photo.file) URL.revokeObjectURL(photo.previewUrl);
 		photos = [];
 		if (fileInputEl) fileInputEl.value = '';
 	};
 
 	const reset = () => {
 		clearPhotos();
-		description = task?.description ?? '';
-		date = task?.date ?? today();
-		time = formatTime24h(task?.eatenAt);
-		mealType = task?.mealType ?? NO_MEAL;
+		const meal = waiting?.input ?? task;
+		description = meal?.description ?? '';
+		date = meal?.date ?? today();
+		time = formatTime24h(meal?.eatenAt);
+		mealType = meal?.mealType ?? NO_MEAL;
 		photos = (task?.photoUrls ?? []).map((url) => ({ previewUrl: url }));
+		if (waiting) void readWaiting(waiting);
+	};
+
+	// What is being changed must not go out meanwhile as it was.
+	const readWaiting = async ({ id, photos: stored }: WaitingTask) => {
+		reading += stored.length;
+		try {
+			await aiTaskService.holdWaiting(id);
+			const files = filesOf(stored);
+			const urls = await previewsOf(stored);
+			photos = files.map((file, index) => ({ file, previewUrl: urls[index] }));
+		} finally {
+			reading -= stored.length;
+		}
 	};
 
 	let wasOpen = $state(false);
@@ -107,7 +133,7 @@
 		input.value = '';
 		if (picked.length === 0) return;
 
-		const added: Photo[] = [];
+		const added: File[] = [];
 		for (const file of picked) {
 			if (!file.type.startsWith('image/')) {
 				toast.error(m.ai_tasks_photo_invalid_type());
@@ -117,13 +143,28 @@
 				toast.error(m.ai_tasks_photo_too_large());
 				continue;
 			}
-			if (photos.length + added.length >= MAX_AI_TASK_PHOTOS) {
+			if (photos.length + reading + added.length >= MAX_AI_TASK_PHOTOS) {
 				toast.error(m.ai_tasks_photo_limit({ count: String(MAX_AI_TASK_PHOTOS) }));
 				break;
 			}
-			added.push({ file, previewUrl: URL.createObjectURL(file) });
+			added.push(file);
 		}
-		photos = [...photos, ...added];
+		void addPhotos(added);
+	};
+
+	const addPhotos = async (files: File[]) => {
+		reading += files.length;
+		for (const original of files) {
+			try {
+				const file = await shrinkPhoto(original);
+				photos = [...photos, { file, previewUrl: await readPreview(file) }];
+			} catch (err) {
+				Sentry.captureException(err, { extra: { context: 'ai-task-capture.photos' } });
+				toast.error(m.chat_web_photo_unreadable());
+			} finally {
+				reading -= 1;
+			}
+		}
 	};
 
 	const submit = async () => {
@@ -138,21 +179,25 @@
 		};
 		try {
 			if (task) {
-				await aiTaskService.update(task.id, {
+				const result = await aiTaskService.update(task.id, {
 					...input,
 					photoUrls: photos.flatMap((p) => (p.file ? [] : [p.previewUrl]))
 				});
-				toast.success(m.ai_tasks_edit_success());
+				toast.success(result === 'sent' ? m.ai_tasks_edit_success() : m.offline_task_change_kept());
 			} else {
-				await aiTaskService.create(input);
-				toast.success(m.ai_tasks_capture_success());
+				const result = waiting
+					? await aiTaskService.updateWaiting(waiting.id, input)
+					: await aiTaskService.create(input);
+				if (result === 'gone') toast.info(m.offline_task_sent_meanwhile());
+				else if (result === 'sent') toast.success(m.ai_tasks_capture_success());
+				else toast.success(m.offline_task_kept());
 			}
 			open = false;
 			onCreated?.();
 		} catch (err) {
 			const code = err instanceof Error ? err.message : '';
-			if (code === 'offline') {
-				toast.error(m.ai_tasks_offline_error());
+			if (code === 'no_room') {
+				toast.error(m.offline_no_room());
 			} else if (code === 'photo_upload_failed') {
 				toast.error(m.ai_tasks_photo_upload_failed());
 			} else {
@@ -166,7 +211,7 @@
 
 <ResponsiveModal
 	bind:open
-	title={task ? m.ai_tasks_edit_title() : m.ai_tasks_capture_title()}
+	title={edits ? m.ai_tasks_edit_title() : m.ai_tasks_capture_title()}
 	eyebrow={m.nav_ai_tasks()}
 	openFull
 >
@@ -314,7 +359,7 @@
 			{#if saving}
 				<Spinner class="size-[18px]" />
 			{/if}
-			{#if task}
+			{#if edits}
 				{saving ? m.ai_tasks_edit_saving() : m.ai_tasks_edit_submit()}
 			{:else if saving}
 				{m.ai_tasks_capture_saving()}

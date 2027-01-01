@@ -64,6 +64,7 @@
 		try {
 			const result = await aiTaskService.acceptProposal(taskId, body);
 			if (result === 'logged') toast.success(m.ai_tasks_proposal_logged());
+			else if (result === 'waiting') toast.success(m.offline_task_change_kept());
 			else if (result === 'conflict') toast.error(m.ai_tasks_proposal_accept_conflict());
 			else toast.error(m.ai_tasks_proposal_accept_failed());
 		} finally {

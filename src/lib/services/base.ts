@@ -9,7 +9,7 @@ import {
 	isTransientStatus,
 	pendingIdsFor
 } from '$lib/stores/offline-queue';
-import { addSyncConflict, addSyncError } from '$lib/stores/sync-state.svelte';
+import { addSyncConflict, addSyncError, getSyncState } from '$lib/stores/sync-state.svelte';
 import { SYNC_CONFLICT_HEADER, SYNC_CONFLICT_SERVER_NEWER } from '$lib/sync/contract';
 import { isQueued, sentWriteHeaders, type SentWriteHeaders } from '$lib/utils/api';
 import * as m from '$lib/paraglide/messages';
@@ -106,13 +106,15 @@ export const retryMeta = (sent: SentWriteHeaders, startedAt: number) => ({
 });
 
 /**
- * Whether a write must join the queue instead of going out now: offline, or while
- * an earlier write still waits there. Sent online it would overtake that one, as a
+ * Whether a write must join the queue instead of going out now: offline, without a
+ * server, or while an earlier write still waits there. Sent online it would overtake that one, as a
  * delete reaching the server before the create it undoes does. Parked writes do
  * not hold anything back.
  */
 export async function mustQueue(): Promise<boolean> {
-	return browser && (navigator.onLine === false || (await hasLiveWrites()));
+	return (
+		browser && (navigator.onLine === false || getSyncState().serverDown || (await hasLiveWrites()))
+	);
 }
 
 export async function withOfflineFallback<T>(

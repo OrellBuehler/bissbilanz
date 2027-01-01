@@ -20,7 +20,9 @@ import type {
 	DexieShoppingItem,
 	DexieShoppingPref,
 	DexieSyncQueueItem,
-	DexieSyncMeta
+	DexieSyncMeta,
+	DexieOutboxItem,
+	DexieSnapshot
 } from './types';
 
 type BissbilanzDB = Dexie & {
@@ -44,6 +46,8 @@ type BissbilanzDB = Dexie & {
 	shoppingPrefs: EntityTable<DexieShoppingPref, 'key'>;
 	syncQueue: EntityTable<DexieSyncQueueItem, 'id'>;
 	syncMeta: EntityTable<DexieSyncMeta, 'tableName'>;
+	outbox: EntityTable<DexieOutboxItem, 'id'>;
+	snapshots: EntityTable<DexieSnapshot, 'key'>;
 };
 
 const db = new Dexie('bissbilanz') as BissbilanzDB;
@@ -180,6 +184,13 @@ db.version(14).stores({
 	plannedMeals: 'id, date, foodId, recipeId',
 	shoppingItems: 'id',
 	shoppingPrefs: 'key'
+});
+
+// v15: what the user sends to the assistant while the server cannot be reached, photos included,
+// and the last copy of the chats and AI tasks to read meanwhile.
+db.version(15).stores({
+	outbox: 'id',
+	snapshots: 'key, savedAt'
 });
 
 db.foods.hook('creating', (_primKey, obj) => {

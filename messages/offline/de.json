@@ -1,0 +1,17 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"offline_waiting": "Wartet auf den Versand",
+	"offline_waiting_hint": "Auf diesem Gerät gespeichert. Wird von selbst gesendet, sobald der Server erreichbar ist.",
+	"offline_server_down": "Der Server ist nicht erreichbar. Deine Änderungen bleiben auf diesem Gerät und werden später gesendet.",
+	"offline_no_room": "Auf diesem Gerät ist kein Platz mehr dafür. Versuch es noch einmal, sobald du verbunden bist.",
+	"offline_chat_copy": "Gespeicherte Kopie. Neues erscheint, sobald der Server erreichbar ist.",
+	"offline_chat_no_copy": "Dieser Chat ist nicht auf diesem Gerät gespeichert. Du kannst trotzdem schreiben: Deine Nachricht wird später gesendet.",
+	"offline_chat_refused": "Eine Chatnachricht konnte nicht gesendet werden.",
+	"offline_task_section": "Noch nicht gesendet",
+	"offline_task_kept": "Auf diesem Gerät gespeichert. Wird gesendet, sobald der Server erreichbar ist.",
+	"offline_task_change_kept": "Deine Änderung ist auf diesem Gerät gespeichert. Sie wird gesendet, sobald der Server erreichbar ist.",
+	"offline_task_refused": "Eine Mahlzeit für den Assistenten konnte nicht gesendet werden.",
+	"offline_task_refused_reason": "Der Server hat diese Mahlzeit nicht angenommen. Ändere sie oder sende sie noch einmal.",
+	"offline_task_sent_meanwhile": "Diese Mahlzeit wurde inzwischen gesendet. Du findest sie in der Liste.",
+	"offline_reply_refused": "Eine Antwort an Claude konnte nicht gesendet werden."
+}

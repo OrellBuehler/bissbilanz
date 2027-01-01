@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, test, beforeEach, afterEach, vi } from 'vitest';
 
 vi.mock('$lib/api/client', () => ({
@@ -13,6 +14,10 @@ vi.mock('@sentry/sveltekit', () => ({ captureException: vi.fn(), addBreadcrumb: 
 import { aiTaskService, type AiTask } from '../../src/lib/services/ai-task-service.svelte';
 import { entryService } from '$lib/services/entry-service.svelte';
 import { api } from '../../src/lib/api/client';
+import { db } from '../../src/lib/db';
+import { outbox } from '../../src/lib/outbox/outbox.svelte';
+import { clearSyncConflicts, getSyncState } from '../../src/lib/stores/sync-state.svelte';
+import { IDEMPOTENCY_KEY_HEADER } from '../../src/lib/sync/contract';
 import { NO_QUEUE_HEADER } from '../../src/lib/utils/api';
 import * as Sentry from '@sentry/sveltekit';
 
@@ -46,9 +51,20 @@ const task = (overrides: Partial<AiTask> = {}) =>
 		...overrides
 	}) as AiTask;
 
+const ONLINE_ONLY = { [NO_QUEUE_HEADER]: '1', [IDEMPOTENCY_KEY_HEADER]: expect.any(String) };
+
 beforeEach(async () => {
 	vi.clearAllMocks();
+	await db.outbox.clear();
+	outbox.reset();
 	vi.stubGlobal('navigator', { onLine: true });
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async () => new Response('{"ok":true}'))
+	);
+	mockApi.GET.mockResolvedValue({ data: { tasks: [task()], total: 1 } });
+	await aiTaskService.refresh();
+	mockApi.GET.mockClear();
 });
 
 afterEach(() => {
@@ -71,7 +87,7 @@ describe('aiTaskService.acceptProposal', () => {
 		expect(mockApi.POST).toHaveBeenCalledWith('/api/ai-tasks/{id}/proposal/accept', {
 			params: { path: { id: 't1' } },
 			body: { itemIds: ['a'] },
-			headers: { [NO_QUEUE_HEADER]: '1' }
+			headers: ONLINE_ONLY
 		});
 		expect(aiTaskService.tasks[0].status).toBe('completed');
 		expect(entryService.refresh).toHaveBeenCalledWith('2026-10-12');
@@ -83,7 +99,7 @@ describe('aiTaskService.acceptProposal', () => {
 			response: new Response(null, { status: 200 })
 		});
 		await aiTaskService.acceptProposal('t1', { itemIds: ['a', 'b'] });
-		expect(mockApi.POST.mock.calls[0][1].headers).toEqual({ [NO_QUEUE_HEADER]: '1' });
+		expect(mockApi.POST.mock.calls[0][1].headers).toEqual(ONLINE_ONLY);
 		expect(mockApi.POST.mock.calls[0][1].body).toEqual({ itemIds: ['a', 'b'] });
 	});
 
@@ -102,48 +118,66 @@ describe('aiTaskService.acceptProposal', () => {
 		expect(mockApi.GET).toHaveBeenCalledWith('/api/ai-tasks', expect.anything());
 	});
 
-	test('other errors fail without refreshing', async () => {
+	test('waits out an outage, shows the meal as logged meanwhile and sends the same request again', async () => {
+		mockApi.POST.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+		expect(await aiTaskService.acceptProposal('t1', { itemIds: ['a'] })).toBe('waiting');
+		expect(aiTaskService.tasks[0].status).toBe('completed');
+		expect(aiTaskService.isChangeWaiting('t1')).toBe(true);
+		expect(entryService.refresh).not.toHaveBeenCalled();
+
+		mockApi.POST.mockResolvedValueOnce({
+			error: undefined,
+			response: new Response(null, { status: 502 })
+		});
+		await outbox.retryNow();
+		mockApi.POST.mockResolvedValue({
+			data: { task: task({ status: 'completed' }) },
+			response: new Response(null, { status: 200 })
+		});
+		await outbox.retryNow();
+		expect(aiTaskService.isChangeWaiting('t1')).toBe(false);
+		expect(aiTaskService.tasks[0].status).toBe('completed');
+		expect(entryService.refresh).toHaveBeenCalledWith('2026-10-12');
+		const keys = mockApi.POST.mock.calls.map(([, init]) => init.headers[IDEMPOTENCY_KEY_HEADER]);
+		expect(keys).toHaveLength(3);
+		expect(new Set(keys).size).toBe(1);
+		expect(Sentry.captureException).not.toHaveBeenCalled();
+	});
+
+	test('offline waits without sending a request', async () => {
+		vi.stubGlobal('navigator', { onLine: false });
+		expect(await aiTaskService.acceptProposal('t1', { itemIds: ['a'] })).toBe('waiting');
+		expect(mockApi.POST).not.toHaveBeenCalled();
+		expect(await db.outbox.count()).toBe(1);
+	});
+
+	test('a server error is reported once and tried again', async () => {
 		mockApi.POST.mockResolvedValue({
 			error: { error: 'boom' },
 			response: new Response(null, { status: 500 })
 		});
-		expect(await aiTaskService.acceptProposal('t1', { itemIds: ['a'] })).toBe('failed');
-		expect(mockApi.GET).not.toHaveBeenCalled();
+		expect(await aiTaskService.acceptProposal('t1', { itemIds: ['a'] })).toBe('waiting');
+		await outbox.retryNow();
+		expect(Sentry.captureException).toHaveBeenCalledOnce();
+		expect(mockApi.POST).toHaveBeenCalledTimes(2);
 	});
 
-	test('a network error fails and is reported while online', async () => {
-		mockApi.POST.mockRejectedValue(new TypeError('Failed to fetch'));
-		expect(await aiTaskService.acceptProposal('t1', { itemIds: ['a'] })).toBe('failed');
-		expect(Sentry.captureException).toHaveBeenCalled();
-	});
-
-	test('offline fails without sending a request', async () => {
+	test('a proposal answered on another device meanwhile stands, and the user is told', async () => {
+		clearSyncConflicts();
 		vi.stubGlobal('navigator', { onLine: false });
-		expect(await aiTaskService.acceptProposal('t1', { itemIds: ['a'] })).toBe('failed');
-		expect(mockApi.POST).not.toHaveBeenCalled();
-	});
-});
-
-describe('aiTaskService.acceptProposal edge cases', () => {
-	test('a rate limit fails without reporting an exception', async () => {
+		await aiTaskService.acceptProposal('t1', { itemIds: ['a'] });
+		vi.stubGlobal('navigator', { onLine: true });
 		mockApi.POST.mockResolvedValue({
-			error: { error: 'slow down' },
-			response: new Response(null, { status: 429 })
+			error: { error: 'nope' },
+			response: new Response(null, { status: 409 })
 		});
-		expect(await aiTaskService.acceptProposal('t1', { itemIds: ['a'] })).toBe('failed');
-		expect(Sentry.captureException).not.toHaveBeenCalled();
-	});
-
-	test('an offline error thrown mid-request fails without reporting', async () => {
-		const reads = [true];
-		vi.stubGlobal('navigator', {
-			get onLine() {
-				return reads.shift() ?? false;
-			}
+		mockApi.GET.mockResolvedValue({
+			data: { tasks: [task({ status: 'dismissed' })], total: 1 }
 		});
-		mockApi.POST.mockRejectedValue(new TypeError('Failed to fetch'));
-		expect(await aiTaskService.acceptProposal('t1', { itemIds: ['a'] })).toBe('failed');
-		expect(Sentry.captureException).not.toHaveBeenCalled();
+		await outbox.retryNow();
+		await vi.waitFor(() => expect(aiTaskService.tasks[0].status).toBe('dismissed'));
+		await vi.waitFor(async () => expect(await db.outbox.count()).toBe(0));
+		expect(getSyncState().conflicts).toHaveLength(1);
 	});
 });
 
@@ -159,10 +193,19 @@ describe('aiTaskService.updateStatus', () => {
 		expect(aiTaskService.tasks[0].status).toBe('dismissed');
 	});
 
-	test('offline throws without sending a request', async () => {
+	test('offline shows the change at once and sends it later', async () => {
 		vi.stubGlobal('navigator', { onLine: false });
-		await expect(aiTaskService.updateStatus('t1', 'dismissed')).rejects.toThrow('offline');
+		expect(await aiTaskService.updateStatus('t1', 'dismissed')).toBe('waiting');
 		expect(mockApi.PATCH).not.toHaveBeenCalled();
+		expect(aiTaskService.tasks[0].status).toBe('dismissed');
+		vi.stubGlobal('navigator', { onLine: true });
+		mockApi.PATCH.mockResolvedValue({
+			data: { task: task({ status: 'dismissed' }) },
+			response: new Response(null, { status: 200 })
+		});
+		await outbox.retryNow();
+		expect(mockApi.PATCH).toHaveBeenCalledOnce();
+		expect(outbox.items).toEqual([]);
 	});
 
 	test('sends the no-queue header', async () => {
@@ -171,23 +214,16 @@ describe('aiTaskService.updateStatus', () => {
 			response: new Response(null, { status: 200 })
 		});
 		await aiTaskService.updateStatus('t1', 'dismissed');
-		expect(mockApi.PATCH.mock.calls[0][1].headers).toEqual({ [NO_QUEUE_HEADER]: '1' });
+		expect(mockApi.PATCH.mock.calls[0][1].headers).toEqual(ONLINE_ONLY);
 	});
 
-	test('going offline mid-request throws offline', async () => {
-		const reads = [true];
-		vi.stubGlobal('navigator', {
-			get onLine() {
-				return reads.shift() ?? false;
-			}
-		});
+	test('without room on the device to wait it fails', async () => {
+		const put = vi.spyOn(db.outbox, 'put').mockRejectedValue(new Error('QuotaExceededError'));
 		mockApi.PATCH.mockRejectedValue(new TypeError('Failed to fetch'));
-		await expect(aiTaskService.updateStatus('t1', 'dismissed')).rejects.toThrow('offline');
-	});
-
-	test('a network error while online is rethrown', async () => {
-		mockApi.PATCH.mockRejectedValue(new TypeError('Failed to fetch'));
-		await expect(aiTaskService.updateStatus('t1', 'dismissed')).rejects.toThrow(TypeError);
+		await expect(aiTaskService.updateStatus('t1', 'dismissed')).rejects.toThrow('no_room');
+		expect(aiTaskService.tasks[0].status).toBe('pending');
+		expect(outbox.items).toEqual([]);
+		put.mockRestore();
 	});
 
 	test('404 and 409 refresh the list and throw a conflict without reporting', async () => {
@@ -202,12 +238,13 @@ describe('aiTaskService.updateStatus', () => {
 		expect(Sentry.addBreadcrumb).toHaveBeenCalled();
 	});
 
-	test('other errors throw update_failed', async () => {
+	test('a refusal throws and leaves the task as it was', async () => {
 		mockApi.PATCH.mockResolvedValue({
 			error: { error: 'boom' },
-			response: new Response(null, { status: 500 })
+			response: new Response(null, { status: 400 })
 		});
 		await expect(aiTaskService.updateStatus('t1', 'dismissed')).rejects.toThrow('update_failed');
+		expect(aiTaskService.tasks[0].status).toBe('pending');
 	});
 });
 
@@ -294,10 +331,22 @@ describe('aiTaskService delete and quiet acknowledge', () => {
 		mockApi.DELETE.mockResolvedValue({ response: new Response(null, { status: 200 }) });
 
 		await aiTaskService.remove('t1');
+		expect(mockApi.DELETE.mock.calls[0][1].headers).toEqual(ONLINE_ONLY);
 		release({ data: { tasks: [task()], total: 1 }, response: new Response(null) });
 		await stale;
 
 		expect(aiTaskService.tasks).toHaveLength(0);
+	});
+
+	test('a delete waits without a connection, and a task already gone counts as deleted', async () => {
+		vi.stubGlobal('navigator', { onLine: false });
+		await aiTaskService.remove('t1');
+		expect(aiTaskService.tasks).toEqual([]);
+		vi.stubGlobal('navigator', { onLine: true });
+		mockApi.DELETE.mockResolvedValue({ response: new Response(null, { status: 404 }) });
+		await outbox.retryNow();
+		expect(outbox.items).toEqual([]);
+		expect(aiTaskService.tasks).toEqual([]);
 	});
 
 	test('a failed poll acknowledge leaves a breadcrumb and no report', async () => {

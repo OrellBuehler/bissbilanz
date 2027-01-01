@@ -155,11 +155,17 @@ function fetchRemote() {
 	return api.GET('/api/preferences');
 }
 
+/** What the last answer of the server said about the assistant chat, to read without a connection. */
+async function cachedChatCapability() {
+	return (await db.userPreferences.get('me'))?.claude?.chat ?? null;
+}
+
 export const preferencesService = {
 	preferences,
 	refresh,
 	update,
 	reportTimeZone,
 	settleAiUnlock,
-	fetchRemote
+	fetchRemote,
+	cachedChatCapability
 };

@@ -1,4 +1,4 @@
-import { ChatApiError } from './errors';
+import { ChatApiError, ChatRefusedError } from './errors';
 import { ChatStatus, type ChatCapability } from './types';
 
 /**
@@ -156,6 +156,7 @@ const CODE_NOTICES: Record<string, ChatNoticeKind> = {
 /** A send, decision, cancel or read that did not go through. */
 export function noticeForFailure(error: unknown): ChatNotice {
 	if (error instanceof ChatApiError) return noticeForRejection(error);
+	if (error instanceof ChatRefusedError) return error.notice;
 	if (error instanceof Error && error.message === 'photo_upload_failed')
 		return notice('photo_upload');
 	if (error instanceof TypeError) return notice('offline');

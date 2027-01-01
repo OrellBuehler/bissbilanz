@@ -26,7 +26,7 @@
 	import { dayLabel, timeLabel } from '$lib/utils/ledger-dates';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import { cn } from '$lib/utils';
-	import type { AiTask } from '$lib/services/ai-task-service.svelte';
+	import { aiTaskService, type AiTask } from '$lib/services/ai-task-service.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
@@ -85,6 +85,8 @@
 		proposed: () => m.ai_tasks_claude_state_proposed(),
 		blocked: () => m.ai_tasks_claude_state_blocked()
 	};
+
+	const changeWaits = $derived(aiTaskService.isChangeWaiting(task.id));
 
 	const when = $derived(
 		[dayLabel(task.date), task.eatenAt ? timeLabel(task.eatenAt) : null].filter(Boolean).join(' · ')
@@ -178,6 +180,15 @@
 						<span aria-hidden="true" class="text-ink-tertiary">·</span>
 						<span class="text-ink-secondary">{processedByLabel}</span>
 					{/if}
+				</p>
+			{/if}
+			{#if changeWaits}
+				<p
+					class="type-label flex items-center gap-1.5 text-ink-secondary"
+					data-testid="ai-task-change-waiting"
+				>
+					<Clock class="size-3.5" />
+					{m.offline_waiting()}
 				</p>
 			{/if}
 		</div>
