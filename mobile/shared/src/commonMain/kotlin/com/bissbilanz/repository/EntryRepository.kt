@@ -16,6 +16,7 @@ import com.bissbilanz.model.*
 import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.sync.rewriteQueuedCreate
+import com.bissbilanz.userdata.CachedDayProperties
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.DayPropertiesField
 import com.bissbilanz.util.EntryField
@@ -380,6 +381,60 @@ class EntryRepository(
      */
     suspend fun localDayProperties(date: String): DayProperties? = withContext(Dispatchers.IO) { cachedDayProperties(date) }
 
+    /** The cached day properties of a span by date, days without any left out. */
+    suspend fun localDayProperties(
+        startDate: String,
+        endDate: String,
+    ): Map<String, DayProperties> =
+        withContext(Dispatchers.IO) {
+            db.userDataDatabaseQueries
+                .selectDayPropertiesByDateRange(startDate, endDate)
+                .executeAsList()
+                .associate { it.date to it.toDayProperties() }
+        }
+
+    /**
+     * Brings the cached day properties of a span up to the server's, in one request. A day
+     * whose own change still waits to upload keeps its cached copy. False when the server
+     * could not be asked; true in Local mode, where the cache is all there is.
+     */
+    suspend fun refreshDayProperties(
+        startDate: String,
+        endDate: String,
+    ): Boolean {
+        if (appModeManager.isLocal) return true
+        val fetched =
+            try {
+                api.getDayPropertiesRange(startDate, endDate)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                errorReporter.captureException(e)
+                return false
+            }
+        val pending = pendingDayPropertiesDates()
+        val before = localDayProperties(startDate, endDate)
+        val server = fetched.associateBy { it.date }
+        val changed = (before.keys + server.keys).filter { it !in pending && before[it] != server[it] }
+        withContext(Dispatchers.IO) {
+            db.userDataDatabaseQueries.transaction {
+                changed.forEach { date ->
+                    server[date]?.let(::cacheDayProperties) ?: db.userDataDatabaseQueries.deleteDayProperties(date)
+                }
+            }
+        }
+        changed
+            .filter { before[it]?.activityCalories != server[it]?.activityCalories }
+            .forEach { notifyDayPropertiesChanged(it) }
+        return true
+    }
+
+    private suspend fun pendingDayPropertiesDates(): Set<String> =
+        syncQueue
+            .all()
+            .filter { it.failedAt == null && it.operation.affectedTable == "day_properties" }
+            .mapNotNull { it.operation.affectedId }
+            .toSet()
+
     /**
      * PATCH-style: a parameter left `null` and not named in [cleared] keeps its
      * currently cached/stored value; a parameter named in [cleared] is cleared
@@ -465,17 +520,18 @@ class EntryRepository(
         db.userDataDatabaseQueries
             .selectDayProperties(date)
             .executeAsOneOrNull()
-            ?.let {
-                DayProperties(
-                    date = it.date,
-                    isFastingDay = it.isFastingDay != 0L,
-                    notes = it.notes,
-                    waterMl = it.waterMl?.toInt(),
-                    activityCalories = it.activityCalories?.toInt(),
-                    activityCaloriesSource = parseActivityCaloriesSource(it.activityCaloriesSource),
-                    activityNote = it.activityNote,
-                )
-            }
+            ?.toDayProperties()
+
+    private fun CachedDayProperties.toDayProperties(): DayProperties =
+        DayProperties(
+            date = date,
+            isFastingDay = isFastingDay != 0L,
+            notes = notes,
+            waterMl = waterMl?.toInt(),
+            activityCalories = activityCalories?.toInt(),
+            activityCaloriesSource = parseActivityCaloriesSource(activityCaloriesSource),
+            activityNote = activityNote,
+        )
 
     private fun cacheDayProperties(props: DayProperties) {
         db.userDataDatabaseQueries.upsertDayProperties(

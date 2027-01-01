@@ -82,9 +82,10 @@ const memory: string[] = [];
 
 /**
  * Queries without an order give the same rows in another one now and then, on either side, and
- * work in the background falls into the time of this request or the next.
+ * work in the background falls into the time of this request or the next. Rows written within one
+ * millisecond are ordered by their random ids, so a list of them can need several tries to match.
  */
-const LOOSE_ATTEMPTS = 4;
+const LOOSE_ATTEMPTS = 10;
 
 const attempt = async (env: Env, item: Definition) => {
 	const title = `${item.file}: ${item.name}`;

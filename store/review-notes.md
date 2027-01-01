@@ -76,8 +76,8 @@ model) as a service provider, only to produce the answer; they are not used
 for training or shared further. The assistant logs and summarises the user's
 own entries and gives no medical advice.
 
-APPLE HEALTH: optional. Reads weight, sleep and workouts with their active
-energy (kept as a daily calorie total); writes weight, sleep and nutrition.
+APPLE HEALTH: optional. Reads weight, sleep, workouts and active energy
+(kept as a daily calorie total, of workouts or of the whole day); writes weight, sleep and nutrition.
 Permission prompts appear only after enabling it in Settings → Apple Health.
 
 NOTIFICATIONS: requested only when the user enables a reminder

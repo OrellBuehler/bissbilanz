@@ -3,6 +3,17 @@ package com.bissbilanz.android.health
 import android.content.Context
 import java.time.Instant
 
+/** What an import counts as a day's activity calories. */
+enum class HealthActivityScope(
+    val key: String,
+) {
+    /** The active calories burned in recorded workouts. */
+    WORKOUTS("workouts"),
+
+    /** The whole day's active calories, everyday movement included. */
+    ALL_ACTIVITY("all_activity"),
+}
+
 /**
  * Per-direction Health Connect toggles. Split the way iOS splits them: someone
  * whose scale already writes to Health Connect wants the read side only, and
@@ -29,10 +40,26 @@ class HealthSyncPreferences(
         get() = prefs.getBoolean(KEY_WRITE_SLEEP, false)
         set(value) = prefs.edit().putBoolean(KEY_WRITE_SLEEP, value).apply()
 
-    /** Reads workout active calories into the day's `activityCalories` day property. */
+    /** Reads active calories into the day's `activityCalories`; [activityScope] says which count. */
     var readActivity: Boolean
         get() = prefs.getBoolean(KEY_READ_ACTIVITY, false)
         set(value) = prefs.edit().putBoolean(KEY_READ_ACTIVITY, value).apply()
+
+    /** The user's choice of what counts as activity, workouts until chosen. */
+    var activityScope: HealthActivityScope
+        get() = storedScope(KEY_ACTIVITY_SCOPE) ?: HealthActivityScope.WORKOUTS
+        set(value) = prefs.edit().putString(KEY_ACTIVITY_SCOPE, value.key).apply()
+
+    /**
+     * What the stored activity calories were last imported with, null before the first
+     * import. Builds without the choice imported workouts only.
+     */
+    var importedActivityScope: HealthActivityScope?
+        get() = storedScope(KEY_IMPORTED_ACTIVITY_SCOPE) ?: lastActivityImportAt?.let { HealthActivityScope.WORKOUTS }
+        set(value) = prefs.edit().putString(KEY_IMPORTED_ACTIVITY_SCOPE, value?.key).apply()
+
+    private fun storedScope(key: String): HealthActivityScope? =
+        prefs.getString(key, null)?.let { stored -> HealthActivityScope.entries.firstOrNull { it.key == stored } }
 
     var writeNutrition: Boolean
         get() = prefs.getBoolean(KEY_WRITE_NUTRITION, false)
@@ -53,8 +80,7 @@ class HealthSyncPreferences(
 
     /**
      * Timestamp of the last successful activity-calories import. Unset means the next
-     * import scans the full look-back window; otherwise it only scans the short recent
-     * window, since workouts are entered close to when they happened.
+     * import scans the full look-back window; otherwise it starts a few days before this.
      */
     var lastActivityImportAt: Instant?
         get() = prefs.getLong(KEY_LAST_ACTIVITY_IMPORT_AT, -1L).takeIf { it >= 0 }?.let(Instant::ofEpochMilli)
@@ -102,6 +128,8 @@ class HealthSyncPreferences(
         const val KEY_READ_SLEEP = "read_sleep"
         const val KEY_WRITE_SLEEP = "write_sleep"
         const val KEY_READ_ACTIVITY = "read_activity"
+        const val KEY_ACTIVITY_SCOPE = "activity_scope"
+        const val KEY_IMPORTED_ACTIVITY_SCOPE = "imported_activity_scope"
         const val KEY_WRITE_NUTRITION = "write_nutrition"
         const val KEY_LAST_SYNCED_AT = "last_synced_at"
         const val KEY_LAST_ACTIVITY_IMPORT_AT = "last_activity_import_at"

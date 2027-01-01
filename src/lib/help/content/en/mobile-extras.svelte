@@ -38,7 +38,7 @@
 	<Badge variant="outline">Android</Badge>
 </h2>
 <p class="mb-6">
-	Turn on the health integration in the app's Settings to pull in workout calories automatically —
+	Turn on the health integration in the app's Settings to pull in activity calories automatically —
 	see
 	<a href="/help/goals-maintenance" class="underline">Goals &amp; maintenance calories</a> for how they
 	get credited toward your goal. You grant each permission individually and can revoke it at any time

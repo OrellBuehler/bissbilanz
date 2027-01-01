@@ -18,9 +18,29 @@ final class HealthKitService {
     /// Off by default — users whose Watch already records sleep would get
     /// duplicates.
     static let writeSleepEnabledKey = "healthkit_write_sleep_enabled"
-    /// Opt-in import of Apple Health workout active-energy into a day's
-    /// activity calories. Off by default and independent of the other toggles.
+    /// Opt-in import of Apple Health active energy into a day's activity
+    /// calories. Off by default and independent of the other toggles;
+    /// `activityScope` says which energy counts.
     static let readActivityEnabledKey = "healthkit_read_activity_enabled"
+    static let activityScopeKey = "healthkit_activity_scope"
+    private static let importedActivityScopeKey = "healthkit_imported_activity_scope"
+
+    /// The user's choice of what counts as activity, workouts until chosen.
+    static var activityScope: HealthActivityScope {
+        get { storedScope(activityScopeKey) ?? .workouts }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: activityScopeKey) }
+    }
+
+    /// What the stored activity calories were last imported with, nil before
+    /// the first import. Builds without the choice imported workouts only.
+    static var importedActivityScope: HealthActivityScope? {
+        get { storedScope(importedActivityScopeKey) ?? (lastSync(activityReadSyncKind) == nil ? nil : .workouts) }
+        set { UserDefaults.standard.set(newValue?.rawValue, forKey: importedActivityScopeKey) }
+    }
+
+    private static func storedScope(_ key: String) -> HealthActivityScope? {
+        UserDefaults.standard.string(forKey: key).flatMap(HealthActivityScope.init(rawValue:))
+    }
 
     /// Health data is encrypted while the device is locked, so a background
     /// read or write fails with `errorDatabaseInaccessible`. That is expected
@@ -119,10 +139,11 @@ final class HealthKitService {
         }
     }
 
-    // MARK: - Activity (workouts) authorization
+    // MARK: - Activity authorization
 
-    /// Read-only, requested lazily like sleep: workouts plus active-energy so
-    /// `fetchWorkoutActiveCalories` can read each workout's own statistics.
+    /// Read-only, requested lazily like sleep: workouts plus active energy.
+    /// `fetchWorkoutActiveCalories` needs both, `fetchDailyActiveCalories`
+    /// the energy alone; asking once keeps a later change of scope silent.
     func requestActivityReadAuthorization() async -> Bool {
         guard isAvailable else { return false }
         let types: Set<HKObjectType> = [HKObjectType.workoutType(), HKQuantityType(.activeEnergyBurned)]
@@ -502,7 +523,7 @@ final class HealthKitService {
         return sleepSamples
     }
 
-    // MARK: - Activity (workouts)
+    // MARK: - Activity
 
     /// Sums each workout's active-energy-burned (kilocalories) by the local
     /// calendar day it started on, for workouts starting in `[from, to]`.
@@ -538,7 +559,43 @@ final class HealthKitService {
             let day = DateFormatting.isoString(from: workout.startDate)
             dailyKcal[day, default: 0] += Int(kcal.rounded())
         }
-        Self.markSynced(Self.activityReadSyncKind)
+        return dailyKcal
+    }
+
+    /// The whole active energy (kilocalories) of each local calendar day, the
+    /// figure Apple Health shows: the statistics query merges what iPhone and
+    /// Watch both recorded. `startDate` has to be the start of a day. Days
+    /// without energy are omitted.
+    func fetchDailyActiveCalories(from startDate: Date, to endDate: Date) async throws -> [String: Int] {
+        // A day earlier, so that a sample running across midnight is split
+        // between both days; the extra day itself is incomplete and dropped.
+        let queryStart = startDate.adding(days: -1)
+        let predicate = HKQuery.predicateForSamples(withStart: queryStart, end: endDate, options: .strictStartDate)
+        let dailyKcal: [String: Int] = try await withCheckedThrowingContinuation { continuation in
+            let query = HKStatisticsCollectionQuery(
+                quantityType: HKQuantityType(.activeEnergyBurned),
+                quantitySamplePredicate: predicate,
+                options: .cumulativeSum,
+                anchorDate: queryStart,
+                intervalComponents: DateComponents(day: 1)
+            )
+            // `@Sendable` keeps the handler off the main actor: HealthKit
+            // calls it on a queue of its own.
+            query.initialResultsHandler = { @Sendable _, collection, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                    return
+                }
+                var totals: [String: Int] = [:]
+                for day in collection?.statistics() ?? [] where day.startDate >= startDate {
+                    let kcal = day.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+                    guard kcal >= 0.5 else { continue }
+                    totals[DateFormatting.isoString(from: day.startDate)] = Int(kcal.rounded())
+                }
+                continuation.resume(returning: totals)
+            }
+            self.healthStore.execute(query)
+        }
         return dailyKcal
     }
 

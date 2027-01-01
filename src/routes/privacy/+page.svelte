@@ -116,13 +116,14 @@
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">Apple Health (iOS)</h2>
 			<p class="mb-6">
-				On iOS you can optionally connect Apple Health to import weight, sleep and workout calories
+				On iOS you can optionally connect Apple Health to import weight, sleep and activity calories
 				into your log and to write your logged weight, sleep and nutrition back to Health. For
-				workouts the app reads your workouts and their active energy, adds it up per day and keeps
-				only that daily total as the day's activity calories, marked as coming from Apple Health.
-				Workouts are never written to Health. Health data is read and written only on your device
-				with your permission; imported values become normal entries in your log. Bissbilanz never
-				shares Health data with third parties and does not use it for advertising.
+				activity the app reads your workouts and your active energy, adds up per day either the
+				workouts' energy or all of it, as you choose, and keeps only that daily total as the day's
+				activity calories, marked as coming from Apple Health. Workouts are never written to Health.
+				Health data is read and written only on your device with your permission; imported values
+				become normal entries in your log. Bissbilanz never shares Health data with third parties
+				and does not use it for advertising.
 			</p>
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">Health Connect (Android)</h2>
@@ -146,9 +147,9 @@
 				</li>
 				<li>
 					<strong>Exercise and active calories burned (read only):</strong> to find your workouts and
-					add up the active calories burned during them per day. Only that daily total is kept, as the
-					day's activity calories, marked as coming from Health Connect. Bissbilanz never writes workouts
-					to Health Connect.
+					add up per day the active calories burned during them or, if you choose so, all active calories
+					of the day. Only that daily total is kept, as the day's activity calories, marked as coming
+					from Health Connect. Bissbilanz never writes workouts to Health Connect.
 				</li>
 			</ul>
 			<p class="mb-6">
