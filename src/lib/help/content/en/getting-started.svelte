@@ -42,7 +42,7 @@
 	<a href="/help/scanning">Scanning</a>.
 </p>
 
-<h2>Make Today yours</h2>
+<h2 id="layout">Make Today yours</h2>
 <p>
 	Today can show more than your meals: a calorie chart, favorites, recipe suggestions, supplements,
 	weight, sleep, fasting, water, activity and a note for the day. Open the layout with the sliders
@@ -52,9 +52,13 @@
 
 <HelpShot
 	name="dashboard-layout"
-	alt="The dashboard layout with a switch and a handle for every section"
-	marks={['switch', 'order']}
+	alt="The dashboard layout: How was it? at the top, then the sections with switches and handles"
+	marks={['question', 'switch', 'order']}
 >
+	<li>
+		<strong>How was it?</strong> The question about yesterday's biggest unrated meal. It always sits at
+		the top; switch it off if you do not want to be asked.
+	</li>
 	<li><strong>Switch.</strong> Shows or hides a section.</li>
 	<li><strong>Handle.</strong> Drag it to change the order.</li>
 </HelpShot>

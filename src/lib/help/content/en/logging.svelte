@@ -94,7 +94,8 @@
 <p>
 	Give a food or recipe one to five stars on its own page, with a note if you like: useful for ready
 	meals you want to order again, or never again. Tap the same star once more to clear the stars, or
-	<strong>Remove</strong> to take away stars and note. The <strong>Rated</strong> tab under Foods lists
-	everything you rated, best first. Once you have rated something, Today may ask how yesterday's biggest
-	unrated meal was, at most once a day.
+	<strong>Remove</strong> to take away stars and note. The <strong>Rated</strong> tab under Foods
+	lists everything you rated, best first. Once you have rated something, Today may ask how
+	yesterday's biggest unrated meal was, at most once a day. If you do not want that, switch off
+	<strong>How was it?</strong> in the <a href="/help/getting-started#layout">dashboard layout</a>.
 </p>

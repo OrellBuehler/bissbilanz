@@ -46,7 +46,7 @@
 	Bildschirm, siehe <a href="/help/scanning">Scannen</a>.
 </p>
 
-<h2>Richte Heute nach deinen Wünschen ein</h2>
+<h2 id="layout">Richte Heute nach deinen Wünschen ein</h2>
 <p>
 	Heute kann mehr zeigen als deine Mahlzeiten: ein Kaloriendiagramm, Favoriten, Rezeptvorschläge,
 	Supplemente, Gewicht, Schlaf, Fasten, Wasser, Aktivität und eine Notiz zum Tag. Öffne das Layout
@@ -56,9 +56,13 @@
 
 <HelpShot
 	name="dashboard-layout"
-	alt="Das Dashboard-Layout mit einem Schalter und einem Griff für jeden Bereich"
-	marks={['switch', 'order']}
+	alt="Das Dashboard-Layout: oben „Wie war’s?“, darunter die Bereiche mit Schaltern und Griffen"
+	marks={['question', 'switch', 'order']}
 >
+	<li>
+		<strong>Wie war’s?</strong> Die Frage nach der grössten noch unbewerteten Mahlzeit von gestern. Sie
+		steht immer ganz oben; schalte sie aus, wenn du nicht gefragt werden willst.
+	</li>
 	<li><strong>Schalter.</strong> Zeigt oder versteckt einen Bereich.</li>
 	<li><strong>Griff.</strong> Ziehe daran, um die Reihenfolge zu ändern.</li>
 </HelpShot>

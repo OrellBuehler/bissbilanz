@@ -139,7 +139,8 @@ class HelpGuideScreenshotTest(
         guide(
             "dashboard-layout",
             "dashboard-layout",
-            "switch" to spot(isToggleable()),
+            "question" to spot(labelled(R.string.rating_prompt_title), labelled(R.string.rating_prompt_setting_desc)),
+            "switch" to spot(isToggleable(), index = 1),
             "order" to spot(button(R.string.dashboard_layout_drag_handle), index = 1),
         )
 
