@@ -142,7 +142,7 @@
 		"hono": "^4.13.28",
 		"jose": "^6.3.1",
 		"openapi-fetch": "^0.17.0",
-		"path-to-regexp": "^8.4.2",
+		"path-to-regexp": "^9.0.1",
 		"picomatch": "^4.0.7",
 		"postgres": "^3.4.9",
 		"sharp": "^0.35.6",
