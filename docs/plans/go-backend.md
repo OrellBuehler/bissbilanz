@@ -54,26 +54,20 @@ client -> Go server (PORT) -> PostgreSQL, uploads, outside services
 
 ## State
 
-Everything is ported and reviewed, and the browser tests pass against the Go server. What is left
-before the switch: the changes `main` brings in the meantime, and the trial on the data of the
-production server.
+The live server has run on Go since release 2.10.0 (31 December 2026). Everything is ported and
+reviewed; the TypeScript backend stays as the reference and as the way back.
 
 `bun backend/tools/package-map.ts` lists every file, its place in Go and what depends on what.
 
 ## Switching, and back
 
 The image holds both servers and needs no new setting: Go takes the port and starts SvelteKit
-inside the container. Every published release is on the production server within minutes
-(`docs/release.md`), so the merge of this branch decides which release is the switch:
+inside the container. A server that updates to 2.10.0 or later switches by itself. To stay on the
+TypeScript backend, set the command below before the update.
 
-1. Releases that must not switch are tagged from `main` before the merge.
-2. The trial (below) passes on a copy of the production data.
-3. `main` is merged into the branch one last time, the comparison runs again, and the pull request
-   is merged with green checks, right before the release.
-4. Publish the release. `Verify rollout` waits for the new version to report healthy, as always.
-5. Look at it: open the web app and a phone app, log something, ask over MCP, read the container's
-   log and Sentry (below). The next reminder and the next AI task show that the background work
-   runs.
+After the switch, look at it: open the web app and a phone app, log something, ask over MCP, read
+the container's log and Sentry (below). The next reminder and the next AI task show that the
+background work runs.
 
 Back, when something is wrong:
 
@@ -109,11 +103,18 @@ Search for `is:unresolved backend:go`.
 The alert "Email me about new and returning errors" (Sentry, Alerts) covers the environment
 `production` of the server, the web app and the phone apps.
 
+"Email me about outages and error spikes" covers what that one cannot see: the uptime monitor, which
+asks `/api/health` every minute and reports two failures in a row, and more than 20 errors within
+15 minutes. Its environment stays empty, because an outage has none and would not match a rule for
+`production`. A page server that hangs while the API answers is not an outage to this monitor; Go
+replaces it by itself.
+
 ### Memory
 
 The container holds two processes: Go and the page server (60 to 100 MB of its own). Go learns the
 limit of the container at the start and collects garbage more often from two fifths of it on; the
-log says so (`Memory: aiming at 102 of the container's 256 MB`). `GOMEMLIMIT` sets another value.
+log says so (`Memory: aiming at 204 of the container's 512 MB`, the limit on the live server since
+January 2027, 256 MB before). `GOMEMLIMIT` sets another value.
 The limit is soft: it bounds the garbage, not what a request really needs. So nothing that grows
 with an account may be held more than once: rows are decoded while they arrive, `/api/foods` writes
 its answer food by food, exports load a few rows at a time, an upload is read once and its files are
@@ -125,7 +126,7 @@ foods, each with a picture, take about 120 MB in Go, ten photos of 6 MB in one u
 `backend/trial/trial.sh`, on a computer with Docker that reaches the server over SSH:
 
 ```bash
-git clone --depth 1 -b <this branch> https://github.com/OrellBuehler/bissbilanz.git
+git clone --depth 1 https://github.com/OrellBuehler/bissbilanz.git
 bissbilanz/backend/trial/trial.sh --host USER@SERVER
 ```
 
@@ -157,11 +158,11 @@ the terminal only. It needs 5 GB of space and 4 GB of free memory (2 GB with an 
 already) and takes about ten minutes. No release may be published while it copies: the restart
 would end it. The built image `bissbilanz-trial` stays.
 
-## Keeping up with main
+## Keeping both the same
 
-The branch merges `main` regularly. A change to a ported area shows up as a failing comparison or
-a stale generated file: regenerate (see the README), port the change, compare again. New tables or
-routes appear in the coverage list.
+Every change to the server is made in TypeScript and in Go in the same pull request (`CLAUDE.md`, "Go
+backend"). A missed port shows up as a failing comparison or a stale generated file: regenerate (see
+the README), port the change, compare again. New tables or routes appear in the coverage list.
 
 ## Known differences
 

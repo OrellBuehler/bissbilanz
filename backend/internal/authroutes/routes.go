@@ -2,11 +2,8 @@
 package authroutes
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"regexp"
-	"strings"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
@@ -237,31 +234,12 @@ func token(e *web.Event) (*web.Response, error) {
 	return issued(tokens), nil
 }
 
-var escapeName = strings.NewReplacer("\n", "%0A", "\r", "%0D", `"`, "%22")
-
-// tokenAlias forwards the form the way the original's fetch does: written out as
-// multipart under the headers of the request, so a form that came urlencoded is
-// read as urlencoded again and one that came multipart has the wrong boundary.
 func tokenAlias(e *web.Event) (*web.Response, error) {
-	form, err := e.Form()
+	body, err := e.Bytes()
 	if err != nil {
 		return nil, err
 	}
-	var random [16]byte
-	_, _ = rand.Read(random[:])
-	boundary := "----WebKitFormBoundary" + hex.EncodeToString(random[:])
-	var body strings.Builder
-	for _, field := range form {
-		body.WriteString("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + escapeName.Replace(field.Name) + "\"")
-		value := field.Text
-		if field.File != nil {
-			body.WriteString("; filename=\"" + escapeName.Replace(field.File.Name) + "\"\r\nContent-Type: " + field.File.Type)
-			value = string(field.File.Bytes)
-		}
-		body.WriteString("\r\n\r\n" + value + "\r\n")
-	}
-	body.WriteString("--" + boundary + "--\r\n")
-	return e.Fetch("POST", "/api/oauth/token", []byte(body.String())), nil
+	return e.Fetch("POST", "/api/oauth/token", body), nil
 }
 
 var errInvalidURL = errors.New("authroutes: invalid URL")
