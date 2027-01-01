@@ -8,9 +8,10 @@
 	<Badge variant="outline">Android</Badge>
 </h2>
 <p class="mb-6">
-	Füge deinem Homescreen ein Bissbilanz-Widget hinzu — für eine Makro-Übersicht, schnelles
-	Gewichtserfassen oder einen Barcode-Scan mit einem Tipp —, ohne zuvor die App zu öffnen. Halte
-	deinen Homescreen gedrückt, um eines hinzuzufügen, genau wie bei jedem anderen Widget.
+	Halte deinen Homescreen gedrückt, um ein Bissbilanz-Widget hinzuzufügen, genau wie jedes andere.
+	Es gibt eines für die Kalorien und Makros des Tages, den Tag nach Mahlzeiten, deine Favoriten, das
+	Hinzufügen von Essen, den Barcode-Scan und dein Gewicht. Auf dem iPhone gibt es ausserdem kleine
+	für den Sperrbildschirm und Tasten für das Kontrollzentrum.
 </p>
 
 <h2 class="mb-3 mt-8 flex items-center gap-2 text-xl font-semibold">
@@ -25,12 +26,15 @@
 </p>
 
 <h2 class="mb-3 mt-8 flex items-center gap-2 text-xl font-semibold">
-	Live Activity fürs Fasten
+	Laufendes Fasten auf dem Sperrbildschirm
 	<Badge variant="outline">iPhone</Badge>
+	<Badge variant="outline">Android</Badge>
 </h2>
 <p class="mb-6">
-	Startest du ein Fasten, bleibt der Countdown auf deinem Sperrbildschirm und in der Dynamic Island
-	sichtbar, sodass du den Fortschritt prüfen kannst, ohne dein Telefon zu entsperren.
+	Startest du eine Fastenzeit, bleibt sie auf deinem Sperrbildschirm, bis du sie beendest. So siehst
+	du sie, ohne das Handy zu entsperren. Auf dem iPhone ist es eine Live-Aktivität, die auch in der
+	Dynamic Island erscheint. Auf Android ist es eine Benachrichtigung, die du auf der Seite Fasten
+	ausschalten kannst, und neuere Versionen von Android 16 zeigen sie auch in der Statusleiste.
 </p>
 
 <h2 class="mb-3 mt-8 flex items-center gap-2 text-xl font-semibold">

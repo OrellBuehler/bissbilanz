@@ -3,8 +3,7 @@
 	Bissbilanz stellt dein Tagebuch als MCP-Server bereit, sodass ein KI-Assistent deine Daten in
 	normaler Sprache erfassen und einsehen kann — Lebensmittel suchen oder anlegen, Einträge erfassen,
 	deinen Fortschritt prüfen, Gewicht oder Supplemente erfassen und mehr. Öffne
-	<strong>Einstellungen → Assistent verbinden</strong> in der App (im Web
-	<strong>Einstellungen → MCP</strong>), um einen zu verbinden.
+	<strong>Einstellungen › Assistent verbinden</strong>, um einen zu verbinden.
 </p>
 <p class="mb-3">Je nach verwendetem Assistenten:</p>
 <ul class="mb-6 list-disc space-y-1 pl-6">
@@ -36,18 +35,17 @@
 </ul>
 <p class="mb-6">
 	Du bestätigst jeden Assistenten einmal auf einem Zustimmungsbildschirm, der ihn und seine Herkunft
-	nennt. Entziehe den Zugriff jederzeit unter <strong
-		>Einstellungen → MCP → Verbundene Anwendungen</strong
-	> — das entzieht sofort jedes Token, das der Assistent besitzt.
+	nennt. Entziehe den Zugriff jederzeit im Web, am selben Ort unter
+	<strong>Verbundene Anwendungen</strong>. Der Assistent ist dann sofort ausgesperrt.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Was er kann</h2>
 <p class="mb-6">
 	Ein verbundener Assistent kann dein Tagebuch, Lebensmittel, Rezepte, Ziele, Gewicht, Schlaf,
-	Supplemente und Statistiken lesen und schreiben — überall gelten dieselben Konventionen (Datum in
-	deiner Zeitzone, grossgeschriebene Mahlzeitentypen, Suche vor dem Anlegen eines Lebensmittels). Es
-	ist ein normales Gespräch: "Ich hatte zwei Eier und Toast zum Frühstück" genügt, damit er die
-	Lebensmittel findet oder anlegt und den Eintrag erfasst.
+	Supplemente, Statistiken, Menüplan und Einkaufsliste lesen und schreiben — überall gelten
+	dieselben Konventionen (Datum in deiner Zeitzone, grossgeschriebene Mahlzeitentypen, Suche vor dem
+	Anlegen eines Lebensmittels). Es ist ein normales Gespräch: "Ich hatte zwei Eier und Toast zum
+	Frühstück" genügt, damit er die Lebensmittel findet oder anlegt und den Eintrag erfasst.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">KI-Aufgaben — Erfassen per Foto</h2>
@@ -56,6 +54,14 @@
 	und/oder eine Beschreibung, mit optionaler Mahlzeit und Uhrzeit — sie wird eingereiht statt sofort erfasst.
 	Meldet sich dein verbundener Assistent das nächste Mal, prüft er die Warteschlange und erfasst den Eintrag
 	für dich (oder du beschreibst und erfasst ihn selbst im gleichen Gespräch).
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">Der Assistent auf deinem Android-Handy</h2>
+<p class="mb-6">
+	Ab Android 16 können Assistenten, die Android in Apps handeln lässt, zum Beispiel Gemini, in
+	Bissbilanz die heutigen Summen lesen und Essen, Wasser, Gewicht und Fastenzeiten erfassen. Ein-
+	und ausschalten kannst du das in der App unter Einstellungen ›
+	<strong>Assistent auf diesem Handy</strong>. Es funktioniert auch ohne Konto.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Assistenten-Chat in der App</h2>
@@ -81,7 +87,7 @@
 </p>
 <p class="mb-3">
 	Du bestimmst, was diese Bestätigung noch braucht: Unter <strong
-		>Einstellungen → Freigaben im Chat</strong
+		>Einstellungen › Freigaben im Chat</strong
 	>
 	oder über <strong>Freigaben</strong> im Menü eines Chats kannst du einzelne Arten von Aktionen dauerhaft
 	freigeben, oder alles. Der Assistent führt sie dann sofort aus. Das meiste Gelöschte und Geänderte lässt

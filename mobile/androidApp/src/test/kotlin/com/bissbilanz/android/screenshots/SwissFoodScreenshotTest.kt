@@ -83,7 +83,7 @@ class SwissFoodScreenshotTest {
         captureScreen("log_food_swiss_opened_full_light")
     }
 
-    private companion object {
+    companion object {
         val english =
             listOf(
                 swissProduct(

@@ -8,9 +8,10 @@
 	<Badge variant="outline">Android</Badge>
 </h2>
 <p class="mb-6">
-	Add a Bissbilanz widget to your home screen for a macro summary, quick weight logging, or a
-	one-tap barcode scan — without opening the app first. Long-press your home screen to add one, the
-	same way as any other widget.
+	Long-press your home screen to add a Bissbilanz widget, the same way as any other. There is one
+	for the calories and macros of the day, the day by meals, your favorites, adding food, scanning a
+	barcode and logging your weight. The iPhone also has small ones for the Lock Screen and buttons
+	for Control Center.
 </p>
 
 <h2 class="mb-3 mt-8 flex items-center gap-2 text-xl font-semibold">
@@ -24,12 +25,15 @@
 </p>
 
 <h2 class="mb-3 mt-8 flex items-center gap-2 text-xl font-semibold">
-	Fasting Live Activity
+	A running fast on the lock screen
 	<Badge variant="outline">iPhone</Badge>
+	<Badge variant="outline">Android</Badge>
 </h2>
 <p class="mb-6">
-	Start a fast and its countdown stays on your Lock Screen and in the Dynamic Island, so you can
-	check progress without unlocking your phone.
+	Start a fast and it stays on your lock screen until you end it, so you can check it without
+	unlocking your phone. On the iPhone it's a Live Activity and also shows in the Dynamic Island. On
+	Android it's a notification that you can switch off on the Fasting page, and recent versions of
+	Android 16 also show it in the status bar.
 </p>
 
 <h2 class="mb-3 mt-8 flex items-center gap-2 text-xl font-semibold">
