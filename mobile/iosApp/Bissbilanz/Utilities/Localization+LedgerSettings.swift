@@ -44,8 +44,8 @@ extension L10n {
     static var ledgerSettingsActivityCredit: String {
         localized(
             "ledger_settings_activity_credit",
-            en: "Workout calories credited",
-            de: "Angerechnete Trainingskalorien"
+            en: "Activity calories credited",
+            de: "Angerechnete Aktivitätskalorien"
         )
     }
 

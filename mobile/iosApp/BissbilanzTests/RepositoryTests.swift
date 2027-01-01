@@ -265,6 +265,34 @@ struct RepositoryTests {
         #expect(resolved["servings"] as? Int == 2)
     }
 
+    @Test("A span of day properties comes in one request and keeps a day still waiting to upload")
+    func refreshDayPropertiesRange() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.entryRepository
+        for date in ["2026-06-01", "2026-06-02", "2026-06-09"] {
+            harness.context.insert(LocalDayProperties(properties: DayProperties(
+                date: date, isFastingDay: false, activityCalories: 300, activityCaloriesSource: "apple_health"
+            )))
+        }
+        try await repo.setDayProperties(date: "2026-06-03", patch: DayPropertiesPatch(waterMl: .some(500)))
+        harness.stub("GET", "/api/day-properties", json: """
+        {"data": [
+            {"date": "2026-06-02", "isFastingDay": false, "activityCalories": 450, "activityCaloriesSource": "manual"},
+            {"date": "2026-06-03", "isFastingDay": false, "waterMl": 250}
+        ]}
+        """)
+
+        try await repo.refreshDayProperties(from: "2026-06-01", to: "2026-06-05")
+
+        let stored = repo.dayProperties(from: "2026-06-01", to: "2026-06-05")
+        #expect(Set(stored.keys) == ["2026-06-02", "2026-06-03"])
+        #expect(stored["2026-06-02"]?.activityCalories == 450)
+        #expect(stored["2026-06-02"]?.activityCaloriesSource == "manual")
+        #expect(stored["2026-06-03"]?.waterMl == 500)
+        #expect(repo.dayProperties(date: "2026-06-09") != nil)
+        #expect(harness.recordedRequests.filter { $0 == "GET /api/day-properties" }.count == 1)
+    }
+
     @Test("Day properties write locally first and queue the upload")
     func dayPropertiesWriteLocallyAndQueue() async throws {
         let harness = try RepositoryHarness()
@@ -2487,6 +2515,7 @@ struct RepositoryTests {
         // Refreshes are no-ops.
         try await entryRepo.refresh(date: "2026-06-01")
         try await entryRepo.refreshDayProperties(date: "2026-06-01")
+        try await entryRepo.refreshDayProperties(from: "2026-06-01", to: "2026-06-07")
         try await foodRepo.refreshFavorites()
         try await foodRepo.refreshFood(id: "f1")
         _ = await foodRepo.refreshRecentFoods()

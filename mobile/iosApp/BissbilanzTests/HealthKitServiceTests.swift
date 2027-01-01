@@ -559,3 +559,82 @@ struct HealthKitLockedDeviceErrorTests {
         #expect(!HealthKitService.isProtectedDataInaccessible(error))
     }
 }
+
+@Suite("Activity import")
+struct ActivityImportTests {
+    private func day(_ date: String, kcal: Int? = nil, source: String? = nil) -> DayProperties {
+        DayProperties(date: date, isFastingDay: false, activityCalories: kcal, activityCaloriesSource: source)
+    }
+
+    private func changes(
+        kcal: [String: Int] = [:],
+        withoutWorkout: Set<String> = [],
+        stored: [DayProperties] = []
+    ) -> [HealthKitImporter.ActivityChange] {
+        HealthKitImporter.activityChanges(
+            HealthKitImporter.ActivityReadings(kcal: kcal, withoutWorkout: withoutWorkout),
+            stored: Dictionary(uniqueKeysWithValues: stored.map { ($0.date, $0) })
+        )
+    }
+
+    @Test("Days without activity calories are filled, oldest first")
+    func fillsEmptyDays() {
+        let result = changes(
+            kcal: ["2026-06-11": 1058, "2026-06-10": 723],
+            stored: [day("2026-06-11")]
+        )
+        #expect(result == [
+            .init(day: "2026-06-10", kcal: 723),
+            .init(day: "2026-06-11", kcal: 1058),
+        ])
+    }
+
+    @Test("An imported day follows Apple Health, an unchanged one is left alone")
+    func updatesImportedDays() {
+        let result = changes(
+            kcal: ["2026-06-10": 723, "2026-06-11": 1058],
+            stored: [
+                day("2026-06-10", kcal: 723, source: "apple_health"),
+                day("2026-06-11", kcal: 723, source: "apple_health"),
+            ]
+        )
+        #expect(result == [.init(day: "2026-06-11", kcal: 1058)])
+    }
+
+    @Test("A value from elsewhere is never overwritten or cleared")
+    func keepsOtherSources() {
+        let result = changes(
+            kcal: ["2026-06-08": 900, "2026-06-09": 900, "2026-06-10": 900],
+            withoutWorkout: ["2026-06-11"],
+            stored: [
+                day("2026-06-08", kcal: 400, source: "manual"),
+                day("2026-06-09", kcal: 400, source: "health_connect"),
+                day("2026-06-10", kcal: 400),
+                day("2026-06-11", kcal: 400, source: "manual"),
+            ]
+        )
+        #expect(result.isEmpty)
+    }
+
+    @Test("Back on workouts only, a day without one loses its imported total")
+    func clearsDaysWithoutWorkout() {
+        let result = changes(
+            kcal: ["2026-06-10": 723],
+            withoutWorkout: ["2026-06-11", "2026-06-12"],
+            stored: [
+                day("2026-06-10", kcal: 1058, source: "apple_health"),
+                day("2026-06-11", kcal: 412, source: "apple_health"),
+            ]
+        )
+        #expect(result == [
+            .init(day: "2026-06-10", kcal: 723),
+            .init(day: "2026-06-11", kcal: nil),
+        ])
+    }
+
+    @Test("The scope is stored under a stable name")
+    func scopeRawValues() {
+        #expect(HealthActivityScope.workouts.rawValue == "workouts")
+        #expect(HealthActivityScope.allActivity.rawValue == "all_activity")
+    }
+}
