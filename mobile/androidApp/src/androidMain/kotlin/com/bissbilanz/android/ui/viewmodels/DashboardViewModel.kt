@@ -139,7 +139,7 @@ class DashboardViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /**
-     * Today's goals raised by a share of the day's workout calories, when the user
+     * Today's goals raised by a share of the day's activity calories, when the user
      * opted in under Settings. Falls back to the unadjusted goals (zero bonus) while
      * disabled or before either goals or prefs have loaded.
      */

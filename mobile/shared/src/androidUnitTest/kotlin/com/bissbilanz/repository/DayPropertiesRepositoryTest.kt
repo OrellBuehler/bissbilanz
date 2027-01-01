@@ -20,6 +20,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -122,6 +123,50 @@ class DayPropertiesRepositoryTest {
             // The first fetch, the new value and the removal move the goal; a fetch that
             // brings the same activity (or only new water) does not.
             assertEquals(listOf("2024-01-15", "2024-01-15", "2024-01-15"), changed)
+        }
+
+    @Test
+    fun aSpanFollowsTheServerAndKeepsADayStillWaitingToUpload() =
+        runTest {
+            val repo = repository(AppMode.SYNCED, SyncQueue(cacheDb, json, appModeManager(AppMode.SYNCED)))
+            val imported = DayProperties.ActivityCaloriesSource.apple_health
+            repo.setDayProperties("2024-01-16", waterMl = 500)
+            val day =
+                DayProperties(
+                    date = "2024-01-15",
+                    isFastingDay = false,
+                    notes = null,
+                    waterMl = null,
+                    activityCalories = 400,
+                    activityNote = null,
+                    activityCaloriesSource = imported,
+                )
+            coEvery { api.getDayPropertiesRange("2024-01-14", "2024-01-17") } returnsMany
+                listOf(
+                    listOf(day.copy(date = "2024-01-14"), day, day.copy(date = "2024-01-16")),
+                    listOf(day.copy(activityCalories = 200, activityCaloriesSource = DayProperties.ActivityCaloriesSource.manual)),
+                )
+            assertTrue(repo.refreshDayProperties("2024-01-14", "2024-01-17"))
+            val changed = mutableListOf<String>()
+            repo.onDayPropertiesChanged = { changed += it }
+
+            assertTrue(repo.refreshDayProperties("2024-01-14", "2024-01-17"))
+
+            val stored = repo.localDayProperties("2024-01-14", "2024-01-17")
+            assertEquals(setOf("2024-01-15", "2024-01-16"), stored.keys)
+            assertEquals(200, stored.getValue("2024-01-15").activityCalories)
+            assertEquals(500, stored.getValue("2024-01-16").waterMl)
+            assertNull(stored.getValue("2024-01-16").activityCalories)
+            assertEquals(listOf("2024-01-14", "2024-01-15"), changed)
+        }
+
+    @Test
+    fun aSpanThatCannotBeFetchedSaysSo() =
+        runTest {
+            val repo = repository(AppMode.SYNCED, SyncQueue(cacheDb, json, appModeManager(AppMode.SYNCED)))
+            coEvery { api.getDayPropertiesRange(any(), any()) } throws IllegalStateException("offline")
+
+            assertFalse(repo.refreshDayProperties("2024-01-14", "2024-01-17"))
         }
 
     @Test

@@ -121,10 +121,10 @@ struct DashboardView: View {
         entries.reduce(0) { $0 + $1.totalFiber }
     }
 
-    /// The selected day's goals, raised by a credited share of its workout
+    /// The selected day's goals, raised by a credited share of its activity
     /// calories when `preferences.activityGoalAdjustment` is on — unchanged
     /// with a zero bonus otherwise. Drives both the macro rings below and the
-    /// "+N kcal from workouts" caption.
+    /// "+N kcal from activity" caption.
     var activityAdjustment: ActivityAdjustedGoals {
         adjustGoalsForActivity(
             goals: goals,

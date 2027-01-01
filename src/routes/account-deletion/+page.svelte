@@ -46,7 +46,10 @@
 				<li>Food diary entries, custom foods, recipes and uploaded images</li>
 				<li>Weight, sleep and supplement logs</li>
 				<li>Workouts, your own exercises and training plans</li>
-				<li>Day notes, water and activity calories, including those imported from workouts</li>
+				<li>
+					Day notes, water and activity calories, including those imported from Apple Health or
+					Health Connect
+				</li>
 				<li>Goals, preferences and sessions</li>
 			</ul>
 			<p class="mb-6">

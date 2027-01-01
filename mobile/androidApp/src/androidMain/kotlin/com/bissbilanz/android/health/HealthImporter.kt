@@ -8,13 +8,16 @@ import com.bissbilanz.model.WeightCreate
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.SleepRepository
 import com.bissbilanz.repository.WeightRepository
+import com.bissbilanz.util.DayPropertiesField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /**
- * Pulls weight, sleep and workout calories out of Health Connect into the app's own
+ * Pulls weight, sleep and activity calories out of Health Connect into the app's own
  * store, matching the iOS HealthKitImporter: a fixed look-back window, one entry per
  * day, and days that already have an entry are left alone so a manual log always wins.
  */
@@ -109,54 +112,83 @@ class HealthImporter(
     }
 
     /**
-     * Pulls workout active calories into each day's `activityCalories` day property.
-     * The first run scans the full [IMPORT_WINDOW_DAYS] look-back (matching the weight
-     * and sleep importers); every run after that only rescans the last
-     * [ACTIVITY_RESCAN_WINDOW_DAYS] days, since a workout is normally logged close to
-     * when it happened and a 90-day rescan on every launch would be wasted work.
-     *
-     * A day is only written when it has no `activityCalories` yet, or its existing
-     * value already came from Health Connect and differs from the freshly read total —
-     * a manual entry, or a day with no recorded source, always wins over an import.
+     * Pulls active calories into each day's `activityCalories`: the workouts' or the whole
+     * day's ([HealthSyncPreferences.activityScope]). The first import, and the first after
+     * the scope changed, covers the full [IMPORT_WINDOW_DAYS]; a steady-state one starts
+     * [ACTIVITY_RESCAN_WINDOW_DAYS] days before the last.
      */
     suspend fun importActivityIfEnabled(): Boolean {
         if (!prefs.readActivity) return false
-        val now = Instant.now()
         return try {
-            val start =
-                if (prefs.lastActivityImportAt == null) {
-                    now.minus(IMPORT_WINDOW_DAYS, ChronoUnit.DAYS)
-                } else {
-                    now.minus(ACTIVITY_RESCAN_WINDOW_DAYS, ChronoUnit.DAYS)
-                }
-            val dailyCalories = health.readWorkoutActiveCalories(start, now)
-            var imported = false
-            for ((localDate, kcal) in dailyCalories) {
-                if (kcal <= 0) continue
-                val date = localDate.toString()
-                val current = entryRepository.getDayProperties(date)
-                val shouldWrite =
-                    current?.activityCalories == null ||
-                        (
-                            current.activityCaloriesSource == DayProperties.ActivityCaloriesSource.health_connect &&
-                                current.activityCalories != kcal
-                        )
-                if (!shouldWrite) continue
-                entryRepository.setDayProperties(
-                    date = date,
-                    activityCalories = kcal,
-                    activityCaloriesSource = DayProperties.ActivityCaloriesSource.health_connect,
-                )
-                imported = true
-            }
-            prefs.lastActivityImportAt = now
-            if (imported) prefs.lastSyncedAt = now
-            imported
+            importActivity(prefs.activityScope)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             errorReporter.captureException(e)
             false
         }
+    }
+
+    private suspend fun importActivity(scope: HealthActivityScope): Boolean {
+        val zone = ZoneId.systemDefault()
+        val now = Instant.now()
+        val lastDay = now.atZone(zone).toLocalDate()
+        val isFullImport = prefs.importedActivityScope != scope
+        val fullWindowStart = lastDay.minusDays(IMPORT_WINDOW_DAYS)
+        val lastImport = prefs.lastActivityImportAt?.atZone(zone)?.toLocalDate()
+        // Whole days only: a day cut off at this hour would lose its morning.
+        val firstDay =
+            if (isFullImport || lastImport == null) {
+                fullWindowStart
+            } else {
+                maxOf(fullWindowStart, lastImport.minusDays(ACTIVITY_RESCAN_WINDOW_DAYS))
+            }
+
+        // Most days were never opened on this phone, so only the server knows which of
+        // them were entered by hand. A full import waits for it.
+        val synced = entryRepository.refreshDayProperties(firstDay.toString(), lastDay.toString())
+        if (isFullImport && !synced) return false
+
+        val readings = readActivity(scope, isFullImport, firstDay, lastDay, now, zone) ?: return false
+        val stored = entryRepository.localDayProperties(firstDay.toString(), lastDay.toString())
+        var imported = false
+        for ((date, kcal) in activityChanges(readings, stored)) {
+            // Switched off or to the other scope meanwhile: that import decides.
+            if (!prefs.readActivity || prefs.activityScope != scope) return imported
+            if (kcal == null) {
+                entryRepository.setDayProperties(date = date, cleared = CLEARED_ACTIVITY)
+            } else {
+                entryRepository.setDayProperties(
+                    date = date,
+                    activityCalories = kcal,
+                    activityCaloriesSource = DayProperties.ActivityCaloriesSource.health_connect,
+                )
+            }
+            imported = true
+        }
+        prefs.lastActivityImportAt = now
+        prefs.importedActivityScope = scope
+        if (imported) prefs.lastSyncedAt = now
+        return imported
+    }
+
+    private suspend fun readActivity(
+        scope: HealthActivityScope,
+        isFullImport: Boolean,
+        firstDay: LocalDate,
+        lastDay: LocalDate,
+        now: Instant,
+        zone: ZoneId,
+    ): ActivityReadings? {
+        if (scope == HealthActivityScope.ALL_ACTIVITY) {
+            val kcal = health.readDailyActiveCalories(firstDay, lastDay) ?: return null
+            return ActivityReadings(kcal.mapKeys { it.key.toString() })
+        }
+        val workouts = health.readWorkoutActiveCalories(firstDay.atStartOfDay(zone).toInstant(), now) ?: return null
+        val active = if (isFullImport) health.readDailyActiveCalories(firstDay, lastDay) ?: return null else emptyMap()
+        return ActivityReadings(
+            kcal = workouts.mapKeys { it.key.toString() },
+            withoutWorkout = (active.keys - workouts.keys).map { it.toString() }.toSet(),
+        )
     }
 
     /**
@@ -232,7 +264,40 @@ class HealthImporter(
         /** How far back imports look, matching the iOS window. */
         const val IMPORT_WINDOW_DAYS = 90L
 
-        /** How far back a non-first-run activity import rescans. */
+        /** How far back past the last one a steady-state activity import reaches. */
         const val ACTIVITY_RESCAN_WINDOW_DAYS = 3L
+
+        val CLEARED_ACTIVITY = setOf(DayPropertiesField.ACTIVITY_CALORIES, DayPropertiesField.ACTIVITY_CALORIES_SOURCE)
     }
+}
+
+/**
+ * What Health Connect holds for the days of an activity import: [kcal] by day, and the
+ * days [withoutWorkout], which have active calories but no workout. Only a full import of
+ * workouts looks for those: they may still hold a whole day's calories from the other scope.
+ */
+internal data class ActivityReadings(
+    val kcal: Map<String, Int>,
+    val withoutWorkout: Set<String> = emptySet(),
+)
+
+/**
+ * The days an import changes, oldest first, each with its new activity calories or null to
+ * clear them. It fills days without activity calories and keeps the ones it filled itself up
+ * to date; a value entered by hand, from another health app or without a source (entered
+ * before sources were kept) is never touched.
+ */
+internal fun activityChanges(
+    readings: ActivityReadings,
+    stored: Map<String, DayProperties>,
+): List<Pair<String, Int?>> {
+    fun isImported(day: String) = stored[day]?.activityCaloriesSource == DayProperties.ActivityCaloriesSource.health_connect
+
+    val written =
+        readings.kcal.filter { (day, kcal) ->
+            val current = stored[day]?.activityCalories
+            kcal > 0 && (current == null || (isImported(day) && current != kcal))
+        }
+    val cleared = readings.withoutWorkout.filter { isImported(it) && stored[it]?.activityCalories != null }
+    return (written.toList() + cleared.map { it to null }).sortedBy { it.first }
 }

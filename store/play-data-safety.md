@@ -12,17 +12,17 @@ privacy policy (`/privacy`). Update this file and the policy together.
 **Do you provide a way for users to request that their data is deleted?** Yes —
 in-app (Settings → Delete account) and https://bissbilanz.orellbuehler.ch/account-deletion
 
-| Data type                                   | Collected | Shared | Optional         | Purpose                                                                                                  |
-| ------------------------------------------- | --------- | ------ | ---------------- | -------------------------------------------------------------------------------------------------------- |
-| Personal info → Name                        | Yes       | No     | Yes (local mode) | Account management                                                                                       |
-| Personal info → Email address               | Yes       | No     | Yes (local mode) | Account management                                                                                       |
-| Personal info → User IDs                    | Yes       | No     | Yes (local mode) | Account management (identifier from the sign-in provider)                                                |
-| Health & fitness → Health info              | Yes       | No     | Yes (local mode) | App functionality (food/weight/sleep logs)                                                               |
-| Health & fitness → Fitness info             | Yes       | No     | Yes              | App functionality (activity calories of a day, typed in or from workouts; logged workouts and exercises) |
-| Photos & videos → Photos                    | Yes       | No     | Yes              | App functionality (food/recipe photos, AI estimation)                                                    |
-| App activity → Other user-generated content | Yes       | No     | Yes (local mode) | App functionality (foods, recipes, notes)                                                                |
-| App info & performance → Crash logs         | Yes       | No     | No               | Analytics (Sentry crash reporting); linked to the account via a persistent internal user ID              |
-| App info & performance → Diagnostics        | Yes       | No     | No               | Analytics (Sentry); crash events include an on-device screenshot and view hierarchy of the screen in use |
+| Data type                                   | Collected | Shared | Optional         | Purpose                                                                                                               |
+| ------------------------------------------- | --------- | ------ | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Personal info → Name                        | Yes       | No     | Yes (local mode) | Account management                                                                                                    |
+| Personal info → Email address               | Yes       | No     | Yes (local mode) | Account management                                                                                                    |
+| Personal info → User IDs                    | Yes       | No     | Yes (local mode) | Account management (identifier from the sign-in provider)                                                             |
+| Health & fitness → Health info              | Yes       | No     | Yes (local mode) | App functionality (food/weight/sleep logs)                                                                            |
+| Health & fitness → Fitness info             | Yes       | No     | Yes              | App functionality (activity calories of a day, typed in, from workouts or all of them; logged workouts and exercises) |
+| Photos & videos → Photos                    | Yes       | No     | Yes              | App functionality (food/recipe photos, AI estimation)                                                                 |
+| App activity → Other user-generated content | Yes       | No     | Yes (local mode) | App functionality (foods, recipes, notes)                                                                             |
+| App info & performance → Crash logs         | Yes       | No     | No               | Analytics (Sentry crash reporting); linked to the account via a persistent internal user ID                           |
+| App info & performance → Diagnostics        | Yes       | No     | No               | Analytics (Sentry); crash events include an on-device screenshot and view hierarchy of the screen in use              |
 
 Everything else (location, contacts, device or advertising identifiers, financial info, browsing, …):
 **not collected**.
@@ -43,8 +43,9 @@ Notes:
   "sharing" either.
 - Health Connect: values the user imports become normal entries and are covered
   by the Health & fitness rows; nothing read from Health Connect is shared or
-  sent to Sentry. Of workouts (exercise sessions and active calories, read
-  only) only the daily total of active calories is kept.
+  sent to Sentry. Of exercise sessions and active calories (read only) only a
+  daily total is kept: the calories burned in workouts or, if the user chooses
+  so, all active calories of the day.
 - AI meal-photo estimation: if the user connects an AI assistant over MCP, that
   assistant can read a queued task's photo directly, using a token the user
   explicitly grants and can revoke at any time — a deliberate, user-directed

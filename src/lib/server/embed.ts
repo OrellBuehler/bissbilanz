@@ -1,3 +1,6 @@
+import { isEmbedPath } from '$lib/embed';
+import { SITE_URL } from '$lib/seo';
+
 export const embedPolicy = (policy: string): string =>
 	policy
 		.split(';')
@@ -14,6 +17,10 @@ export const embedPolicy = (policy: string): string =>
 		})
 		.filter(Boolean)
 		.join('; ');
+
+// Only the public site counts its visits: self-hosted and local servers report nothing.
+export const countsVisits = (pathname: string, appUrl: string): boolean =>
+	appUrl.replace(/\/+$/, '') === SITE_URL && !isEmbedPath(pathname);
 
 const ANALYTICS_START = '<!-- analytics -->';
 const ANALYTICS_END = '<!-- /analytics -->';

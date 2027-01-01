@@ -8,6 +8,7 @@ struct AppleHealthSettingsView: View {
     private let healthKit = HealthKitService.shared
 
     @Environment(SleepRepository.self) private var sleepRepository
+    @Environment(EntryRepository.self) private var entryRepository
 
     @State private var isConfirmingReimport = false
     @State private var isReimporting = false
@@ -20,6 +21,7 @@ struct AppleHealthSettingsView: View {
     @State private var sleepRead = UserDefaults.standard.bool(forKey: HealthKitService.readSleepEnabledKey)
     @State private var sleepWrite = UserDefaults.standard.bool(forKey: HealthKitService.writeSleepEnabledKey)
     @State private var activityRead = UserDefaults.standard.bool(forKey: HealthKitService.readActivityEnabledKey)
+    @State private var activityScope = HealthKitService.activityScope
     @State private var nutrientsEnabled: [String: Bool] = Dictionary(
         uniqueKeysWithValues: HealthNutrient.all.map { ($0.key, $0.isEnabled) }
     )
@@ -126,13 +128,30 @@ struct AppleHealthSettingsView: View {
                 }
             }
             HealthSyncRow(
-                name: L10n.healthWorkoutCalories,
+                name: L10n.healthActivityCalories,
                 identifier: HKQuantityTypeIdentifier.activeEnergyBurned.rawValue,
                 lastSyncKind: HealthKitService.activityReadSyncKind,
                 isOn: toggleBinding($activityRead, key: HealthKitService.readActivityEnabledKey) {
-                    await healthKit.requestActivityReadAuthorization()
+                    await importActivity()
                 }
             )
+            if activityRead {
+                LedgerChoiceRow(
+                    L10n.healthActivityScope,
+                    selection: activityScopeBinding,
+                    options: HealthActivityScope.allCases,
+                    title: Self.label(for:)
+                )
+                LedgerFormNote(L10n.healthActivityScopeDesc)
+                    .padding(.top, 10)
+            }
+        }
+    }
+
+    private nonisolated static func label(for scope: HealthActivityScope) -> String {
+        switch scope {
+        case .workouts: L10n.healthActivityScopeWorkouts
+        case .allActivity: L10n.healthActivityScopeAll
         }
     }
 
@@ -206,6 +225,17 @@ struct AppleHealthSettingsView: View {
         )
     }
 
+    private var activityScopeBinding: Binding<HealthActivityScope> {
+        Binding(
+            get: { activityScope },
+            set: { scope in
+                activityScope = scope
+                HealthKitService.activityScope = scope
+                Task { _ = await importActivity() }
+            }
+        )
+    }
+
     private func nutrientBinding(_ nutrient: HealthNutrient) -> Binding<Bool> {
         Binding(
             get: { nutrientsEnabled[nutrient.key] ?? false },
@@ -220,6 +250,16 @@ struct AppleHealthSettingsView: View {
     }
 
     // MARK: - Actions
+
+    /// Imports at once, so a switch or a changed scope shows on Today without
+    /// waiting for the next time the app comes to the front.
+    private func importActivity() async -> Bool {
+        guard await healthKit.requestActivityReadAuthorization() else { return false }
+        if await HealthKitImporter.importActivityIfEnabled(into: entryRepository) {
+            NotificationCenter.default.post(name: HealthKitImporter.didImportNotification, object: nil)
+        }
+        return true
+    }
 
     /// Mirrors the old master toggle: connecting turns on the weight import
     /// and asks for read permission. Everything else stays opt-in below.

@@ -9,6 +9,7 @@ import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -17,6 +18,7 @@ import androidx.health.connect.client.units.Mass
 import com.bissbilanz.util.Failures
 import java.time.Instant
 import java.time.LocalDate
+import java.time.Period
 import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -177,24 +179,24 @@ class HealthConnectService(
         }.onFailure(::report).isSuccess
     }
 
-    // MARK: - Workout calories
+    // MARK: - Activity calories
 
     /**
      * Active calories burned by workouts in `[start, end)`, summed per local day the
      * workout started on. One aggregate query per exercise session — Health Connect
      * has no per-session energy field on [ExerciseSessionRecord] itself, so the total
      * has to be pulled back out of [ActiveCaloriesBurnedRecord] for that session's
-     * exact time window.
+     * exact time window. Null when Health Connect could not be read.
      */
     suspend fun readWorkoutActiveCalories(
         start: Instant,
         end: Instant,
-    ): Map<LocalDate, Int> {
-        val client = client() ?: return emptyMap()
+    ): Map<LocalDate, Int>? {
+        val client = client() ?: return null
         if (!has(HealthPermission.getReadPermission(ExerciseSessionRecord::class)) ||
             !has(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))
         ) {
-            return emptyMap()
+            return null
         }
         val zone = ZoneId.systemDefault()
         return runCatching {
@@ -227,7 +229,35 @@ class HealthConnectService(
                 totals[date] = (totals[date] ?: 0) + kcal.roundToInt()
             }
             totals
-        }.onFailure(::report).getOrDefault(emptyMap())
+        }.onFailure(::report).getOrNull()
+    }
+
+    /**
+     * The whole active calories of each day from [firstDay] to [lastDay], as Health
+     * Connect totals them: what two apps recorded at once counts once. Days without any
+     * are left out. Null when Health Connect could not be read.
+     */
+    suspend fun readDailyActiveCalories(
+        firstDay: LocalDate,
+        lastDay: LocalDate,
+    ): Map<LocalDate, Int>? {
+        val client = client() ?: return null
+        if (!has(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))) return null
+        return runCatching {
+            client
+                .aggregateGroupByPeriod(
+                    AggregateGroupByPeriodRequest(
+                        metrics = setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL),
+                        timeRangeFilter = TimeRangeFilter.between(firstDay.atStartOfDay(), lastDay.plusDays(1).atStartOfDay()),
+                        timeRangeSlicer = Period.ofDays(1),
+                    ),
+                ).mapNotNull { bucket ->
+                    bucket.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { energy ->
+                        bucket.startTime.toLocalDate() to energy.inKilocalories.roundToInt()
+                    }
+                }.filter { (_, kcal) -> kcal > 0 }
+                .toMap()
+        }.onFailure(::report).getOrNull()
     }
 
     // MARK: - Nutrition

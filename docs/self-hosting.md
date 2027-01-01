@@ -162,6 +162,9 @@ Everything below stays off until its variables are set; see the repository's
 | MCP for Claude, ChatGPT and other apps | `MCP_ENDPOINT_ENABLED=true`                      |
 | Error reports                          | `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT` |
 
+The visit counter of the public site is not part of a self-hosted server: its pages load
+no analytics script and report nothing to the developer.
+
 Not available on a self-hosted server: **iOS widget push updates** (`APNS_*`). They
 need the app publisher's Apple key, so on your server the iOS widgets refresh on their
 own schedule and when the app is opened instead of right after a change on another

@@ -614,8 +614,8 @@ enum L10n {
     static func intentActivityBonus(_ value: String) -> String {
         localized(
             "intent_activity_bonus",
-            en: "The goal includes \(value) kcal from workouts.",
-            de: "Das Ziel enthält \(value) kcal aus Training."
+            en: "The goal includes \(value) kcal from activity.",
+            de: "Das Ziel enthält \(value) kcal aus Aktivität."
         )
     }
 
@@ -2748,8 +2748,28 @@ enum L10n {
         localized("health_disconnect", en: "Disconnect", de: "Trennen")
     }
 
-    static var healthWorkoutCalories: String {
-        localized("health_workout_calories", en: "Workout Calories", de: "Trainingskalorien")
+    static var healthActivityCalories: String {
+        localized("health_activity_calories", en: "Activity Calories", de: "Aktivitätskalorien")
+    }
+
+    static var healthActivityScope: String {
+        localized("health_activity_scope", en: "What counts", de: "Was zählt")
+    }
+
+    static var healthActivityScopeWorkouts: String {
+        localized("health_activity_scope_workouts", en: "Workouts only", de: "Nur Trainings")
+    }
+
+    static var healthActivityScopeAll: String {
+        localized("health_activity_scope_all", en: "All active energy", de: "Gesamte Aktivitätsenergie")
+    }
+
+    static var healthActivityScopeDesc: String {
+        localized(
+            "health_activity_scope_desc",
+            en: "All active energy includes everyday movement such as walking, as Apple Health shows it. If your goal already covers that, credit a smaller share of it in your daily goals. A change recalculates the last 90 days; days you entered by hand stay as they are.",
+            de: "Die gesamte Aktivitätsenergie enthält auch Alltagsbewegung wie Gehen, so wie Apple Health sie zeigt. Wenn dein Ziel sie schon einrechnet, rechne in den Tageszielen einen kleineren Anteil an. Eine Änderung berechnet die letzten 90 Tage neu. Von Hand erfasste Tage bleiben, wie sie sind."
+        )
     }
 
     static var healthReadingSection: String {
@@ -5429,8 +5449,8 @@ enum L10n {
     static var goalsActivityAdjustmentToggle: String {
         localized(
             "goals_activity_adjustment_toggle",
-            en: "Increase Goals by Workout Calories",
-            de: "Ziele um Trainingskalorien erhöhen"
+            en: "Increase Goals by Activity Calories",
+            de: "Ziele um Aktivitätskalorien erhöhen"
         )
     }
 
@@ -5457,8 +5477,8 @@ enum L10n {
     static func daySummaryActivityBonus(_ calories: Int) -> String {
         localized(
             "day_summary_activity_bonus",
-            en: "+\(calories) kcal from workouts",
-            de: "+\(calories) kcal aus Training"
+            en: "+\(calories) kcal from activity",
+            de: "+\(calories) kcal aus Aktivität"
         )
     }
 

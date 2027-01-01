@@ -498,7 +498,7 @@ private struct DayLogToolbarActions: View {
 
 /// The day's figure as Today picks it (`todayHeroFigure`) over the goal bar
 /// with the other two figures under it, what the day's activity added to that
-/// goal ("+160 kcal from workouts", as on Today), then the macro columns
+/// goal ("+160 kcal from activity", as on Today), then the macro columns
 /// against their goals — the Today headline at the size of a section.
 private struct DayLogTotals: View {
     let totals: DashboardTotals
