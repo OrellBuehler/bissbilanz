@@ -7,6 +7,8 @@ import { sql } from 'drizzle-orm';
 import type { getTestDB } from '../../../tests/integration-db/helpers';
 import { BASE_ENV, WORK_DIR } from '../lib/config';
 
+export { routeOf } from '../lib/config';
+
 type Cookies = {
 	get: (name: string) => string | undefined;
 	set: (name: string, value: string, options?: object) => void;

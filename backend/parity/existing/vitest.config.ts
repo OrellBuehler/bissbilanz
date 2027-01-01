@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { BASE_ENV } from '../lib/config';
+import { BASE_ENV, routeOf } from '../lib/config';
 import { GO_ONLY_PATH } from '../lib/go-only';
 import { buildGoServer } from '../lib/servers';
 
@@ -19,8 +19,6 @@ buildGoServer(false);
 const spec: { paths: Record<string, object> } = JSON.parse(
 	readFileSync(join(root, 'docs/openapi.json'), 'utf8')
 );
-
-const routeOf = (file: string) => /\/src\/routes(\/.*)\/\+server\.ts$/.exec(file)?.[1];
 
 /** The methods of a route: as its file has them, or as documented where there is none. */
 const methodsOf = (file: string, route: string) =>
@@ -51,10 +49,10 @@ const goServer: Plugin = {
 		const route = routeOf(file);
 		if (!route) return;
 		return [
-			`import { forward } from ${forward};`,
+			`import { forward, routeOf } from ${forward};`,
 			...methodsOf(file, route).map(
 				(method) =>
-					`export const ${method} = (event) => forward(${JSON.stringify(route)}, '${method}', event);`
+					`export const ${method} = (event) => forward(routeOf(import.meta.filename), '${method}', event);`
 			)
 		].join('\n');
 	}
