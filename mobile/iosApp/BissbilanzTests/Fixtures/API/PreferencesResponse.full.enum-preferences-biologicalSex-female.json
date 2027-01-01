@@ -67,6 +67,7 @@
 		"showSleepWidget": true,
 		"showSupplementsWidget": true,
 		"showTopFoodsWidget": true,
+		"showTrainingWidget": true,
 		"showWaterWidget": true,
 		"showWeightWidget": true,
 		"startPage": "sample-startPage",

@@ -1897,6 +1897,7 @@ var UserPreferences = newTable("user_preferences",
 	Column{Key: "nutrientReferenceSet", Name: "nutrient_reference_set", Kind: KindText, NotNull: true, HasDefault: true},
 	Column{Key: "customNutrientReferences", Name: "custom_nutrient_references", Kind: KindJsonb, NotNull: false, HasDefault: false},
 	Column{Key: "trainingEnabled", Name: "training_enabled", Kind: KindBoolean, NotNull: true, HasDefault: true},
+	Column{Key: "showTrainingWidget", Name: "show_training_widget", Kind: KindBoolean, NotNull: true, HasDefault: true},
 	Column{Key: "effortPrompt", Name: "effort_prompt", Kind: KindText, NotNull: true, HasDefault: true},
 	Column{Key: "effortScale", Name: "effort_scale", Kind: KindText, NotNull: true, HasDefault: true},
 	Column{Key: "hiddenMuscles", Name: "hidden_muscles", Kind: KindTextArray, NotNull: true, HasDefault: true},
@@ -1951,6 +1952,7 @@ type UserPreferencesRow struct {
 	NutrientReferenceSet          string     `json:"nutrientReferenceSet" db:"nutrient_reference_set"`
 	CustomNutrientReferences      any        `json:"customNutrientReferences" db:"custom_nutrient_references"`
 	TrainingEnabled               bool       `json:"trainingEnabled" db:"training_enabled"`
+	ShowTrainingWidget            bool       `json:"showTrainingWidget" db:"show_training_widget"`
 	EffortPrompt                  string     `json:"effortPrompt" db:"effort_prompt"`
 	EffortScale                   string     `json:"effortScale" db:"effort_scale"`
 	HiddenMuscles                 []string   `json:"hiddenMuscles" db:"hidden_muscles"`

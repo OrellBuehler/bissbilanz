@@ -88,6 +88,7 @@
 					"nutrientReferenceSet": "ch",
 					"customNutrientReferences": { "iron": 15, "vitaminD": 20 },
 					"trainingEnabled": false,
+					"showTrainingWidget": false,
 					"effortPrompt": "last",
 					"effortScale": "left",
 					"hiddenMuscles": [
@@ -213,6 +214,7 @@
 					"nutrientReferenceSet": "zz_future_value",
 					"customNutrientReferences": { "iron": 15, "vitaminD": 20, "zzFutureKey": 1 },
 					"trainingEnabled": false,
+					"showTrainingWidget": false,
 					"effortPrompt": "zz_future_value",
 					"effortScale": "zz_future_value",
 					"hiddenMuscles": [

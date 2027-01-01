@@ -67,6 +67,7 @@ CREATE TABLE "training_sessions" (
 );
 --> statement-breakpoint
 ALTER TABLE "user_preferences" ADD COLUMN "training_enabled" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "user_preferences" ADD COLUMN "show_training_widget" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "user_preferences" ADD COLUMN "effort_prompt" text DEFAULT 'last' NOT NULL;--> statement-breakpoint
 ALTER TABLE "user_preferences" ADD COLUMN "effort_scale" text DEFAULT 'left' NOT NULL;--> statement-breakpoint
 ALTER TABLE "user_preferences" ADD COLUMN "hidden_muscles" text[] DEFAULT ARRAY['rotator-cuff', 'forearms', 'hip-flexors', 'tibialis', 'neck', 'pelvic-floor']::text[] NOT NULL;--> statement-breakpoint

@@ -304,12 +304,13 @@ describe('the settings', () => {
 		const { preferences } = await response.json();
 		return Object.fromEntries(
 			Object.entries(preferences).filter(([key]) =>
-				/^(training|effort|hiddenMuscles|maxHeartRate)/.test(key)
+				/^(training|showTraining|effort|hiddenMuscles|maxHeartRate)/.test(key)
 			)
 		);
 	};
 	const DEFAULTS = {
 		trainingEnabled: false,
+		showTrainingWidget: false,
 		effortPrompt: 'last',
 		effortScale: 'left',
 		hiddenMuscles: DEFAULT_HIDDEN_MUSCLES,
@@ -332,6 +333,7 @@ describe('the settings', () => {
 	it('are stored as sent, and refused when they make no sense', async () => {
 		const values = {
 			trainingEnabled: true,
+			showTrainingWidget: true,
 			effortPrompt: 'never',
 			effortScale: 'rpe',
 			hiddenMuscles: ['neck'],
@@ -342,6 +344,7 @@ describe('the settings', () => {
 		expect(await settings(a, values)).toEqual(values);
 		for (const body of [
 			{ trainingEnabled: 'yes' },
+			{ showTrainingWidget: 'yes' },
 			{ effortPrompt: 'sometimes' },
 			{ effortScale: 'borg' },
 			{ hiddenMuscles: ['Not a slug'] },

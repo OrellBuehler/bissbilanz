@@ -75,6 +75,10 @@ const preferencesSchema = z
 			description:
 				'Shows the workout module. The server always sends it; a server without it has no /api/training routes, so offer the module only when it is there.'
 		}),
+		showTrainingWidget: z.boolean().optional().meta({
+			description:
+				"Shows the workout card on Today while trainingEnabled is on. widgetOrder has the key 'training' only once the user arranged the cards with it; without it the card follows 'activity'."
+		}),
 		effortPrompt: z
 			.string()
 			.meta({

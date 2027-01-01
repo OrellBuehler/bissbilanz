@@ -13331,6 +13331,7 @@
 								"meal-breakdown",
 								"top-foods",
 								"sleep",
+								"training",
 								"summary",
 								"daylog"
 							]
@@ -13481,6 +13482,10 @@
 					},
 					"trainingEnabled": {
 						"description": "Shows the workout module. Off by default.",
+						"type": "boolean"
+					},
+					"showTrainingWidget": {
+						"description": "Shows the workout card on Today while trainingEnabled is on. Off by default. Its place is the 'training' key of widgetOrder.",
 						"type": "boolean"
 					},
 					"effortPrompt": {
@@ -20099,6 +20104,10 @@
 					},
 					"trainingEnabled": {
 						"description": "Shows the workout module. The server always sends it; a server without it has no /api/training routes, so offer the module only when it is there.",
+						"type": "boolean"
+					},
+					"showTrainingWidget": {
+						"description": "Shows the workout card on Today while trainingEnabled is on. widgetOrder has the key 'training' only once the user arranged the cards with it; without it the card follows 'activity'.",
 						"type": "boolean"
 					},
 					"effortPrompt": {

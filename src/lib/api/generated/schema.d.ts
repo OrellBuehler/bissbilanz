@@ -3133,6 +3133,7 @@ export interface components {
 				| 'meal-breakdown'
 				| 'top-foods'
 				| 'sleep'
+				| 'training'
 				| 'summary'
 				| 'daylog'
 			)[];
@@ -3195,6 +3196,8 @@ export interface components {
 			} | null;
 			/** @description Shows the workout module. Off by default. */
 			trainingEnabled?: boolean;
+			/** @description Shows the workout card on Today while trainingEnabled is on. Off by default. Its place is the 'training' key of widgetOrder. */
+			showTrainingWidget?: boolean;
 			/**
 			 * @description When the app asks how many repetitions were left: after the last set of an exercise ('last', the default), after every set or never.
 			 * @enum {string}
@@ -4836,6 +4839,8 @@ export interface components {
 			} | null;
 			/** @description Shows the workout module. The server always sends it; a server without it has no /api/training routes, so offer the module only when it is there. */
 			trainingEnabled?: boolean;
+			/** @description Shows the workout card on Today while trainingEnabled is on. widgetOrder has the key 'training' only once the user arranged the cards with it; without it the card follows 'activity'. */
+			showTrainingWidget?: boolean;
 			/** @description Treat an absent or unknown value as 'last'. */
 			effortPrompt?: string;
 			/** @description Treat an absent or unknown value as 'left'. */

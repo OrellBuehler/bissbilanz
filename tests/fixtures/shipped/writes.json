@@ -310,6 +310,7 @@
 					"operation": "PATCH /api/preferences",
 					"body": {
 						"trainingEnabled": true,
+						"showTrainingWidget": true,
 						"effortPrompt": "every",
 						"effortScale": "rpe",
 						"hiddenMuscles": ["neck"],

@@ -280,6 +280,7 @@ export const getPreferences = async (userId: string) => {
 	// Workouts are on the Go server only: without these fields the apps offer none here.
 	const {
 		trainingEnabled: _trainingEnabled,
+		showTrainingWidget: _showTrainingWidget,
 		effortPrompt: _effortPrompt,
 		effortScale: _effortScale,
 		hiddenMuscles: _hiddenMuscles,

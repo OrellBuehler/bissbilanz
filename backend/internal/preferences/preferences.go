@@ -66,6 +66,7 @@ func Default() *js.Object {
 		"nutrientReferenceSet", defaultNutrientReferenceSet,
 		"customNutrientReferences", nil,
 		"trainingEnabled", false,
+		"showTrainingWidget", false,
 		"effortPrompt", "last",
 		"effortScale", "left",
 		"hiddenMuscles", slices.Clone(defaultHiddenMuscles),

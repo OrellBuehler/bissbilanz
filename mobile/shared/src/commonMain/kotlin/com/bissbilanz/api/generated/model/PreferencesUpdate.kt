@@ -54,6 +54,7 @@ import kotlinx.serialization.encoding.*
  * @param nutrientReferenceSet The micronutrient reference values the insights compare intake with: the US Dietary Reference Intakes ('us', the default), the Swiss reference values of the FSVO ('ch'; a nutrient without a Swiss value uses the US one) or the user's own values ('custom', from customNutrientReferences; a nutrient without one uses the US value).
  * @param customNutrientReferences
  * @param trainingEnabled Shows the workout module. Off by default.
+ * @param showTrainingWidget Shows the workout card on Today while trainingEnabled is on. Off by default. Its place is the 'training' key of widgetOrder.
  * @param effortPrompt When the app asks how many repetitions were left: after the last set of an exercise ('last', the default), after every set or never.
  * @param effortScale Shows effort as repetitions left ('left', the default) or as RPE ('rpe').
  * @param hiddenMuscles Ids of the muscle groups the app leaves out.
@@ -112,6 +113,8 @@ data class PreferencesUpdate(
     ) val customNutrientReferences: kotlin.collections.Map<kotlin.String, kotlin.Double>? = null,
     // Shows the workout module. Off by default.
     @SerialName(value = "trainingEnabled") val trainingEnabled: kotlin.Boolean? = null,
+    // Shows the workout card on Today while trainingEnabled is on. Off by default. Its place is the 'training' key of widgetOrder.
+    @SerialName(value = "showTrainingWidget") val showTrainingWidget: kotlin.Boolean? = null,
     // When the app asks how many repetitions were left: after the last set of an exercise ('last', the default), after every set or never.
     @SerialName(value = "effortPrompt") val effortPrompt: PreferencesUpdate.EffortPrompt? = null,
     // Shows effort as repetitions left ('left', the default) or as RPE ('rpe').
@@ -145,7 +148,7 @@ data class PreferencesUpdate(
     /**
      *
      *
-     * Values: fasting,water,activity,notes,dayMinusProperties,chart,streaks,favorites,recipeMinusSuggestions,supplements,weight,mealMinusBreakdown,topMinusFoods,sleep,summary,daylog
+     * Values: fasting,water,activity,notes,dayMinusProperties,chart,streaks,favorites,recipeMinusSuggestions,supplements,weight,mealMinusBreakdown,topMinusFoods,sleep,training,summary,daylog
      */
     @Serializable
     enum class WidgetOrder(
@@ -192,6 +195,9 @@ data class PreferencesUpdate(
 
         @SerialName(value = "sleep")
         sleep("sleep"),
+
+        @SerialName(value = "training")
+        training("training"),
 
         @SerialName(value = "summary")
         summary("summary"),

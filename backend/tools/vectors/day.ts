@@ -77,6 +77,7 @@ const keys = [
 	'favorites',
 	'daylog',
 	'day-properties',
+	'training',
 	'nope'
 ];
 const order = () => r.list(20, () => r.pick(keys));

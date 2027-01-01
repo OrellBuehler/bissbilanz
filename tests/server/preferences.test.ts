@@ -139,6 +139,7 @@ describe('preferences', () => {
 	test('leaves out the workout settings, so that the apps offer no workouts here', async () => {
 		const workouts = {
 			trainingEnabled: true,
+			showTrainingWidget: true,
 			effortPrompt: 'every',
 			effortScale: 'rpe',
 			hiddenMuscles: ['neck'],

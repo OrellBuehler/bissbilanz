@@ -79,11 +79,12 @@ scenario('every field', async (t) => {
 		{ timeZone: 'Europe/Zurich' },
 		{ timeZone: 'utc' },
 		{ trainingEnabled: true, effortPrompt: 'every', effortScale: 'rpe' },
+		{ showTrainingWidget: true, widgetOrder: ['training', 'chart', 'daylog'] },
 		{ hiddenMuscles: ['neck', 'made-up', 'neck'], trainingNotes: ['readiness', 'readiness'] },
 		{ hiddenMuscles: [], trainingNotes: [] },
 		{ maxHeartRate: 190, maxHeartRateSource: 'entered' },
 		{ maxHeartRate: null, maxHeartRateSource: null },
-		{ trainingEnabled: false }
+		{ trainingEnabled: false, showTrainingWidget: false }
 	]) {
 		await patch(t, user, body);
 		await t.req(user, 'GET', URL);
@@ -156,6 +157,7 @@ scenario(
 			{ timeZone: 'x'.repeat(65) },
 			{ locale: 'fr' },
 			{ trainingEnabled: 'yes' },
+			{ showTrainingWidget: 'yes' },
 			{ effortPrompt: 'first', effortScale: 'borg' },
 			{ hiddenMuscles: ['Upper Chest', 'x'.repeat(65)] },
 			{ hiddenMuscles: Array(61).fill('neck') },

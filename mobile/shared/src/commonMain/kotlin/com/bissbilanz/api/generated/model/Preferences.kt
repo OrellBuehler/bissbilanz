@@ -57,6 +57,7 @@ import kotlinx.serialization.encoding.*
  * @param nutrientReferenceSet The micronutrient reference values: 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values, US where none) or 'custom' (customNutrientReferences, US where none). The server always sends it; treat an absent or unknown value as 'us'.
  * @param customNutrientReferences
  * @param trainingEnabled Shows the workout module. The server always sends it; a server without it has no /api/training routes, so offer the module only when it is there.
+ * @param showTrainingWidget Shows the workout card on Today while trainingEnabled is on. widgetOrder has the key 'training' only once the user arranged the cards with it; without it the card follows 'activity'.
  * @param effortPrompt Treat an absent or unknown value as 'last'.
  * @param effortScale Treat an absent or unknown value as 'left'.
  * @param hiddenMuscles
@@ -119,6 +120,8 @@ data class Preferences(
     ) val customNutrientReferences: kotlin.collections.Map<kotlin.String, kotlin.Double>? = null,
     // Shows the workout module. The server always sends it; a server without it has no /api/training routes, so offer the module only when it is there.
     @SerialName(value = "trainingEnabled") val trainingEnabled: kotlin.Boolean? = null,
+    // Shows the workout card on Today while trainingEnabled is on. widgetOrder has the key 'training' only once the user arranged the cards with it; without it the card follows 'activity'.
+    @SerialName(value = "showTrainingWidget") val showTrainingWidget: kotlin.Boolean? = null,
     // Treat an absent or unknown value as 'last'.
     @SerialName(value = "effortPrompt") val effortPrompt: kotlin.String? = null,
     // Treat an absent or unknown value as 'left'.

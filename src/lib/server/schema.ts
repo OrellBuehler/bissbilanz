@@ -767,6 +767,7 @@ export const userPreferences = pgTable(
 		customNutrientReferences: jsonb('custom_nutrient_references').$type<Record<string, number>>(),
 		// The workout module ($lib/training/preferences).
 		trainingEnabled: boolean('training_enabled').notNull().default(false),
+		showTrainingWidget: boolean('show_training_widget').notNull().default(false),
 		effortPrompt: text('effort_prompt').notNull().default('last'),
 		effortScale: text('effort_scale').notNull().default('left'),
 		hiddenMuscles: text('hidden_muscles')

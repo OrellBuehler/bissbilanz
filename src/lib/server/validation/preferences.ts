@@ -79,6 +79,7 @@ export const preferencesUpdateSchema = z
 					'meal-breakdown',
 					'top-foods',
 					'sleep',
+					'training',
 					'summary',
 					'daylog'
 				])
@@ -115,6 +116,10 @@ export const preferencesUpdateSchema = z
 		}),
 		trainingEnabled: z.boolean().optional().meta({
 			description: 'Shows the workout module. Off by default.'
+		}),
+		showTrainingWidget: z.boolean().optional().meta({
+			description:
+				"Shows the workout card on Today while trainingEnabled is on. Off by default. Its place is the 'training' key of widgetOrder."
 		}),
 		effortPrompt: z.enum(EFFORT_PROMPTS).optional().meta({
 			description:

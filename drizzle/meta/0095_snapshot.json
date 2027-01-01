@@ -1,5 +1,5 @@
 {
-  "id": "d209c707-82eb-4bef-85f0-8988b48e25ab",
+  "id": "ad27f1c4-a4be-44f9-8379-efe381f952ed",
   "prevId": "5964e8c7-b207-4323-ba98-83a3d0b6d357",
   "version": "7",
   "dialect": "postgresql",
@@ -9240,6 +9240,13 @@
         },
         "training_enabled": {
           "name": "training_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "show_training_widget": {
+          "name": "show_training_widget",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
