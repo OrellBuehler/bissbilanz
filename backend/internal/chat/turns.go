@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/chat/actions"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/config"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
@@ -16,6 +17,30 @@ type turnSettings struct {
 	Date     *string `json:"date"`
 	Timezone *string `json:"timezone"`
 	Locale   any     `json:"locale"`
+	// Only on a message that waited on the device before it was sent.
+	WrittenAt js.Opt[string] `json:"writtenAt"`
+}
+
+const (
+	lateAfter  = time.Minute
+	lateAtMost = 90 * 24 * time.Hour
+)
+
+// writtenLate is when the user wrote a message that waited on their device; nil
+// for one sent right away.
+func (s turnSettings) writtenLate(receivedAt time.Time) *time.Time {
+	if !s.WrittenAt.Set {
+		return nil
+	}
+	written, ok := js.ParseDate(s.WrittenAt.V)
+	if !ok {
+		return nil
+	}
+	age := receivedAt.Truncate(time.Millisecond).Sub(written)
+	if age < lateAfter || age > lateAtMost {
+		return nil
+	}
+	return &written
 }
 
 type turn struct {
@@ -23,10 +48,10 @@ type turn struct {
 	imageURLs        []string
 	imageBytes       int
 	context          turnSettings
-	// The user's time zone preference and the moment they wrote the message.
-	timeZone  string
-	writtenAt time.Time
-	approvals actions.Approvals
+	// The user's time zone preference and the moment the server took the message.
+	timeZone   string
+	receivedAt time.Time
+	approvals  actions.Approvals
 }
 
 type storedTurn struct {
@@ -83,8 +108,13 @@ func storeTurn(ctx context.Context, tx *db.Tx, conversation *db.ChatConversation
 	}
 	parts = append(parts, js.NewObject("type", "text", "text", t.text))
 	locale, _ := t.context.Locale.(string)
+	now, arrivedAt := t.receivedAt, (*time.Time)(nil)
+	if written := t.context.writtenLate(t.receivedAt); written != nil {
+		arrived := clock.Now()
+		now, arrivedAt = *written, &arrived
+	}
 	content := buildUserContent(ctx, t.text, uploads, turnContext{
-		now: t.writtenAt, timeZone: t.timeZone, viewedDate: t.context.Date,
+		now: now, arrivedAt: arrivedAt, timeZone: t.timeZone, viewedDate: t.context.Date,
 		deviceTimeZone: t.context.Timezone, locale: locale, approvals: t.approvals,
 	})
 	if _, err := db.Exec(ctx, tx, db.InsertInto(db.ChatMessageLog, js.NewObject("userId", t.userID))); err != nil {

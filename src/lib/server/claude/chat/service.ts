@@ -454,7 +454,8 @@ async function acceptMessage(
 	const context = {
 		date: input.context?.date ?? null,
 		timezone: input.context?.timezone ?? null,
-		locale: input.context?.locale ?? owner?.locale ?? 'en'
+		locale: input.context?.locale ?? owner?.locale ?? 'en',
+		...(input.context?.writtenAt ? { writtenAt: input.context.writtenAt } : {})
 	};
 
 	const copyBytes = images.reduce((sum, image) => sum + image.bytes.byteLength, 0);
@@ -561,7 +562,7 @@ async function acceptMessage(
 				imageBytes,
 				context,
 				timeZone,
-				writtenAt: new Date(),
+				receivedAt: new Date(),
 				approvals
 			});
 		});

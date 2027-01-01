@@ -25,6 +25,7 @@ import kotlinx.serialization.encoding.*
  * @param date The diary day (YYYY-MM-DD) the user has open in the app.
  * @param timezone The device's IANA time zone, e.g. Europe/Zurich. The diary keeps using the user's time zone preference; this only tells the assistant when the device differs.
  * @param locale BCP 47 language of the app, e.g. de or en-US. The assistant replies in it; defaults to the account's locale.
+ * @param writtenAt When the user wrote the message, for one that waited on the device without a connection. The assistant reads \"today\" and \"just now\" relative to it. Leave it out for a message sent right away; a time in the future, less than a minute ago or more than 90 days ago is ignored.
  */
 @Serializable
 data class ChatMessageContext(
@@ -34,4 +35,6 @@ data class ChatMessageContext(
     @SerialName(value = "timezone") val timezone: kotlin.String? = null,
     // BCP 47 language of the app, e.g. de or en-US. The assistant replies in it; defaults to the account's locale.
     @SerialName(value = "locale") val locale: kotlin.String? = null,
+    // When the user wrote the message, for one that waited on the device without a connection. The assistant reads \"today\" and \"just now\" relative to it. Leave it out for a message sent right away; a time in the future, less than a minute ago or more than 90 days ago is ignored.
+    @SerialName(value = "writtenAt") val writtenAt: kotlin.String? = null,
 )

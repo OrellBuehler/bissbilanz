@@ -82,6 +82,8 @@ export const chatSystem = (
 
 export type ChatTurnContext = {
 	now: Date;
+	// Set for a message that waited on the user's device: `now` is then when they wrote it.
+	arrivedAt?: Date | null;
 	timeZone: string;
 	viewedDate: string | null;
 	deviceTimeZone: string | null;
@@ -151,6 +153,12 @@ export function buildContextText(context: ChatTurnContext): string {
 	if (context.deviceTimeZone && validTimeZone(context.deviceTimeZone) !== timeZone) {
 		lines.push(
 			`The user's device is set to the time zone ${context.deviceTimeZone}; the diary uses ${timeZone}.`
+		);
+	}
+	if (context.arrivedAt) {
+		const arrived = localDateTime(context.arrivedAt, timeZone);
+		lines.push(
+			`Arrived: ${arrived.date} (${arrived.weekday}), ${arrived.time}, time zone ${timeZone}. The user wrote this message without a connection, at the time given as Now: "today" and "just now" mean that time. The tools take today from the arrival, so always pass the date, and eatenAt for what the user ate.`
 		);
 	}
 	const approvals = approvalsContext(context.approvals);

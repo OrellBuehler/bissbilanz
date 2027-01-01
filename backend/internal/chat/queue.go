@@ -159,10 +159,13 @@ func startNextQueued(ctx context.Context, conversationID string) (runID, userID 
 				settings.Timezone = &zone
 			}
 			settings.Locale = stored.Get("locale")
+			if written, ok := stored.Get("writtenAt").(string); ok {
+				settings.WrittenAt = js.Some(written)
+			}
 		}
 		started, err = storeTurn(ctx, tx, conversation, turn{
 			id: next.ID, userID: next.UserID, text: next.Text, imageURLs: images, imageBytes: next.ImageBytes,
-			context: settings, timeZone: timeZone, writtenAt: next.CreatedAt, approvals: approvals,
+			context: settings, timeZone: timeZone, receivedAt: next.CreatedAt, approvals: approvals,
 		})
 		return err
 	})

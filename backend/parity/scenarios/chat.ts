@@ -626,6 +626,39 @@ scenario(
 );
 
 scenario(
+	'a message that waited on the device keeps the time it was written',
+	async (t) => {
+		const user = await claudeUser(t);
+		const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+		const day = 86_400_000;
+		const stall = held([text('One moment.')], 3);
+		const times = [
+			['yesterday', ago(day)],
+			['offset', `${ago(3 * day).slice(0, 19)}+05:30`],
+			['moments ago', ago(20_000)],
+			['the future', ago(-day)],
+			['too old', ago(91 * day)]
+		] as const;
+		chats(t, {
+			late: [...times.map(() => [text('Noted.')]), stall.turn, [text('Queued one noted.')]]
+		});
+		const c = await conversation(t, user);
+		for (const [index, [name, writtenAt]] of times.entries()) {
+			await c.send(name, `late: ${name}`, { context: { date: '2026-03-02', writtenAt } });
+			await idle(t, user, index + 1);
+		}
+		await c.send('busy', 'late: busy');
+		await asked(t, 'late', stall.arrived);
+		await c.send('waits', 'late: waits', { context: { writtenAt: ago(2 * day) } }, 202, true);
+		stall.release();
+		await idle(t, user, times.length + 2);
+		await c.detail();
+		await c.send('bad', 'late: bad', { context: { writtenAt: 'yesterday' } }, 400);
+	},
+	{ ...chat, refusals: true }
+);
+
+scenario(
 	'a queued photo waits with its message and goes with it',
 	async (t) => {
 		const user = await claudeUser(t);

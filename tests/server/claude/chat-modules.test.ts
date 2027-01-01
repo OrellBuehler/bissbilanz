@@ -293,6 +293,22 @@ describe('prompt', () => {
 		expect(prompt.languageName('1x')).toBe('1x');
 	});
 
+	test('says when a message that waited on the device arrived', () => {
+		const text = prompt.buildContextText({
+			now,
+			arrivedAt: new Date('2026-11-20T07:05:00Z'),
+			timeZone: 'Europe/Zurich',
+			viewedDate: null,
+			deviceTimeZone: null,
+			locale: 'en',
+			approvals: NO_CHAT_APPROVALS
+		});
+		expect(text).toContain('Now: 2026-11-19 (Thursday), 23:30, time zone Europe/Zurich\n');
+		expect(text).toContain(
+			'Arrived: 2026-11-20 (Friday), 08:05, time zone Europe/Zurich. The user'
+		);
+	});
+
 	test('ends the context with what the user lets run without a card', () => {
 		const text = prompt.buildContextText({
 			now,

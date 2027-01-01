@@ -528,6 +528,9 @@ func acceptMessage(ctx context.Context, userID, conversationID string, input *js
 	} else if owner != nil && *owner != nil {
 		settings.Locale = **owner
 	}
+	if written, ok := given.Get("writtenAt").(string); ok {
+		settings.WrittenAt = js.Some(written)
+	}
 
 	copyBytes, imageBytes := 0, 0
 	for _, data := range photos {
@@ -647,7 +650,7 @@ func acceptMessage(ctx context.Context, userID, conversationID string, input *js
 			}
 			stored, err := storeTurn(ctx, tx, locked, turn{
 				id: id, userID: userID, text: text, imageURLs: imageURLs, imageBytes: imageBytes,
-				context: settings, timeZone: timeZone, writtenAt: clock.Now(), approvals: approvals,
+				context: settings, timeZone: timeZone, receivedAt: clock.Now(), approvals: approvals,
 			})
 			if err != nil {
 				return err

@@ -199,7 +199,7 @@ describe('startNextQueued', () => {
 				imageBytes: 1336,
 				context: CONTEXT,
 				timeZone: 'Europe/Zurich',
-				writtenAt: T,
+				receivedAt: T,
 				approvals: { all: true }
 			}
 		]);
