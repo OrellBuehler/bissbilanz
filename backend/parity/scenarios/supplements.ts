@@ -1,13 +1,4 @@
-import { unordered } from '../lib/normalize';
-import { scenario, type RequestOptions, type Scenario, type User } from '../lib/scenario';
-
-// The entries of a day are read without an order.
-const anyOrder: RequestOptions = {
-	compare: (ts, go) => {
-		const [a, b] = [ts, go].map((answer) => unordered(answer.text));
-		return a === b ? [] : [`differs\n    ts: ${a}\n    go: ${b}`];
-	}
-};
+import { scenario, type Scenario, type User } from '../lib/scenario';
 
 const food = (name: string, ingredientsText?: string | null, more: object = {}) => ({
 	name,
@@ -271,7 +262,7 @@ scenario('create and change refused, conflicts and deletes', async (t) => {
 	await t.req(null, 'DELETE', path, { status: 401 });
 	await t.req(user, 'DELETE', '/api/supplements/nope', { status: 400 });
 	await lists(t, user);
-	await t.req(user, 'GET', '/api/entries', { query: { date: '2026-03-02' }, ...anyOrder });
+	await t.req(user, 'GET', '/api/entries', { query: { date: '2026-03-02' } });
 });
 
 scenario('log a day and take it back', async (t) => {

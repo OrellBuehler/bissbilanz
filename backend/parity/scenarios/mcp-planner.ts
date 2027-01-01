@@ -5,25 +5,6 @@ import { scenario, type Scenario, type User } from '../lib/scenario';
 const DAY = '2026-03-03';
 const NOBODY = '00000000-0000-4000-8000-000000000000';
 
-// Rows written by one statement share their time and are ordered by their random
-// ids, so the lists are compared with the items of a department sorted.
-const sorted = {
-	compare: (ts: { text: string }, go: { text: string }) => {
-		const read = (text: string) => {
-			const data = JSON.parse(text.split('data: ')[1]).result.structuredContent;
-			for (const department of data?.departments ?? []) {
-				for (const item of department.items) delete item.id;
-				department.items.sort((a: unknown, b: unknown) =>
-					JSON.stringify(a) < JSON.stringify(b) ? -1 : 1
-				);
-			}
-			return JSON.stringify(data) ?? text.split('data: ')[1].replace(/"id":\d+/, '');
-		};
-		const [a, b] = [read(ts.text), read(go.text)];
-		return a === b ? [] : [`lists differ:\n    ts ${a}\n    go ${b}`];
-	}
-};
-
 const connected = async (t: Scenario, user: User) => {
 	const client = mcp(t, user);
 	await client.initialize();
@@ -164,8 +145,8 @@ scenario('planner: the shopping list by hand', async (t) => {
 	await client.call('add_shopping_items', { items: ['9999 kg Reis'] });
 	await client.call('add_shopping_items', { items: ['ä'.repeat(200)] });
 	await bare.call('add_shopping_items', { items: ['Salz', 'Salz'] });
-	await client.call('get_shopping_list', {}, sorted);
-	await bare.call('get_shopping_list', {}, sorted);
+	await client.call('get_shopping_list');
+	await bare.call('get_shopping_list');
 
 	const id = added.ref('items.0.id');
 	await client.call('update_shopping_item', { id });
@@ -184,7 +165,7 @@ scenario('planner: the shopping list by hand', async (t) => {
 	await client.call('update_shopping_item', { id: ids.shoppingOrder, category: 'order:hof' });
 	await client.call('update_shopping_item', { id: NOBODY, checked: true });
 	await client.call('update_shopping_item', { id: other.ids.shoppingOwn, checked: true });
-	await client.call('get_shopping_list', {}, sorted);
+	await client.call('get_shopping_list');
 	await client.call('delete_shopping_item', { id });
 	await client.call('delete_shopping_item', { id });
 	await client.call('delete_shopping_item', { id: other.ids.shoppingOwn });
@@ -197,9 +178,9 @@ scenario('planner: building the shopping list from the plan', async (t) => {
 	const bare = await connected(t, empty);
 	const { ids } = user;
 	const range = { from: '2026-03-03', to: '2026-03-08' };
-	await client.call('create_shopping_list', range, sorted);
-	await client.call('create_shopping_list', range, sorted);
-	await client.call('get_shopping_list', {}, sorted);
+	await client.call('create_shopping_list', range);
+	await client.call('create_shopping_list', range);
+	await client.call('get_shopping_list');
 	// Two rows of one thing, as two devices make them, and a ticked one.
 	const row = {
 		user_id: user.id,
@@ -223,7 +204,7 @@ scenario('planner: building the shopping list from the plan', async (t) => {
 			updated_at: '2026-03-01Z'
 		}
 	]);
-	await client.call('create_shopping_list', range, sorted);
+	await client.call('create_shopping_list', range);
 	await client.call('plan_meals', {
 		meals: [
 			{ date: '2026-03-05', mealType: 'Lunch', foodId: ids.foodUnicode, servings: 3, people: 4 },
@@ -232,11 +213,11 @@ scenario('planner: building the shopping list from the plan', async (t) => {
 			{ date: '2026-03-06', mealType: 'Lunch', quickName: 'Fondue' }
 		]
 	});
-	await client.call('create_shopping_list', range, sorted);
-	await client.call('get_shopping_list', {}, sorted);
-	await client.call('create_shopping_list', { from: '2026-04-01', to: '2026-04-07' }, sorted);
+	await client.call('create_shopping_list', range);
+	await client.call('get_shopping_list');
+	await client.call('create_shopping_list', { from: '2026-04-01', to: '2026-04-07' });
 	// The leftovers of the period's dish are eaten after it.
-	await client.call('create_shopping_list', { from: '2026-03-03', to: '2026-03-03' }, sorted);
+	await client.call('create_shopping_list', { from: '2026-03-03', to: '2026-03-03' });
 	await client.call('update_shopping_item', {
 		id: ids.shoppingPlanned,
 		category: 'frozen',
@@ -244,12 +225,12 @@ scenario('planner: building the shopping list from the plan', async (t) => {
 	});
 	const own = await client.call('add_shopping_items', { items: ['200 g Skyr Natur'] });
 	await client.call('update_shopping_item', { id: own.ref('items.0.id'), category: 'bakery' });
-	await client.call('create_shopping_list', range, sorted);
-	await client.call('create_shopping_list', { from: '2026-03-04' }, sorted);
-	await client.call('create_shopping_list', { to: '2999-01-01' }, sorted);
-	await client.call('create_shopping_list', { from: '2026-03-08', to: '2026-03-01' }, sorted);
-	await client.call('create_shopping_list', { from: 'x' }, sorted);
-	await client.call('create_shopping_list', { from: 'x', to: '2026-03-08' }, sorted);
-	await client.call('create_shopping_list', {}, sorted);
-	await bare.call('create_shopping_list', {}, sorted);
+	await client.call('create_shopping_list', range);
+	await client.call('create_shopping_list', { from: '2026-03-04' });
+	await client.call('create_shopping_list', { to: '2999-01-01' });
+	await client.call('create_shopping_list', { from: '2026-03-08', to: '2026-03-01' });
+	await client.call('create_shopping_list', { from: 'x' });
+	await client.call('create_shopping_list', { from: 'x', to: '2026-03-08' });
+	await client.call('create_shopping_list', {});
+	await bare.call('create_shopping_list', {});
 });

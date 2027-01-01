@@ -13,6 +13,7 @@ import {
 	foods,
 	recipes,
 	recipeIngredients,
+	supplements,
 	foodEntries,
 	userPreferences,
 	userGoals
@@ -79,6 +80,7 @@ beforeEach(async () => {
 	await db.delete(foodEntries);
 	await db.delete(recipeIngredients);
 	await db.delete(recipes);
+	await db.delete(supplements);
 	await db.delete(foods);
 	await db.delete(userGoals);
 	await db.delete(userPreferences);
@@ -618,6 +620,82 @@ describe('copying entries', () => {
 		expect(res.dailyStatus.totals.calories).toBeCloseTo(380, 0);
 		expect((await status('2026-06-16')).entryCount).toBe(1);
 		expect((await status('2026-06-15')).entryCount).toBe(0);
+	});
+});
+
+describe('the order of a day', () => {
+	const DATE = '2026-06-10';
+	const names = ['one', 'two', 'three', 'four', 'five', 'six'];
+	const entry = (quickName: string) => ({
+		quickName,
+		quickCalories: 100,
+		mealType: 'Lunch',
+		servings: 1,
+		date: DATE,
+		eatenAt: '2026-06-10T10:00:00Z'
+	});
+	const listed = async (date = DATE, options?: { limit?: number; offset?: number }) => {
+		const { listEntriesByDate } = await import('$lib/server/entries');
+		return (await listEntriesByDate(userId, date, options)).items;
+	};
+
+	it('stays as logged after an edit, page by page and over several days', async () => {
+		const { listEntriesByDateRange, listEntriesByDateRangeDetailed, updateEntry } =
+			await import('$lib/server/entries');
+		const made = [];
+		for (const name of names) made.push((await log(entry(name))).id);
+		await updateEntry(userId, made[0], { servings: 2 });
+
+		expect((await listed()).map((e) => e.id)).toEqual(made);
+		const pages = [
+			...(await listed(DATE, { limit: 4 })),
+			...(await listed(DATE, { limit: 4, offset: 4 }))
+		];
+		expect(pages.map((e) => e.id)).toEqual(made);
+
+		const early = (await log({ ...entry('early'), date: '2026-06-09' })).id;
+		for (const list of [listEntriesByDateRange, listEntriesByDateRangeDetailed]) {
+			const rows = await list(userId, '2026-06-09', DATE);
+			expect(rows.map((e) => e.id)).toEqual([early, ...made]);
+		}
+	});
+
+	it('is the same in a copy, also for clients that sort by time and id', async () => {
+		const { copyEntries } = await import('$lib/server/entries');
+		for (const name of names) await log(entry(name));
+		await copyEntries(userId, DATE, '2026-06-11');
+
+		const copied = await listed('2026-06-11');
+		expect(copied.map((e) => e.foodName)).toEqual(names);
+		const key = (e: (typeof copied)[number]) => `${e.createdAt!.toISOString()} ${e.id}`;
+		expect(copied.map(key)).toEqual(copied.map(key).sort());
+	});
+
+	it('is kept for entries made in one transaction, whatever their ids', async () => {
+		const { createEntry } = await import('$lib/server/entries');
+		const ids = names.map((_, i) => `${9 - i}0000000-0000-4000-8000-000000000000`);
+		await getTestDB(dbUrl).transaction(async (tx) => {
+			for (const [i, name] of names.entries()) {
+				await createEntry(userId, entry(name), null, { id: ids[i], tx });
+			}
+		});
+		expect((await listed()).map((e) => e.id)).toEqual(ids);
+	});
+
+	it('follows the ingredients of a logged supplement', async () => {
+		const { createSupplement, logSupplement } = await import('$lib/server/supplements');
+		const ingredients = [bananaId, oatsId, milkId].map((foodId) => ({ foodId, servings: 1 }));
+		const supplement = await createSupplement(userId, {
+			name: 'Stack',
+			scheduleType: 'daily',
+			ingredients
+		});
+		if (!supplement.success) throw supplement.error;
+		const logged = await logSupplement(userId, supplement.data.id, DATE);
+		if (!logged.success) throw logged.error;
+		const entries = await listed();
+		expect(entries.map((e) => e.foodName)).toEqual(['Banana', 'Oats', 'Milk']);
+		expect(logged.data.entryIds).toEqual(entries.map((e) => e.id));
 	});
 });
 
