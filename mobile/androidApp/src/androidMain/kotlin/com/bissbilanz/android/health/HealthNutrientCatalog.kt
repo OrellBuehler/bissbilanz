@@ -10,8 +10,8 @@ enum class HealthNutrientUnit {
 }
 
 /**
- * One extended nutrient the app can write to Health Connect as part of the daily
- * nutrition totals, mirroring iOS's `HealthNutrient` catalog. Each is individually
+ * One extended nutrient the app can write to Health Connect as part of a
+ * meal, mirroring iOS's `HealthNutrient` catalog. Each is individually
  * opt-in and off by default — the five core macros (energy/protein/carbs/fat/fiber)
  * stay under the coarser [HealthSyncPreferences.writeNutrition] toggle, unchanged.
  */

@@ -2859,8 +2859,8 @@ enum L10n {
     static var healthNutrientsFooter: String {
         localized(
             "health_nutrients_footer",
-            en: "Daily totals for enabled nutrients are written to Apple Health whenever you log, edit or delete food entries.",
-            de: "Tagessummen aktivierter Nährstoffe werden in Apple Health geschrieben, sobald du Einträge erfasst, bearbeitest oder löschst."
+            en: "What each meal contains of the enabled nutrients is written to Apple Health with its time, whenever you log, edit or delete food entries.",
+            de: "Die aktivierten Nährstoffe jeder Mahlzeit werden mit ihrer Uhrzeit in Apple Health geschrieben, sobald du Einträge erfasst, bearbeitest oder löschst."
         )
     }
 

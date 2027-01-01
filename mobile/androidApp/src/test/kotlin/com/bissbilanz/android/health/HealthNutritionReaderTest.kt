@@ -28,7 +28,7 @@ class HealthNutritionReaderTest {
     private val supplements = mockk<SupplementRepository> { coEvery { cachedSupplements() } returns listOf(ironTablet) }
     private val reader = HealthNutritionReader(foods, recipes, supplements)
 
-    private suspend fun iron(entry: Entry) = reader.totals(listOf(entry), setOf("iron"))["iron"]
+    private suspend fun iron(vararg entries: Entry) = reader.meals(DAY, entries.toList(), setOf("iron")).single().amounts["iron"]
 
     private fun entry(
         foodId: String? = null,
@@ -59,19 +59,19 @@ class HealthNutritionReaderTest {
             every { recipes.getRecipeCached("soup") } returns null
             coEvery { recipes.getRecipe("soup") } throws IllegalStateException("offline")
 
-            val totals = reader.totals(listOf(entry(recipeId = "soup"), entry(foodId = spinach.id)), setOf("iron"))
-
-            assertEquals(mapOf("iron" to 6.0), totals)
+            assertEquals(6.0, iron(entry(recipeId = "soup"), entry(foodId = spinach.id)))
         }
 
     @Test
-    fun `nothing is read while no nutrient is switched on`() =
+    fun `the macros come from the entry and no food is read while no nutrient is switched on`() =
         runTest {
-            assertEquals(emptyMap(), reader.totals(listOf(entry(foodId = spinach.id)), emptySet()))
+            val meal = reader.meals(DAY, listOf(entry(foodId = spinach.id).copy(calories = 23.0, fiber = 2.5)), emptySet()).single()
+            assertEquals(mapOf("calories" to 46.0, "fiber" to 5.0), meal.amounts)
             coVerify(exactly = 0) { foods.cachedFoods(any()) }
         }
 
     private companion object {
+        const val DAY = "2026-06-11"
         val spinach =
             Food(
                 id = "spinach",

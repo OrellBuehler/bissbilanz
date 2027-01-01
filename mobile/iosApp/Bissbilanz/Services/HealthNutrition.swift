@@ -1,9 +1,17 @@
 import Foundation
 import shared
 
-/// Hands a day's entries to the shared `healthTotals`, which adds up what they
-/// contain for the health app on both phones.
+/// Hands a day's entries to the shared `healthMeals`, which puts them together
+/// as meals for the health app on both phones.
 enum HealthNutrition {
+    /// What a meal held, by nutrient key, and when it was eaten.
+    struct Meal: Equatable {
+        let mealType: String
+        let start: Date
+        let end: Date
+        let amounts: [String: Double]
+    }
+
     /// The foods and recipes behind a day's entries, which carry only the five
     /// core macros themselves.
     struct Sources {
@@ -52,15 +60,37 @@ enum HealthNutrition {
         nutrients.contains { !macroKeys.contains($0.key) }
     }
 
-    static func totals(entries: [Entry], sources: Sources, keys: Set<String>) -> [String: Double] {
-        HealthNutritionKt.healthTotals(
-            entries: entries.map {
-                HealthEntry(servings: $0.servings, foodId: $0.foodId, recipeId: $0.recipeId, own: own($0))
-            },
+    static func meals(date: String, entries: [Entry], sources: Sources, keys: Set<String>) -> [Meal] {
+        let logged = entries.map { entry in
+            HealthEntry(
+                mealType: entry.mealType,
+                eatenAt: entry.eatenAt,
+                createdAt: entry.createdAt,
+                servings: entry.servings,
+                foodId: entry.foodId,
+                recipeId: entry.recipeId,
+                own: own(entry)
+            )
+        }
+        let meals = HealthNutritionKt.healthMeals(
+            date: date,
+            entries: logged,
             foods: sources.foods,
             recipes: sources.recipes,
             keys: keys
-        ).mapValues(\.doubleValue)
+        )
+        return meals.map { meal in
+            Meal(
+                mealType: meal.mealType,
+                start: Date(timeIntervalSince1970: Double(meal.startMillis) / 1000),
+                end: Date(timeIntervalSince1970: Double(meal.endMillis) / 1000),
+                amounts: meal.amounts.mapValues(\.doubleValue)
+            )
+        }
+    }
+
+    static func marker(_ content: String) -> String {
+        HealthNutritionKt.healthMarker(content: content)
     }
 
     private static func own(_ entry: Entry) -> [String: KotlinDouble] {

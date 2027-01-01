@@ -53,8 +53,7 @@ enum HealthNutrientUnit {
 
 // MARK: - Nutrient Catalog
 
-/// One nutrient the app can write to Apple Health as part of the daily
-/// totals sync.
+/// One nutrient the app can write to Apple Health for each meal.
 struct HealthNutrient: Identifiable {
     let key: String
     let identifier: HKQuantityTypeIdentifier

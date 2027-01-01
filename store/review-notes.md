@@ -78,7 +78,7 @@ own entries and gives no medical advice.
 
 APPLE HEALTH: optional. Reads weight, sleep, workouts and active energy
 (kept as a daily calorie total, of workouts or of the whole day); writes weight, sleep,
-nutrition and the water counter's daily total.
+the nutrition of each meal and the water counter's daily total.
 Permission prompts appear only after enabling it in Settings → Apple Health.
 
 NOTIFICATIONS: requested only when the user enables a reminder

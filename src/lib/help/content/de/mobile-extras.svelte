@@ -56,10 +56,10 @@
 	hast ihn selbst geändert. Löschst du einen Eintrag in der App, wird er nicht wieder importiert.
 	Änderst oder löschst du einen Eintrag, ändert sich auch, was die App dafür in Apple Health oder
 	Health Connect geschrieben hat. Auch die Tagessumme deines Wasserzählers lässt sich dorthin
-	schreiben, ebenso was du gegessen hast: Kalorien und Makros und, wenn du sie einschaltest,
-	Vitamine und Mineralstoffe, auch die aus deinen Rezepten und Supplementen. Auf dem iPhone läuft
-	der Import auch, wenn die App geschlossen ist. Auf Android schaltest du das mit «Im Hintergrund
-	importieren» ein, sofern dein Telefon es anbietet.
+	schreiben, ebenso was du gegessen hast, Mahlzeit für Mahlzeit mit ihrer Uhrzeit: Kalorien und
+	Makros und, wenn du sie einschaltest, Vitamine und Mineralstoffe, auch die aus deinen Rezepten und
+	Supplementen. Auf dem iPhone läuft der Import auch, wenn die App geschlossen ist. Auf Android
+	schaltest du das mit «Im Hintergrund importieren» ein, sofern dein Telefon es anbietet.
 </p>
 
 <h2 class="mb-3 mt-8 flex items-center gap-2 text-xl font-semibold">

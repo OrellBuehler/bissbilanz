@@ -148,12 +148,13 @@ class BissbilanzApplication :
             }
         }
 
-        koin.get<EntryRepository>().onEntryChanged =
+        koin.get<EntryRepository>().onEntryChanged = { days ->
             inBackground {
                 refreshDayWidgets()
-                healthExporter.exportNutrition(today())
+                days.forEach { healthExporter.exportNutrition(it) }
                 wearPublisher.publish()
-            }
+            }()
+        }
         // Counts real food logs (not edits or deletes) toward the usage-gated tips —
         // e.g. nudging a frequent logger toward favorites once they have earned it.
         val tipStore = koin.get<TipStore>()

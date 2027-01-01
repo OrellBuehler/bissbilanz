@@ -410,14 +410,40 @@ struct HealthNutrientCatalogTests {
     }
 }
 
-@Suite("Nutrient Totals Tests")
-struct NutrientTotalsTests {
+@Suite("What the meals written to Health hold")
+struct HealthMealTests {
     private func totals(_ entries: [Entry], food: Food? = nil, keys: Set<String> = Set(HealthNutrient.all.map(\.key))) -> [String: Double] {
         var sources = HealthNutrition.Sources()
         if let food {
             sources.add(food)
         }
-        return HealthNutrition.totals(entries: entries, sources: sources, keys: keys)
+        let meals = HealthNutrition.meals(date: "2026-06-11", entries: entries, sources: sources, keys: keys)
+        #expect(meals.count == 1)
+        return meals.first?.amounts ?? [:]
+    }
+
+    @Test("Each meal keeps the time it was eaten at, and one without a time gets its usual hour")
+    func mealTimes() throws {
+        let morning = try #require(DateFormatting.date(from: "2026-06-11")).addingTimeInterval(7.5 * 60 * 60)
+        let entries = [
+            makeNutrientEntry(foodId: nil, servings: 1, quickCalories: 600),
+            makeNutrientEntry(
+                foodId: nil, servings: 1, quickCalories: 250, mealType: "Breakfast",
+                eatenAt: DateFormatting.isoDateTimeString(from: morning)
+            ),
+        ]
+
+        let meals = HealthNutrition.meals(date: "2026-06-11", entries: entries, sources: HealthNutrition.Sources(), keys: ["calories"])
+
+        #expect(meals == [
+            HealthNutrition.Meal(mealType: "Breakfast", start: morning, end: morning, amounts: ["calories": 250]),
+            HealthNutrition.Meal(
+                mealType: "lunch",
+                start: morning.addingTimeInterval(4.5 * 60 * 60),
+                end: morning.addingTimeInterval(4.5 * 60 * 60),
+                amounts: ["calories": 600]
+            ),
+        ])
     }
 
     @Test("Food-backed entries multiply nutrients by servings")
@@ -480,7 +506,8 @@ struct NutrientTotalsTests {
 
         let sources = harness.entryRepository.healthSources(foodIds: ["tablet"], recipes: [recipe])
 
-        #expect(HealthNutrition.totals(entries: entries, sources: sources, keys: ["magnesium"]) == ["magnesium": 325])
+        let meals = HealthNutrition.meals(date: "2026-06-11", entries: entries, sources: sources, keys: ["magnesium"])
+        #expect(meals.compactMap { $0.amounts["magnesium"] }.reduce(0, +) == 325)
     }
 }
 
@@ -505,31 +532,49 @@ struct HealthBackgroundDeliveryTests {
 
 @Suite("Water counter write")
 struct WaterCounterWriteTests {
-    private func amounts(nutrients: [String], waterMl: Int?, writesCounter: Bool) -> (nutrients: [String], water: [String: Double]) {
-        let result = HealthKitService.dietaryAmounts(
-            entries: [makeNutrientEntry(foodId: nil, servings: 1, quickCalories: 250)],
+    private func rewrites(
+        nutrients: [String],
+        waterMl: Int?,
+        writesCounter: Bool
+    ) -> (nutrients: HealthKitService.DietaryRewrite, water: HealthKitService.DietaryRewrite) {
+        HealthKitService.dietaryRewrites(
+            date: "2026-06-11",
+            entries: [makeNutrientEntry(foodId: nil, servings: 1, quickCalories: 250, quickNutrients: ["water": 30])],
             sources: HealthNutrition.Sources(),
             nutrients: HealthNutrient.all.filter { nutrients.contains($0.key) },
             waterMl: waterMl,
             writesWaterCounter: writesCounter
         )
-        return (
-            result.nutrients.map { "\($0.key)=\($0.value)" },
-            Dictionary(uniqueKeysWithValues: result.water.map { ($0.key, $0.value) })
-        )
+    }
+
+    private func figures(_ rewrite: HealthKitService.DietaryRewrite) -> [String] {
+        rewrite.amounts.map { "\($0.key)=\($0.value)" }
     }
 
     @Test("The counter is written apart from the food totals and beside the water in foods")
     func counterIsApart() {
-        let both = amounts(nutrients: ["calories", "water"], waterMl: 750, writesCounter: true)
-        #expect(both.nutrients == ["calories=250.0"])
-        #expect(both.water == ["water": 0, "waterCounter": 750])
+        let both = rewrites(nutrients: ["calories", "water"], waterMl: 750, writesCounter: true)
+        #expect(both.nutrients.types == [.dietaryEnergyConsumed])
+        #expect(figures(both.nutrients) == ["calories=250.0"])
+        #expect(both.water.types == [.dietaryWater])
+        #expect(figures(both.water) == ["water=30.0", "waterCounter=750.0"])
+        #expect(both.water.amounts.map(\.mealType) == ["lunch", nil])
     }
 
-    @Test("A cleared counter is written as zero, which deletes its sample, and nothing while it is off")
+    @Test("A cleared counter writes nothing but deletes its sample, and one switched off touches nothing")
     func clearedAndOff() {
-        #expect(amounts(nutrients: [], waterMl: nil, writesCounter: true).water == ["waterCounter": 0])
-        #expect(amounts(nutrients: ["calories"], waterMl: 750, writesCounter: false).water.isEmpty)
+        let cleared = rewrites(nutrients: [], waterMl: nil, writesCounter: true).water
+        #expect(cleared == HealthKitService.DietaryRewrite(types: [.dietaryWater], amounts: []))
+        #expect(rewrites(nutrients: ["calories"], waterMl: 750, writesCounter: false).water.types.isEmpty)
+    }
+
+    @Test("A day is only written again when something it holds changed")
+    func markerFollowsTheContent() {
+        let marker = HealthKitService.nutritionMarker
+        let day = rewrites(nutrients: ["calories"], waterMl: 750, writesCounter: true)
+        #expect(marker(day.nutrients) == marker(rewrites(nutrients: ["calories"], waterMl: 500, writesCounter: true).nutrients))
+        #expect(marker(day.water) != marker(rewrites(nutrients: ["calories"], waterMl: 500, writesCounter: true).water))
+        #expect(marker(day.nutrients) != marker(rewrites(nutrients: ["calories", "iron"], waterMl: 750, writesCounter: true).nutrients))
     }
 }
 
@@ -570,17 +615,19 @@ private func makeNutrientEntry(
     protein: Double? = nil,
     quickCalories: Double? = nil,
     quickProtein: Double? = nil,
-    quickNutrients: [String: Double]? = nil
+    quickNutrients: [String: Double]? = nil,
+    mealType: String = "lunch",
+    eatenAt: String? = nil
 ) -> Entry {
     Entry(
-        id: "e1", mealType: "lunch", servings: servings, notes: nil,
+        id: "e1", mealType: mealType, servings: servings, notes: nil,
         foodId: foodId, recipeId: nil,
         quickName: nil, quickCalories: quickCalories,
         quickProtein: quickProtein, quickCarbs: nil, quickFat: nil, quickFiber: nil, quickNutrients: quickNutrients,
         foodName: nil, calories: calories, protein: protein,
         carbs: nil, fat: nil, fiber: nil,
         servingSize: nil, servingUnit: nil,
-        date: "2026-06-11", eatenAt: nil, createdAt: nil, updatedAt: nil
+        date: "2026-06-11", eatenAt: eatenAt, createdAt: nil, updatedAt: nil
     )
 }
 
