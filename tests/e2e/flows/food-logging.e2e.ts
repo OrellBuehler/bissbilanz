@@ -94,11 +94,28 @@ test('a food that cannot be loaded for editing says so and can be opened again',
 		.getByRole('dialog', { name: 'Log food' })
 		.getByRole('button', { name: 'Edit Apple' });
 
-	await page.route('**/api/foods/*', (route) => route.abort());
+	await page.route('**/api/foods/*', (route) =>
+		route.fulfill({ status: 404, json: { error: 'Not found' } })
+	);
 	await edit.click();
 	await expect(page.getByText(/^Couldn't open this food/)).toBeVisible();
 
 	await page.unroute('**/api/foods/*');
 	await edit.click();
 	await expect(page.getByRole('dialog', { name: 'Edit food' })).toBeVisible();
+});
+
+test('a food opens for editing from the copy on the device when the server cannot be reached', async ({
+	page
+}) => {
+	await gotoReady(page, '/foods');
+	await page.getByRole('button', { name: 'Log Apple' }).click();
+	await page.route('**/api/foods/*', (route) => route.abort());
+	await page
+		.getByRole('dialog', { name: 'Log food' })
+		.getByRole('button', { name: 'Edit Apple' })
+		.click();
+	await expect(page.getByRole('dialog', { name: 'Edit food' }).getByLabel('Name')).toHaveValue(
+		'Apple'
+	);
 });
