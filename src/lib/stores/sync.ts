@@ -11,7 +11,9 @@ import {
 	remapQueuedIds,
 	rewriteIds,
 	backoffDelay,
+	isOutageStatus,
 	isTransientStatus,
+	retryNow,
 	releaseStrandedDependents,
 	setDrainRequester,
 	type QueuedRequest
@@ -62,8 +64,16 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 /** A write was queued since the current pass read its batch. */
 let drainRequested = false;
 
-/** Max transient-failure retries before an item is dead-lettered. */
+/** Server errors blamed on one write before it is parked, while the server itself is well. */
 const MAX_RETRIES = 5;
+
+/** Whether the server and its database answer, so an error is about the request and not an outage. */
+async function serverIsHealthy(): Promise<boolean> {
+	return fetch('/api/health', { cache: 'no-store' }).then(
+		(response) => response.ok,
+		() => false
+	);
+}
 
 export async function syncQueue(): Promise<number> {
 	if (!browser || syncing || !navigator.onLine) return 0;
@@ -176,10 +186,14 @@ export async function syncQueue(): Promise<number> {
 					addSyncError(m.sync_error_item({ reason }));
 					if (deadLettered.length > 1) addSyncError(m.sync_error_dependency());
 				} else {
-					// Server error (5xx, incl. 503 request_in_progress for an idempotency
-					// claim still in flight) or 408/425/429 (rate limited) — transient; retry with exponential backoff.
+					// An outage or a rate limit (408/425/429/502/503/504, incl. 503
+					// request_in_progress for an idempotency claim still in flight) is
+					// retried with backoff for as long as it takes. Another 5xx may be this
+					// write's own fault: it is parked after MAX_RETRIES of them, unless the
+					// server is not well either.
 					const count = (req.retryCount ?? 0) + 1;
-					if (count >= MAX_RETRIES) {
+					const serverErrors = (req.serverErrors ?? 0) + (isOutageStatus(response.status) ? 0 : 1);
+					if (serverErrors >= MAX_RETRIES && (await serverIsHealthy())) {
 						const reason = `HTTP ${response.status}`;
 						const deadLettered = await markFailed(
 							req.id!,
@@ -190,7 +204,7 @@ export async function syncQueue(): Promise<number> {
 						addSyncError(m.sync_error_gave_up({ retries: MAX_RETRIES, reason }));
 						if (deadLettered.length > 1) addSyncError(m.sync_error_dependency());
 					} else {
-						await scheduleRetry(req.id!, count, Date.now() + backoffDelay(count));
+						await scheduleRetry(req.id!, count, Date.now() + backoffDelay(count), serverErrors);
 						// Stop this pass; the backoff timer (or next event) re-drains.
 						break;
 					}
@@ -198,9 +212,14 @@ export async function syncQueue(): Promise<number> {
 
 				setPendingCount(queued.length - synced);
 			} catch (err) {
-				// Network error — stop syncing, will retry on next online event
-				if (!(browser && !navigator.onLine)) {
-					Sentry.captureException(err, { extra: { context: 'sync.syncQueue', url: req.url } });
+				// The server cannot be reached. The browser may still call itself online
+				// (only the server is down), so no event announces when it is back.
+				if (navigator.onLine) {
+					const count = (req.retryCount ?? 0) + 1;
+					await scheduleRetry(req.id!, count, Date.now() + backoffDelay(count));
+					if (!(err instanceof TypeError)) {
+						Sentry.captureException(err, { extra: { context: 'sync.syncQueue', url: req.url } });
+					}
 				}
 				break;
 			}
@@ -333,6 +352,12 @@ export function startSyncListener(onSynced?: () => void): void {
 		const count = await syncQueue();
 		if (count > 0 && onSynced) onSynced();
 	};
+	const drainNow = () =>
+		void retryNow()
+			.catch((err: unknown) => {
+				Sentry.captureException(err, { extra: { context: 'sync.retryNow' } });
+			})
+			.then(drain);
 
 	// A write queued while online goes out now, or right after the running pass;
 	// one behind a backoff gate gets its timer from that pass.
@@ -349,12 +374,12 @@ export function startSyncListener(onSynced?: () => void): void {
 		.catch((err: unknown) => {
 			Sentry.captureException(err, { extra: { context: 'sync.releaseStrandedDependents' } });
 		})
-		.then(drain);
+		.then(drainNow);
 
-	window.addEventListener('online', () => void drain());
+	window.addEventListener('online', drainNow);
 
 	// Catch writes queued while the tab was hidden/backgrounded.
 	document.addEventListener('visibilitychange', () => {
-		if (document.visibilityState === 'visible') void drain();
+		if (document.visibilityState === 'visible') drainNow();
 	});
 }

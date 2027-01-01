@@ -98,11 +98,14 @@ const TEMP = 'aaaaaaaa-0000-4000-8000-000000000001';
 type Sent = { method: string; url: string; body: unknown; headers: Headers };
 let sent: Sent[] = [];
 let network: { onLine: boolean };
+/** What /api/health answers; asked before a write is given up on. */
+let health: () => Response;
 
 function serve(answer: (request: Sent) => Response) {
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async (url: string, init: RequestInit) => {
+			if (url === '/api/health') return health();
 			const request = {
 				method: init.method!,
 				url,
@@ -137,6 +140,7 @@ beforeEach(async () => {
 	network = { onLine: true };
 	vi.stubGlobal('navigator', network);
 	sent = [];
+	health = () => json(200, { status: 'ok' });
 	await Promise.all(db.tables.map((t) => t.clear()));
 });
 
@@ -541,18 +545,38 @@ describe('server answers', () => {
 		expect(calls(state.setAuthRequired)).toEqual([[false]]);
 	});
 
-	test('a dropped connection stops the pass, keeps the writes and is reported', async () => {
+	test('a server that cannot be reached while online is tried again by a timer', async () => {
 		await enqueue('POST', '/api/entries', { a: 1 });
 		await enqueue('POST', '/api/entries', { a: 2 });
-		const error = new TypeError('fetch failed');
 		serve(() => {
-			throw error;
+			throw new TypeError('fetch failed');
 		});
 
 		expect(await syncQueue()).toBe(0);
 
 		expect(sent).toHaveLength(1);
-		expect((await queued()).map((q) => q.retryCount)).toEqual([0, 0]);
+		expect((await queued()).map((q) => [q.retryCount, q.nextAttemptAt])).toEqual([
+			[1, T0 + 2000],
+			[0, 0]
+		]);
+		expect(Sentry.captureException).not.toHaveBeenCalled();
+
+		serve(() => json(201, {}));
+		await vi.advanceTimersByTimeAsync(2050);
+		await settle();
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('an unexpected error while sending is reported and the write kept', async () => {
+		await enqueue('POST', '/api/entries', { a: 1 });
+		const error = new Error('boom');
+		serve(() => {
+			throw error;
+		});
+
+		await syncQueue();
+
+		expect((await queued())[0]).toMatchObject({ retryCount: 1, nextAttemptAt: T0 + 2000 });
 		expect(Sentry.captureException).toHaveBeenCalledWith(error, {
 			extra: { context: 'sync.syncQueue', url: '/api/entries' }
 		});
@@ -611,38 +635,82 @@ describe('server answers', () => {
 });
 
 describe('retrying', () => {
-	test('a server error is retried after 2, 4, 8 and 16 s, then parked on the fifth failure', async () => {
+	const failTimes = async (answer: () => Response, backoffs: number[]) => {
 		await enqueue('POST', '/api/weight', { weightKg: 80 }, { affectedTable: 'weightEntries' });
-		serve(() => json(503, { error: 'unavailable' }));
-
+		serve(answer);
 		await syncQueue();
-
-		for (const [failures, backoff] of [
-			[1, 2000],
-			[2, 4000],
-			[3, 8000],
-			[4, 16000]
-		]) {
+		for (const [index, backoff] of backoffs.entries()) {
 			const [item] = await queued();
-			expect(item).toMatchObject({ retryCount: failures, nextAttemptAt: Date.now() + backoff });
+			expect(item).toMatchObject({ retryCount: index + 1, nextAttemptAt: Date.now() + backoff });
 			expect(vi.getTimerCount()).toBe(1);
 			await vi.advanceTimersByTimeAsync(backoff + 49);
 			await settle();
-			expect(sent).toHaveLength(failures);
+			expect(sent).toHaveLength(index + 1);
 			await vi.advanceTimersByTimeAsync(1);
 			await settle();
-			expect(sent).toHaveLength(failures + 1);
+			expect(sent).toHaveLength(index + 2);
 		}
+	};
+
+	test.each([502, 503, 504])(
+		'an outage (%s) is waited out, however long it takes',
+		async (status) => {
+			await failTimes(
+				() => json(status, { error: 'unavailable' }),
+				[2000, 4000, 8000, 16_000, 32_000, 60_000, 60_000]
+			);
+
+			const [item] = await queued();
+			expect(item.failedAt).toBeUndefined();
+			expect(calls(state.addSyncError)).toEqual([]);
+
+			serve(() => json(201, {}));
+			await vi.advanceTimersByTimeAsync(60_050);
+			await settle();
+			expect(await db.syncQueue.count()).toBe(0);
+		}
+	);
+
+	test('a server error is retried after 2, 4, 8 and 16 s, then parked on the fifth failure', async () => {
+		await failTimes(() => json(500, { error: 'boom' }), [2000, 4000, 8000, 16_000]);
 
 		const [parked] = await queued();
 		expect(parked).toMatchObject({
-			failureReason: 'HTTP 503 after 5 retries',
+			failureReason: 'HTTP 500 after 5 retries',
 			failedAt: Date.now()
 		});
-		expect(calls(state.addSyncError)).toEqual([['gave up after 5: HTTP 503']]);
+		expect(calls(state.addSyncError)).toEqual([['gave up after 5: HTTP 500']]);
 		await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
 		await settle();
 		expect(sent).toHaveLength(5);
+	});
+
+	test.each([
+		['is not well either', () => json(503, { status: 'degraded' })],
+		[
+			'does not answer its health check',
+			() => {
+				throw new TypeError('fetch failed');
+			}
+		]
+	])('a server error is no reason to give up while the server %s', async (_, answer) => {
+		health = answer;
+		await failTimes(() => json(500, { error: 'boom' }), [2000, 4000, 8000, 16_000, 32_000]);
+
+		expect((await queued())[0].failedAt).toBeUndefined();
+		expect(calls(state.addSyncError)).toEqual([]);
+	});
+
+	test('failures of an outage do not count against a write once the server is back', async () => {
+		await enqueue('POST', '/api/weight', { weightKg: 80 });
+		await db.syncQueue.toCollection().modify({ retryCount: 20 });
+		serve(() => json(500, { error: 'boom' }));
+
+		await syncQueue();
+
+		const [item] = await queued();
+		expect(item).toMatchObject({ retryCount: 21, serverErrors: 1, nextAttemptAt: T0 + 60_000 });
+		expect(item.failedAt).toBeUndefined();
 	});
 
 	test('adds up to a second of jitter to the backoff', async () => {
@@ -690,7 +758,7 @@ describe('retrying', () => {
 			}
 		);
 		const [create] = await queued();
-		await db.syncQueue.update(create.id!, { retryCount: 4 });
+		await db.syncQueue.update(create.id!, { retryCount: 4, serverErrors: 4 });
 		serve(() => json(500, { error: 'boom' }));
 
 		expect(await syncQueue()).toBe(2);

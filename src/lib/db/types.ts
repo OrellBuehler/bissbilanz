@@ -392,6 +392,8 @@ export type DexieSyncQueueItem = {
 	retryCount?: number;
 	/** Epoch ms before which this item should not be retried (backoff gate). */
 	nextAttemptAt?: number;
+	/** Answers that blame this request (a 500), not a server that is down. */
+	serverErrors?: number;
 };
 
 // ── Sync Metadata ──────────────────────────────────────────────────

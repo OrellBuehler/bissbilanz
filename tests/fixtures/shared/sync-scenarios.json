@@ -116,7 +116,7 @@
 						],
 						"rows": { "food": "parked" }
 					},
-					"reason": "web dead-letters a change after MAX_RETRIES (5) transient failures (src/lib/stores/sync.ts); Android and iOS retry indefinitely with capped backoff"
+					"reason": "web parks a change the server answers with a 500 for the fifth time while /api/health says the server is well (src/lib/stores/sync.ts), so the writes behind it go on; an outage (502/503/504, no answer) is waited out on every platform; Android and iOS retry indefinitely with capped backoff"
 				}
 			]
 		},
