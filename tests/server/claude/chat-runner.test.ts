@@ -3066,6 +3066,33 @@ describe('fallback models', () => {
 		expect(finalized()).toEqual([failedWith('api_error')]);
 	});
 
+	test('an answer that broke off is asked of no other model, nor of a second fallback', async () => {
+		list(SECOND, THIRD);
+		const cut = async (options: CallOptions) => {
+			options.stream.onActivity();
+			throw new ClaudeApiError({ kind: 'connection', retryable: true });
+		};
+		script(cut);
+		await go();
+		expect(modelsAsked()).toEqual([FIRST]);
+		expect(finalized()).toEqual([failedWith('api_error')]);
+
+		script(overloaded(20_000), cut);
+		await go();
+		expect(modelsAsked()).toEqual([FIRST, FIRST, SECOND]);
+		expect(sleep).not.toHaveBeenCalled();
+		expect(finalized()).toEqual([failedWith('api_error'), failedWith('api_error')]);
+	});
+
+	test('a connection that fails before an answer begins goes to the next model', async () => {
+		list(SECOND);
+		const failed = () => new ClaudeApiError({ kind: 'connection', retryable: true });
+		script(failed(), failed(), message([text('From the second')]));
+		await go();
+		expect(modelsAsked()).toEqual([FIRST, FIRST, SECOND]);
+		expect(finalized()).toEqual([completed]);
+	});
+
 	test('a paused turn stays with its model', async () => {
 		list(SECOND);
 		script(

@@ -96,6 +96,12 @@ export const broken = (
 	])
 });
 
+/** A turn whose connection drops after the first `count` events; 0 is before any answer. */
+export const dropped = (content: any[], count: number): Turn => {
+	const turn = broken(content, count) as { raw: UpstreamReply };
+	return { raw: { ...turn.raw, cut: true } };
+};
+
 /**
  * conversations of ./claude, answered as streams: a marker in the first message
  * picks the list of turns, and each server gets them in order.

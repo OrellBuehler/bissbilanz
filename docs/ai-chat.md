@@ -436,19 +436,21 @@ changes, createdAt, startedAt, finishedAt }`
 
 Unknown reason → generic message for the status. After a failure the user can simply send
 another message. Partial text and the tool calls that already ran are kept in the message.
-Rate-limit, overload and server errors, and a connection that failed before any data came back,
+Rate-limit, overload and server errors, and a connection that failed before the answer began,
 are retried up to twice by the server (after 1 and 4 seconds), each try with its own budget
 reservation. The first three are answered by the API and cost nothing. A failed connection is
 settled at its full reservation, because the server cannot know whether it was billed, so in the
 worst case one model call reserves three times its maximum cost. A stalled stream (90 s without
-data, or 10 minutes in total) or a stream that breaks after data arrived is not retried, because
+data, or 10 minutes in total) or a stream that breaks after the answer began is not retried, because
 that call may already be billed. `api_error` means the retries did not help, or the failure was
 one of these. A request the API finds too long for the model's context window ends `failed` /
 `conversation_too_long`.
 When the account has fallback models, a call that the model or its provider cannot answer (no
 credit, rate limit, server error, lost connection) is retried once at most and then goes to the next
-model of the list, as long as nothing of that answer was shown yet. The run and its events look the
-same to the client, and the conversation goes on with the model that answered.
+model of the list, as long as nothing of that answer was shown yet. A call whose connection broke
+after the answer began goes to no other model either, so that one answer is not paid for twice. The
+run and its events look the same to the client, and the conversation goes on with the model that
+answered.
 `interrupted` / `server_restart` also covers a run that stopped without a known cause (e.g. its
 access was revoked and restored while it stopped). A run left by a restart is settled within about
 1.5 minutes (the heartbeat goes stale after 60 s, the sweep runs every 30 s) or when the

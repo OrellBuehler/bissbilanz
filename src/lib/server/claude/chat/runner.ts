@@ -823,6 +823,13 @@ const isRetryable = (error: unknown, progress: { streamed: boolean; received: bo
 		(error.kind === 'connection' && !progress.received));
 
 /**
+ * The connection broke after the answer had begun. The call may be billed in full, so no other
+ * one is made in its place, not by a fallback model either.
+ */
+const brokeOff = (error: unknown, progress: { received: boolean }) =>
+	error instanceof ClaudeApiError && error.kind === 'connection' && progress.received;
+
+/**
  * A 400 the API may give a history it cannot take as rebuilt, such as a thinking
  * block whose prefix changed ("bound to a different conversation"): retrying the
  * same body fails the same way, so the repair retry sends it without the
@@ -848,17 +855,18 @@ async function promptFor(ctx: RunContext, model: string): Promise<RunContext['sn
 /**
  * One model call with up to RETRY_DELAYS_MS.length retries (isRetryable); each
  * try is its own reservation. With a fallback model left there is one retry at
- * most, then the call goes to that model, unless part of the answer is already
- * shown or belongs to a paused turn; once it answers, the conversation goes on
- * with its prompt. When the API rejects the web fetch tool, the call
- * is tried once more without it, and only once that succeeds is web fetch
- * dropped (for the conversation and, like the task loop, the process). Once per
- * run, a 400 about the history gets one more try with the thinking of the turns
- * before the current one left out (the API requires only the current turn's
- * thinking while its tool calls are answered), and only once that try succeeds
- * does the conversation keep replaying it so. Without such thinking the try
- * would send the same body, so there is none. A history repaired before a call
- * (repairMessages) is reported once per run, by kind and count only.
+ * most, then the call goes to that model, unless the answer broke off
+ * (brokeOff) or part of it is already shown or belongs to a paused turn; once
+ * it answers, the conversation goes on with its prompt. When the API rejects
+ * the web fetch tool, the call is tried once more without it, and only once
+ * that succeeds is web fetch dropped (for the conversation and, like the task
+ * loop, the process). Once per run, a 400 about the history gets one more try
+ * with the thinking of the turns before the current one left out (the API
+ * requires only the current turn's thinking while its tool calls are
+ * answered), and only once that try succeeds does the conversation keep
+ * replaying it so. Without such thinking the try would send the same body, so
+ * there is none. A history repaired before a call (repairMessages) is reported
+ * once per run, by kind and count only.
  */
 async function callWithRetries(
 	ctx: RunContext,
@@ -941,7 +949,7 @@ async function callWithRetries(
 				prompt = { ...prompt, fromPosition: turnStart };
 				continue;
 			}
-			const movable = !progress.streamed && !continuation;
+			const movable = !progress.streamed && !continuation && !brokeOff(error, progress);
 			const delay = RETRY_DELAYS_MS[retries++];
 			const asked = error instanceof ClaudeApiError ? (error.retryAfterMs ?? 0) : 0;
 			const waits = isRetryable(error, progress) && delay !== undefined;

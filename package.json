@@ -122,7 +122,7 @@
 		"zod-openapi": "^6.0.3"
 	},
 	"dependencies": {
-		"@anthropic-ai/sdk": "1.2.0",
+		"@anthropic-ai/sdk": "1.25.0",
 		"@fontsource-variable/geist": "^5.3.0",
 		"@fontsource-variable/geist-mono": "^5.3.0",
 		"@hono/node-server": "^2.1.11",
