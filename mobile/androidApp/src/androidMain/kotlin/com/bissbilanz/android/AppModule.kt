@@ -143,8 +143,8 @@ internal val appModule =
         single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
         single<LocalDataMigrator.LocalPhotoReader> { AndroidLocalPhotoReader(androidContext()) }
         single { FoodImageResolver(androidContext(), get(), get<ServerConfig>()) }
-        single { LocalImageSweeper(androidContext(), get(), get(), get()) }
-        single { FoodImageUploader(androidContext(), get(), get()) }
+        single { LocalImageSweeper(androidContext(), get(), get(), get(), get()) }
+        single { FoodImageUploader(androidContext(), get(), get(), get()) }
         single<FoodPackageArchive> { AndroidFoodPackageArchive() }
         single<PackageImageStore> { AndroidPackageImageStore(androidContext()) }
         single { LocalFoodPackageService(db = get(), json = get(), archive = get(), images = get()) }

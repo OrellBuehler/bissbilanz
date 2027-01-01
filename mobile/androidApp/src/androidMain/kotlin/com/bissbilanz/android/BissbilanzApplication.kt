@@ -48,6 +48,7 @@ import com.bissbilanz.cache.SnapshotStore
 import com.bissbilanz.di.sharedModule
 import com.bissbilanz.foodpackage.BulkFoodUploader
 import com.bissbilanz.foodpackage.BulkUploadStore
+import com.bissbilanz.foodpackage.PackageImageStore
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.recap.RecapArchive
@@ -207,6 +208,7 @@ class BissbilanzApplication :
         }
         // A diary entry that points at a food still waiting for its bulk upload sends that food first.
         koin.get<SyncManager>().bulkFoodGate = koin.get<BulkFoodUploader>()
+        koin.get<SyncManager>().photoStore = koin.get<PackageImageStore>()
 
         koin.get<FoodRepository>().onFoodChanged =
             inBackground {
@@ -372,7 +374,7 @@ class BissbilanzApplication :
             )
         }
 
-        // Local mode has no server-side orphan cleanup; start-up is the one moment
+        // Nothing else cleans up photos that only exist on the device; start-up is the one moment
         // no form is open, so an abandoned photo can be dropped safely.
         koin.get<CoroutineScope>().launch {
             koin.get<LocalImageSweeper>().sweep()

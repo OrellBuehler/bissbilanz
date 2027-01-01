@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.util.Base64
 import com.bissbilanz.foodpackage.PackageImageStore
+import com.bissbilanz.sync.isWaitingPhotoFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -111,6 +112,11 @@ class AndroidPackageImageStore(
                 return@withContext
             }
             val target = File(LocalImageStore.directory(context), key)
+            // An open form or a later change can still name a photo that waited; the sweeper takes it.
+            if (isWaitingPhotoFile(source.name)) {
+                source.copyTo(target, overwrite = true)
+                return@withContext
+            }
             if (!source.renameTo(target)) {
                 source.copyTo(target, overwrite = true)
                 source.delete()
