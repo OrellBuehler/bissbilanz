@@ -23,11 +23,13 @@ import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.health.EXTENDED_HEALTH_NUTRIENTS
+import com.bissbilanz.android.health.HealthActivityScope
 import com.bissbilanz.android.health.HealthConnectService
 import com.bissbilanz.android.health.HealthImporter
 import com.bissbilanz.android.health.HealthSyncPreferences
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.ChoiceRow
 import com.bissbilanz.android.ui.components.DestructiveButton
 import com.bissbilanz.android.ui.components.DialogAction
 import com.bissbilanz.android.ui.components.DialogActionTone
@@ -38,6 +40,7 @@ import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.NoticeTone
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SettingActionRow
+import com.bissbilanz.android.ui.components.SettingCaption
 import com.bissbilanz.android.ui.components.SettingSubheader
 import com.bissbilanz.android.ui.components.SettingToggleRow
 import com.bissbilanz.android.ui.components.SettingsSection
@@ -68,6 +71,7 @@ fun HealthConnectScreen(navController: NavController) {
     var readSleep by remember { mutableStateOf(prefs.readSleep) }
     var writeSleep by remember { mutableStateOf(prefs.writeSleep) }
     var readActivity by remember { mutableStateOf(prefs.readActivity) }
+    var activityScope by remember { mutableStateOf(prefs.activityScope) }
     var writeNutrition by remember { mutableStateOf(prefs.writeNutrition) }
     var isImporting by remember { mutableStateOf(false) }
     var isReimporting by remember { mutableStateOf(false) }
@@ -307,9 +311,18 @@ fun HealthConnectScreen(navController: NavController) {
                         readSleep = it
                         prefs.readSleep = it
                     }
-                    HealthToggle(stringResource(R.string.settings_activity_goal_adjustment_title), readActivity) {
+                    HealthToggle(stringResource(R.string.health_activity_calories), readActivity) {
                         readActivity = it
                         prefs.readActivity = it
+                        if (it) scope.launch { importer.importActivityIfEnabled() }
+                    }
+                    if (readActivity) {
+                        ActivityScopeRow(activityScope) {
+                            activityScope = it
+                            prefs.activityScope = it
+                            scope.launch { importer.importActivityIfEnabled() }
+                        }
+                        SettingCaption(stringResource(R.string.health_activity_scope_desc), Modifier.padding(vertical = 10.dp))
                     }
                     SettingActionRow(
                         label = stringResource(R.string.health_import_now),
@@ -391,6 +404,25 @@ fun HealthConnectScreen(navController: NavController) {
             }
         }
     }
+}
+
+@Composable
+private fun ActivityScopeRow(
+    selected: HealthActivityScope,
+    onSelect: (HealthActivityScope) -> Unit,
+) {
+    val options =
+        listOf(
+            stringResource(R.string.health_activity_scope_workouts) to HealthActivityScope.WORKOUTS,
+            stringResource(R.string.health_activity_scope_all) to HealthActivityScope.ALL_ACTIVITY,
+        )
+    ChoiceRow(
+        label = stringResource(R.string.health_activity_scope),
+        selectedLabel = options.first { it.second == selected }.first,
+        selected = selected,
+        options = options,
+        onSelect = onSelect,
+    )
 }
 
 @Composable

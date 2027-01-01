@@ -39,7 +39,7 @@
 	<Badge variant="outline">Android</Badge>
 </h2>
 <p class="mb-6">
-	Aktiviere die Gesundheitsintegration in den Einstellungen der App, um Trainingskalorien
+	Aktiviere die Gesundheitsintegration in den Einstellungen der App, um Aktivitätskalorien
 	automatisch zu übernehmen — wie sie deinem Ziel angerechnet werden, steht unter
 	<a href="/help/goals-maintenance" class="underline">Ziele &amp; Erhaltungskalorien</a>. Du
 	erteilst jede Berechtigung einzeln und kannst sie jederzeit in Apple Health oder Health Connect

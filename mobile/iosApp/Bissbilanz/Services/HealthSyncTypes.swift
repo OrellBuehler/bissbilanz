@@ -18,6 +18,16 @@ enum HealthSyncDirection {
     }
 }
 
+// MARK: - Activity Scope
+
+/// What an import counts as a day's activity calories.
+enum HealthActivityScope: String, CaseIterable {
+    /// The active energy burned in recorded workouts.
+    case workouts
+    /// The whole day's active energy, everyday movement included.
+    case allActivity = "all_activity"
+}
+
 // MARK: - Nutrient Units
 
 /// Unit the app stores a nutrient value in, mapped to the HealthKit unit the

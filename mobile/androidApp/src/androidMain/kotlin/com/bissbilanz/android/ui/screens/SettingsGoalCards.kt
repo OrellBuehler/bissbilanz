@@ -225,7 +225,7 @@ internal fun BiologicalSexRow(
 }
 
 /**
- * Workout goal adjustment: raises the day's calorie/macro goals by a share of
+ * Activity goal adjustment: raises the day's calorie/macro goals by a share of
  * activityCalories, whether logged manually or imported from Health Connect.
  */
 @Composable

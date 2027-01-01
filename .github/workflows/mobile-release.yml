@@ -141,6 +141,26 @@ jobs:
           # release reads as the previous version.
           releaseName: ${{ steps.version.outputs.tag }}
 
+      # Sentry's Size Analysis shows how the app grows from release to release. 100
+      # builds a month are free, so only releases are uploaded. Never fails a release.
+      - name: Install the Sentry CLI
+        continue-on-error: true
+        uses: ./.github/actions/sentry-cli
+
+      - name: Upload AAB to Sentry for its size
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_URL: https://de.sentry.io
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "SENTRY_AUTH_TOKEN not set; skipping size upload"
+            exit 0
+          fi
+          sentry build upload orells-organization/bissbilanz --build-configuration Release \
+            androidApp/build/outputs/bundle/release/*.aab
+
   # TestFlight and App Store builds use CloudKit's production schema, where a record
   # type or field that is not deployed yet never syncs. Checked on Linux before the
   # macOS job starts.
@@ -322,14 +342,13 @@ jobs:
           path: |
             ~/Library/Caches/Homebrew
             /opt/homebrew/Cellar/xcodegen
-            /opt/homebrew/Cellar/sentry-cli
           # Keyed on the image as well: Homebrew bottles are built per macOS
           # release, so a Cellar restored from the macOS 15 image would be the
           # wrong bottle on macOS 27 (see mobile-ios.yml). The `xcode27-0`
           # suffix (bumped from `xcode27` when the Xcode selection moved from
           # `latest-stable` to a pinned 27.0 GM) forces a clean Cellar rather
           # than reusing one cached under the old key.
-          key: brew-xcodegen-sentry-cli-xcode27-0-${{ runner.os }}-${{ runner.arch }}
+          key: brew-xcodegen-xcode27-0-${{ runner.os }}-${{ runner.arch }}
 
       - name: Install XcodeGen
         # Link explicitly: a cache-restored Cellar makes `brew install` skip
@@ -458,15 +477,16 @@ jobs:
           ASC_PRIVATE_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_"$ASC_KEY_ID".p8 \
             node scripts/ios/revoke-ci-certs.mjs --apply
 
+      - name: Install the Sentry CLI
+        continue-on-error: true
+        uses: ./.github/actions/sentry-cli
+
       - name: Upload dSYMs to Sentry
         # Missing symbols must never block a build that already archived.
         continue-on-error: true
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_ORG: orells-organization
-          SENTRY_PROJECT: bissbilanz
           SENTRY_URL: https://de.sentry.io
-          HOMEBREW_NO_AUTO_UPDATE: 1
         # ExportOptions.plist's uploadSymbols only sends dSYMs to Apple; Sentry
         # needs its own copy or every app frame in a crash shows as <unknown>.
         # Mirrors the Android job's autoUploadProguardMapping: skipped when the
@@ -476,10 +496,7 @@ jobs:
             echo "SENTRY_AUTH_TOKEN not set; skipping dSYM upload"
             exit 0
           fi
-          # sentry-cli is no longer in homebrew-core (v1.39.0 failed with
-          # "No available formula"); Sentry publishes it from its own tap.
-          brew install getsentry/tools/sentry-cli
-          sentry-cli debug-files upload --include-sources \
+          sentry debug-files upload orells-organization/bissbilanz --include-sources \
             "$RUNNER_TEMP/Bissbilanz.xcarchive/dSYMs"
 
       - name: Import distribution certificate and profiles
@@ -596,3 +613,18 @@ jobs:
         with:
           name: release-ipa
           path: ${{ runner.temp }}/export/*.ipa
+
+      - name: Upload IPA to Sentry for its size
+        # See the Android job.
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_URL: https://de.sentry.io
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "SENTRY_AUTH_TOKEN not set; skipping size upload"
+            exit 0
+          fi
+          sentry build upload orells-organization/bissbilanz --build-configuration Release \
+            --dsym "$RUNNER_TEMP/Bissbilanz.xcarchive/dSYMs" "$RUNNER_TEMP"/export/*.ipa
