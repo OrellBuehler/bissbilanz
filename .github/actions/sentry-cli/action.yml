@@ -1,0 +1,35 @@
+name: Install the Sentry CLI
+description: Put a pinned and verified `sentry` on the PATH (Linux x64, macOS arm64)
+runs:
+  using: composite
+  steps:
+    # Not from Homebrew: the formula was renamed twice, and each time the upload of the iOS
+    # debug symbols failed unnoticed.
+    - name: Download the Sentry CLI
+      shell: bash
+      env:
+        VERSION: 4.9.0
+      run: |
+        set -euo pipefail
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64)
+            asset=sentry-linux-x64
+            sum=a4bdf23214d962df0989ca28d7b0df44bc7f26f93f687595e5235788646cccc8
+            ;;
+          macOS-ARM64)
+            asset=sentry-darwin-arm64
+            sum=bd497f96dae91de54e0693d3c5ac7f42a56100a75efddc35872b80a5cec8debc
+            ;;
+          *)
+            echo "::error::No Sentry CLI pinned for $RUNNER_OS-$RUNNER_ARCH"
+            exit 1
+            ;;
+        esac
+        dir="$RUNNER_TEMP/sentry-cli"
+        mkdir -p "$dir"
+        curl -fsSL --retry 3 -o "$dir/sentry.gz" \
+          "https://github.com/getsentry/toolkit/releases/download/cli%40$VERSION/$asset.gz"
+        echo "$sum  $dir/sentry.gz" | shasum -a 256 -c -
+        gunzip -f "$dir/sentry.gz"
+        chmod +x "$dir/sentry"
+        echo "$dir" >> "$GITHUB_PATH"

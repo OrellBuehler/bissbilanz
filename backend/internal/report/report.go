@@ -6,11 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"maps"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/getsentry/sentry-go"
+	"github.com/getsentry/sentry-go/attribute"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weburl"
@@ -31,7 +33,7 @@ func options(dsn, environment, version string) sentry.ClientOptions {
 		Dsn: dsn, Environment: environment, EnableTracing: true, TracesSampleRate: 0.2, AttachStacktrace: true,
 		// Tells these events from those of the page server and of the TypeScript backend.
 		Tags:       map[string]string{"backend": "go"},
-		BeforeSend: markOwnFrames,
+		BeforeSend: markOwnFrames, BeforeSendLog: onlyLogged,
 	}
 	if v := strings.TrimSpace(version); release.MatchString(v) {
 		o.Release = "bissbilanz-web@" + strings.TrimPrefix(v, "v")
@@ -112,11 +114,16 @@ func Message(ctx context.Context, text string, options ...Option) {
 	})
 }
 
-// Breadcrumb is Sentry.addBreadcrumb.
+// Breadcrumb is Sentry.addBreadcrumb. That of a service is a log line as well.
 func Breadcrumb(ctx context.Context, category, message string, warning bool, data map[string]any) {
-	level := sentry.LevelInfo
+	level, logLevel := sentry.LevelInfo, sentry.LogLevelInfo
 	if warning {
-		level = sentry.LevelWarning
+		level, logLevel = sentry.LevelWarning, sentry.LogLevelWarn
+	}
+	if services[category] {
+		fields := map[string]any{"service": category}
+		maps.Copy(fields, data)
+		write(ctx, logLevel, message, fields)
 	}
 	h := sentry.GetHubFromContext(ctx)
 	if h == nil {
@@ -133,8 +140,11 @@ func SetTag(ctx context.Context, name, value string) {
 	}
 }
 
-// Annotate sets attributes on the request's transaction.
+// Annotate sets attributes on the request's transaction and log lines.
 func Annotate(ctx context.Context, name, value string) {
+	if h := sentry.GetHubFromContext(ctx); h != nil {
+		h.Scope().SetAttributes(attribute.String(name, value))
+	}
 	if t := sentry.TransactionFromContext(ctx); t != nil {
 		t.SetData(name, value)
 	}
@@ -178,6 +188,7 @@ func Request(ctx context.Context, method, route string, u *weburl.URL, headers f
 	if sentry.CurrentHub().Client() == nil {
 		return ctx, func(int) {}
 	}
+	started := time.Now()
 	h, name := sentry.CurrentHub().Clone(), method+" "+route
 	request := describeRequest(method, u, headers)
 	h.Scope().AddEventProcessor(func(event *sentry.Event, _ *sentry.EventHint) *sentry.Event {
@@ -191,6 +202,7 @@ func Request(ctx context.Context, method, route string, u *weburl.URL, headers f
 		t.Status = sentry.HTTPtoSpanStatus(status)
 		t.SetData("http.response.status_code", status)
 		t.Finish()
+		logRequest(t.Context(), method, route, status, time.Since(started))
 	}
 }
 
