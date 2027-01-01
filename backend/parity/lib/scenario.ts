@@ -85,7 +85,7 @@ export type Definition = {
 	refusals?: boolean;
 	/** The requests are random: any status is fine as long as both servers give it. */
 	anything?: boolean;
-	/** Answers list the rows of a day, which the original asks for without an order. */
+	/** Answers list rows the original asks for without an order. */
 	anyOrder?: boolean;
 };
 
