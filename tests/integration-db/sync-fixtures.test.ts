@@ -1,12 +1,12 @@
 /**
- * Generates tests/fixtures/sync/: what the real route handlers return for every synced
+ * Generates tests/fixtures/sync/: what the Go server returns for every synced
  * entity, read from a seeded Postgres, plus the variants a later server may legally send
  * (new fields, new extensible-enum values) and the spec's minimal shape (optional fields
  * left out). The web, Kotlin and Swift suites decode and apply these files.
  *
  *   bun run api:fixtures:sync         rewrite the files
- *   bun run api:fixtures:sync:check   fail when a committed file is stale (also part of
- *                                     `bun run test:integration-db`, so CI runs it)
+ *   bun run api:fixtures:sync:check   fail when a committed file is stale (also part of the
+ *                                     integration tests against the Go server, so CI runs it)
  *
  * See docs/api-stability.md ("Sync fixtures").
  */
@@ -31,7 +31,15 @@ import {
 	getTestDB,
 	runTestMigrations
 } from './helpers';
-import { DAY, EDITED_AT, NEXT_DAY, PREV_DAY, ids, seedSyncWorld } from './sync-fixtures-seed';
+import {
+	DAY,
+	EDITED_AT,
+	NEXT_DAY,
+	PREV_DAY,
+	ids,
+	seedSyncWorld,
+	seedWorkouts
+} from './sync-fixtures-seed';
 import {
 	componentSchema,
 	undocumentedPaths,
@@ -1316,6 +1324,7 @@ beforeAll(async () => {
 		getDB: () => db
 	}));
 	await seedSyncWorld(db);
+	await seedWorkouts(db);
 });
 
 afterAll(async () => {

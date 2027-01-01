@@ -184,12 +184,14 @@ Requires [Bun](https://bun.sh), PostgreSQL, and a way to sign in: local accounts
 bun install
 cp .env.example .env       # fill in DATABASE_URL, SESSION_SECRET, a way to sign in
 bun run dev                # migrations run automatically on start
+bun run dev:go             # the same behind the Go server, as in production (needed for workouts)
 ```
 
 ```bash
 bun run check              # svelte-check + prettier
 bun run test               # unit tests (vitest)
 bun run test:integration-db # DB integration tests (Testcontainers, needs Docker)
+bun run test:integration-go # the same against the Go server (needs Docker and Go)
 bun run test:mobile        # Playwright e2e
 bun run api:generate       # regenerate OpenAPI spec + TS/Kotlin clients
 bun run analytics:check    # verify the TS/Kotlin analytics parity vectors

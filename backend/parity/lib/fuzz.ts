@@ -4,6 +4,7 @@ import { randomizer } from '../../tools/vectors/lib';
 import { ADMIN_PROFILE, adminFuzz, withCleanGlobals } from './admin';
 import { ROOT } from './config';
 import { diary, preferences } from './diary';
+import { GO_ONLY_PATH } from './go-only';
 import { mcp } from './mcp';
 import { parsePattern, type Pattern } from './pattern';
 import type { Definition, RequestOptions, Scenario, User } from './scenario';
@@ -401,6 +402,7 @@ export const fuzzScenarios = (filter: Pattern | undefined, count: number, seed: 
 	const areas = new Map<string, [string, string, Operation][]>();
 	for (const [path, methods] of Object.entries(spec.paths)) {
 		for (const [name, operation] of Object.entries(methods)) {
+			if (GO_ONLY_PATH.test(path)) continue;
 			const method = name.toUpperCase();
 			const label = `${method} ${path}`;
 			if (filter ? !filter.test(label) : SKIPPED.test(label)) continue;

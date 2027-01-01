@@ -700,7 +700,11 @@ export async function seedSyncWorld(db: TestDB) {
 		},
 		{ ...owned, id: ids.reminderSleep, kind: 'sleep', time: '22:00', weekdays: [1], enabled: false }
 	]);
+}
 
+/** The workouts are in the Go server only, so they are seeded for it alone. */
+export async function seedWorkouts(db: TestDB) {
+	const owned = { userId: ids.user, createdAt: SEEDED, updatedAt: SEEDED };
 	const setId = (n: number) => uuid('7a5e0000', n);
 	await db.insert(trainingSessions).values([
 		{

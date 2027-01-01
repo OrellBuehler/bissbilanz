@@ -7,7 +7,8 @@ export default defineConfig({
 	},
 	test: {
 		include: ['tests/integration-db/**/*.test.ts'],
-		exclude: ['**/node_modules/**'],
+		// The fixtures are what the Go server answers: backend/parity/existing/vitest.config.ts.
+		exclude: ['**/node_modules/**', 'tests/integration-db/sync-fixtures.test.ts'],
 		globalSetup: ['tests/integration-db/setup.ts'],
 		testTimeout: 60000,
 		hookTimeout: 120000,

@@ -34,9 +34,12 @@ jobs:
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
+          path: |
+            ~/.bun/install/cache
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: e2e-${{ runner.os }}-${{ hashFiles('bun.lock', 'backend/go.sum') }}
+          restore-keys: e2e-${{ runner.os }}-
 
       - run: bun install --frozen-lockfile
 
@@ -69,8 +72,10 @@ jobs:
           TEST_MODE: 'true'
           TEST_AUTH_TOKEN: 'test-integration-token'
           PORT: '4000'
+        # As in production: the Go server answers, and starts the SvelteKit one for the pages.
         run: |
-          nohup bun build/index.js > app.log 2>&1 &
+          go build -C backend -o "$RUNNER_TEMP/server" ./cmd/server
+          PAGES_COMMAND='bun build/index.js' nohup "$RUNNER_TEMP/server" > app.log 2>&1 &
           for _ in $(seq 1 60); do
             curl -sf http://localhost:4000/api/health > /dev/null && exit 0
             sleep 1

@@ -1,6 +1,7 @@
 // Package training is the workout documents: sessions, plans, goals, own
 // exercises and body measurements. Each is a row the client names, with its
-// document in one column, written as a whole.
+// document in one column, written as a whole. The TypeScript server has none of
+// this; only the schemas a request is read with come from there.
 package training
 
 import (
@@ -18,7 +19,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/zod"
 )
 
-// Kind is one of trainingKinds.
+// Kind is one sort of document.
 type Kind struct {
 	Table  *db.Table
 	Schema string
@@ -61,7 +62,7 @@ func sessionColumns(data *js.Object) (*js.Object, error) {
 		"planId", doc.Get("planId"), "netKcal", data.Get("netKcal"), "doc", doc), nil
 }
 
-// Columns is trainingColumnsFor: a new row without its owner, id and times.
+// Columns is a new row of a validated request, without its owner, id and times.
 func (k *Kind) Columns(data *js.Object) (*js.Object, error) {
 	if k.columns == nil {
 		return data.Clone(), nil
@@ -101,14 +102,13 @@ func (k *Kind) Delete(ctx context.Context, userID, id string) (bool, error) {
 
 const defaultPage = 100
 
-var cursorID = regexp.MustCompile(`(?i)^[0-9a-f-]{36}$`)
+var uuid = regexp.MustCompile(`(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 // parseBefore reads the nextBefore of an earlier page, or an instant alone.
 func parseBefore(value string) (db.Frag, error) {
-	at, rest, hasID := strings.Cut(value, "_")
-	id, _, _ := strings.Cut(rest, "_")
+	at, id, hasID := strings.Cut(value, "_")
 	startedAt, ok := js.ParseDate(at)
-	if !ok || (hasID && !cursorID.MatchString(id)) {
+	if !ok || (hasID && !uuid.MatchString(id)) {
 		return db.Frag{}, api.Fail(400, "before must be the nextBefore of an earlier page or an instant")
 	}
 	if hasID {
@@ -117,8 +117,7 @@ func parseBefore(value string) (db.Frag, error) {
 	return db.F("started_at < ?::timestamptz", js.ISOString(startedAt)), nil
 }
 
-// Sessions is listTrainingSessions as JSON: a page, newest first, a running
-// workout included.
+// Sessions is a page of workouts as JSON, newest first, a running one included.
 func Sessions(ctx context.Context, userID string, query *js.Object) ([]byte, error) {
 	in, invalid := zod.ParseInto[struct {
 		From   *string  `json:"from"`

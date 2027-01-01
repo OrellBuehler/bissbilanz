@@ -184,7 +184,7 @@ apps queue, and every client decodes those same files in its unit tests. The cas
 `files` array in `tests/integration-db/sync-fixtures.test.ts`.
 
 - **Generated, never edited.** `tests/integration-db/sync-fixtures.test.ts` seeds a Postgres
-  (Testcontainers), calls the real route handlers and writes one `sync-response-<method>-<path>.json`
+  (Testcontainers), asks the Go server and writes one `sync-response-<method>-<path>.json`
   per operation plus `sync-manifest.json`. Each case keeps the request, status, row `count`, body
   and the `X-Sync-Conflict`/`Retry-After` headers when sent; generated ids and server timestamps
   (anything stamped after 2026-06-01, long after the seed) are pinned so the output is stable, and
@@ -199,7 +199,7 @@ apps queue, and every client decodes those same files in its unit tests. The cas
 - **Writes and errors.** Every operation Android's `SyncOperation` and the web's offline queue
   (`withOfflineFallback`/`enqueue` in `src/lib/services`) send has a file; meal-type writes have
   only `POST /api/meal-types`, which no queue sends (iOS calls it directly). Four error bodies are
-  generated from the real handlers: a 400 (`POST /api/entries` without food, recipe or quick
+  generated from the real server: a 400 (`POST /api/entries` without food, recipe or quick
   calories; only a root-level validation error, because a field error's `details` entry is a nested
   `{ _errors }` object: the schema's `Record<string, string[]>` cannot accept it, since widening it
   is a breaking change for oasdiff, so its description documents the tree instead), a 404
@@ -208,11 +208,11 @@ apps queue, and every client decodes those same files in its unit tests. The cas
   (`PATCH /api/reminders/{id}` with an older edit time). Not generated: the AI-task, chat,
   image-upload and bulk endpoints (not part of the sync queues), iOS's `completeAiTask`, and the
   409/404 variants of every other write (the clients classify by status and header, not by route).
-- **Regenerate** with `bun run api:fixtures:sync` (needs Docker) after changing a route, a
+- **Regenerate** with `bun run api:fixtures:sync` (needs Docker and Go) after changing a route, a
   validation schema or the seed, review the diff and commit it. `bun run api:fixtures:sync:check`
-  fails on stale fixtures; `bun run verify` runs it when Docker is available, `verify:changed` when
+  fails on stale fixtures; `bun run verify` runs it when both are available, `verify:changed` when
   server, route, migration, `src/lib/nutrients.ts`, `src/lib/utils/round-nutrition.ts` or fixture
-  files changed, and the Integration Tests workflow on every non-draft PR.
+  files changed, and the Go Backend workflow on every PR that touches the server.
 - **Who reads them.** Web: `tests/shared-fixtures/sync-payloads.test.ts` applies each fixture
   through the services into Dexie and compares the mirrored rows (a file the web never reads
   carries the reason), and checks that every write a service queues has a fixture.
@@ -256,7 +256,7 @@ does not know, and a server that replaces the row then wipes them: the apps send
 ingredient as a new food without nutrients, which used to drop the stored ones.
 `tests/fixtures/shipped/writes.json` records such writes, each taken from the app source of the
 release named in `client`, and `tests/integration-db/shipped-clients.test.ts` replays them through
-the real handlers: the write must be accepted and change nothing but its `changes`. `before` holds
+both servers: the write must be accepted and change nothing but its `changes`. `before` holds
 writes a current client made first, to store what the old build does not know.
 
 - Add a case when a synced entity gets a field or a list that shipped builds do not send back, and

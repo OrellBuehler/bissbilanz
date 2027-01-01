@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { SIDES, type Side } from './config';
 import type { DatabasePair } from './database';
+import { withoutWorkoutSettings } from './go-only';
 import { newSalt, sha256 } from './ids';
 import { Known, Normalizer, describeDiff, loosely, parse, unordered } from './normalize';
 import type { Coverage } from './coverage';
@@ -285,7 +286,7 @@ export class Scenario {
 	}
 
 	private clean(side: Side, text: string, o: RequestOptions) {
-		let out = text;
+		let out = side === 'go' ? withoutWorkoutSettings(text) : text;
 		for (const key of o.mask ?? []) {
 			out = out.replace(
 				new RegExp(`("${key}":")((?:[^"\\\\]|\\\\.)*)"`, 'g'),

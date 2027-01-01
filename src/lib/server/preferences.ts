@@ -20,12 +20,6 @@ import { lwwClamp, lwwStamp } from '$lib/server/sync/conflict';
 import { legacyAiTaskProcessor } from '$lib/server/ai-task-kinds';
 import { DEFAULT_TODAY_HERO_FIGURE } from '$lib/utils/today-hero';
 import { DEFAULT_NUTRIENT_REFERENCE_SET } from '$lib/analytics/nutrient-reference-sets';
-import {
-	DEFAULT_EFFORT_PROMPT,
-	DEFAULT_EFFORT_SCALE,
-	DEFAULT_HIDDEN_MUSCLES,
-	DEFAULT_TRAINING_NOTES
-} from '$lib/training/preferences';
 
 type FavoriteMealTimeframePreference = {
 	id: string;
@@ -38,11 +32,7 @@ type FavoriteMealTimeframePreference = {
 	sortOrder: number;
 };
 
-type PreferencesResponse = typeof userPreferences.$inferSelect & {
-	aiTaskProcessorKind: string;
-	locale: string | null;
-	favoriteMealTimeframes: FavoriteMealTimeframePreference[];
-};
+type PreferencesResponse = NonNullable<Awaited<ReturnType<typeof getPreferences>>>;
 
 export const DEFAULT_PREFERENCES = {
 	showChartWidget: true,
@@ -90,13 +80,6 @@ export const DEFAULT_PREFERENCES = {
 	todayHeroFigure: DEFAULT_TODAY_HERO_FIGURE,
 	nutrientReferenceSet: DEFAULT_NUTRIENT_REFERENCE_SET,
 	customNutrientReferences: null as Record<string, number> | null,
-	trainingEnabled: false,
-	effortPrompt: DEFAULT_EFFORT_PROMPT as string,
-	effortScale: DEFAULT_EFFORT_SCALE as string,
-	hiddenMuscles: [...DEFAULT_HIDDEN_MUSCLES] as string[],
-	trainingNotes: [...DEFAULT_TRAINING_NOTES] as string[],
-	maxHeartRate: null as number | null,
-	maxHeartRateSource: null as string | null,
 	aiTaskProcessor: 'assistant' as const,
 	aiTaskProcessorKind: 'assistant' as const,
 	aiTaskAutoLog: false,
@@ -292,8 +275,19 @@ export const getPreferences = async (userId: string) => {
 			.orderBy(asc(customMealTypes.sortOrder))
 	]);
 
-	const [prefs] = prefsResult;
-	if (!prefs) return null;
+	const [stored] = prefsResult;
+	if (!stored) return null;
+	// Workouts are on the Go server only: without these fields the apps offer none here.
+	const {
+		trainingEnabled: _trainingEnabled,
+		effortPrompt: _effortPrompt,
+		effortScale: _effortScale,
+		hiddenMuscles: _hiddenMuscles,
+		trainingNotes: _trainingNotes,
+		maxHeartRate: _maxHeartRate,
+		maxHeartRateSource: _maxHeartRateSource,
+		...prefs
+	} = stored;
 
 	const [user] = userResult;
 	const customMealNames = customMeals.map((m) => m.name);
@@ -307,8 +301,6 @@ export const getPreferences = async (userId: string) => {
 		// Clients key their lists by these values; a stored duplicate would crash them.
 		visibleNutrients: [...new Set(prefs.visibleNutrients)],
 		pinnedInsights: [...new Set(prefs.pinnedInsights)],
-		hiddenMuscles: [...new Set(prefs.hiddenMuscles)],
-		trainingNotes: [...new Set(prefs.trainingNotes)],
 		locale: user?.locale ?? 'en',
 		favoriteMealTimeframes: timeframeRows.map(serializeFavoriteMealTimeframe)
 	};

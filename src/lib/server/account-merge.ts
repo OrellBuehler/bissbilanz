@@ -57,11 +57,6 @@ export const KEYED_TABLES: { table: OwnedTable; key?: PgColumn }[] = [
 	{ table: t.sleepEntries, key: t.sleepEntries.entryDate },
 	{ table: t.shoppingPrefs, key: t.shoppingPrefs.key },
 	{ table: t.yearRecaps, key: t.yearRecaps.year },
-	{ table: t.trainingSessions, key: t.trainingSessions.id },
-	{ table: t.trainingPlans, key: t.trainingPlans.id },
-	{ table: t.trainingGoals, key: t.trainingGoals.id },
-	{ table: t.trainingExercises, key: t.trainingExercises.id },
-	{ table: t.trainingMeasurements, key: t.trainingMeasurements.id },
 	{ table: t.catalogAccess, key: t.catalogAccess.datasetId },
 	{ table: t.idempotencyKeys, key: t.idempotencyKeys.key }
 ];
@@ -76,6 +71,15 @@ export const RULED_TABLES = [
 	t.localCredentials,
 	t.totpCredentials,
 	t.recoveryCodes
+] satisfies OwnedTable[];
+
+/** Only the Go server moves workouts; this one refuses, or they would be deleted with the account. */
+export const GO_ONLY_TABLES = [
+	t.trainingSessions,
+	t.trainingPlans,
+	t.trainingGoals,
+	t.trainingExercises,
+	t.trainingMeasurements
 ] satisfies OwnedTable[];
 
 /** Who did something, kept as a reference to the account that stays. */
@@ -176,22 +180,6 @@ async function fillDays(tx: Tx, { winnerId, loserId }: Sides) {
 		})
 		.from(other)
 		.where(and(eq(day.userId, winnerId), eq(other.userId, loserId), eq(day.date, other.date)));
-}
-
-/** Workouts show only while the module is on, so the settings that stay keep it on. */
-async function keepTrainingOn(tx: Tx, { winnerId, loserId }: Sides) {
-	const other = alias(t.userPreferences, 'other');
-	await tx
-		.update(t.userPreferences)
-		.set({ trainingEnabled: true })
-		.from(other)
-		.where(
-			and(
-				eq(t.userPreferences.userId, winnerId),
-				eq(other.userId, loserId),
-				eq(other.trainingEnabled, true)
-			)
-		);
 }
 
 /** A finished review stands still, but one of a year both accounts logged in is only half of it. */
@@ -445,6 +433,11 @@ export async function mergeAccounts(
 	const pictures = await getDB()
 		.transaction(async (tx) => {
 			const { kept, gone } = await lockAccounts(tx, sides);
+			for (const table of GO_ONLY_TABLES) {
+				if (await hasRows(tx, table, goneId)) {
+					throw new ApiError(409, 'The other account has workouts, which only the Go server moves');
+				}
+			}
 			const providers = await tx
 				.selectDistinct({ provider: t.identities.provider })
 				.from(t.identities)
@@ -454,7 +447,6 @@ export async function mergeAccounts(
 
 			await reopenSharedRecaps(tx, sides);
 			await fillDays(tx, sides);
-			await keepTrainingOn(tx, sides);
 			await moveKeyed(tx, sides);
 			await moveMealTypes(tx, sides);
 			await moveReminders(tx, sides);

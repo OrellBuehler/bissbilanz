@@ -136,8 +136,8 @@ describe('preferences', () => {
 		}
 	});
 
-	test('stores the workout settings and refuses values it does not know', async () => {
-		const values = {
+	test('leaves out the workout settings, so that the apps offer no workouts here', async () => {
+		const workouts = {
 			trainingEnabled: true,
 			effortPrompt: 'every',
 			effortScale: 'rpe',
@@ -146,26 +146,12 @@ describe('preferences', () => {
 			maxHeartRate: 188,
 			maxHeartRateSource: 'entered'
 		};
-		setResult([{ userId: TEST_USER.id, widgetOrder: ['daylog'], ...values }]);
+		setResult([{ userId: TEST_USER.id, widgetOrder: ['daylog'], ...workouts }]);
 
-		const result = await updatePreferences(TEST_USER.id, values);
+		const preferences = await getPreferences(TEST_USER.id);
 
-		expect(result.success).toBe(true);
-		const upsert = getCalls().find((c) => c.method === 'onConflictDoUpdate')?.args[0];
-		expect(upsert?.set).toMatchObject(values);
-		expect(result.success && result.data).toMatchObject(values);
-
-		for (const bad of [
-			{ effortPrompt: 'sometimes' },
-			{ effortScale: 'borg' },
-			{ hiddenMuscles: ['Not a slug'] },
-			{ trainingNotes: ['horoscope'] },
-			{ maxHeartRate: 20 }
-		]) {
-			reset();
-			expect((await updatePreferences(TEST_USER.id, bad)).success).toBe(false);
-			expect(getCalls().some((c) => c.method === 'onConflictDoUpdate')).toBe(false);
-		}
+		expect(preferences).toMatchObject({ userId: TEST_USER.id });
+		for (const key of Object.keys(workouts)) expect(preferences).not.toHaveProperty(key);
 	});
 
 	test('getUserLocale reads the account language, English when unset', async () => {

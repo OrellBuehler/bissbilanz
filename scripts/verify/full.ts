@@ -2,6 +2,7 @@
 // files (api:check only touches generated API artifacts, and only when stale).
 import {
 	dockerAvailable,
+	goAvailable,
 	ensureGenerated,
 	report,
 	runStep,
@@ -41,9 +42,9 @@ console.log('running api:check...');
 results.push(await runStep('api:check', ['bun', 'run', 'api:check']));
 
 const skipped: string[] = [];
-if (dockerAvailable()) {
+if (dockerAvailable() && goAvailable()) {
 	console.log('running the sync fixture staleness check...');
 	results.push(await syncFixturesStep());
-} else skipped.push('sync fixtures (needs Docker; CI runs it)');
+} else skipped.push('sync fixtures (needs Docker and Go; CI runs it)');
 
 process.exit(report(results, skipped));

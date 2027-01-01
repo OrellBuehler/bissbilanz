@@ -26,11 +26,6 @@ import {
 	sleepEntries,
 	supplementIngredients,
 	supplements,
-	trainingExercises,
-	trainingGoals,
-	trainingMeasurements,
-	trainingPlans,
-	trainingSessions,
 	userGoals,
 	userPreferences,
 	users,
@@ -248,74 +243,6 @@ const entryCsvRow = (entry: Awaited<ReturnType<typeof loadEntries>>[number]): Cs
 	round1((entry.perServingFiber ?? 0) * entry.servings),
 	entry.notes
 ];
-
-const TRAINING_SET_CSV_HEADERS = [
-	'workout_id',
-	'date',
-	'started_at',
-	'ended_at',
-	'workout',
-	'activity',
-	'distance_m',
-	'workout_effort',
-	'net_kcal',
-	'workout_notes',
-	'exercise',
-	'set',
-	'kind',
-	'status',
-	'weight_kg',
-	'reps',
-	'seconds',
-	'seconds_right',
-	'meters',
-	'reps_left',
-	'done_at',
-	'pain',
-	'pain_note',
-	'notes'
-];
-
-/** One row per set; a workout without exercises (cardio) is one row of its own. */
-const trainingSetCsvRows = (
-	session: Omit<typeof trainingSessions.$inferSelect, 'userId'>
-): CsvValue[][] => {
-	const { doc } = session;
-	const workout = [
-		session.id,
-		session.date,
-		session.startedAt,
-		session.endedAt,
-		doc.name,
-		doc.activity,
-		doc.distanceM,
-		doc.workoutEffort,
-		session.netKcal,
-		doc.notes
-	];
-	const sets = doc.items.flatMap((item) =>
-		item.sets.map((set, index) => [
-			...workout,
-			item.name,
-			index + 1,
-			set.kind,
-			set.status,
-			set.actual?.kg,
-			set.actual?.reps,
-			set.actual?.seconds,
-			set.actual?.secondsRight,
-			set.actual?.meters,
-			set.effort,
-			set.doneAt,
-			item.pain?.score,
-			item.pain?.note,
-			item.note
-		])
-	);
-	if (sets.length > 0) return sets;
-	const empty = TRAINING_SET_CSV_HEADERS.length - workout.length;
-	return [[...workout, ...Array<CsvValue>(empty).fill(null)]];
-};
 
 /**
  * Writes the JSON and the CSV files, and returns the uploaded images they name. Big tables are read
@@ -691,67 +618,6 @@ async function writeData(tx: Tx, userId: string, add: AddZipEntry): Promise<Set<
 		])
 	);
 
-	const trainingSessionIds = await tx
-		.select({ id: trainingSessions.id })
-		.from(trainingSessions)
-		.where(eq(trainingSessions.userId, userId))
-		.orderBy(asc(trainingSessions.startedAt), asc(trainingSessions.id));
-	const trainingSetsCsv = add('csv/training-sets.csv');
-	await trainingSetsCsv.write(toCsv(TRAINING_SET_CSV_HEADERS, []));
-	await json.list(
-		'trainingSessions',
-		pages(trainingSessionIds, async (ids) =>
-			stripUserId(
-				await tx
-					.select()
-					.from(trainingSessions)
-					.where(and(eq(trainingSessions.userId, userId), inArray(trainingSessions.id, ids)))
-			)
-		),
-		(rows) => trainingSetsCsv.write(csvLines(rows.flatMap(trainingSetCsvRows)))
-	);
-	await trainingSetsCsv.close();
-	await json.field(
-		'trainingPlans',
-		stripUserId(
-			await tx
-				.select()
-				.from(trainingPlans)
-				.where(eq(trainingPlans.userId, userId))
-				.orderBy(asc(trainingPlans.name))
-		)
-	);
-	await json.field(
-		'trainingGoals',
-		stripUserId(
-			await tx
-				.select()
-				.from(trainingGoals)
-				.where(eq(trainingGoals.userId, userId))
-				.orderBy(asc(trainingGoals.startDate))
-		)
-	);
-	await json.field(
-		'trainingExercises',
-		stripUserId(
-			await tx
-				.select()
-				.from(trainingExercises)
-				.where(eq(trainingExercises.userId, userId))
-				.orderBy(asc(trainingExercises.name))
-		)
-	);
-	await json.field(
-		'trainingMeasurements',
-		stripUserId(
-			await tx
-				.select()
-				.from(trainingMeasurements)
-				.where(eq(trainingMeasurements.userId, userId))
-				.orderBy(asc(trainingMeasurements.date))
-		)
-	);
-
 	await json.field(
 		'yearRecaps',
 		stripUserId(
@@ -937,7 +803,6 @@ bissbilanz.json   Complete export of your data (canonical, machine-readable).
 csv/              The same data as spreadsheet-friendly CSV files.
                   food-entries.csv is denormalized: each row carries the food
                   name and the calories/macros computed for that entry.
-                  training-sets.csv has one row per set of every workout.
 images/           Your uploaded food, recipe, recipe step, meal and chat photos.
 
 All times are ISO 8601 (UTC). CSV files are UTF-8 with BOM, comma-separated.

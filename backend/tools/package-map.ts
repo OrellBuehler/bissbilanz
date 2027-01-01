@@ -93,7 +93,6 @@ const map: [RegExp, string][] = [
 	[/^(lib\/server|routes\/api)\/reminders/, 'reminders'],
 
 	[/^lib\/training\/preferences/, 'preferences'],
-	[/^lib\/server\/training|^routes\/api\/training/, 'training'],
 
 	[/^lib\/server\/(ownership|eaten-entries|exclusive)\.ts/, 'ownership'],
 	[

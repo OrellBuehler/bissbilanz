@@ -189,6 +189,7 @@ export const importArchiveSchema = z.object({
 	sleepEntries: z.array(importSleepEntrySchema).optional(),
 	dayProperties: z.array(importDayPropertySchema).optional(),
 	reminders: z.array(importReminderSchema).optional(),
+	// Read by the Go server only.
 	trainingSessions: z.array(trainingSessionWriteSchema.safeExtend(trainingId)).optional(),
 	trainingPlans: z.array(trainingPlanWriteSchema.safeExtend(trainingId)).optional(),
 	trainingGoals: z.array(trainingGoalWriteSchema.safeExtend(trainingId)).optional(),

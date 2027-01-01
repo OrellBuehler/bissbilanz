@@ -24,7 +24,7 @@ client -> Go server (PORT) -> PostgreSQL, uploads, outside services
 - **Stays in Bun:** the command line tools of `docs/self-hosting.md` (`cli/account.js`,
   `cli/admin.js`). They are in the image as before.
 - A route Go does not know goes to the SvelteKit server. A test fails when an API route of the
-  original is missing in Go.
+  original, or a documented one that only Go has, is missing.
 - Two pages need what only the backend knows (`/login?app=…`, `/login/verify`): Go hands it over
   in internal request headers, which it removes from requests of clients.
 
@@ -162,6 +162,23 @@ would end it. The built image `bissbilanz-trial` stays.
 The branch merges `main` regularly. A change to a ported area shows up as a failing comparison or
 a stale generated file: regenerate (see the README), port the change, compare again. New tables or
 routes appear in the coverage list.
+
+## What only the Go server has
+
+The workouts (`/api/training/*`, root `CLAUDE.md`, "Workouts") were written after the switch and
+only in Go. The TypeScript server keeps their tables, for the migrations both apply, and their
+input schemas, from which the API description, the clients and Go's checks are generated. After a
+fall back to it:
+
+- It answers `/api/preferences` without the workout settings, like a server from before the
+  workouts, so the web and the apps hide them. A workout that was still to be sent is refused and
+  kept on the device, among the changes that can be tried again.
+- What is stored stays. An export leaves the workouts out, an import passes over them, and merging
+  away an account that has workouts is refused (409).
+
+The comparison of both servers leaves these parts out (`backend/parity/lib/go-only.ts`); they are
+tested in `tests/integration-go`. The trial above does not know them: it was for the switch, and
+would report them as differences.
 
 ## Known differences
 

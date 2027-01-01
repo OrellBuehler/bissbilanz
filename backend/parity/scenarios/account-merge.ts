@@ -1,6 +1,5 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { goalDoc, planDoc, sessionDoc } from '../../../tests/helpers/training';
 import { ADMIN_PROFILE } from '../lib/admin';
 import { totp } from '../lib/authenticator';
 import { SIDES, type Side } from '../lib/config';
@@ -173,28 +172,6 @@ const fill = async (t: Scenario, user: User) => {
 		installation_id: id('installation')
 	});
 	await add('food_enrichment_jobs', { ...stamped, state: 'completed' });
-	await add('training_plans', {
-		...stamped,
-		id: id('plan'),
-		name: 'Full body',
-		archived: false,
-		doc: planDoc()
-	});
-	await add('training_goals', {
-		...stamped,
-		id: id('goal'),
-		start_date: '2026-03-02',
-		main_goal: 'muscle',
-		doc: goalDoc()
-	});
-	await add('training_measurements', {
-		...stamped,
-		id: id('measurement'),
-		kind: 'knee_to_wall',
-		date: '2026-03-02',
-		value: 9,
-		doc: {}
-	});
 };
 
 /** Who the settings of the server and the shop's list say did something. */
@@ -239,18 +216,6 @@ const twoDiaries = (prefer: 'this' | 'other') => async (t: Scenario) => {
 	}
 	await t.sql(`UPDATE user_goals SET calorie_goal = 1234 WHERE user_id = $1`, [gone.id]);
 	await t.sql(`UPDATE user_preferences SET start_page = 'foods' WHERE user_id = $1`, [gone.id]);
-	// The workout one device sent for both, and the module on in the settings that go.
-	for (const user of [kept, gone]) {
-		await t.sql(
-			`INSERT INTO training_sessions (user_id, id, date, started_at, doc, created_at, updated_at)
-			 VALUES ($1, $2, '2026-03-03', '2026-03-03T06:00:00Z', $3, $4, $4)`,
-			[user.id, t.id('workout'), JSON.stringify(sessionDoc({ notes: user.id })), EARLY]
-		);
-	}
-	await t.sql(
-		`UPDATE user_preferences SET training_enabled = (user_id = $1) WHERE user_id = ANY($2)`,
-		[(prefer === 'this' ? gone : kept).id, [kept.id, gone.id]]
-	);
 	await t.sql(`UPDATE custom_meal_types SET name = 'Znacht' WHERE id = $1`, [gone.ids.mealUnicode]);
 	await t.sql(`UPDATE reminders SET weekdays = '{6,5,4,3,2,1,0}' WHERE id = $1`, [
 		gone.ids.reminderWeight
@@ -270,8 +235,6 @@ const twoDiaries = (prefer: 'this' | 'other') => async (t: Scenario) => {
 	await t.req(gone, 'GET', '/api/account', { as: 'session', status: 401 });
 	await t.req(kept, 'GET', '/api/foods', { query: { limit: 100 } });
 	await t.req(kept, 'GET', '/api/auth/identities', { as: 'session' });
-	await t.req(kept, 'GET', '/api/training/sessions');
-	await t.req(kept, 'GET', '/api/preferences');
 };
 
 for (const prefer of ['this', 'other'] as const) {

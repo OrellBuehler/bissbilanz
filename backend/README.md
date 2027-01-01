@@ -2,7 +2,8 @@
 
 A drop-in replacement for the server part of Bissbilanz: same address, same environment,
 same database, same uploads, same answers down to the byte. The TypeScript code stays the
-authority. Where the two differ, the Go code is wrong.
+authority. Where the two differ, the Go code is wrong. The one exception are the workouts
+(`internal/training`): they exist here only, see "What only this server has".
 
 The Go server answers the API, MCP, sign-in and uploads and passes everything else, the web pages,
 on to the SvelteKit server. It starts that server itself with the
@@ -35,7 +36,7 @@ bun backend/parity/run.ts foods --ts-only         # checks the scenario itself, 
 bun backend/parity/run.ts foods --one-connection  # hangs where a transaction wants a second connection
 bun backend/parity/run.ts foods --keep            # keeps logs in backend/.parity/runs/<run>/
 
-bun --bun vitest run --config backend/parity/existing/vitest.config.ts   # tests/integration-db against the Go server
+bun run test:integration-go       # tests/integration-go, and tests/integration-db against the Go server
 
 cd backend && gofmt -l . && go vet ./... && go test ./...
 
@@ -74,6 +75,15 @@ A scenario must fail when the port is wrong. Prefer inputs at the edges: empty a
 fields, `null`, wrong types, someone else's ids, unknown ids, retries, old `X-Client-Edited-At`,
 ties in an order, days without data, the day around midnight in the user's time zone, umlauts and
 emoji, zero and huge numbers.
+
+### What only this server has
+
+The workouts have no original to compare with. Their routes are described in
+`src/lib/server/openapi.ts` and `validation/training.ts` like all others (`internal/routes_test.go`
+checks that each described route exists), and their tests are in `tests/integration-go`: a test sends
+`request(user, 'PUT', '/api/training/…', { body })` to the Go server and reads the database.
+`parity/lib/go-only.ts` names what the comparison leaves out of answers both servers give
+(settings, export). Nothing else belongs there: a change to anything both have is made in both.
 
 ### Writing scenarios
 

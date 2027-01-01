@@ -8,8 +8,7 @@ import {
 	getTestDB,
 	runTestMigrations
 } from './helpers';
-import { ids, seedSyncWorld } from './sync-fixtures-seed';
-import { goalDoc, planDoc, sessionDoc, trainingId } from '../helpers/training';
+import { ids, seedSyncWorld, seedWorkouts } from './sync-fixtures-seed';
 import * as t from '$lib/server/schema';
 import type { AdminUserMerge } from '$lib/server/validation/admin';
 
@@ -220,28 +219,6 @@ async function seedRest(userId: string) {
 		.insert(t.widgetInstallations)
 		.values({ ...own, installationId: crypto.randomUUID() });
 	await db().insert(t.foodEnrichmentJobs).values(own);
-	await db()
-		.insert(t.trainingPlans)
-		.values({ ...own, id: trainingId(50), name: 'Full body', doc: planDoc() });
-	await db()
-		.insert(t.trainingGoals)
-		.values({
-			...own,
-			id: trainingId(51),
-			startDate: '2026-03-02',
-			mainGoal: 'muscle',
-			doc: goalDoc()
-		});
-	await db()
-		.insert(t.trainingMeasurements)
-		.values({
-			...own,
-			id: trainingId(52),
-			kind: 'knee_to_wall',
-			date: '2026-03-02',
-			value: 9,
-			doc: { schemaVersion: 1, note: null }
-		});
 }
 
 /** Every column that points at an account, as the schema has them. */
@@ -283,6 +260,7 @@ describe('what a merge does with each table', () => {
 				nameOf(table.userId)
 			),
 			...m.KEYED_TABLES.map(({ table }) => nameOf(table.userId)),
+			...m.GO_ONLY_TABLES.map((table) => nameOf(table.userId)),
 			...m.REFERENCE_COLUMNS.map(nameOf)
 		];
 		expect(covered.sort()).toEqual(userColumns.map(({ column }) => nameOf(column)).sort());
@@ -292,12 +270,13 @@ describe('what a merge does with each table', () => {
 		await seedSyncWorld(db());
 		await seedRest(ids.user);
 		const before = await everythingOf(ids.user);
-		expect(Object.entries(before).filter(([, rows]) => rows.length === 0)).toEqual([]);
+		const { DROPPED_TABLES, GO_ONLY_TABLES } = await import('$lib/server/account-merge');
+		const empty = Object.keys(before).filter((name) => before[name].length === 0);
+		expect(empty.sort()).toEqual(GO_ONLY_TABLES.map((table) => nameOf(table.userId)).sort());
 
 		const kept = await newUser({ email: 'kept@example.com' });
 		await merge(kept, ids.user);
 
-		const { DROPPED_TABLES } = await import('$lib/server/account-merge');
 		const dropped = new Set(DROPPED_TABLES.map((table) => nameOf(table.userId)));
 		const after = await everythingOf(kept);
 		for (const [name, rows] of Object.entries(before)) {
@@ -402,39 +381,6 @@ describe('where both accounts have a value', () => {
 		expect(taught.map(({ key, category }) => [key, category])).toEqual([
 			['name:öl', prefer === 'this' ? 'kept' : 'other'],
 			['name:salz', null]
-		]);
-	});
-
-	it('keeps a workout both accounts have once, and the module on when either had it on', async () => {
-		const [kept, gone] = [await newUser(), await newUser()];
-		const workout = (userId: string, id: string, notes: string) => ({
-			userId,
-			id,
-			date: '2026-03-02',
-			startedAt: new Date('2026-03-02T17:00:00Z'),
-			doc: sessionDoc({ notes })
-		});
-		await db()
-			.insert(t.trainingSessions)
-			.values([
-				workout(kept, trainingId(1), 'kept'),
-				workout(gone, trainingId(1), 'gone'),
-				workout(gone, trainingId(2), 'gone')
-			]);
-		await db()
-			.insert(t.userPreferences)
-			.values([
-				{ userId: kept, trainingEnabled: false, effortScale: 'rpe' },
-				{ userId: gone, trainingEnabled: true }
-			]);
-		await merge(kept, gone);
-		const rows = await db().select().from(t.trainingSessions).orderBy(asc(t.trainingSessions.id));
-		expect(rows.map(({ userId, id, doc }) => [userId, id, doc.notes])).toEqual([
-			[kept, trainingId(1), 'kept'],
-			[kept, trainingId(2), 'gone']
-		]);
-		expect(await db().select().from(t.userPreferences)).toMatchObject([
-			{ userId: kept, trainingEnabled: true, effortScale: 'rpe' }
 		]);
 	});
 
@@ -856,6 +802,14 @@ describe('when it cannot be done now', () => {
 			await merge(kept, ids.user);
 		}
 	);
+
+	it('refuses to delete an account with workouts, which only the Go server moves', async () => {
+		await seedSyncWorld(db());
+		const kept = await newUser();
+		await seedWorkouts(db());
+		await untouched(kept, ids.user);
+		await merge(ids.user, kept);
+	});
 
 	it('never deletes an administrator’s account', async () => {
 		const kept = await newUser();

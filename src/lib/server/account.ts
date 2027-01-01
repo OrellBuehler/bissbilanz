@@ -10,8 +10,6 @@ import {
 	recipes,
 	sleepEntries,
 	supplements,
-	trainingMeasurements,
-	trainingSessions,
 	uploads,
 	users,
 	weightEntries
@@ -85,15 +83,7 @@ export async function getAccountDataRange(
 		db
 			.select({ min: min(dayProperties.date), max: max(dayProperties.date) })
 			.from(dayProperties)
-			.where(eq(dayProperties.userId, userId)),
-		db
-			.select({ min: min(trainingSessions.date), max: max(trainingSessions.date) })
-			.from(trainingSessions)
-			.where(eq(trainingSessions.userId, userId)),
-		db
-			.select({ min: min(trainingMeasurements.date), max: max(trainingMeasurements.date) })
-			.from(trainingMeasurements)
-			.where(eq(trainingMeasurements.userId, userId))
+			.where(eq(dayProperties.userId, userId))
 	]);
 
 	const mins = bounds.map((rows) => rows[0]?.min).filter((d): d is string => !!d);
