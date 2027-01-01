@@ -187,7 +187,7 @@ day    = max(0, activityCalories - linked) + sum of net_kcal      (finished sess
 | Conflict      | Later `X-Client-Edited-At` wins, else 409 with `X-Sync-Conflict: server-newer`; deletes use `isStaleDelete`                                                                                                                                                                      |
 | Idempotency   | The upsert is safe to repeat. Replacing a queued document needs a **new** key (`logging.md`). Both app queues keep the key today, on purpose, so this needs its own path                                                                                                         |
 | Missing route | All three clients drop a queued `PUT` that gets a 404, as "deleted on another device". On an older self-hosted server that loses the workout. So training is available only if `GET /api/preferences` returns `trainingEnabled`, and a 404 is parked. `MIN_SERVER_VERSION` stays |
-| Preferences   | `trainingEnabled` (default false), `effortPrompt`, `effortScale`, `hiddenMuscles`, `trainingNotes` (low-food note, readiness, range tests), `maxHeartRate`, `maxHeartRateSource`: new, optional in responses                                                                     |
+| Preferences   | `trainingEnabled` (default false), `showTrainingWidget` (the card on Today, default false), `effortPrompt`, `effortScale`, `hiddenMuscles`, `trainingNotes` (low-food note, readiness, range tests), `maxHeartRate`, `maxHeartRateSource`: new, optional in responses            |
 
 | Client  | Offline                                                                                                                                                                                                                                    |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -281,7 +281,7 @@ The owner wants the repairs released before the module, so the six parts below s
 
 | 1.9 Web, 1.10 Android, 1.11 iOS: cardio | `cardioMinutes` with fixture, activity picker, form with minutes, distance and three effort buttons, history row, estimated calories without a watch | a run is logged in under ten seconds, also offline and for yesterday | S to M each |
 
-1.1 and 1.2 in parallel, then three lines in parallel. Both apps allow three middle tabs and fill all three by default. So switching Training on asks which tab it replaces (A: suggest Favorites on the apps, Foods on the web).
+1.1 and 1.2 in parallel, then three lines in parallel. Both apps allow three middle tabs and fill all three by default. Switching Training on changes none of them: it is under More, and a sheet asks whether it should be a tab too, and instead of which one (A: suggest Favorites on the apps, Foods on the web). The same holds for Today: a card with the day's workouts that the user switches on and places like the others. Without Training the app stays exactly as it was.
 
 ### Phase 2: Apple Health, Health Connect, heart rate (6 PRs)
 
@@ -382,7 +382,7 @@ Tools: `find_exercises`, `get_training_status`, `list_workouts`, `list_training_
 **Questions for the owner**
 
 1. The credit raises protein and fibre goals too, because all goals are scaled alike. Keep it, or calories only? Recommendation: calories, carbs and fat only, as its own small PR after 0.2, since it changes today's behaviour on every platform.
-2. Which tab may Training replace? Recommendation: ask when switching on.
+2. Which tab may Training replace? Recommendation: ask when switching on. Decided on 1 January 2027: none unasked. Training is under More, and whoever wants it elsewhere sets up the tabs and the cards on Today.
 3. Is the CC BY-SA question for the stores acceptable, or do we start with 200 own drawings? Recommendation: start with the open ones, settle it before the phase 1 release.
 4. Does a number typed in by hand mean "other activity", with workouts added on top? Recommendation: yes, with both lines visible.
 5. Which sports do you do? Needed for the order of activities and exercises in 1.1 and for phase 10.
