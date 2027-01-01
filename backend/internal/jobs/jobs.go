@@ -19,7 +19,10 @@ func Hourly(ctx context.Context, jobs []Job) {
 	run := func() {
 		for _, job := range jobs {
 			report.Go(job.Name, func() {
-				if err := job.Run(ctx); err != nil {
+				started := time.Now()
+				err := job.Run(ctx)
+				report.Ran(ctx, job.Name, time.Since(started), err)
+				if err != nil {
 					log.Printf("[%s] Error: %v", job.Name, err)
 					report.Error(ctx, err, report.Job(job.Name))
 				}
