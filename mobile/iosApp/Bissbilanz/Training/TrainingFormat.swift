@@ -97,6 +97,15 @@ enum TrainingFormat {
         return names.prefix(namesShown).joined(separator: ", ") + (more > 0 ? " +\(more)" : "")
     }
 
+    /// What a workout was, in one line: its exercises, or how far it went.
+    static func summary(of session: TrainingSession, library: TrainingLibrary) -> String? {
+        guard session.isStrength else {
+            return session.doc.distanceM.flatMap { $0 > 0 ? distance(meters: $0) : nil }
+        }
+        let names = exerciseNames(session.doc.items, library: library)
+        return names.isEmpty ? "\(L10n.trainingExerciseCount(0)) · \(L10n.trainingSetCount(0))" : names
+    }
+
     /// "Set 3", "Warm-up 1".
     static func setLabel(_ set: TrainingSet, in item: TrainingItem) -> String {
         "\(set.isWarmup ? L10n.trainingWarmup : L10n.trainingSet) \(position(of: set, in: item).number)"

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The switch that adds the training screens, and how effort is asked and shown.
+/// The switch that adds the training screens, the card on Today, and how effort is asked and
+/// shown.
 struct SettingsTrainingSection: View {
     @Environment(PreferencesRepository.self) private var preferencesRepository
     @Environment(AppModeManager.self) private var appModeManager
@@ -38,14 +39,27 @@ struct SettingsTrainingSection: View {
                 )
                 .accessibilityIdentifier("settings.training")
                 if isOn {
+                    LedgerToggleRow(
+                        L10n.trainingSettingsWidget,
+                        supportingText: L10n.trainingSettingsWidgetDesc,
+                        isOn: Binding(
+                            get: { preferences.showTrainingWidget == true },
+                            set: { isShown in save { $0.showTrainingWidget = isShown } }
+                        )
+                    )
+                    .accessibilityIdentifier("settings.training.widget")
                     choices
                     WorkoutAlertRow()
                 }
             }
             .looksForAlertAccess()
             .sheet(isPresented: $asksForTab) {
-                TrainingTabSheet(tabs: layout.visibleTabs(signedIn: isSignedIn), onReplace: replace)
-                    .ledgerSheet()
+                TrainingTabSheet(
+                    tabs: layout.visibleTabs(signedIn: isSignedIn),
+                    onAdd: layout.canAdd(.training, signedIn: isSignedIn) ? { addTab() } : nil,
+                    onReplace: replace
+                )
+                .ledgerSheet()
             }
         }
     }
@@ -92,18 +106,21 @@ struct SettingsTrainingSection: View {
 
     // MARK: - Tab
 
-    /// Training gets a free place in the tab bar; in a full one the user chooses which tab goes.
+    /// The tab bar stays as it is: Training is found under More until the user gives it a tab.
     private func switchTraining(on isOn: Bool) {
         save { $0.trainingEnabled = isOn }
         if !isOn {
             tabsRaw = layout.removingTraining(restoring: NavigableTab(rawValue: replacedRaw)).raw
             landingRaw = TabBarLayout.landing(landingRaw, afterRemoving: .training)
             replacedRaw = ""
-        } else if layout.canAdd(.training, signedIn: isSignedIn) {
-            tabsRaw = layout.adding(.training, signedIn: isSignedIn).raw
         } else if !layout.visibleTabs(signedIn: isSignedIn).contains(.training) {
             asksForTab = true
         }
+    }
+
+    private func addTab() {
+        tabsRaw = layout.adding(.training, signedIn: isSignedIn).raw
+        asksForTab = false
     }
 
     private func replace(_ tab: NavigableTab) {
@@ -114,11 +131,14 @@ struct SettingsTrainingSection: View {
     }
 }
 
-/// With a full bar, Training has to take the place of a tab, or stays under More only.
+/// Training stays under More, as before, unless the user gives it a tab: a free place or that of
+/// another one.
 struct TrainingTabSheet: View {
     private static let suggested = NavigableTab.favorites
 
     let tabs: [NavigableTab]
+    /// Nil while the bar is full.
+    let onAdd: (() -> Void)?
     let onReplace: (NavigableTab) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -138,11 +158,19 @@ struct TrainingTabSheet: View {
                     }
                     LedgerFormNote(L10n.trainingTabQuestionDesc)
                     VStack(alignment: .leading, spacing: 0) {
+                        SettingActionRow(L10n.trainingTabMore) { dismiss() }
+                            .accessibilityIdentifier("training.tab.more")
+                        if let onAdd {
+                            SettingActionRow(L10n.trainingTabAdd, action: onAdd)
+                                .accessibilityIdentifier("training.tab.add")
+                        }
                         ForEach(choices) { tab in
-                            SettingActionRow(L10n.trainingTabInstead(tab.label)) { onReplace(tab) }
+                            SettingActionRow(
+                                L10n.trainingTabInstead(tab.label),
+                                divider: tab == choices.last ? false : nil
+                            ) { onReplace(tab) }
                                 .accessibilityIdentifier("training.replace.\(tab.rawValue)")
                         }
-                        SettingActionRow(L10n.trainingTabMore, divider: false) { dismiss() }
                     }
                 }
                 .padding(.top, 14)

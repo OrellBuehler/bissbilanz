@@ -84,6 +84,8 @@ struct Preferences: Codable, Equatable {
     /// The workout module. Nil on a server that has none (and on an older cached row), so it
     /// is only offered when the field is there; in Local mode nil means off.
     var trainingEnabled: Bool? = nil
+    /// The card with the workouts of the day on Today, shown only while the module is on.
+    var showTrainingWidget: Bool? = nil
     /// Read through `EffortPrompt(stored:)` and `EffortScale(stored:)`.
     var effortPrompt: String? = nil
     var effortScale: String? = nil
@@ -226,7 +228,7 @@ extension Preferences {
         case activityGoalAdjustment, activityCreditPercent
         case aiTaskProcessor, aiTaskAutoLog, aiTaskProcessorKind, todayHeroFigure
         case nutrientReferenceSet, customNutrientReferences
-        case trainingEnabled, effortPrompt, effortScale, hiddenMuscles, trainingNotes
+        case trainingEnabled, showTrainingWidget, effortPrompt, effortScale, hiddenMuscles, trainingNotes
         case chatAutoApproveAll, chatAutoApproveDiaryDeletes, chatAutoApproveLibraryDeletes
         case chatAutoApproveLibraryChanges, chatAutoApproveBulkChanges, chatAutoApprovePreferences
     }
@@ -269,6 +271,7 @@ extension Preferences {
         nutrientReferenceSet = try? container.decodeIfPresent(String.self, forKey: .nutrientReferenceSet)
         customNutrientReferences = LenientNumberMap.decode(container, forKey: .customNutrientReferences)
         trainingEnabled = try container.decodeIfPresent(Bool.self, forKey: .trainingEnabled)
+        showTrainingWidget = try container.decodeIfPresent(Bool.self, forKey: .showTrainingWidget)
         effortPrompt = try container.decodeIfPresent(String.self, forKey: .effortPrompt)
         effortScale = try container.decodeIfPresent(String.self, forKey: .effortScale)
         hiddenMuscles = try container.decodeIfPresent([String].self, forKey: .hiddenMuscles)
@@ -314,6 +317,7 @@ extension Preferences {
         try container.encodeIfPresent(nutrientReferenceSet, forKey: .nutrientReferenceSet)
         try container.encodeIfPresent(customNutrientReferences, forKey: .customNutrientReferences)
         try container.encodeIfPresent(trainingEnabled, forKey: .trainingEnabled)
+        try container.encodeIfPresent(showTrainingWidget, forKey: .showTrainingWidget)
         try container.encodeIfPresent(effortPrompt, forKey: .effortPrompt)
         try container.encodeIfPresent(effortScale, forKey: .effortScale)
         try container.encodeIfPresent(hiddenMuscles, forKey: .hiddenMuscles)
@@ -442,6 +446,7 @@ struct PreferencesUpdate: Codable {
     var nutrientReferenceSet: String?
     var customNutrientReferences: [String: Double]??
     var trainingEnabled: Bool?
+    var showTrainingWidget: Bool?
     var effortPrompt: String?
     var effortScale: String?
     var hiddenMuscles: [String]?
@@ -466,7 +471,7 @@ extension PreferencesUpdate {
         case activityGoalAdjustment, activityCreditPercent
         case aiTaskProcessor, aiTaskAutoLog, todayHeroFigure
         case nutrientReferenceSet, customNutrientReferences
-        case trainingEnabled, effortPrompt, effortScale, hiddenMuscles, trainingNotes
+        case trainingEnabled, showTrainingWidget, effortPrompt, effortScale, hiddenMuscles, trainingNotes
         case chatAutoApproveAll, chatAutoApproveDiaryDeletes, chatAutoApproveLibraryDeletes
         case chatAutoApproveLibraryChanges, chatAutoApproveBulkChanges, chatAutoApprovePreferences
     }
@@ -510,6 +515,7 @@ extension PreferencesUpdate {
             forKey: .customNutrientReferences
         )
         trainingEnabled = try container.decodeIfPresent(Bool.self, forKey: .trainingEnabled)
+        showTrainingWidget = try container.decodeIfPresent(Bool.self, forKey: .showTrainingWidget)
         effortPrompt = try container.decodeIfPresent(String.self, forKey: .effortPrompt)
         effortScale = try container.decodeIfPresent(String.self, forKey: .effortScale)
         hiddenMuscles = try container.decodeIfPresent([String].self, forKey: .hiddenMuscles)
@@ -555,6 +561,7 @@ extension PreferencesUpdate {
         try container.encodeIfPresent(nutrientReferenceSet, forKey: .nutrientReferenceSet)
         try container.encodeNullable(customNutrientReferences, forKey: .customNutrientReferences)
         try container.encodeIfPresent(trainingEnabled, forKey: .trainingEnabled)
+        try container.encodeIfPresent(showTrainingWidget, forKey: .showTrainingWidget)
         try container.encodeIfPresent(effortPrompt, forKey: .effortPrompt)
         try container.encodeIfPresent(effortScale, forKey: .effortScale)
         try container.encodeIfPresent(hiddenMuscles, forKey: .hiddenMuscles)

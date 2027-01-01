@@ -187,7 +187,7 @@ final class PreferencesRepository {
 
     private nonisolated static let appOnlyKeys: Set<String> = [
         "todayHeroFigure", "nutrientReferenceSet", "customNutrientReferences",
-        "trainingEnabled", "effortPrompt", "effortScale", "hiddenMuscles", "trainingNotes",
+        "trainingEnabled", "showTrainingWidget", "effortPrompt", "effortScale", "hiddenMuscles", "trainingNotes",
         "chatAutoApproveAll", "chatAutoApproveDiaryDeletes", "chatAutoApproveLibraryDeletes",
         "chatAutoApproveLibraryChanges", "chatAutoApproveBulkChanges", "chatAutoApprovePreferences",
     ]

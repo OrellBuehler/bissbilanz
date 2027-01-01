@@ -270,19 +270,11 @@ private struct TrainingHistoryRow: View {
     let session: TrainingSession
     let library: TrainingLibrary
 
-    private var subtitle: String? {
-        guard session.isStrength else {
-            return session.doc.distanceM.flatMap { $0 > 0 ? TrainingFormat.distance(meters: $0) : nil }
-        }
-        let names = TrainingFormat.exerciseNames(session.doc.items, library: library)
-        return names.isEmpty ? "\(L10n.trainingExerciseCount(0)) · \(L10n.trainingSetCount(0))" : names
-    }
-
     var body: some View {
         TrainingRow(
             title: TrainingFormat.title(of: session, library: library),
             suffix: LedgerDateFormat.relativeDay(isoDay: session.date),
-            subtitle: subtitle,
+            subtitle: TrainingFormat.summary(of: session, library: library),
             value: session.endedAt == nil ? "–" : TrainingFormat.duration(minutes: session.durationMinutes),
             titleType: .body,
             divider: false

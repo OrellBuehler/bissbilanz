@@ -826,6 +826,34 @@ extension L10n {
         )
     }
 
+    static var trainingSettingsWidget: String {
+        localized("training_settings_widget", en: "Training on Today", de: "Training auf Heute")
+    }
+
+    static var trainingSettingsWidgetDesc: String {
+        localized(
+            "training_settings_widget_desc",
+            en: "A card with the day's workouts. Move it under Dashboard layout.",
+            de: "Eine Karte mit den Workouts des Tages. Verschieben kannst du sie unter Dashboard-Layout."
+        )
+    }
+
+    static var trainingWidgetDesc: String {
+        localized(
+            "training_widget_desc",
+            en: "The day's workouts, and the one that is running",
+            de: "Die Workouts des Tages und das laufende"
+        )
+    }
+
+    static var trainingWidgetEmpty: String {
+        localized("training_widget_empty", en: "No workout logged", de: "Kein Workout erfasst")
+    }
+
+    static var trainingWidgetLog: String {
+        localized("training_widget_log", en: "Log a workout", de: "Workout erfassen")
+    }
+
     static var trainingSettingsPrompt: String {
         localized("training_settings_prompt", en: "Ask for reps left", de: "Nach möglichen Wiederholungen fragen")
     }
@@ -862,6 +890,10 @@ extension L10n {
         localized("training_scale_rpe", en: "RPE", de: "RPE")
     }
 
+    static var trainingTabAdd: String {
+        localized("training_tab_add", en: "As another tab", de: "Als weiterer Tab")
+    }
+
     static func trainingTabInstead(_ tab: String) -> String {
         localized("training_tab_instead", en: "Instead of \(tab)", de: "Statt \(tab)")
     }
@@ -871,11 +903,7 @@ extension L10n {
     }
 
     static var trainingTabQuestion: String {
-        localized(
-            "training_tab_question",
-            en: "Which tab should Training replace?",
-            de: "Welchen Tab soll Training ersetzen?"
-        )
+        localized("training_tab_question", en: "Where should Training be?", de: "Wo soll Training stehen?")
     }
 
     static var trainingTabQuestionDesc: String {

@@ -12,6 +12,7 @@ struct DashboardView: View {
     @Environment(WeightRepository.self) var weightRepository
     @Environment(SleepRepository.self) var sleepRepository
     @Environment(MealPlanRepository.self) var mealPlanRepository
+    @Environment(TrainingRepository.self) var trainingRepository
     @Environment(FastingTimerManager.self) var fastingManager
     @Environment(DeepLinkRouter.self) private var deepLinkRouter
     @Environment(AppModeManager.self) private var appModeManager
@@ -414,6 +415,8 @@ struct DashboardView: View {
             WaterCard(date: dateString)
         case .activity:
             ActivityCard(date: dateString) { dayActivityCalories = $0 }
+        case .training:
+            DashboardTrainingCard(date: dateString, isToday: selectedDate.isToday)
         case .notes:
             NotesCard(date: dateString)
         case .daylog:

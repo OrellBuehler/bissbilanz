@@ -119,6 +119,8 @@ extension DashboardView {
         async let trendTask: Void = refreshTrendWindow()
         async let favoritesTask: Void = refreshFavoritesWidget()
         async let recipeSuggestionsTask: Void = refreshRecipeSuggestionsWidget()
+        // The app reads the workouts whenever it comes to the front, so a day on its own does not.
+        async let trainingTask: Void = refreshTrainingCard(isAsked: !paintFromStore)
         async let planTask: Void? = try? mealPlanRepository.refresh(
             from: MealPlanRepository.shifted(dateString, by: -3), to: dateString
         )
@@ -129,6 +131,7 @@ extension DashboardView {
         await trendTask
         await favoritesTask
         await recipeSuggestionsTask
+        await trainingTask
         _ = await planTask
         let checklist = await supplementsTask
 
@@ -223,6 +226,12 @@ extension DashboardView {
     private func refreshRecipeSuggestionsWidget() async {
         guard preferences.showRecipeSuggestionsWidget else { return }
         try? await recipeRepository.refresh()
+    }
+
+    private func refreshTrainingCard(isAsked: Bool) async {
+        guard preferences.trainingEnabled == true, preferences.showTrainingWidget == true,
+              isAsked || trainingRepository.isHistoryMissing else { return }
+        try? await trainingRepository.refresh()
     }
 
     func quickLogFavorite(_ food: Food) async {

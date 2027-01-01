@@ -90,7 +90,9 @@ struct TrainingStorageTests {
         let harness = try RepositoryHarness()
         let repository = harness.trainingRepository
         try stubServer(harness, sessions: [TrainingSamples.session(id: "deleted elsewhere", date: "2020-01-01")])
+        #expect(repository.isHistoryMissing)
         try await repository.refresh()
+        #expect(!repository.isHistoryMissing)
         try stubServer(harness, sessions: [TrainingSamples.session(id: "late entry", date: "2020-02-01")])
 
         let day: TimeInterval = 86400

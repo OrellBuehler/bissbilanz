@@ -782,20 +782,24 @@ final class LocalDataMigrator {
         progress(done, total, .preferences)
         _ = try await api.updatePreferences(Self.preferencesUpdate(from: preferences))
         if let references = Self.referencesUpdate(from: preferences) {
-            try await uploadReferences(references)
+            try await uploadNewer(references, what: "Nutrient reference values")
+        }
+        if let order = Self.trainingOrderUpdate(from: preferences) {
+            try await uploadNewer(order, what: "The place of the workout card")
         }
         done += 1
         progress(done, total, .preferences)
         return done
     }
 
-    private func uploadReferences(_ update: PreferencesUpdate) async throws {
+    /// Settings that a custom server may be too old for: refused, they do not fail the sign-in.
+    private func uploadNewer(_ update: PreferencesUpdate, what: String) async throws {
         do {
             _ = try await api.updatePreferences(update)
         } catch let APIError.badRequest(body) {
             ErrorReporter.captureWarning(
-                "Nutrient reference values rejected on sign-in",
-                context: ["operation": "LocalDataMigrator.uploadReferences", "body": body ?? ""]
+                "\(what) rejected on sign-in",
+                context: ["operation": "LocalDataMigrator.uploadNewer", "body": body ?? ""]
             )
         }
     }
@@ -905,7 +909,8 @@ final class LocalDataMigrator {
         update.showActivityWidget = preferences.showActivityWidget
         update.showNotesWidget = preferences.showNotesWidget
         update.showRecipeSuggestionsWidget = preferences.showRecipeSuggestionsWidget
-        update.widgetOrder = preferences.widgetOrder.isEmpty ? nil : preferences.widgetOrder
+        let order = preferences.widgetOrder.filter { $0 != DashboardSection.training.rawValue }
+        update.widgetOrder = order.isEmpty ? nil : order
         update.startPage = preferences.startPage
         update.favoriteTapAction = preferences.favoriteTapAction
         update.favoriteMealAssignmentMode = preferences.favoriteMealAssignmentMode
@@ -927,10 +932,18 @@ final class LocalDataMigrator {
         }
         // The same for the workout module: nil is "never touched here".
         update.trainingEnabled = preferences.trainingEnabled
+        update.showTrainingWidget = preferences.showTrainingWidget
         update.effortPrompt = preferences.effortPrompt.flatMap(EffortPrompt.init(rawValue:))?.rawValue
         update.effortScale = preferences.effortScale.flatMap(EffortScale.init(rawValue:))?.rawValue
         update.hiddenMuscles = preferences.hiddenMuscles
         update.trainingNotes = preferences.trainingNotes?.filter { TrainingNote(rawValue: $0) != nil }
+        return update
+    }
+
+    static func trainingOrderUpdate(from preferences: Preferences) -> PreferencesUpdate? {
+        guard preferences.widgetOrder.contains(DashboardSection.training.rawValue) else { return nil }
+        var update = PreferencesUpdate()
+        update.widgetOrder = preferences.widgetOrder
         return update
     }
 

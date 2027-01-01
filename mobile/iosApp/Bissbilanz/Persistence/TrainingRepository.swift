@@ -95,6 +95,11 @@ final class TrainingRepository {
 
     // MARK: - Refresh (API → store)
 
+    /// Training was just switched on, or on another device: nothing was read from the server yet.
+    var isHistoryMissing: Bool {
+        !appMode.isLocal && defaults.object(forKey: TrainingStore.loadedKey) == nil
+    }
+
     /// All workouts the first time and once a week, the last 90 days otherwise, and the own
     /// exercises. In Local mode iCloud brings the changes of other devices into the store, which
     /// is read again.

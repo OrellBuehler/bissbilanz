@@ -7,7 +7,7 @@ extension SnapshotTests {
     /// The training screens on three workouts of the last days, with one running since 11:45
     /// whose last set was closed 40 seconds ago: the overview, the running workout and its
     /// summary, a past workout, the form for a new one, the settings of an exercise, the exercises
-    /// and the cardio form.
+    /// and the cardio form, and the workouts of the day on Today.
     @MainActor
     @Suite
     struct Training {
@@ -70,12 +70,27 @@ extension SnapshotTests {
             }
         }
 
+        @Test func today() async throws {
+            try await snapshot(today: TrainingDemo.todaysRun) { DashboardView() }
+        }
+
+        @Test func todayEmptyGerman() async throws {
+            try await snapshot(locale: .de, styles: [.light], running: nil) { DashboardView() }
+        }
+
+        @Test func tabQuestion() async throws {
+            try await snapshot(styles: [.light], running: nil) {
+                TrainingTabSheet(tabs: [.foods, .favorites], onAdd: {}, onReplace: { _ in })
+            }
+        }
+
         /// A fresh seeded app per image, as the screens get.
         private func snapshot<Content: View>(
             locale: AppLocale = .en,
             styles: [UIUserInterfaceStyle] = [.light, .dark],
             whole: Bool = false,
             running: TrainingDemo.Running? = .resting,
+            today: TrainingSession? = nil,
             fileID: StaticString = #fileID,
             filePath: StaticString = #filePath,
             testName: String = #function,
@@ -87,7 +102,7 @@ extension SnapshotTests {
             defer { L10n.currentLocale = .en }
             for style in styles {
                 let app = try SnapshotApp(locale: locale)
-                try await TrainingDemo.seed(app, running: running)
+                try await TrainingDemo.seed(app, running: running, today: today)
                 let isWhole = whole && style == .light
                 let image = try await SnapshotRenderer.screen(app.host(content()), style: style, whole: isWhole)
                 assertImageSnapshot(
@@ -122,14 +137,26 @@ private enum TrainingDemo {
         startedAt: "2026-06-07T06:10:00.000Z", minutes: 35, distanceM: 6200, workoutEffort: 5, bodyWeightKg: 76.8
     ).session()
 
+    static let todaysRun = TrainingCardioEntry(
+        id: "10000000-0000-4000-8000-000000000005", activity: "running", date: "2026-06-10",
+        startedAt: "2026-06-10T05:10:00.000Z", minutes: 35, distanceM: 6200, workoutEffort: 5, bodyWeightKg: 76.8
+    ).session()
+
     static func library(_ locale: AppLocale) async throws -> TrainingLibrary {
         try TrainingLibrary(catalog: await TrainingAssets.shared.catalog(), own: [], language: locale.rawValue)
     }
 
-    static func seed(_ app: SnapshotApp, running: Running?) async throws {
-        _ = try await app.preferencesRepository.update(PreferencesUpdate(trainingEnabled: true))
+    /// The card on Today comes first, above the meals.
+    static func seed(_ app: SnapshotApp, running: Running?, today: TrainingSession?) async throws {
+        var changes = PreferencesUpdate()
+        changes.trainingEnabled = true
+        changes.showTrainingWidget = true
+        changes.widgetOrder = [DashboardSection.training.rawValue, DashboardSection.daylog.rawValue]
+        _ = try await app.preferencesRepository.update(changes)
         let library = try await library(.en)
-        for session in try history(library) {
+        var sessions = try history(library)
+        if let today { sessions.append(today) }
+        for session in sessions {
             app.trainingRepository.save(TrainingResults.applied(to: session))
         }
         guard let running else { return }
