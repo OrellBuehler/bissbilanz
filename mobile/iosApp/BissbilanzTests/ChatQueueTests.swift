@@ -72,12 +72,7 @@ struct ChatQueueTests {
     }
 
     private static func store(_ harness: RepositoryHarness) -> ChatStore {
-        ChatStore(
-            api: harness.api,
-            appMode: harness.appMode,
-            preferences: harness.preferencesRepository,
-            defaults: harness.defaults
-        )
+        harness.makeChatStore(outbox: harness.makeOutbox())
     }
 
     private static func openedStore(_ harness: RepositoryHarness) async -> ChatStore {
@@ -111,15 +106,13 @@ struct ChatQueueTests {
         store.resetAccountState()
     }
 
-    @Test("Send stays beside Stop once the server queues and there is text", arguments: [
-        (false, false, "", true),
-        (false, true, "", true),
-        (true, false, "Hi", false),
-        (true, true, "", false),
-        (true, true, "Hi", true)
+    @Test("Send stays beside Stop once there is text", arguments: [
+        (false, "", true),
+        (true, "", false),
+        (true, "Hi", true)
     ])
-    func offersSend(showsStop: Bool, canQueue: Bool, text: String, offered: Bool) {
-        #expect(ChatQueue.offersSend(showsStop: showsStop, canQueue: canQueue, text: text) == offered)
+    func offersSend(showsStop: Bool, text: String, offered: Bool) {
+        #expect(ChatQueue.offersSend(showsStop: showsStop, text: text) == offered)
     }
 
     @Test("A message sent while a run works is shown waiting")
@@ -297,8 +290,8 @@ struct ChatQueueTests {
         #expect(store.photoRoom(in: Self.conversationId) == 0)
     }
 
-    @Test("A send the full queue refuses says so and reads the chat again")
-    func queueFullRefusal() async throws {
+    @Test("A send the full queue has no room for waits, and the chat is read again")
+    func waitsForRoomInQueue() async throws {
         let harness = try RepositoryHarness()
         harness.stub("GET", Self.detailPath, json: try Self.detail())
         harness.stub("POST", Self.queuePath, status: 409, json: #"{"error":"Full","code":"queue_full"}"#)
@@ -308,7 +301,7 @@ struct ChatQueueTests {
         await Self.waitUntil { store.pending.first?.state != .sending }
         await Self.waitUntil { Self.detailReads(harness) == 2 }
 
-        #expect(store.pending.first?.state == .failed(.queueFull))
+        #expect(store.pending.first?.state == .waiting)
         #expect(Self.detailReads(harness) == 2)
     }
 

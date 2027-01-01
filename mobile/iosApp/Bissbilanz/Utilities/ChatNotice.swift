@@ -134,6 +134,15 @@ enum ChatNotice: Equatable, Sendable {
         }
     }
 
+    /// Why the server did not take something that waited in the outbox.
+    static func forRefusal(_ refusal: OutboxRefusal) -> ChatNotice {
+        forRejection(ChatRejection(
+            status: refusal.status ?? 500,
+            body: ChatErrorResponse(error: refusal.message ?? "", code: refusal.code),
+            retryAfter: refusal.retryAfter
+        ))
+    }
+
     static func forRejection(_ rejection: ChatRejection) -> ChatNotice {
         if let code = rejection.code, let notice = forCode(code, retryAfter: rejection.retryAfter) {
             return notice

@@ -8,7 +8,8 @@ import Testing
 @MainActor
 struct BackgroundRefresherTests {
     private func dependencies(_ harness: RepositoryHarness) -> BackgroundRefresher.Dependencies {
-        BackgroundRefresher.Dependencies(
+        let outbox = harness.makeOutbox()
+        return BackgroundRefresher.Dependencies(
             context: harness.context,
             syncManager: harness.syncManager,
             entryRepository: harness.entryRepository,
@@ -18,7 +19,8 @@ struct BackgroundRefresherTests {
             foodRepository: harness.foodRepository,
             supplementRepository: harness.supplementRepository,
             reminderRepository: harness.reminderRepository,
-            aiTaskStore: harness.aiTaskStore
+            aiTaskStore: harness.makeAiTaskStore(outbox: outbox),
+            outbox: outbox
         )
     }
 

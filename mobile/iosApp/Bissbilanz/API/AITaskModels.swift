@@ -6,16 +6,16 @@ import Foundation
 struct AiTask: Codable, Identifiable, Hashable {
     let id: String
     let userId: String
-    let status: String
-    let description: String?
+    var status: String
+    var description: String?
     /// Mirrors `photoUrls.first`, kept by the server for older builds.
     let photoUrl: String?
-    let photoUrls: [String]
-    let date: String
-    let mealType: String?
+    var photoUrls: [String]
+    var date: String
+    var mealType: String?
     /// When the meal was eaten. Null on a back-dated task queued without a
     /// time, where the assistant picks one.
-    let eatenAt: String?
+    var eatenAt: String?
     let source: String?
     let resultSummary: String?
     let createdEntryIds: [String]?
@@ -24,7 +24,7 @@ struct AiTask: Codable, Identifiable, Hashable {
     /// Null means the user has not seen how this task ended. Only dismissals the
     /// assistant made over MCP arrive unacknowledged — one the user tapped
     /// themselves is already stamped by the server.
-    let acknowledgedAt: String?
+    var acknowledgedAt: String?
     /// Who resolved this task: `"assistant"` (MCP), `"on_device"` or
     /// `"private_cloud"` (this or another of the user's iPhones, via
     /// `AiTaskProcessor` — see `MealEstimateSource`). Null on an older
@@ -189,19 +189,11 @@ enum AiTaskProposalSelection {
     }
 }
 
-/// How the store reports an accept attempt; the view picks the message.
-enum AiTaskProposalAcceptResult: Equatable {
-    case logged
-    /// 409, 404 or 400: the proposal is no longer open or its items changed. The store has already refreshed.
-    case conflict
-    case failed
-}
-
 /// Matches `aiTaskUpdateSchema`. Every field is optional — a PATCH carries only
 /// what changes. `description`, `mealType` and `eatenAt` are double optionals so
 /// clearing one reaches the server as an explicit JSON null instead of being
 /// silently dropped by `JSONEncoder` — see `EntryUpdate`.
-struct AiTaskUpdate: Codable {
+struct AiTaskUpdate: Codable, Equatable {
     var status: String?
     var resultSummary: String?
     var description: String??

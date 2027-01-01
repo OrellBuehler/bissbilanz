@@ -115,9 +115,11 @@ struct ChatHomeView: View {
     }
 
     /// Every 5 s while a run works, every 30 s while one only waits for a
-    /// confirmation, not at all otherwise or while a chat is open on top.
+    /// confirmation or the server was out of reach, not at all otherwise or
+    /// while a chat is open on top.
     private var listPollInterval: TimeInterval? {
         guard openChat == nil else { return nil }
+        if store.isListOutOfReach { return 30 }
         let runs = store.conversations.compactMap(\.activeRun).filter(\.isActive)
         if runs.contains(where: { $0.status != ChatRunStatus.awaitingConfirmation }) {
             return 5
@@ -127,7 +129,7 @@ struct ChatHomeView: View {
 
     @ViewBuilder
     private var content: some View {
-        if !store.hasLoadedList {
+        if !store.hasLoadedList, store.conversations.isEmpty {
             LoadingView()
         } else if store.conversations.isEmpty, let notice = store.listNotice {
             ChatLoadFailedView(notice: notice) {
@@ -167,6 +169,10 @@ struct ChatHomeView: View {
                     .listRowBackground(Ledger.ground)
                     .listRowSeparator(.hidden)
             }
+            if store.isListOutOfReach {
+                LedgerFormNote(L10n.offlineSavedCopy, systemImage: "icloud.slash")
+                    .ledgerListRow(top: 12, bottom: 12)
+            }
             ForEach(store.conversations) { item in
                 row(item)
             }
@@ -181,7 +187,7 @@ struct ChatHomeView: View {
         Button {
             openChat = ChatRoute(id: item.id, isNew: false)
         } label: {
-            ChatConversationRow(item: item)
+            ChatConversationRow(item: item, unsent: store.unsentPhase(in: item.id))
         }
         .buttonStyle(.ledgerPress)
         .ledgerListRow()
@@ -289,6 +295,8 @@ private struct ChatHomeScreen<Content: View>: View {
 /// active, or that it is working or waiting for you.
 struct ChatConversationRow: View {
     let item: ChatConversationListItem
+    /// How its messages stand that did not go out.
+    var unsent: OutboxPhase?
 
     private var isWorking: Bool {
         item.activeRun?.isActive == true
@@ -326,7 +334,11 @@ struct ChatConversationRow: View {
 
     @ViewBuilder
     private var subtitle: some View {
-        if isWaiting {
+        if let unsent {
+            Text(unsent == .refused ? L10n.chatNotSent : L10n.offlineWaiting)
+                .ledgerType(.labelMedium)
+                .foregroundStyle(unsent == .refused ? Ledger.warning : Ledger.secondary)
+        } else if isWaiting {
             Text(L10n.chatWaitingForYou)
                 .ledgerType(.labelMedium)
                 .foregroundStyle(Ledger.warning)

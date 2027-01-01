@@ -151,8 +151,8 @@ and has to keep its place in the conversation.
   confirmation cards: approving or rejecting needs the server.
 - Signing out deletes all of it, after asking when something has not been sent.
 
-The web keeps the queue in Dexie (`$lib/outbox/`), Android in files of the app (`outbox/Outbox.kt`,
-which also sends with the app closed).
+The web keeps the queue in Dexie (`$lib/outbox/`), Android (`outbox/Outbox.kt`) and iOS
+(`Outbox/Outbox.swift`) in files of the app, and both also send with the app closed.
 
 Errors (`ChatErrorResponse { error, code?, … }`):
 

@@ -30,7 +30,8 @@ struct AIMealSheet: View {
 
     let date: String
     var onLogged: (Int) -> Void = { _ in }
-    var onQueued: () -> Void = {}
+    /// The message to show: the meal is on its way, or waits on this device.
+    var onQueued: (String) -> Void = { _ in }
 
     @State private var description = ""
     @State private var mealType: String
@@ -57,7 +58,7 @@ struct AIMealSheet: View {
 
     private let mealTypes = ["Breakfast", "Lunch", "Dinner", "Snacks"]
 
-    init(date: String, onLogged: @escaping (Int) -> Void = { _ in }, onQueued: @escaping () -> Void = {}) {
+    init(date: String, onLogged: @escaping (Int) -> Void = { _ in }, onQueued: @escaping (String) -> Void = { _ in }) {
         self.date = date
         self.onLogged = onLogged
         self.onQueued = onQueued
@@ -429,14 +430,14 @@ struct AIMealSheet: View {
     /// background — the sheet closes at once instead of holding the user (and the
     /// request) hostage to the uplink.
     private func sendToAssistant() {
-        aiTaskStore.enqueue(AiTaskUploadDraft(
+        let isOnItsWay = aiTaskStore.enqueue(AiTaskUploadDraft(
             description: trimmedDescription.isEmpty ? nil : trimmedDescription,
             images: attachedImages,
             date: date,
             mealType: mealType,
             eatenAt: setsTime ? eatenAtString() : nil
         ))
-        onQueued()
+        onQueued(isOnItsWay ? L10n.aiTaskQueued : L10n.offlineMealKept)
         dismiss()
     }
 

@@ -127,8 +127,8 @@ struct DayLogView: View {
         .sheet(isPresented: $showAIMeal) {
             AIMealSheet(date: date, onLogged: { _ in
                 Task { await loadEntries() }
-            }, onQueued: {
-                toastMessage = L10n.aiTaskQueued
+            }, onQueued: { message in
+                toastMessage = message
             })
             .ledgerSheet()
         }

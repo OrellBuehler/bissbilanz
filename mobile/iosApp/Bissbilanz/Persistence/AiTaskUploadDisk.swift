@@ -1,10 +1,7 @@
 import Foundation
 
-/// A meal queued for the assistant, as kept on disk between launches.
-///
-/// The photos sit next to it as `photo_<n>.jpg`, already downscaled — encoding
-/// happens once, before the first attempt, so a retry after a relaunch costs only
-/// the upload.
+/// A meal queued for the assistant, as builds before the outbox kept it on disk.
+/// The photos sit next to it as `photo_<n>.jpg`, already downscaled.
 struct PersistedAiTaskUpload: Codable, Equatable, Sendable {
     var description: String?
     var date: String
@@ -22,13 +19,9 @@ struct PersistedAiTaskUpload: Codable, Equatable, Sendable {
     var restoreReportedAt: Date?
 }
 
-/// Disk layout for `AiTaskStore`'s upload queue: one directory per upload under
-/// Application Support, holding `meta.json` plus the encoded photos.
-///
-/// The queue used to live only in memory, and an upload cut off by the ~30s
-/// background grant vanished with the next app termination — no task on the
-/// server, no failed row in the list, nothing in Sentry. Keeping it here is what
-/// lets the next launch pick it up again.
+/// Reads the meals an earlier build left behind, so `OutboxDisk.adoptMeals` can
+/// take them over: one directory per meal under Application Support, holding
+/// `meta.json` plus the encoded photos.
 enum AiTaskUploadDisk {
     static let directoryName = "AiTaskUploads"
     private static let metaFilename = "meta.json"
@@ -46,25 +39,6 @@ enum AiTaskUploadDisk {
 
     static func photoFilename(_ index: Int) -> String {
         "photo_\(index).jpg"
-    }
-
-    /// Writes the record and its photos. Photos go first so a crash between the
-    /// two leaves a directory without `meta.json`, which `loadAll` ignores.
-    static func save(_ meta: PersistedAiTaskUpload, photos: [Data], id: UUID, root: URL) throws {
-        let dir = directory(for: id, root: root)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        for (index, data) in photos.enumerated() {
-            try data.write(to: dir.appendingPathComponent(photoFilename(index)), options: .atomic)
-        }
-        try writeMeta(meta, id: id, root: root)
-    }
-
-    static func writeMeta(_ meta: PersistedAiTaskUpload, id: UUID, root: URL) throws {
-        let dir = directory(for: id, root: root)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(meta).write(to: dir.appendingPathComponent(metaFilename), options: .atomic)
     }
 
     static func loadMeta(id: UUID, root: URL) -> PersistedAiTaskUpload? {
@@ -88,27 +62,6 @@ enum AiTaskUploadDisk {
                 return (id, meta)
             }
             .sorted { $0.meta.queuedAt < $1.meta.queuedAt }
-    }
-
-    /// Bound abandoned failures, but never reap an upload that can still succeed.
-    /// Active IDs are protected from cleanup while a save is in flight.
-    static func sweep(root: URL, protecting active: Set<UUID> = [], now: Date = Date()) {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
-        for name in names {
-            guard let id = UUID(uuidString: name), !active.contains(id) else { continue }
-            if loadMeta(id: id, root: root) == nil {
-                let values = try? directory(for: id, root: root).resourceValues(forKeys: [.contentModificationDateKey])
-                if now.timeIntervalSince(values?.contentModificationDate ?? now) > 3600 {
-                    remove(id: id, root: root)
-                }
-            }
-        }
-        let failures = loadAll(root: root).filter { !$0.meta.retryable && !active.contains($0.id) }
-        for (index, item) in failures.reversed().enumerated() {
-            if index >= 100 || now.timeIntervalSince(item.meta.queuedAt) > 30 * 86400 {
-                remove(id: item.id, root: root)
-            }
-        }
     }
 
     /// The photos in upload order. A missing file is skipped rather than failing

@@ -62,6 +62,7 @@ struct BissbilanzApp: App {
     @State private var foodLabelSweep: FoodLabelSweepController
     @State private var fastingManager: FastingTimerManager
     @State private var foodImageLoader: FoodImageLoader
+    @State private var outbox: Outbox
     @State private var aiTaskStore: AiTaskStore
     @State private var mcpConnectionStatus: McpConnectionStatus
     @State private var aiTaskProcessor: AiTaskProcessor
@@ -296,7 +297,19 @@ struct BissbilanzApp: App {
         WidgetSnapshotWriter.warmFavoriteImages = { urls in
             await imageLoader.warmCache(for: urls)
         }
-        let aiTasks = AiTaskStore(api: api, appMode: appMode)
+        // What the user sends to the assistant waits here while the server
+        // cannot be reached. The sync queue goes first, so the assistant sees
+        // the diary the user wrote about.
+        let sending = Outbox(api: api, appMode: appMode, connectivity: connectivity)
+        sending.prepareToSend = {
+            await sync.drainPendingQueue()
+            while sync.isSyncing, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        _outbox = State(wrappedValue: sending)
+        let snapshots = SnapshotStore()
+        let aiTasks = AiTaskStore(api: api, appMode: appMode, outbox: sending, snapshots: snapshots)
         _aiTaskStore = State(wrappedValue: aiTasks)
         _mcpConnectionStatus = State(wrappedValue: McpConnectionStatus(api: api, appMode: appMode))
         let processor = AiTaskProcessor(
@@ -322,11 +335,12 @@ struct BissbilanzApp: App {
             try await entryRepo.refresh(date: date)
         }
 
-        // The assistant chat. A send first uploads the offline queue so the
-        // assistant sees local edits; what it changed is pulled again through
-        // the repositories, and visible screens re-read on the notification.
+        // The assistant chat. What it changed is pulled again through the
+        // repositories, and visible screens re-read on the notification.
         let fastingTimer = FastingTimerManager(entryRepository: entryRepo, syncManager: sync, api: api)
-        let chat = ChatStore(api: api, appMode: appMode, preferences: preferencesRepo)
+        let chat = ChatStore(
+            api: api, appMode: appMode, preferences: preferencesRepo, outbox: sending, snapshots: snapshots
+        )
         let chatRefresher = ChatDataRefresher(
             entryRepository: entryRepo,
             foodRepository: foodRepo,
@@ -341,9 +355,6 @@ struct BissbilanzApp: App {
             mealPlanRepository: mealPlanRepo,
             shoppingRepository: shoppingRepo
         )
-        chat.prepareToSend = {
-            _ = await sync.drainPendingQueue()
-        }
         chat.refreshData = { plan, isCurrent in
             await chatRefresher.run(plan, isCurrent: isCurrent)
         }
@@ -544,7 +555,8 @@ struct BissbilanzApp: App {
             foodRepository: foodRepo,
             supplementRepository: supplementRepo,
             reminderRepository: reminderRepo,
-            aiTaskStore: aiTasks
+            aiTaskStore: aiTasks,
+            outbox: sending
         ))
 
         // The same for the bulk food upload, which needs minutes at a time rather than seconds.
@@ -624,6 +636,7 @@ struct BissbilanzApp: App {
             .environment(foodLabelSweep)
             .environment(fastingManager)
             .environment(foodImageLoader)
+            .environment(outbox)
             .environment(aiTaskStore)
             .environment(mcpConnectionStatus)
             .environment(aiTaskProcessor)
@@ -659,12 +672,14 @@ struct BissbilanzApp: App {
                 if state == .authenticated {
                     syncManager.scheduleDrain()
                     bulkUploadManager.start()
+                    outbox.start()
                     Task { await widgetPushRegistrar.sync() }
                 }
             }
             .onChange(of: appModeManager.mode) { _, _ in
                 foodEnrichment.reset()
                 foodLabelSweep.reset()
+                outbox.clear()
                 aiTaskStore.resetAccountState()
                 chatStore.resetAccountState()
                 defaultModeToSyncedIfNeeded()
@@ -677,6 +692,7 @@ struct BissbilanzApp: App {
                 guard storeUnavailable == nil else { return }
                 if phase == .active {
                     syncManager.scheduleDrain()
+                    outbox.start()
                     Task {
                         await bulkUploadManager.refreshCounts()
                         bulkUploadManager.start()
@@ -785,7 +801,6 @@ struct BissbilanzApp: App {
         // registry has no parameter values, and tapping Log Food / Log Recipe
         // in Spotlight shows an empty picker card.
         BissbilanzShortcuts.updateAppShortcutParameters()
-        await aiTaskStore.restorePendingUploads()
         // Pull any new Apple Health weight/sleep data on every activation (not
         // only when those pages are visited) so it reaches the local store and
         // the queued backend upload immediately.
@@ -820,7 +835,6 @@ struct BissbilanzApp: App {
         // A dismissal is the one AI task outcome the user has to hear about — the meal
         // never got logged. No push channel exists, so this and the background pull are
         // the only chances to tell them.
-        // First, re-send any meal a previous launch was killed while uploading.
         try? await aiTaskStore.refresh()
         await AiTaskNotifier.notifyNewDismissals(aiTaskStore.tasks)
         await AiTaskNotifier.notifyNewReplies(aiTaskStore.tasks)

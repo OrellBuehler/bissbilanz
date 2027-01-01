@@ -255,8 +255,8 @@ struct ContentView: View {
                 case .aiMeal:
                     AIMealSheet(date: request.date, onLogged: { count in
                         toastMessage = L10n.aiMealItemsLogged(count)
-                    }, onQueued: {
-                        toastMessage = L10n.aiTaskQueued
+                    }, onQueued: { message in
+                        toastMessage = message
                     })
                 }
             }

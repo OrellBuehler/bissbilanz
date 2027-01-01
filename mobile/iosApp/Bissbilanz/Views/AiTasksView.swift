@@ -62,8 +62,9 @@ struct AiTasksView: View {
         }
     }
 
+    /// Also while the list is a saved copy, until the server answers.
     private var shouldPoll: Bool {
-        store.hasActiveClaudeWork && scenePhase == .active
+        (store.hasActiveClaudeWork || store.isOutOfReach) && scenePhase == .active
     }
 
     /// Claude's unread answers in rows that are on screen, with the scene
@@ -203,9 +204,9 @@ struct AiTasksView: View {
             .ledgerSheet()
         }
         .sheet(item: $editingTask) { task in
-            AiTaskEditSheet(task: task) { _ in
+            AiTaskEditSheet(task: task) {
                 // The edit changed the description/photos/date/meal/time a
-                // review-first draft was built from — `AiTaskStore.update`
+                // review-first draft was built from — `AiTaskStore.edit`
                 // already dropped the stale draft from disk, so drop it here
                 // too rather than waiting for the next `load()` to notice.
                 readyForReviewDrafts.removeAll { $0.taskId == task.id }
@@ -232,9 +233,9 @@ struct AiTasksView: View {
 
     @ViewBuilder
     private var content: some View {
-        if isLoading {
+        if isLoading, store.tasks.isEmpty, store.pendingUploads.isEmpty {
             LoadingView()
-        } else if let error {
+        } else if let error, store.pendingUploads.isEmpty {
             ErrorView(error: error) { Task { await load() } }
         } else if visibleTasks.isEmpty, visibleUploads.isEmpty, visibleDrafts.isEmpty {
             LedgerEmptyState(title: L10n.aiTasks, message: selectedFilter.emptyMessage)
@@ -247,6 +248,10 @@ struct AiTasksView: View {
 
     private var taskList: some View {
         List {
+            if store.isOutOfReach, !store.tasks.isEmpty {
+                LedgerFormNote(L10n.offlineSavedCopy, systemImage: "icloud.slash")
+                    .ledgerListRow(top: 12, bottom: 12)
+            }
             ForEach(visibleDrafts) { draft in
                 Button {
                     selectedDraftForReview = draft
@@ -272,6 +277,7 @@ struct AiTasksView: View {
                 AiTaskRow(
                     task: task,
                     claudeState: AiTaskClaudeState.display(for: task),
+                    isWaiting: store.hasWaitingChange(task.id),
                     onEdit: editHandler(for: task),
                     onProposalNotice: { proposalNotice = $0 }
                 )
@@ -311,23 +317,27 @@ struct AiTasksView: View {
     }
 
     private func delete(_ task: AiTask) async {
-        do {
-            try await store.delete(id: task.id)
-        } catch {
-            errorMessage = error.localizedDescription
+        switch await store.delete(id: task.id) {
+        case .done, .waiting: break
+        case .conflict: errorMessage = L10n.offlineTaskChanged
+        case .failed: errorMessage = L10n.somethingWentWrong
         }
     }
 
-    /// While Claude works on a pending task or a correction, re-reads the list
-    /// every `pollInterval`. SwiftUI cancels this task when the view disappears
-    /// and restarts it when `shouldPoll` flips (Claude work starts or ends, or
-    /// the scene leaves the active phase).
+    /// While Claude works on a pending task or a correction, or the list is a
+    /// saved copy, re-reads it every `pollInterval`. SwiftUI cancels this task
+    /// when the view disappears and restarts it when `shouldPoll` flips (Claude
+    /// work starts or ends, the server answers again, or the scene leaves the
+    /// active phase).
     private func pollWhileClaudeWorks() async {
-        while !Task.isCancelled, store.hasActiveClaudeWork {
+        while !Task.isCancelled, store.hasActiveClaudeWork || store.isOutOfReach {
             try? await Task.sleep(for: Self.pollInterval)
             guard !Task.isCancelled else { return }
             do {
                 try await store.pollRefresh()
+                if !store.isOutOfReach {
+                    error = nil
+                }
                 readyForReviewDrafts = AiTaskDraftDisk.loadAll()
                 await store.acknowledgeAll(quiet: true)
                 // Also retries answers an earlier acknowledgement failed on.
@@ -370,20 +380,22 @@ struct AiTasksView: View {
             await store.acknowledgeAll()
         } catch {
             if store.tasks.isEmpty { self.error = error }
+            readyForReviewDrafts = AiTaskDraftDisk.loadAll()
         }
         isLoading = false
     }
 }
 
-/// A meal still on its way to the server, or one that never got there and can be
-/// sent again without re-entering anything.
+/// A meal still on its way to the server, one that waits until it can be
+/// reached, or one it refused, which can be sent again without re-entering
+/// anything.
 private struct PendingUploadRow: View {
     @Environment(AiTaskStore.self) private var store
     let upload: PendingAiTaskUpload
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            switch upload.state {
+            switch upload.phase {
             case .sending:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -391,7 +403,9 @@ private struct PendingUploadRow: View {
                         .ledgerType(.label)
                         .foregroundStyle(Ledger.secondary)
                 }
-            case .failed:
+            case .waiting:
+                OfflineWaitingText()
+            case .refused:
                 LedgerStatusText(
                     text: L10n.aiTaskUploadFailedTitle,
                     systemImage: "exclamationmark.triangle",
@@ -407,19 +421,29 @@ private struct PendingUploadRow: View {
             )
             .ledgerType(.body)
             .foregroundStyle(Ledger.ink)
-            if case let .failed(message, retryable) = upload.state {
-                Text(message)
-                    .ledgerType(.label)
-                    .foregroundStyle(Ledger.secondary)
-                if retryable {
+            if upload.phase == .waiting {
+                LedgerFormNote(L10n.offlineWaitingHint)
+            }
+            if upload.phase == .refused {
+                LedgerFormNote(L10n.offlineMealRefused)
+                HStack(spacing: 8) {
                     Button(L10n.retry) { store.retryUpload(id: upload.id) }
-                        .buttonStyle(.ledgerSecondary)
-                        .controlSize(.small)
-                        .padding(.top, 4)
+                    Button(L10n.discard, role: .destructive) { store.discardUpload(id: upload.id) }
                 }
+                .buttonStyle(.ledgerSecondary)
+                .controlSize(.small)
+                .lineLimit(1)
+                .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The one line every kind of thing that waits on the device carries.
+struct OfflineWaitingText: View {
+    var body: some View {
+        LedgerStatusText(text: L10n.offlineWaiting, systemImage: "clock", tint: Ledger.secondary)
     }
 }
 
@@ -427,6 +451,8 @@ private struct AiTaskRow: View {
     let task: AiTask
     /// Claude's progress on a pending task, for the status line.
     var claudeState: AiTaskClaudeState?
+    /// A change to it has not reached the server yet.
+    var isWaiting = false
     /// Opens the edit sheet — `nil` for completed/dismissed tasks, which stay
     /// read-only.
     var onEdit: (() -> Void)?
@@ -443,7 +469,10 @@ private struct AiTaskRow: View {
                     showGallery = true
                 }
             }
-            AiTaskRowText(task: task, claudeState: claudeState, onEdit: onEdit)
+            AiTaskRowText(task: task, claudeState: isWaiting ? nil : claudeState, onEdit: onEdit)
+            if isWaiting {
+                OfflineWaitingText()
+            }
             if let proposal = task.openProposal {
                 ClaudeProposalCard(task: task, proposal: proposal, onNotice: onProposalNotice)
             }
@@ -714,7 +743,8 @@ private struct ClaudeProposalCard: View {
         isWorking = true
         defer { isWorking = false }
         switch await store.acceptProposal(id: task.id, itemIds: ids) {
-        case .logged: onNotice(L10n.aiTasksProposalLogged)
+        case .done: onNotice(L10n.aiTasksProposalLogged)
+        case .waiting: onNotice(L10n.offlineChangeKept)
         case .conflict: onNotice(L10n.aiTasksProposalAcceptConflict)
         case .failed: inlineMessage = L10n.aiTasksProposalAcceptFailed
         }
@@ -724,11 +754,10 @@ private struct ClaudeProposalCard: View {
         inlineMessage = nil
         isWorking = true
         defer { isWorking = false }
-        do {
-            try await store.update(id: task.id, AiTaskUpdate(status: "dismissed"))
-        } catch {
-            ErrorReporter.captureWarning("Proposal discard failed", context: ["reason": ErrorReporter.reason(for: error)])
-            inlineMessage = L10n.somethingWentWrong
+        switch await store.dismiss(id: task.id) {
+        case .done, .waiting: break
+        case .conflict: onNotice(L10n.offlineTaskChanged)
+        case .failed: inlineMessage = L10n.somethingWentWrong
         }
     }
 }

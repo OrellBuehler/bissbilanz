@@ -9,51 +9,47 @@ struct AiTaskUploadDiskTests {
             .appendingPathComponent("ai-task-upload-tests-\(UUID().uuidString)", isDirectory: true)
     }
 
-    @Test("Round-trips a record and its photos, oldest first")
-    func roundTrip() throws {
+    /// Writes a meal the way builds before the outbox did.
+    private func store(_ meta: PersistedAiTaskUpload, photos: [Data], id: UUID, root: URL) throws {
+        let folder = AiTaskUploadDisk.directory(for: id, root: root)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (index, data) in photos.enumerated() {
+            try data.write(to: folder.appendingPathComponent("photo_\(index).jpg"))
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(meta).write(to: folder.appendingPathComponent("meta.json"))
+    }
+
+    private func meal(
+        _ description: String?,
+        queuedAt: TimeInterval,
+        photoCount: Int = 0,
+        retryable: Bool = true
+    ) -> PersistedAiTaskUpload {
+        var meta = PersistedAiTaskUpload(
+            description: description, date: "2026-09-09", mealType: "Lunch", eatenAt: "2026-09-09T10:00:00Z",
+            photoCount: photoCount, queuedAt: Date(timeIntervalSince1970: queuedAt)
+        )
+        meta.retryable = retryable
+        return meta
+    }
+
+    @Test("Reads what an older build left, oldest first, its photos in the order they were taken")
+    func reads() throws {
         let root = tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
-
         let older = UUID()
         let newer = UUID()
-        let olderMeta = PersistedAiTaskUpload(
-            description: "Lunch", date: "2026-09-09", mealType: "Lunch", eatenAt: nil,
-            photoCount: 2, queuedAt: Date(timeIntervalSince1970: 1_000)
-        )
-        let newerMeta = PersistedAiTaskUpload(
-            description: nil, date: "2026-09-09", mealType: nil, eatenAt: "2026-09-09T10:00:00Z",
-            photoCount: 0, queuedAt: Date(timeIntervalSince1970: 2_000)
-        )
-        try AiTaskUploadDisk.save(newerMeta, photos: [], id: newer, root: root)
-        try AiTaskUploadDisk.save(
-            olderMeta, photos: [Data([1, 2]), Data([3])], id: older, root: root
-        )
+        let photos = (0 ..< AiTaskLimits.maxPhotos).map { Data([UInt8($0)]) }
+        try store(meal(nil, queuedAt: 2000), photos: [], id: newer, root: root)
+        try store(meal("Lunch", queuedAt: 1000, photoCount: photos.count), photos: photos, id: older, root: root)
 
         let all = AiTaskUploadDisk.loadAll(root: root)
         #expect(all.map(\.id) == [older, newer])
-        #expect(all.first?.meta == olderMeta)
-        #expect(AiTaskUploadDisk.photos(id: older, root: root) == [Data([1, 2]), Data([3])])
+        #expect(all.first?.meta.description == "Lunch")
+        #expect(AiTaskUploadDisk.photos(id: older, root: root) == photos)
         #expect(AiTaskUploadDisk.photos(id: newer, root: root).isEmpty)
-
-        AiTaskUploadDisk.remove(id: older, root: root)
-        #expect(AiTaskUploadDisk.loadAll(root: root).map(\.id) == [newer])
-    }
-
-    @Test("Keeps all ten photos of a meal in the order they were taken")
-    func tenPhotosKeepTheirOrder() throws {
-        let root = tempRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let id = UUID()
-        let photos = (0 ..< AiTaskLimits.maxPhotos).map { Data([UInt8($0)]) }
-        let meta = PersistedAiTaskUpload(
-            description: nil, date: "2026-09-09", mealType: nil, eatenAt: nil,
-            photoCount: photos.count, queuedAt: Date(timeIntervalSince1970: 1_000)
-        )
-        try AiTaskUploadDisk.save(meta, photos: photos, id: id, root: root)
-
-        #expect(photos.count == 10)
-        #expect(AiTaskUploadDisk.loadMeta(id: id, root: root)?.photoCount == 10)
-        #expect(AiTaskUploadDisk.photos(id: id, root: root) == photos)
     }
 
     @Test("Ignores directories without a readable record")
@@ -71,97 +67,32 @@ struct AiTaskUploadDiskTests {
         #expect(AiTaskUploadDisk.photos(id: id, root: root).isEmpty)
     }
 
-    @Test("Marks a failure without touching the photos")
-    func updatesMetaInPlace() throws {
-        let root = tempRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let id = UUID()
-        var meta = PersistedAiTaskUpload(
-            description: "Dinner", date: "2026-09-09", mealType: nil, eatenAt: nil,
-            photoCount: 1, queuedAt: Date(timeIntervalSince1970: 1_000)
-        )
-        try AiTaskUploadDisk.save(meta, photos: [Data([9])], id: id, root: root)
-        meta.failure = "Bad request"
-        meta.retryable = false
-        try AiTaskUploadDisk.writeMeta(meta, id: id, root: root)
-
-        let loaded = AiTaskUploadDisk.loadMeta(id: id, root: root)
-        #expect(loaded?.failure == "Bad request")
-        #expect(loaded?.retryable == false)
-        #expect(AiTaskUploadDisk.photos(id: id, root: root) == [Data([9])])
-    }
-
-    @Test("Sweeps abandoned failures and incomplete saves, preserving recoverable uploads")
-    func sweepsAbandonedUploads() throws {
-        let root = tempRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let now = Date()
-        let failed = UUID(), retryable = UUID(), orphan = UUID(), active = UUID()
-        var meta = PersistedAiTaskUpload(
-            description: "Lunch", date: "2026-09-09", mealType: nil, eatenAt: nil,
-            photoCount: 1, queuedAt: now.addingTimeInterval(-31 * 86400)
-        )
-        try AiTaskUploadDisk.save(meta, photos: [Data([1])], id: retryable, root: root)
-        meta.retryable = false
-        try AiTaskUploadDisk.save(meta, photos: [Data([1])], id: failed, root: root)
-        for id in [orphan, active] {
-            try FileManager.default.createDirectory(
-                at: AiTaskUploadDisk.directory(for: id, root: root),
-                withIntermediateDirectories: true
-            )
+    @Test("The outbox takes over the meals of an older build under the key they went out with")
+    func adoption() throws {
+        let legacy = tempRoot()
+        let disk = OutboxDisk(root: tempRoot())
+        defer {
+            try? FileManager.default.removeItem(at: legacy)
+            disk.clear()
         }
-        try FileManager.default.setAttributes(
-            [.modificationDate: now.addingTimeInterval(-7200)],
-            ofItemAtPath: AiTaskUploadDisk.directory(for: orphan, root: root).path
-        )
-        AiTaskUploadDisk.sweep(root: root, protecting: [active], now: now)
-        #expect(AiTaskUploadDisk.loadAll(root: root).map(\.id) == [retryable])
-        #expect(!FileManager.default.fileExists(atPath: AiTaskUploadDisk.directory(for: orphan, root: root).path))
-        #expect(FileManager.default.fileExists(atPath: AiTaskUploadDisk.directory(for: active, root: root).path))
-    }
+        let waiting = UUID()
+        let refused = UUID()
+        try store(meal("Soup", queuedAt: 1000, photoCount: 1), photos: [Data([7])], id: waiting, root: legacy)
+        try store(meal("Cake", queuedAt: 2000, retryable: false), photos: [], id: refused, root: legacy)
 
-    @Test("Keeps at most one hundred permanent failures, newest first")
-    func capsFailedQueue() throws {
-        let root = tempRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let now = Date()
-        var ids: [UUID] = []
-        for index in 0 ... 100 {
-            let id = UUID()
-            ids.append(id)
-            var meta = PersistedAiTaskUpload(
-                description: nil,
-                date: "2026-09-09",
-                mealType: nil,
-                eatenAt: nil,
-                photoCount: 0,
-                queuedAt: now.addingTimeInterval(Double(index - 100))
-            )
-            meta.retryable = false
-            try AiTaskUploadDisk.save(meta, photos: [], id: id, root: root)
-        }
-        AiTaskUploadDisk.sweep(root: root, now: now)
-        #expect(AiTaskUploadDisk.loadAll(root: root).map(\.id) == Array(ids.dropFirst()))
-    }
+        disk.adoptMeals(from: legacy)
 
-    @Test("Restore reporting marker survives relaunch")
-    func persistsRestoreMarker() throws {
-        let root = tempRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let id = UUID()
-        var meta = PersistedAiTaskUpload(
-            description: nil,
-            date: "2026-09-09",
-            mealType: nil,
-            eatenAt: nil,
-            photoCount: 0,
-            queuedAt: Date()
-        )
-        try AiTaskUploadDisk.save(meta, photos: [], id: id, root: root)
-        #expect(AiTaskUploadDisk.loadMeta(id: id, root: root)?.restoreReportedAt == nil)
-        meta.restoreReportedAt = Date(timeIntervalSince1970: 1000)
-        try AiTaskUploadDisk.writeMeta(meta, id: id, root: root)
-        #expect(AiTaskUploadDisk.loadMeta(id: id, root: root)?.restoreReportedAt == meta.restoreReportedAt)
+        let items = disk.loadAll()
+        #expect(items.map(\.id) == [waiting.uuidString, refused.uuidString])
+        #expect(items.map(\.key) == [waiting.uuidString, refused.uuidString])
+        #expect(items.map(\.attempts) == [1, 1])
+        #expect(items.first?.payload == .aiMeal(OutboxMeal(
+            date: "2026-09-09", description: "Soup", mealType: "Lunch", eatenAt: "2026-09-09T10:00:00Z"
+        )))
+        #expect(items.first?.refusal == nil)
+        #expect(items.last?.refusal?.code == AiTaskStore.failedCode)
+        #expect(disk.photos(of: waiting.uuidString, count: 1) == [Data([7])])
+        #expect(!FileManager.default.fileExists(atPath: legacy.path))
     }
 
     @Test("Only payload rejections are permanent")

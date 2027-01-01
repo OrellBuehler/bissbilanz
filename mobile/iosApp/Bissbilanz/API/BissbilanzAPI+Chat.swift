@@ -89,8 +89,8 @@ extension BissbilanzAPI {
         let _: EmptyResponse = try await chatRequest(request)
     }
 
-    /// Online only, never queued. The message id is the idempotency key, so a
-    /// retry reuses it and no `Idempotency-Key` header is sent.
+    /// The message id is the idempotency key, so a retry reuses it and no
+    /// `Idempotency-Key` header is sent.
     func sendChatMessage(conversationId: String, _ message: ChatMessageCreate) async throws
         -> ChatMessageAcceptedResponse
     {

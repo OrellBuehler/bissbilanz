@@ -62,6 +62,7 @@ final class SnapshotApp {
     private let foodLabelSweep: FoodLabelSweepController
     private let fastingManager: FastingTimerManager
     private let foodImageLoader: FoodImageLoader
+    private let outbox: Outbox
     private let aiTaskStore: AiTaskStore
     private let mcpConnectionStatus: McpConnectionStatus
     private let aiTaskProcessor: AiTaskProcessor
@@ -163,7 +164,19 @@ final class SnapshotApp {
             foodImageLoader: foodImageLoader
         )
         fastingManager = FastingTimerManager(entryRepository: entryRepository, syncManager: syncManager, api: api)
-        aiTaskStore = AiTaskStore(api: api, appMode: appMode, defaults: defaults)
+        let deviceRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("snapshot-device-\(UUID().uuidString)", isDirectory: true)
+        outbox = Outbox(
+            api: api,
+            appMode: appMode,
+            connectivity: connectivity,
+            disk: OutboxDisk(root: deviceRoot.appendingPathComponent("Outbox")),
+            legacyRoot: deviceRoot.appendingPathComponent("AiTaskUploads")
+        )
+        let snapshots = SnapshotStore(root: deviceRoot.appendingPathComponent("Snapshots"))
+        aiTaskStore = AiTaskStore(
+            api: api, appMode: appMode, outbox: outbox, snapshots: snapshots, defaults: defaults
+        )
         mcpConnectionStatus = McpConnectionStatus(api: api, appMode: appMode, defaults: defaults)
         aiTaskProcessor = AiTaskProcessor(
             api: api,
@@ -175,7 +188,10 @@ final class SnapshotApp {
             syncManager: syncManager,
             aiTaskStore: aiTaskStore
         )
-        chatStore = ChatStore(api: api, appMode: appMode, preferences: preferencesRepository, defaults: defaults)
+        chatStore = ChatStore(
+            api: api, appMode: appMode, preferences: preferencesRepository, outbox: outbox, snapshots: snapshots,
+            defaults: defaults
+        )
         Self.retained.append(self)
     }
 
@@ -238,6 +254,7 @@ final class SnapshotApp {
             .environment(foodLabelSweep)
             .environment(fastingManager)
             .environment(foodImageLoader)
+            .environment(outbox)
             .environment(aiTaskStore)
             .environment(mcpConnectionStatus)
             .environment(aiTaskProcessor)

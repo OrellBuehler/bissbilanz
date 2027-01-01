@@ -31,6 +31,7 @@ enum BackgroundRefresher {
         let supplementRepository: SupplementRepository
         let reminderRepository: ReminderRepository
         let aiTaskStore: AiTaskStore
+        let outbox: Outbox
     }
 
     private static var dependencies: Dependencies?
@@ -109,6 +110,7 @@ enum BackgroundRefresher {
     /// stop the rest — and all of them no-op in Local mode.
     static func pull(_ deps: Dependencies) async {
         await deps.syncManager.drainPendingQueue()
+        await deps.outbox.sendEverything()
         try? await deps.entryRepository.refresh(date: DateFormatting.today)
         try? await deps.goalsRepository.refresh()
         try? await deps.weightRepository.refresh()

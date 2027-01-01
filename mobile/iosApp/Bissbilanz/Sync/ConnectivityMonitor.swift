@@ -14,6 +14,9 @@ final class ConnectivityMonitor {
         didSet {
             if isOnline != oldValue {
                 onOnlineChange?(isOnline)
+                for listener in onlineListeners {
+                    listener(isOnline)
+                }
             }
         }
     }
@@ -25,6 +28,13 @@ final class ConnectivityMonitor {
     /// Invoked on the main actor whenever connectivity flips (used by the
     /// sync manager to drain when connectivity is regained).
     var onOnlineChange: ((Bool) -> Void)?
+
+    /// Called after `onOnlineChange`, in the order they were added.
+    @ObservationIgnored private var onlineListeners: [(Bool) -> Void] = []
+
+    func addOnlineListener(_ listener: @escaping (Bool) -> Void) {
+        onlineListeners.append(listener)
+    }
 
     /// Invoked on the main actor after every path update, whatever changed.
     var onPathChange: (() -> Void)?

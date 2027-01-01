@@ -321,6 +321,10 @@ enum ErrorReporter {
             // Expected once the version gate trips — the blocking screen is the
             // real signal, not a defect worth a Sentry issue per old-version user.
             return true
+        case .serverError(502, _), .serverError(503, _), .serverError(504, _):
+            // The server is down or restarting, which it reports itself. What
+            // waits for it is tried again every minute.
+            return true
         case .badRequest, .serverError, .decodingError, nil:
             return false
         }

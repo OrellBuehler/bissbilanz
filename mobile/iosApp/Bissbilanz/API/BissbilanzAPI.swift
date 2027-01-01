@@ -424,6 +424,19 @@ final class BissbilanzAPI {
         return try decodeResponse(data, httpResponse)
     }
 
+    /// Whether the server is up, as its health check says.
+    func serverAnswers() async -> Bool {
+        guard let url = try? makeURL("/api/health") else { return false }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        ClientVersionHeader.apply(to: &request)
+        guard let (_, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse
+        else { return false }
+        return (200 ..< 300).contains(http.statusCode)
+    }
+
     func executeRequestData(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         // Refresh a token already past its `exp` before spending a request on
         // it. The 401 path below still exists for everything this can't know

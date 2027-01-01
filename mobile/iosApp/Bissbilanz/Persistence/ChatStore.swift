@@ -19,27 +19,28 @@ struct ChatReplacement: Equatable {
     let route: ChatRoute
 }
 
-/// A message on its way: on screen at once, and kept with its id until the
-/// server took it, so a retry after a failure that never got an answer is
-/// answered from the first attempt instead of starting a second run.
+/// A message the server does not have yet: on screen at once, and kept on the
+/// device with its id until the server took it, so a retry after a failure that
+/// never got an answer is answered from the first attempt instead of starting a
+/// second run.
 struct ChatPendingMessage: Identifiable, Equatable {
     enum State: Equatable {
         case sending
+        /// Goes out by itself once the server can be reached.
+        case waiting
         case failed(ChatNotice)
     }
 
-    let id: UUID
+    let id: String
     /// The idempotency key: reused by every retry of this message.
     var messageId: String
     let conversationId: String
     let text: String
     let images: [UIImage]
-    /// The uploaded photos, once uploaded, so a retry does not upload again.
-    var imageFilenames: [String]?
     let context: ChatMessageContext
     var state: State
-    /// The last attempt failed after the request went out without an answer
-    /// to read: the message may be on the server already.
+    /// An earlier attempt went out without an answer to read: the message may
+    /// be on the server already.
     var mayHaveLanded = false
     /// Sent by "Try again" (`ChatStore.retryAnswer`) rather than typed.
     var isRetry = false
@@ -62,6 +63,14 @@ enum ChatDetailState: Equatable {
     case missing
 }
 
+/// The open conversation is not what the server has now: it could not be
+/// reached.
+enum ChatSavedCopy: Equatable {
+    case shown
+    /// Nothing of it is on this device.
+    case missing
+}
+
 /// How the open conversation follows its run.
 enum ChatConnection: Equatable {
     case idle
@@ -76,23 +85,25 @@ private struct ChatEventHeader: Decodable {
     let seq: Int
 }
 
-/// The assistant chat, in memory: the conversation list and the open
-/// conversation, folded from its read and the events after it. Chat is online
-/// only; nothing here goes through the sync queue. The open conversation
-/// follows its run over server-sent events, falls back to polling when the
-/// stream keeps failing, and stops once no run is active and no message waits
-/// for one, or the screen closes; a run left behind, and the messages waiting
-/// behind it, are watched quietly until they end, for the data they change.
+/// The assistant chat: the conversation list and the open conversation, folded
+/// from its read and the events after it. What the user writes, renames or
+/// deletes goes through the app's `Outbox` and waits there while the server
+/// cannot be reached; the list and the chats read last stay readable meanwhile
+/// (`SnapshotStore`). The open conversation follows its run over server-sent
+/// events, falls back to polling when the stream keeps failing, and stops once
+/// no run is active and no message waits for one, or the screen closes; a run
+/// left behind, and the messages waiting behind it, are watched quietly until
+/// they end, for the data they change.
 @MainActor
 @Observable
 final class ChatStore {
     private let api: BissbilanzAPI
     private let appMode: AppModeManager
     private let preferences: PreferencesRepository
+    private let outbox: Outbox
+    private let snapshots: SnapshotStore
     private let defaults: UserDefaults
 
-    /// Uploads the offline queue before a send, so the assistant sees local edits.
-    @ObservationIgnored var prepareToSend: (@MainActor () async -> Void)?
     /// Runs the refreshes a plan names; set once by the app. The second
     /// argument says whether the account the plan belongs to is still the
     /// signed-in one, so nothing of an old account is written after sign-out.
@@ -112,13 +123,21 @@ final class ChatStore {
     nonisolated static let watchPollInterval: TimeInterval = 5
     nonisolated static let watchLimit: TimeInterval = 20 * 60
     nonisolated static let unreadableEventType = "unreadable"
-    nonisolated static let photoMaxDimension: CGFloat = 1024
-    nonisolated static let photoQuality: CGFloat = 0.75
+    /// A server silent for this long does not keep back a chat that is on the
+    /// device.
+    nonisolated static let copyAfter: TimeInterval = 3
+    nonisolated static let firstCatchUp: TimeInterval = 10
+    nonisolated static let maxCatchUp: TimeInterval = 60
+    nonisolated static let discardCheckLimit: TimeInterval = 5
+    private nonisolated static let listSnapshot = "chats"
 
     // MARK: - State
 
-    private(set) var conversations: [ChatConversationListItem] = []
+    /// The list as the server had it at the last read.
+    private var listed: [ChatConversationListItem] = []
     private(set) var hasLoadedList = false
+    /// The server could not be reached at the last read of the list.
+    private(set) var isListOutOfReach = false
     private(set) var listNotice: ChatNotice?
 
     private(set) var openId: String?
@@ -126,7 +145,8 @@ final class ChatStore {
     private(set) var transcript = ChatTranscript()
     private(set) var detailState: ChatDetailState = .idle
     private(set) var connection: ChatConnection = .idle
-    private(set) var pending: [ChatPendingMessage] = []
+    /// Set while the conversation on screen is not what the server has now.
+    private(set) var savedCopy: ChatSavedCopy?
     /// A failure outside a send: a cancel, a re-read, the stream giving up, a
     /// run that ended without an answer.
     private(set) var notice: ChatNotice?
@@ -154,6 +174,8 @@ final class ChatStore {
     @ObservationIgnored private var account = 0
     @ObservationIgnored private var followTask: Task<Void, Never>?
     @ObservationIgnored private var followToken = 0
+    /// Reads the open conversation again until the server answers.
+    @ObservationIgnored private var catchUpTask: Task<Void, Never>?
     /// Failed streams or polls in a row; an arriving event resets it.
     @ObservationIgnored private var followFailures = 0
     /// Set when the stream failed: polling stands in until then.
@@ -164,8 +186,6 @@ final class ChatStore {
     /// The last accepted send per conversation, so a read that started before
     /// it cannot drop the message it just showed.
     @ObservationIgnored private var lastAccepted: [String: ChatMessageQueuedResponse] = [:]
-    /// Keeps a send going for the time iOS grants after leaving the app.
-    @ObservationIgnored private var sendTasks: [UUID: UIBackgroundTaskIdentifier] = [:]
     @ObservationIgnored private var flushTask: Task<Void, Never>?
     @ObservationIgnored private(set) var refreshTask: Task<Void, Never>?
 
@@ -173,13 +193,23 @@ final class ChatStore {
         api: BissbilanzAPI,
         appMode: AppModeManager,
         preferences: PreferencesRepository,
+        outbox: Outbox,
+        snapshots: SnapshotStore,
         defaults: UserDefaults = .standard
     ) {
         self.api = api
         self.appMode = appMode
         self.preferences = preferences
+        self.outbox = outbox
+        self.snapshots = snapshots
         self.defaults = defaults
         drafts = defaults.dictionary(forKey: Self.draftsKey) as? [String: String] ?? [:]
+        outbox.handle(self)
+        outbox.connectivity.addOnlineListener { [weak self] online in
+            if online {
+                self?.catchUpNow()
+            }
+        }
     }
 
     private func isCurrent(_ account: Int) -> Bool {
@@ -208,9 +238,11 @@ final class ChatStore {
         capability?.queue == true
     }
 
-    /// The open conversation holds as many waiting messages as it can.
+    /// As many messages wait, here and on the server, as the server takes.
     func isQueueFull(in conversationId: String) -> Bool {
-        openId == conversationId && transcript.queued.count >= ChatLimits.maxQueuedMessages
+        let onServer = openId == conversationId ? transcript.queued.count : 0
+        let onDevice = pending.count { $0.conversationId == conversationId }
+        return onServer + onDevice >= ChatLimits.maxQueuedMessages
     }
 
     /// Known to have no chat yet, as opposed to a list not loaded or failed.
@@ -223,9 +255,132 @@ final class ChatStore {
         preferences.updateChatCapability(capability)
     }
 
-    /// A message for the conversation is still on its way.
-    func isSending(in conversationId: String) -> Bool {
-        pending.contains { $0.conversationId == conversationId && $0.state == .sending }
+    // MARK: - What waits for the server
+
+    nonisolated static func lane(_ conversationId: String) -> String {
+        "chat:\(conversationId)"
+    }
+
+    /// The messages of every chat the server does not have yet, oldest first.
+    var pending: [ChatPendingMessage] {
+        outbox.items.compactMap { item in
+            guard let message = item.payload.chatMessage, !isShown(message) else { return nil }
+            return ChatPendingMessage(
+                id: item.id,
+                messageId: message.messageId,
+                conversationId: message.conversationId,
+                text: message.text,
+                images: outbox.images(of: item.id),
+                context: message.context,
+                state: Self.state(of: item),
+                mayHaveLanded: item.attempts > 0 && !(400 ..< 500).contains(item.refusal?.status ?? 0),
+                isRetry: message.isRetry
+            )
+        }
+    }
+
+    /// The open conversation shows it as the server's already.
+    private func isShown(_ message: OutboxChatMessage) -> Bool {
+        openId == message.conversationId && (
+            transcript.messages.contains { $0.id == message.messageId }
+                || transcript.queued.contains { $0.id == message.messageId }
+        )
+    }
+
+    private nonisolated static func state(of item: OutboxItem) -> ChatPendingMessage.State {
+        switch item.phase {
+        case .sending: .sending
+        case .waiting: .waiting
+        case .refused: .failed(item.refusal.map { ChatNotice.forRefusal($0) } ?? .failed)
+        }
+    }
+
+    /// For the list's row of a chat with messages that did not go out.
+    func unsentPhase(in conversationId: String) -> OutboxPhase? {
+        let phases = outbox.items.filter { $0.payload.chatMessage?.conversationId == conversationId }.map(\.phase)
+        if phases.contains(.refused) { return .refused }
+        return phases.contains(.waiting) ? .waiting : nil
+    }
+
+    /// The chats, most recently active first, as they will be once what waits
+    /// here is through.
+    var conversations: [ChatConversationListItem] {
+        Self.withWaiting(listed, from: outbox.items)
+    }
+
+    nonisolated static func withWaiting(
+        _ known: [ChatConversationListItem],
+        from items: [OutboxItem]
+    ) -> [ChatConversationListItem] {
+        let knownIds = Set(known.map(\.id))
+        var unsent: [String: ChatConversationListItem] = [:]
+        var order: [String] = []
+        var deleted: Set<String> = []
+        var titles: [String: String?] = [:]
+        for item in items {
+            switch item.payload {
+            case let .chatDelete(id):
+                deleted.insert(id)
+            case let .chatRename(id, title):
+                titles.updateValue(title, forKey: id)
+            case let .chatMessage(message) where message.createsConversation && item.phase != .sending:
+                let id = message.conversationId
+                guard !knownIds.contains(id), unsent[id] == nil else { continue }
+                let written = DateFormatting.isoDateTimeString(from: item.createdAt)
+                order.append(id)
+                unsent[id] = ChatConversationListItem(
+                    id: id,
+                    title: String(message.text.prefix(unsentTitleLength)),
+                    createdAt: written,
+                    updatedAt: written,
+                    lastMessageAt: written,
+                    lastSeq: 0,
+                    activeRun: nil
+                )
+            case .chatMessage, .aiMeal, .aiReply, .aiChange:
+                continue
+            }
+        }
+        guard !order.isEmpty || !deleted.isEmpty || !titles.isEmpty else { return known }
+        let all = order.reversed().compactMap { unsent[$0] } + known
+        return all.filter { !deleted.contains($0.id) }.map { item in
+            guard let title = titles[item.id] else { return item }
+            var renamed = item
+            renamed.title = title
+            return renamed
+        }
+    }
+
+    private nonisolated static let unsentTitleLength = 80
+
+    /// Exists on this device only so far.
+    private func isUnsent(_ conversationId: String) -> Bool {
+        guard !knownIds.contains(conversationId) else { return false }
+        return outbox.items.contains { item in
+            guard let message = item.payload.chatMessage else { return false }
+            return message.conversationId == conversationId && message.createsConversation
+        }
+    }
+
+    func title(of conversationId: String) -> String? {
+        for item in outbox.items.reversed() {
+            if case let .chatRename(id, title) = item.payload, id == conversationId {
+                return title
+            }
+        }
+        if openId == conversationId, let title = conversation?.title {
+            return title
+        }
+        return conversations.first { $0.id == conversationId }?.title
+    }
+
+    /// The server has these messages: an attempt that seemed to fail went through.
+    private func settleLanded(_ messageIds: Set<String>) {
+        let landed = outbox.items.filter { item in
+            guard let message = item.payload.chatMessage, !item.inFlight else { return false }
+            return messageIds.contains(message.messageId)
+        }
+        outbox.remove(landed.map(\.id))
     }
 
     // MARK: - Drafts
@@ -304,17 +459,40 @@ final class ChatStore {
     func loadConversations() async {
         guard !appMode.isLocal else { return }
         let account = self.account
+        await showListCopy()
         do {
             let response = try await api.listChatConversations()
             guard isCurrent(account) else { return }
-            conversations = Self.sortedNewestFirst(response.conversations)
             knownIds.formUnion(response.conversations.map(\.id))
+            show(Self.sortedNewestFirst(response.conversations))
             listNotice = nil
+            isListOutOfReach = false
         } catch {
             guard isCurrent(account) else { return }
             listNotice = ChatNotice.forFailure(error)
+            isListOutOfReach = Outage.isOutage(error)
         }
         hasLoadedList = true
+    }
+
+    /// The list an earlier run of the app read last, until this one has its own.
+    private func showListCopy() async {
+        guard !hasLoadedList, listed.isEmpty else { return }
+        let account = self.account
+        guard let copy = await snapshots.load([ChatConversationListItem].self, from: Self.listSnapshot),
+              isCurrent(account), !hasLoadedList, listed.isEmpty
+        else { return }
+        knownIds.formUnion(copy.map(\.id))
+        listed = copy.map { item in
+            var item = item
+            item.activeRun = nil
+            return item
+        }
+    }
+
+    private func show(_ conversations: [ChatConversationListItem]) {
+        listed = conversations
+        snapshots.save(conversations, as: Self.listSnapshot)
     }
 
     nonisolated static func sortedNewestFirst(_ items: [ChatConversationListItem]) -> [ChatConversationListItem] {
@@ -331,43 +509,37 @@ final class ChatStore {
             maxUTF16: ChatLimits.maxTitleLength
         )
         let newTitle: String? = trimmed.isEmpty ? nil : trimmed
-        let account = self.account
-        do {
-            let renamed: ChatConversation
-            if knownIds.contains(id) {
-                renamed = try await api.renameChatConversation(id: id, title: newTitle)
-            } else {
-                renamed = try await api.createChatConversation(id: id, title: newTitle)
-            }
-            guard isCurrent(account) else { return nil }
-            knownIds.insert(id)
-            remember(renamed)
-            return nil
-        } catch {
-            return ChatNotice.forFailure(error)
+        let payload = OutboxPayload.chatRename(conversationId: id, title: newTitle)
+        switch await outbox.submitAndWait(lane: Self.lane(id), payload: payload) {
+        case .sent, .waiting: return nil
+        case let .refused(refusal): return ChatNotice.forRefusal(refusal)
         }
     }
 
+    /// Deletes a chat with everything that waits for it; one the server never
+    /// saw is simply forgotten.
     func deleteConversation(id: String) async -> ChatNotice? {
-        let account = self.account
-        if knownIds.contains(id) {
-            do {
-                try await api.deleteChatConversation(id: id)
-            } catch let failure as ChatFailure where failure.rejection?.status == 404 {
-                ErrorReporter.addBreadcrumb("Chat already deleted", category: "chat", data: ["status": 404])
-            } catch {
-                return ChatNotice.forFailure(error)
+        let waiting = outbox.items.filter { $0.lane == Self.lane(id) }
+        let isOnDeviceOnly = !knownIds.contains(id) && waiting.allSatisfy { item in
+            item.attempts == 0 && item.payload.chatMessage?.createsConversation != false
+        }
+        outbox.remove(waiting.map(\.id))
+        if !isOnDeviceOnly {
+            let payload = OutboxPayload.chatDelete(conversationId: id)
+            if case let .refused(refusal) = await outbox.submitAndWait(lane: Self.lane(id), payload: payload) {
+                return ChatNotice.forRefusal(refusal)
             }
         }
-        guard isCurrent(account) else { return nil }
         forget(id)
         return nil
     }
 
     private func forget(_ id: String) {
-        conversations.removeAll { $0.id == id }
+        if listed.contains(where: { $0.id == id }) {
+            show(listed.filter { $0.id != id })
+        }
+        snapshots.remove(SnapshotStore.chatName(id))
         knownIds.remove(id)
-        pending.removeAll { $0.conversationId == id }
         setDraft("", for: id)
         attachmentDrafts[id] = nil
         if arrivingPhotos?.conversationId == id {
@@ -379,6 +551,7 @@ final class ChatStore {
         openGeneration += 1
         transcript = ChatTranscript()
         conversation = nil
+        savedCopy = nil
         detailState = .missing
     }
 
@@ -387,12 +560,13 @@ final class ChatStore {
         if openId == conversation.id {
             self.conversation = conversation
         }
-        if let index = conversations.firstIndex(where: { $0.id == conversation.id }) {
-            conversations[index].title = conversation.title
-            conversations[index].lastMessageAt = conversation.lastMessageAt
-            conversations[index].updatedAt = conversation.updatedAt
+        var next = listed
+        if let index = next.firstIndex(where: { $0.id == conversation.id }) {
+            next[index].title = conversation.title
+            next[index].lastMessageAt = conversation.lastMessageAt
+            next[index].updatedAt = conversation.updatedAt
         } else {
-            conversations.insert(ChatConversationListItem(
+            next.insert(ChatConversationListItem(
                 id: conversation.id,
                 title: conversation.title,
                 createdAt: conversation.createdAt,
@@ -402,11 +576,12 @@ final class ChatStore {
                 activeRun: nil
             ), at: 0)
         }
+        show(next)
     }
 
     private func updateListRun(_ conversationId: String, run: ChatRun?) {
-        guard let index = conversations.firstIndex(where: { $0.id == conversationId }) else { return }
-        conversations[index].activeRun = run?.isActive == true ? run : nil
+        guard let index = listed.firstIndex(where: { $0.id == conversationId }) else { return }
+        listed[index].activeRun = run?.isActive == true ? run : nil
     }
 
     // MARK: - Opening and following
@@ -423,12 +598,13 @@ final class ChatStore {
             openId = route.id
             transcript = ChatTranscript()
             conversation = nil
+            savedCopy = nil
             notice = nil
             actionNotices = [:]
             isCancelling = false
             detailState = .idle
         }
-        if route.isNew, !knownIds.contains(route.id) {
+        if isUnsent(route.id) || (route.isNew && !knownIds.contains(route.id)) {
             detailState = .loaded
             return
         }
@@ -443,6 +619,7 @@ final class ChatStore {
         if transcript.isRunActive || !transcript.waitingIds.isEmpty {
             watchRun(in: conversationId, after: transcript.lastSeq, waiting: transcript.waitingIds)
         }
+        saveCopy()
         isVisible = false
         openGeneration += 1
         stopFollowing()
@@ -451,7 +628,7 @@ final class ChatStore {
     /// Back from the background: the stream died with the suspension, so the
     /// conversation is read again and followed from its new `lastSeq`.
     func resume(_ conversationId: String) async {
-        guard openId == conversationId, isVisible, knownIds.contains(conversationId) else { return }
+        guard openId == conversationId, isVisible, savedCopy != nil || knownIds.contains(conversationId) else { return }
         openGeneration += 1
         let generation = openGeneration
         stopFollowing()
@@ -476,10 +653,17 @@ final class ChatStore {
     private func reload(generation: Int, follow: Bool) async -> Bool {
         guard let id = openId else { return false }
         let account = self.account
-        let previous: ChatTranscript? = hasTranscript ? transcript : nil
+        let previous: ChatTranscript? = hasTranscript && savedCopy != .missing ? transcript : nil
+        var silence: Task<Void, Never>?
         if !hasTranscript {
             detailState = .loading
+            silence = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Self.copyAfter))
+                guard !Task.isCancelled else { return }
+                await self?.showCopy(of: id, generation: generation)
+            }
         }
+        defer { silence?.cancel() }
         do {
             let detail = try await api.getChatConversation(id: id)
             guard isCurrent(account), generation == openGeneration, openId == id else { return false }
@@ -508,12 +692,11 @@ final class ChatStore {
             remember(detail.conversation)
             updateListRun(id, run: detail.activeRun)
             adopt(detail.capability)
-            pending.removeAll { message in
-                next.messages.contains { $0.id == message.messageId }
-                    || next.queued.contains { $0.id == message.messageId }
-            }
+            settleLanded(Set(next.messages.map(\.id)).union(next.queued.map(\.id)))
             notice = nil
+            savedCopy = nil
             detailState = .loaded
+            saveCopy()
             if follow || wasFollowing {
                 followIfNeeded()
             }
@@ -522,13 +705,104 @@ final class ChatStore {
             guard isCurrent(account), generation == openGeneration, openId == id else { return false }
             let failure = ChatNotice.forFailure(error)
             if failure == .conversationMissing {
-                forget(id)
+                chatIsGone(id)
+            } else if Outage.isOutage(error) {
+                await showWithoutServer(id, generation: generation)
             } else if hasTranscript {
                 notice = failure
+                if savedCopy != nil {
+                    catchUp(generation: generation)
+                }
             } else {
                 detailState = .failed(failure)
             }
             return false
+        }
+    }
+
+    /// The server does not have the chat. Messages still waiting here start it
+    /// again.
+    private func chatIsGone(_ id: String) {
+        guard outbox.items.contains(where: { $0.payload.chatMessage?.conversationId == id }) else {
+            forget(id)
+            return
+        }
+        knownIds.remove(id)
+        transcript = ChatTranscript()
+        conversation = nil
+        savedCopy = nil
+        detailState = .loaded
+    }
+
+    // MARK: - Without the server
+
+    /// Keeps what is on screen, or shows the copy on the device, and reads the
+    /// conversation again until the server answers.
+    private func showWithoutServer(_ id: String, generation: Int) async {
+        // A follow that is running tries again by itself.
+        guard followTask == nil else { return }
+        if hasTranscript {
+            transcript.stopFollowingRun()
+            savedCopy = savedCopy ?? .shown
+        } else {
+            await showCopy(of: id, generation: generation)
+            guard generation == openGeneration, openId == id else { return }
+            if !hasTranscript {
+                savedCopy = .missing
+                detailState = .loaded
+            }
+        }
+        catchUp(generation: generation)
+    }
+
+    private func showCopy(of id: String, generation: Int) async {
+        let copy = await snapshots.load(ChatConversationDetailResponse.self, from: SnapshotStore.chatName(id))
+        guard let copy, generation == openGeneration, openId == id, !hasTranscript else { return }
+        transcript = ChatTranscript(detail: copy)
+        conversation = copy.conversation
+        knownIds.insert(id)
+        savedCopy = .shown
+        detailState = .loaded
+    }
+
+    /// Not while the assistant works: its answer is not complete then.
+    private func saveCopy() {
+        guard let conversation, conversation.id == openId, savedCopy == nil, hasTranscript,
+              !transcript.isFollowed, transcript.pendingActions.isEmpty
+        else { return }
+        let copy = ChatConversationDetailResponse(
+            conversation: conversation,
+            messages: transcript.messages,
+            pendingActions: [],
+            activeRun: nil,
+            lastSeq: transcript.lastSeq,
+            capability: nil,
+            queuedMessages: transcript.queued
+        )
+        snapshots.save(copy, as: SnapshotStore.chatName(conversation.id))
+    }
+
+    /// After a while that grows from 10 s to a minute, and as soon as the
+    /// connection is back (`catchUpNow`).
+    private func catchUp(generation: Int) {
+        guard catchUpTask == nil else { return }
+        catchUpTask = Task { [weak self] in
+            var wait = Self.firstCatchUp
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled, let self, savedCopy != nil, generation == openGeneration else { return }
+                wait = min(Self.maxCatchUp, wait * 2)
+                await reload(generation: generation, follow: true)
+            }
+        }
+    }
+
+    private func catchUpNow() {
+        if isListOutOfReach {
+            Task { await loadConversations() }
+        }
+        if savedCopy != nil, isVisible {
+            Task { await reload(generation: openGeneration, follow: true) }
         }
     }
 
@@ -538,7 +812,7 @@ final class ChatStore {
     }
 
     private func followIfNeeded() {
-        guard isVisible, followTask == nil, let id = openId, transcript.isFollowed else { return }
+        guard isVisible, savedCopy == nil, followTask == nil, let id = openId, transcript.isFollowed else { return }
         followToken += 1
         let token = followToken
         followTask = Task { [weak self] in
@@ -559,6 +833,8 @@ final class ChatStore {
         followToken += 1
         followTask?.cancel()
         followTask = nil
+        catchUpTask?.cancel()
+        catchUpTask = nil
         connection = .idle
     }
 
@@ -656,7 +932,7 @@ final class ChatStore {
             notice = ChatNotice.forFailure(error)
             return false
         case .missing:
-            forget(conversationId)
+            chatIsGone(conversationId)
             return false
         case let .wait(seconds):
             await pause(for: seconds)
@@ -818,7 +1094,7 @@ final class ChatStore {
         let effect = transcript.apply(event)
         guard effect.outcome == .applied else { return }
         if let messageId = event.message?.id ?? event.queued?.id {
-            pending.removeAll { $0.messageId == messageId }
+            settleLanded([messageId])
         }
         // Every report refreshes again: a second write to the same day (a log,
         // then a confirmed delete) must not be skipped, and `run_finished`
@@ -833,6 +1109,8 @@ final class ChatStore {
                 messageId: event.messageId
             )
             updateListRun(conversationId, run: transcript.activeRun)
+            saveCopy()
+            sendWaiting(in: conversationId)
         }
         adopt(effect.capability)
         if let code = effect.errorCode {
@@ -846,6 +1124,13 @@ final class ChatStore {
         let hasMessage = messageId.map { id in transcript.messages.contains { $0.id == id } } ?? false
         guard !hasMessage, let status, let ended = ChatNotice.forMessage(status: status, reason: reason) else { return }
         notice = ended
+    }
+
+    /// A server that does not queue took nothing while the run was active.
+    private func sendWaiting(in conversationId: String) {
+        if unsentPhase(in: conversationId) == .waiting {
+            outbox.retryNow()
+        }
     }
 
     // MARK: - A run left behind
@@ -885,6 +1170,7 @@ final class ChatStore {
                 if page.hasMore || (page.lastSeq > page.nextAfter && !page.events.isEmpty) { continue }
                 if page.activeRun?.isActive != true, waiting.isEmpty {
                     updateListRun(conversationId, run: nil)
+                    sendWaiting(in: conversationId)
                     return
                 }
                 if page.activeRun?.status == ChatRunStatus.awaitingConfirmation {
@@ -958,8 +1244,8 @@ final class ChatStore {
 
     // MARK: - Sending
 
-    /// Shows the message at once and sends it. Online only: a failure stays on
-    /// screen with a retry that reuses the same message id.
+    /// Shows the message at once and sends it behind those already waiting in
+    /// this chat.
     func send(text: String, images: [UIImage], in conversationId: String, contextDate: String?) {
         guard enqueue(text: text, images: images, in: conversationId, contextDate: contextDate) else { return }
         setDraft("", for: conversationId)
@@ -979,7 +1265,7 @@ final class ChatStore {
             isLast: true,
             run: transcript.activeRun,
             hasPending: pending.contains { $0.conversationId == conversationId } || !transcript.queued.isEmpty,
-            canSend: unavailableNotice == nil && detailState == .loaded,
+            canSend: unavailableNotice == nil && detailState == .loaded && savedCopy == nil,
             userMessages: transcript.userMessageCount
         )
         guard offers else { return }
@@ -998,56 +1284,59 @@ final class ChatStore {
         guard !appMode.isLocal, !trimmed.isEmpty, ChatLimits.length(trimmed) <= ChatLimits.maxTextLength else {
             return false
         }
-        let message = ChatPendingMessage(
-            id: UUID(),
-            messageId: UUID().uuidString.lowercased(),
+        let messageId = UUID().uuidString.lowercased()
+        let message = OutboxChatMessage(
+            messageId: messageId,
             conversationId: conversationId,
             text: trimmed,
-            images: Array(images.prefix(ChatLimits.maxPhotosPerMessage)),
-            imageFilenames: images.isEmpty ? [] : nil,
             context: ChatMessageContext(
                 date: contextDate,
                 timezone: TimeZone.current.identifier,
                 locale: L10n.currentLocale.rawValue
             ),
-            state: .sending,
+            createsConversation: !knownIds.contains(conversationId),
             isRetry: isRetry
         )
-        pending.append(message)
         notice = nil
-        Task { await deliver(message.id) }
+        outbox.submit(
+            lane: Self.lane(conversationId),
+            payload: .chatMessage(message),
+            images: Array(images.prefix(ChatLimits.maxPhotosPerMessage)),
+            id: messageId
+        )
         return true
     }
 
-    func retry(_ localId: UUID) {
-        guard let index = pending.firstIndex(where: { $0.id == localId }) else { return }
-        guard case .failed = pending[index].state else { return }
-        pending[index].state = .sending
-        Task { await deliver(localId) }
+    func retry(_ id: String) {
+        outbox.retry(id)
     }
 
-    /// Drops a message that did not go out and hands back its text and photos
-    /// for the composer. When the last attempt may have landed, the
-    /// conversation is read first: a message that did land stays (the read
-    /// shows it), and one that cannot be checked is kept, so sending the text
-    /// again cannot post it twice.
-    func discard(_ localId: UUID) async -> ChatPendingMessage? {
-        guard let message = pending.first(where: { $0.id == localId }) else { return nil }
-        if message.mayHaveLanded, knownIds.contains(message.conversationId) {
-            guard openId == message.conversationId,
-                  await reload(generation: openGeneration, follow: true)
-            else { return nil }
+    /// Takes a message that did not go out back and hands over its text and
+    /// photos for the composer. When an attempt may have landed, the
+    /// conversation is read first, as far as the server answers: a message that
+    /// did land stays (the read shows it), so sending the text again does not
+    /// post it twice.
+    func discard(_ id: String) async -> ChatPendingMessage? {
+        guard let message = pending.first(where: { $0.id == id }) else { return nil }
+        if message.mayHaveLanded, outbox.connectivity.isOnline, openId == message.conversationId,
+           knownIds.contains(message.conversationId)
+        {
+            await Outbox.wait(atMost: Self.discardCheckLimit) { [weak self] in
+                guard let self else { return }
+                await reload(generation: openGeneration, follow: true)
+            }
         }
-        guard let index = pending.firstIndex(where: { $0.id == localId }) else { return nil }
-        return pending.remove(at: index)
+        guard let found = pending.first(where: { $0.id == id }), found.state != .sending else { return nil }
+        outbox.remove([id])
+        return found
     }
 
     /// A new chat that takes over a message a full chat refused, photos included.
     /// A refused Try again hands over the question it stood for instead of
     /// itself (its photos stay with the old chat).
-    func moveToNewChat(_ localId: UUID) -> ChatRoute {
-        guard let index = pending.firstIndex(where: { $0.id == localId }) else { return startNewChat() }
-        let message = pending.remove(at: index)
+    func moveToNewChat(_ id: String) -> ChatRoute {
+        guard let message = pending.first(where: { $0.id == id }) else { return startNewChat() }
+        outbox.remove([id])
         guard message.isRetry else {
             let route = startNewChat(carrying: message.text)
             setAttachments(message.images, for: route.id)
@@ -1057,58 +1346,69 @@ final class ChatStore {
         return startNewChat(carrying: question)
     }
 
-    private func updatePending(_ localId: UUID, _ change: (inout ChatPendingMessage) -> Void) {
-        guard let index = pending.firstIndex(where: { $0.id == localId }) else { return }
-        change(&pending[index])
-    }
-
-    private func deliver(_ localId: UUID) async {
-        guard var message = pending.first(where: { $0.id == localId }) else { return }
-        let account = self.account
-        // The store owns the send, so leaving the screen does not cancel it;
-        // this keeps it going for the seconds iOS grants after leaving the app.
-        sendTasks[localId] = UIApplication.shared.beginBackgroundTask(withName: "chat-send") { [weak self] in
-            self?.endSendTask(localId)
-        }
-        defer { endSendTask(localId) }
-        var sending = false
+    private func deliver(_ item: OutboxItem, _ waiting: OutboxChatMessage) async throws -> OutboxAnswer {
+        let conversationId = waiting.conversationId
         do {
-            if !knownIds.contains(message.conversationId) {
-                let created = try await api.createChatConversation(id: message.conversationId)
-                guard isCurrent(account) else { return }
-                knownIds.insert(created.id)
-                remember(created)
+            var message = waiting
+            if message.createsConversation {
+                if !knownIds.contains(conversationId) {
+                    try await create(conversationId)
+                }
+                message.createsConversation = false
+                outbox.revise(item.id, .chatMessage(message))
             }
-            await prepareToSend?()
-            if message.imageFilenames == nil {
-                let filenames = try await upload(message.images)
-                guard isCurrent(account) else { return }
-                message.imageFilenames = filenames
-                updatePending(localId) { $0.imageFilenames = filenames }
+            let photos = try await outbox.photoNames(for: item)
+            let response = try await post(message, photos: photos, as: item)
+            return { [weak self] in
+                self?.accept(response, in: conversationId)
             }
-            let filenames = message.imageFilenames ?? []
-            sending = true
-            let response = try await post(
-                ChatMessageCreate(
-                    id: message.messageId,
-                    text: message.text,
-                    imageFilenames: filenames.isEmpty ? nil : filenames,
-                    context: message.context
-                ),
-                to: message.conversationId
-            )
-            guard isCurrent(account) else { return }
-            pending.removeAll { $0.id == message.id }
-            accept(response, in: message.conversationId)
         } catch {
-            guard isCurrent(account) else { return }
-            fail(localId, message: message, error: error, afterSending: sending)
+            noteFailedSend(error, in: conversationId)
+            throw error
         }
     }
 
-    private func endSendTask(_ localId: UUID) {
-        guard let token = sendTasks.removeValue(forKey: localId) else { return }
-        UIApplication.shared.endBackgroundTask(token)
+    private func create(_ conversationId: String) async throws {
+        let account = self.account
+        let created = try await api.createChatConversation(id: conversationId)
+        guard isCurrent(account) else { throw CancellationError() }
+        knownIds.insert(created.id)
+        remember(created)
+    }
+
+    private func post(_ message: OutboxChatMessage, photos: [String], as item: OutboxItem) async throws
+        -> ChatMessageQueuedResponse
+    {
+        var message = message
+        let isLate = outbox.isLate(item)
+        var context = message.context
+        if isLate {
+            context.writtenAt = DateFormatting.isoDateTimeString(from: item.createdAt)
+        }
+        func request() -> ChatMessageCreate {
+            ChatMessageCreate(
+                id: message.messageId,
+                text: message.text,
+                imageFilenames: photos.isEmpty ? nil : photos,
+                context: context
+            )
+        }
+        do {
+            return try await post(request(), to: message.conversationId)
+        } catch let failure as ChatFailure {
+            switch failure.rejection?.code {
+            case "message_id_conflict"?:
+                message.messageId = UUID().uuidString.lowercased()
+                outbox.revise(item.id, .chatMessage(message))
+            case "conversation_not_found"? where isLate || item.attempts > 1:
+                // Deleted elsewhere while the message waited: what the user
+                // wrote still counts.
+                try await create(message.conversationId)
+            default:
+                throw failure
+            }
+        }
+        return try await post(request(), to: message.conversationId)
     }
 
     /// To the queue on a server that has one, so a busy assistant takes it too.
@@ -1126,10 +1426,11 @@ final class ChatStore {
         if let run = response.run {
             updateListRun(conversationId, run: run)
         }
-        if let index = conversations.firstIndex(where: { $0.id == conversationId }) {
-            conversations[index].lastMessageAt = response.message?.createdAt ?? conversations[index].lastMessageAt
-            let untitled = conversations[index].title == nil
-            conversations = Self.sortedNewestFirst(conversations)
+        if let index = listed.firstIndex(where: { $0.id == conversationId }) {
+            var next = listed
+            next[index].lastMessageAt = response.message?.createdAt ?? next[index].lastMessageAt
+            let untitled = next[index].title == nil
+            show(Self.sortedNewestFirst(next))
             if untitled {
                 // The first message names the chat on the server.
                 Task { await loadConversations() }
@@ -1145,7 +1446,9 @@ final class ChatStore {
             watchSent(response, in: conversationId)
         }
         guard openId == conversationId else { return }
-        if let run = response.run, !run.isActive {
+        if savedCopy != nil {
+            catchUpNow()
+        } else if let run = response.run, !run.isActive {
             // A retry answered from the first attempt, whose run already
             // ended; one that ended before it had an answer says how.
             Task {
@@ -1173,61 +1476,15 @@ final class ChatStore {
         }
     }
 
-    private func fail(_ localId: UUID, message: ChatPendingMessage, error: Error, afterSending: Bool) {
-        let failure = ChatNotice.forFailure(error)
+    private func noteFailedSend(_ error: Error, in conversationId: String) {
         let rejection = (error as? ChatFailure)?.rejection
-        let mayHaveLanded = afterSending && Self.mayHaveLanded(error)
-        updatePending(localId) { $0.mayHaveLanded = mayHaveLanded }
         adopt(rejection?.body?.capability)
-        if rejection?.code == "message_id_conflict" {
-            updatePending(localId) { $0.messageId = UUID().uuidString.lowercased() }
-        }
-        updatePending(localId) { $0.state = .failed(failure) }
-        if rejection?.code == "run_active" || rejection?.code == "queue_full", openId == message.conversationId {
+        // Something runs or waits there that the chat on screen does not show.
+        if rejection?.code == "run_active" || rejection?.code == "queue_full", openId == conversationId, isVisible,
+           !transcript.isFollowed
+        {
             Task { await reload(generation: openGeneration, follow: true) }
         }
-        ErrorReporter.addBreadcrumb("Chat message not sent", category: "chat", data: [
-            "reason": ErrorReporter.reason(for: error),
-            "code": rejection?.code ?? "none",
-            "photo_count": message.images.count
-        ])
-    }
-
-    /// No answer to read (the connection dropped, a 5xx, an unreadable body):
-    /// the server may have taken the message. A coded rejection, a 401 or an
-    /// update gate means it did not.
-    nonisolated static func mayHaveLanded(_ error: Error) -> Bool {
-        switch error as? ChatFailure {
-        case let .rejected(rejection):
-            return rejection.status >= 500
-        case .transport(.unauthorized), .transport(.updateRequired):
-            return false
-        case .transport:
-            return true
-        case nil:
-            return !(error is CancellationError)
-        }
-    }
-
-    /// The same photo path as an AI task: encoded off the main thread at the
-    /// size the server keeps, uploaded in one request.
-    private func upload(_ images: [UIImage]) async throws -> [String] {
-        guard !images.isEmpty else { return [] }
-        let maxDimension = Self.photoMaxDimension
-        let quality = Self.photoQuality
-        let encoded: [Data] = await Task.detached(priority: .userInitiated) {
-            images.compactMap { $0.downscaledJPEGData(maxDimension: maxDimension, quality: quality) }
-        }.value
-        if encoded.count != images.count {
-            ErrorReporter.captureWarning("Chat photos dropped while encoding", context: [
-                "picked": images.count,
-                "encoded": encoded.count
-            ])
-        }
-        guard !encoded.isEmpty else { return [] }
-        return try await api.uploadAiTaskPhotos(
-            encoded.enumerated().map { (data: $0.element, filename: "chat_\($0.offset).jpg") }
-        )
     }
 
     // MARK: - Waiting messages
@@ -1242,7 +1499,7 @@ final class ChatStore {
         resendingIds.insert(id)
         notice = nil
         defer { resendingIds.remove(id) }
-        await prepareToSend?()
+        await outbox.prepareToSend?()
         guard isCurrent(account) else { return }
         do {
             let response = try await api.queueChatMessage(
@@ -1351,7 +1608,8 @@ final class ChatStore {
     // MARK: - Account
 
     /// Forgets everything that belongs to the account; called on sign-out and
-    /// a mode change. Work still out for it drops its result.
+    /// a mode change. Work still out for it drops its result. What waits goes
+    /// with `Outbox.clear`.
     func resetAccountState() {
         account += 1
         stopFollowing()
@@ -1363,16 +1621,18 @@ final class ChatStore {
         flushTask?.cancel()
         flushTask = nil
         pendingPlan = ChatRefreshPlan()
+        snapshots.clear()
         followFailures = 0
         pollingUntil = nil
-        conversations = []
+        listed = []
+        isListOutOfReach = false
         hasLoadedList = false
         listNotice = nil
         openId = nil
         conversation = nil
         transcript = ChatTranscript()
         detailState = .idle
-        pending = []
+        savedCopy = nil
         notice = nil
         actionsInFlight = []
         actionNotices = [:]
@@ -1386,5 +1646,85 @@ final class ChatStore {
         replacement = nil
         arrivingPhotos = nil
         defaults.removeObject(forKey: Self.draftsKey)
+    }
+}
+
+// MARK: - The outbox
+
+extension ChatStore: OutboxSender {
+    func sends(_ payload: OutboxPayload) -> Bool {
+        switch payload {
+        case .chatMessage, .chatRename, .chatDelete: true
+        case .aiMeal, .aiReply, .aiChange: false
+        }
+    }
+
+    func send(_ item: OutboxItem) async throws -> OutboxAnswer {
+        switch item.payload {
+        case let .chatMessage(message):
+            return try await deliver(item, message)
+        case let .chatRename(conversationId, title):
+            let renamed = try await rename(conversationId, to: title)
+            return { [weak self] in
+                self?.knownIds.insert(conversationId)
+                self?.remember(renamed)
+            }
+        case let .chatDelete(conversationId):
+            do {
+                try await api.deleteChatConversation(id: conversationId)
+            } catch let failure as ChatFailure where failure.rejection?.status == 404 {
+                ErrorReporter.addBreadcrumb("Chat already deleted", category: "chat", data: ["status": 404])
+            }
+            return { [weak self] in self?.forget(conversationId) }
+        case .aiMeal, .aiReply, .aiChange:
+            return {}
+        }
+    }
+
+    /// A chat not known yet may not exist: creating it answers with the one
+    /// that does.
+    private func rename(_ conversationId: String, to title: String?) async throws -> ChatConversation {
+        if !knownIds.contains(conversationId) {
+            let created = try await api.createChatConversation(id: conversationId, title: title)
+            if created.title == title { return created }
+        }
+        return try await api.renameChatConversation(id: conversationId, title: title)
+    }
+
+    /// A busy assistant and a full queue only need time; the daily limit is for
+    /// the user to know.
+    func refusal(of _: OutboxItem, after error: Error, isLast: Bool) -> OutboxRefusal? {
+        let rejection = (error as? ChatFailure)?.rejection
+        switch rejection?.code {
+        case "run_active"?, "queue_full"?:
+            return nil
+        case "daily_limit_reached"?:
+            break
+        default:
+            if Outage.isOutage(error) { return nil }
+            guard isLast || (400 ..< 500).contains(Outage.status(of: error) ?? 0) else { return nil }
+        }
+        return OutboxRefusal(
+            code: rejection?.code ?? Self.failedCode,
+            status: Outage.status(of: error),
+            message: rejection?.code == nil ? nil : rejection?.body?.error,
+            retryAfter: rejection?.retryAfter
+        )
+    }
+
+    private static let failedCode = "failed"
+
+    func refusedLate(_ item: OutboxItem) {
+        guard let message = item.payload.chatMessage else {
+            // The chat was deleted elsewhere, or the title is not one: nothing
+            // for the user to do.
+            outbox.remove([item.id])
+            Task { await loadConversations() }
+            return
+        }
+        let isOnScreen = openId == message.conversationId && isVisible
+            && UIApplication.shared.applicationState == .active
+        guard !isOnScreen else { return }
+        Task { await AiTaskNotifier.notifyChatMessageRefused(text: message.text) }
     }
 }

@@ -85,6 +85,11 @@ struct ChatTranscript: Equatable, Sendable {
         activeRun?.isActive == true
     }
 
+    /// The server is out of reach: whether the run still works is not known.
+    mutating func stopFollowingRun() {
+        activeRun = nil
+    }
+
     /// The waiting messages that go on by themselves, without the user.
     var waitingIds: Set<String> {
         Set(queued.filter { $0.holdReason == nil }.map(\.id))
