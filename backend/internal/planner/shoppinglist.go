@@ -190,10 +190,7 @@ func rebuildInput(ctx context.Context, tx db.Q, userID string, period Period) (m
 		in.Items = append(in.Items, item)
 	}
 	// At most one new item per food a meal needs.
-	in.IDs = make([]string, len(meals)+len(ingredients)+len(items))
-	for i := range in.IDs {
-		in.IDs[i] = auth.NewUUID()
-	}
+	in.IDs = auth.AscendingUUIDs(len(meals) + len(ingredients) + len(items))
 	return in, nil
 }
 
@@ -220,8 +217,9 @@ func AddItems(ctx context.Context, userID string, texts any) ([]mealplan.Shoppin
 	}
 	prefs := planPrefs(list.Prefs)
 	var items []mealplan.ShoppingItem
-	for _, t := range data.Items {
-		if item, ok := mealplan.OwnShoppingItem(t, auth.NewUUID(), prefs); ok {
+	ids := auth.AscendingUUIDs(len(data.Items))
+	for i, t := range data.Items {
+		if item, ok := mealplan.OwnShoppingItem(t, ids[i], prefs); ok {
 			items = append(items, item)
 		}
 	}

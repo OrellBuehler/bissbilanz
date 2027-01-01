@@ -9,6 +9,7 @@ import (
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/auth"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/foods"
@@ -345,18 +346,15 @@ func PlanMeals(ctx context.Context, userID string, meals any) ([]Meal, error) {
 	}
 	var out []Meal
 	err := app.DB().Tx(ctx, func(tx *db.Tx) error {
-		var ids []string
-		for index, meal := range parsed.Get("meals").([]any) {
-			id, err := planOne(ctx, tx, userID, meal.(*js.Object))
-			if err != nil {
+		meals := parsed.Get("meals").([]any)
+		ids := auth.AscendingUUIDs(len(meals))
+		for index, meal := range meals {
+			if err := planOne(ctx, tx, userID, ids[index], meal.(*js.Object)); err != nil {
 				var refused *api.Error
 				if errors.As(err, &refused) {
 					return api.Fail(refused.Status, fmt.Sprintf("meals[%d]: %s", index, refused.Message))
 				}
 				return err
-			}
-			if id != "" {
-				ids = append(ids, id)
 			}
 		}
 		var err error
@@ -369,19 +367,20 @@ func PlanMeals(ctx context.Context, userID string, meals any) ([]Meal, error) {
 	return out, nil
 }
 
-func planOne(ctx context.Context, q db.Q, userID string, meal *js.Object) (string, error) {
+func planOne(ctx context.Context, q db.Q, userID, id string, meal *js.Object) error {
 	fields := meal.Clone()
-	fields.Delete("id")
+	fields.Set("id", id)
 	if cook := text(fields, "leftoverOfId"); cook != nil && *cook != "" {
 		found, err := findDish(ctx, q, userID, *cook)
 		if err != nil {
-			return "", err
+			return err
 		}
 		if found == nil {
-			return "", api.Fail(404, "Planned meal of leftoverOfId not found")
+			return api.Fail(404, "Planned meal of leftoverOfId not found")
 		}
 	}
-	return writeMeal(ctx, q, userID, fields, nil)
+	_, err := writeMeal(ctx, q, userID, fields, nil)
+	return err
 }
 
 // Update is updatePlannedMeal. It returns nil when there is no such meal or a

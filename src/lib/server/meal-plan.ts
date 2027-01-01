@@ -13,6 +13,7 @@ import {
 	type SQLWrapper
 } from 'drizzle-orm';
 import { z } from 'zod';
+import { ascendingIds } from '$lib/server/ascending-ids';
 import { getDB } from '$lib/server/db';
 import { foodEntries, foods, plannedMeals, recipes } from '$lib/server/schema';
 import { plannedMealUpdateSchema, plannedMealUpsertSchema } from '$lib/server/validation';
@@ -285,15 +286,14 @@ const plannedMealsSchema = z.object({
 export const planMeals = (userId: string, meals: unknown[]): Promise<Result<PlannedMealView[]>> =>
 	withValidation(plannedMealsSchema, { meals }, (data) =>
 		getDB().transaction(async (tx) => {
-			const ids: string[] = [];
+			const ids = ascendingIds(data.meals.length);
 			for (const [index, meal] of data.meals.entries()) {
 				try {
-					const { id: _id, ...fields } = meal;
+					const fields = { ...meal, id: ids[index] };
 					if (fields.leftoverOfId && !(await findDish(tx, userId, fields.leftoverOfId))) {
 						throw new ApiError(404, 'Planned meal of leftoverOfId not found');
 					}
-					const id = await writePlannedMeal(tx, userId, fields);
-					if (id) ids.push(id);
+					await writePlannedMeal(tx, userId, fields);
 				} catch (error) {
 					if (!(error instanceof ApiError)) throw error;
 					throw new ApiError(error.status, `meals[${index}]: ${error.message}`);
