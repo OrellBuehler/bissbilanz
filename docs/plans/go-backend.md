@@ -154,7 +154,7 @@ would end it. The built image `bissbilanz-trial` stays.
 ## Keeping both the same
 
 Every change to the server is made in TypeScript and in Go in the same pull request (`CLAUDE.md`, "Go
-backend"). A missed port shows up as a failing comparison or a stale generated file: regenerate (see
+backend"), except for the workouts (below). A missed port shows up as a failing comparison or a stale generated file: regenerate (see
 the README), port the change, compare again. New tables or routes appear in the coverage list.
 
 ## What only the Go server has
