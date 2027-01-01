@@ -350,7 +350,7 @@
 						planned={stillPlanned}
 					/>
 				{/if}
-				{#if isToday}
+				{#if isToday && userPrefs && (userPrefs.showRatingPromptWidget ?? true)}
 					<RatingPrompt today={activeDate} />
 				{/if}
 				{#each isLg ? mainOrder : order as key (key)}

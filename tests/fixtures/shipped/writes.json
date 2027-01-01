@@ -478,6 +478,25 @@
 			"changes": {
 				"aiTaskAutoLog": true
 			}
+		},
+		{
+			"name": "preferences_widget_switch_without_rating_prompt",
+			"client": "android 2.10.0",
+			"before": [
+				{
+					"operation": "PATCH /api/preferences",
+					"body": {
+						"showRatingPromptWidget": false
+					}
+				}
+			],
+			"operation": "PATCH /api/preferences",
+			"body": {
+				"showWeightWidget": false
+			},
+			"changes": {
+				"showWeightWidget": false
+			}
 		}
 	]
 }

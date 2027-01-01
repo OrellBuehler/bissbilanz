@@ -467,6 +467,7 @@ export async function seedSyncWorld(db: TestDB) {
 		userId: ids.user,
 		showFavoritesWidget: false,
 		showRecipeSuggestionsWidget: false,
+		showRatingPromptWidget: false,
 		widgetOrder: ['daylog', 'water', 'chart', 'supplements', 'weight', 'favorites'],
 		startPage: 'favorites',
 		favoriteTapAction: 'picker',

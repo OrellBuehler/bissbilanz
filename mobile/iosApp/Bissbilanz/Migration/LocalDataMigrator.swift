@@ -767,20 +767,26 @@ final class LocalDataMigrator {
         progress(done, total, .preferences)
         _ = try await api.updatePreferences(Self.preferencesUpdate(from: preferences))
         if let references = Self.referencesUpdate(from: preferences) {
-            try await uploadReferences(references)
+            try await uploadNewerPreferences(references, what: "Nutrient reference values")
+        }
+        if let asks = preferences.showRatingPromptWidget {
+            try await uploadNewerPreferences(
+                PreferencesUpdate(showRatingPromptWidget: asks), what: "Rating question on Today"
+            )
         }
         done += 1
         progress(done, total, .preferences)
         return done
     }
 
-    private func uploadReferences(_ update: PreferencesUpdate) async throws {
+    /// A server older than these keys answers 400, which must not fail the sign-in.
+    private func uploadNewerPreferences(_ update: PreferencesUpdate, what: String) async throws {
         do {
             _ = try await api.updatePreferences(update)
         } catch let APIError.badRequest(body) {
             ErrorReporter.captureWarning(
-                "Nutrient reference values rejected on sign-in",
-                context: ["operation": "LocalDataMigrator.uploadReferences", "body": body ?? ""]
+                "\(what) rejected on sign-in",
+                context: ["operation": "LocalDataMigrator.uploadNewerPreferences", "body": body ?? ""]
             )
         }
     }

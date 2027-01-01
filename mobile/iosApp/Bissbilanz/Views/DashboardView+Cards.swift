@@ -31,7 +31,7 @@ extension DashboardView {
 
     @ViewBuilder
     var ratingPromptSection: some View {
-        if selectedDate.isToday, let question = ratingPrompt.question {
+        if selectedDate.isToday, preferences.showsRatingPrompt, let question = ratingPrompt.question {
             RatingPromptCard(
                 question: question,
                 stars: ratingPrompt.stars,

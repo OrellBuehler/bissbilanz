@@ -1755,6 +1755,7 @@ var UserPreferences = newTable("user_preferences",
 	Column{Key: "showActivityWidget", Name: "show_activity_widget", Kind: KindBoolean, NotNull: true, HasDefault: true},
 	Column{Key: "showNotesWidget", Name: "show_notes_widget", Kind: KindBoolean, NotNull: true, HasDefault: true},
 	Column{Key: "showRecipeSuggestionsWidget", Name: "show_recipe_suggestions_widget", Kind: KindBoolean, NotNull: true, HasDefault: true},
+	Column{Key: "showRatingPromptWidget", Name: "show_rating_prompt_widget", Kind: KindBoolean, NotNull: true, HasDefault: true},
 	Column{Key: "widgetOrder", Name: "widget_order", Kind: KindTextArray, NotNull: true, HasDefault: true},
 	Column{Key: "startPage", Name: "start_page", Kind: KindText, NotNull: true, HasDefault: true},
 	Column{Key: "favoriteTapAction", Name: "favorite_tap_action", Kind: KindText, NotNull: true, HasDefault: true},
@@ -1802,6 +1803,7 @@ type UserPreferencesRow struct {
 	ShowActivityWidget            bool       `json:"showActivityWidget" db:"show_activity_widget"`
 	ShowNotesWidget               bool       `json:"showNotesWidget" db:"show_notes_widget"`
 	ShowRecipeSuggestionsWidget   bool       `json:"showRecipeSuggestionsWidget" db:"show_recipe_suggestions_widget"`
+	ShowRatingPromptWidget        bool       `json:"showRatingPromptWidget" db:"show_rating_prompt_widget"`
 	WidgetOrder                   []string   `json:"widgetOrder" db:"widget_order"`
 	StartPage                     string     `json:"startPage" db:"start_page"`
 	FavoriteTapAction             string     `json:"favoriteTapAction" db:"favorite_tap_action"`

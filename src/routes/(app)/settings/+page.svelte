@@ -115,7 +115,8 @@
 			fasting: p?.showFastingWidget ?? true,
 			water: p?.showWaterWidget ?? true,
 			activity: p?.showActivityWidget ?? true,
-			notes: p?.showNotesWidget ?? true
+			notes: p?.showNotesWidget ?? true,
+			ratingPrompt: p?.showRatingPromptWidget ?? true
 		};
 	});
 

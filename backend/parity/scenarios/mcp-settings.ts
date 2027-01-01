@@ -70,6 +70,7 @@ scenario('settings: preferences', async (t) => {
 	await client.call('update_preferences', {});
 	await client.call('update_preferences', { locale: 'en', aiTaskProcessor: 'device' });
 	await bare.call('update_preferences', { showChartWidget: false });
+	await client.call('update_preferences', { showRatingPromptWidget: false });
 	await client.call('update_preferences', {
 		widgetOrder: ['water', 'water', 'chart'],
 		visibleNutrients: ['sodium', 'sodium', 'iron'],

@@ -775,6 +775,48 @@ class LocalDataMigratorTest {
         }
 
     @Test
+    fun migrateSendsTheRatingQuestionSwitchInAPatchOfItsOwn() =
+        runTest {
+            queries.insertPreferences(json.encodeToString(preferences().copy(showRatingPromptWidget = false)))
+            stubHappyApi()
+            val sent = mutableListOf<PreferencesUpdate>()
+            coEvery { api.updatePreferences(capture(sent)) } returns preferences()
+
+            migrator.migrate()
+
+            assertEquals(2, sent.size)
+            assertNull(sent[0].showRatingPromptWidget)
+            assertEquals(PreferencesUpdate(showRatingPromptWidget = false), sent[1])
+        }
+
+    @Test
+    fun migrateLeavesAnUntouchedRatingQuestionSwitchOut() =
+        runTest {
+            queries.insertPreferences(json.encodeToString(preferences().copy(showRatingPromptWidget = null)))
+            stubHappyApi()
+            val sent = mutableListOf<PreferencesUpdate>()
+            coEvery { api.updatePreferences(capture(sent)) } returns preferences()
+
+            migrator.migrate()
+
+            assertFalse(json.encodeToString(sent.single()).contains("showRatingPromptWidget"))
+        }
+
+    @Test
+    fun aServerWithoutTheRatingQuestionSwitchDoesNotFailTheSignIn() =
+        runTest {
+            queries.insertPreferences(json.encodeToString(preferences().copy(showRatingPromptWidget = false)))
+            stubHappyApi()
+            val refused = ApiException("PATCH /api/preferences failed: HTTP 400", statusCode = 400)
+            coEvery { api.updatePreferences(any()) } returns preferences() andThenThrows refused
+
+            migrator.migrate()
+
+            assertEquals(MigrationState.Completed, migrator.state.value)
+            assertEquals(refused, reported.single().cause)
+        }
+
+    @Test
     fun aServerErrorOnTheReferencePatchStillFailsTheSignIn() = assertReferencePatchFailureFailsTheSignIn(503)
 
     @Test
