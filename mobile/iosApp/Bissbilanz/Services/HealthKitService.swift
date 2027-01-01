@@ -23,6 +23,9 @@ final class HealthKitService {
     /// `activityScope` says which energy counts.
     static let readActivityEnabledKey = "healthkit_read_activity_enabled"
     static let activityScopeKey = "healthkit_activity_scope"
+    /// Opt-in write of the water counter's day total to Health. Off by default:
+    /// users of a smart bottle or another water app would get duplicates.
+    static let writeWaterEnabledKey = "healthkit_write_water_enabled"
     private static let importedActivityScopeKey = "healthkit_imported_activity_scope"
 
     /// The user's choice of what counts as activity, workouts until chosen.
@@ -318,14 +321,86 @@ final class HealthKitService {
         }
     }
 
+    static var isWaterWriteEnabled: Bool {
+        UserDefaults.standard.bool(forKey: writeWaterEnabledKey)
+    }
+
+    func requestWaterWriteAuthorization() async -> Bool {
+        guard isAvailable else { return false }
+        do {
+            try await healthStore.requestAuthorization(toShare: [HKQuantityType(.dietaryWater)], read: [])
+            return true
+        } catch {
+            ErrorReporter.captureWarning("HealthKit water write authorization request failed", context: ["reason": ErrorReporter.reason(for: error)])
+            return false
+        }
+    }
+
+    /// One figure of a day on its way to Health.
+    struct DietaryAmount: Equatable {
+        let key: String
+        let identifier: HKQuantityTypeIdentifier
+        let unit: HealthNutrientUnit
+        let value: Double
+    }
+
+    /// The day's food totals for the enabled nutrients, and its water. Water is
+    /// apart because two figures share the type, what the foods contain and what
+    /// the counter says, and because a tap on the counter should not rewrite
+    /// every nutrient.
+    nonisolated static func dietaryAmounts(
+        entries: [Entry],
+        foods: [String: Food],
+        nutrients: [HealthNutrient],
+        waterMl: Int?,
+        writesWaterCounter: Bool
+    ) -> (nutrients: [DietaryAmount], water: [DietaryAmount]) {
+        let totals = nutrientTotals(entries: entries, foods: foods, nutrients: nutrients)
+        let amounts = nutrients.map {
+            DietaryAmount(key: $0.key, identifier: $0.identifier, unit: $0.unit, value: totals[$0.key] ?? 0)
+        }
+        var water = amounts.filter { $0.identifier == .dietaryWater }
+        if writesWaterCounter {
+            water.append(DietaryAmount(
+                key: waterCounterKey,
+                identifier: .dietaryWater,
+                unit: .milliliter,
+                value: Double(waterMl ?? 0)
+            ))
+        }
+        return (amounts.filter { $0.identifier != .dietaryWater }, water)
+    }
+
+    private nonisolated static let waterCounterKey = "waterCounter"
+
+    /// The sync still running: the next one waits for it, so two quick changes
+    /// of a day reach Health in order instead of both writing it.
+    @ObservationIgnored private var dietarySync: Task<Void, Never>?
+
     /// Replaces the app's dietary samples for one day with fresh daily totals
-    /// for every enabled nutrient type. Delete-then-rewrite keeps Health
-    /// consistent through edits, deletes and copies without tracking sample
-    /// ids. Failures stay silent, matching the weight and sleep write-backs.
-    func syncNutrition(date: String, entries: [Entry], foods: [String: Food]) async {
+    /// for every enabled nutrient type and the water counter. Failures stay
+    /// silent, matching the weight and sleep write-backs.
+    func syncNutrition(date: String, entries: [Entry], foods: [String: Food], waterMl: Int?) {
         guard isAvailable else { return }
-        let enabled = HealthNutrient.all.filter(\.isEnabled)
-        guard !enabled.isEmpty, let day = DateFormatting.date(from: date) else { return }
+        let amounts = Self.dietaryAmounts(
+            entries: entries,
+            foods: foods,
+            nutrients: HealthNutrient.all.filter(\.isEnabled),
+            waterMl: waterMl,
+            writesWaterCounter: Self.isWaterWriteEnabled
+        )
+        let previous = dietarySync
+        dietarySync = Task {
+            await previous?.value
+            await rewrite(amounts.nutrients, of: date, markerName: date)
+            await rewrite(amounts.water, of: date, markerName: "\(date)_water")
+        }
+    }
+
+    /// Delete-then-rewrite keeps Health consistent through edits, deletes and
+    /// copies without tracking sample ids.
+    private func rewrite(_ amounts: [DietaryAmount], of date: String, markerName: String) async {
+        guard !amounts.isEmpty, let day = DateFormatting.date(from: date) else { return }
 
         let calendar = Calendar.current
         let dayStart = calendar.startOfDay(for: day)
@@ -333,45 +408,41 @@ final class HealthKitService {
         // Daily totals carry no meal times — noon is a neutral anchor.
         let sampleDate = dayStart.addingTimeInterval(12 * 60 * 60)
 
-        let totals = Self.nutrientTotals(entries: entries, foods: foods, nutrients: enabled)
-
         // Now also triggered by every day refresh, not just mutations — skip
         // the delete + rewrite when the enabled types and their totals match
         // what was last written, so routine refreshes don't churn Health.
-        let marker = enabled.map { "\($0.key)=\(totals[$0.key] ?? 0)" }.joined(separator: ",")
-        let markerKey = Self.nutritionMarkerKey(date)
+        let marker = amounts.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
+        let markerKey = Self.nutritionMarkerKey(markerName)
         if UserDefaults.standard.string(forKey: markerKey) == marker { return }
 
         let dayPredicate = HKQuery.predicateForSamples(withStart: dayStart, end: dayEnd, options: .strictStartDate)
 
-        var samples: [HKQuantitySample] = []
-        var syncedKeys: [String] = []
-        for nutrient in enabled {
-            guard let type = nutrient.quantityType else { continue }
-            // Clear the app's own samples first (other apps' data can't be
-            // deleted anyway) so re-syncs replace instead of accumulate.
-            _ = try? await healthStore.deleteObjects(of: type, predicate: dayPredicate)
-            guard let value = totals[nutrient.key], value > 0 else { continue }
-            samples.append(HKQuantitySample(
-                type: type,
-                quantity: HKQuantity(unit: nutrient.unit.hkUnit, doubleValue: value),
+        // Clear the app's own samples first (other apps' data can't be
+        // deleted anyway) so re-syncs replace instead of accumulate.
+        for identifier in Set(amounts.map(\.identifier)) {
+            _ = try? await healthStore.deleteObjects(of: HKQuantityType(identifier), predicate: dayPredicate)
+        }
+        let written = amounts.filter { $0.value > 0 }
+        let samples = written.map {
+            HKQuantitySample(
+                type: HKQuantityType($0.identifier),
+                quantity: HKQuantity(unit: $0.unit.hkUnit, doubleValue: $0.value),
                 start: sampleDate,
                 end: sampleDate
-            ))
-            syncedKeys.append(nutrient.key)
+            )
         }
 
         guard !samples.isEmpty else {
             // A day cleared to zero still counts as synced — the deletes above
             // already removed the stale samples.
-            Self.storeNutritionMarker(marker, forDate: date)
+            Self.storeNutritionMarker(marker, name: markerName, forDate: date)
             return
         }
         do {
             try await healthStore.save(samples)
-            Self.storeNutritionMarker(marker, forDate: date)
-            for key in syncedKeys {
-                Self.markSynced(Self.nutrientWriteSyncKind(key))
+            Self.storeNutritionMarker(marker, name: markerName, forDate: date)
+            for amount in written {
+                Self.markSynced(Self.nutrientWriteSyncKind(amount.key))
             }
         } catch {
             // Permission denied or Health unavailable — silent by design. The
@@ -386,8 +457,9 @@ final class HealthKitService {
     /// Index of the marker dates currently stored — see `storeNutritionMarker`.
     private static let nutritionMarkerDatesKey = "healthkit_nutrition_marker_dates"
 
-    private static func nutritionMarkerKey(_ date: String) -> String {
-        nutritionMarkerPrefix + date
+    /// `name` is the day, or the day with a suffix for its water.
+    private static func nutritionMarkerKey(_ name: String) -> String {
+        nutritionMarkerPrefix + name
     }
 
     /// Remembers what a day's last successful sync wrote and prunes markers
@@ -399,13 +471,13 @@ final class HealthKitService {
     /// in every domain in the search list, including the whole of
     /// NSGlobalDomain, to delete at most a handful — and this runs after each
     /// successful nutrition sync, so after each entry write and each day refresh.
-    private static func storeNutritionMarker(_ marker: String, forDate date: String) {
+    private static func storeNutritionMarker(_ marker: String, name: String, forDate date: String) {
         let defaults = UserDefaults.standard
-        defaults.set(marker, forKey: nutritionMarkerKey(date))
+        defaults.set(marker, forKey: nutritionMarkerKey(name))
 
         var dates = nutritionMarkerDates(defaults)
-        if !dates.contains(date) {
-            dates.append(date)
+        if !dates.contains(name) {
+            dates.append(name)
         }
         guard let day = DateFormatting.date(from: date),
               let cutoffDay = Calendar.current.date(byAdding: .day, value: -30, to: day)
@@ -912,6 +984,8 @@ final class HealthKitService {
     static let sleepWriteSyncKind = "write_sleepAnalysis"
     static let activityReadSyncKind = "read_activeEnergyBurned"
 
+    static let waterWriteSyncKind = nutrientWriteSyncKind(waterCounterKey)
+
     static func nutrientWriteSyncKind(_ key: String) -> String {
         "write_\(key)"
     }
@@ -928,7 +1002,7 @@ final class HealthKitService {
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "healthkit_last_sync_\(kind)")
     }
 
-    /// True when any Health sync toggle (weight, sleep or a nutrient) is on —
+    /// True when any Health sync toggle (weight, sleep, activity, water or a nutrient) is on —
     /// the app-side definition of "connected".
     static var isAnySyncEnabled: Bool {
         let defaults = UserDefaults.standard
@@ -937,6 +1011,7 @@ final class HealthKitService {
             || defaults.bool(forKey: readSleepEnabledKey)
             || defaults.bool(forKey: writeSleepEnabledKey)
             || defaults.bool(forKey: readActivityEnabledKey)
+            || defaults.bool(forKey: writeWaterEnabledKey)
             || HealthNutrient.anyEnabled
     }
 }

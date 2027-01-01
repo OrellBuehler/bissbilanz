@@ -414,6 +414,7 @@
     <string name="health_writing_section">Nach Health Connect schreiben</string>
     <string name="health_writing_footer">Schalte das Schreiben aus, wenn eine andere App dies bereits erfasst — sonst entstehen Duplikate.</string>
     <string name="health_nutrition">Nährwerte</string>
+    <string name="health_water">Wasserzähler</string>
     <string name="health_activity_calories">Aktivitätskalorien</string>
     <string name="health_activity_scope">Was zählt</string>
     <string name="health_activity_scope_workouts">Nur Workouts</string>

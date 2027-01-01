@@ -126,6 +126,34 @@ class DayPropertiesRepositoryTest {
         }
 
     @Test
+    fun waterChangesAreAnnouncedOnTheirOwn() =
+        runTest {
+            val repo = repository(AppMode.SYNCED, SyncQueue(cacheDb, json, appModeManager(AppMode.SYNCED)))
+            val changed = mutableListOf<String>()
+            repo.onWaterChanged = { changed += it }
+            val day =
+                DayProperties(
+                    date = "2024-01-15",
+                    isFastingDay = false,
+                    notes = null,
+                    waterMl = 750,
+                    activityCalories = null,
+                    activityNote = null,
+                    activityCaloriesSource = null,
+                )
+            coEvery { api.getDayProperties("2024-01-15") } returnsMany listOf(day, day.copy(activityCalories = 400), null)
+            coEvery { api.getDayPropertiesRange("2024-01-14", "2024-01-14") } returns listOf(day.copy(date = "2024-01-14"))
+
+            repeat(3) { repo.getDayProperties("2024-01-15") }
+            repo.refreshDayProperties("2024-01-14", "2024-01-14")
+            repo.setDayProperties("2024-01-16", waterMl = 250)
+            repo.setDayProperties("2024-01-16", notes = "rest day")
+            repo.deleteDayProperties("2024-01-16")
+
+            assertEquals(listOf("2024-01-15", "2024-01-15", "2024-01-14", "2024-01-16", "2024-01-16"), changed)
+        }
+
+    @Test
     fun aSpanFollowsTheServerAndKeepsADayStillWaitingToUpload() =
         runTest {
             val repo = repository(AppMode.SYNCED, SyncQueue(cacheDb, json, appModeManager(AppMode.SYNCED)))

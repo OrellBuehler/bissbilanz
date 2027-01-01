@@ -153,20 +153,41 @@ class HealthExporter(
             if (previous == marker) return@runSafely
             if (health.writeNutrition(date, calories, protein, carbs, fat, fiber, extended)) {
                 markers.edit().putString(key, marker).apply()
-                pruneNutritionMarkers(date)
+                pruneMarkers(KEY_NUTRITION_PREFIX, date)
                 prefs.lastSyncedAt = Instant.now()
             }
         }
     }
 
+    /** Writes the day's water counter; a day cleared after it was written is deleted again. */
+    suspend fun exportWater(date: String) =
+        writeBackLock.withLock {
+            if (!prefs.writeWater || !health.isAvailable()) return@withLock
+            runSafely {
+                val waterMl = entryRepository.localDayProperties(date)?.waterMl ?: 0
+                val key = "$KEY_WATER_PREFIX$date"
+                val previous = markers.getString(key, null)
+                if (previous == "$waterMl" || (waterMl <= 0 && previous == null)) return@runSafely
+                val landed = if (waterMl > 0) health.writeWater(date, waterMl) else health.deleteWater(date)
+                if (landed) {
+                    markers.edit().putString(key, "$waterMl").apply()
+                    pruneMarkers(KEY_WATER_PREFIX, date)
+                    prefs.lastSyncedAt = Instant.now()
+                }
+            }
+        }
+
     /**
-     * Drops nutrition markers older than 30 days so the prefs file doesn't
+     * Drops a kind's markers older than 30 days so the prefs file doesn't
      * grow one key per day forever. Keys embed yyyy-MM-dd dates, so string
      * order is date order.
      */
-    private fun pruneNutritionMarkers(currentDate: String) {
-        val cutoff = "$KEY_NUTRITION_PREFIX${LocalDate.parse(currentDate).minusDays(30)}"
-        val stale = markers.all.keys.filter { it.startsWith(KEY_NUTRITION_PREFIX) && it < cutoff }
+    private fun pruneMarkers(
+        prefix: String,
+        currentDate: String,
+    ) {
+        val cutoff = "$prefix${LocalDate.parse(currentDate).minusDays(30)}"
+        val stale = markers.all.keys.filter { it.startsWith(prefix) && it < cutoff }
         if (stale.isEmpty()) return
         val editor = markers.edit()
         stale.forEach(editor::remove)
@@ -186,6 +207,7 @@ class HealthExporter(
         const val KEY_WEIGHT = "last_weight"
         const val KEY_SLEEP = "last_sleep"
         const val KEY_NUTRITION_PREFIX = "last_nutrition_"
+        const val KEY_WATER_PREFIX = "last_water_"
     }
 }
 

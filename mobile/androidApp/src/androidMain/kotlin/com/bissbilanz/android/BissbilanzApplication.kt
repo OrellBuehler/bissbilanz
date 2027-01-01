@@ -176,6 +176,7 @@ class BissbilanzApplication :
                 }()
             }
         }
+        koin.get<EntryRepository>().onWaterChanged = { date -> inBackground { healthExporter.exportWater(date) }() }
         // Images live on the file system, so a deleted row leaves its copy behind
         // unless something removes it — and for a Local-mode `file://` image that
         // copy is the only one there is.

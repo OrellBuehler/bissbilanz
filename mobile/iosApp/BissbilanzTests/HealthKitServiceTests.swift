@@ -488,6 +488,36 @@ struct NutrientTotalsTests {
     }
 }
 
+@Suite("Water counter write")
+struct WaterCounterWriteTests {
+    private func amounts(nutrients: [String], waterMl: Int?, writesCounter: Bool) -> (nutrients: [String], water: [String: Double]) {
+        let result = HealthKitService.dietaryAmounts(
+            entries: [makeNutrientEntry(foodId: nil, servings: 1, quickCalories: 250)],
+            foods: [:],
+            nutrients: HealthNutrient.all.filter { nutrients.contains($0.key) },
+            waterMl: waterMl,
+            writesWaterCounter: writesCounter
+        )
+        return (
+            result.nutrients.map { "\($0.key)=\($0.value)" },
+            Dictionary(uniqueKeysWithValues: result.water.map { ($0.key, $0.value) })
+        )
+    }
+
+    @Test("The counter is written apart from the food totals and beside the water in foods")
+    func counterIsApart() {
+        let both = amounts(nutrients: ["calories", "water"], waterMl: 750, writesCounter: true)
+        #expect(both.nutrients == ["calories=250.0"])
+        #expect(both.water == ["water": 0, "waterCounter": 750])
+    }
+
+    @Test("A cleared counter is written as zero, which deletes its sample, and nothing while it is off")
+    func clearedAndOff() {
+        #expect(amounts(nutrients: [], waterMl: nil, writesCounter: true).water == ["waterCounter": 0])
+        #expect(amounts(nutrients: ["calories"], waterMl: 750, writesCounter: false).water.isEmpty)
+    }
+}
+
 // MARK: - Nutrient test helpers
 
 private func makeNutrientFood(

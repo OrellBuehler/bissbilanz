@@ -17,7 +17,7 @@ in-app (Settings → Delete account) and https://bissbilanz.orellbuehler.ch/acco
 | Personal info → Name                        | Yes       | No     | Yes (local mode) | Account management                                                                                                    |
 | Personal info → Email address               | Yes       | No     | Yes (local mode) | Account management                                                                                                    |
 | Personal info → User IDs                    | Yes       | No     | Yes (local mode) | Account management (identifier from the sign-in provider)                                                             |
-| Health & fitness → Health info              | Yes       | No     | Yes (local mode) | App functionality (food/weight/sleep logs)                                                                            |
+| Health & fitness → Health info              | Yes       | No     | Yes (local mode) | App functionality (food/water/weight/sleep logs)                                                                      |
 | Health & fitness → Fitness info             | Yes       | No     | Yes              | App functionality (activity calories of a day, typed in, from workouts or all of them; logged workouts and exercises) |
 | Photos & videos → Photos                    | Yes       | No     | Yes              | App functionality (food/recipe photos, AI estimation)                                                                 |
 | App activity → Other user-generated content | Yes       | No     | Yes (local mode) | App functionality (foods, recipes, notes)                                                                             |
@@ -91,10 +91,10 @@ medical questions. Re-check this answer before the chat ships in the Android app
 - **Ads:** No ads.
 - **Data safety:** see above.
 - **Health apps declaration:** applies — the Android app integrates Health
-  Connect (read and write weight and sleep, write nutrition, read exercise and
-  active calories burned). The declaration approved on 2026-08-29 named weight,
-  sleep and nutrition; whether it covers the workout permissions is open (see
-  `store/RELEASE.md`). The app still makes no health claims. If the
+  Connect (read and write weight and sleep, write nutrition and hydration, read exercise
+  and active calories burned). The declaration approved on 2026-08-29 named
+  weight, sleep and nutrition; whether it covers the workout permissions is open,
+  and hydration has to be added (see `store/RELEASE.md`). The app still makes no health claims. If the
   permissions change, the declaration has to be refiled.
 - **Target audience:** 18+ (or 13+; do NOT include under-13 — avoids Families
   policy requirements).

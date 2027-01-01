@@ -416,6 +416,7 @@
     <string name="health_writing_section">Write to Health Connect</string>
     <string name="health_writing_footer">Turn writing off if another app already records this, or you will get duplicates.</string>
     <string name="health_nutrition">Nutrition</string>
+    <string name="health_water">Water counter</string>
     <string name="health_activity_calories">Activity calories</string>
     <string name="health_activity_scope">What counts</string>
     <string name="health_activity_scope_workouts">Workouts only</string>
