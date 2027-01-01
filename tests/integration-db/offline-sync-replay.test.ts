@@ -280,6 +280,7 @@ describe('idempotent replay of a queued create', () => {
 		expect(await queueRows()).toHaveLength(1);
 		expect((await queueRows())[0].idempotencyKey).toBe(queued.idempotencyKey);
 
+		await queue.retryNow();
 		expect(await sync.syncQueue()).toBe(1);
 		expect(await queueRows()).toHaveLength(0);
 		expect(await getTestDB(dbUrl).select().from(foods)).toHaveLength(1);
@@ -659,7 +660,7 @@ describe('how the client classifies real server responses', () => {
 		}
 	);
 
-	it('a network error keeps the item untouched and stops the pass', async () => {
+	it('a network error keeps the items until the connection is back and stops the pass', async () => {
 		await queue.enqueue('POST', '/api/foods', foodBody('Offline A'), { affectedTable: 'foods' });
 		await queue.enqueue('POST', '/api/foods', foodBody('Offline B'), { affectedTable: 'foods' });
 		faults = ['network-before'];
@@ -669,6 +670,7 @@ describe('how the client classifies real server responses', () => {
 		expect(await queueRows()).toHaveLength(2);
 		expect(await queue.countFailed()).toBe(0);
 
+		await queue.retryNow();
 		expect(await sync.syncQueue()).toBe(2);
 		expect(await getTestDB(dbUrl).select().from(foods)).toHaveLength(2);
 	});
