@@ -9,7 +9,7 @@ import {
 	SCOPE_WIDGETS_READ
 } from '$lib/server/oauth';
 import { isEmbedPath } from '$lib/embed';
-import { embedPolicy, withoutAnalytics } from '$lib/server/embed';
+import { countsVisits, embedPolicy, withoutAnalytics } from '$lib/server/embed';
 import { securityHeaders } from '$lib/server/security';
 import { rateLimitWrite } from '$lib/server/rate-limit';
 import { rateLimitedResponse } from '$lib/server/errors';
@@ -146,7 +146,7 @@ const paraglideHandle: Handle = ({ event, resolve }) => {
 		return resolve(event, {
 			transformPageChunk: ({ html }) => {
 				const page = html.replace('%lang%', locale);
-				return isEmbedPath(event.url.pathname) ? withoutAnalytics(page) : page;
+				return countsVisits(event.url.pathname, config.app.url) ? page : withoutAnalytics(page);
 			},
 			preload: preloadAsset
 		});

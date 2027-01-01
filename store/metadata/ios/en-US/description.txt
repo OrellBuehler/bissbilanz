@@ -37,7 +37,7 @@ MADE FOR iPHONE
 • Home-screen and lock-screen widgets for one-tap logging
 • Control Center controls for scanning, quick add and fasting
 • Apple Watch app — log by voice, favorites or recents on the go
-• Apple Health: import weight and sleep, write back weight, sleep and nutrition, and raise your daily goals by the calories you burn in workouts
+• Apple Health: import weight and sleep, write back weight, sleep and nutrition, and raise your daily goals by the calories you burn, in workouts only or all day
 • Fasting timer with Live Activity
 • Reminders to log your weight, meals and sleep
 • Ask Siri to log food or check today's stats

@@ -486,11 +486,8 @@ final class EntryRepository {
     /// the per-day activity-adjusted goals of the Siri summaries and calendars.
     /// Days without activity are left out.
     func activityCaloriesByDate(from startDate: String, to endDate: String) -> [String: Int] {
-        let descriptor = FetchDescriptor<LocalDayProperties>(
-            predicate: #Predicate { $0.date >= startDate && $0.date <= endDate }
-        )
         var result: [String: Int] = [:]
-        for row in (try? context.fetch(descriptor)) ?? [] {
+        for row in fetchDayPropertiesRows(from: startDate, to: endDate) {
             if let calories = row.toDayProperties()?.activityCalories {
                 result[row.date] = calories
             }
@@ -513,6 +510,39 @@ final class EntryRepository {
         }
         save()
         IntentDonations.dayChanged([date])
+    }
+
+    /// The stored rows of a span by date, days without one left out.
+    func dayProperties(from startDate: String, to endDate: String) -> [String: DayProperties] {
+        var result: [String: DayProperties] = [:]
+        for row in fetchDayPropertiesRows(from: startDate, to: endDate) {
+            result[row.date] = row.toDayProperties()
+        }
+        return result
+    }
+
+    /// `refreshDayProperties(date:)` for a span, in one request. A day whose
+    /// own change still waits to upload keeps its local row.
+    func refreshDayProperties(from startDate: String, to endDate: String) async throws {
+        guard !appMode.isLocal else { return }
+        let fetched = try await api.getDayPropertiesRange(startDate: startDate, endDate: endDate)
+        let pendingDays = syncManager.pendingAffectedIds(table: "day_properties")
+        let serverDays = Set(fetched.map(\.date))
+        let stored = dayProperties(from: startDate, to: endDate)
+        var changedDays = Set<String>()
+        for row in fetchDayPropertiesRows(from: startDate, to: endDate)
+            where !serverDays.contains(row.date) && !pendingDays.contains(row.date)
+        {
+            changedDays.insert(row.date)
+            context.delete(row)
+        }
+        for properties in fetched where !pendingDays.contains(properties.date) && stored[properties.date] != properties {
+            changedDays.insert(properties.date)
+            upsertDayProperties(properties)
+        }
+        guard !changedDays.isEmpty else { return }
+        save()
+        IntentDonations.dayChanged(changedDays)
     }
 
     /// Applies a partial patch to a day's properties: an omitted field keeps
@@ -613,6 +643,13 @@ final class EntryRepository {
         var descriptor = FetchDescriptor<LocalDayProperties>(predicate: #Predicate { $0.date == date })
         descriptor.fetchLimit = 1
         return (try? context.fetch(descriptor))?.first
+    }
+
+    private func fetchDayPropertiesRows(from startDate: String, to endDate: String) -> [LocalDayProperties] {
+        let descriptor = FetchDescriptor<LocalDayProperties>(
+            predicate: #Predicate { $0.date >= startDate && $0.date <= endDate }
+        )
+        return (try? context.fetch(descriptor)) ?? []
     }
 
     private func upsertDayProperties(_ properties: DayProperties) {

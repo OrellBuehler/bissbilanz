@@ -34,7 +34,7 @@
     <string name="day_activity_note_label">Activity note (optional)</string>
     <string name="day_activity_clear">Clear activity</string>
     <string name="day_activity_summary">Activity: +%1$d kcal</string>
-    <string name="day_activity_goal_bonus">+%1$d kcal from workouts</string>
+    <string name="day_activity_goal_bonus">+%1$d kcal from activity</string>
     <string name="day_activity_source_health_connect">From Health Connect</string>
     <string name="day_activity_source_apple_health">From Apple Health</string>
     <string name="day_notes_title">Notes</string>
@@ -416,6 +416,11 @@
     <string name="health_writing_section">Write to Health Connect</string>
     <string name="health_writing_footer">Turn writing off if another app already records this, or you will get duplicates.</string>
     <string name="health_nutrition">Nutrition</string>
+    <string name="health_activity_calories">Activity calories</string>
+    <string name="health_activity_scope">What counts</string>
+    <string name="health_activity_scope_workouts">Workouts only</string>
+    <string name="health_activity_scope_all">All active calories</string>
+    <string name="health_activity_scope_desc">All active calories include everyday movement such as walking, as far as your watch or phone writes it to Health Connect. If your goal already covers that, credit a smaller share of it in your daily goals. A change recalculates the last 90 days; days you entered by hand stay as they are.</string>
     <string name="health_import_now">Import now</string>
     <string name="health_import_done">Imported from Health Connect</string>
     <string name="health_import_nothing">Nothing new to import</string>
@@ -1541,9 +1546,9 @@
     <string name="settings_meal_type_add_failed">Failed to add meal type</string>
     <string name="settings_export_failed">Export failed</string>
     <string name="settings_delete_account_failed">Failed to delete account</string>
-    <!-- Settings: workout goal adjustment -->
-    <string name="settings_activity_goal_adjustment_title">Workout calories</string>
-    <string name="settings_activity_goal_adjustment">Increase goals by workout calories</string>
+    <!-- Settings: activity goal adjustment -->
+    <string name="settings_activity_goal_adjustment_title">Activity calories</string>
+    <string name="settings_activity_goal_adjustment">Increase goals by activity calories</string>
     <string name="settings_activity_goal_adjustment_desc">Raises a day\'s calorie budget, and the macro goals in proportion, by a share of the calories burned that day: read from Health Connect or entered on the day. If your goal comes from your maintenance calories, your usual training is already in it, so a lower share fits better.</string>
     <string name="settings_activity_credit_percent">Credit: %1$d%%</string>
     <string name="settings_ai_task_processor_title">AI task processing</string>

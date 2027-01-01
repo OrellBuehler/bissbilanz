@@ -91,7 +91,7 @@ targets:
         # "Save Image" on the share sheet of the yearly review's card; iOS ends the
         # app without it.
         NSPhotoLibraryAddUsageDescription: 'Bissbilanz saves the card you share from your year in review to your photos'
-        NSHealthShareUsageDescription: 'Bissbilanz reads your weight, sleep and workout data to track trends'
+        NSHealthShareUsageDescription: 'Bissbilanz reads your weight, sleep, workouts and active energy to track trends and adjust your goals'
         NSHealthUpdateUsageDescription: 'Bissbilanz saves nutrition, weight and sleep data to Health'
         # Voice input (Services/VoiceInput): the microphone for every engine;
         # speech recognition only for SFSpeechRecognizer (iOS 18 to 25, and the

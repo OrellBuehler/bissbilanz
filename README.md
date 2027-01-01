@@ -12,14 +12,11 @@ food log you can hand to any AI agent.
 
 **[Open the web app](https://bissbilanz.orellbuehler.ch/) · [Download on the App Store](https://apps.apple.com/app/id6780591258) · [Join the Android beta](https://play.google.com/apps/testing/com.bissbilanz.android)**
 
-Want new features before they ship? Join the [iOS TestFlight beta](https://testflight.apple.com/join/e5Y3scbW).
-
 [![Release](https://img.shields.io/github/v/release/OrellBuehler/bissbilanz?style=flat-square&color=3b82f6)](https://github.com/OrellBuehler/bissbilanz/releases)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/OrellBuehler/bissbilanz/codeql.yml?branch=main&style=flat-square&label=codeql)](https://github.com/OrellBuehler/bissbilanz/actions/workflows/codeql.yml)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-lightgrey?style=flat-square)](LICENSE)
 [![Web](https://img.shields.io/badge/web-PWA-4b32c3?style=flat-square)](https://bissbilanz.orellbuehler.ch/)
 [![App Store](https://img.shields.io/badge/iOS-App%20Store-000000?style=flat-square&logo=apple&logoColor=white)](https://apps.apple.com/app/id6780591258)
-[![TestFlight](https://img.shields.io/badge/iOS-TestFlight-0d96f6?style=flat-square&logo=apple&logoColor=white)](https://testflight.apple.com/join/e5Y3scbW)
 [![Android](https://img.shields.io/badge/Android-Play%20beta-3ddc84?style=flat-square&logo=android&logoColor=white)](https://play.google.com/apps/testing/com.bissbilanz.android)
 
 </div>
@@ -28,11 +25,11 @@ Want new features before they ship? Join the [iOS TestFlight beta](https://testf
 
 ## Try it
 
-|                             |                                                                                                                                                                                                                                                                                                          |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🌐 **Web**                  | **[bissbilanz.orellbuehler.ch](https://bissbilanz.orellbuehler.ch/)** — installable PWA, works offline                                                                                                                                                                                                   |
-| 🍎 **iPhone / Apple Watch** | **[App Store](https://apps.apple.com/app/id6780591258)** — widgets, watch app, Apple Health, fasting Live Activity; [TestFlight](https://testflight.apple.com/join/e5Y3scbW) for new features first                                                                                                      |
-| 🤖 **Android / Wear OS**    | **[Google Play beta](https://play.google.com/apps/testing/com.bissbilanz.android)** — join the [tester group](https://groups.google.com/g/bissbilanz-test), opt in, then [install from Play](https://play.google.com/store/apps/details?id=com.bissbilanz.android); Wear OS app, Health Connect, widgets |
+|                             |                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 🌐 **Web**                  | **[bissbilanz.orellbuehler.ch](https://bissbilanz.orellbuehler.ch/)** — installable PWA, works offline                                                                                                                                                                                                                                     |
+| 🍎 **iPhone / Apple Watch** | **[App Store](https://apps.apple.com/app/id6780591258)** — widgets, watch app, Apple Health, fasting Live Activity                                                                                                                                                                                                                         |
+| 🤖 **Android / Wear OS**    | **[Google Play beta](https://play.google.com/apps/testing/com.bissbilanz.android)** (Switzerland and Austria for now) — join the [tester group](https://groups.google.com/g/bissbilanz-test), opt in, then [install from Play](https://play.google.com/store/apps/details?id=com.bissbilanz.android); Wear OS app, Health Connect, widgets |
 
 Free, no ads, no tracking SDKs, no data selling. Try the mobile apps without an account at
 all — local-only mode keeps everything on device and migrates into your account if you
@@ -42,10 +39,12 @@ later sign in.
 
 **Talk to it.** Every app has an assistant chat: describe a meal, send a photo or dictate
 it, and it logs the food, creates what's missing and answers questions about your diary.
+The server's administrator switches it on per account.
 
 **Your food log is an MCP server.** Connect Claude, ChatGPT or any MCP client and just say
-what you ate. **91 tools** cover logging, foods, recipes, goals, weight, sleep,
-supplements, analytics and the AI task queue — OAuth-protected, so the agent only ever sees your data.
+what you ate. **100 tools** cover logging, foods, recipes, the meal plan and shopping list,
+goals, weight, sleep, supplements, analytics and the AI task queue — OAuth-protected, so
+the agent only ever sees your data.
 
 **On-device label OCR and photo cut-outs.** No barcode? Point the camera at the nutrition table. A shared
 Kotlin parser plus ML Kit reads it on Android, a native Vision-based parser on iOS —
@@ -58,9 +57,10 @@ Food photos get the same treatment: one toggle cuts the food out of its backgrou
 idempotency keys and last-write-wins conflict resolution. Log on a plane; it reconciles
 when you land.
 
-**43 extended nutrients.** Beyond calories and the five macros — vitamins, minerals,
-amino acids — sourced from the Swiss Food Composition Database, Open Food Facts and your
-own database, and measured against US, Swiss or your own reference values.
+**43 extended nutrients.** Beyond calories, protein, carbs, fat and fiber — vitamins,
+minerals, fatty acids, sugars, caffeine — sourced from the Swiss Food Composition Database,
+Open Food Facts and your own database, and measured against US, Swiss or your own reference
+values.
 
 **Actually native.** Not a wrapped web view: Jetpack Compose on Android, SwiftUI on
 iPhone, plus a Wear OS app, an Apple Watch app, home- and lock-screen widgets, and
@@ -68,25 +68,27 @@ Health Connect / Apple Health integration.
 
 ## Features
 
-|                 |                                                                                                                                                                            |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Track**       | Calories, protein, carbs, fat, fiber + 43 extended nutrients, per meal and per day                                                                                         |
-| **Log fast**    | Barcode scanner, camera label OCR, food photos with on-device background removal, favorites, recent foods, "fits what's left" suggestions, one-tap widgets                 |
-| **Food data**   | Your own foods first, then the Swiss Food Composition Database (FSVO), a base catalog and Open Food Facts                                                                  |
-| **Recipes**     | Multi-ingredient recipes with automatic per-serving nutrition, cooking steps with a hands-free cooking mode, logging by cooked weight                                      |
-| **Beyond food** | Weight trend, sleep, water intake, activity calories, supplements, fasting timer with Live Activity, meal/weight/sleep reminders                                           |
-| **Insights**    | Maintenance-calorie estimate from weight trend + intake, nutrient adequacy, streaks, meal timing, food diversity, sleep/food correlation, a choice of Today's big number   |
-| **AI**          | Assistant chat on every platform, logging via MCP, Siri and Android App Functions, an agent task queue, on-device meal estimation on iOS                                   |
-| **Sync**        | Web, Android, iOS and watch stay in sync; conflict-safe and offline-tolerant                                                                                               |
-| **Accounts**    | Infomaniak, Google or Apple sign-in, passkeys and two-factor sign-in; username and password on your own server — or no account at all on mobile                            |
-| **Your data**   | Export everything to a portable archive; import it back, bulk-import foods/weight/sleep from CSV, share foods and recipes as `.bissbilanz` packages, merge duplicate foods |
-| **Languages**   | English and German                                                                                                                                                         |
+|                 |                                                                                                                                                                                                                 |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Track**       | Calories, protein, carbs, fat, fiber + 43 extended nutrients, per meal and per day                                                                                                                              |
+| **Log fast**    | Barcode scanner, camera label OCR, food photos with on-device background removal, favorites, recent foods, "fits what's left" suggestions, one-tap widgets                                                      |
+| **Food data**   | Your own foods first, then the Swiss Food Composition Database (FSVO), a base catalog and Open Food Facts; rate foods and recipes with stars and a note                                                         |
+| **Recipes**     | Multi-ingredient recipes with automatic per-serving nutrition, cooking steps with a hands-free cooking mode, logging by cooked weight                                                                           |
+| **Meal plan**   | A weekly plan with leftovers and suggestions for empty slots, its balance against your goals and the Swiss dietary recommendations, and a shopping list built from it                                           |
+| **Beyond food** | Weight trend, sleep, water intake, activity calories, supplements on any schedule, fasting timer with Live Activity, meal/weight/sleep reminders                                                                |
+| **Insights**    | Maintenance-calorie estimate from weight trend + intake, nutrient adequacy, streaks, meal timing, food diversity, sleep/food correlation, a choice of Today's big number, a year in review with a card to share |
+| **AI**          | Assistant chat on every platform, logging via MCP, Siri and Android App Functions, an agent task queue, on-device meal estimation on iOS                                                                        |
+| **Sync**        | Web, Android, iOS and watch stay in sync; conflict-safe and offline-tolerant                                                                                                                                    |
+| **Accounts**    | Infomaniak, Google or Apple sign-in, passkeys and two-factor sign-in; username and password on your own server — or no account at all on mobile                                                                 |
+| **Your data**   | Export everything to a portable archive; import it back, bulk-import foods/weight/sleep from CSV, share foods and recipes as `.bissbilanz` packages, merge duplicate foods                                      |
+| **Languages**   | English and German                                                                                                                                                                                              |
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
-    API["SvelteKit API on Bun<br/>Zod-validated · OpenAPI-generated clients"]
+    API["Go server<br/>API · MCP · sign-in · uploads"]
+    WEB["SvelteKit on Bun<br/>web pages"]
     DB[("PostgreSQL<br/>Drizzle ORM")]
     OFF["Open Food Facts"]
     SFD["Swiss Food<br/>Composition Database"]
@@ -104,6 +106,7 @@ flowchart LR
     A -- "REST + sync queue" --> API
     I -- "REST + sync queue" --> API
     C -- "/api/mcp (OAuth)" --> API
+    API -- "web pages" --> WEB
     API --> DB
     API --> OFF
     API --> SFD
@@ -112,6 +115,11 @@ flowchart LR
 The Zod validation schemas are the single source of truth: `bun run api:generate` emits
 `docs/openapi.json` and from it both the TypeScript and Kotlin client models, so the web,
 Android and iOS clients can't silently drift from the server.
+
+Since 2.10.0 a Go server answers the API in production and hands the web pages to SvelteKit,
+which runs beside it in the same image. The TypeScript handlers stay as the reference: a
+harness sends the same requests to both servers and compares answers and database rows byte by
+byte. See [backend/README.md](backend/README.md).
 
 ## Talk to your food log
 
@@ -137,7 +145,7 @@ Then:
 > and 89 / 160 g protein for the day.
 
 Anything the app can do, the agent can do: `log_food`, `search_foods`, `create_recipe`,
-`get_daily_status`, `log_weight`, `get_streaks`, `get_sleep_food_correlation` and 84 more — see [docs/mcp.md](docs/mcp.md) for the full tool, prompt and resource list and how to connect each client.
+`get_daily_status`, `log_weight`, `get_streaks`, `get_sleep_food_correlation` and 93 more — see [docs/mcp.md](docs/mcp.md) for the full tool, prompt and resource list and how to connect each client.
 
 An agent can also label the food database — `list_unlabeled_foods` plus `set_food_labels_batch`
 gives every food the plain English nouns a camera would call it. Labels are a search tier
@@ -145,32 +153,34 @@ everywhere (`bread` finds `Vollkornbrot`) and how the phone matches a food from 
 
 ## Tech stack
 
-| Layer   | Choice                                                                                  |
-| ------- | --------------------------------------------------------------------------------------- |
-| Web     | SvelteKit 3 · Svelte 5 runes · Tailwind CSS 4 · shadcn-svelte · layerchart              |
-| Runtime | Bun (dev and production, via `@sveltejs/adapter-bun`)                                   |
-| Data    | PostgreSQL · Drizzle ORM · versioned migrations applied on boot                         |
-| Mobile  | Kotlin Multiplatform shared core · Jetpack Compose · SwiftUI · Ktor · SQLDelight · Koin |
-| Offline | Dexie (web) · SQLDelight (Android) · SwiftData (iOS) · idempotent sync queue            |
-| AI      | Model Context Protocol SDK · Apple Foundation Models (on-device)                        |
-| Quality | Vitest · Playwright · Testcontainers · CodeQL · Semgrep · Trivy · Gitleaks              |
+| Layer   | Choice                                                                                                                  |
+| ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Web     | SvelteKit 3 · Svelte 5 runes · Tailwind CSS 4 · shadcn-svelte · layerchart                                              |
+| Runtime | Go for the API, MCP, sign-in and uploads · Bun (`@sveltejs/adapter-bun`) for the web pages and development              |
+| Data    | PostgreSQL · Drizzle ORM · versioned migrations applied on boot                                                         |
+| Mobile  | Kotlin Multiplatform shared core · Jetpack Compose · SwiftUI · Ktor · SQLDelight · Koin                                 |
+| Offline | Dexie (web) · SQLDelight (Android) · SwiftData (iOS) · idempotent sync queue                                            |
+| AI      | Model Context Protocol SDK · Claude API and OpenRouter (assistant chat, AI tasks) · Apple Foundation Models (on-device) |
+| Quality | Vitest · Playwright · Testcontainers · Stryker · CodeQL · Semgrep · Trivy · Gitleaks                                    |
 
 ## Repository layout
 
 ```
 src/               SvelteKit app — routes, API, server logic, Drizzle schema
   lib/server/      auth, validation, MCP server, sync, security
+backend/           Go server that runs in production, and the harness comparing it with the TypeScript one
 mobile/
   shared/          Kotlin Multiplatform core (models, API client, repositories, DI)
   androidApp/      Jetpack Compose app
   wearApp/         Wear OS app
+  wearProtocol/    messages between the Android phone and the watch
   iosApp/          SwiftUI app + widgets + Apple Watch app
 drizzle/           SQL migrations and snapshots
 tests/             unit, integration (Testcontainers) and Playwright e2e suites
 analytics-parity/  golden vectors keeping the TS and Kotlin analytics in step
 scripts/           codegen, security scans, release helpers
 store/             App Store and Play Console metadata
-docs/              generated OpenAPI spec, the MCP and Siri guides, import formats and the release runbook
+docs/              generated OpenAPI spec, guides (self-hosting, MCP, assistant chat, Siri, imports) and the release runbook
 ```
 
 ## Development
@@ -187,7 +197,9 @@ bun run dev                # migrations run automatically on start
 ```
 
 ```bash
-bun run check              # svelte-check + prettier
+bun run check              # type check (svelte-check)
+bun run lint               # ESLint
+bun run verify             # the quality checks CI runs, in one go
 bun run test               # unit tests (vitest)
 bun run test:integration-db # DB integration tests (Testcontainers, needs Docker)
 bun run test:mobile        # Playwright e2e
@@ -213,13 +225,16 @@ WidgetKit push updates (the server reloads the iOS widgets after a change made o
 another device or by an assistant) are optional too: set `APNS_KEY_ID`, `APNS_TEAM_ID`,
 `APNS_PRIVATE_KEY` (the contents of an APNs `.p8` auth key) and `APNS_BUNDLE_ID` (the iOS
 app's bundle id) together. Unset, the server sends nothing and logs that once at startup; the
-widgets still fetch the day themselves on their own refresh. Deploy the server before the iOS
-build that registers widgets.
+widgets still fetch the day themselves on their own refresh.
 
 The Swiss Food Composition Database (naehrwertdaten.ch) needs no key and is on by default. Set
 `SWISS_FOOD_DATABASE_ENABLED=false` and restart to stop every call to its API without a new
 release: searches, Enhance Foods and the AI tools then treat it as unavailable and answer from the
 server's cache where they can.
+
+`bun run dev` runs the TypeScript server alone. A change to the server is made there first and
+then in Go; the commands for building, testing and comparing the Go server are in
+[backend/README.md](backend/README.md).
 
 Android:
 

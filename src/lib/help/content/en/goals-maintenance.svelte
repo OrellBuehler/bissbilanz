@@ -11,9 +11,9 @@
 	page then shows a projection of whether your current rate of change gets you there in time.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Crediting workout calories</h2>
+<h2 class="mb-3 mt-8 text-xl font-semibold">Crediting activity calories</h2>
 <p class="mb-6">
-	Still on the Goals page, <strong>Increase goals by workout calories</strong> raises a day's
+	Still on the Goals page, <strong>Increase goals by activity calories</strong> raises a day's
 	calorie budget on days you were active, instead of leaving you to eat back exercise calories out
 	of your normal budget. Protein, carbs, fat and fiber rise in the same proportion, so your macro
 	split stays put. The <strong>Credit percentage</strong> slider below it controls what share of the burned
@@ -30,10 +30,14 @@
 <p class="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
 	<Badge variant="outline">iPhone</Badge>
 	<Badge variant="outline">Android</Badge>
-	The mobile apps can fill in a day's workout calories automatically from Apple Health or Health Connect;
-	on the web, add them yourself in a day's <strong>activity</strong> card. The value is saved with the
-	day, so every device and connected assistant sees the same budget. A value you enter yourself always
-	wins over an import, and an import only replaces a value that came from the same health app.
+	The mobile apps can fill in a day's activity calories automatically from Apple Health or Health Connect:
+	those of your workouts, or all active energy including everyday movement (<strong
+		>What counts</strong
+	>
+	in the health settings). On the web, add them yourself in a day's <strong>activity</strong> card. The
+	value is saved with the day, so every device and connected assistant sees the same budget. A value you
+	enter yourself always wins over an import, and an import only replaces a value that came from the same
+	health app.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Maintenance calories</h2>

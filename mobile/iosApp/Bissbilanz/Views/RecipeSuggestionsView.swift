@@ -48,7 +48,7 @@ struct RecipeSuggestionsView: View {
     }
 
     /// nil until goals have loaded at least once — distinguishes "no goals
-    /// set" from "goals are all zero". Raised by today's workout calories
+    /// set" from "goals are all zero". Raised by today's activity calories
     /// when the activity goal adjustment is on, like the dashboard rings.
     private var remaining: RecipeSuggestionsRemaining? {
         guard let baseGoals = goals else { return nil }

@@ -37,7 +37,7 @@ FÜR DAS iPHONE GEMACHT
 • Homescreen- und Sperrbildschirm-Widgets zum Eintragen mit einem Tipp
 • Steuerelemente im Kontrollzentrum für Scannen, Schnelleintrag und Fasten
 • Apple-Watch-App – per Sprache, Favoriten oder Zuletzt unterwegs eintragen
-• Apple Health: Gewicht und Schlaf importieren, Gewicht, Schlaf und Nährwerte zurückschreiben und Tagesziele um die im Training verbrannten Kalorien erhöhen
+• Apple Health: Gewicht und Schlaf importieren, Gewicht, Schlaf und Nährwerte zurückschreiben und Tagesziele um verbrannte Kalorien erhöhen, nur aus Trainings oder vom ganzen Tag
 • Fasten-Timer mit Live Activity
 • Erinnerungen für Gewicht, Mahlzeiten und Schlaf
 • Mit Siri Essen eintragen oder den Tagesstand abfragen

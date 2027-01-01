@@ -9,7 +9,7 @@ import Foundation
 /// "null" on write paths, not on read. Because they're plain `Optional`, an
 /// older cached `jsonData` blob from before these fields existed still
 /// decodes fine — a missing key resolves to `nil`.
-struct DayProperties: Codable {
+struct DayProperties: Codable, Equatable {
     let date: String
     let isFastingDay: Bool
     let notes: String?

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Imports Apple Health weight and sleep data the app doesn't have yet
+/// Imports Apple Health weight, sleep and activity data the app doesn't have yet
 /// (read-only — never writes back to Health from here). Shared by the app's
 /// foreground activation (`BissbilanzApp`) and the Weight/Sleep pages, so a
 /// synced night or scale reading reaches the local store — and, through the
@@ -136,46 +136,124 @@ enum HealthKitImporter {
         return imported
     }
 
-    /// Imports workout active-energy from Apple Health into each day's
-    /// activity calories. First run pulls the full 90-day window; a
-    /// steady-state run only looks at today and the last 3 days, since
-    /// workouts are logged close to when they happen (unlike sleep, which can
-    /// finalize retroactively).
-    ///
-    /// Writes only when the day has no `activityCalories` yet, or its source
-    /// is already `"apple_health"` and the fetched total differs — a day
-    /// with a `"manual"` source, or a value with no source at all (legacy
-    /// manual entry), is never overwritten. Returns whether anything changed.
+    /// Imports active energy from Apple Health into each day's activity
+    /// calories: the workouts' or the whole day's (`HealthKitService.activityScope`).
+    /// The first import, and the first after the scope changed, covers the full
+    /// 90 days; a steady-state one starts 3 days before the last. Returns
+    /// whether anything changed.
     @discardableResult
     static func importActivityIfEnabled(into repository: EntryRepository) async -> Bool {
-        guard UserDefaults.standard.bool(forKey: HealthKitService.readActivityEnabledKey) else { return false }
         let healthKit = HealthKitService.shared
-        guard healthKit.isAvailable else { return false }
-        let isFirstRun = HealthKitService.lastSync(HealthKitService.activityReadSyncKind) == nil
-        let start = isFirstRun ? Date().adding(days: importWindowDays) : Date().adding(days: -3)
-        guard let dailyKcal = await attempt("HealthKit workout calories read failed", { try await healthKit.fetchWorkoutActiveCalories(from: start, to: Date()) }),
-              !dailyKcal.isEmpty
-        else { return false }
+        guard isActivityImportEnabled, healthKit.isAvailable else { return false }
+        let scope = HealthKitService.activityScope
+        let isFullImport = HealthKitService.importedActivityScope != scope
+        let now = Date()
+        let earliest = isFullImport
+            ? now.adding(days: importWindowDays)
+            : importStart(kind: HealthKitService.activityReadSyncKind, now: now)
+        // Whole days only: a day cut off at this hour would lose its morning.
+        let start = Calendar.current.startOfDay(for: earliest)
+        let firstDay = DateFormatting.isoString(from: start)
+        let lastDay = DateFormatting.isoString(from: now)
 
+        // Most days were never opened on this phone, so only the server knows
+        // which of them were entered by hand. A full import waits for it.
+        do {
+            try await repository.refreshDayProperties(from: firstDay, to: lastDay)
+        } catch {
+            guard !isFullImport else { return false }
+        }
+
+        let readings = await attempt("HealthKit activity read failed") {
+            try await activityReadings(scope: scope, isFullImport: isFullImport, from: start, to: now)
+        }
+        guard let readings else { return false }
+        // Nothing readable in 90 days: no permission yet, so the full import is still to come.
+        if isFullImport, readings.kcal.isEmpty, readings.withoutWorkout.isEmpty { return false }
+
+        let changes = activityChanges(readings, stored: repository.dayProperties(from: firstDay, to: lastDay))
         var imported = false
-        for (day, kcal) in dailyKcal where kcal > 0 {
-            let current = repository.dayProperties(date: day)
-            let canWrite: Bool
-            if let current, current.activityCalories != nil {
-                canWrite = current.activityCaloriesSource == "apple_health" && current.activityCalories != kcal
-            } else {
-                canWrite = true
-            }
-            guard canWrite else { continue }
+        for change in changes {
+            // Switched off or to the other scope meanwhile: that import decides.
+            guard isActivityImportEnabled, HealthKitService.activityScope == scope else { return imported }
             let patch = DayPropertiesPatch(
-                activityCalories: .some(kcal),
-                activityCaloriesSource: .some("apple_health")
+                activityCalories: .some(change.kcal),
+                activityCaloriesSource: .some(change.kcal == nil ? nil : activitySource)
             )
-            if await attempt("HealthKit activity import save failed", { try await repository.setDayProperties(date: day, patch: patch) }) != nil {
+            if await attempt("HealthKit activity import save failed", { try await repository.setDayProperties(date: change.day, patch: patch) }) != nil {
                 imported = true
             }
         }
+        HealthKitService.markSynced(HealthKitService.activityReadSyncKind)
+        HealthKitService.importedActivityScope = scope
         return imported
+    }
+
+    private nonisolated static let activitySource = "apple_health"
+
+    private static var isActivityImportEnabled: Bool {
+        UserDefaults.standard.bool(forKey: HealthKitService.readActivityEnabledKey)
+    }
+
+    /// What Health holds for the days of an activity import.
+    struct ActivityReadings {
+        /// Kilocalories by day, for the days with something to count.
+        var kcal: [String: Int] = [:]
+        /// Days Health has active energy for but no workout. Only a full import
+        /// of workouts looks for them: they may still hold a whole day's energy
+        /// from the other scope.
+        var withoutWorkout: Set<String> = []
+    }
+
+    struct ActivityChange: Equatable {
+        let day: String
+        /// The day's new activity calories, nil to clear them.
+        let kcal: Int?
+    }
+
+    private static func activityReadings(
+        scope: HealthActivityScope,
+        isFullImport: Bool,
+        from start: Date,
+        to end: Date
+    ) async throws -> ActivityReadings {
+        let healthKit = HealthKitService.shared
+        guard scope == .workouts else {
+            return try await ActivityReadings(kcal: healthKit.fetchDailyActiveCalories(from: start, to: end))
+        }
+        let workouts = try await healthKit.fetchWorkoutActiveCalories(from: start, to: end)
+        guard isFullImport else { return ActivityReadings(kcal: workouts) }
+        // Health answers a denied permission like an empty store, so a day is
+        // only known to have no workout where its energy is readable.
+        let activeDays = try await healthKit.fetchDailyActiveCalories(from: start, to: end).keys
+        return ActivityReadings(kcal: workouts, withoutWorkout: Set(activeDays).subtracting(workouts.keys))
+    }
+
+    /// The days an import changes, oldest first. It fills days without activity
+    /// calories and keeps the ones it filled itself up to date; a value entered
+    /// by hand, from another health app or without a source (entered before
+    /// sources were kept) is never touched.
+    nonisolated static func activityChanges(
+        _ readings: ActivityReadings,
+        stored: [String: DayProperties]
+    ) -> [ActivityChange] {
+        func isImported(_ day: String) -> Bool {
+            stored[day]?.activityCaloriesSource == activitySource
+        }
+        var changes: [ActivityChange] = []
+        for (day, kcal) in readings.kcal where kcal > 0 {
+            guard let current = stored[day]?.activityCalories else {
+                changes.append(ActivityChange(day: day, kcal: kcal))
+                continue
+            }
+            if isImported(day), current != kcal {
+                changes.append(ActivityChange(day: day, kcal: kcal))
+            }
+        }
+        for day in readings.withoutWorkout where isImported(day) && stored[day]?.activityCalories != nil {
+            changes.append(ActivityChange(day: day, kcal: nil))
+        }
+        return changes.sorted { $0.day < $1.day }
     }
 
     /// Rewrites nights that were already imported with freshly derived values,

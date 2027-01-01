@@ -243,6 +243,11 @@ sends an alert; the Verify rollout job then times out and rolls `:latest` back.
   report as `bissbilanz-web@<version>`; the Docker build uploads that release's source maps
   when the `SENTRY_AUTH_TOKEN` repository secret is set, and skips the upload without it. The tag
   `backend` tells the servers apart ("Errors in Sentry" in `docs/plans/go-backend.md`).
+- Check that the steps "Upload dSYMs to Sentry", "Upload AAB to Sentry for its size" and "Upload IPA to
+  Sentry for its size" of `mobile-release.yml` passed. They never fail the release, so a broken
+  upload shows only there. Without the dSYMs, iOS crash reports of this version name no functions.
+- Look at how much the apps grew: Sentry, Releases, "Mobile Builds". Only releases are uploaded
+  (two builds each), because the free plan includes 100 builds a month.
 - Check TestFlight feedback and crash reports once the iOS build clears review.
 - Check Play Console vitals (crash rate, ANR rate) once the Android rollout starts
   serving traffic.
