@@ -64,6 +64,7 @@ async function refresh() {
 				aiRealServings: p.aiRealServings,
 				aiTaskCreateFoods: p.aiTaskCreateFoods,
 				trainingEnabled: p.trainingEnabled,
+				showTrainingWidget: p.showTrainingWidget,
 				effortPrompt: p.effortPrompt,
 				effortScale: p.effortScale,
 				hiddenMuscles: p.hiddenMuscles,

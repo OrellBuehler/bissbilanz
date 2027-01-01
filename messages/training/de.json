@@ -208,8 +208,13 @@
 	"training_settings_tab_desc": "Auf diesem Gerät, auf kleinen Bildschirmen",
 	"training_tab_instead": "Statt {name}",
 	"training_tab_more": "Nur unter Mehr",
-	"training_tab_question": "Welchen Tab soll Training ersetzen?",
+	"training_tab_question": "Wo soll Training stehen?",
 	"training_tab_question_desc": "Du kannst das jederzeit in den Einstellungen ändern.",
 	"training_understood": "Verstanden",
-	"training_removed": "Aus der Liste entfernt"
+	"training_removed": "Aus der Liste entfernt",
+	"training_settings_widget": "Training auf Heute",
+	"training_settings_widget_desc": "Eine Karte mit den Workouts des Tages. Verschieben kannst du sie unter Dashboard-Layout.",
+	"training_widget_desc": "Die Workouts des Tages und das laufende",
+	"training_widget_empty": "Kein Workout erfasst",
+	"training_widget_log": "Workout erfassen"
 }

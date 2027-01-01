@@ -208,8 +208,13 @@
 	"training_settings_tab_desc": "On this device, on small screens",
 	"training_tab_instead": "Instead of {name}",
 	"training_tab_more": "Only under More",
-	"training_tab_question": "Which tab should Training replace?",
+	"training_tab_question": "Where should Training be?",
 	"training_tab_question_desc": "You can change this in the settings at any time.",
 	"training_understood": "Got it",
-	"training_removed": "Removed from the list"
+	"training_removed": "Removed from the list",
+	"training_settings_widget": "Training on Today",
+	"training_settings_widget_desc": "A card with the day's workouts. Move it under Dashboard layout.",
+	"training_widget_desc": "The day's workouts, and the one that is running",
+	"training_widget_empty": "No workout logged",
+	"training_widget_log": "Log a workout"
 }

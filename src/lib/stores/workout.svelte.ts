@@ -170,6 +170,11 @@ function forget(): void {
 export const quietFor = (state: WorkoutState, now = Date.now()): number =>
 	now - (lastDoneAt(state) ?? Date.parse(state.startedAt));
 
+/** A workout that another device has logged a set of in the last two hours. */
+export const isLiveElsewhere = (session: TrainingSession): boolean =>
+	!session.endedAt &&
+	Date.now() - Date.parse(session.updatedAt ?? session.startedAt) < FORGOTTEN_AFTER_MS;
+
 /** Quiet for so long that other devices may correct or delete the copy that was sent. */
 const isQuiet = (running: WorkoutDraft) => quietFor(running.state) >= FORGOTTEN_AFTER_MS;
 

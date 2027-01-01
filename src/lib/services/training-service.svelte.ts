@@ -30,6 +30,13 @@ export const isTrainingWrite = (req: { method: string; url: string }) =>
 const sessions = () =>
 	liveQuery(() => db.trainingSessions.orderBy('startedAt').reverse().toArray());
 
+/** The workouts of one day, the latest first. */
+const sessionsOn = (date: string) =>
+	liveQuery(async () => {
+		const rows = await db.trainingSessions.where('date').equals(date).sortBy('startedAt');
+		return rows.reverse();
+	});
+
 const session = (id: string) => liveQuery(() => db.trainingSessions.get(id));
 
 const exercises = () => liveQuery(() => db.trainingExercises.toArray());
@@ -203,6 +210,7 @@ async function bodyWeightOn(date: string): Promise<number | null> {
 
 export const trainingService = {
 	sessions,
+	sessionsOn,
 	session,
 	exercises,
 	refresh,

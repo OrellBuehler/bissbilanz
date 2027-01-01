@@ -61,6 +61,27 @@
 		</SettingRow>
 		{#if training.enabled}
 			<ChoiceRow
+				label={m.training_settings_tab()}
+				description={m.training_settings_tab_desc()}
+				value={getTrainingTab()}
+				options={tabOptions}
+				onChange={(value) => setTrainingTab(value as TrainingTab)}
+			/>
+			<SettingRow
+				label={m.training_settings_widget()}
+				description={m.training_settings_widget_desc()}
+				labelFor="training-widget"
+			>
+				{#snippet control()}
+					<Switch
+						id="training-widget"
+						bind:checked={
+							() => training.onToday, (shown) => void savePreference('showTrainingWidget', shown)
+						}
+					/>
+				{/snippet}
+			</SettingRow>
+			<ChoiceRow
 				label={m.training_settings_prompt()}
 				description={m.training_settings_prompt_desc()}
 				value={training.effortPrompt}
@@ -79,13 +100,6 @@
 					{ value: 'rpe', label: m.training_scale_rpe() }
 				]}
 				onChange={(value) => void savePreference('effortScale', value)}
-			/>
-			<ChoiceRow
-				label={m.training_settings_tab()}
-				description={m.training_settings_tab_desc()}
-				value={getTrainingTab()}
-				options={tabOptions}
-				onChange={(value) => setTrainingTab(value as TrainingTab)}
 			/>
 		{/if}
 	</LedgerSection>

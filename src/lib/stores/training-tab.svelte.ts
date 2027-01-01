@@ -5,7 +5,7 @@ import { browser } from '$app/env';
  * The tab of the phone tab bar that Training takes, a choice of this device. "more"
  * leaves the bar as it is and Training under More.
  */
-export const TRAINING_TAB_CHOICES = ['foods', 'insights', 'more'] as const;
+export const TRAINING_TAB_CHOICES = ['more', 'foods', 'insights'] as const;
 export type TrainingTab = (typeof TRAINING_TAB_CHOICES)[number];
 
 const STORAGE_KEY = 'training_tab_v1';

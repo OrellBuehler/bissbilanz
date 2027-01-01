@@ -244,6 +244,7 @@ export type DexieUserPreferences = {
 	aiTaskCreateFoods?: boolean;
 	/** Absent when the server does not know the training module yet. */
 	trainingEnabled?: boolean;
+	showTrainingWidget?: boolean;
 	effortPrompt?: string;
 	effortScale?: string;
 	hiddenMuscles?: string[];

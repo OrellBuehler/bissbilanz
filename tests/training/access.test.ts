@@ -28,6 +28,17 @@ test('follows the switch and the way effort is asked', () => {
 	});
 });
 
+test('the card on Today needs its own switch and the one of the module', () => {
+	const onToday = (value: unknown) => {
+		read(value);
+		return useTrainingPreferences().onToday;
+	};
+	expect(onToday({ trainingEnabled: true })).toBe(false);
+	expect(onToday({ trainingEnabled: true, showTrainingWidget: false })).toBe(false);
+	expect(onToday({ trainingEnabled: false, showTrainingWidget: true })).toBe(false);
+	expect(onToday({ trainingEnabled: true, showTrainingWidget: true })).toBe(true);
+});
+
 test('a value of a newer server reads as the default', () => {
 	expect(
 		read({ trainingEnabled: true, effortPrompt: 'sometimes', effortScale: 'smileys' })

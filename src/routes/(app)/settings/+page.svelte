@@ -116,7 +116,8 @@
 			fasting: p?.showFastingWidget ?? true,
 			water: p?.showWaterWidget ?? true,
 			activity: p?.showActivityWidget ?? true,
-			notes: p?.showNotesWidget ?? true
+			notes: p?.showNotesWidget ?? true,
+			training: p?.showTrainingWidget ?? false
 		};
 	});
 
@@ -574,6 +575,7 @@
 				<WidgetOrderEditor
 					order={widgetOrderKeys}
 					visibility={widgetVisibility}
+					training={cachedPrefs.value?.trainingEnabled === true}
 					onSavePreference={savePreference}
 				/>
 			{/if}

@@ -19,14 +19,15 @@
 		closeForgottenWorkout,
 		finishForgottenWorkout,
 		getWorkout,
+		isLiveElsewhere,
 		quietFor,
 		startWorkout
 	} from '$lib/stores/workout.svelte';
 	import {
-		distanceText,
 		durationText,
 		exerciseCount,
 		exerciseNames,
+		sessionSummary,
 		sessionTitle,
 		setCount
 	} from '$lib/training/format';
@@ -50,24 +51,11 @@
 	let pastOpen = $state(false);
 	let starting = $state(false);
 
-	const isLiveElsewhere = (session: TrainingSession) =>
-		!session.endedAt &&
-		Date.now() - Date.parse(session.updatedAt ?? session.startedAt) < FORGOTTEN_AFTER_MS;
-
 	const others = $derived(sessionsQuery.value.filter((s) => s.id !== running?.id));
 	const elsewhere = $derived(others.filter(isLiveElsewhere));
 	const history = $derived(others.filter((s) => !isLiveElsewhere(s)));
 	/** The last different strength workouts, to start one of them again. */
 	const repeatable = $derived(distinctWorkouts(history).slice(0, 6));
-
-	const summaryOf = (session: TrainingSession) => {
-		const { doc } = session;
-		if (doc.activity !== 'strength') return doc.distanceM ? distanceText(doc.distanceM) : undefined;
-		return (
-			exerciseNames(doc.items, library.nameOf) ||
-			`${exerciseCount(doc.items.length)} · ${setCount(doneSets(session).length)}`
-		);
-	};
 
 	const start = async (from?: TrainingSession) => {
 		if (starting) return;
@@ -183,7 +171,7 @@
 			<LedgerRow
 				label={sessionTitle(session, library.nameOf)}
 				suffix={dayLabel(session.date)}
-				caption={summaryOf(session)}
+				caption={sessionSummary(session, library.nameOf)}
 				value={session.endedAt ? durationText(durationMinutes(session)) : '–'}
 				density="picker"
 				labelSize="body"

@@ -24,6 +24,10 @@ export function useTrainingPreferences() {
 		get enabled() {
 			return prefs?.trainingEnabled === true;
 		},
+		/** Whether Today has the card with the workouts of the day. */
+		get onToday() {
+			return prefs?.trainingEnabled === true && prefs.showTrainingWidget === true;
+		},
 		get loading() {
 			return query.loading;
 		},

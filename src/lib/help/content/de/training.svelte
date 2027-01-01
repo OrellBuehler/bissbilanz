@@ -1,11 +1,12 @@
 <h2 class="mb-3 mt-8 text-xl font-semibold">Einschalten</h2>
 <p class="mb-6">
-	Training ist freiwillig und zuerst ausgeschaltet. Schalte unter
+	Training ist freiwillig und zuerst ausgeschaltet. Die App bleibt, wie sie ist, bis du unter
 	<strong>Einstellungen → Training</strong> die Option
-	<strong>Workouts und Ausdauer erfassen</strong> ein, dann erscheint der Bereich auf allen deinen
-	Geräten. Auf dem Handy wählst du, welchen Tab er ersetzt, oder du lässt ihn unter
-	<strong>Mehr</strong>; das gilt für jedes Gerät einzeln. Schaltest du ihn wieder aus, verschwinden
-	nur die Ansichten, alles Erfasste bleibt erhalten.
+	<strong>Workouts und Ausdauer erfassen</strong> einschaltest. Danach findest du den Bereich auf
+	allen deinen Geräten unter <strong>Mehr</strong>. Du kannst ihm einen eigenen Tab geben, für jedes
+	Gerät einzeln, und auf Heute eine Karte mit den Workouts des Tages zeigen, die du unter
+	<strong>Dashboard-Layout</strong> wie die anderen anordnest. Schaltest du ihn wieder aus, verschwindet
+	alles, und was du erfasst hast, bleibt gespeichert.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Ein Krafttraining</h2>

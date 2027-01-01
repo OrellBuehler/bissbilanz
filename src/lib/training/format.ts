@@ -1,5 +1,6 @@
 import * as m from '$lib/paraglide/messages';
 import { formatNumber } from '$lib/utils/number';
+import { doneSets } from './session';
 import type { ItemMode, SetActual, TrainingItem, TrainingSession } from './types';
 
 /** How the training screens write weights, sets, times and distances. */
@@ -95,4 +96,17 @@ export function exerciseNames(
 	const names = [...new Set(items.map((item) => nameOf(item.exerciseId, item.name)))];
 	const more = names.length - max;
 	return names.slice(0, max).join(', ') + (more > 0 ? ` +${more}` : '');
+}
+
+/** What a workout was, in one line: its exercises, or how far it went. */
+export function sessionSummary(
+	session: TrainingSession,
+	nameOf: (id: string, fallback: string) => string
+): string | undefined {
+	const { doc } = session;
+	if (doc.activity !== 'strength') return doc.distanceM ? distanceText(doc.distanceM) : undefined;
+	return (
+		exerciseNames(doc.items, nameOf) ||
+		`${exerciseCount(doc.items.length)} · ${setCount(doneSets(session).length)}`
+	);
 }

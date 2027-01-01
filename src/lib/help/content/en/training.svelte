@@ -1,9 +1,11 @@
 <h2 class="mb-3 mt-8 text-xl font-semibold">Switching it on</h2>
 <p class="mb-6">
-	Training is optional and off at first. Turn on <strong>Log workouts and cardio</strong> under
-	<strong>Settings → Training</strong>, and it appears on all your devices. On phones you choose
-	which tab it replaces, or leave it under <strong>More</strong>; that choice belongs to each
-	device. Turning it off again hides the screens and keeps everything you logged.
+	Training is optional and off at first, and the app stays as it is until you turn on
+	<strong>Log workouts and cardio</strong> under <strong>Settings → Training</strong>. Then it is
+	under <strong>More</strong> on all your devices. You can give it a tab of its own, for each device
+	separately, and add a card with the day's workouts to Today, which you place under
+	<strong>Dashboard layout</strong> like the others. Turning it off again hides everything and keeps what
+	you logged.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">A strength workout</h2>
