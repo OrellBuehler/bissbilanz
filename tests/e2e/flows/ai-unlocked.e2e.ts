@@ -5,6 +5,26 @@ import { resetAndSeed } from '../utils/db';
 
 const note = (page: Page) => page.getByText('The AI assistant is now enabled for you');
 
+const unlockPending = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<unknown>((resolve, reject) => {
+				const open = indexedDB.open('bissbilanz');
+				open.onerror = () => reject(open.error);
+				open.onsuccess = () => {
+					const row = open.result
+						.transaction('userPreferences')
+						.objectStore('userPreferences')
+						.get('me');
+					row.onerror = () => reject(row.error);
+					row.onsuccess = () => {
+						open.result.close();
+						resolve(row.result?.aiUnlockPending);
+					};
+				};
+			})
+	);
+
 test.beforeEach(async ({ page }) => {
 	await resetAndSeed();
 	await prepare(page);
@@ -32,6 +52,7 @@ test('opening the chat from the note settles it', async ({ page }) => {
 	await page.getByRole('link', { name: 'Start a chat' }).click();
 	await expect(page).toHaveURL(/\/chat/);
 	await expect(page.getByRole('button', { name: 'New chat' }).first()).toBeVisible();
+	await expect.poll(() => unlockPending(page)).toBe(false);
 	await gotoReady(page, '/home');
 	await expect(note(page)).toHaveCount(0);
 });
