@@ -47,8 +47,8 @@ backend/trial/trial.sh --host USER@SERVER         # both backends here, on a cop
 
 After a change to the TypeScript code, regenerate what was derived from it:
 `export-schemas.ts` (Zod schemas, nutrient catalog, zone names), `export-db.ts` (tables),
-`export-messages.ts` (texts), `export-constants.ts` (reference values, food groups) and every
-recorder, all in `backend/tools/`, then run everything.
+`export-messages.ts` (texts), `export-constants.ts` (reference values, food groups, lowest app
+versions) and every recorder, all in `backend/tools/`, then run everything.
 
 The reference is the Bun of the production image. `backend/tools/bun.sh` runs exactly that one
 without a container, the harness starts the TypeScript server with it, and everything that records

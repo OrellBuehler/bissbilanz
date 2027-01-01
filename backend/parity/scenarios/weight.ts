@@ -43,6 +43,11 @@ scenario('create, update and delete', async (t) => {
 		status: 404
 	});
 	await t.req(other, 'DELETE', `/api/weight/${id}`, { status: 404 });
+	await t.req(user, 'DELETE', `/api/weight/${id}`, {
+		headers: { 'x-client-edited-at': '2026-01-01T00:00:00Z' },
+		status: 409,
+		note: 'older than the stored edit'
+	});
 	await t.req(user, 'DELETE', `/api/weight/${id}`);
 	await t.req(user, 'DELETE', `/api/weight/${id}`, { status: 404 });
 	await t.req(null, 'DELETE', `/api/weight/${id}`, { status: 401 });

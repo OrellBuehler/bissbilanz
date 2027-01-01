@@ -13,8 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/getsentry/sentry-go"
-
 	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/outbound"
@@ -94,7 +92,7 @@ func reportDrift(ctx context.Context, issues []string, barcode string) {
 	}
 	reportedDrift[signature] = true
 	report.Message(ctx, "Open Food Facts response failed schema validation", report.Warning,
-		func(s *sentry.Scope) { s.SetFingerprint([]string{"off-schema-drift", signature}) },
+		report.Fingerprint("off-schema-drift", signature),
 		report.Extra("barcode", barcode), report.Extra("issues", issues))
 }
 

@@ -1,5 +1,6 @@
 import { connect } from 'node:net';
-import { SIDES } from '../lib/config';
+import { CLIENT_PLATFORMS } from '../../../src/lib/client-version';
+import { PUBLIC_ORIGIN, SIDES } from '../lib/config';
 import {
 	scenario as anyScenario,
 	type Definition,
@@ -290,10 +291,45 @@ scenario('error pages', async (t) => {
 	}
 });
 
+/** Signs out until the limit per address refuses it, naming the client in many ways. */
+const signOuts = async (t: Scenario) => {
+	const [proxy, near, far] = ['192.0.2.1', `${t.ip}:1`, `${t.ip}:2`];
+	for (const forwarded of [
+		near,
+		`${far}, ${near}`,
+		`${near}, ${proxy}`,
+		`${far},${near} , ${proxy}`,
+		` ,${near},, `,
+		`${near},`,
+		`\u00a0${near}\u00a0`,
+		far,
+		`${proxy}, ${far}`,
+		`${far}, ${far}, ${near}`,
+		', ,',
+		''
+	]) {
+		for (let i = 0; i < 2; i++) {
+			await t.req(null, 'POST', '/api/auth/logout', {
+				headers: { origin: PUBLIC_ORIGIN, 'x-forwarded-for': forwarded },
+				note: `${i} ${JSON.stringify(forwarded)}`
+			});
+		}
+	}
+};
+
+scenario('client addresses', signOuts);
+scenario('client addresses behind two proxies', signOuts, {
+	profile: { name: 'two-proxies', env: { TRUSTED_PROXY_COUNT: '2' } }
+});
+
 scenario('app versions', async (t) => {
 	const user = await t.user();
 	for (const headers of [
-		{ 'x-client-platform': 'android', 'x-client-version': '0.0.1' },
+		// Older than any minimum: differs when only one server knows a raised one.
+		...CLIENT_PLATFORMS.map((platform) => ({
+			'x-client-platform': platform,
+			'x-client-version': '0.0.1'
+		})),
 		{ 'x-client-platform': 'ios', 'x-client-version': '1.0' },
 		{ 'x-client-platform': 'ios', 'x-client-version': '99.0.0' },
 		{ 'x-client-platform': 'ios', 'x-client-version': 'abc' },

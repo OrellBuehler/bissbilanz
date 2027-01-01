@@ -50,6 +50,9 @@ scenario(
 			await client.call(name, { endDate: end });
 			await client.call(name, { startDate: 'x', endDate: end });
 		}
+		for (const uri of ['stats://weekly', 'stats://monthly', 'streaks://current']) {
+			await client.read(uri);
+		}
 		for (const [startDate, endDate] of RANGES(end)) {
 			for (const name of [
 				'get_weekly_stats',
