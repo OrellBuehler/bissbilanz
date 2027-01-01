@@ -42,10 +42,8 @@ formula. Re-running a failed release job gets a fresh, strictly higher
    `store/metadata/whats-new.md`, and submit for App Review. A new record type
    in the local schema has to be deployed to production in the CloudKit
    Console first (`docs/release.md`, "CloudKit schema").
-3. (Pre-production only, for reference: the external group "Bissbilanz
-   Testers" needed **Beta App Review** (~1 day) the first time it was used,
-   submitted from TestFlight → the external group; its public link is
-   currently disabled.)
+3. TestFlight is for the internal group only. The public group and its join
+   link no longer exist; everyone else gets the app from the App Store.
 
 ## Store assets
 
