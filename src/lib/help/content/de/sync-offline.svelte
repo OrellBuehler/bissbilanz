@@ -16,6 +16,14 @@
 	letzten Chats kannst du ohne Verbindung lesen. Nur die Antworten des Assistenten brauchen eine.
 </p>
 <p class="mb-6">
+	Mit Fotos von Lebensmitteln und Rezepten ist es gleich: Ein ausgewähltes Foto siehst du sofort,
+	hochgeladen wird es später, zusammen mit dem Lebensmittel oder Rezept. Nimmt der Server es nicht
+	an, wird der Rest ohne das Foto gespeichert, und du erfährst es.
+</p>
+<p class="mb-6">
+	Beim Abmelden wird alles gelöscht, was noch nicht gesendet ist. Deshalb wirst du vorher gefragt.
+</p>
+<p class="mb-6">
 	Wurde derselbe Eintrag auf zwei Geräten geändert, während eines offline war, gewinnt die spätere
 	Änderung, und ein Banner informiert dich, dass dies automatisch geschehen ist. Scheitert eine
 	eingereihte Änderung tatsächlich (nicht nur wegen fehlender Verbindung), kannst du sie über

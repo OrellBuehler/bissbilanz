@@ -15,6 +15,14 @@
 	without a connection. Only the assistant's answers need one.
 </p>
 <p class="mb-6">
+	Photos for foods and recipes work the same way: a photo you pick is shown right away and uploaded
+	later, together with the food or recipe it belongs to. If the server doesn't accept it, the rest
+	is saved without it and you are told.
+</p>
+<p class="mb-6">
+	Signing out deletes everything that has not been sent yet, so you are asked first.
+</p>
+<p class="mb-6">
 	If the same entry was changed on two devices while one was offline, the later edit wins and a
 	banner tells you it happened automatically. If a queued change genuinely fails to sync (not just
 	offline), you can retry it or discard it from the same banner.
