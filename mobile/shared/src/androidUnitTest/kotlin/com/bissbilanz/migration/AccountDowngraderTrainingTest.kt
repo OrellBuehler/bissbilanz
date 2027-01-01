@@ -83,13 +83,14 @@ class AccountDowngraderTrainingTest {
         }
 
     @Test
-    fun aServerWithoutTheRoutesHasNothingToRescue() =
+    fun aServerWithoutTheRoutesLeavesTheCopiesOnThisDevice() =
         runTest {
+            db.userDataDatabaseQueries.insertTraining("session", "w1", "2026-12-02", "2026-12-02T17:00:00.000Z", "{}")
             coEvery { api.getTrainingRows(any()) } throws ApiException("not found", 404)
 
             downgrader.downloadAll()
 
-            assertEquals(0L, db.userDataDatabaseQueries.countTraining().executeAsOne())
+            assertEquals(1L, db.userDataDatabaseQueries.countTraining().executeAsOne())
         }
 
     @Test

@@ -171,13 +171,15 @@ final class AccountDowngrader {
         let goals = try await api.getGoals()
         let preferences = try await api.getPreferences()
 
-        // The kinds this build has no screens for included. A server without the routes has
-        // nothing to rescue.
-        var training: [TrainingDocumentRow] = []
+        // The kinds this build has no screens for included. nil from a server without the routes:
+        // the copies on this device are then all there is.
+        var training: [TrainingDocumentRow]?
         do {
+            var rows: [TrainingDocumentRow] = []
             for kind in TrainingKind.allCases {
-                training += try await api.trainingRows(kind)
+                rows += try await api.trainingRows(kind)
             }
+            training = rows
         } catch APIError.notFound {
             ErrorReporter.addBreadcrumb("The server has no training documents", category: "migration")
         }
@@ -202,7 +204,7 @@ final class AccountDowngrader {
         try context.delete(model: LocalPreferences.self)
         try context.delete(model: LocalDayProperties.self)
         try context.delete(model: LocalPlanDocument.self)
-        try context.delete(model: LocalTrainingDocument.self)
+        if training != nil { try context.delete(model: LocalTrainingDocument.self) }
 
         await insert(localizedFoods) { LocalFood(food: $0) }
         await insert(localizedRecipes) { LocalRecipe(recipe: $0) }
@@ -224,7 +226,7 @@ final class AccountDowngrader {
         for pref in shopping.prefs {
             PlanStore.put(pref, in: context)
         }
-        await insert(training) {
+        await insert(training ?? []) {
             LocalTrainingDocument(
                 kind: $0.kind, id: $0.id, date: $0.date, startedAt: $0.startedAt, jsonData: $0.jsonData
             )

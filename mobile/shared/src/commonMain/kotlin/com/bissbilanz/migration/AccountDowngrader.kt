@@ -355,7 +355,7 @@ class AccountDowngrader(
                 try {
                     api.getTrainingRows(kind)
                 } catch (e: ApiException) {
-                    // A server without the routes has nothing to rescue.
+                    // From a server without the routes the copies on this device are all there is.
                     if (e.statusCode != HTTP_STATUS_NOT_FOUND) throw e
                     return
                 }

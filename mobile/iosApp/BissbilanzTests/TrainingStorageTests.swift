@@ -389,6 +389,19 @@ struct TrainingStorageTests {
         #expect((json?["doc"] as? [String: Int]) == ["zz": 1])
     }
 
+    @Test("Leaving a server without the routes keeps the workouts that are on the device")
+    func leavesAnOlderServer() async throws {
+        let harness = try RepositoryHarness()
+        stubEmptyAccount(harness)
+        TrainingStore.upsert(TrainingSamples.session(id: "w1"), in: harness.context)
+        try harness.context.save()
+
+        try await downgrader(harness).moveToLocal(deletingAccount: false) { _ in }
+
+        #expect(harness.appMode.isLocal)
+        #expect(harness.trainingRepository.session(id: "w1") != nil)
+    }
+
     @Test("A download of the workouts that fails stops the move and changes nothing")
     func failedDownloadStopsTheMove() async throws {
         let harness = try RepositoryHarness()
