@@ -31,16 +31,16 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import {
 		absoluteUrl,
+		APP_STORE_URL,
 		GITHUB_URL,
 		OG_IMAGE,
 		PLAY_STORE_URL,
 		PLAY_TESTING_URL,
-		SITE_URL,
-		TESTFLIGHT_URL
+		SITE_URL
 	} from '$lib/seo';
 	import * as m from '$lib/paraglide/messages';
 
-	const testflightUrl = TESTFLIGHT_URL;
+	const appStoreUrl = APP_STORE_URL;
 	const heroImage = (screen: string) => `/landing/${screen}-${getLocale()}.webp`;
 	const playTestingUrl = PLAY_TESTING_URL;
 
@@ -152,7 +152,7 @@
 			title: m.landing_apps_ios_title,
 			desc: m.landing_apps_ios_desc,
 			cta: m.landing_apps_ios_cta,
-			href: testflightUrl,
+			href: appStoreUrl,
 			external: true
 		},
 		{
@@ -206,7 +206,7 @@
 				softwareHelp: `${SITE_URL}/support`,
 				privacyPolicy: `${SITE_URL}/privacy`,
 				featureList: features.map((feature) => feature.title()),
-				sameAs: [GITHUB_URL, TESTFLIGHT_URL, PLAY_STORE_URL]
+				sameAs: [GITHUB_URL, APP_STORE_URL, PLAY_STORE_URL]
 			}
 		]
 	});
@@ -219,10 +219,10 @@
 	jsonLd={structuredData}
 />
 
-{#snippet betaButtons()}
-	<Button variant="outline" size="lg" href={testflightUrl} target="_blank" rel="noopener">
+{#snippet appButtons()}
+	<Button variant="outline" size="lg" href={appStoreUrl} target="_blank" rel="noopener">
 		<Apple />
-		{m.landing_cta_beta()}
+		{m.landing_cta_app_store()}
 	</Button>
 	<Button variant="outline" size="lg" href={playTestingUrl} target="_blank" rel="noopener">
 		<Smartphone />
@@ -257,7 +257,7 @@
 						{m.landing_cta_primary()}
 						<ArrowRight />
 					</Button>
-					{@render betaButtons()}
+					{@render appButtons()}
 				</div>
 				<p class="type-label text-ink-secondary">{m.landing_hero_platforms()}</p>
 			</div>
@@ -364,7 +364,7 @@
 						{m.landing_cta_primary()}
 						<ArrowRight />
 					</Button>
-					{@render betaButtons()}
+					{@render appButtons()}
 				</div>
 			</div>
 		</div>
