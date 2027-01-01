@@ -161,7 +161,7 @@ not need each other in circles. Keep to it. `internal/weight` is the model of a 
   the database keep whatever protection they had there.
 - `Promise.all` over queries may run one after the other or in goroutines; the answer must not
   depend on it, and the first error in the original's order wins.
-- **Memory** is short (256 MB on the live server, shared with the page server). A result that grows
+- **Memory** is short (512 MB on the live server, shared with the page server). A result that grows
   with the account is not held twice: `db.Each` hands over one row at a time, uploads and stored zip
   entries are parts of the body and must not be written to.
 - Outgoing requests: same URL, method, headers and body, same timeouts and limits, through

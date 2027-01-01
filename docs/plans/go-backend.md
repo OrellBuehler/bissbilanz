@@ -103,11 +103,18 @@ Search for `is:unresolved backend:go`.
 The alert "Email me about new and returning errors" (Sentry, Alerts) covers the environment
 `production` of the server, the web app and the phone apps.
 
+"Email me about outages and error spikes" covers what that one cannot see: the uptime monitor, which
+asks `/api/health` every minute and reports two failures in a row, and more than 20 errors within
+15 minutes. Its environment stays empty, because an outage has none and would not match a rule for
+`production`. A page server that hangs while the API answers is not an outage to this monitor; Go
+replaces it by itself.
+
 ### Memory
 
 The container holds two processes: Go and the page server (60 to 100 MB of its own). Go learns the
 limit of the container at the start and collects garbage more often from two fifths of it on; the
-log says so (`Memory: aiming at 102 of the container's 256 MB`). `GOMEMLIMIT` sets another value.
+log says so (`Memory: aiming at 204 of the container's 512 MB`, the limit on the live server since
+January 2027, 256 MB before). `GOMEMLIMIT` sets another value.
 The limit is soft: it bounds the garbage, not what a request really needs. So nothing that grows
 with an account may be held more than once: rows are decoded while they arrive, `/api/foods` writes
 its answer food by food, exports load a few rows at a time, an upload is read once and its files are
