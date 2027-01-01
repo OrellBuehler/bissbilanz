@@ -176,6 +176,7 @@ func serve(ctx context.Context, stop func(), handler *web.Server, patience time.
 		return err
 	}
 	log.Printf("Listening on %s", listener.Addr())
+	report.Log(ctx, "The server started", nil)
 
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
@@ -186,6 +187,7 @@ func serve(ctx context.Context, stop func(), handler *web.Server, patience time.
 	}
 	// A second signal ends the process at once.
 	stop()
+	report.Log(ctx, "The server is stopping", nil)
 	deadline, cancel := context.WithTimeout(context.Background(), patience)
 	defer cancel()
 	if err := server.Shutdown(deadline); err != nil && !errors.Is(err, context.DeadlineExceeded) {

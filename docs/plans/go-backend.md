@@ -100,6 +100,23 @@ Search for `is:unresolved backend:go`.
   for lack of memory, nothing is reported; the uptime monitor and `docker inspect` show it (see
   "Memory").
 
+The server also writes to [Logs](https://orells-organization.sentry.io/explore/logs/?project=4510948531306576)
+(`backend/internal/report/logs.go`), to see what else happened around an error:
+
+- a request that answered 400 or above, or took more than a second, with its route, status,
+  duration, app version and how it identified itself (`client.identity`), linked to the trace of its
+  errors. Requests that went well are not logged;
+- the end of every hourly job, with its duration;
+- an outside service that did not answer or refused (`service`: `openfoodfacts`, `swiss-foods`,
+  `fdc`, `food-enrichment`, `widget-push`);
+- every start and stop of the server.
+
+A line may only have the fields listed in `logged`; all others are dropped before they are sent, a
+user's among them. Its text is always one of the code, never that of an error, which may quote a
+value. Keep it that way: the privacy policy says what the log contains. Sentry shows `[Filtered]` for
+a field whose value holds a word such as "oauth"; the text of the line still names it. The
+TypeScript server and the page server send no logs.
+
 The alert "Email me about new and returning errors" (Sentry, Alerts) covers the environment
 `production` of the server, the web app and the phone apps.
 

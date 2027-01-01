@@ -13,7 +13,7 @@
 	<div class="mx-auto max-w-5xl px-6 pt-12 pb-16 md:pt-16">
 		<PublicTitle title={m.privacy_page_title()}>
 			<p class="type-label text-ink-secondary">
-				<NumText text={m.privacy_effective_date({ date: 'December 26, 2026' })} />
+				<NumText text={m.privacy_effective_date({ date: 'January 2, 2027' })} />
 			</p>
 		</PublicTitle>
 		<Prose class="mt-10">
@@ -426,6 +426,16 @@
 				use and can ask you to update. The platform and version are also attached to the error
 				reports and request timings the server sends to Sentry, together with whether the request
 				was signed in, but not who made it.
+			</p>
+			<p class="mb-6">
+				The server also sends a technical log to Sentry, so the developer can find out why something
+				failed. It has a line for each request that failed or took longer than a second (the kind of
+				request without ids, its result and how long it took, the platform and app version, and
+				whether it was signed in), for each cleanup job, for each start of the server, and for each
+				outside service, such as a food database, that did not answer. It does not say who made a
+				request, and it contains no IP address, food, search text, chat message, health data or
+				password. If the Android or iOS app sends an error report about the same request, the two
+				can be matched. Sentry deletes the log after 30 days.
 			</p>
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">Data retention and deletion</h2>

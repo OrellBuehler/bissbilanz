@@ -10,6 +10,7 @@ import (
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/auth"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/dates"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
@@ -524,9 +525,10 @@ func Log(ctx context.Context, userID, supplementID, date string) (*Taken, error)
 		}
 		servings[ingredient.FoodID] += ingredient.Servings
 	}
+	ids := auth.AscendingUUIDs(len(order))
 	rows := make([]*js.Object, len(order))
 	for i, foodID := range order {
-		rows[i] = js.NewObject("userId", userID, "foodId", foodID, "supplementId", supplementID, "date", date,
+		rows[i] = js.NewObject("id", ids[i], "userId", userID, "foodId", foodID, "supplementId", supplementID, "date", date,
 			"mealType", "Snacks", "servings", servings[foodID], "eatenAt", takenAt)
 	}
 	if _, err := db.Exec(ctx, app.DB(), db.InsertInto(db.FoodEntries, rows...).Append(db.Raw("on conflict do nothing"))); err != nil {
@@ -538,7 +540,7 @@ func Log(ctx context.Context, userID, supplementID, date string) (*Taken, error)
 		EatenAt time.Time `db:"eaten_at"`
 	}
 	persisted, err := db.All[entry](ctx, app.DB(), db.F(
-		"select id, eaten_at from food_entries where (user_id = ? and supplement_id = ? and date = ?)",
+		"select id, eaten_at from food_entries where (user_id = ? and supplement_id = ? and date = ?) order by id asc",
 		userID, supplementID, date))
 	if err != nil {
 		return nil, err
