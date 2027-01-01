@@ -283,12 +283,11 @@ struct MigratorTests {
     @Test("The place of the workout card goes in a PATCH of its own, which an older server may reject")
     func migrateUploadsTheTrainingCard() async throws {
         let harness = try RepositoryHarness(mode: .local)
-        var preferences = Preferences.defaults
-        preferences.trainingEnabled = true
-        preferences.showTrainingWidget = true
-        preferences.widgetOrder = ["training", "chart", "daylog"]
-        harness.context.insert(LocalPreferences(preferences: preferences))
-        try harness.context.save()
+        var choice = PreferencesUpdate()
+        choice.trainingEnabled = true
+        choice.showTrainingWidget = true
+        choice.widgetOrder = ["training", "chart", "daylog"]
+        _ = try await harness.preferencesRepository.update(choice)
         stubAllCreates(harness)
         harness.stubSequence("PATCH", "/api/preferences", [
             (status: 200, json: Self.preferencesJSON, headers: [:]),
