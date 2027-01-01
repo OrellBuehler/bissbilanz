@@ -90,6 +90,25 @@ describe('writing a workout', () => {
 		expect(JSON.parse(queue[0].body)).not.toHaveProperty('id');
 	});
 
+	test('two changes at once both stay', async () => {
+		await trainingService.saveSession(note('s1', ''));
+		const add = (text: string) =>
+			trainingService.changeSession(
+				's1',
+				(stored) => stored && note('s1', stored.doc.notes + text)
+			);
+		await Promise.all([add('one '), add('two ')]);
+		const [queued] = await db.syncQueue.toArray();
+		expect((await db.trainingSessions.get('s1'))?.doc.notes).toBe('one two ');
+		expect(JSON.parse(queued.body).doc.notes).toBe('one two ');
+	});
+
+	test('a change to a workout that is gone writes nothing', async () => {
+		await trainingService.changeSession('s1', (stored) => stored);
+		expect(await db.trainingSessions.count()).toBe(0);
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
 	test('a document of a later version is written with the version of this build', async () => {
 		const later = row('s1');
 		Object.assign(later.doc, { schemaVersion: 2, later: 'kept' });

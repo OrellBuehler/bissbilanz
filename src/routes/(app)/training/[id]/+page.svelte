@@ -87,9 +87,12 @@
 
 	const change = async (...events: WorkoutEvent[]) => {
 		const catalog = library.catalog;
-		if (!session || !catalog) return;
+		if (!catalog) return;
 		try {
-			await trainingService.saveSession(editSession(session, events, catalog));
+			await trainingService.changeSession(
+				id,
+				(stored) => stored && editSession(stored, events, catalog)
+			);
 		} catch (err) {
 			Sentry.captureException(err);
 			toast.error(m.error_generic());

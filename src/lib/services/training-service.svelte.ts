@@ -105,15 +105,21 @@ async function refreshExercises(): Promise<void> {
 const refresh = () => Promise.all([refreshSessions(), refreshExercises()]);
 
 /**
- * Saves a workout on this device and queues it, in one transaction. Every write goes
- * through the queue: a workout is replaced as a whole, so two requests of the same one
+ * Changes a workout on this device and queues it, in one transaction. `change` gets it as it
+ * is stored at that moment, so that two changes right after each other both stay. Every write
+ * goes through the queue: a workout is replaced as a whole, so two requests of the same one
  * must never overtake each other.
  */
-async function saveSession(row: DexieTrainingSession): Promise<void> {
-	const { id, date, startedAt, endedAt, netKcal, doc } = $state.snapshot(row);
-	const body = { date, startedAt, endedAt, netKcal, doc: ownVersion(doc) };
+async function changeSession(
+	id: string,
+	change: (stored: DexieTrainingSession | undefined) => DexieTrainingSession | undefined
+): Promise<void> {
 	await db.transaction('rw', db.trainingSessions, db.syncQueue, async () => {
 		const stored = await db.trainingSessions.get(id);
+		const changed = change(stored);
+		if (!changed) return;
+		const { date, startedAt, endedAt, netKcal, doc } = $state.snapshot(changed);
+		const body = { date, startedAt, endedAt, netKcal, doc: ownVersion(doc) };
 		await db.trainingSessions.put({
 			...stored,
 			id,
@@ -128,6 +134,8 @@ async function saveSession(row: DexieTrainingSession): Promise<void> {
 	noteWrite(id);
 	requestDrain();
 }
+
+const saveSession = (row: DexieTrainingSession) => changeSession(row.id, () => row);
 
 const storedSession = (id: string) => db.trainingSessions.get(id);
 
@@ -202,6 +210,7 @@ export const trainingService = {
 	refreshExercises,
 	storedSession,
 	isUnsent,
+	changeSession,
 	saveSession,
 	deleteSession,
 	saveExercise,
