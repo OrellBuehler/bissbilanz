@@ -39,6 +39,8 @@ case "$MODE" in
     ;;
 esac
 
+# shellcheck source=scripts/ios/simctl-limits.sh
+source "$(dirname "$0")/simctl-limits.sh"
 cd "$(dirname "$0")/../../mobile/iosApp"
 ARTIFACTS="${SNAPSHOT_ARTIFACTS:-$PWD/build/snapshot-failures}"
 RESULT="${SNAPSHOT_RESULT:-$PWD/build/SnapshotResults.xcresult}"
@@ -68,9 +70,60 @@ if [ "$MODE" = "device" ]; then
   echo "$DEVICE_ID"
   exit 0
 fi
+
+# Services of the simulator no view needs, left out of its boot on CI: GitHub's
+# xcode-27 runner (3 cores, 7 GB) chokes on a fully booted simulator until no
+# test ever starts (actions/runner-images#15553). The labels are from
+# github.com/mobai-app/simslim (MIT), without its groups for health, devices and
+# assets; gamed, assistantd and sharingd have to stay for the tests to start.
+UNUSED_JOBS=(
+  PosterBoard chronod liveactivitiesd navd
+  assistant_cdmd assistant_service siriactionsd siriinferenced siriknowledged sirittsd
+  siri.context.service siri.acousticsignature corespeechd voiced voicebankingd speechmodeltrainingd
+  intelligenceplatformd intelligencecontextd intelligenceflowd intelligencetasksd
+  generativeexperiencesd knowledgeconstructiond naturallanguaged textunderstandingd
+  modelcatalogd modelmanagerd mlhostd mlruntimed suggestd parsecd parsec-fbf proactiveeventtrackerd
+  searchd searchtoold spotlightknowledged spotlightknowledged.updater corespotlightservice
+  appleaccountd appleidsetupd akd cloudd cloudphotod ckdiscretionaryd cloudsettingssyncagent bird
+  syncdefaultsd cdpd sosd SecureBackupDaemon TrustedPeersHelper icloudmailagent
+  appstored appstorecomponentsd apsd itunescloudd itunesstored storekitd amsaccountsd
+  amsengagementd amsondevicestoraged passd financed videosubscriptionsd musicd
+  email.maild exchangesyncd dataaccess.dataaccessd calaccessd remindd contactsd
+  contacts.postersyncd peopled
+  SafariBookmarksSyncAgent Safari.History Safari.passwordbreachd Safari.SafeBrowsing.Service
+  safarifetcherd WebBookmarks.webbookmarksd webkit.webpushd webprivacyd swcd
+  familycircled FamilyControlsAgent ScreenTimeAgent UsageTrackingAgent
+  photoanalysisd photosface mediaanalysisd mediaanalysisd.service mediastream.mstreamd
+  medialibraryd assetsd
+  newsd weatherd Maps.mapssyncd Maps.mapspushd maps.destinationd tipsd gamesaved
+  identityservicesd imdpersistence.IMDPersistenceAgent telephonyutilities.callservicesd
+  ap.adprivacyd ap.promotedcontentd feedbackd rtcreportingd geoanalyticsd triald followupd
+)
+boot_simulator() {
+  if [ "${CI:-false}" = "true" ] && [[ "$(xcrun simctl help boot 2>&1)" == *--disabled-job* ]]; then
+    if xcrun simctl boot "$DEVICE_ID" "${UNUSED_JOBS[@]/#/--disabled-job=com.apple.}" >&2; then
+      echo "Booted without ${#UNUSED_JOBS[@]} unused services" >&2
+      return
+    fi
+    echo "::warning::The simulator did not boot without its unused services, so it boots with them" >&2
+    xcrun simctl shutdown "$DEVICE_ID" >&2 || true
+  fi
+  xcrun simctl boot "$DEVICE_ID" >&2
+}
+wait_for_boot() {
+  if ! limited "$BOOT_LIMIT" xcrun simctl bootstatus "$DEVICE_ID" -b; then
+    echo "::warning::The simulator did not finish booting, so it boots again with all its services" >&2
+    limited "$SIMCTL_LIMIT" xcrun simctl shutdown "$DEVICE_ID" >&2 || true
+    xcrun simctl boot "$DEVICE_ID" >&2
+    xcrun simctl bootstatus "$DEVICE_ID" -b
+  fi
+}
 # Boots while the tests build; the first boot of a fresh simulator takes minutes.
 if [ "$STATE" != "Booted" ]; then
-  xcrun simctl boot "$DEVICE_ID" >&2
+  if [ "${CI:-false}" = "true" ]; then
+    sudo -n mdutil -a -i off >&2 || true
+  fi
+  boot_simulator
 fi
 
 if [ "$BUILD" = "1" ]; then
@@ -83,7 +136,7 @@ if [ "$BUILD" = "1" ]; then
     ARCHS=arm64
 fi
 
-xcrun simctl bootstatus "$DEVICE_ID" -b
+wait_for_boot
 rm -rf "$RESULT" "$ARTIFACTS"
 mkdir -p "$ARTIFACTS"
 REPEAT=()
@@ -119,7 +172,7 @@ run_tests() {
 # Runs the tests, but gives up with 124 when none has started in time ($1
 # seconds). The slowest run that got through needed ten minutes for that.
 run_tests_or_give_up() {
-  local log tests tail limit=$((SECONDS + $1)) hung=0 result=0
+  local log tests tail limit=$((SECONDS + $1)) report=$((SECONDS + 120)) hung=0 result=0
   log=$(mktemp)
   run_tests > "$log" 2>&1 &
   tests=$!
@@ -130,6 +183,11 @@ run_tests_or_give_up() {
       hung=1
       pkill -9 -x xcodebuild || true
       break
+    fi
+    if [ "$SECONDS" -ge "$report" ]; then
+      report=$((SECONDS + 120))
+      uptime >&2
+      ps -A -r -c -o %cpu,comm | sed -n 1,12p >&2
     fi
     sleep "${SNAPSHOT_POLL:-5}"
   done
@@ -151,8 +209,8 @@ if [ "${CI:-false}" = "true" ]; then
   if [ "$status" -eq 124 ]; then
     echo "::warning::No snapshot test started in time, so the simulator is started again" >&2
     xcrun simctl shutdown "$DEVICE_ID" >&2 || true
-    xcrun simctl boot "$DEVICE_ID" >&2 || true
-    xcrun simctl bootstatus "$DEVICE_ID" -b
+    boot_simulator || true
+    wait_for_boot
     rm -rf "$RESULT"
     status=0
     run_tests || status=$?
