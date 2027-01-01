@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Photo from '$lib/components/shared/Photo.svelte';
 	import { goto } from '$lib/i18n';
 	import { page } from '$app/state';
 	import { browser } from '$app/env';
@@ -288,9 +289,8 @@
 						size="display"
 					/>
 					{#if food.imageUrl}
-						<img
+						<Photo
 							src={food.imageUrl}
-							alt=""
 							class="size-16 shrink-0 rounded-[10px] object-cover"
 							loading="lazy"
 						/>

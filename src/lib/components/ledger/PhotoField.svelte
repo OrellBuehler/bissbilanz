@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Photo from '$lib/components/shared/Photo.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import Spinner from '$lib/components/ui/spinner/spinner.svelte';
 	import ImageIcon from '@lucide/svelte/icons/image';
@@ -38,7 +39,7 @@
 		class="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-hairline"
 	>
 		{#if imageUrl}
-			<img src={imageUrl} alt="" class="size-full object-cover" />
+			<Photo src={imageUrl} class="size-full object-cover" />
 		{:else}
 			<ImageIcon class="size-6 text-ink-tertiary" strokeWidth={1.75} />
 		{/if}

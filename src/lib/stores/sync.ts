@@ -21,6 +21,7 @@ import {
 	type QueuedRequest
 } from '$lib/stores/offline-queue';
 import { db } from '$lib/db';
+import { settleUploads, sweepWaitingPhotos, withUploads } from '$lib/photos/waiting-photos';
 import { serverIsHealthy, watchRequest } from '$lib/stores/server-health';
 import { extractCreatedId, remapLocalId } from '$lib/sync/temp-ids';
 import {
@@ -135,14 +136,18 @@ async function runPass(): Promise<number> {
 				if (req.idempotencyKey) headers.set(IDEMPOTENCY_KEY_HEADER, req.idempotencyKey);
 				if (req.clientEditedAt) headers.set(CLIENT_EDITED_AT_HEADER, req.clientEditedAt);
 				const day = await dayOf(req);
-				const response = await watchRequest((signal) =>
-					fetch(req.url, {
-						method: req.method,
-						headers,
-						body: req.method !== 'DELETE' ? req.body : undefined,
-						signal
-					})
-				);
+				const prepared = await withUploads(req.body);
+				const response =
+					'answer' in prepared
+						? prepared.answer
+						: await watchRequest((signal) =>
+								fetch(req.url, {
+									method: req.method,
+									headers,
+									body: req.method !== 'DELETE' ? prepared.body : undefined,
+									signal
+								})
+							);
 				if (!isServerDownStatus(response.status)) setServerDown(false);
 
 				const conflict = response.headers.get(SYNC_CONFLICT_HEADER) === SYNC_CONFLICT_SERVER_NEWER;
@@ -156,6 +161,11 @@ async function runPass(): Promise<number> {
 					synced++;
 				} else if (response.ok) {
 					// Success (including idempotent replays of an already-applied write).
+					if ('uploads' in prepared) {
+						await settleUploads(prepared.uploads, req);
+						if ([...prepared.uploads.values()].includes(null))
+							addSyncError(m.offline_photo_refused());
+					}
 					if (req.method === 'POST' && req.affectedId && req.affectedTable) {
 						await adoptServerId(req, queued.slice(index + 1), response);
 					}
@@ -203,6 +213,10 @@ async function runPass(): Promise<number> {
 					synced++;
 					addSyncError(m.sync_error_item({ reason }));
 					if (deadLettered.length > 1) addSyncError(m.sync_error_dependency());
+					// The foods feed only lists what changed on the server, which this did not.
+					if (req.affectedTable === 'foods' && req.affectedId && req.method !== 'POST') {
+						void foodService.refreshById(req.affectedId);
+					}
 				} else {
 					// An outage or a rate limit (408/425/429/502/503/504, incl. 503
 					// request_in_progress for an idempotency claim still in flight) is
@@ -393,6 +407,9 @@ export function startSyncListener(onSynced?: () => void): void {
 			Sentry.captureException(err, { extra: { context: 'sync.releaseStrandedDependents' } });
 		})
 		.then(drainNow);
+	void sweepWaitingPhotos().catch((err: unknown) => {
+		Sentry.captureException(err, { extra: { context: 'sync.sweepWaitingPhotos' } });
+	});
 
 	window.addEventListener('online', drainNow);
 

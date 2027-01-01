@@ -9,6 +9,7 @@ import {
 	isTransientStatus,
 	pendingIdsFor
 } from '$lib/stores/offline-queue';
+import { usesWaitingPhoto } from '$lib/photos/waiting-photos';
 import { addSyncConflict, addSyncError, getSyncState } from '$lib/stores/sync-state.svelte';
 import { SYNC_CONFLICT_HEADER, SYNC_CONFLICT_SERVER_NEWER } from '$lib/sync/contract';
 import { isQueued, sentWriteHeaders, type SentWriteHeaders } from '$lib/utils/api';
@@ -85,7 +86,7 @@ type WithOfflineFallbackOpts<T> = {
 export type OfflineFallbackResult<T> =
 	| { status: 'applied'; data?: T; response: Response }
 	| { status: 'queued' }
-	| { status: 'error'; response: Response };
+	| { status: 'error'; response: Response; error?: unknown };
 
 /**
  * Answers after which the same request can still go through: later, or once the
@@ -124,8 +125,9 @@ export async function withOfflineFallback<T>(
 	const startedAt = Date.now();
 	// Enqueue directly instead of letting the api client do it: the client only
 	// knows the URL, so it cannot attach `affectedId`, and without that a queued
-	// create can't be remapped to its server id later.
-	if (await mustQueue()) {
+	// create can't be remapped to its server id later. A photo that waits on the device
+	// is uploaded by the queue, right before the write that names it.
+	if (usesWaitingPhoto(opts.body) || (await mustQueue())) {
 		await enqueue(opts.method, opts.url, opts.body, {
 			affectedTable: opts.affectedTable,
 			affectedId: opts.affectedId
@@ -173,7 +175,7 @@ export async function withOfflineFallback<T>(
 		return { status: 'applied', response };
 	}
 	await rejected(opts, response, error);
-	return { status: 'error', response };
+	return { status: 'error', response, error };
 }
 
 async function queueRetry<T>(

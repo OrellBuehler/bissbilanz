@@ -4,6 +4,8 @@
 	"offline_waiting_hint": "Kept on this device. It goes out on its own once the server can be reached.",
 	"offline_server_down": "The server can't be reached. Your changes are kept on this device and sent later.",
 	"offline_no_room": "There is no room left on this device to keep this. Try again once you are connected.",
+	"offline_photo_kept": "Photo saved on this device. It is uploaded once the server can be reached.",
+	"offline_photo_refused": "A photo could not be saved because the server did not accept it.",
 	"offline_chat_copy": "Saved copy. Anything new shows up once the server can be reached.",
 	"offline_chat_no_copy": "This chat isn't saved on this device. You can write anyway: your message is sent later.",
 	"offline_chat_refused": "A chat message could not be sent.",

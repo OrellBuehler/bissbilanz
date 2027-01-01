@@ -4,6 +4,8 @@
 	"offline_waiting_hint": "Auf diesem Gerät gespeichert. Wird von selbst gesendet, sobald der Server erreichbar ist.",
 	"offline_server_down": "Der Server ist nicht erreichbar. Deine Änderungen bleiben auf diesem Gerät und werden später gesendet.",
 	"offline_no_room": "Auf diesem Gerät ist kein Platz mehr dafür. Versuch es noch einmal, sobald du verbunden bist.",
+	"offline_photo_kept": "Foto auf diesem Gerät gespeichert. Es wird hochgeladen, sobald der Server erreichbar ist.",
+	"offline_photo_refused": "Ein Foto konnte nicht gespeichert werden, weil der Server es nicht angenommen hat.",
 	"offline_chat_copy": "Gespeicherte Kopie. Neues erscheint, sobald der Server erreichbar ist.",
 	"offline_chat_no_copy": "Dieser Chat ist nicht auf diesem Gerät gespeichert. Du kannst trotzdem schreiben: Deine Nachricht wird später gesendet.",
 	"offline_chat_refused": "Eine Chatnachricht konnte nicht gesendet werden.",

@@ -40,7 +40,11 @@
 	import { uploadImageFile } from '$lib/utils/image-upload';
 	import { DEFAULT_VISIBLE_NUTRIENTS, pickNutrients } from '$lib/nutrients';
 	import { useLiveQuery } from '$lib/db/live.svelte';
-	import { foodService, type SwissFoodProduct } from '$lib/services/food-service.svelte';
+	import {
+		foodService,
+		isDuplicateBarcode,
+		type SwissFoodProduct
+	} from '$lib/services/food-service.svelte';
 	import {
 		NO_OFF_ANSWER,
 		OFF_SEARCH_PAUSE_MS,
@@ -293,25 +297,18 @@
 					categoriesTags: offData.categoriesTags
 				}
 			: payload;
-		try {
-			const { error } = await foodService.createOnline(
-				formImageCleared
-					? { ...body, imageUrl: null }
-					: formImageUrl
-						? { ...body, imageUrl: formImageUrl }
-						: body
+		const result = await foodService.create(
+			formImageCleared
+				? { ...body, imageUrl: null }
+				: formImageUrl
+					? { ...body, imageUrl: formImageUrl }
+					: body,
+			{ quiet: true }
+		);
+		if (result.status === 'error') {
+			toast.error(
+				isDuplicateBarcode(result.error) ? m.detail_duplicate_barcode() : m.detail_create_failed()
 			);
-			if (error) {
-				if (error.error === 'duplicate_barcode') {
-					toast.error(m.detail_duplicate_barcode());
-				} else {
-					toast.error(m.detail_create_failed());
-				}
-				return;
-			}
-		} catch (err) {
-			Sentry.captureException(err);
-			toast.error(m.detail_create_failed());
 			return;
 		}
 		resetFormState();

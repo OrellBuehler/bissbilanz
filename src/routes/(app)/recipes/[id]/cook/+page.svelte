@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Photo from '$lib/components/shared/Photo.svelte';
 	import { liveQuery } from 'dexie';
 	import { fly } from 'svelte/transition';
 	import { page } from '$app/state';
@@ -221,7 +222,7 @@
 							{step.text}
 						</p>
 						{#if step.imageUrl}
-							<img
+							<Photo
 								src={step.imageUrl}
 								alt={m.recipe_cook_step_image({ n: pageIndex })}
 								class="mt-6 max-h-[40dvh] w-full rounded-xl object-contain"

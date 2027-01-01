@@ -19,6 +19,7 @@ test('create a food and find it in the list', async ({ page }) => {
 	await page.locator('#fat').fill('53');
 	await page.locator('#fiber').fill('10');
 	await page.getByRole('button', { name: 'Save' }).dispatchEvent('click');
+	await expect(page.getByRole('dialog')).toBeHidden();
 	await expect(page.getByText('Almond Butter')).toBeVisible();
 	await page.getByPlaceholder('Search foods').fill('almond');
 	await expect(page.getByText('Almond Butter')).toBeVisible();
@@ -78,6 +79,7 @@ test('a Swiss food prefills the new-food form and is saved only with it', async 
 	expect(saves).toEqual([]);
 
 	await page.getByRole('button', { name: 'Save' }).dispatchEvent('click');
+	await expect(page.getByRole('dialog')).toBeHidden();
 	await page.getByPlaceholder('Search foods').fill('egg, whole');
 	await expect(page.getByRole('link', { name: /^Egg, whole, raw/ })).toBeVisible();
 	expect(saves).toEqual([]);

@@ -22,6 +22,7 @@ import type {
 	DexieSyncQueueItem,
 	DexieSyncMeta,
 	DexieOutboxItem,
+	DexieWaitingPhoto,
 	DexieSnapshot
 } from './types';
 
@@ -47,6 +48,7 @@ type BissbilanzDB = Dexie & {
 	syncQueue: EntityTable<DexieSyncQueueItem, 'id'>;
 	syncMeta: EntityTable<DexieSyncMeta, 'tableName'>;
 	outbox: EntityTable<DexieOutboxItem, 'id'>;
+	waitingPhotos: EntityTable<DexieWaitingPhoto, 'id'>;
 	snapshots: EntityTable<DexieSnapshot, 'key'>;
 };
 
@@ -191,6 +193,11 @@ db.version(14).stores({
 db.version(15).stores({
 	outbox: 'id',
 	snapshots: 'key, savedAt'
+});
+
+// v16: food and recipe photos picked while the server cannot be reached.
+db.version(16).stores({
+	waitingPhotos: 'id'
 });
 
 db.foods.hook('creating', (_primKey, obj) => {

@@ -80,3 +80,45 @@ test('a meal for the assistant waits on the device and goes out after reconnecti
 	await expect(page.getByText('Waiting to be sent')).toBeHidden({ timeout: 30_000 });
 	await expect(page.getByText('Two slices of pizza')).toHaveCount(1);
 });
+
+test('a food created without the server keeps its photo and brings it along later', async ({
+	page,
+	context
+}) => {
+	await gotoReady(page, '/foods');
+	await serviceWorkerReady(page);
+	await context.setOffline(true);
+
+	await page.getByRole('button', { name: 'Create', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Create food' }).click();
+	const form = page.getByRole('dialog');
+	await form.locator('input[type="file"]').setInputFiles('static/icon-192.png');
+	await expect(form.locator('img')).toHaveAttribute('src', /^data:image\//);
+	await form.locator('#name').fill('Almond Butter');
+	for (const [field, value] of Object.entries({
+		servingSize: '100',
+		calories: '600',
+		protein: '21',
+		carbs: '19',
+		fat: '53',
+		fiber: '10'
+	})) {
+		await form.locator(`#${field}`).fill(value);
+	}
+	await form.getByRole('button', { name: 'Save' }).dispatchEvent('click');
+
+	const row = page.getByRole('link', { name: /^Almond Butter/ });
+	const photo = page.getByRole('main').locator('img');
+	await page.reload();
+	await row.click();
+	await expect(page.getByRole('heading', { name: 'Almond Butter' })).toBeVisible();
+	await expect(photo).toHaveAttribute('src', /^data:image\//);
+	await page.goBack();
+	const localAddress = await row.getAttribute('href');
+
+	await context.setOffline(false);
+	await expect(row).not.toHaveAttribute('href', localAddress!, { timeout: 30_000 });
+	await expect(row).toHaveCount(1);
+	await row.click();
+	await expect(photo).toHaveAttribute('src', /^\/uploads\/.+\.webp$/);
+});

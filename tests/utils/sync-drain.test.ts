@@ -36,7 +36,9 @@ vi.mock('$lib/utils/client-version', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/utils/client-version')>()),
 	reloadForUpdate: vi.fn(async () => {})
 }));
-vi.mock('$lib/services/food-service.svelte', () => ({ foodService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/food-service.svelte', () => ({
+	foodService: { refresh: vi.fn(), refreshById: vi.fn() }
+}));
 vi.mock('$lib/services/recipe-service.svelte', () => ({ recipeService: { refresh: vi.fn() } }));
 vi.mock('$lib/services/goals-service.svelte', () => ({ goalsService: { refresh: vi.fn() } }));
 vi.mock('$lib/services/preferences-service.svelte', () => ({
@@ -71,6 +73,7 @@ const { enqueue, markFailed, DEPENDENCY_FAILED_REASON } = await import('$lib/sto
 const { drainEverything, syncQueue, refreshPendingCount } = await import('$lib/stores/sync');
 const { IDEMPOTENCY_KEY_HEADER, CLIENT_EDITED_AT_HEADER } = await import('$lib/sync/contract');
 const { entryService } = await import('$lib/services/entry-service.svelte');
+const { foodService } = await import('$lib/services/food-service.svelte');
 const { dayPropertiesService } = await import('$lib/services/day-properties-service.svelte');
 
 const refreshes: Record<string, Mock> = {
@@ -465,6 +468,8 @@ describe('server answers', () => {
 			['rejected: duplicate barcode'],
 			['rejected: invalid water']
 		]);
+		// The foods feed would not list the food again: nothing about it changed on the server.
+		expect(calls(foodService.refreshById)).toEqual([['f1']]);
 	});
 
 	test('a rejected create parks the writes that depend on it without sending them', async () => {
