@@ -156,77 +156,144 @@ final class HealthKitService {
         }
     }
 
-    func saveWeight(_ weightKg: Double, date: Date) async throws {
-        guard let type = HKQuantityType.quantityType(forIdentifier: .bodyMass) else { return }
-        let quantity = HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: weightKg)
-        let sample = HKQuantitySample(type: type, quantity: quantity, start: date, end: date)
-        try await healthStore.save(sample)
-        Self.markSynced(Self.weightWriteSyncKind)
-    }
-
     // MARK: - Weight & sleep write-back
 
     private static let weightMarkerKey = "healthkit_weight_write_marker"
     private static let sleepMarkerKey = "healthkit_sleep_write_marker"
 
-    /// Pushes the newest weight to Health, gated on the same read + write
-    /// toggles the edit sheet used to check.
-    ///
-    /// Health has no upsert for body-mass samples, so the marker records what was
-    /// last written and skips an unchanged repeat — without it every refresh
-    /// would append another duplicate for the same day. Same device-local guard
-    /// Android's `HealthExporter` keeps in SharedPreferences.
-    ///
-    /// `alreadyInHealth` marks the value as synced *without* writing it: the
-    /// weight came out of Health in the first place (a `HealthKitImporter` run),
-    /// and writing it back would duplicate the scale's own sample with an
-    /// app-authored copy — on that import and on every refresh after it.
-    ///
-    /// Best effort: a denied permission or a failed write leaves the marker
-    /// unset, so the next save retries.
-    func syncLatestWeight(_ weightKg: Double, entryDate: String, alreadyInHealth: Bool = false) async {
+    static var isWeightWriteEnabled: Bool {
         let defaults = UserDefaults.standard
-        guard defaults.bool(forKey: Self.syncEnabledKey),
-              defaults.bool(forKey: Self.writeWeightEnabledKey),
-              isAvailable
-        else { return }
-        let marker = "\(entryDate):\(weightKg)"
-        guard defaults.string(forKey: Self.weightMarkerKey) != marker else { return }
-        if !alreadyInHealth {
-            guard let date = DateFormatting.date(from: entryDate) else { return }
-            do {
-                try await saveWeight(weightKg, date: date)
-            } catch {
-                Self.reportFailure("HealthKit weight write-back failed", error)
-                return
-            }
-        }
-        defaults.set(marker, forKey: Self.weightMarkerKey)
+        return defaults.bool(forKey: syncEnabledKey) && defaults.bool(forKey: writeWeightEnabledKey)
     }
 
-    /// Pushes the newest night to Health. See `syncLatestWeight` — same marker
-    /// guard, same `alreadyInHealth` rule for nights that came from an import.
-    /// Duration-only entries never reach here: they have no real interval and
-    /// fabricating one would pollute Health.
-    func syncLatestSleep(
-        bedtime: Date,
-        wakeTime: Date,
-        entryDate: String,
-        alreadyInHealth: Bool = false
+    static var isSleepWriteEnabled: Bool {
+        UserDefaults.standard.bool(forKey: writeSleepEnabledKey)
+    }
+
+    /// What the app has for one day, for Health to follow.
+    struct WriteBack: Equatable {
+        let day: String
+        /// The day's value, nil where there is none to write.
+        let value: String?
+        let isLatest: Bool
+        /// Edited or deleted since the last write-back.
+        let isEdited: Bool
+        /// The value came out of Health, where its own source keeps it. Writing
+        /// it back would only duplicate it.
+        let isInHealth: Bool
+
+        /// Health has no upsert for these samples, so a marker records what was
+        /// last written for the newest day and keeps every other save free. It
+        /// never goes back to an older day, which a deleted newest day would
+        /// otherwise bring up.
+        func isNeeded(lastWritten marker: String?) -> Bool {
+            if isEdited { return true }
+            guard isLatest, value != nil, marker != self.marker else { return false }
+            return String((marker ?? "").prefix(day.count)) <= day
+        }
+
+        var marker: String {
+            "\(day):\(value ?? "deleted")"
+        }
+    }
+
+    /// Writes the newest weight to Health, or corrects an edited or deleted day
+    /// there. Best effort: a failed write forgets the marker, so the next save
+    /// retries.
+    func writeBack(_ change: WriteBack, weightKg: Double?) async {
+        guard Self.isWeightWriteEnabled,
+              let day = DateFormatting.date(from: change.day),
+              let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: day)
+        else { return }
+        let type = HKQuantityType(.bodyMass)
+        await apply(
+            change,
+            sample: weightKg.map {
+                HKQuantitySample(
+                    type: type,
+                    quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: $0),
+                    start: day,
+                    end: day
+                )
+            },
+            type: type,
+            replacing: HKQuery.predicateForSamples(withStart: day, end: dayEnd, options: .strictStartDate),
+            markerKey: Self.weightMarkerKey,
+            syncKind: Self.weightWriteSyncKind
+        )
+    }
+
+    /// The same for a night. One without both times has no `interval` and is
+    /// not written: Health needs a real one, and a made-up one would pollute it.
+    func writeBack(_ change: WriteBack, interval: DateInterval?) async {
+        guard Self.isSleepWriteEnabled,
+              let day = DateFormatting.date(from: change.day),
+              let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: day)
+        else { return }
+        let type = HKCategoryType(.sleepAnalysis)
+        await apply(
+            change,
+            sample: interval.map {
+                HKCategorySample(
+                    type: type,
+                    value: HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue,
+                    start: $0.start,
+                    end: $0.end
+                )
+            },
+            type: type,
+            // A night belongs to the day it ends on.
+            replacing: HKQuery.predicateForSamples(withStart: day, end: dayEnd, options: .strictEndDate),
+            markerKey: Self.sleepMarkerKey,
+            syncKind: Self.sleepWriteSyncKind
+        )
+    }
+
+    /// Deletes what the app wrote for the day before, then writes the new
+    /// sample. An older day gets one only if it had one.
+    private func apply(
+        _ change: WriteBack,
+        sample: HKSample?,
+        type: HKSampleType,
+        replacing predicate: NSPredicate,
+        markerKey: String,
+        syncKind: String
     ) async {
         let defaults = UserDefaults.standard
-        guard defaults.bool(forKey: Self.writeSleepEnabledKey), isAvailable else { return }
-        let marker = "\(entryDate):\(bedtime.timeIntervalSince1970):\(wakeTime.timeIntervalSince1970)"
-        guard defaults.string(forKey: Self.sleepMarkerKey) != marker else { return }
-        if !alreadyInHealth {
-            do {
-                try await saveSleep(bedtime: bedtime, wakeTime: wakeTime)
-            } catch {
-                Self.reportFailure("HealthKit sleep write-back failed", error)
-                return
+        guard isAvailable, change.isNeeded(lastWritten: defaults.string(forKey: markerKey)) else { return }
+        let wasLastWritten = defaults.string(forKey: markerKey)?.hasPrefix(change.day) == true
+        do {
+            let replaced = try await deleteOwnSamples(of: type, matching: predicate, toReplace: sample != nil)
+            if let sample, !change.isInHealth, change.isLatest || replaced > 0 {
+                try await healthStore.save(sample)
+                Self.markSynced(syncKind)
+            }
+            if change.isLatest || wasLastWritten {
+                defaults.set(change.marker, forKey: markerKey)
+            }
+        } catch {
+            Self.reportFailure("HealthKit write-back failed", error)
+            if change.isLatest {
+                defaults.removeObject(forKey: markerKey)
             }
         }
-        defaults.set(marker, forKey: Self.sleepMarkerKey)
+    }
+
+    /// How many samples of the app's own it deleted. With a new value to write,
+    /// a failed delete counts as none instead of holding that value back, unless
+    /// the store is locked and the next save can do both.
+    private func deleteOwnSamples(of type: HKSampleType, matching predicate: NSPredicate, toReplace: Bool) async throws -> Int {
+        let own = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            predicate,
+            HKQuery.predicateForObjects(from: HKSource.default()),
+        ])
+        do {
+            return try await healthStore.deleteObjects(of: type, predicate: own)
+        } catch {
+            guard toReplace, !Self.isProtectedDataInaccessible(error) else { throw error }
+            Self.reportFailure("HealthKit sample delete failed", error)
+            return 0
+        }
     }
 
     // MARK: - Nutrition
@@ -469,23 +536,6 @@ final class HealthKitService {
         /// bedtime consistency and awakenings — see `derivedQuality`. It stays
         /// a real, editable rating instead of a flat placeholder.
         let quality: Double
-    }
-
-    /// Writes one sleep session to Health. Only called for entries with known
-    /// bed and wake times — duration-only entries have no real interval and
-    /// fabricating one would pollute Health.
-    func saveSleep(bedtime: Date, wakeTime: Date) async throws {
-        guard let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis),
-              bedtime < wakeTime
-        else { return }
-        let sample = HKCategorySample(
-            type: type,
-            value: HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue,
-            start: bedtime,
-            end: wakeTime
-        )
-        try await healthStore.save(sample)
-        Self.markSynced(Self.sleepWriteSyncKind)
     }
 
     /// All sleep-analysis samples overlapping the window, oldest first.

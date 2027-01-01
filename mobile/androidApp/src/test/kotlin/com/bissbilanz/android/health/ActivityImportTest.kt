@@ -33,7 +33,7 @@ class ActivityImportTest {
     private val health = mockk<HealthConnectService> { every { isAvailable() } returns true }
     private val entries = mockk<EntryRepository>()
     private val errors = mockk<ErrorReporter>(relaxed = true)
-    private val importer = HealthImporter(health, prefs, mockk(), mockk(), entries, errors)
+    private val importer = HealthImporter(health, prefs, mockk(), mockk(), entries, errors, mockk())
 
     private val today: LocalDate = LocalDate.now()
     private val yesterday: LocalDate = today.minusDays(1)

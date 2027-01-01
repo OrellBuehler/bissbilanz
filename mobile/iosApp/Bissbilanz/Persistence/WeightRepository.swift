@@ -50,12 +50,24 @@ final class WeightRepository {
         return rows.compactMap { $0.toWeightEntry() }
     }
 
-    /// Just the logged days, read off the typed column. The Health import only
-    /// needs to know which days are already taken, and `entries()` would JSON-
-    /// decode every stored row to answer that — on every foreground activation.
+    /// The entries from `date` ("yyyy-MM-dd") on, the window of a Health import.
+    func entries(from date: String) -> [WeightEntry] {
+        let descriptor = FetchDescriptor<LocalWeightEntry>(predicate: #Predicate { $0.entryDate >= date })
+        let rows = (try? context.fetch(descriptor)) ?? []
+        return rows.compactMap { $0.toWeightEntry() }
+    }
+
+    /// Just the logged days, read off the typed column: `entries()` would JSON-
+    /// decode every stored row to answer that.
     func entryDates() -> Set<String> {
         let rows = (try? context.fetch(FetchDescriptor<LocalWeightEntry>())) ?? []
         return Set(rows.map(\.entryDate))
+    }
+
+    private func entry(on date: String) -> WeightEntry? {
+        var descriptor = FetchDescriptor<LocalWeightEntry>(predicate: #Predicate { $0.entryDate == date })
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first?.toWeightEntry()
     }
 
     func latest() -> WeightEntry? {
@@ -117,7 +129,10 @@ final class WeightRepository {
         // refresh runs on every pull-to-refresh and background pull, and
         // re-indexing the whole history each time would be pure churn.
         var changedIds = Set<String>()
+        // Days whose weight was edited or deleted elsewhere, for Apple Health.
+        var editedDays = Set<String>()
         for (id, row) in rowsById where !serverIds.contains(id) && !pendingIds.contains(id) {
+            editedDays.insert(row.entryDate)
             context.delete(row)
             rowsById.removeValue(forKey: id)
             changedIds.insert(id)
@@ -126,7 +141,11 @@ final class WeightRepository {
             if let row = rowsById[entry.id] {
                 // Only dirty rows that actually changed, compared as entries
                 // rather than bytes — see `SleepRepository.refresh`.
-                if row.toWeightEntry() != entry {
+                let stored = row.toWeightEntry()
+                if stored != entry {
+                    if let stored {
+                        editedDays.formUnion(Self.editedDays(from: stored, to: entry))
+                    }
                     row.update(from: entry)
                     changedIds.insert(entry.id)
                 }
@@ -137,7 +156,7 @@ final class WeightRepository {
                 changedIds.insert(entry.id)
             }
         }
-        save()
+        save(edited: editedDays)
         IntentDonations.weightChanged(changedIds)
     }
 
@@ -176,7 +195,7 @@ final class WeightRepository {
         let patch = (try? JSONPatch.dictionary(of: update)) ?? [:]
         let updated = (try? JSONPatch.merged(WeightEntry.self, base: existing, patch: patch)) ?? existing
         row.update(from: updated)
-        save()
+        save(edited: Self.editedDays(from: existing, to: updated))
         if LocalStore.isTempId(id) {
             coalesceQueuedCreate(tempId: id, update: update)
         } else {
@@ -187,8 +206,9 @@ final class WeightRepository {
     }
 
     func deleteEntry(id: String) async throws {
+        let days: Set<String> = fetchRow(id: id).map { [$0.entryDate] } ?? []
         deleteRow(id: id)
-        save()
+        save(edited: days)
         if LocalStore.isTempId(id) {
             syncManager.removeQueued(table: "weight", affectedId: id)
         } else {
@@ -208,6 +228,12 @@ final class WeightRepository {
             let merged = (try? JSONPatch.merged(WeightCreate.self, base: body, patch: patch)) ?? body
             syncManager.replace(row, with: .createWeight(body: merged, localId: localId))
         }
+    }
+
+    /// The days an edit changes the weight of: none for a note, both for a move.
+    private static func editedDays(from old: WeightEntry, to new: WeightEntry) -> Set<String> {
+        guard old.weightKg != new.weightKg || old.entryDate != new.entryDate else { return [] }
+        return [old.entryDate, new.entryDate]
     }
 
     // MARK: - Conversion helpers
@@ -249,70 +275,55 @@ final class WeightRepository {
     }
 
     /// See `SleepRepository.save`: no store write without changes, follow-ups always.
-    private func save() {
+    private func save(edited days: Set<String> = []) {
         if context.hasChanges {
             context.saveReportingFailure("WeightRepository.save")
         }
         WidgetSnapshotWriter.scheduleUpdate(context: context)
-        syncLatestToHealth()
+        syncToHealth(edited: days)
     }
 
     // MARK: - Apple Health write-back
 
-    /// Dates `HealthKitImporter` is currently writing entries for, read *from*
-    /// Health, with the number of import scopes currently covering each. Scoped
-    /// to dates rather than a global flag so a refresh landing a weight for some
-    /// other day mid-import still writes back normally.
-    @ObservationIgnored private var healthImportDateCounts: [String: Int] = [:]
+    /// The write-back still running: the next one waits for it, so two quick
+    /// edits of a day reach Health in order.
+    @ObservationIgnored private var healthWriteBack: Task<Void, Never>?
 
-    /// Runs `body` with the Health write-back suppressed for `dates`. Those
-    /// entries came out of Health, so they get marked as already synced instead
-    /// of being written back as app-authored duplicates of the scale's samples.
-    ///
-    /// Reference-counted, because overlapping imports are the normal case:
-    /// `BissbilanzApp` runs `importAllIfEnabled` on every foreground
-    /// activation while the Weight tab independently imports from its own `.task`
-    /// and pull-to-refresh. With a plain set cleared in `defer`, the inner
-    /// scope's exit re-enabled write-back while the outer one was still
-    /// writing — producing exactly the app-authored duplicates of the
-    /// device's own samples that this suppression exists to prevent.
-    func withHealthImportInProgress<T>(
-        dates: Set<String>,
-        _ body: @MainActor () async throws -> T
-    ) async rethrows -> T {
-        for date in dates {
-            healthImportDateCounts[date, default: 0] += 1
+    /// Brings Apple Health in line after every store mutation, whoever made it:
+    /// writes here, but also weights logged on the Apple Watch or arriving from
+    /// web, MCP or Android through `refresh()`. The newest weight is written once;
+    /// an edited or deleted day corrects what the app wrote there before. The
+    /// import ledger hears of deleted days first, so they are not imported again.
+    private func syncToHealth(edited days: Set<String>) {
+        let latest = latest()
+        var weights: [String: WeightEntry] = [:]
+        for day in days {
+            weights[day] = entry(on: day)
         }
-        defer {
-            for date in dates {
-                guard let count = healthImportDateCounts[date] else { continue }
-                if count <= 1 {
-                    healthImportDateCounts.removeValue(forKey: date)
-                } else {
-                    healthImportDateCounts[date] = count - 1
-                }
-            }
-        }
-        return try await body()
-    }
+        HealthImportLedger.dismiss(days.subtracting(weights.keys), .weight)
+        guard HealthKitService.isWeightWriteEnabled else { return }
 
-    /// Pushes the newest weight to Apple Health on every store mutation — writes,
-    /// refreshes and deletes alike. This used to live in the weight edit sheet,
-    /// which meant a weight logged on the Apple Watch, or arriving from web, MCP
-    /// or Android through `refresh()`, never reached Health at all. Android hangs
-    /// the same export off its repository callbacks.
-    ///
-    /// Fire-and-forget, like the widget update above it. The marker guard inside
-    /// `syncLatestWeight` makes an unchanged repeat free.
-    private func syncLatestToHealth() {
-        guard let latest = latest() else { return }
-        let alreadyInHealth = healthImportDateCounts[latest.entryDate] != nil
-        Task {
-            await HealthKitService.shared.syncLatestWeight(
-                latest.weightKg,
-                entryDate: latest.entryDate,
-                alreadyInHealth: alreadyInHealth
+        if let latest {
+            weights[latest.entryDate] = latest
+        }
+        let known = HealthImportLedger.readings(.weight)
+        let changes = days.union(weights.keys).sorted().map { day in
+            let value = weights[day].map { HealthImportLedger.weightValue($0.weightKg) }
+            return HealthKitService.WriteBack(
+                day: day,
+                value: value,
+                isLatest: day == latest?.entryDate,
+                isEdited: days.contains(day),
+                isInHealth: value != nil && known[day]?.value == value
             )
+        }
+        let weightsKg = weights.mapValues(\.weightKg)
+        let previous = healthWriteBack
+        healthWriteBack = Task {
+            await previous?.value
+            for change in changes {
+                await HealthKitService.shared.writeBack(change, weightKg: weightsKg[change.day])
+            }
         }
     }
 }

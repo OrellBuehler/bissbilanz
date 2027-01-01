@@ -638,3 +638,192 @@ struct ActivityImportTests {
         #expect(HealthActivityScope.allActivity.rawValue == "all_activity")
     }
 }
+
+@Suite("Weight import")
+struct WeightImportTests {
+    private typealias Reading = HealthImportLedger.Reading
+
+    private func time(_ day: Int, _ hour: Int) throws -> Date {
+        try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour)))
+    }
+
+    private func sample(_ kg: Double, _ day: Int, _ hour: Int) throws -> HealthKitService.WeightSample {
+        try HealthKitService.WeightSample(date: time(day, hour), weightKg: kg)
+    }
+
+    private func entry(_ kg: Double, _ date: String) -> WeightEntry {
+        WeightEntry(
+            id: "w-\(date)", userId: "u1", weightKg: kg, entryDate: date,
+            loggedAt: nil, notes: nil, createdAt: nil, updatedAt: nil
+        )
+    }
+
+    @Test("New days take the day's latest reading, oldest day first")
+    func importsLatestReading() throws {
+        let changes = try HealthKitImporter.weightChanges(
+            [sample(80.1, 11, 7), sample(80.456, 10, 20), sample(81, 10, 7)],
+            stored: [],
+            ledger: [:]
+        )
+        #expect(try changes == [
+            .init(day: "2026-06-10", weightKg: 80.46, readAt: time(10, 20), entryId: nil),
+            .init(day: "2026-06-11", weightKg: 80.1, readAt: time(11, 7), entryId: nil),
+        ])
+    }
+
+    @Test("An entry from elsewhere is left alone")
+    func keepsOwnEntries() throws {
+        let changes = try HealthKitImporter.weightChanges(
+            [sample(80, 10, 7)],
+            stored: [entry(79, "2026-06-10")],
+            ledger: [:]
+        )
+        #expect(changes.isEmpty)
+    }
+
+    @Test("An untouched import follows a reading that was replaced in Health")
+    func correctsReplacedReading() throws {
+        let ledger = try ["2026-06-10": Reading(value: "800.0", at: time(10, 7))]
+        let changes = try HealthKitImporter.weightChanges(
+            [sample(80, 10, 8)],
+            stored: [entry(800, "2026-06-10")],
+            ledger: ledger
+        )
+        #expect(try changes == [.init(day: "2026-06-10", weightKg: 80, readAt: time(10, 8), entryId: "w-2026-06-10")])
+    }
+
+    @Test("A second reading of the day does not replace the imported one")
+    func keepsFirstImport() throws {
+        let ledger = try ["2026-06-10": Reading(value: "80.0", at: time(10, 7))]
+        let changes = try HealthKitImporter.weightChanges(
+            [sample(81, 10, 20), sample(80, 10, 7)],
+            stored: [entry(80, "2026-06-10")],
+            ledger: ledger
+        )
+        #expect(changes.isEmpty)
+    }
+
+    @Test("An import the user edited stays edited")
+    func keepsEditedImport() throws {
+        let ledger = try ["2026-06-10": Reading(value: "80.0", at: time(10, 7))]
+        let changes = try HealthKitImporter.weightChanges(
+            [sample(81, 10, 8)],
+            stored: [entry(79.5, "2026-06-10")],
+            ledger: ledger
+        )
+        #expect(changes.isEmpty)
+    }
+
+    @Test("A deleted day stays deleted until a later reading")
+    func respectsDeletion() throws {
+        let ledger = try ["2026-06-10": Reading(at: time(10, 9))]
+        #expect(try HealthKitImporter.weightChanges([sample(80, 10, 7)], stored: [], ledger: ledger).isEmpty)
+        let later = try HealthKitImporter.weightChanges([sample(80, 10, 7), sample(81, 10, 20)], stored: [], ledger: ledger)
+        #expect(later.map(\.weightKg) == [81])
+    }
+}
+
+@Suite("Sleep import")
+struct SleepImportTests {
+    private typealias Reading = HealthImportLedger.Reading
+
+    private let day = "2026-06-10"
+    private let value = HealthImportLedger.nightValue(
+        bedtime: "2026-06-09T21:00:00Z", wakeTime: "2026-06-10T02:00:00Z", minutes: 290, wakeUps: 1
+    )
+
+    private func night(wakeTime: String, minutes: Int) throws -> HealthKitService.SleepNight {
+        try HealthKitService.SleepNight(
+            entryDate: day,
+            bedtime: #require(DateFormatting.isoDateTime(from: "2026-06-09T21:00:00Z")),
+            wakeTime: #require(DateFormatting.isoDateTime(from: wakeTime)),
+            asleepMinutes: minutes,
+            wakeUps: 1,
+            quality: 7.5
+        )
+    }
+
+    /// As the server writes it, with milliseconds.
+    private func entry(minutes: Int = 290, quality: Double = 6) -> SleepEntry {
+        SleepEntry(
+            id: "s1", userId: "u1", entryDate: day, durationMinutes: minutes, quality: quality,
+            bedtime: "2026-06-09T21:00:00.000Z", wakeTime: "2026-06-10T02:00:00.000Z", wakeUps: 1,
+            sleepLatencyMinutes: nil, deepSleepMinutes: nil, lightSleepMinutes: nil, remSleepMinutes: nil,
+            source: nil, notes: nil, loggedAt: nil, createdAt: nil, updatedAt: nil
+        )
+    }
+
+    private func changes(
+        stored: [SleepEntry],
+        known: HealthImportLedger.Reading?,
+        wakeTime: String = "2026-06-10T05:00:00Z",
+        minutes: Int = 465
+    ) throws -> [HealthKitImporter.SleepChange] {
+        try HealthKitImporter.sleepChanges(
+            [night(wakeTime: wakeTime, minutes: minutes)],
+            stored: stored,
+            ledger: known.map { [day: $0] } ?? [:]
+        )
+    }
+
+    @Test("A new night is imported, a deleted one is not")
+    func importsNewNights() throws {
+        #expect(try changes(stored: [], known: nil).map(\.entryId) == [nil])
+        #expect(try changes(stored: [], known: Reading(at: Date())).isEmpty)
+    }
+
+    @Test("An untouched import follows the rest of the night")
+    func completesNight() throws {
+        let result = try changes(stored: [entry()], known: Reading(value: value, quality: 6, at: Date()))
+        #expect(result.map(\.entryId) == ["s1"])
+        #expect(result.map(\.keepsQuality) == [false])
+    }
+
+    @Test("The user's own rating stays when the night is corrected")
+    func keepsOwnQuality() throws {
+        let result = try changes(stored: [entry(quality: 9)], known: Reading(value: value, quality: 6, at: Date()))
+        #expect(result.map(\.keepsQuality) == [true])
+    }
+
+    @Test("An unchanged, an edited and an unknown night are left alone")
+    func leavesNightsAlone() throws {
+        let known = Reading(value: value, quality: 6, at: Date())
+        #expect(try changes(stored: [entry()], known: known, wakeTime: "2026-06-10T02:00:00Z", minutes: 290).isEmpty)
+        #expect(try changes(stored: [entry(minutes: 300)], known: known).isEmpty)
+        #expect(try changes(stored: [entry()], known: nil).isEmpty)
+    }
+}
+
+@Suite("Apple Health write-back")
+struct HealthWriteBackTests {
+    private func change(
+        _ value: String?,
+        day: String = "2026-06-10",
+        isLatest: Bool = true,
+        isEdited: Bool = false
+    ) -> HealthKitService.WriteBack {
+        HealthKitService.WriteBack(day: day, value: value, isLatest: isLatest, isEdited: isEdited, isInHealth: false)
+    }
+
+    @Test("The newest day is written once per value")
+    func writesNewestOnce() {
+        #expect(change("80.0").isNeeded(lastWritten: nil))
+        #expect(change("80.0").isNeeded(lastWritten: "2026-06-09:80.0"))
+        #expect(change("80.5").isNeeded(lastWritten: "2026-06-10:80.0"))
+        #expect(!change("80.0").isNeeded(lastWritten: "2026-06-10:80.0"))
+        #expect(!change(nil).isNeeded(lastWritten: nil))
+    }
+
+    @Test("A day that became the newest through a deletion is not written")
+    func ignoresOlderDays() {
+        #expect(!change("80.0").isNeeded(lastWritten: "2026-06-11:deleted"))
+        #expect(!change("80.0", isLatest: false).isNeeded(lastWritten: nil))
+    }
+
+    @Test("An edited or deleted day is always brought in line")
+    func followsEdits() {
+        #expect(change("80.0", isLatest: false, isEdited: true).isNeeded(lastWritten: "2026-06-11:81.0"))
+        #expect(change(nil, isLatest: false, isEdited: true).isNeeded(lastWritten: "2026-06-10:80.0"))
+        #expect(change(nil).marker == "2026-06-10:deleted")
+    }
+}

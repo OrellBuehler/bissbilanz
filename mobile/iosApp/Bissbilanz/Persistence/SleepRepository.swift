@@ -49,12 +49,24 @@ final class SleepRepository {
         return rows.compactMap { $0.toSleepEntry() }
     }
 
-    /// Just the logged days, read off the typed column. The Health import only
-    /// needs to know which days are already taken, and `entries()` would JSON-
-    /// decode every stored row to answer that — on every foreground activation.
+    /// The entries from `date` ("yyyy-MM-dd") on, the window of a Health import.
+    func entries(from date: String) -> [SleepEntry] {
+        let descriptor = FetchDescriptor<LocalSleepEntry>(predicate: #Predicate { $0.entryDate >= date })
+        let rows = (try? context.fetch(descriptor)) ?? []
+        return rows.compactMap { $0.toSleepEntry() }
+    }
+
+    /// Just the logged days, read off the typed column: `entries()` would JSON-
+    /// decode every stored row to answer that.
     func entryDates() -> Set<String> {
         let rows = (try? context.fetch(FetchDescriptor<LocalSleepEntry>())) ?? []
         return Set(rows.map(\.entryDate))
+    }
+
+    private func entry(on date: String) -> SleepEntry? {
+        var descriptor = FetchDescriptor<LocalSleepEntry>(predicate: #Predicate { $0.entryDate == date })
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first?.toSleepEntry()
     }
 
     func latest() -> SleepEntry? {
@@ -88,6 +100,9 @@ final class SleepRepository {
 
     // MARK: - Refresh (API → store)
 
+    /// How many nights `GET /api/sleep` returns at most.
+    private static let serverListLimit = 100
+
     /// One bulk fetch of the stored rows, keyed by id, instead of decoding every
     /// row through `entries()` just to read its id and then running a
     /// `fetchRow(id:)` per server row on top. That was an N+1 fetch plus a
@@ -116,7 +131,14 @@ final class SleepRepository {
         // refresh runs on every pull-to-refresh and background pull, and
         // re-indexing the whole history each time would be pure churn.
         var changedIds = Set<String>()
+        // Days whose night was edited or deleted elsewhere, for Apple Health. A
+        // full list ends early: a night before it is not deleted on the server.
+        var editedDays = Set<String>()
+        let firstDay = fetched.count < Self.serverListLimit ? "" : fetched.map(\.entryDate).min() ?? ""
         for (id, row) in rowsById where !serverIds.contains(id) && !pendingIds.contains(id) {
+            if row.entryDate >= firstDay {
+                editedDays.insert(row.entryDate)
+            }
             context.delete(row)
             rowsById.removeValue(forKey: id)
             changedIds.insert(id)
@@ -130,7 +152,11 @@ final class SleepRepository {
                 // compared, not its bytes: `JSONEncoder` without `.sortedKeys`
                 // promises no key order, so a byte compare could find every
                 // unchanged row different and rewrite the whole history.
-                if row.toSleepEntry() != entry {
+                let stored = row.toSleepEntry()
+                if stored != entry {
+                    if let stored {
+                        editedDays.formUnion(Self.editedDays(from: stored, to: entry))
+                    }
                     row.update(from: entry)
                     changedIds.insert(entry.id)
                 }
@@ -141,7 +167,7 @@ final class SleepRepository {
                 changedIds.insert(entry.id)
             }
         }
-        save()
+        save(edited: editedDays)
         IntentDonations.sleepChanged(changedIds)
     }
 
@@ -174,7 +200,7 @@ final class SleepRepository {
         let patch = (try? JSONPatch.dictionary(of: update)) ?? [:]
         let updated = (try? JSONPatch.merged(SleepEntry.self, base: existing, patch: patch)) ?? existing
         row.update(from: updated)
-        save()
+        save(edited: Self.editedDays(from: existing, to: updated))
         if LocalStore.isTempId(id) {
             coalesceQueuedCreate(tempId: id, update: update)
         } else {
@@ -185,8 +211,9 @@ final class SleepRepository {
     }
 
     func deleteEntry(id: String) async throws {
+        let days: Set<String> = fetchRow(id: id).map { [$0.entryDate] } ?? []
         deleteRow(id: id)
-        save()
+        save(edited: days)
         if LocalStore.isTempId(id) {
             syncManager.removeQueued(table: "sleep", affectedId: id)
         } else {
@@ -206,6 +233,13 @@ final class SleepRepository {
             let merged = (try? JSONPatch.merged(SleepCreate.self, base: body, patch: patch)) ?? body
             syncManager.replace(row, with: .createSleep(body: merged, localId: localId))
         }
+    }
+
+    /// The days an edit changes the interval of: none for a quality or a note,
+    /// both for a move.
+    private static func editedDays(from old: SleepEntry, to new: SleepEntry) -> Set<String> {
+        guard interval(of: old) != interval(of: new) || old.entryDate != new.entryDate else { return [] }
+        return [old.entryDate, new.entryDate]
     }
 
     // MARK: - Conversion helpers
@@ -258,73 +292,58 @@ final class SleepRepository {
     /// Skips the store write when there is nothing to write, the usual
     /// outcome of `refresh()`. The widget and Health follow-ups still run on
     /// every call: the Health write-back retries a failed write each time.
-    private func save() {
+    private func save(edited days: Set<String> = []) {
         if context.hasChanges {
             context.saveReportingFailure("SleepRepository.save")
         }
         WidgetSnapshotWriter.scheduleUpdate(context: context)
-        syncLatestToHealth()
+        syncToHealth(edited: days)
     }
 
     // MARK: - Apple Health write-back
 
-    /// Dates `HealthKitImporter` is currently writing nights for, read *from*
-    /// Health, with the number of import scopes currently covering each. See the
-    /// weight repository's twin.
-    @ObservationIgnored private var healthImportDateCounts: [String: Int] = [:]
+    @ObservationIgnored private var healthWriteBack: Task<Void, Never>?
 
-    /// Runs `body` with the Health write-back suppressed for `dates` — imported
-    /// nights are marked as already synced rather than written back as
-    /// duplicates of the Watch's own sleep samples.
-    ///
-    /// Reference-counted, because overlapping imports are the normal case:
-    /// `BissbilanzApp` runs `importAllIfEnabled` on every foreground
-    /// activation while the Sleep tab independently imports from its own `.task`
-    /// and pull-to-refresh. With a plain set cleared in `defer`, the inner
-    /// scope's exit re-enabled write-back while the outer one was still
-    /// writing — producing exactly the app-authored duplicates of the
-    /// device's own samples that this suppression exists to prevent.
-    func withHealthImportInProgress<T>(
-        dates: Set<String>,
-        _ body: @MainActor () async throws -> T
-    ) async rethrows -> T {
-        for date in dates {
-            healthImportDateCounts[date, default: 0] += 1
+    /// See `WeightRepository.syncToHealth`. Health stores when a night began and
+    /// ended, so that interval is its value here.
+    private func syncToHealth(edited days: Set<String>) {
+        let latest = latest()
+        var nights: [String: SleepEntry] = [:]
+        for day in days {
+            nights[day] = entry(on: day)
         }
-        defer {
-            for date in dates {
-                guard let count = healthImportDateCounts[date] else { continue }
-                if count <= 1 {
-                    healthImportDateCounts.removeValue(forKey: date)
-                } else {
-                    healthImportDateCounts[date] = count - 1
-                }
-            }
-        }
-        return try await body()
-    }
+        HealthImportLedger.dismiss(days.subtracting(nights.keys), .sleep)
+        guard HealthKitService.isSleepWriteEnabled else { return }
 
-    /// Pushes the newest night to Apple Health on every store mutation. This used
-    /// to live in the sleep edit sheet, so a night logged on the Apple Watch or
-    /// arriving through `refresh()` never reached Health.
-    ///
-    /// Nights without both a bedtime and a wake time are skipped — Health needs a
-    /// real interval and a fabricated one would pollute it.
-    private func syncLatestToHealth() {
-        guard let latest = latest(),
-              let bedtimeString = latest.bedtime,
-              let wakeTimeString = latest.wakeTime,
-              let bedtime = DateFormatting.isoDateTime(from: bedtimeString),
-              let wakeTime = DateFormatting.isoDateTime(from: wakeTimeString)
-        else { return }
-        let alreadyInHealth = healthImportDateCounts[latest.entryDate] != nil
-        Task {
-            await HealthKitService.shared.syncLatestSleep(
-                bedtime: bedtime,
-                wakeTime: wakeTime,
-                entryDate: latest.entryDate,
-                alreadyInHealth: alreadyInHealth
+        if let latest {
+            nights[latest.entryDate] = latest
+        }
+        let intervals = nights.compactMapValues(Self.interval(of:))
+        let known = HealthImportLedger.readings(.sleep)
+        let changes = days.union(nights.keys).sorted().map { day in
+            let imported = HealthImportLedger.intervalValue(bedtime: nights[day]?.bedtime, wakeTime: nights[day]?.wakeTime)
+            return HealthKitService.WriteBack(
+                day: day,
+                value: intervals[day].map { "\($0.start.timeIntervalSince1970):\($0.end.timeIntervalSince1970)" },
+                isLatest: day == latest?.entryDate,
+                isEdited: days.contains(day),
+                isInHealth: known[day]?.value?.hasPrefix(imported) == true
             )
         }
+        let previous = healthWriteBack
+        healthWriteBack = Task {
+            await previous?.value
+            for change in changes {
+                await HealthKitService.shared.writeBack(change, interval: intervals[change.day])
+            }
+        }
+    }
+
+    private nonisolated static func interval(of entry: SleepEntry) -> DateInterval? {
+        guard let bedtime = entry.bedtime.flatMap(DateFormatting.isoDateTime(from:)),
+              let wakeTime = entry.wakeTime.flatMap(DateFormatting.isoDateTime(from:)),
+              bedtime < wakeTime
+        else { return nil }
+        return DateInterval(start: bedtime, end: wakeTime)
     }
 }

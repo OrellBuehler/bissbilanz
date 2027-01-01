@@ -2,6 +2,7 @@ package com.bissbilanz.android.health
 
 import android.content.Context
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.android.health.HealthImportLedger.Kind
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.SleepRepository
 import com.bissbilanz.repository.WeightRepository
@@ -12,6 +13,8 @@ import com.bissbilanz.util.resolvedFiber
 import com.bissbilanz.util.resolvedProtein
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 
@@ -31,37 +34,99 @@ class HealthExporter(
     private val sleepRepository: SleepRepository,
     private val entryRepository: EntryRepository,
     private val errorReporter: ErrorReporter,
+    private val ledger: HealthImportLedger,
 ) {
     private val markers = context.getSharedPreferences("health_export_markers", Context.MODE_PRIVATE)
 
-    suspend fun exportLatestWeight() {
-        if (!prefs.writeWeight || !health.isAvailable()) return
-        runSafely {
-            val latest = weightRepository.entries().first().maxByOrNull { it.entryDate } ?: return@runSafely
-            val marker = "${latest.entryDate}:${latest.weightKg}"
-            if (markers.getString(KEY_WEIGHT, null) == marker) return@runSafely
-            // Only remember what actually landed: a marker stored after a denied
-            // permission or a failed write would skip that value forever.
-            if (health.writeWeight(latest.weightKg, latest.entryDate)) {
-                markers.edit().putString(KEY_WEIGHT, marker).apply()
-                prefs.lastSyncedAt = Instant.now()
-            }
-        }
-    }
+    /** One export at a time, so two quick edits of a day arrive in order. */
+    private val writeBackLock = Mutex()
 
-    suspend fun exportLatestSleep() {
-        if (!prefs.writeSleep || !health.isAvailable()) return
-        runSafely {
-            val latest = sleepRepository.entries().first().maxByOrNull { it.entryDate } ?: return@runSafely
-            val bedtime = latest.bedtime ?: return@runSafely
-            val wakeTime = latest.wakeTime ?: return@runSafely
-            val marker = "${latest.entryDate}:$bedtime:$wakeTime"
-            if (markers.getString(KEY_SLEEP, null) == marker) return@runSafely
-            if (health.writeSleep(Instant.parse(bedtime), Instant.parse(wakeTime), latest.entryDate)) {
-                markers.edit().putString(KEY_SLEEP, marker).apply()
-                prefs.lastSyncedAt = Instant.now()
+    /**
+     * Brings Health Connect in line with the weights: the newest is written once, and the
+     * [edited] days (changed or deleted since) correct what the app wrote for them before.
+     * The import ledger hears of deleted days first, so they are not imported again.
+     */
+    suspend fun exportWeights(edited: Set<String> = emptySet()) =
+        writeBackLock.withLock {
+            runSafely {
+                val weights = weightRepository.entries().first().associateBy { it.entryDate }
+                ledger.dismiss(Kind.WEIGHT, edited - weights.keys)
+                if (!prefs.writeWeight || !health.isAvailable()) return@runSafely
+                val imported = ledger.readings(Kind.WEIGHT)
+                val latest = weights.keys.maxOrNull()
+                for (day in (edited + setOfNotNull(latest)).sorted()) {
+                    val weightKg = weights[day]?.weightKg
+                    writeBack(
+                        WriteBack(
+                            day = day,
+                            value = weightKg?.toString(),
+                            isLatest = day == latest,
+                            isEdited = day in edited,
+                            isInHealth = weightKg != null && imported[day]?.value == HealthImportLedger.weightValue(weightKg),
+                        ),
+                        markerKey = KEY_WEIGHT,
+                        hasOwn = { health.hasOwnWeight(day) },
+                        deleteOwn = { health.deleteOwnWeight(day) },
+                        write = { weightKg != null && health.writeWeight(weightKg, day) },
+                    )
+                }
             }
         }
+
+    /**
+     * The same for the nights. One without both times is not written: Health Connect needs a
+     * real interval.
+     */
+    suspend fun exportSleep(edited: Set<String> = emptySet()) =
+        writeBackLock.withLock {
+            runSafely {
+                val nights = sleepRepository.entries().first().associateBy { it.entryDate }
+                ledger.dismiss(Kind.SLEEP, edited - nights.keys)
+                if (!prefs.writeSleep || !health.isAvailable()) return@runSafely
+                val imported = ledger.readings(Kind.SLEEP)
+                val latest = nights.keys.maxOrNull()
+                for (day in (edited + setOfNotNull(latest)).sorted()) {
+                    val (bedtime, wakeTime) = nights[day]?.interval() ?: (null to null)
+                    val interval = HealthImportLedger.intervalValue(bedtime, wakeTime)
+                    writeBack(
+                        WriteBack(
+                            day = day,
+                            value = if (bedtime == null) null else "$bedtime:$wakeTime",
+                            isLatest = day == latest,
+                            isEdited = day in edited,
+                            isInHealth = bedtime != null && imported[day]?.value?.startsWith(interval) == true,
+                        ),
+                        markerKey = KEY_SLEEP,
+                        hasOwn = { health.hasOwnSleep(day) },
+                        deleteOwn = { health.deleteOwnSleep(day) },
+                        write = { bedtime != null && wakeTime != null && health.writeSleep(bedtime, wakeTime, day) },
+                    )
+                }
+            }
+        }
+
+    /**
+     * Writes the day, or deletes what the app wrote for it where there is nothing to write
+     * any more. An older day is only written if it was before.
+     */
+    private suspend fun writeBack(
+        change: WriteBack,
+        markerKey: String,
+        hasOwn: suspend () -> Boolean,
+        deleteOwn: suspend () -> Boolean,
+        write: suspend () -> Boolean,
+    ) {
+        val marker = markers.getString(markerKey, null)
+        if (!change.isNeeded(marker)) return
+        val writes = change.value != null && !change.isInHealth
+        val isStale = if (writes) change.isLatest || hasOwn() else hasOwn()
+        // Only remember what actually landed: a marker stored after a denied
+        // permission or a failed write would skip that value forever.
+        if (isStale && !(if (writes) write() else deleteOwn())) return
+        if (change.isLatest || marker?.startsWith(change.day) == true) {
+            markers.edit().putString(markerKey, change.marker).apply()
+        }
+        if (isStale) prefs.lastSyncedAt = Instant.now()
     }
 
     /**
@@ -122,4 +187,26 @@ class HealthExporter(
         const val KEY_SLEEP = "last_sleep"
         const val KEY_NUTRITION_PREFIX = "last_nutrition_"
     }
+}
+
+/**
+ * What the app has for one day, for Health Connect to follow: [value] is null where there is
+ * none to write, and [isInHealth] says that it came out of Health Connect, where its own
+ * source keeps it and a copy would only duplicate it.
+ */
+internal data class WriteBack(
+    val day: String,
+    val value: String?,
+    val isLatest: Boolean,
+    val isEdited: Boolean,
+    val isInHealth: Boolean,
+) {
+    val marker = "$day:${value ?: "deleted"}"
+
+    /**
+     * The newest day is written when it differs from what was [lastWritten]. That never goes
+     * back to an older day, which a deleted newest one would otherwise bring up.
+     */
+    fun isNeeded(lastWritten: String?): Boolean =
+        isEdited || (isLatest && value != null && lastWritten != marker && lastWritten.orEmpty().take(day.length) <= day)
 }

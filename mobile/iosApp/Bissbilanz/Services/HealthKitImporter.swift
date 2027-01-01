@@ -1,11 +1,12 @@
 import Foundation
 
-/// Imports Apple Health weight, sleep and activity data the app doesn't have yet
-/// (read-only — never writes back to Health from here). Shared by the app's
-/// foreground activation (`BissbilanzApp`) and the Weight/Sleep pages, so a
-/// synced night or scale reading reaches the local store — and, through the
-/// repositories' queued uploads, the backend — as soon as the app opens, not
-/// only when its page is visited.
+/// Imports Apple Health weight, sleep and activity data the app doesn't have yet,
+/// and corrects what it imported when Health does (read-only — never writes back
+/// to Health from here). Shared by the app's foreground activation
+/// (`BissbilanzApp`) and the Weight/Sleep pages, so a synced night or scale
+/// reading reaches the local store — and, through the repositories' queued
+/// uploads, the backend — as soon as the app opens, not only when its page is
+/// visited.
 @MainActor
 enum HealthKitImporter {
     /// Posted after any import created entries, so live views (e.g. the
@@ -58,82 +59,210 @@ enum HealthKitImporter {
         }
     }
 
-    /// Imports weights from Apple Health, skipping days that already have an
-    /// entry (latest sample per day wins). Returns whether anything was created.
+    /// Imports weights from Apple Health, the latest reading of a day winning.
+    /// A day that already has an entry is left alone unless that entry is an
+    /// untouched import whose reading was corrected in Health (`weightChanges`).
+    /// Returns whether anything changed.
     @discardableResult
     static func importWeightsIfEnabled(into repository: WeightRepository) async -> Bool {
         guard UserDefaults.standard.bool(forKey: HealthKitService.syncEnabledKey) else { return false }
         let healthKit = HealthKitService.shared
         guard healthKit.isAvailable else { return false }
-        let since = importStart(kind: HealthKitService.weightReadSyncKind)
+        // Whole days only: a reading before the cut would look deleted.
+        let since = Calendar.current.startOfDay(for: importStart(kind: HealthKitService.weightReadSyncKind))
         guard let samples = await attempt("HealthKit weight read failed", { try await healthKit.fetchWeights(since: since) }),
               !samples.isEmpty
         else { return false }
 
-        let existingDates = repository.entryDates()
-        // Latest sample per day wins
-        var latestPerDay: [String: HealthKitService.WeightSample] = [:]
-        for sample in samples {
-            let day = DateFormatting.isoString(from: sample.date)
-            if let current = latestPerDay[day], current.date > sample.date { continue }
-            latestPerDay[day] = sample
-        }
-
-        let newDays = Set(latestPerDay.keys).subtracting(existingDates)
+        let ledger = HealthImportLedger.readings(.weight)
+        let stored = repository.entries(from: DateFormatting.isoString(from: since))
         var imported = false
-        // Suppressed write-back: these values came out of Health, and the
-        // repository now pushes every save back to it. Without this each import
-        // would duplicate the scale's own sample with an app-authored copy.
-        await repository.withHealthImportInProgress(dates: newDays) {
-            for day in newDays {
-                guard let sample = latestPerDay[day] else { continue }
-                let kg = (sample.weightKg * 100).rounded() / 100
-                let create = WeightCreate(weightKg: kg, entryDate: day, notes: nil)
-                if await attempt("HealthKit weight import save failed", { try await repository.createEntry(create) }) != nil {
-                    imported = true
-                }
+        for change in weightChanges(samples, stored: stored, ledger: ledger) {
+            // Recorded before the save, whose write-back asks the ledger what
+            // Health already has.
+            let reading = HealthImportLedger.Reading(
+                value: HealthImportLedger.weightValue(change.weightKg),
+                at: change.readAt
+            )
+            HealthImportLedger.record(reading, on: change.day, .weight)
+            if await attempt("HealthKit weight import save failed", { try await save(change, into: repository) }) != nil {
+                imported = true
+            } else {
+                HealthImportLedger.record(ledger[change.day], on: change.day, .weight)
             }
         }
         return imported
     }
 
-    /// Imports nights from Apple Health, skipping dates that already have an
-    /// entry. Each night carries a quality estimated from its duration,
-    /// bedtime consistency and awakenings (`HealthKitService.derivedQuality`),
-    /// since Apple's Sleep Score isn't exposed through public HealthKit; the
-    /// value stays editable afterwards. Returns whether anything was created.
+    struct WeightChange: Equatable {
+        let day: String
+        let weightKg: Double
+        /// When Health's reading was taken.
+        let readAt: Date
+        /// The entry to correct, nil for a new one.
+        let entryId: String?
+    }
+
+    /// The days a weight import changes, oldest first. The ledger tells a day the
+    /// user deleted (only a later reading brings it back) and an entry they
+    /// edited (never touched) from an import that was corrected in Health: the
+    /// entry still has the imported value, but the reading behind it is gone.
+    nonisolated static func weightChanges(
+        _ samples: [HealthKitService.WeightSample],
+        stored: [WeightEntry],
+        ledger: [String: HealthImportLedger.Reading]
+    ) -> [WeightChange] {
+        let entries = Dictionary(stored.map { ($0.entryDate, $0) }, uniquingKeysWith: { first, _ in first })
+        let samplesByDay = Dictionary(grouping: samples) { DateFormatting.isoString(from: $0.date) }
+        var changes: [WeightChange] = []
+        for (day, readings) in samplesByDay {
+            guard let latest = readings.max(by: { $0.date < $1.date }) else { continue }
+            let known = ledger[day]
+            let weightKg = (latest.weightKg * 100).rounded() / 100
+            if let entry = entries[day] {
+                guard let known, known.value == HealthImportLedger.weightValue(entry.weightKg),
+                      known.value != HealthImportLedger.weightValue(weightKg)
+                else { continue }
+                let isStillThere = readings.contains { reading in
+                    reading.date == known.at && HealthImportLedger.weightValue(reading.weightKg) == known.value
+                }
+                guard !isStillThere else { continue }
+            } else if let known, latest.date <= known.at {
+                continue
+            }
+            changes.append(WeightChange(day: day, weightKg: weightKg, readAt: latest.date, entryId: entries[day]?.id))
+        }
+        return changes.sorted { $0.day < $1.day }
+    }
+
+    private static func save(_ change: WeightChange, into repository: WeightRepository) async throws {
+        if let id = change.entryId {
+            try await repository.updateEntry(id: id, WeightUpdate(weightKg: change.weightKg))
+        } else {
+            try await repository.createEntry(WeightCreate(weightKg: change.weightKg, entryDate: change.day))
+        }
+    }
+
+    /// Imports nights from Apple Health. A date that already has an entry is left
+    /// alone unless that entry is an untouched import and Health has since
+    /// changed the night, usually because the rest of it arrived (`sleepChanges`).
+    /// Each night carries a quality estimated from its duration, bedtime
+    /// consistency and awakenings (`HealthKitService.derivedQuality`), since
+    /// Apple's Sleep Score isn't exposed through public HealthKit; the value
+    /// stays editable afterwards. Returns whether anything changed.
     @discardableResult
     static func importSleepIfEnabled(into repository: SleepRepository) async -> Bool {
         guard UserDefaults.standard.bool(forKey: HealthKitService.readSleepEnabledKey) else { return false }
-        let healthKit = HealthKitService.shared
-        guard healthKit.isAvailable else { return false }
+        guard HealthKitService.shared.isAvailable else { return false }
         let since = importStart(kind: HealthKitService.sleepReadSyncKind)
-        guard let samples = await attempt("HealthKit sleep read failed", { try await healthKit.fetchSleepSamples(since: since) }),
-              !samples.isEmpty
+        guard let nights = await attempt("HealthKit sleep read failed", { try await fetchNights(since: since) }),
+              let firstDay = nights.map(\.entryDate).min()
         else { return false }
 
-        let existingDates = repository.entryDates()
-        let newNights = HealthKitService.nights(from: samples)
-            .filter { !existingDates.contains($0.entryDate) }
+        let ledger = HealthImportLedger.readings(.sleep)
         var imported = false
-        // Suppressed write-back — see the weight import above.
-        await repository.withHealthImportInProgress(dates: Set(newNights.map(\.entryDate))) {
-            for night in newNights {
-                let create = SleepCreate(
-                    durationMinutes: night.asleepMinutes,
-                    quality: night.quality,
-                    entryDate: night.entryDate,
-                    bedtime: DateFormatting.isoDateTimeString(from: night.bedtime),
-                    wakeTime: DateFormatting.isoDateTimeString(from: night.wakeTime),
-                    wakeUps: night.wakeUps,
-                    notes: nil
-                )
-                if await attempt("HealthKit sleep import save failed", { try await repository.createEntry(create) }) != nil {
-                    imported = true
-                }
+        for change in sleepChanges(nights, stored: repository.entries(from: firstDay), ledger: ledger) {
+            if await save(change, over: ledger[change.night.entryDate], into: repository) {
+                imported = true
             }
         }
         return imported
+    }
+
+    struct SleepChange {
+        let night: HealthKitService.SleepNight
+        /// The entry to correct, nil for a new one.
+        let entryId: String?
+        /// The user rated the night themselves.
+        var keepsQuality = false
+    }
+
+    /// The nights a sleep import changes. The ledger tells a night the user
+    /// deleted (it stays away) and one whose times they edited (never touched)
+    /// from an untouched import that Health has since changed.
+    nonisolated static func sleepChanges(
+        _ nights: [HealthKitService.SleepNight],
+        stored: [SleepEntry],
+        ledger: [String: HealthImportLedger.Reading]
+    ) -> [SleepChange] {
+        let entries = Dictionary(stored.map { ($0.entryDate, $0) }, uniquingKeysWith: { first, _ in first })
+        return nights.compactMap { night -> SleepChange? in
+            let known = ledger[night.entryDate]
+            guard let entry = entries[night.entryDate] else {
+                return known == nil ? SleepChange(night: night, entryId: nil) : nil
+            }
+            guard let known, known.value == nightValue(of: entry), known.value != nightValue(of: night) else { return nil }
+            return SleepChange(night: night, entryId: entry.id, keepsQuality: entry.quality != known.quality)
+        }
+    }
+
+    private nonisolated static func nightValue(of night: HealthKitService.SleepNight) -> String {
+        HealthImportLedger.nightValue(
+            bedtime: DateFormatting.isoDateTimeString(from: night.bedtime),
+            wakeTime: DateFormatting.isoDateTimeString(from: night.wakeTime),
+            minutes: night.asleepMinutes,
+            wakeUps: night.wakeUps
+        )
+    }
+
+    private nonisolated static func nightValue(of entry: SleepEntry) -> String {
+        HealthImportLedger.nightValue(
+            bedtime: entry.bedtime,
+            wakeTime: entry.wakeTime,
+            minutes: entry.durationMinutes,
+            wakeUps: entry.wakeUps
+        )
+    }
+
+    /// The nights that ended after `date`. It reads a day more: a night the
+    /// window cut in two would count as a short one.
+    private static func fetchNights(since date: Date) async throws -> [HealthKitService.SleepNight] {
+        let start = Calendar.current.startOfDay(for: date.adding(days: -1))
+        let cutDay = DateFormatting.isoString(from: start)
+        let samples = try await HealthKitService.shared.fetchSleepSamples(since: start)
+        return HealthKitService.nights(from: samples).filter { $0.entryDate > cutDay }
+    }
+
+    /// Saves a night and records it in the ledger, which a failed save puts back
+    /// to what was `known`.
+    private static func save(
+        _ change: SleepChange,
+        over known: HealthImportLedger.Reading?,
+        into repository: SleepRepository
+    ) async -> Bool {
+        let night = change.night
+        let bedtime = DateFormatting.isoDateTimeString(from: night.bedtime)
+        let wakeTime = DateFormatting.isoDateTimeString(from: night.wakeTime)
+        // Before the save, like a weight.
+        let reading = HealthImportLedger.Reading(value: nightValue(of: night), quality: night.quality, at: night.wakeTime)
+        HealthImportLedger.record(reading, on: night.entryDate, .sleep)
+        do {
+            if let id = change.entryId {
+                // notes is left omitted (nil, not `.some`) so a note the user
+                // added by hand stays.
+                try await repository.updateEntry(id: id, SleepUpdate(
+                    durationMinutes: night.asleepMinutes,
+                    quality: change.keepsQuality ? nil : night.quality,
+                    bedtime: .some(bedtime),
+                    wakeTime: .some(wakeTime),
+                    wakeUps: .some(night.wakeUps)
+                ))
+            } else {
+                try await repository.createEntry(SleepCreate(
+                    durationMinutes: night.asleepMinutes,
+                    quality: night.quality,
+                    entryDate: night.entryDate,
+                    bedtime: bedtime,
+                    wakeTime: wakeTime,
+                    wakeUps: night.wakeUps
+                ))
+            }
+            return true
+        } catch {
+            HealthKitService.reportFailure("HealthKit sleep import save failed", error)
+            HealthImportLedger.record(known, on: night.entryDate, .sleep)
+            return false
+        }
     }
 
     /// Imports active energy from Apple Health into each day's activity
@@ -257,68 +386,38 @@ enum HealthKitImporter {
     }
 
     /// Rewrites nights that were already imported with freshly derived values,
-    /// which the normal import can't do because it skips any date that already
-    /// has an entry. Needed after the quality estimate changes: without it an
-    /// old score sits there for 90 days looking like the new one is wrong.
-    /// Destructive by design — it overwrites hand-edited nights too, so it is
-    /// only ever reached through an explicit, confirmed action. Returns how
+    /// which the normal import can't do because it leaves a date with an entry
+    /// alone. Needed after the quality estimate changes: without it an old score
+    /// sits there for 90 days looking like the new one is wrong. Destructive by
+    /// design — it overwrites hand-edited nights and brings back deleted ones, so
+    /// it is only ever reached through an explicit, confirmed action. Returns how
     /// many entries actually changed.
     @discardableResult
     static func reimportSleep(into repository: SleepRepository) async -> Int {
-        let healthKit = HealthKitService.shared
-        guard healthKit.isAvailable else { return 0 }
+        guard HealthKitService.shared.isAvailable else { return 0 }
         let since = Date().adding(days: importWindowDays)
-        guard let samples = await attempt("HealthKit sleep read failed", { try await healthKit.fetchSleepSamples(since: since) }),
-              !samples.isEmpty
+        guard let nights = await attempt("HealthKit sleep read failed", { try await fetchNights(since: since) }),
+              !nights.isEmpty
         else { return 0 }
 
         let existing = Dictionary(
             repository.entries().map { ($0.entryDate, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-
-        let nights = HealthKitService.nights(from: samples)
+        let ledger = HealthImportLedger.readings(.sleep)
         var updated = 0
-        // Suppressed write-back — every value here was just read out of Health.
-        await repository.withHealthImportInProgress(dates: Set(nights.map(\.entryDate))) {
-            for night in nights {
-                let bedtime = DateFormatting.isoDateTimeString(from: night.bedtime)
-                let wakeTime = DateFormatting.isoDateTimeString(from: night.wakeTime)
-                guard let entry = existing[night.entryDate] else {
-                    let create = SleepCreate(
-                        durationMinutes: night.asleepMinutes,
-                        quality: night.quality,
-                        entryDate: night.entryDate,
-                        bedtime: bedtime,
-                        wakeTime: wakeTime,
-                        wakeUps: night.wakeUps,
-                        notes: nil
-                    )
-                    if await attempt("HealthKit sleep reimport save failed", { try await repository.createEntry(create) }) != nil {
-                        updated += 1
-                    }
-                    continue
-                }
-
-                // Skip untouched nights so an unchanged re-import doesn't queue 90
-                // pointless uploads.
-                guard entry.durationMinutes != night.asleepMinutes
-                    || entry.quality != night.quality
-                    || entry.wakeUps != night.wakeUps
-                else { continue }
-
-                // notes is left omitted (nil, not `.some`) so a re-import never
-                // clobbers a note the user added by hand.
-                let update = SleepUpdate(
-                    durationMinutes: night.asleepMinutes,
-                    quality: night.quality,
-                    bedtime: .some(bedtime),
-                    wakeTime: .some(wakeTime),
-                    wakeUps: .some(night.wakeUps)
-                )
-                if await attempt("HealthKit sleep reimport save failed", { try await repository.updateEntry(id: entry.id, update) }) != nil {
-                    updated += 1
-                }
+        for night in nights {
+            let entry = existing[night.entryDate]
+            // Skip untouched nights so an unchanged re-import doesn't queue 90
+            // pointless uploads.
+            if let entry, entry.durationMinutes == night.asleepMinutes,
+               entry.quality == night.quality, entry.wakeUps == night.wakeUps
+            {
+                continue
+            }
+            let change = SleepChange(night: night, entryId: entry?.id)
+            if await save(change, over: ledger[night.entryDate], into: repository) {
+                updated += 1
             }
         }
         if updated > 0 {
