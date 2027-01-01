@@ -58,28 +58,30 @@ scenario('planner: planning, changing and dropping meals', async (t) => {
 	const client = await connected(t, user);
 	const { ids } = user;
 	const meal = { date: '2026-04-01', mealType: 'dinner' };
+	// Meals of one call can share their millisecond and are then ordered by their
+	// random ids, so each has a day of its own.
 	const planned = await client.call('plan_meals', {
 		meals: [
 			{ ...meal, recipeId: ids.recipeFull, servings: 1.25, people: 2, cookedServings: 6 },
-			{ ...meal, mealType: 'Brunch', foodId: ids.foodUnicode },
-			{ ...meal, mealType: 'Lunch', quickName: ' Pizza ', quickCalories: 700.25 },
-			{ ...meal, mealType: 'Snacks', quickName: 'Resten' }
+			{ date: '2026-04-02', mealType: 'Brunch', foodId: ids.foodUnicode },
+			{ date: '2026-04-03', mealType: 'Lunch', quickName: ' Pizza ', quickCalories: 700.25 },
+			{ date: '2026-04-04', mealType: 'Snacks', quickName: 'Resten' }
 		]
 	});
 	const cook = planned.ref('meals.0.id');
 	const pizza = planned.ref('meals.2.id');
 	await client.call('plan_meals', {
 		meals: [
-			{ date: '2026-04-02', mealType: 'Lunch', recipeId: ids.recipeFull, leftoverOfId: cook },
-			{ date: '2026-04-02', mealType: 'Dinner', recipeId: ids.recipeHalf, leftoverOfId: cook },
-			{ date: '2026-04-03', mealType: 'Dinner', quickName: 'Pizza', leftoverOfId: pizza },
-			{ date: '2026-04-03', mealType: 'Lunch', quickName: 'Sushi', leftoverOfId: pizza }
+			{ date: '2026-04-04', mealType: 'Lunch', recipeId: ids.recipeFull, leftoverOfId: cook },
+			{ date: '2026-04-05', mealType: 'Dinner', recipeId: ids.recipeHalf, leftoverOfId: cook },
+			{ date: '2026-04-06', mealType: 'Dinner', quickName: 'Pizza', leftoverOfId: pizza },
+			{ date: '2026-04-07', mealType: 'Lunch', quickName: 'Sushi', leftoverOfId: pizza }
 		]
 	});
 	await client.call('plan_meals', {
 		meals: [
 			{ ...meal, foodId: ids.foodFull },
-			{ ...meal, mealType: 'Zvieri', foodId: ids.foodFull }
+			{ date: '2026-04-02', mealType: 'Zvieri', foodId: ids.foodFull }
 		]
 	});
 	await client.call('plan_meals', {
