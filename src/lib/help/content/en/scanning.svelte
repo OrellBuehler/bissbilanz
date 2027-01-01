@@ -1,27 +1,63 @@
-<h2 class="mb-3 mt-8 text-xl font-semibold">Barcode scanning</h2>
-<p class="mb-6">
-	Tap the scan button on the dashboard, or <strong>Scan</strong> on a day in History, to open the camera.
-	Point it at a packaged product's barcode — if it's already in your food database you go straight to
-	logging it; otherwise Bissbilanz looks it up on Open Food Facts and prefills a new food with its name,
-	serving size and nutrition for you to check and save.
+<script lang="ts">
+	import HelpShot from '$lib/components/help/HelpShot.svelte';
+</script>
+
+<h2>Barcode scanning</h2>
+<p>
+	The scan button is next to the search in the <strong>Log food</strong> sheet. Point the camera at the
+	barcode of a packaged product. If the product is already in your food database, you go straight to logging
+	it. Otherwise Bissbilanz looks it up on Open Food Facts and fills in a new food for you to check and
+	save.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Nutrition label scanning</h2>
-<p class="mb-6">
-	When adding or editing a food, use <strong>Scan label</strong> to photograph the nutrition facts panel
-	on the packaging instead of typing every number by hand. The scan runs entirely on your device — nothing
-	is uploaded — and reads calories, macros and the extended nutrients it recognizes into the form, which
-	you can review and correct before saving.
+<h2>Nutrition label scanning</h2>
+<p>
+	The product isn't on Open Food Facts? Create the food yourself, and let the camera read the
+	nutrition table.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Searching Open Food Facts</h2>
-<p class="mb-6">
-	No barcode to scan, or the product isn't packaged? Search for it on the <strong>Foods</strong>
-	page — if fewer than a handful of your own foods match, results from Open Food Facts appear below them.
-	Tap one to prefill a new food the same way a barcode scan would.
+<HelpShot
+	name="new-food"
+	alt="The form for a new food with the button to scan a label"
+	marks={['label', 'barcode', 'per', 'save']}
+>
+	<li>
+		<strong>Scan label.</strong> Photograph the nutrition table on the packaging. The photo is read on
+		your device and never uploaded. Calories, macros and the nutrients it recognizes go into the form.
+	</li>
+	<li><strong>Barcode.</strong> Scan it too, and next time the barcode is enough.</li>
+	<li>
+		<strong>Values per.</strong> Choose whether the numbers on the packaging are for one serving or for
+		100 g.
+	</li>
+	<li><strong>Save.</strong> Check the numbers first, a scan can misread one.</li>
+</HelpShot>
+
+<h2>Foods without a barcode</h2>
+<p>
+	For rice, apples or bread there is no barcode. Search for them in the Log food sheet: your own
+	foods come first, then the Swiss Food Composition Database, then products others saved and Open
+	Food Facts.
 </p>
-<p class="mb-6">
-	Either way, the values that get saved are a copy in <em>your</em> food database — see
-	<a href="/help/food-database" class="underline">Your food database</a> for why, and how to fix a value
-	that's wrong.
+
+<HelpShot
+	name="swiss-foods"
+	alt="A search for rice with own foods and results of the Swiss Food Composition Database"
+	marks={['own', 'source', 'add']}
+>
+	<li><strong>Your own foods</strong> come first.</li>
+	<li>
+		<strong>Swiss Food Composition Database.</strong> Measured values for generic foods as they are
+		eaten in Switzerland, from the Federal Food Safety and Veterinary Office (<a
+			href="https://naehrwertdaten.ch/en/"
+			target="_blank"
+			rel="noopener noreferrer">naehrwertdaten.ch</a
+		>). They are per 100 g and include vitamins and minerals.
+	</li>
+	<li><strong>Plus.</strong> Saves the food to your own list and logs it.</li>
+</HelpShot>
+
+<p>
+	Whatever the source, the values are copied into <em>your</em> food database. See
+	<a href="/help/food-database">Your food database</a> for why, and how to fix a value that's wrong.
 </p>

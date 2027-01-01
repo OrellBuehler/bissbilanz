@@ -105,6 +105,16 @@ cd mobile && ./gradlew androidApp:recordRoborazziDebug --tests 'com.bissbilanz.a
 - A new screen is one `shot(...)` in `ScreenScreenshotTest` with texts that only show together once that screen's data has loaded; `whole = true` fails when the window cuts the screen off. Anything the app sends to `ErrorReporter` or `Failures` fails the test.
 - Renaming or deleting a shot leaves its old golden behind: delete it (CI fails on goldens no test captures). The update workflow records from scratch, so it drops them itself.
 
+## Help center screenshots
+
+The web's help center (`/help`, guides in `src/lib/help/content/{en,de}/`) shows screenshots of the Android app with numbered markers. `HelpGuideScreenshotTest` takes them in both languages on the demo diary and writes the picture to `static/help/<name>-<language>.png` and the places the markers point at, found by the text or test tag the app shows there, to `src/lib/help/shots/<name>-<language>.json`. Never edit either by hand. CI compares both like the other goldens, so a change to one of these screens, a text included, needs them recorded again:
+
+```bash
+cd mobile && ./gradlew androidApp:recordRoborazziDebug --tests '*HelpGuideScreenshotTest'
+```
+
+Then read the guide that shows the picture: a changed screen often needs a changed sentence, in English and German. A new picture is one `guide(...)` in the test with its spots, and a `<HelpShot name alt marks>` with one `<li>` per mark in the guide of each language (`tests/utils/help-guides.test.ts` checks that they fit). `goals` needs a server at port 4000 to refuse the connection quietly, so behind a proxy it can fail locally after it has recorded; CI is the judge.
+
 ## Workflow end-to-end tests (Android)
 
 `androidApp/src/androidTest/kotlin/com/bissbilanz/android/workflow/` taps whole user workflows through the Debug app against a real server: log food (then edit and delete the entry), create and edit a food, scan a barcode, build and log a recipe, log offline and sync, weight and fasting, Local mode with the upload on sign-in, and the system back through the main flows. `Android E2E Tests` (`.github/workflows/mobile-android-e2e.yml`) runs them as part of `connectedDebugAndroidTest` on an API 31 emulator, against a server built from the branch with `TEST_MODE`, on PRs that touch `mobile/androidApp`, `mobile/shared` or that workflow. A failed wait prints the whole screen; the reports are the `e2e-test-results` artifact and the server's output is `e2e-server-log`.

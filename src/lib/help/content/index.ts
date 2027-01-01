@@ -5,12 +5,13 @@ import type { Component } from 'svelte';
 // SvelteKit's synchronous SSR render, leaving the initial HTML empty). This
 // file is only imported from the guide detail route, so the index page,
 // sitemap and settings screens — which only need slug/title/summary from
-// `guides.ts` — don't pull all 24 content components into their bundle.
+// `guides.ts` — don't pull all the content components into their bundle.
 import GettingStartedEn from './en/getting-started.svelte';
 import LoggingEn from './en/logging.svelte';
 import ScanningEn from './en/scanning.svelte';
 import FoodDatabaseEn from './en/food-database.svelte';
 import RecipesEn from './en/recipes.svelte';
+import MealPlanEn from './en/meal-plan.svelte';
 import GoalsMaintenanceEn from './en/goals-maintenance.svelte';
 import BodyTrackingEn from './en/body-tracking.svelte';
 import InsightsEn from './en/insights.svelte';
@@ -24,6 +25,7 @@ import LoggingDe from './de/logging.svelte';
 import ScanningDe from './de/scanning.svelte';
 import FoodDatabaseDe from './de/food-database.svelte';
 import RecipesDe from './de/recipes.svelte';
+import MealPlanDe from './de/meal-plan.svelte';
 import GoalsMaintenanceDe from './de/goals-maintenance.svelte';
 import BodyTrackingDe from './de/body-tracking.svelte';
 import InsightsDe from './de/insights.svelte';
@@ -38,6 +40,7 @@ export const helpContent: Record<string, { en: Component; de: Component }> = {
 	scanning: { en: ScanningEn, de: ScanningDe },
 	'food-database': { en: FoodDatabaseEn, de: FoodDatabaseDe },
 	recipes: { en: RecipesEn, de: RecipesDe },
+	'meal-plan': { en: MealPlanEn, de: MealPlanDe },
 	'goals-maintenance': { en: GoalsMaintenanceEn, de: GoalsMaintenanceDe },
 	'body-tracking': { en: BodyTrackingEn, de: BodyTrackingDe },
 	insights: { en: InsightsEn, de: InsightsDe },

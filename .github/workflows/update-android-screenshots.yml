@@ -1,7 +1,8 @@
 name: Update Android Screenshot Goldens
 
-# Re-records the Android screenshot goldens (mobile/androidApp/src/test/screenshots/) on the
-# branch it is run on and commits them there, for a rendering-only change such as a Compose,
+# Re-records the Android screenshot goldens (mobile/androidApp/src/test/screenshots/) and the
+# help center's pictures (static/help/, src/lib/help/shots/) on the branch it is run on and
+# commits them there, for a rendering-only change such as a Compose,
 # Material or Robolectric bump. Look at the failed run's android-screenshot-diffs artifact first.
 # The commit is pushed with GITHUB_TOKEN, which starts no workflows: re-run the PR's checks after.
 on:
@@ -47,13 +48,13 @@ jobs:
       # Recorded from scratch, so goldens of renamed or deleted shots go too.
       - name: Record screenshot goldens
         run: |
-          rm -rf androidApp/src/test/screenshots
+          rm -rf androidApp/src/test/screenshots ../static/help ../src/lib/help/shots
           ./gradlew androidApp:recordRoborazziDebug --tests 'com.bissbilanz.android.screenshots.*'
 
       - name: Commit updated goldens
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A androidApp/src/test/screenshots/
+          git add -A androidApp/src/test/screenshots/ ../static/help/ ../src/lib/help/shots/
           git diff --staged --quiet || git commit -m "test: update android screenshot goldens"
           git push
