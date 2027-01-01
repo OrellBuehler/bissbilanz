@@ -32,18 +32,18 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import {
 		absoluteUrl,
+		APP_STORE_URL,
 		GITHUB_URL,
 		OG_IMAGE,
 		PLAY_STORE_URL,
+		PLAY_TESTER_GROUP_URL,
 		PLAY_TESTING_URL,
-		SITE_URL,
-		TESTFLIGHT_URL
+		SITE_URL
 	} from '$lib/seo';
 	import * as m from '$lib/paraglide/messages';
 
-	const testflightUrl = TESTFLIGHT_URL;
+	const appStoreUrl = APP_STORE_URL;
 	const heroImage = (screen: string) => `/landing/${screen}-${getLocale()}.webp`;
-	const playTestingUrl = PLAY_TESTING_URL;
 
 	const features = [
 		{
@@ -146,6 +146,7 @@
 
 	const apps = [
 		{
+			id: 'web',
 			icon: Globe,
 			title: m.landing_apps_web_title,
 			desc: m.landing_apps_web_desc,
@@ -154,19 +155,23 @@
 			external: false
 		},
 		{
+			id: 'ios',
 			icon: Apple,
 			title: m.landing_apps_ios_title,
 			desc: m.landing_apps_ios_desc,
 			cta: m.landing_apps_ios_cta,
-			href: testflightUrl,
+			href: appStoreUrl,
 			external: true
 		},
 		{
+			id: 'android',
 			icon: Smartphone,
 			title: m.landing_apps_android_title,
 			desc: m.landing_apps_android_desc,
+			steps: m.landing_apps_android_steps,
+			first: { cta: m.landing_apps_android_group_cta, href: PLAY_TESTER_GROUP_URL },
 			cta: m.landing_apps_android_cta,
-			href: playTestingUrl,
+			href: PLAY_TESTING_URL,
 			external: true
 		}
 	];
@@ -212,7 +217,7 @@
 				softwareHelp: `${SITE_URL}/support`,
 				privacyPolicy: `${SITE_URL}/privacy`,
 				featureList: features.map((feature) => feature.title()),
-				sameAs: [GITHUB_URL, TESTFLIGHT_URL, PLAY_STORE_URL]
+				sameAs: [GITHUB_URL, APP_STORE_URL, PLAY_STORE_URL]
 			}
 		]
 	});
@@ -225,12 +230,12 @@
 	jsonLd={structuredData}
 />
 
-{#snippet betaButtons()}
-	<Button variant="outline" size="lg" href={testflightUrl} target="_blank" rel="noopener">
+{#snippet appButtons()}
+	<Button variant="outline" size="lg" href={appStoreUrl} target="_blank" rel="noopener">
 		<Apple />
-		{m.landing_cta_beta()}
+		{m.landing_cta_app_store()}
 	</Button>
-	<Button variant="outline" size="lg" href={playTestingUrl} target="_blank" rel="noopener">
+	<Button variant="outline" size="lg" href="#android">
 		<Smartphone />
 		{m.landing_cta_beta_android()}
 	</Button>
@@ -263,7 +268,7 @@
 						{m.landing_cta_primary()}
 						<ArrowRight />
 					</Button>
-					{@render betaButtons()}
+					{@render appButtons()}
 				</div>
 				<p class="type-label text-ink-secondary">{m.landing_hero_platforms()}</p>
 			</div>
@@ -333,13 +338,31 @@
 			<ul class="grid gap-x-10 border-t-[1.5px] border-rule sm:grid-cols-3">
 				{#each apps as app (app.title)}
 					{@const Icon = app.icon}
-					<li class="flex flex-col gap-3 border-b border-hairline py-6">
+					<li id={app.id} class="flex scroll-mt-20 flex-col gap-3 border-b border-hairline py-6">
 						<Icon class="size-5 text-ink" strokeWidth={1.8} />
 						<h3 class="type-body font-semibold text-ink">{app.title()}</h3>
-						<p class="type-body-dense flex-1 text-ink-secondary">{app.desc()}</p>
+						<div class="type-body-dense flex flex-1 flex-col gap-3 text-ink-secondary">
+							<p>{app.desc()}</p>
+							{#if app.steps}
+								<p>{app.steps()}</p>
+							{/if}
+						</div>
+						{#if app.first}
+							<Button
+								variant="outline"
+								class="mt-2 w-full sm:w-auto sm:self-start"
+								href={app.first.href}
+								target="_blank"
+								rel="noopener"
+							>
+								{app.first.cta()}
+							</Button>
+						{/if}
 						<Button
 							variant="outline"
-							class="mt-2 w-full sm:w-auto sm:self-start"
+							class={app.first
+								? 'w-full sm:w-auto sm:self-start'
+								: 'mt-2 w-full sm:w-auto sm:self-start'}
 							href={app.href}
 							target={app.external ? '_blank' : undefined}
 							rel={app.external ? 'noopener' : undefined}
@@ -370,7 +393,7 @@
 						{m.landing_cta_primary()}
 						<ArrowRight />
 					</Button>
-					{@render betaButtons()}
+					{@render appButtons()}
 				</div>
 			</div>
 		</div>
