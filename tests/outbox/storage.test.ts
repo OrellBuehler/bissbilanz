@@ -10,7 +10,7 @@ vi.mock('$lib/ocr/image', () => ({
 	prepareImage: vi.fn(async () => new Blob(['small'], { type: 'image/jpeg' }))
 }));
 
-import { db } from '$lib/db';
+import { clearCacheStorage, db } from '$lib/db';
 import { snapshots } from '$lib/db/snapshots';
 import { prepareImage } from '$lib/ocr/image';
 import { OutboxHttpError } from '$lib/outbox/http-error';
@@ -21,6 +21,17 @@ import type { OutboxItem } from '$lib/outbox/types';
 beforeEach(async () => {
 	vi.clearAllMocks();
 	await Promise.all([db.outbox.clear(), db.snapshots.clear()]);
+});
+
+describe('clearCacheStorage', () => {
+	it('drops what is of the user and keeps the files the app starts with', async () => {
+		const names = ['workbox-precache-v2-https://a/', 'page-data-1', 'uploads'];
+		const drop = vi.fn(async () => true);
+		vi.stubGlobal('caches', { keys: async () => names, delete: drop });
+		await clearCacheStorage();
+		vi.unstubAllGlobals();
+		expect(drop.mock.calls).toEqual([['page-data-1'], ['uploads']]);
+	});
 });
 
 describe('snapshots', () => {

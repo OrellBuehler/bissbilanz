@@ -123,15 +123,33 @@ POST /api/chat/conversations/83e75848-4125-4fab-b1d5-671e38b93bba/messages
 - `context` (optional, recommended): `date` = the diary day the user has open (YYYY-MM-DD);
   `timezone` = the device's IANA zone (only informs the assistant; the diary keeps using the
   user's time-zone preference); `locale` = the app language (BCP 47). The assistant answers in
-  `locale`, falling back to the account locale.
+  `locale`, falling back to the account locale. `writtenAt` (ISO 8601 with an offset, never in the
+  future) = when the user wrote the message, sent only for one that waited on the device for more
+  than a minute: the assistant then logs "just now" and "for lunch" for that moment, not for
+  the moment the message arrived. An older server ignores it.
 
 **202 Accepted** (`ChatMessageAcceptedResponse`): the user message, the new run
 (`status: "queued"` or already `running`) and `seq`, the seq of this message's `message_created`
 event. The run continues on the server even if the app goes to the background or loses the
 connection; follow it with the events endpoint (§5).
 
-Chat is **online only**: never queue a message in the offline mutation queue; show a send error
-and let the user retry instead.
+**Without the server** a message waits on the device and goes out by itself later. It never enters
+the offline mutation queue: it has a queue of its own (the outbox), because a message starts a run
+and has to keep its place in the conversation.
+
+- No connection, a timeout, a 5xx, 429, `run_active` and `queue_full` mean "later": the message stays
+  as "Waiting to be sent", is tried again with a growing pause and as soon as the server answers, and
+  can be edited or removed meanwhile. 401 waits for the sign-in. Any other refusal needs the user
+  ("Not sent", with the reason).
+- Queued changes of the diary go first, so the assistant sees the day as the user left it. Messages
+  of one conversation go in the order they were written, one that was refused holds the ones behind
+  it, and other conversations do not wait for it. A new conversation is created (with its client id)
+  right before its first message.
+- Photos are made small and kept with the message; they are uploaded when it is sent (and again when
+  the upload is older than the 24 h an unused upload lives).
+- The list and the conversations opened last are kept as a copy to read, without a run and without
+  confirmation cards: approving or rejecting needs the server.
+- Signing out deletes all of it, after asking when something has not been sent.
 
 Errors (`ChatErrorResponse { error, code?, … }`):
 

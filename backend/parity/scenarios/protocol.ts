@@ -94,6 +94,8 @@ scenario(
 			'/nowhere',
 			'/login',
 			'/privacy/',
+			'/app-shell',
+			'/de/app-shell',
 			'/sitemap.xml',
 			'/robots.txt',
 			'/weight/__data.json',

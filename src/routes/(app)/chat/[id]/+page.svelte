@@ -130,7 +130,7 @@
 
 <svelte:window {onscroll} />
 
-<div class="flex min-h-[calc(100dvh-4rem)] flex-col lg:min-h-dvh">
+<div class="flex min-h-[calc(100dvh-4rem-var(--strips-height,0px))] flex-col lg:min-h-dvh">
 	<div
 		class="sticky top-0 z-10 bg-ground py-2 lg:h-20 lg:border-b lg:border-hairline lg:px-10 lg:py-0"
 	>

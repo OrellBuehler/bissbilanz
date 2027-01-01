@@ -915,6 +915,29 @@ describe('without the server', () => {
 		expect(chatService.thread?.messages).toHaveLength(1);
 	});
 
+	it('names a chat begun on this visit, and keeps a copy of it once the list knows it', async () => {
+		const id = chatService.startNewChat();
+		await chatService.open(id, { isNew: true });
+		vi.stubGlobal('navigator', { onLine: false });
+		await write('Plan my dinner');
+		expect(chatService.title).toBe('Plan my dinner');
+		await back();
+		mocks.listConversations.mockResolvedValue({
+			conversations: [itemOf(id, { title: 'Dinner' })],
+			total: 1
+		});
+		await chatService.loadList();
+		expect(chatService.title).toBe('Dinner');
+
+		chatService.close();
+		startService();
+		mocks.getConversation.mockRejectedValue(rejection(502));
+		await chatService.open(id);
+		expect(chatService.copy).toBe('saved');
+		expect(chatService.title).toBe('Dinner');
+		expect(chatService.thread?.messages).toHaveLength(1);
+	});
+
 	it('deletes a chat that never reached the server without asking it', async () => {
 		vi.stubGlobal('navigator', { onLine: false });
 		await chatService.open('fresh', { isNew: true });

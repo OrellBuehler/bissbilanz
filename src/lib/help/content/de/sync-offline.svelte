@@ -7,7 +7,13 @@
 	Bissbilanz ist eine PWA und hält eine lokale Kopie deiner Daten auf deinem Gerät, sodass Erfassen,
 	das Durchsuchen deiner Lebensmittel und das Ansehen des letzten Verlaufs auch ohne Verbindung
 	weiter funktionieren. Alles, was du offline tust, wird eingereiht und gesendet, sobald du wieder
-	online bist — du musst es nicht erneut eingeben.
+	online bist — du musst es nicht erneut eingeben. Dasselbe gilt, wenn du online bist, der Server
+	aber nicht erreichbar ist.
+</p>
+<p class="mb-6">
+	Auch dem Assistenten kannst du schreiben: Nachrichten, Mahlzeiten für ihn und Antworten warten
+	samt Fotos auf deinem Gerät und sind bis dahin mit «Wartet auf den Versand» gekennzeichnet. Deine
+	letzten Chats kannst du ohne Verbindung lesen. Nur die Antworten des Assistenten brauchen eine.
 </p>
 <p class="mb-6">
 	Wurde derselbe Eintrag auf zwei Geräten geändert, während eines offline war, gewinnt die spätere

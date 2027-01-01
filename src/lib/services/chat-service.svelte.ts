@@ -305,6 +305,7 @@ export function createChatService(outbox: Outbox = appOutbox, copies: Snapshots 
 		listTotal = page.total;
 		listIsCopy = false;
 		reconnected();
+		syncOpenConversation();
 		if (browser) void copies.write(LIST_COPY, page);
 	}
 
@@ -315,11 +316,12 @@ export function createChatService(outbox: Outbox = appOutbox, copies: Snapshots 
 		listTotal = saved.conversations.length;
 	}
 
+	/** The list knows the title of a chat that was created here, which nothing has loaded yet. */
 	function syncOpenConversation() {
 		const open = listItems.find((item) => item.id === currentId);
-		if (open && conversation) {
-			conversation = { ...conversation, title: open.title, updatedAt: open.updatedAt };
-		}
+		if (!open) return;
+		conversation = { ...(conversation ?? open), title: open.title, updatedAt: open.updatedAt };
+		keepCopy();
 	}
 
 	async function loadList(): Promise<void> {
@@ -353,7 +355,6 @@ export function createChatService(outbox: Outbox = appOutbox, copies: Snapshots 
 			await fetchList(limit);
 			listStatus = 'ready';
 			listNotice = null;
-			syncOpenConversation();
 		} catch (error) {
 			report(error, 'list refresh');
 			if (listItems.length === 0 && newChats().length === 0) {
@@ -1224,7 +1225,9 @@ export function createChatService(outbox: Outbox = appOutbox, copies: Snapshots 
 			return currentId;
 		},
 		get title() {
-			return currentId === null ? null : titleOf(currentId, conversation?.title ?? null);
+			if (currentId === null) return null;
+			const unsent = newChats().find((item) => item.id === currentId);
+			return titleOf(currentId, conversation?.title ?? unsent?.title ?? null);
 		},
 		get conversation() {
 			return conversation;

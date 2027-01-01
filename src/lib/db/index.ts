@@ -219,7 +219,9 @@ export async function clearAllData(): Promise<void> {
 export async function clearCacheStorage(): Promise<void> {
 	if (typeof caches === 'undefined') return;
 	const keys = await caches.keys();
-	await Promise.all(keys.map((key) => caches.delete(key)));
+	// The app's own files hold nothing of the user, and it does not start offline without them.
+	const personal = keys.filter((key) => !key.startsWith('workbox-precache'));
+	await Promise.all(personal.map((key) => caches.delete(key)));
 }
 
 /**

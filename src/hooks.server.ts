@@ -263,6 +263,7 @@ const sessionHandle: Handle = async ({ event, resolve }) => {
 		'/support',
 		'/help',
 		'/embed/',
+		'/app-shell',
 		'/sitemap.xml',
 		'/api/',
 		'/authorize',

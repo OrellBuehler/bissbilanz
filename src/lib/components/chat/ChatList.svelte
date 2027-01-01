@@ -92,12 +92,15 @@
 			<ul aria-label={m.chat_web_list_label()}>
 				{#each items as item (item.id)}
 					{@const active = item.id === openId}
+					{@const stamp = conversationStamp(item.lastMessageAt)}
+					{@const unsent = unsentOf(item.id)}
 					<li>
 						<LedgerRow
 							href={`/chat/${item.id}`}
 							title={item.title ?? undefined}
-							meta={conversationStamp(item.lastMessageAt)}
-							value={unsentOf(item.id) ?? statusOf(item.activeRun?.status)}
+							meta={unsent ? undefined : stamp}
+							caption={unsent && `${stamp} · ${unsent}`}
+							value={unsent ? undefined : statusOf(item.activeRun?.status)}
 							valueFont="text"
 							density="picker"
 							ariaCurrent={active ? 'page' : undefined}
