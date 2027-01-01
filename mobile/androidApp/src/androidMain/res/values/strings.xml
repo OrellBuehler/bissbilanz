@@ -324,7 +324,6 @@
     <string name="ai_tasks_notification_body_fallback">Your assistant could not log this meal.</string>
     <string name="ai_tasks_notification_summary">Dismissed AI tasks</string>
     <string name="ai_tasks_upload_failed_title">Could not send meal to your assistant</string>
-    <string name="ai_tasks_upload_failed_body">Check your connection and send it again.</string>
     <string name="ai_task_upload_sending">Sending to your assistant…</string>
     <string name="ai_tasks_reply_label">Reply to Claude</string>
     <string name="ai_tasks_reply_placeholder">Something wrong? Tell Claude what to fix.</string>
@@ -348,12 +347,7 @@
     <string name="ai_tasks_reply_blocked_budget">Claude\'s monthly budget is used up.</string>
     <string name="ai_tasks_reply_blocked_rate">You have sent a lot of replies today. Try again later.</string>
     <string name="ai_tasks_reply_blocked_other">Replies are not possible for this task right now.</string>
-    <string name="ai_tasks_reply_offline">You\'re offline. Replies need a connection.</string>
-    <string name="ai_tasks_reply_network">Your reply could not be sent. Check your connection and try again.</string>
-    <string name="ai_tasks_reply_still_sending">Your reply is still being sent.</string>
-    <string name="ai_tasks_reply_too_many">Too many requests at the moment.</string>
     <string name="ai_tasks_reply_invalid">Your reply could not be sent. Check the text and try again.</string>
-    <string name="ai_tasks_reply_signed_out">Sign in again to send replies.</string>
     <string name="ai_tasks_reply_error">Your reply could not be sent. Try again.</string>
     <string name="ai_tasks_reply_task_gone">This task no longer exists. The list has been refreshed.</string>
     <string name="ai_tasks_reply_retry_soon">You can try again in a moment.</string>
@@ -1729,7 +1723,24 @@
     <string name="bulk_upload_sign_out_title">Foods not uploaded yet</string>
     <string name="bulk_upload_sign_out_message">%1$s imported foods have not been uploaded yet. Signing out removes them from this device.</string>
     <string name="bulk_upload_sign_out_confirm">Sign out anyway</string>
+    <string name="unsent_sign_out_title">Changes not sent yet</string>
+    <plurals name="unsent_sign_out_message">
+        <item quantity="one">%1$s change or message has not been sent yet. Signing out removes it from this device.</item>
+        <item quantity="other">%1$s changes and messages have not been sent yet. Signing out removes them from this device.</item>
+    </plurals>
     <!-- Assistant chat -->
+    <string name="outbox_waiting">Waiting to be sent</string>
+    <string name="outbox_waiting_hint">Kept on this device. It goes out on its own once the server can be reached.</string>
+    <string name="outbox_not_sent">Not sent yet</string>
+    <string name="outbox_saved_copy">Saved copy. Anything new shows up once the server can be reached.</string>
+    <string name="outbox_kept">Saved on this device. It is sent once the server can be reached.</string>
+    <string name="outbox_change_kept">Your change is saved on this device. It is sent once the server can be reached.</string>
+    <string name="chat_no_copy">This chat isn\'t saved on this device. You can write anyway: your message is sent later.</string>
+    <string name="chat_message_refused">A chat message could not be sent</string>
+    <string name="ai_task_refused_hint">The server did not accept this meal. Send it again or discard it.</string>
+    <string name="ai_tasks_reply_refused">A reply to Claude could not be sent</string>
+    <string name="ai_task_change_refused">A change to an AI task could not be saved</string>
+    <string name="ai_task_change_conflict">This task was changed elsewhere. The list has been refreshed.</string>
     <string name="chat_title">Assistant</string>
     <string name="chat_unlocked_title">The AI assistant is now enabled for you</string>
     <string name="chat_unlocked_text">Ask it about your diary, or describe a meal and it logs it for you.</string>
@@ -1832,7 +1843,6 @@
     <string name="chat_action_expired">This confirmation expired.</string>
     <string name="chat_action_already_decided">This confirmation was already answered.</string>
     <string name="chat_stop_failed">The answer could not be stopped.</string>
-    <string name="chat_send_offline">You\'re offline. Your message is still in the field.</string>
     <string name="chat_signed_out">Sign in again to keep using the assistant.</string>
     <string name="chat_rename_failed">The chat could not be renamed.</string>
     <string name="chat_delete_failed">The chat could not be deleted.</string>

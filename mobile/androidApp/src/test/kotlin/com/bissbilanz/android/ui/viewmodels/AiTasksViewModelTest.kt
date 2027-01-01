@@ -3,8 +3,11 @@ package com.bissbilanz.android.ui.viewmodels
 import androidx.lifecycle.SavedStateHandle
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
+import com.bissbilanz.android.aitasks.AiTaskOutbox
 import com.bissbilanz.android.aitasks.AiTaskReplyAlerts
-import com.bissbilanz.android.aitasks.AiTaskUploadQueue
+import com.bissbilanz.android.outbox.OutboxAlerts
+import com.bissbilanz.android.outbox.OutboxPhase
+import com.bissbilanz.android.outbox.TestOutbox
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.generated.model.AiTask
 import com.bissbilanz.api.generated.model.AiTaskClaudeProcessing
@@ -24,7 +27,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -40,6 +42,10 @@ class AiTasksViewModelTest {
     private lateinit var errorReporter: ErrorReporter
     private lateinit var viewModel: AiTasksViewModel
     private val online = MutableStateFlow(true)
+    private val tasks = MutableStateFlow<List<AiTask>>(emptyList())
+    private val alerts: OutboxAlerts = mockk(relaxed = true)
+    private lateinit var kit: TestOutbox
+    private lateinit var outbox: AiTaskOutbox
 
     private val completed =
         AiTask(
@@ -67,21 +73,22 @@ class AiTasksViewModelTest {
         Dispatchers.setMain(testDispatcher)
         aiTaskRepo =
             mockk(relaxed = true) {
-                every { tasks } returns MutableStateFlow(emptyList())
+                every { tasks } returns this@AiTasksViewModelTest.tasks
             }
         entryRepo = mockk(relaxed = true)
         errorReporter = mockk(relaxed = true)
-        val uploadQueue: AiTaskUploadQueue =
-            mockk(relaxed = true) {
-                every { items } returns MutableStateFlow(emptyList())
-            }
         val connectivity: ConnectivityProvider = mockk { every { isOnline } returns online }
         val replyAlerts: AiTaskReplyAlerts = mockk(relaxed = true)
-        viewModel = AiTasksViewModel(aiTaskRepo, uploadQueue, errorReporter, entryRepo, connectivity, replyAlerts, SavedStateHandle())
+        coEvery { replyAlerts.whileListVisible(any()) } coAnswers { firstArg<suspend () -> Unit>().invoke() }
+        kit = TestOutbox(testDispatcher, online, errorReporter)
+        outbox = AiTaskOutbox(kit.outbox, aiTaskRepo, entryRepo, replyAlerts, alerts, errorReporter, kit.scope, kit::now)
+        kit.outbox.start()
+        viewModel = AiTasksViewModel(aiTaskRepo, outbox, errorReporter, connectivity, replyAlerts, SavedStateHandle())
     }
 
     @AfterTest
     fun tearDown() {
+        kit.close()
         Dispatchers.resetMain()
     }
 
@@ -93,7 +100,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun unreadOutcomesOpenTheDismissedTab() =
-        runTest {
+        kit.test {
             backgroundScope.launch(testDispatcher) { viewModel.filter.collect {} }
             every { aiTaskRepo.unreadCount() } returns 1
 
@@ -104,7 +111,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun aTabTheUserChoseIsKeptOverUnreadOutcomes() =
-        runTest {
+        kit.test {
             backgroundScope.launch(testDispatcher) { viewModel.filter.collect {} }
             every { aiTaskRepo.unreadCount() } returns 1
 
@@ -116,7 +123,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun aSuccessfulRefreshClearsTheLoadFailure() =
-        runTest {
+        kit.test {
             coEvery { aiTaskRepo.refresh() } throws RuntimeException("offline")
             viewModel.onShown()
             assertEquals(true, viewModel.loadFailed.value)
@@ -129,7 +136,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun aRecreatedScreenDoesNotLoadAgain() =
-        runTest {
+        kit.test {
             viewModel.onShown()
             assertEquals(false, viewModel.isLoading.value)
 
@@ -142,7 +149,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun everyVisitRefreshesAndClearsTheUnreadStateAgain() =
-        runTest {
+        kit.test {
             viewModel.onShown()
             viewModel.onHidden()
 
@@ -154,7 +161,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun onlyTheFirstVisitShowsTheSpinner() =
-        runTest {
+        kit.test {
             val gate = CompletableDeferred<Unit>()
             viewModel.onShown()
             viewModel.onHidden()
@@ -168,7 +175,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun aFilterPickedForTheUserDoesNotStickToTheNextVisit() =
-        runTest {
+        kit.test {
             backgroundScope.launch(testDispatcher) { viewModel.filter.collect {} }
             every { aiTaskRepo.unreadCount() } returns 1
             viewModel.onShown()
@@ -183,7 +190,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun aDismissalOnALaterVisitOpensTheDismissedTabOverAnEarlierChoice() =
-        runTest {
+        kit.test {
             backgroundScope.launch(testDispatcher) { viewModel.filter.collect {} }
             viewModel.onShown()
             viewModel.selectFilter(AiTasksViewModel.Filter.COMPLETED)
@@ -197,7 +204,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun aTabChosenWhileTheVisitLoadsIsKept() =
-        runTest {
+        kit.test {
             backgroundScope.launch(testDispatcher) { viewModel.filter.collect {} }
             val gate = CompletableDeferred<Unit>()
             coEvery { aiTaskRepo.refresh() } coAnswers { gate.await() }
@@ -212,9 +219,9 @@ class AiTasksViewModelTest {
 
     @Test
     fun acceptingLogsAndRefreshesTheEntriesOfTheTaskDate() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
-            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1")) } returns completed
+            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) } returns completed
 
             viewModel.acceptProposal("t1", listOf("i1"))
 
@@ -226,9 +233,9 @@ class AiTasksViewModelTest {
 
     @Test
     fun aConflictShowsTheConflictMessageWithoutReporting() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
-            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1")) } throws ApiException("conflict", 409)
+            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) } throws ApiException("conflict", 409)
 
             viewModel.acceptProposal("t1", listOf("i1"))
 
@@ -240,9 +247,9 @@ class AiTasksViewModelTest {
 
     @Test
     fun aMissingTaskShowsTheConflictMessageWithoutReporting() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
-            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1")) } throws ApiException("gone", 404)
+            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) } throws ApiException("gone", 404)
 
             viewModel.acceptProposal("t1", listOf("i1"))
 
@@ -251,48 +258,134 @@ class AiTasksViewModelTest {
         }
 
     @Test
-    fun aRateLimitShowsTheFailureMessageWithoutReporting() =
-        runTest {
+    fun aRefusalThatIsNoConflictKeepsTheCardAndShowsTheFailureMessage() =
+        kit.test {
             val messages = collectMessages()
-            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1")) } throws ApiException("slow down", 429)
+            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) } throws ApiException("no", 403)
 
             viewModel.acceptProposal("t1", listOf("i1"))
 
             assertEquals(listOf(R.string.ai_tasks_proposal_accept_failed), messages)
+            assertNull(viewModel.busyTaskId.value)
+        }
+
+    private fun collectTasks() {
+        kit.scope.launch { viewModel.visibleTasks.collect {} }
+        kit.scope.launch { viewModel.changedTaskIds.collect {} }
+        kit.scope.launch { viewModel.waitingMeals.collect {} }
+        kit.scope.launch { viewModel.filter.collect {} }
+    }
+
+    @Test
+    fun aProposalLoggedWithoutTheServerShowsAsDoneAndReachesItLater() =
+        kit.test {
+            val messages = collectMessages()
+            collectTasks()
+            val proposal = claudeTask("proposed")
+            tasks.value = listOf(proposal)
+            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) } returns completed
+            online.value = false
+
+            viewModel.acceptProposal("t1", listOf("i1"))
+
+            assertEquals(listOf(R.string.outbox_change_kept), messages)
+            assertNull(viewModel.busyTaskId.value)
+            assertEquals(emptyList(), viewModel.visibleTasks.value)
+            assertEquals(setOf("t1"), viewModel.changedTaskIds.value)
+            viewModel.selectFilter(AiTasksViewModel.Filter.COMPLETED)
+            assertEquals(listOf("t1"), viewModel.visibleTasks.value.map { it.id })
+
+            online.value = true
+
+            coVerify(exactly = 1) { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) }
+            coVerify(exactly = 1) { entryRepo.refresh("2026-10-12") }
+            assertEquals(emptySet(), viewModel.changedTaskIds.value)
+        }
+
+    @Test
+    fun aTaskDeletedOfflineIsGoneAtOnceAndComesBackOnlyIfTheServerRefuses() =
+        kit.test {
+            collectTasks()
+            tasks.value = listOf(claudeTask("idle"))
+            online.value = false
+            viewModel.delete("t1")
+            assertEquals(emptyList(), viewModel.visibleTasks.value)
+
+            coEvery { aiTaskRepo.delete("t1", any()) } throws ApiException("conflict", 409)
+            online.value = true
+
+            assertEquals(listOf("t1"), viewModel.visibleTasks.value.map { it.id })
+            verify(exactly = 1) { alerts.taskChangeRefused() }
+        }
+
+    @Test
+    fun aMealThatWaitsShowsOnTheOpenTabUntilItIsSent() =
+        kit.test {
+            collectTasks()
+            online.value = false
+            outbox.sendMeal("2026-10-12", "Pasta", "Lunch", null, listOf(byteArrayOf(1)))
+
+            val meal = viewModel.waitingMeals.value.single()
+            assertEquals("Pasta", meal.description)
+            assertEquals(OutboxPhase.WAITING, meal.phase)
+            assertEquals(1, meal.photos.size)
+            viewModel.selectFilter(AiTasksViewModel.Filter.DISMISSED)
+            assertEquals(emptyList(), viewModel.waitingMeals.value)
+            viewModel.selectFilter(AiTasksViewModel.Filter.OPEN)
+
+            viewModel.discardMeal(meal.id)
+
+            assertEquals(emptyList(), viewModel.waitingMeals.value)
+        }
+
+    @Test
+    fun withoutTheServerTheListOfTheLastTimeShowsUntilItAnswers() =
+        kit.test {
+            coEvery { aiTaskRepo.showSaved() } answers { tasks.value = listOf(claudeTask("idle")) }
+            coEvery { aiTaskRepo.refresh() } throws ApiException("down", 503)
+
+            viewModel.onShown()
+
+            assertEquals(true, viewModel.showsCopy.value)
+            assertEquals(false, viewModel.loadFailed.value)
+            assertEquals(false, viewModel.isLoading.value)
+            verify(exactly = 0) { errorReporter.captureException(any()) }
+            backgroundScope.launch(testDispatcher) { viewModel.whileScreenVisible() }
+            coEvery { aiTaskRepo.refresh() } returns Unit
+            advanceTimeBy(10_001)
+
+            assertEquals(false, viewModel.showsCopy.value)
+        }
+
+    @Test
+    fun withoutTheServerAndWithNothingKeptTheListSaysItFailed() =
+        kit.test {
+            coEvery { aiTaskRepo.refresh() } throws ApiException("down", 503)
+
+            viewModel.onShown()
+
+            assertEquals(false, viewModel.showsCopy.value)
+            assertEquals(true, viewModel.loadFailed.value)
+        }
+
+    @Test
+    fun aLostAnswerToAnAcceptKeepsItForLater() =
+        kit.test {
+            val messages = collectMessages()
+            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) } throws java.io.IOException("offline")
+
+            viewModel.acceptProposal("t1", listOf("i1"))
+
+            assertEquals(listOf(R.string.outbox_change_kept), messages)
             assertNull(viewModel.busyTaskId.value)
             verify(exactly = 0) { errorReporter.captureException(any()) }
         }
 
     @Test
-    fun anyOtherFailureIsReportedAndShowsTheFailureMessage() =
-        runTest {
-            val messages = collectMessages()
-            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1")) } throws ApiException("boom", 500)
-
-            viewModel.acceptProposal("t1", listOf("i1"))
-
-            assertEquals(listOf(R.string.ai_tasks_proposal_accept_failed), messages)
-            assertNull(viewModel.busyTaskId.value)
-            verify(exactly = 1) { errorReporter.captureException(any()) }
-        }
-
-    @Test
-    fun anOfflineFailureIsReportedAndKeepsTheCardUsable() =
-        runTest {
-            val messages = collectMessages()
-            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1")) } throws java.io.IOException("offline")
-
-            viewModel.acceptProposal("t1", listOf("i1"))
-
-            assertEquals(listOf(R.string.ai_tasks_proposal_accept_failed), messages)
-            assertNull(viewModel.busyTaskId.value)
-        }
-
-    @Test
     fun aRejectedAcceptIsTreatedLikeAConflict() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
-            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1")) } throws ApiException("stale ids", 400)
+            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) } throws ApiException("stale ids", 400)
 
             viewModel.acceptProposal("t1", listOf("i1"))
 
@@ -303,9 +396,9 @@ class AiTasksViewModelTest {
 
     @Test
     fun theBusyStateBlocksASecondRequestAndClearsAfterwards() =
-        runTest {
+        kit.test {
             val gate = CompletableDeferred<AiTask>()
-            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1")) } coAnswers { gate.await() }
+            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) } coAnswers { gate.await() }
 
             viewModel.acceptProposal("t1", listOf("i1"))
             assertEquals("t1", viewModel.busyTaskId.value)
@@ -314,15 +407,15 @@ class AiTasksViewModelTest {
             gate.complete(completed)
 
             assertNull(viewModel.busyTaskId.value)
-            coVerify(exactly = 1) { aiTaskRepo.acceptProposal("t1", listOf("i1")) }
-            coVerify(exactly = 0) { aiTaskRepo.dismiss(any()) }
+            coVerify(exactly = 1) { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) }
+            coVerify(exactly = 0) { aiTaskRepo.dismiss(any(), any()) }
         }
 
     @Test
     fun theBusyStateIsClearedBeforeTheEntriesAreRefreshed() =
-        runTest {
+        kit.test {
             val gate = CompletableDeferred<Unit>()
-            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1")) } returns completed
+            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) } returns completed
             coEvery { entryRepo.refresh("2026-10-12") } coAnswers { gate.await() }
 
             viewModel.acceptProposal("t1", listOf("i1"))
@@ -333,9 +426,9 @@ class AiTasksViewModelTest {
 
     @Test
     fun aFailedEntryRefreshIsReportedButNotShownAsAFailure() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
-            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1")) } returns completed
+            coEvery { aiTaskRepo.acceptProposal("t1", listOf("i1"), any()) } returns completed
             coEvery { entryRepo.refresh("2026-10-12") } throws RuntimeException("offline")
 
             viewModel.acceptProposal("t1", listOf("i1"))
@@ -346,22 +439,22 @@ class AiTasksViewModelTest {
 
     @Test
     fun discardingDismissesTheTask() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
-            coEvery { aiTaskRepo.dismiss("t1") } returns completed
+            coEvery { aiTaskRepo.dismiss("t1", any()) } returns completed
 
             viewModel.discardProposal("t1")
 
             assertEquals(emptyList(), messages)
             assertNull(viewModel.busyTaskId.value)
-            coVerify(exactly = 1) { aiTaskRepo.dismiss("t1") }
+            coVerify(exactly = 1) { aiTaskRepo.dismiss("t1", any()) }
         }
 
     @Test
     fun discardingAGoneProposalRefreshesTheListAndExplainsWithoutReporting() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
-            coEvery { aiTaskRepo.dismiss("t1") } throws ApiException("conflict", 409)
+            coEvery { aiTaskRepo.dismiss("t1", any()) } throws ApiException("conflict", 409)
 
             viewModel.discardProposal("t1")
 
@@ -373,9 +466,9 @@ class AiTasksViewModelTest {
 
     @Test
     fun aMissingTaskOnDiscardIsTreatedLikeAConflict() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
-            coEvery { aiTaskRepo.dismiss("t1") } throws ApiException("gone", 404)
+            coEvery { aiTaskRepo.dismiss("t1", any()) } throws ApiException("gone", 404)
 
             viewModel.discardProposal("t1")
 
@@ -384,16 +477,18 @@ class AiTasksViewModelTest {
         }
 
     @Test
-    fun otherDiscardFailuresAreReported() =
-        runTest {
+    fun aDiscardTheServerCannotHandleIsReportedOnceAndTriedAgain() =
+        kit.test {
             val messages = collectMessages()
-            coEvery { aiTaskRepo.dismiss("t1") } throws ApiException("boom", 500)
+            coEvery { aiTaskRepo.dismiss("t1", any()) } throws ApiException("boom", 500) andThen completed
 
             viewModel.discardProposal("t1")
 
-            assertEquals(listOf(R.string.ai_task_save_failed), messages)
+            assertEquals(listOf(R.string.outbox_change_kept), messages)
             verify(exactly = 1) { errorReporter.captureException(any()) }
             assertNull(viewModel.busyTaskId.value)
+            advanceTimeBy(5_001)
+            coVerify(exactly = 2) { aiTaskRepo.dismiss("t1", any()) }
         }
 
     private fun claudeTask(state: String) =
@@ -406,7 +501,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun pollingRefreshesEveryTenSecondsWhileClaudeIsWorkingAndStopsAfterwards() =
-        runTest {
+        kit.test {
             val tasks = MutableStateFlow(listOf(claudeTask("running")))
             every { aiTaskRepo.tasks } returns tasks
             backgroundScope.launch(testDispatcher) { viewModel.pollWhileClaudeWorks() }
@@ -425,7 +520,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun pollingNeverStartsWithoutActiveClaudeWork() =
-        runTest {
+        kit.test {
             every { aiTaskRepo.tasks } returns MutableStateFlow(listOf(claudeTask("blocked"), completed))
             backgroundScope.launch(testDispatcher) { viewModel.pollWhileClaudeWorks() }
 
@@ -436,7 +531,7 @@ class AiTasksViewModelTest {
 
     @Test
     fun aFailedPollIsRetriedOnTheNextTickWithoutAnotherReport() =
-        runTest {
+        kit.test {
             every { aiTaskRepo.tasks } returns MutableStateFlow(listOf(claudeTask("queued")))
             coEvery { aiTaskRepo.refresh() } throws RuntimeException("offline")
             backgroundScope.launch(testDispatcher) { viewModel.pollWhileClaudeWorks() }

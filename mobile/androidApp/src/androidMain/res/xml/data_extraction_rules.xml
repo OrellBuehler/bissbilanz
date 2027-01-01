@@ -13,7 +13,9 @@
      - bissbilanz_secure_prefs.xml: the Keystore master key that encrypts the token
        prefs never transfers, so restored prefs are undecryptable and crash at init.
      - bissbilanz.db (+ sidecars): server cache plus sync queue; a stale sync queue
-       must never be restored. -->
+       must never be restored.
+     - outbox/ and snapshots/: what waits for the assistant, and copies of the
+       server's chats and AI tasks, for the same reason. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="bissbilanz_secure_prefs.xml" />
@@ -22,6 +24,8 @@
         <exclude domain="database" path="bissbilanz.db-shm" />
         <exclude domain="database" path="bissbilanz.db-wal" />
         <exclude domain="database" path="userdata.db-journal" />
+        <exclude domain="file" path="outbox/" />
+        <exclude domain="file" path="snapshots/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="bissbilanz_secure_prefs.xml" />
@@ -30,5 +34,7 @@
         <exclude domain="database" path="bissbilanz.db-shm" />
         <exclude domain="database" path="bissbilanz.db-wal" />
         <exclude domain="database" path="userdata.db-journal" />
+        <exclude domain="file" path="outbox/" />
+        <exclude domain="file" path="snapshots/" />
     </device-transfer>
 </data-extraction-rules>

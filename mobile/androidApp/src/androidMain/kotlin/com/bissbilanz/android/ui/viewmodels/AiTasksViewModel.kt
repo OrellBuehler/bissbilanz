@@ -6,25 +6,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
+import com.bissbilanz.android.aitasks.AiTaskOutbox
 import com.bissbilanz.android.aitasks.AiTaskReplyAlerts
-import com.bissbilanz.android.aitasks.AiTaskUploadQueue
-import com.bissbilanz.android.aitasks.QueuedAiTaskUpload
-import com.bissbilanz.api.ApiException
-import com.bissbilanz.api.UnauthorizedException
-import com.bissbilanz.api.errorCode
+import com.bissbilanz.android.aitasks.WaitingMeal
+import com.bissbilanz.android.aitasks.WaitingReply
+import com.bissbilanz.android.outbox.OutboxRefusal
+import com.bissbilanz.android.outbox.OutboxResult
+import com.bissbilanz.android.outbox.isOutage
+import com.bissbilanz.android.outbox.retryThroughOutage
 import com.bissbilanz.api.generated.model.AiTask
-import com.bissbilanz.api.isReplyBlocked
 import com.bissbilanz.repository.AiTaskRepository
-import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.sync.ConnectivityProvider
 import com.bissbilanz.util.AI_TASK_REPLY_MAX_CHARS
-import com.bissbilanz.util.ReplyAuthor
 import com.bissbilanz.util.ReplyBlock
-import com.bissbilanz.util.author
 import com.bissbilanz.util.hasActiveClaudeWork
-import com.bissbilanz.util.threadMessageIds
 import com.bissbilanz.util.unreadReplies
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -45,19 +41,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import java.io.IOException
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
 enum class ReplyFailure(
     @StringRes val message: Int,
 ) {
-    OFFLINE(R.string.ai_tasks_reply_offline),
-    NETWORK(R.string.ai_tasks_reply_network),
-    STILL_SENDING(R.string.ai_tasks_reply_still_sending),
-    TOO_MANY_REQUESTS(R.string.ai_tasks_reply_too_many),
     INVALID(R.string.ai_tasks_reply_invalid),
-    SIGNED_OUT(R.string.ai_tasks_reply_signed_out),
     UNKNOWN(R.string.ai_tasks_reply_error),
 }
 
@@ -75,25 +63,33 @@ fun ReplyBlock.message(): Int =
         ReplyBlock.OTHER -> R.string.ai_tasks_reply_blocked_other
     }
 
+/** Why a reply that waits here was refused. */
+@StringRes
+fun WaitingReply.refusalMessage(): Int? =
+    when (refusal) {
+        null -> null
+        AiTaskOutbox.INVALID -> R.string.ai_tasks_reply_invalid
+        AiTaskOutbox.GONE -> R.string.ai_tasks_reply_task_gone
+        AiTaskOutbox.FAILED -> R.string.ai_tasks_reply_error
+        else -> ReplyBlock.of(refusal).message()
+    }
+
 data class ReplyDraft(
     val text: String = "",
     val sending: Boolean = false,
     val failure: ReplyFailure? = null,
-    val retryAfterSeconds: Long? = null,
-    val waiting: Boolean = false,
 ) {
     val canSend: Boolean
         get() {
             val trimmed = text.trim()
-            return !sending && !waiting && trimmed.isNotEmpty() && trimmed.length <= AI_TASK_REPLY_MAX_CHARS
+            return !sending && trimmed.isNotEmpty() && trimmed.length <= AI_TASK_REPLY_MAX_CHARS
         }
 }
 
 class AiTasksViewModel(
     private val aiTaskRepo: AiTaskRepository,
-    private val uploadQueue: AiTaskUploadQueue,
+    private val outbox: AiTaskOutbox,
     private val errorReporter: ErrorReporter,
-    private val entryRepo: EntryRepository,
     private val connectivity: ConnectivityProvider,
     private val replyAlerts: AiTaskReplyAlerts,
     private val savedStateHandle: SavedStateHandle,
@@ -122,13 +118,25 @@ class AiTasksViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Filter.OPEN)
 
     val visibleTasks: StateFlow<List<AiTask>> =
-        combine(aiTaskRepo.tasks, filter) { tasks, active -> tasks.filter { active.matches(it) } }
+        combine(outbox.tasks, filter) { tasks, active -> tasks.filter { active.matches(it) } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** Meals still queued for upload, shown only on the Open tab like their iOS counterpart. */
-    val queuedUploads: StateFlow<List<QueuedAiTaskUpload>> =
-        combine(uploadQueue.items, filter) { uploads, active -> if (active == Filter.OPEN) uploads else emptyList() }
+    /** Meals the server does not have yet, shown only on the Open tab like their iOS counterpart. */
+    val waitingMeals: StateFlow<List<WaitingMeal>> =
+        combine(outbox.meals, filter) { meals, active -> if (active == Filter.OPEN) meals else emptyList() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Replies the server does not have yet, by task. */
+    val waitingReplies: StateFlow<Map<String, WaitingReply>> =
+        outbox.replies.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /** Tasks shown with a change the server does not have yet. */
+    val changedTaskIds: StateFlow<Set<String>> =
+        outbox.changed.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    fun retryMeal(id: String) = outbox.retry(id)
+
+    fun discardMeal(id: String) = outbox.discard(id)
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -140,6 +148,11 @@ class AiTasksViewModel(
 
     private val _loadFailed = MutableStateFlow(false)
     val loadFailed: StateFlow<Boolean> = _loadFailed.asStateFlow()
+
+    private val _showsCopy = MutableStateFlow(false)
+
+    /** The server cannot be reached, and the list is the one of the last time. */
+    val showsCopy: StateFlow<Boolean> = _showsCopy.asStateFlow()
 
     // As a bottom bar tab the list keeps this ViewModel while the user is on other tabs,
     // so what opening it does has to run per visit, not once per ViewModel.
@@ -156,8 +169,11 @@ class AiTasksViewModel(
         away = false
         viewModelScope.launch {
             _loadFailed.value = false
+            aiTaskRepo.showSaved()
+            if (aiTaskRepo.tasks.value.isNotEmpty()) _isLoading.value = false
             try {
                 aiTaskRepo.refresh()
+                _showsCopy.value = false
                 // Show the filter holding what the user came here for. Opening from a
                 // dismissal notification would otherwise land on Open, which by
                 // definition cannot contain the task they just tapped. A filter the user
@@ -174,11 +190,15 @@ class AiTasksViewModel(
                 aiTaskRepo.acknowledgeAll()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _loadFailed.value = true
-                errorReporter.captureException(e)
+                onLoadFailed(e)
             }
             _isLoading.value = false
         }
+    }
+
+    private fun onLoadFailed(e: Exception) {
+        if (!e.isOutage()) errorReporter.captureException(e)
+        if (e.isOutage() && aiTaskRepo.tasks.value.isNotEmpty()) _showsCopy.value = true else _loadFailed.value = true
     }
 
     /**
@@ -196,11 +216,11 @@ class AiTasksViewModel(
         _loadFailed.value = false
         try {
             aiTaskRepo.refresh()
+            _showsCopy.value = false
             aiTaskRepo.acknowledgeAll()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            _loadFailed.value = true
-            errorReporter.captureException(e)
+            onLoadFailed(e)
         }
     }
 
@@ -238,8 +258,15 @@ class AiTasksViewModel(
 
     suspend fun whileScreenVisible() =
         replyAlerts.whileListVisible {
-            pollWhileClaudeWorks()
-            awaitCancellation()
+            coroutineScope {
+                launch {
+                    _showsCopy.collectLatest { copy ->
+                        if (copy) retryThroughOutage(connectivity.isOnline, _showsCopy::value) { refresh() }
+                    }
+                }
+                launch { pollWhileClaudeWorks() }
+                awaitCancellation()
+            }
         }
 
     private val _newReplyIds = MutableStateFlow<Set<String>>(emptySet())
@@ -279,126 +306,40 @@ class AiTasksViewModel(
 
     val replyDrafts: StateFlow<Map<String, ReplyDraft>> = _replyDrafts.asStateFlow()
 
-    private class PendingReply(
-        val text: String,
-        val key: String,
-        val knownMessageIds: Set<String>,
-    )
-
-    private val pendingReplies = mutableMapOf<String, PendingReply>()
-
-    private val replyWaits = mutableMapOf<String, Job>()
-
     fun updateReplyText(
         taskId: String,
         text: String,
     ) {
-        updateDraft(taskId) { if (sending) this else copy(text = text, failure = if (waiting) failure else null) }
+        updateDraft(taskId) { if (sending) this else copy(text = text, failure = null) }
     }
 
-    @OptIn(ExperimentalUuidApi::class)
+    /** Without the server the reply waits on the device, shown in the thread; a refused one stays in the field. */
     fun sendReply(taskId: String) {
-        val draft = _replyDrafts.value[taskId] ?: return
-        if (!draft.canSend) return
-        val text = draft.text.trim()
-        if (!connectivity.isOnline.value) {
-            updateDraft(taskId) { copy(failure = ReplyFailure.OFFLINE) }
-            return
-        }
-        val pending =
-            pendingReplies[taskId]?.takeIf { it.text == text }
-                ?: PendingReply(
-                    text = text,
-                    key = Uuid.random().toString(),
-                    knownMessageIds =
-                        aiTaskRepo.tasks.value
-                            .firstOrNull { it.id == taskId }
-                            ?.threadMessageIds()
-                            .orEmpty()
-                            .toSet(),
-                )
-        pendingReplies[taskId] = pending
-        updateDraft(taskId) { copy(sending = true, failure = null, retryAfterSeconds = null) }
+        val draft = _replyDrafts.value[taskId]?.takeIf { it.canSend } ?: return
+        updateDraft(taskId) { copy(sending = true, failure = null) }
         viewModelScope.launch {
-            try {
-                aiTaskRepo.reply(taskId, text, pending.key)
-                pendingReplies.remove(taskId)
+            val (result, refusal) = outbox.reply(taskId, draft.text.trim())
+            if (result != OutboxResult.REFUSED || refusal?.code == AiTaskOutbox.GONE) {
                 _replyDrafts.update { it - taskId }
-                replyAlerts.scheduleCheck()
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                onReplyFailed(taskId, e)
+                if (refusal != null) _messages.emit(R.string.ai_tasks_reply_task_gone)
+                return@launch
             }
+            val failure =
+                when (refusal?.code) {
+                    AiTaskOutbox.INVALID -> ReplyFailure.INVALID
+                    AiTaskOutbox.FAILED -> ReplyFailure.UNKNOWN
+                    else -> null
+                }
+            updateDraft(taskId) { copy(sending = false, failure = failure) }
+            if (failure == null) _messages.emit(ReplyBlock.of(refusal?.code).message())
         }
     }
 
-    private suspend fun onReplyFailed(
-        taskId: String,
-        e: Exception,
-    ) {
-        val api = e as? ApiException
-        val status = api?.statusCode
-        val code = api?.errorCode()
-        if (status == 404) {
-            pendingReplies.remove(taskId)
-            replyWaits.remove(taskId)?.cancel()
-            _replyDrafts.update { it - taskId }
-            _messages.emit(R.string.ai_tasks_reply_task_gone)
-            return
-        }
-        val blocked = api?.isReplyBlocked() == true
-        val failure =
-            when {
-                blocked -> null
-                e is UnauthorizedException || status == 401 -> ReplyFailure.SIGNED_OUT
-                api == null -> if (e is IOException) ReplyFailure.NETWORK else ReplyFailure.UNKNOWN
-                status == 400 -> ReplyFailure.INVALID
-                status == 429 -> ReplyFailure.TOO_MANY_REQUESTS
-                status == 503 && code == REQUEST_IN_PROGRESS -> ReplyFailure.STILL_SENDING
-                status != null && status >= 500 -> ReplyFailure.NETWORK
-                else -> ReplyFailure.UNKNOWN
-            }
-        if (status == 422) pendingReplies.remove(taskId)
-        if (failure == ReplyFailure.INVALID || failure == ReplyFailure.UNKNOWN || (failure == ReplyFailure.NETWORK && api != null)) {
-            errorReporter.captureException(e)
-        }
-        val wait =
-            api?.retryAfterSeconds
-                ?: if (failure == ReplyFailure.STILL_SENDING) DEFAULT_IN_PROGRESS_WAIT_SECONDS else null
-        updateDraft(taskId) { copy(sending = false, failure = failure, retryAfterSeconds = wait, waiting = wait != null) }
-        if (blocked) _messages.emit(ReplyBlock.of(code).message())
-        replyWaits.remove(taskId)?.cancel()
-        if (wait != null) {
-            replyWaits[taskId] =
-                viewModelScope.launch {
-                    delay(wait * 1000)
-                    replyWaits.remove(taskId)
-                    updateDraft(taskId) { copy(waiting = false, failure = null, retryAfterSeconds = null) }
-                }
-        }
-        reconcileReplies(aiTaskRepo.tasks.value)
-    }
-
-    private fun reconcileReplies(tasks: List<AiTask>) {
-        for ((taskId, pending) in pendingReplies.toList()) {
-            if (_replyDrafts.value[taskId]?.sending == true) continue
-            val task = tasks.firstOrNull { it.id == taskId } ?: continue
-            val accepted =
-                task.claudeThread?.messages.orEmpty().any {
-                    it.author() == ReplyAuthor.USER && it.id !in pending.knownMessageIds && it.text.trim() == pending.text
-                }
-            if (!accepted) continue
-            pendingReplies.remove(taskId)
-            replyWaits.remove(taskId)?.cancel()
-            _replyDrafts.update { drafts ->
-                val draft = drafts[taskId] ?: return@update drafts
-                if (draft.text.trim() == pending.text) {
-                    drafts - taskId
-                } else {
-                    drafts + (taskId to draft.copy(failure = null, retryAfterSeconds = null, waiting = false))
-                }
-            }
-        }
+    /** Takes a reply that waits back into the field, before what is written there. */
+    fun editReply(taskId: String) {
+        val reply = waitingReplies.value[taskId] ?: return
+        if (!outbox.takeBack(reply.id)) return
+        updateDraft(taskId) { copy(text = listOf(reply.text, text).filter { it.isNotBlank() }.joinToString("\n")) }
     }
 
     private fun updateDraft(
@@ -410,9 +351,23 @@ class AiTasksViewModel(
 
     fun delete(id: String) {
         viewModelScope.launch {
-            runCatching { aiTaskRepo.delete(id) }
-                .onFailure { errorReporter.captureException(it as? Exception ?: Exception(it)) }
+            announce(outbox.delete(id), sent = null, conflict = R.string.ai_task_change_conflict, failed = R.string.ai_task_save_failed)
         }
+    }
+
+    private suspend fun announce(
+        answer: Pair<OutboxResult, OutboxRefusal?>,
+        @StringRes sent: Int?,
+        @StringRes conflict: Int,
+        @StringRes failed: Int,
+    ) {
+        val message =
+            when (answer.first) {
+                OutboxResult.SENT -> sent
+                OutboxResult.WAITING -> R.string.outbox_change_kept
+                OutboxResult.REFUSED -> if (answer.second?.code == AiTaskOutbox.CONFLICT) conflict else failed
+            }
+        message?.let { _messages.emit(it) }
     }
 
     private val _busyTaskId = MutableStateFlow<String?>(null)
@@ -426,90 +381,39 @@ class AiTasksViewModel(
     val messages: SharedFlow<Int> = _messages.asSharedFlow()
 
     /**
-     * Logs exactly the given [itemIds] of a Claude proposal. A failure keeps the card
-     * and the caller's selection so the user can retry. A 409, 404 or 400 means the proposal is
-     * gone: the repository has already re-read the list, and this is an expected outcome,
-     * not an error to report. A 429 is a rate limit and likewise not reported.
+     * Logs exactly the given [itemIds] of a Claude proposal. A refusal keeps the card and the
+     * caller's selection; a conflict means the proposal is gone, and the list has been re-read.
      */
     fun acceptProposal(
         taskId: String,
         itemIds: List<String>,
+    ) = resolveProposal(taskId, sent = R.string.ai_tasks_proposal_logged, failed = R.string.ai_tasks_proposal_accept_failed) {
+        outbox.accept(taskId, itemIds)
+    }
+
+    fun discardProposal(taskId: String) =
+        resolveProposal(taskId, sent = null, failed = R.string.ai_task_save_failed) { outbox.dismiss(taskId) }
+
+    private fun resolveProposal(
+        taskId: String,
+        @StringRes sent: Int?,
+        @StringRes failed: Int,
+        resolve: suspend () -> Pair<OutboxResult, OutboxRefusal?>,
     ) {
         if (_busyTaskId.value != null) return
         _busyTaskId.value = taskId
         viewModelScope.launch {
-            var loggedOn: String? = null
             try {
-                loggedOn = aiTaskRepo.acceptProposal(taskId, itemIds).date
-                _messages.emit(R.string.ai_tasks_proposal_logged)
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                when {
-                    e.isProposalGone() || (e is ApiException && e.statusCode == 400) ->
-                        _messages.emit(R.string.ai_tasks_proposal_accept_conflict)
-                    e is ApiException && e.statusCode == 429 -> _messages.emit(R.string.ai_tasks_proposal_accept_failed)
-                    else -> {
-                        errorReporter.captureException(e)
-                        _messages.emit(R.string.ai_tasks_proposal_accept_failed)
-                    }
-                }
-            } finally {
-                _busyTaskId.value = null
-            }
-            loggedOn?.let { refreshEntries(it) }
-        }
-    }
-
-    fun discardProposal(taskId: String) {
-        if (_busyTaskId.value != null) return
-        _busyTaskId.value = taskId
-        viewModelScope.launch {
-            try {
-                aiTaskRepo.dismiss(taskId)
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                if (e.isProposalGone()) {
-                    refreshTasksAfterConflict()
-                    _messages.emit(R.string.ai_tasks_proposal_accept_conflict)
-                } else {
-                    errorReporter.captureException(e)
-                    _messages.emit(R.string.ai_task_save_failed)
-                }
+                announce(resolve(), sent, conflict = R.string.ai_tasks_proposal_accept_conflict, failed = failed)
             } finally {
                 _busyTaskId.value = null
             }
         }
-    }
-
-    private fun Exception.isProposalGone() = this is ApiException && (statusCode == 409 || statusCode == 404)
-
-    private suspend fun refreshTasksAfterConflict() {
-        try {
-            aiTaskRepo.refresh()
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            errorReporter.captureException(e)
-        }
-    }
-
-    private suspend fun refreshEntries(date: String) {
-        try {
-            entryRepo.refresh(date)
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            errorReporter.captureException(e)
-        }
-    }
-
-    init {
-        viewModelScope.launch { aiTaskRepo.tasks.collect { reconcileReplies(it) } }
     }
 
     companion object {
         private const val KEY_FILTER = "ai_tasks_filter"
         private const val KEY_FILTER_CHOSEN = "ai_tasks_filter_chosen"
         const val POLL_INTERVAL_MS = 10_000L
-        const val DEFAULT_IN_PROGRESS_WAIT_SECONDS = 2L
-        private const val REQUEST_IN_PROGRESS = "request_in_progress"
     }
 }

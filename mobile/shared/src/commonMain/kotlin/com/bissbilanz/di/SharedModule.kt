@@ -7,6 +7,8 @@ import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.cache.DatabaseDriverFactory
 import com.bissbilanz.cache.LocalDataWiper
+import com.bissbilanz.cache.NoSnapshots
+import com.bissbilanz.cache.SnapshotStore
 import com.bissbilanz.migration.LocalDataMigrator
 import com.bissbilanz.migration.MovedFromServer
 import com.bissbilanz.mode.AppModeManager
@@ -104,8 +106,8 @@ val sharedModule =
         single { PreferencesRepository(get(), get(), get(), get(), get(), get(), get<PlainStorage>()) }
         single { LocalAnalytics(get(), get()) }
         single { AnalyticsRepository(get(), get()) }
-        single { AiTaskRepository(get(), get(), get()) }
+        single { AiTaskRepository(get(), get(), get(), getOrNull<SnapshotStore>() ?: NoSnapshots) }
         single { RecapDiary(get(), get(), get()) }
         single { RecapRepository(get(), get(), get(), get(), get(), get()) }
-        single { ChatRepository(get<BissbilanzApi>(), get()) }
+        single { ChatRepository(get<BissbilanzApi>(), get(), getOrNull<SnapshotStore>() ?: NoSnapshots) }
     }

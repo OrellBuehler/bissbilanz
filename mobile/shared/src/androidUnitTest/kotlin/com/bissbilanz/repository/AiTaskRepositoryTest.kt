@@ -5,10 +5,12 @@ import com.bissbilanz.api.AiTaskReplyResult
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.AiTask
+import com.bissbilanz.api.generated.model.AiTaskCreate
 import com.bissbilanz.api.generated.model.AiTaskThreadMessage
 import com.bissbilanz.api.generated.model.AiTaskUpdate
 import com.bissbilanz.api.generated.model.AiTasksResponse
 import com.bissbilanz.mode.AppMode
+import com.bissbilanz.test.MemorySnapshots
 import com.bissbilanz.test.NoopErrorReporter
 import com.bissbilanz.test.TestFixtures
 import com.bissbilanz.test.appModeManager
@@ -628,5 +630,78 @@ class AiTaskRepositoryTest {
             repository.acknowledgeAll()
 
             coVerify(exactly = 0) { api.acknowledgeAiTasks(any()) }
+        }
+
+    @Test
+    fun theListOfTheLastTimeShowsUntilTheServerAnswers() =
+        runTest {
+            val copies = MemorySnapshots()
+            coEvery { api.listAiTasks(limit = 100) } returns AiTasksResponse(listOf(TestFixtures.aiTask(id = "1")), 1)
+            AiTaskRepository(api, NoopErrorReporter(), appModeManager(), copies).refresh()
+
+            val next = AiTaskRepository(api, NoopErrorReporter(), appModeManager(), copies)
+            next.showSaved()
+            assertEquals(listOf("1"), next.tasks.value.map { it.id })
+
+            coEvery { api.listAiTasks(limit = 100) } returns AiTasksResponse(listOf(TestFixtures.aiTask(id = "2")), 1)
+            next.refresh()
+            next.showSaved()
+            assertEquals(listOf("2"), next.tasks.value.map { it.id })
+        }
+
+    @Test
+    fun aListNeverReadIsNotKeptSoItCannotReplaceTheCopy() =
+        runTest {
+            val copies = MemorySnapshots()
+            coEvery { api.createAiTask(any(), any()) } returns TestFixtures.aiTask(id = "9")
+            coEvery { api.listAiTasks(limit = 100) } returns AiTasksResponse(listOf(TestFixtures.aiTask(id = "1")), 1)
+            AiTaskRepository(api, NoopErrorReporter(), appModeManager(), copies).refresh()
+            val before = copies.copies.toMap()
+
+            val next = AiTaskRepository(api, NoopErrorReporter(), appModeManager(), copies)
+            next.create(AiTaskCreate(date = "2026-11-19", description = "Soup", source = AiTaskCreate.Source.android), "key")
+
+            assertEquals(listOf("9"), next.tasks.value.map { it.id })
+            assertEquals(before, copies.copies.toMap())
+        }
+
+    @Test
+    fun signingOutForgetsTheListAndAReadUnderWay() =
+        runTest {
+            val gate = CompletableDeferred<AiTasksResponse>()
+            coEvery { api.listAiTasks(limit = 100) } coAnswers { gate.await() }
+            val inFlight = launch { repository.refresh() }
+            runCurrent()
+
+            repository.clear()
+            gate.complete(AiTasksResponse(listOf(TestFixtures.aiTask(id = "1")), 1))
+            inFlight.join()
+
+            assertEquals(emptyList(), repository.tasks.value)
+        }
+
+    @Test
+    fun aMealTheServerAlreadyHasIsListedOnce() =
+        runTest {
+            val task = TestFixtures.aiTask(id = "1")
+            coEvery { api.listAiTasks(limit = 100) } returns AiTasksResponse(listOf(task), 1)
+            coEvery { api.createAiTask(any(), "key") } returns task
+            repository.refresh()
+
+            repository.create(AiTaskCreate(date = "2026-11-19", description = "Soup", source = AiTaskCreate.Source.android), "key")
+
+            assertEquals(listOf("1"), repository.tasks.value.map { it.id })
+        }
+
+    @Test
+    fun deletingATaskThatIsAlreadyGoneCountsAsDone() =
+        runTest {
+            coEvery { api.listAiTasks(limit = 100) } returns AiTasksResponse(listOf(TestFixtures.aiTask(id = "1")), 1)
+            repository.refresh()
+            coEvery { api.deleteAiTask("1", "key") } throws ApiException("gone", 404)
+
+            repository.delete("1", "key")
+
+            assertEquals(emptyList(), repository.tasks.value)
         }
 }

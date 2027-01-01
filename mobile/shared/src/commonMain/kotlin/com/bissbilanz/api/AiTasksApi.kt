@@ -164,9 +164,12 @@ interface AiTasksApi : ApiTransport {
                 timeout { requestTimeoutMillis = 120_000 }
             }
         if (!response.status.isSuccess()) {
+            val body = response.bodyAsText()
             throw ApiException(
-                "POST /api/ai-tasks/photo failed: HTTP ${response.status.value} ${response.bodyAsText()}",
+                "POST /api/ai-tasks/photo failed: HTTP ${response.status.value} $body",
                 response.status.value,
+                response,
+                body,
             )
         }
         val body: AiTaskPhotoResponse = response.body()

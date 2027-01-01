@@ -269,6 +269,7 @@ Generic foods as eaten in Switzerland (naehrwertdaten.ch, FSVO/BLV), queried liv
 - **Is it there again:** `$lib/stores/server-health.ts` asks `/api/health` while the server is down and dispatches `online` on `window` when it answers; what should run after an outage listens to that event. Requests go through `apiFetch` or `chatFetch`, which notice a silent server after 8 seconds (`patient` for the ones that may take long).
 - **Opening the app:** pages are rendered by the server when it answers. Otherwise the service worker (`src/service-worker/offline.ts`) answers with the shell (`/app-shell`, precached, `ssr = false`) and the client renders the page from Dexie, for the user of the last time (`$lib/stores/session-user.ts`). A page whose `load` runs on the server needs a rule in `$lib/pwa/offline-pages.ts`: its data is kept after a visit and refreshed once a day, or it stays on the server (admin, MCP settings, which hold a secret). A new public page or endpoint outside `(app)` belongs in `OUTSIDE_THE_APP` there.
 - Copies for reading that fit no table of their own (chats, the signed-in user) are in `$lib/db/snapshots.ts`. Signing out clears all of it, after asking when something has not been sent.
+- **Android** has the same outbox with the same rules (`mobile/CLAUDE.md`, "What waits for the server"): a change to what waits, what is refused or how a request is repeated is made there too. Its items also cover renamed and deleted chats and decisions on AI tasks, and they go out with the app closed.
 
 ### Open Food Facts search
 

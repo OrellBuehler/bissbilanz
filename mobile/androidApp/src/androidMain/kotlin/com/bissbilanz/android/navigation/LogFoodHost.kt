@@ -55,6 +55,7 @@ fun rememberLogFoodHost(
     val mode by appModeManager.mode.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val aiQueuedMessage = stringResource(R.string.ai_task_queued)
+    val aiKeptMessage = stringResource(R.string.outbox_kept)
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -123,9 +124,9 @@ fun rememberLogFoodHost(
         AiMealSheet(
             date = day,
             onDismiss = { aiMealDate = null },
-            onQueued = {
+            onQueued = { sending ->
                 aiMealDate = null
-                scope.launch { snackbarHostState.showSnackbar(aiQueuedMessage) }
+                scope.launch { snackbarHostState.showSnackbar(if (sending) aiQueuedMessage else aiKeptMessage) }
             },
             onConnectAssistant = {
                 aiMealDate = null

@@ -8,6 +8,8 @@ import com.bissbilanz.api.generated.model.ClaudeCapability
 import com.bissbilanz.api.generated.model.Preferences
 import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.cache.BissbilanzDatabase
+import com.bissbilanz.chat.ChatBlock
+import com.bissbilanz.chat.ChatProblems
 import com.bissbilanz.foodpackage.EXTENDED_NUTRIENT_KEYS
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.storage.KeyValueStore
@@ -16,6 +18,7 @@ import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.PreferencesField
 import com.bissbilanz.util.aiUnlock
+import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.decodePreferencesOrNull
 import com.bissbilanz.util.jsonKeys
 import kotlinx.coroutines.Dispatchers
@@ -55,20 +58,22 @@ class PreferencesRepository(
                 }
             }
 
-    private val _claudeCapability = MutableStateFlow<ClaudeCapability?>(null)
+    private val _claudeCapability = MutableStateFlow(remembered<ClaudeCapability>(KEY_CLAUDE_CAPABILITY))
 
     /**
      * Whether server-side Claude can run for this account. Only the preferences GET
-     * carries it, so it is kept in memory and refreshed with them; null means unknown
-     * and is treated as unavailable.
+     * carries it; the last answer is kept, so that a meal can be sent off without the
+     * server. Null means unknown and is treated as unavailable.
      */
     val claudeCapability: StateFlow<ClaudeCapability?> = _claudeCapability.asStateFlow()
 
-    private val _chatCapability = MutableStateFlow<ChatCapability?>(null)
+    private val _chatCapability =
+        MutableStateFlow(remembered<ChatCapability>(KEY_CHAT_CAPABILITY)?.takeUnless { ChatProblems.block(it) in PASSING_BLOCKS })
 
     /**
      * Whether the assistant chat takes a message now. The preferences GET carries it, and so do
-     * the chat's own responses ([updateChatCapability]); null means unknown, e.g. offline.
+     * the chat's own responses ([updateChatCapability]). The last answer is kept, except that a
+     * budget was spent, which may be over; null means unknown.
      */
     val chatCapability: StateFlow<ChatCapability?> = _chatCapability.asStateFlow()
 
@@ -90,6 +95,16 @@ class PreferencesRepository(
     private fun adoptChatCapability(capability: ChatCapability) {
         keepAiUnlockPending(aiUnlock(aiUnlockPending.value, capability).pending)
         _chatCapability.value = capability
+        storage.save(KEY_CHAT_CAPABILITY, json.encodeToString(capability))
+    }
+
+    private inline fun <reified T> remembered(key: String): T? =
+        if (appModeManager.isLocal) null else storage.load(key)?.let { json.decodeOrNull<T>(it) }
+
+    private fun adoptCapabilities(claude: ClaudeCapability?) {
+        _claudeCapability.value = claude
+        if (claude == null) storage.delete(KEY_CLAUDE_CAPABILITY) else storage.save(KEY_CLAUDE_CAPABILITY, json.encodeToString(claude))
+        claude?.chat?.let(::adoptChatCapability)
     }
 
     /**
@@ -116,6 +131,8 @@ class PreferencesRepository(
         accountGeneration++
         _claudeCapability.value = null
         _chatCapability.value = null
+        storage.delete(KEY_CLAUDE_CAPABILITY)
+        storage.delete(KEY_CHAT_CAPABILITY)
         keepAiUnlockPending(false)
     }
 
@@ -128,8 +145,7 @@ class PreferencesRepository(
         val generation = accountGeneration
         val response = api.getPreferencesResponse()
         if (generation != accountGeneration) return
-        _claudeCapability.value = response.claude
-        response.claude?.chat?.let(::adoptChatCapability)
+        adoptCapabilities(response.claude)
         // Edits still waiting to upload are newer than what the server holds: they are replayed
         // on top of it, so a pending edit of one setting does not hold back the server's others.
         val pending = pendingUpdates()
@@ -157,8 +173,7 @@ class PreferencesRepository(
         val generation = accountGeneration
         val response = api.getPreferencesResponse()
         if (generation != accountGeneration) return
-        _claudeCapability.value = response.claude
-        response.claude?.chat?.let(::adoptChatCapability)
+        adoptCapabilities(response.claude)
         val current = response.preferences
         if (current.timeZone == deviceTimeZone) return
         updatePreferences(PreferencesUpdate(timeZone = deviceTimeZone))
@@ -297,5 +312,8 @@ class PreferencesRepository(
 
     private companion object {
         const val KEY_AI_UNLOCK_PENDING = "ai_unlock_pending"
+        const val KEY_CLAUDE_CAPABILITY = "claude_capability"
+        const val KEY_CHAT_CAPABILITY = "chat_capability"
+        val PASSING_BLOCKS = setOf(ChatBlock.USER_BUDGET, ChatBlock.GLOBAL_BUDGET)
     }
 }

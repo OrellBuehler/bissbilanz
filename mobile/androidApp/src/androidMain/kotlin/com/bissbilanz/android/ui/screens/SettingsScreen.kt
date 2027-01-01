@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,6 +20,7 @@ import com.bissbilanz.android.bulk.formatCount
 import com.bissbilanz.android.health.HealthConnectService
 import com.bissbilanz.android.navigation.LocalBarRoutes
 import com.bissbilanz.android.navigation.NavTabPrefs
+import com.bissbilanz.android.outbox.Outbox
 import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.ui.components.AppSnackbarHost
@@ -66,6 +68,9 @@ fun SettingsScreen(navController: NavController) {
         .collectAsStateWithLifecycle(initialValue = BulkUploadCounts(0, 0, 0, 0))
     var showUnsyncedSignOutDialog by rememberSaveable { mutableStateOf(false) }
     val pendingSyncCount = syncState.pendingCount + syncState.failedCount
+    val outbox: Outbox = koinInject()
+    val outboxItems by outbox.items.collectAsStateWithLifecycle()
+    val unsentCount = pendingSyncCount.toInt() + outboxItems.size
     val mode by viewModel.mode.collectAsStateWithLifecycle()
     val isLocalMode = mode == AppMode.LOCAL
     val goals by viewModel.goals.collectAsStateWithLifecycle()
@@ -146,8 +151,14 @@ fun SettingsScreen(navController: NavController) {
     if (showUnsyncedSignOutDialog) {
         LedgerAlertDialog(
             onDismissRequest = { showUnsyncedSignOutDialog = false },
-            title = stringResource(R.string.bulk_upload_sign_out_title),
-            text = stringResource(R.string.bulk_upload_sign_out_message, formatCount(bulkCounts.unsynced)),
+            title = stringResource(if (bulkCounts.unsynced > 0) R.string.bulk_upload_sign_out_title else R.string.unsent_sign_out_title),
+            text =
+                listOfNotNull(
+                    bulkCounts.unsynced
+                        .takeIf { it > 0 }
+                        ?.let { stringResource(R.string.bulk_upload_sign_out_message, formatCount(it)) },
+                    unsentCount.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.unsent_sign_out_message, it, formatCount(it)) },
+                ).joinToString(" "),
             dismissButton = {
                 DialogAction(
                     stringResource(R.string.dialog_cancel),
@@ -370,7 +381,7 @@ fun SettingsScreen(navController: NavController) {
                     onExportData = { viewModel.exportData(context.cacheDir) },
                     onSignOut = {
                         // Signing out wipes the device, and imported foods that were never uploaded exist nowhere else.
-                        if (bulkCounts.unsynced > 0) showUnsyncedSignOutDialog = true else viewModel.logout()
+                        if (bulkCounts.unsynced > 0 || unsentCount > 0) showUnsyncedSignOutDialog = true else viewModel.logout()
                     },
                     onDeleteAccount = { showDeleteAccountDialog = true },
                 )

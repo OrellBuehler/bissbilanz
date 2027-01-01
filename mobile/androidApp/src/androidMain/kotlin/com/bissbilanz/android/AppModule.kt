@@ -3,8 +3,8 @@ package com.bissbilanz.android
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.aitasks.AiTaskDiaryRefresher
 import com.bissbilanz.android.aitasks.AiTaskNotificationPreferences
+import com.bissbilanz.android.aitasks.AiTaskOutbox
 import com.bissbilanz.android.aitasks.AiTaskReplyAlerts
-import com.bissbilanz.android.aitasks.AiTaskUploadQueue
 import com.bissbilanz.android.aitasks.McpConnectionStore
 import com.bissbilanz.android.appfunctions.AppFunctionsAccess
 import com.bissbilanz.android.appfunctions.BissbilanzAppFunctions
@@ -30,6 +30,13 @@ import com.bissbilanz.android.images.FoodImageUploader
 import com.bissbilanz.android.images.LocalImageSweeper
 import com.bissbilanz.android.mealplan.FillMealTypes
 import com.bissbilanz.android.mealplan.FillRulesStore
+import com.bissbilanz.android.outbox.FileSnapshotStore
+import com.bissbilanz.android.outbox.Outbox
+import com.bissbilanz.android.outbox.OutboxAlerts
+import com.bissbilanz.android.outbox.OutboxNotifier
+import com.bissbilanz.android.outbox.OutboxStore
+import com.bissbilanz.android.outbox.OutboxWorker
+import com.bissbilanz.android.outbox.adoptLegacyMeals
 import com.bissbilanz.android.ratings.RatingPromptStore
 import com.bissbilanz.android.recap.FileRecapArchive
 import com.bissbilanz.android.reminders.ReminderPreferences
@@ -76,6 +83,7 @@ import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.auth.SecureStorage
 import com.bissbilanz.auth.jwtSubject
 import com.bissbilanz.cache.DatabaseDriverFactory
+import com.bissbilanz.cache.SnapshotStore
 import com.bissbilanz.chat.ChatChangeScope
 import com.bissbilanz.chat.ChatDomain
 import com.bissbilanz.chat.ChatRefreshPlan
@@ -96,7 +104,9 @@ import com.bissbilanz.recap.RecapArchive
 import com.bissbilanz.recap.RecapFast
 import com.bissbilanz.recap.RecapFasts
 import com.bissbilanz.repository.*
+import com.bissbilanz.server.ServerChecker
 import com.bissbilanz.server.ServerConfig
+import com.bissbilanz.server.ServerHealth
 import com.bissbilanz.storage.PlainStorage
 import com.bissbilanz.sync.ConnectivityProvider
 import kotlinx.coroutines.CoroutineScope
@@ -202,7 +212,34 @@ internal val appModule =
         single { AiTaskNotificationPreferences(androidContext()) }
         single { AiTaskReplyAlerts(androidContext(), get()) }
         single { AiTaskDiaryRefresher(get(), get(), get()) }
-        single { AiTaskUploadQueue(androidContext()) }
+        single<SnapshotStore> { FileSnapshotStore(File(androidContext().filesDir, "snapshots")) }
+        single {
+            val files = androidContext().filesDir
+            Outbox(
+                store =
+                    OutboxStore(File(files, "outbox")) {
+                        adoptLegacyMeals(File(files, "ai_task_uploads"), AiTaskOutbox.LANE)
+                    },
+                isOnline = get<ConnectivityProvider>().isOnline,
+                syncFirst = { get<ChatDataRefresher>().flushLocalChanges(it) },
+                serverAnswers = { get<ServerChecker>().health(get<ServerConfig>().current) is ServerHealth.Healthy },
+                errorReporter = get(),
+                scope = get(),
+                onPending = { OutboxWorker.enqueue(androidContext()) },
+            )
+        }
+        single<OutboxAlerts> { OutboxNotifier(androidContext(), get()) }
+        single {
+            AiTaskOutbox(
+                outbox = get(),
+                repo = get(),
+                entryRepo = get(),
+                replyAlerts = get(),
+                alerts = get(),
+                errorReporter = get(),
+                scope = get(),
+            )
+        }
         single { McpConnectionStore(androidContext()) }
         single { HealthImporter(get(), get(), get(), get(), get(), get()) }
         single { HealthExporter(androidContext(), get(), get(), get(), get(), get(), get()) }
@@ -261,7 +298,17 @@ internal val appModule =
                 scope = get(),
             )
         }
-        single { ChatOutbox(chatRepo = get(), aiTaskRepo = get(), refresher = get(), errorReporter = get(), scope = get()) }
+        single {
+            ChatOutbox(
+                outbox = get(),
+                chatRepo = get(),
+                aiTaskRepo = get(),
+                watcher = get(),
+                alerts = get(),
+                errorReporter = get(),
+                scope = get(),
+            )
+        }
         single { ChatRunWatcher(chatRepo = get(), refresher = get(), viewedDay = get(), errorReporter = get(), scope = get()) }
 
         single { FillRulesStore(androidContext()) }

@@ -200,6 +200,7 @@ fun DayLogScreen(
     var addFoodForMeal by rememberSaveable { mutableStateOf<String?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val aiQueuedMessage = stringResource(R.string.ai_task_queued)
+    val aiKeptMessage = stringResource(R.string.outbox_kept)
     val scope = rememberCoroutineScope()
     val day = remember(date) { LocalDate.parse(date) }
 
@@ -406,9 +407,9 @@ fun DayLogScreen(
             AiMealSheet(
                 date = date,
                 onDismiss = { showAiMealSheet = false },
-                onQueued = {
+                onQueued = { sending ->
                     showAiMealSheet = false
-                    scope.launch { snackbarHostState.showSnackbar(aiQueuedMessage) }
+                    scope.launch { snackbarHostState.showSnackbar(if (sending) aiQueuedMessage else aiKeptMessage) }
                 },
                 onConnectAssistant = {
                     showAiMealSheet = false

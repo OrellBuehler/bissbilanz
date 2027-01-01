@@ -30,9 +30,8 @@ object AiTaskNotifier {
     const val CHANNEL_ID = "ai_tasks"
     const val GROUP_KEY = "com.bissbilanz.android.AI_TASKS"
 
-    /** Clear of FastingNotifier's 4201 and the supplement summary's 4300. */
+    /** Clear of FastingNotifier's 4201 and the supplement summary's 4300; OutboxNotifier has 4401 and 4403 to 4405. */
     private const val SUMMARY_NOTIFICATION_ID = 4400
-    private const val UPLOAD_FAILED_NOTIFICATION_ID = 4401
     const val REPLIES_SUMMARY_NOTIFICATION_ID = 4402
     const val REPLIES_GROUP_KEY = "com.bissbilanz.android.AI_TASK_REPLIES"
 
@@ -154,32 +153,29 @@ object AiTaskNotifier {
         return channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    /**
-     * The meal never reached the server after every retry. Unlike a dismissal there
-     * is no task to open, but the list is still the place to send it again from.
-     */
+    /** The server refused something the user had sent; [route] is where it can be changed or sent again. */
     @SuppressLint("MissingPermission")
-    fun showUploadFailed(
+    fun showNotSent(
         context: Context,
-        description: String?,
+        id: Int,
+        title: String,
+        text: String,
+        route: String,
     ): Boolean {
         if (!hasPermission(context)) return false
         ensureChannel(context)
-        val body =
-            description?.takeIf { it.isNotBlank() }
-                ?: AppLanguage.localized(context).getString(R.string.ai_tasks_upload_failed_body)
         val notification =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_ai_task)
-                .setContentTitle(AppLanguage.localized(context).getString(R.string.ai_tasks_upload_failed_title))
-                .setContentText(body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_ERROR)
-                .setContentIntent(openAiTasksIntent(context, UPLOAD_FAILED_NOTIFICATION_ID))
+                .setContentIntent(openIntent(context, id, route))
                 .build()
-        NotificationManagerCompat.from(context).notify(UPLOAD_FAILED_NOTIFICATION_ID, notification)
+        NotificationManagerCompat.from(context).notify(id, notification)
         return true
     }
 
@@ -194,19 +190,25 @@ object AiTaskNotifier {
             .setContentIntent(openAiTasksIntent(context, SUMMARY_NOTIFICATION_ID))
             .build()
 
+    private fun openAiTasksIntent(
+        context: Context,
+        requestCode: Int,
+    ): PendingIntent = openIntent(context, requestCode, "ai-tasks")
+
     // Named component plus an immutable PendingIntent, so this is not the implicit,
     // mutable PendingIntent CodeQL's implicit-pendingintents query looks for. It does
     // not read Kotlin's `X::class.java` as an explicit target, so the target is also
     // spelled out through setClassName/setPackage on a plain local.
-    private fun openAiTasksIntent(
+    private fun openIntent(
         context: Context,
         requestCode: Int,
+        route: String,
     ): PendingIntent {
         val openIntent = Intent(context, MainActivity::class.java)
         openIntent.setClassName(context, MainActivity::class.java.name)
         openIntent.setPackage(context.packageName)
         openIntent.flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        openIntent.putExtra(MainActivity.EXTRA_NAVIGATE_TO, "ai-tasks")
+        openIntent.putExtra(MainActivity.EXTRA_NAVIGATE_TO, route)
         return PendingIntent.getActivity(
             context,
             requestCode,

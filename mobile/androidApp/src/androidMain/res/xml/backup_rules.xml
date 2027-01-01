@@ -14,7 +14,9 @@
        device (the Keystore master key never leaves this device) and restoring
        them crashes EncryptedSharedPreferences.
      - bissbilanz.db (+ sidecars): server cache plus sync queue; restoring a stale
-       sync queue onto a new device would replay old operations. -->
+       sync queue onto a new device would replay old operations.
+     - outbox/ and snapshots/: what waits for the assistant, and copies of the
+       server's chats and AI tasks, for the same reason. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="bissbilanz_secure_prefs.xml" />
     <exclude domain="database" path="bissbilanz.db" />
@@ -22,4 +24,6 @@
     <exclude domain="database" path="bissbilanz.db-shm" />
     <exclude domain="database" path="bissbilanz.db-wal" />
     <exclude domain="database" path="userdata.db-journal" />
+    <exclude domain="file" path="outbox/" />
+    <exclude domain="file" path="snapshots/" />
 </full-backup-content>

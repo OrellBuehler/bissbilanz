@@ -322,7 +322,6 @@
     <string name="ai_tasks_notification_body_fallback">Dein Assistent konnte diese Mahlzeit nicht erfassen.</string>
     <string name="ai_tasks_notification_summary">Verworfene KI-Aufgaben</string>
     <string name="ai_tasks_upload_failed_title">Mahlzeit konnte nicht an den Assistenten gesendet werden</string>
-    <string name="ai_tasks_upload_failed_body">Prüfe deine Verbindung und sende sie erneut.</string>
     <string name="ai_task_upload_sending">Wird an deinen Assistenten gesendet…</string>
     <string name="ai_tasks_reply_label">Claude antworten</string>
     <string name="ai_tasks_reply_placeholder">Stimmt etwas nicht? Schreib Claude, was korrigiert werden soll.</string>
@@ -346,12 +345,7 @@
     <string name="ai_tasks_reply_blocked_budget">Das Monatsbudget für Claude ist aufgebraucht.</string>
     <string name="ai_tasks_reply_blocked_rate">Du hast heute schon viele Antworten gesendet. Versuche es später erneut.</string>
     <string name="ai_tasks_reply_blocked_other">Antworten sind für diese Aufgabe gerade nicht möglich.</string>
-    <string name="ai_tasks_reply_offline">Du bist offline. Antworten brauchen eine Verbindung.</string>
-    <string name="ai_tasks_reply_network">Deine Antwort konnte nicht gesendet werden. Prüfe deine Verbindung und versuche es erneut.</string>
-    <string name="ai_tasks_reply_still_sending">Deine Antwort wird noch gesendet.</string>
-    <string name="ai_tasks_reply_too_many">Im Moment gibt es zu viele Anfragen.</string>
     <string name="ai_tasks_reply_invalid">Deine Antwort konnte nicht gesendet werden. Prüfe den Text und versuche es erneut.</string>
-    <string name="ai_tasks_reply_signed_out">Melde dich erneut an, um Antworten zu senden.</string>
     <string name="ai_tasks_reply_error">Deine Antwort konnte nicht gesendet werden. Versuche es erneut.</string>
     <string name="ai_tasks_reply_task_gone">Diese Aufgabe gibt es nicht mehr. Die Liste wurde aktualisiert.</string>
     <string name="ai_tasks_reply_retry_soon">Du kannst es gleich erneut versuchen.</string>
@@ -1727,7 +1721,24 @@
     <string name="bulk_upload_sign_out_title">Lebensmittel noch nicht hochgeladen</string>
     <string name="bulk_upload_sign_out_message">%1$s importierte Lebensmittel wurden noch nicht hochgeladen. Beim Abmelden werden sie von diesem Gerät entfernt.</string>
     <string name="bulk_upload_sign_out_confirm">Trotzdem abmelden</string>
+    <string name="unsent_sign_out_title">Noch nicht alles gesendet</string>
+    <plurals name="unsent_sign_out_message">
+        <item quantity="one">%1$s Änderung oder Nachricht wurde noch nicht gesendet. Beim Abmelden wird sie von diesem Gerät entfernt.</item>
+        <item quantity="other">%1$s Änderungen und Nachrichten wurden noch nicht gesendet. Beim Abmelden werden sie von diesem Gerät entfernt.</item>
+    </plurals>
     <!-- Assistant chat -->
+    <string name="outbox_waiting">Wartet auf den Versand</string>
+    <string name="outbox_waiting_hint">Auf diesem Gerät gespeichert. Wird von selbst gesendet, sobald der Server erreichbar ist.</string>
+    <string name="outbox_not_sent">Noch nicht gesendet</string>
+    <string name="outbox_saved_copy">Gespeicherte Kopie. Neues erscheint, sobald der Server erreichbar ist.</string>
+    <string name="outbox_kept">Auf diesem Gerät gespeichert. Wird gesendet, sobald der Server erreichbar ist.</string>
+    <string name="outbox_change_kept">Deine Änderung ist auf diesem Gerät gespeichert. Sie wird gesendet, sobald der Server erreichbar ist.</string>
+    <string name="chat_no_copy">Dieser Chat ist nicht auf diesem Gerät gespeichert. Du kannst trotzdem schreiben: Deine Nachricht wird später gesendet.</string>
+    <string name="chat_message_refused">Eine Chatnachricht konnte nicht gesendet werden</string>
+    <string name="ai_task_refused_hint">Der Server hat diese Mahlzeit nicht angenommen. Sende sie noch einmal oder verwirf sie.</string>
+    <string name="ai_tasks_reply_refused">Eine Antwort an Claude konnte nicht gesendet werden</string>
+    <string name="ai_task_change_refused">Eine Änderung an einer KI-Aufgabe konnte nicht gespeichert werden</string>
+    <string name="ai_task_change_conflict">Diese Aufgabe wurde anderswo geändert. Die Liste wurde aktualisiert.</string>
     <string name="chat_title">Assistent</string>
     <string name="chat_unlocked_title">Der KI-Assistent ist jetzt für dich freigeschaltet</string>
     <string name="chat_unlocked_text">Frag ihn zu deinem Tagebuch, oder beschreibe eine Mahlzeit und er trägt sie für dich ein.</string>
@@ -1830,7 +1841,6 @@
     <string name="chat_action_expired">Diese Bestätigung ist abgelaufen.</string>
     <string name="chat_action_already_decided">Diese Bestätigung wurde bereits beantwortet.</string>
     <string name="chat_stop_failed">Die Antwort konnte nicht gestoppt werden.</string>
-    <string name="chat_send_offline">Du bist offline. Deine Nachricht steht noch im Feld.</string>
     <string name="chat_signed_out">Melde dich erneut an, um den Assistenten weiter zu nutzen.</string>
     <string name="chat_rename_failed">Der Chat konnte nicht umbenannt werden.</string>
     <string name="chat_delete_failed">Der Chat konnte nicht gelöscht werden.</string>
