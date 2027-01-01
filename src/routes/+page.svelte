@@ -35,6 +35,7 @@
 		GITHUB_URL,
 		OG_IMAGE,
 		PLAY_STORE_URL,
+		PLAY_TESTER_GROUP_URL,
 		PLAY_TESTING_URL,
 		SITE_URL
 	} from '$lib/seo';
@@ -42,7 +43,6 @@
 
 	const appStoreUrl = APP_STORE_URL;
 	const heroImage = (screen: string) => `/landing/${screen}-${getLocale()}.webp`;
-	const playTestingUrl = PLAY_TESTING_URL;
 
 	const features = [
 		{
@@ -140,6 +140,7 @@
 
 	const apps = [
 		{
+			id: 'web',
 			icon: Globe,
 			title: m.landing_apps_web_title,
 			desc: m.landing_apps_web_desc,
@@ -148,6 +149,7 @@
 			external: false
 		},
 		{
+			id: 'ios',
 			icon: Apple,
 			title: m.landing_apps_ios_title,
 			desc: m.landing_apps_ios_desc,
@@ -156,11 +158,14 @@
 			external: true
 		},
 		{
+			id: 'android',
 			icon: Smartphone,
 			title: m.landing_apps_android_title,
 			desc: m.landing_apps_android_desc,
+			steps: m.landing_apps_android_steps,
+			first: { cta: m.landing_apps_android_group_cta, href: PLAY_TESTER_GROUP_URL },
 			cta: m.landing_apps_android_cta,
-			href: playTestingUrl,
+			href: PLAY_TESTING_URL,
 			external: true
 		}
 	];
@@ -224,7 +229,7 @@
 		<Apple />
 		{m.landing_cta_app_store()}
 	</Button>
-	<Button variant="outline" size="lg" href={playTestingUrl} target="_blank" rel="noopener">
+	<Button variant="outline" size="lg" href="#android">
 		<Smartphone />
 		{m.landing_cta_beta_android()}
 	</Button>
@@ -327,13 +332,31 @@
 			<ul class="grid gap-x-10 border-t-[1.5px] border-rule sm:grid-cols-3">
 				{#each apps as app (app.title)}
 					{@const Icon = app.icon}
-					<li class="flex flex-col gap-3 border-b border-hairline py-6">
+					<li id={app.id} class="flex scroll-mt-20 flex-col gap-3 border-b border-hairline py-6">
 						<Icon class="size-5 text-ink" strokeWidth={1.8} />
 						<h3 class="type-body font-semibold text-ink">{app.title()}</h3>
-						<p class="type-body-dense flex-1 text-ink-secondary">{app.desc()}</p>
+						<div class="type-body-dense flex flex-1 flex-col gap-3 text-ink-secondary">
+							<p>{app.desc()}</p>
+							{#if app.steps}
+								<p>{app.steps()}</p>
+							{/if}
+						</div>
+						{#if app.first}
+							<Button
+								variant="outline"
+								class="mt-2 w-full sm:w-auto sm:self-start"
+								href={app.first.href}
+								target="_blank"
+								rel="noopener"
+							>
+								{app.first.cta()}
+							</Button>
+						{/if}
 						<Button
 							variant="outline"
-							class="mt-2 w-full sm:w-auto sm:self-start"
+							class={app.first
+								? 'w-full sm:w-auto sm:self-start'
+								: 'mt-2 w-full sm:w-auto sm:self-start'}
 							href={app.href}
 							target={app.external ? '_blank' : undefined}
 							rel={app.external ? 'noopener' : undefined}

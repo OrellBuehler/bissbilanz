@@ -9,7 +9,9 @@ export const OG_IMAGE = `${SITE_URL}/og-image.png`;
 
 export const GITHUB_URL = 'https://github.com/OrellBuehler/bissbilanz';
 export const APP_STORE_URL = 'https://apps.apple.com/app/id6780591258';
-// Opt-in page for the Play testing track; the store listing only installs once opted in.
+// The Play track is a closed test: only members of this group can opt in, and the store
+// listing only installs once opted in.
+export const PLAY_TESTER_GROUP_URL = 'https://groups.google.com/g/bissbilanz-test';
 export const PLAY_TESTING_URL = 'https://play.google.com/apps/testing/com.bissbilanz.android';
 export const PLAY_STORE_URL =
 	'https://play.google.com/store/apps/details?id=com.bissbilanz.android';
