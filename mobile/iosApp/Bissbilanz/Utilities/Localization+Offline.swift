@@ -17,6 +17,14 @@ extension L10n {
         )
     }
 
+    static var offlinePhotoRefused: String {
+        localized(
+            "offline_photo_refused",
+            en: "A photo could not be saved because the server did not accept it.",
+            de: "Ein Foto konnte nicht gespeichert werden, weil der Server es nicht angenommen hat."
+        )
+    }
+
     static var offlineSavedCopy: String {
         localized(
             "offline_chat_copy",

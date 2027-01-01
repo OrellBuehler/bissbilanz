@@ -199,7 +199,7 @@ struct RepositoryHarness {
     /// What the app keeps in Application Support, in a folder of its own.
     let deviceRoot: URL
 
-    init(mode: AppMode? = .synced, online: Bool = true) throws {
+    init(mode: AppMode? = .synced, online: Bool = true, photoFiles: WaitingPhotoFiles = .device) throws {
         deviceRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("device-\(UUID().uuidString)", isDirectory: true)
         baseURL = "https://stub-\(UUID().uuidString.lowercased()).local"
@@ -219,7 +219,9 @@ struct RepositoryHarness {
         }
         connectivity = ConnectivityMonitor()
         connectivity.isOnline = online
-        syncManager = SyncManager(context: context, api: api, appMode: appMode, connectivity: connectivity)
+        syncManager = SyncManager(
+            context: context, api: api, appMode: appMode, connectivity: connectivity, photoFiles: photoFiles
+        )
         syncManager.autoDrain = false
     }
 

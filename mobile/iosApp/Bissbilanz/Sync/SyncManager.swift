@@ -51,6 +51,7 @@ final class SyncManager {
     private let api: BissbilanzAPI
     private let appMode: AppModeManager
     private let connectivity: ConnectivityMonitor
+    @ObservationIgnored private let waitingPhotos: WaitingPhotos
 
     private(set) var isSyncing = false
     private(set) var pendingCount = 0
@@ -120,12 +121,16 @@ final class SyncManager {
         context: ModelContext,
         api: BissbilanzAPI,
         appMode: AppModeManager,
-        connectivity: ConnectivityMonitor
+        connectivity: ConnectivityMonitor,
+        photoFiles: WaitingPhotoFiles = .device
     ) {
         self.context = context
         self.api = api
         self.appMode = appMode
         self.connectivity = connectivity
+        waitingPhotos = WaitingPhotos(files: photoFiles) { data, filename, purpose in
+            try await api.uploadImage(data, filename: filename, purpose: purpose)
+        }
         refreshCounts()
         connectivity.onOnlineChange = { [weak self] online in
             if online {
@@ -459,17 +464,29 @@ final class SyncManager {
                 category: "sync",
                 data: ["sync.op": operation.typeName, "sync.retry_count": row.retryCount]
             )
-            if row.sentPayload == nil, isCreateOperation(operation) {
-                row.sentPayload = row.payload
-                save()
-            }
+            let (rowId, payload) = (row.id, row.payload)
             do {
-                let createdId = try await execute(
-                    operation,
-                    queuedRowId: row.id,
-                    idempotencyKey: row.idempotencyKey,
-                    clientEditedAt: row.clientEditedAt
-                )
+                let photos = try await waitingPhotos.prepare(operation)
+                // Edited or deleted while its photos went up: start over with what is queued now.
+                if !photos.hosted.isEmpty, !isQueued(rowId, payload: payload) { continue }
+                var createdId: String?
+                if let sending = photos.operation {
+                    if row.sentPayload == nil, isCreateOperation(operation) {
+                        row.sentPayload = payload
+                        save()
+                    }
+                    createdId = try await execute(
+                        sending,
+                        queuedRowId: row.id,
+                        idempotencyKey: row.idempotencyKey,
+                        clientEditedAt: row.clientEditedAt
+                    )
+                }
+                showHostedPhotos(photos, table: operation.affectedTable, id: createdId ?? operation.affectedId)
+                waitingPhotos.settle(photos)
+                if photos.refused {
+                    noteConflict(L10n.offlinePhotoRefused)
+                }
                 if !row.isDeleted {
                     if let createdId {
                         queueEditsMadeDuringUpload(of: row, sent: operation, serverId: createdId)
@@ -630,6 +647,25 @@ final class SyncManager {
             await onMealPlanSynced?(planDates)
         }
         return processed
+    }
+
+    private func isQueued(_ id: UUID, payload: Data) -> Bool {
+        let descriptor = FetchDescriptor<PendingSyncOperation>(predicate: #Predicate { $0.id == id })
+        return (try? context.fetch(descriptor))?.first?.payload == payload
+    }
+
+    private func showHostedPhotos(_ photos: WaitingPhotos.Prepared, table: String?, id: String?) {
+        guard !photos.hosted.isEmpty || !photos.lost.isEmpty, let id else { return }
+        LocalRemap.replacePhotos(photos.hosted, lost: photos.lost, table: table, id: id, in: context)
+    }
+
+    /// Deletes photos picked without the server that are on it by now, or whose
+    /// form was never saved. In Local mode such a file is the only copy.
+    func sweepWaitingPhotos() {
+        guard !appMode.isLocal else { return }
+        let descriptor = FetchDescriptor<PendingSyncOperation>()
+        guard let rows = try? context.fetch(descriptor) else { return }
+        LocalImageStore.sweepWaiting(keeping: rows.compactMap { $0.operation() }.flatMap(WaitingPhotos.urls))
     }
 
     /// The day(s) a conflicted operation touched, so the follow-up refresh
@@ -828,10 +864,11 @@ final class SyncManager {
         )
     }
 
-    /// The server only accepts a `/`-relative path or an http(s) URL; a local
-    /// `file://` photo would turn the re-queued create into a permanent 400.
+    /// The server only accepts a `/`-relative path or an http(s) URL; a `file://`
+    /// photo is uploaded first (`WaitingPhotos`), when its file is still there.
     private static func uploadableImageUrl(_ imageUrl: String?) -> String? {
         guard let imageUrl else { return nil }
+        if imageUrl.hasPrefix("file://") { return LocalImageStore.cachedFile(for: imageUrl) == nil ? nil : imageUrl }
         if imageUrl.hasPrefix("http://") || imageUrl.hasPrefix("https://") { return imageUrl }
         if imageUrl.hasPrefix("/"), !imageUrl.hasPrefix("//") { return imageUrl }
         return nil

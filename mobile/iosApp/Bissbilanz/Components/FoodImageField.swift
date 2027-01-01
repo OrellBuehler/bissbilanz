@@ -22,6 +22,7 @@ struct FoodImageField: View {
 
     @Environment(BissbilanzAPI.self) private var api
     @Environment(AppModeManager.self) private var appMode
+    @Environment(ConnectivityMonitor.self) private var connectivity
     @Environment(FoodImageLoader.self) private var imageLoader
 
     @State private var photoItem: PhotosPickerItem?
@@ -165,11 +166,7 @@ struct FoodImageField: View {
         cropCandidate = CropCandidate(image: image.uprightened())
     }
 
-    /// In Local mode there is no server, so the photo is written into
-    /// `LocalImageStore` and referenced by a `file://` URL — the same shape the
-    /// account downgrade produces, which is what lets `LocalDataMigrator`
-    /// re-upload it if the user later signs in. A transparent cut-out is a
-    /// PNG, anything else a JPEG.
+    /// A transparent cut-out is a PNG, anything else a JPEG.
     private func store(_ cropped: UIImage, transparent: Bool) async {
         isSaving = true
         errorMessage = nil
@@ -181,27 +178,15 @@ struct FoodImageField: View {
             errorMessage = L10n.photoSaveFailed
             return
         }
-        let data = photo.data
-
-        if appMode.isLocal {
-            guard let url = LocalImageStore.writeLocalPhoto(data, fileExtension: photo.fileExtension) else {
-                errorMessage = L10n.photoSaveFailed
-                return
-            }
-            imageUrl = url
+        let uploader = PhotoUploader(api: api, appMode: appMode, connectivity: connectivity)
+        guard let url = await uploader.store(photo) else {
+            errorMessage = L10n.photoSaveFailed
             return
         }
-
-        do {
-            let url = try await api.uploadImage(data, filename: photo.filename)
-            // Seed the cache with the bytes we already hold, so the image
-            // renders straight away instead of after a round trip.
-            imageLoader.seed(data, for: url)
-            imageUrl = url
-        } catch {
-            ErrorReporter.captureWarning("Food image upload failed", context: ["reason": ErrorReporter.reason(for: error)])
-            errorMessage = L10n.photoSaveFailed
-        }
+        // Seed the cache with the bytes we already hold, so the image
+        // renders straight away instead of after a round trip.
+        imageLoader.seed(photo.data, for: url)
+        imageUrl = url
     }
 }
 

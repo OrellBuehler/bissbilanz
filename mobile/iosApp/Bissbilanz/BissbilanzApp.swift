@@ -670,6 +670,7 @@ struct BissbilanzApp: App {
                 syncErrorReportingUser(for: state)
                 // Upload anything queued while the session was expired.
                 if state == .authenticated {
+                    syncManager.sweepWaitingPhotos()
                     syncManager.scheduleDrain()
                     bulkUploadManager.start()
                     outbox.start()
