@@ -20,6 +20,12 @@ updates:
       - dependency-name: 'hono'
         update-types:
           - 'version-update:semver-major'
+      # Same reason: nothing here imports path-to-regexp, it only keeps the copy behind
+      # the SDK's router patched, and router requires version 8. Drop this ignore once
+      # router accepts version 9.
+      - dependency-name: 'path-to-regexp'
+        update-types:
+          - 'version-update:semver-major'
     groups:
       # testcontainers core and its modules share types — bumping one
       # without the other breaks svelte-check (duplicate nested copies)
