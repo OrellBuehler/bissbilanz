@@ -49,7 +49,7 @@
         "@tailwindcss/vite": "^4.3.5",
         "@tesseract.js-data/deu": "^1.0.0",
         "@tesseract.js-data/eng": "^1.0.0",
-        "@testcontainers/postgresql": "^12.2.3",
+        "@testcontainers/postgresql": "^12.2.4",
         "@types/bcrypt": "^6.0.0",
         "@types/bun": "^1.4.0",
         "@types/d3-shape": "^3.2.0",
@@ -82,7 +82,7 @@
         "tailwind-merge": "^3.7.3",
         "tailwind-variants": "^3.3.1",
         "tailwindcss": "^4.3.3",
-        "testcontainers": "^12.2.3",
+        "testcontainers": "^12.2.4",
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.76.0",
         "vaul-svelte": "^1.0.0-next.7",
@@ -777,7 +777,7 @@
 
     "@tesseract.js-data/eng": ["@tesseract.js-data/eng@1.0.0", "", {}, "sha512-mbTumm6KQPUHyzTPQaF3ObXYnx0SqqfV2nabqFVQBwD6Kl7PhGSLSzOlfFTWy0P3BjghaSKA2W9GB19Jk+ZcTg=="],
 
-    "@testcontainers/postgresql": ["@testcontainers/postgresql@12.2.3", "", { "dependencies": { "testcontainers": "^12.2.3" } }, "sha512-Tv1Vu9zK5oagQ9oszzS2qrsNsdmNvPoyVWGbe95U3bqw8aM+hRW86k9nn00JOQi2dZ/BjRC4NoFW774kLLWgWg=="],
+    "@testcontainers/postgresql": ["@testcontainers/postgresql@12.2.4", "", { "dependencies": { "testcontainers": "^12.2.4" } }, "sha512-EZSAxba3ATJxRI//al4Zh/lQl3C2zb24Z9xHC0hwylc6mNXKB6HJFem22yPJ2z6RRd5zC8GUydRk/C/oFIFLqA=="],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-F3fo1MYrRJYL3zER0OUOmkutjr1Vp23m7OsSgp7nq4SP6OqX6C/56XFIPAl5bt3zaBRjmW7SGz3u/6LwFpYcOg=="],
 
@@ -1767,7 +1767,7 @@
 
     "tesseract.js-core": ["tesseract.js-core@7.0.0", "", {}, "sha512-WnNH518NzmbSq9zgTPeoF8c+xmilS8rFIl1YKbk/ptuuc7p6cLNELNuPAzcmsYw450ca6bLa8j3t0VAtq435Vw=="],
 
-    "testcontainers": ["testcontainers@12.2.3", "", { "dependencies": { "@balena/dockerignore": "^1.0.2", "@types/dockerode": "^4.0.2", "async-lock": "^1.5.0", "byline": "^5.0.0", "debug": "^4.4.3", "docker-compose": "^1.5.0", "dockerode": "^5.0.1", "get-port": "^5.1.1", "proper-lockfile": "^4.1.2", "properties-reader": "^3.0.1", "ssh2": "^1.17.0", "tar-fs": "^3.1.4", "tar-stream": "^3.2.2", "tmp": "^0.2.7", "undici": "^8.14.1" } }, "sha512-Ajh9tYyO7NAV8b56YawJp5O8xW9YQ34oPyhe1z5IkR4XbWalwDB6MzjGyDNsGnk2cywDOp4VTES0WLjCZ1RA9w=="],
+    "testcontainers": ["testcontainers@12.2.4", "", { "dependencies": { "@balena/dockerignore": "^1.0.2", "@types/dockerode": "^4.0.2", "async-lock": "^1.5.0", "byline": "^5.0.0", "debug": "^4.4.3", "docker-compose": "^1.5.0", "dockerode": "^5.0.1", "get-port": "^5.1.1", "proper-lockfile": "^4.1.2", "properties-reader": "^3.0.1", "ssh2": "^1.17.0", "tar-fs": "^3.1.4", "tar-stream": "^3.2.2", "tmp": "^0.2.7", "undici": "^8.14.1" } }, "sha512-rBurXxYGoE/WGaUKy1oPG3g2pmbQ2ompWxmJN/gOJV1enXi8m24mFoI1N+1PEqqYPx2vZgiCcteaiM7oxTvvKQ=="],
 
     "text-decoder": ["text-decoder@1.2.7", "", { "dependencies": { "b4a": "^1.6.4" } }, "sha512-vlLytXkeP4xvEq2otHeJfSQIRyWxo/oZGEbXrtEEF9Hnmrdly59sUbzZ/QgyWuLYHctCHxFF4tRQZNQ9k60ExQ=="],
 
