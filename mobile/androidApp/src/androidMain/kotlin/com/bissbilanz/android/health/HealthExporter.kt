@@ -35,6 +35,7 @@ class HealthExporter(
     private val entryRepository: EntryRepository,
     private val errorReporter: ErrorReporter,
     private val ledger: HealthImportLedger,
+    private val nutrition: HealthNutritionReader,
 ) {
     private val markers = context.getSharedPreferences("health_export_markers", Context.MODE_PRIVATE)
 
@@ -148,7 +149,7 @@ class HealthExporter(
             val carbs = entries.sumOf { it.resolvedCarbs() }
             val fat = entries.sumOf { it.resolvedFat() }
             val fiber = entries.sumOf { it.resolvedFiber() }
-            val extended = extendedNutrientTotals(entries, prefs.enabledNutrientKeys())
+            val extended = nutrition.totals(entries, prefs.enabledNutrientKeys())
             val marker = "$calories:$protein:$carbs:$fat:$fiber:${extended.toSortedMap()}"
             if (previous == marker) return@runSafely
             if (health.writeNutrition(date, calories, protein, carbs, fat, fiber, extended)) {

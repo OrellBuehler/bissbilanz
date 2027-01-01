@@ -350,12 +350,12 @@ final class HealthKitService {
     /// every nutrient.
     nonisolated static func dietaryAmounts(
         entries: [Entry],
-        foods: [String: Food],
+        sources: HealthNutrition.Sources,
         nutrients: [HealthNutrient],
         waterMl: Int?,
         writesWaterCounter: Bool
     ) -> (nutrients: [DietaryAmount], water: [DietaryAmount]) {
-        let totals = nutrientTotals(entries: entries, foods: foods, nutrients: nutrients)
+        let totals = HealthNutrition.totals(entries: entries, sources: sources, keys: Set(nutrients.map(\.key)))
         let amounts = nutrients.map {
             DietaryAmount(key: $0.key, identifier: $0.identifier, unit: $0.unit, value: totals[$0.key] ?? 0)
         }
@@ -380,11 +380,11 @@ final class HealthKitService {
     /// Replaces the app's dietary samples for one day with fresh daily totals
     /// for every enabled nutrient type and the water counter. Failures stay
     /// silent, matching the weight and sleep write-backs.
-    func syncNutrition(date: String, entries: [Entry], foods: [String: Food], waterMl: Int?) {
+    func syncNutrition(date: String, entries: [Entry], sources: HealthNutrition.Sources, waterMl: Int?) {
         guard isAvailable else { return }
         let amounts = Self.dietaryAmounts(
             entries: entries,
-            foods: foods,
+            sources: sources,
             nutrients: HealthNutrient.all.filter(\.isEnabled),
             waterMl: waterMl,
             writesWaterCounter: Self.isWaterWriteEnabled
@@ -506,38 +506,6 @@ final class HealthKitService {
             .map { String($0.dropFirst(nutritionMarkerPrefix.count)) }
         defaults.set(seeded, forKey: nutritionMarkerDatesKey)
         return seeded
-    }
-
-    /// Day totals per nutrient key. Food-backed entries use the food's full
-    /// nutrient data; recipe and quick entries only carry resolved macros and
-    /// contribute nothing beyond the five core macros.
-    nonisolated static func nutrientTotals(
-        entries: [Entry],
-        foods: [String: Food],
-        nutrients: [HealthNutrient]
-    ) -> [String: Double] {
-        let requestedKeys = Set(nutrients.map(\.key))
-        var totals: [String: Double] = [:]
-        for entry in entries {
-            if let foodId = entry.foodId, let food = foods[foodId] {
-                for nutrient in nutrients {
-                    guard let perServing = nutrient.amount(food), perServing > 0 else { continue }
-                    totals[nutrient.key, default: 0] += perServing * entry.servings
-                }
-            } else {
-                let macros = [
-                    ("calories", entry.totalCalories),
-                    ("protein", entry.totalProtein),
-                    ("carbs", entry.totalCarbs),
-                    ("fat", entry.totalFat),
-                    ("fiber", entry.totalFiber),
-                ]
-                for (key, total) in macros where requestedKeys.contains(key) && total > 0 {
-                    totals[key, default: 0] += total
-                }
-            }
-        }
-        return totals
     }
 
     struct WeightSample {

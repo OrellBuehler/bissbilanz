@@ -22,6 +22,8 @@ final class EntryRepository {
     /// Used only to cancel today's meal reminder on a log — nil in tests that
     /// don't need reminder behavior.
     private let reminderRepository: ReminderRepository?
+    /// Fetches a recipe with its ingredients and says whether they are here now.
+    @ObservationIgnored var loadRecipe: ((String) async -> Bool)?
 
     /// True under any XCTest host. Mirrors `BissbilanzApp.isRunningTests`
     /// (private there, so re-derived here) — `BissbilanzTests` has no host
@@ -432,23 +434,60 @@ final class EntryRepository {
     /// Health errors never surface as logging failures.
     func syncDayToHealth(_ date: String, knownFood: Food? = nil) {
         let healthKit = HealthKitService.shared
-        guard healthKit.isAvailable, HealthNutrient.anyEnabled || HealthKitService.isWaterWriteEnabled else { return }
+        let nutrients = HealthNutrient.all.filter(\.isEnabled)
+        guard healthKit.isAvailable, !nutrients.isEmpty || HealthKitService.isWaterWriteEnabled else { return }
         let dayEntries = entries(date: date)
-        var foods: [String: Food] = [:]
+        let recipes = Set(dayEntries.compactMap(\.recipeId)).compactMap { LocalRemap.recipeRow(id: $0, in: context)?.toRecipe() }
+        var sources = healthSources(foodIds: dayEntries.compactMap(\.foodId), recipes: recipes)
         if let knownFood {
-            foods[knownFood.id] = knownFood
+            sources.add(knownFood)
         }
-        for id in Set(dayEntries.compactMap(\.foodId)) where foods[id] == nil {
-            if let food = fetchFoodRow(id: id)?.toFood() {
-                foods[id] = food
-            }
+        if HealthNutrition.needsIngredients(nutrients) {
+            loadIngredients(of: recipes, thenSync: date)
         }
         healthKit.syncNutrition(
             date: date,
             entries: dayEntries,
-            foods: foods,
+            sources: sources,
             waterMl: dayProperties(date: date)?.waterMl
         )
+    }
+
+    func healthSources(foodIds: [String], recipes: [Recipe]) -> HealthNutrition.Sources {
+        var sources = HealthNutrition.Sources()
+        recipes.forEach { sources.add($0) }
+        var missing: Set<String> = []
+        for id in Set(foodIds + recipes.flatMap { ($0.ingredients ?? []).map(\.foodId) }) {
+            if let food = fetchFoodRow(id: id)?.toFood() {
+                sources.add(food)
+            } else {
+                missing.insert(id)
+            }
+        }
+        if !missing.isEmpty {
+            let supplements = ((try? context.fetch(FetchDescriptor<LocalSupplement>())) ?? []).compactMap { $0.toSupplement() }
+            for ingredient in supplements.flatMap(\.ingredients) where missing.contains(ingredient.foodId) {
+                sources.add(ingredient.food)
+            }
+        }
+        return sources
+    }
+
+    /// The recipe list comes without ingredients, so those of a recipe never
+    /// opened here are asked for and the day is written again once they came.
+    private func loadIngredients(of recipes: [Recipe], thenSync date: String) {
+        let incomplete = recipes.filter { $0.ingredients == nil }
+        guard let loadRecipe, !incomplete.isEmpty else { return }
+        Task {
+            var loaded = false
+            for recipe in incomplete {
+                let isHere = await loadRecipe(recipe.id)
+                loaded = loaded || isHere
+            }
+            if loaded {
+                syncDayToHealth(date)
+            }
+        }
     }
 
     private func resolvedFood(_ food: Food) -> Food {

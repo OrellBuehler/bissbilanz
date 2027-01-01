@@ -290,14 +290,18 @@ class SupplementRepository(
         }
     }
 
-    suspend fun getAllSupplements(): List<Supplement> {
-        if (appModeManager.isLocal) {
-            // The local DB is the primary store in Local mode; an empty list is the truth.
-            return db.userDataDatabaseQueries
+    /** Every supplement on this device, inactive ones included. */
+    suspend fun cachedSupplements(): List<Supplement> =
+        withContext(Dispatchers.IO) {
+            db.userDataDatabaseQueries
                 .selectAllSupplements()
                 .executeAsList()
                 .mapNotNull { json.decodeOrNull<Supplement>(it.jsonData) }
         }
+
+    suspend fun getAllSupplements(): List<Supplement> {
+        // The local DB is the primary store in Local mode; an empty list is the truth.
+        if (appModeManager.isLocal) return cachedSupplements()
         return try {
             val all = api.getAllSupplements().supplements
             cacheSupplements(all, includeInactive = true)

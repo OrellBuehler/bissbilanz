@@ -412,79 +412,75 @@ struct HealthNutrientCatalogTests {
 
 @Suite("Nutrient Totals Tests")
 struct NutrientTotalsTests {
+    private func totals(_ entries: [Entry], food: Food? = nil, keys: Set<String> = Set(HealthNutrient.all.map(\.key))) -> [String: Double] {
+        var sources = HealthNutrition.Sources()
+        if let food {
+            sources.add(food)
+        }
+        return HealthNutrition.totals(entries: entries, sources: sources, keys: keys)
+    }
+
     @Test("Food-backed entries multiply nutrients by servings")
     func foodEntryTotals() {
         let food = makeNutrientFood(id: "f1", calories: 100, protein: 10, magnesium: 50, vitaminC: 20)
-        let entry = makeNutrientEntry(foodId: "f1", servings: 2)
 
-        let totals = HealthKitService.nutrientTotals(
-            entries: [entry],
-            foods: ["f1": food],
-            nutrients: HealthNutrient.all
-        )
+        let result = totals([makeNutrientEntry(foodId: "f1", servings: 2)], food: food)
 
-        #expect(totals["calories"] == 200)
-        #expect(totals["protein"] == 20)
-        #expect(totals["magnesium"] == 100)
-        #expect(totals["vitaminC"] == 40)
-        #expect(totals["iron"] == nil)
+        #expect(result == ["calories": 200, "protein": 20, "magnesium": 100, "vitaminC": 40])
     }
 
-    @Test("Quick entries contribute resolved macros only")
+    @Test("Quick entries contribute what they state")
     func quickEntryTotals() {
-        let entry = makeNutrientEntry(foodId: nil, servings: 1, quickCalories: 250, quickProtein: 30)
-
-        let totals = HealthKitService.nutrientTotals(
-            entries: [entry],
-            foods: [:],
-            nutrients: HealthNutrient.all
+        let entry = makeNutrientEntry(
+            foodId: nil, servings: 2, quickCalories: 250, quickProtein: 30, quickNutrients: ["sodium": 400]
         )
 
-        #expect(totals["calories"] == 250)
-        #expect(totals["protein"] == 30)
-        #expect(totals["magnesium"] == nil)
+        #expect(totals([entry]) == ["calories": 500, "protein": 60, "sodium": 800])
     }
 
     @Test("Entries whose food is missing fall back to resolved macros")
     func missingFoodFallsBack() {
         let entry = makeNutrientEntry(foodId: "gone", servings: 2, calories: 100, protein: 5)
 
-        let totals = HealthKitService.nutrientTotals(
-            entries: [entry],
-            foods: [:],
-            nutrients: HealthNutrient.all
-        )
-
-        #expect(totals["calories"] == 200)
-        #expect(totals["protein"] == 10)
+        #expect(totals([entry]) == ["calories": 200, "protein": 10])
     }
 
-    @Test("Only requested nutrients are totalled")
+    @Test("Only requested nutrients are totalled, over every entry")
     func onlyRequestedNutrients() {
         let food = makeNutrientFood(id: "f1", calories: 100, protein: 10, magnesium: 50, vitaminC: 20)
-        let entry = makeNutrientEntry(foodId: "f1", servings: 1)
-        let calorieOnly = HealthNutrient.all.filter { $0.key == "calories" }
+        let entries = [
+            makeNutrientEntry(foodId: "f1", servings: 1),
+            makeNutrientEntry(foodId: nil, servings: 2, quickCalories: 50, quickProtein: 5),
+        ]
 
-        let totals = HealthKitService.nutrientTotals(entries: [entry], foods: ["f1": food], nutrients: calorieOnly)
-
-        #expect(totals == ["calories": 100])
+        #expect(totals(entries, food: food, keys: ["calories"]) == ["calories": 200])
     }
 
-    @Test("Multiple entries accumulate into one day total")
-    func multipleEntriesAccumulate() {
-        let food = makeNutrientFood(id: "f1", calories: 100, protein: 10, magnesium: 50, vitaminC: 20)
-        let foodEntry = makeNutrientEntry(foodId: "f1", servings: 1)
-        let quickEntry = makeNutrientEntry(foodId: nil, servings: 2, quickCalories: 50, quickProtein: 5)
+    @Test("Recipes and supplements count what their foods hold")
+    @MainActor
+    func recipesAndSupplements() throws {
+        let harness = try RepositoryHarness()
+        harness.context.insert(LocalFood(food: makeNutrientFood(id: "f1", calories: 100, protein: 10, magnesium: 50)))
+        let supplement = try JSONPatch.decode(Supplement.self, from: [
+            "id": "s1", "userId": "u1", "name": "Magnesium", "scheduleType": "daily", "isActive": true, "sortOrder": 0,
+            "ingredients": [[
+                "id": "si1", "supplementId": "s1", "foodId": "tablet", "servings": 1, "sortOrder": 0,
+                "food": [
+                    "id": "tablet", "name": "Magnesium", "kind": "supplement", "servingSize": 1, "servingUnit": "g",
+                    "calories": 0, "protein": 0, "carbs": 0, "fat": 0, "fiber": 0, "magnesium": 300,
+                ],
+            ]],
+        ])
+        harness.context.insert(LocalSupplement(supplement: supplement))
+        let recipe = try harness.recipe(id: "r1", name: "Soup", ingredientFoodId: "f1")
+        let entries = try [
+            harness.entry(id: "e1", date: "2026-06-11", recipeId: "r1"),
+            harness.entry(id: "e2", date: "2026-06-11", foodId: "tablet"),
+        ]
 
-        let totals = HealthKitService.nutrientTotals(
-            entries: [foodEntry, quickEntry],
-            foods: ["f1": food],
-            nutrients: HealthNutrient.all
-        )
+        let sources = harness.entryRepository.healthSources(foodIds: ["tablet"], recipes: [recipe])
 
-        #expect(totals["calories"] == 200)
-        #expect(totals["protein"] == 20)
-        #expect(totals["magnesium"] == 50)
+        #expect(HealthNutrition.totals(entries: entries, sources: sources, keys: ["magnesium"]) == ["magnesium": 325])
     }
 }
 
@@ -512,7 +508,7 @@ struct WaterCounterWriteTests {
     private func amounts(nutrients: [String], waterMl: Int?, writesCounter: Bool) -> (nutrients: [String], water: [String: Double]) {
         let result = HealthKitService.dietaryAmounts(
             entries: [makeNutrientEntry(foodId: nil, servings: 1, quickCalories: 250)],
-            foods: [:],
+            sources: HealthNutrition.Sources(),
             nutrients: HealthNutrient.all.filter { nutrients.contains($0.key) },
             waterMl: waterMl,
             writesWaterCounter: writesCounter
@@ -573,13 +569,14 @@ private func makeNutrientEntry(
     calories: Double? = nil,
     protein: Double? = nil,
     quickCalories: Double? = nil,
-    quickProtein: Double? = nil
+    quickProtein: Double? = nil,
+    quickNutrients: [String: Double]? = nil
 ) -> Entry {
     Entry(
         id: "e1", mealType: "lunch", servings: servings, notes: nil,
         foodId: foodId, recipeId: nil,
         quickName: nil, quickCalories: quickCalories,
-        quickProtein: quickProtein, quickCarbs: nil, quickFat: nil, quickFiber: nil, quickNutrients: nil,
+        quickProtein: quickProtein, quickCarbs: nil, quickFat: nil, quickFiber: nil, quickNutrients: quickNutrients,
         foodName: nil, calories: calories, protein: protein,
         carbs: nil, fat: nil, fiber: nil,
         servingSize: nil, servingUnit: nil,

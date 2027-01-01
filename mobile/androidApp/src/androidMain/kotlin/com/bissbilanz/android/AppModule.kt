@@ -24,6 +24,7 @@ import com.bissbilanz.android.health.HealthConnectService
 import com.bissbilanz.android.health.HealthExporter
 import com.bissbilanz.android.health.HealthImportLedger
 import com.bissbilanz.android.health.HealthImporter
+import com.bissbilanz.android.health.HealthNutritionReader
 import com.bissbilanz.android.health.HealthSyncPreferences
 import com.bissbilanz.android.images.AndroidPackageImageStore
 import com.bissbilanz.android.images.FoodImageResolver
@@ -262,7 +263,8 @@ internal val appModule =
         single { McpConnectionStore(androidContext()) }
         single { HealthImportLedger(androidContext()) }
         single { HealthImporter(get(), get(), get(), get(), get(), get(), get()) }
-        single { HealthExporter(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
+        single { HealthNutritionReader(get(), get(), get()) }
+        single { HealthExporter(androidContext(), get(), get(), get(), get(), get(), get(), get(), get()) }
         single { WearStatePublisher(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
         single { AssistantFoodLogger(get(), get(), get()) }
         single {
