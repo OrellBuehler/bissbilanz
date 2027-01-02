@@ -90,50 +90,29 @@ jobs:
       # The commands docs/self-hosting.md gives, in the image people run.
       - name: Create an account on the command line and sign in with it
         run: |
-          password="$(docker exec bissbilanz-smoke bun cli/account.js create smoke | sed -n 's/.*Password: //p')"
-          docker exec bissbilanz-smoke bun cli/admin.js grant smoke
+          password="$(docker exec bissbilanz-smoke ./server account create smoke | sed -n 's/.*Password: //p')"
+          docker exec bissbilanz-smoke ./server admin grant smoke
           curl -sS --fail-with-body -c smoke.txt http://127.0.0.1:3000/api/auth/local/login \
             -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:3000' \
             -d "{\"username\":\"smoke\",\"password\":\"$password\"}"
 
-      # It takes the image library out of node_modules.
+      # It loads the image library, which the Dockerfile takes out of the package of sharp.
       - name: Upload a picture
         run: |
           curl -sS --fail-with-body -b smoke.txt -H 'Origin: http://127.0.0.1:3000' \
             -F image=@static/apple-touch-icon.png http://127.0.0.1:3000/api/images/upload
 
-      # The way back of docs/plans/go-backend.md: the TypeScript server out of the same image, which
-      # has no packages besides those with native code. The picture needs sharp, the package fflate's
-      # zip() in a Worker: on Bun 1.3.x it got undefined payloads, with small ones it passed.
-      - name: Run the TypeScript server of the image
-        env:
-          PGPASSWORD: test
+      - name: Open the web app
         run: |
-          docker run -d --name bissbilanz-typescript --network host \
-            -e DATABASE_URL=postgres://test:test@127.0.0.1:5432/bissbilanz \
-            -e SESSION_SECRET=test-session-secret-for-ci-not-a-real-secret \
-            -e PUBLIC_APP_URL=http://127.0.0.1:3001 \
-            -e LOCAL_ACCOUNTS_ENABLED=true \
-            -e ORIGIN=http://127.0.0.1:3001 \
-            -e PORT=3001 \
-            "$IMAGE_TAG" bun --smol ./build/index.js
-          base=http://127.0.0.1:3001
-          curl -sS --fail --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null "$base/api/health"
-
-          password="$(docker exec bissbilanz-typescript bun cli/account.js create typescript | sed -n 's/.*Password: //p')"
-          call() { curl -sS --fail-with-body -b cookies.txt -c cookies.txt -H "Origin: $base" "$@"; }
-          call "$base/api/auth/local/login" -H 'Content-Type: application/json' \
-            -d "{\"username\":\"typescript\",\"password\":\"$password\"}"
-          call "$base/api/images/upload" -F image=@static/apple-touch-icon.png
-          call "$base/insights" -o /dev/null
-
-          psql -h 127.0.0.1 -U test bissbilanz -c "
-            INSERT INTO foods (user_id, name, serving_size, serving_unit, calories, protein, carbs, fat, fiber)
-            SELECT user_id, 'food ' || n, 100, 'g', 50, 1, 2, 3, 4
-            FROM identities, generate_series(1, 5000) n WHERE subject = 'typescript'"
-          call "$base/api/foods/package/export" -H 'Content-Type: application/json' -d '{"all":true}' -o foods.zip
-          unzip -t foods.zip
+          for page in privacy:200 de/help:200 weight:200 nowhere:404; do
+            status="$(curl -sS -o page.html -w '%{http_code}' -b smoke.txt "http://127.0.0.1:3000/${page%:*}")"
+            echo "/${page%:*} answers $status"
+            test "$status" = "${page#*:}"
+            grep -q '/_app/immutable/entry/start' page.html
+          done
+          script="$(grep -o '/_app/immutable/entry/start[^"]*js' page.html | head -1)"
+          curl -sS --fail -o /dev/null "http://127.0.0.1:3000$script"
 
       - name: Stop containers
         if: always()
-        run: docker rm -f bissbilanz-smoke bissbilanz-typescript
+        run: docker rm -f bissbilanz-smoke

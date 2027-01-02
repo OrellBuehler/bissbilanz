@@ -37,9 +37,12 @@ jobs:
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
+          path: |
+            ~/.bun/install/cache
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: bun-go-${{ runner.os }}-${{ hashFiles('bun.lock', 'backend/go.sum') }}
+          restore-keys: bun-go-${{ runner.os }}-
 
       - run: bun install --frozen-lockfile
 
@@ -76,8 +79,10 @@ jobs:
           TEST_AUTH_TOKEN: 'test-integration-token'
           LOCAL_ACCOUNTS_ENABLED: 'true'
           PORT: '4000'
+          WEB_DIR: build
         run: |
-          nohup bun build/index.js > app.log 2>&1 &
+          (cd backend && go build -o ../build/go-server ./cmd/server)
+          nohup build/go-server > app.log 2>&1 &
           for _ in $(seq 1 60); do
             curl -sf http://localhost:4000/api/health > /dev/null && exit 0
             sleep 1
