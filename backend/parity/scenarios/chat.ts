@@ -2,7 +2,7 @@ import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeUser, asked, results, text, thinking, use, type Turn } from '../lib/claude';
 import { addModel, admin, withCleanGlobals } from '../lib/admin';
-import { broken, chat, chats, conversation, held, idle } from '../lib/chat';
+import { broken, chat, chats, conversation, dropped, held, idle } from '../lib/chat';
 import { scenario, type Scenario, type User } from '../lib/scenario';
 
 const MISSING = '123e4567-e89b-42d3-a456-426614174000';
@@ -531,6 +531,67 @@ scenario(
 		await c.events();
 	},
 	{ ...chat, profile: { ...chat.profile, name: 'claude-fallback' } }
+);
+
+scenario(
+	'a connection that drops while the model answers',
+	async (t) => {
+		const lone = await claudeUser(t);
+		const user = await claudeUser(t);
+		await t.sql(
+			`UPDATE claude_access SET model = 'claude-opus-5-5',
+			 fallback_models = '{claude-haiku-5-5,claude-sonnet-5-5}' WHERE user_id = $1`,
+			[user.id]
+		);
+		const answer = [text('An answer that stops half way')];
+		const never = [text('Never sent')];
+		const requests = chats(t, {
+			'lone-unanswered': [dropped(answer, 0), [text('Asked again')]],
+			'lone-begun': [dropped(answer, 1), never],
+			'lone-shown': [dropped(answer, 3), never],
+			unanswered: [dropped(answer, 0), [text('Asked again')]],
+			begun: [dropped(answer, 1), never],
+			thinking: [dropped([thinking(), ...answer], 3), never],
+			shown: [dropped(answer, 3), never],
+			midway: [[use('list_meal_types', {})], dropped(answer, 1), never],
+			second: [
+				{ error: 529, type: 'overloaded_error', headers: { 'retry-after': '30' } },
+				dropped(answer, 1),
+				never
+			]
+		});
+		const asked: Record<string, number> = {
+			'lone-unanswered': 2,
+			unanswered: 2,
+			midway: 2,
+			second: 2
+		};
+		const runs = new Map<User, number>();
+		for (const key of [
+			'lone-unanswered',
+			'lone-begun',
+			'lone-shown',
+			'unanswered',
+			'begun',
+			'thinking',
+			'shown',
+			'midway',
+			'second'
+		]) {
+			const owner = key.startsWith('lone') ? lone : user;
+			const c = await conversation(t, owner, key);
+			await c.send(key, `${key} please`);
+			runs.set(owner, (runs.get(owner) ?? 0) + 1);
+			await idle(t, owner, runs.get(owner));
+			await c.detail();
+			await c.events();
+			for (const side of ['ts', 'go']) {
+				const calls = requests.filter((r) => r.side === side && r.key === key).length;
+				if (calls !== (asked[key] ?? 1)) t.diffs.push(`${key}: ${side} asked ${calls} times`);
+			}
+		}
+	},
+	{ ...chat, profile: { ...chat.profile, name: 'claude-dropped' } }
 );
 
 scenario(

@@ -663,6 +663,14 @@ func isRetryable(err error, p progress) bool {
 		(e.Kind == claude.KindRateLimited || e.Kind == claude.KindServer || (e.Kind == claude.KindConnection && !p.received))
 }
 
+// brokeOff is a connection that broke after the answer had begun. The call may
+// be billed in full, so no other one is made in its place, not by a fallback
+// model either.
+func brokeOff(err error, p progress) bool {
+	e := apiError(err)
+	return e != nil && e.Kind == claude.KindConnection && p.received
+}
+
 // isHistoryRejection is a 400 the API may give a history it cannot take as
 // rebuilt; retrying the same body fails the same way.
 func isHistoryRejection(err error) bool {
@@ -684,11 +692,11 @@ func (c *runContext) promptFor(model string) (*promptSnapshot, error) {
 
 // callWithRetries is one model call with up to len(config.RetryDelays)
 // retries; each try is its own reservation. With a fallback model left there is
-// one retry at most, then the call goes to that model, unless part of the
-// answer is already shown or belongs to a paused turn. When the API rejects the
-// web fetch tool, the call is tried once more without it. Once per run, a 400
-// about the history gets one more try with the thinking of the turns before the
-// current one left out.
+// one retry at most, then the call goes to that model, unless the answer broke
+// off (brokeOff) or part of it is already shown or belongs to a paused turn.
+// When the API rejects the web fetch tool, the call is tried once more without
+// it. Once per run, a 400 about the history gets one more try with the thinking
+// of the turns before the current one left out.
 func (c *runContext) callWithRetries(paused []rawMessage, continuation bool) (*claude.Response, error) {
 	route := c.route
 	startedWith := route.Model()
@@ -750,7 +758,7 @@ func (c *runContext) callWithRetries(paused []rawMessage, continuation bool) (*c
 				prompt = &copied
 				continue
 			}
-			movable := !seen.streamed && !continuation
+			movable := !seen.streamed && !continuation && !brokeOff(err, seen)
 			waits := isRetryable(err, seen) && retries < len(config.RetryDelays)
 			var delay time.Duration
 			if waits {
