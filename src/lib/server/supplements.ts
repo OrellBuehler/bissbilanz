@@ -1,8 +1,9 @@
+import { ascendingIds } from '$lib/server/ascending-ids';
 import { getDB, withDbRetry } from '$lib/server/db';
 import { supplements, supplementIngredients, foods, foodEntries } from '$lib/server/schema';
 import { supplementCreateSchema, supplementUpdateSchema } from '$lib/server/validation';
 import { toFoodInsert } from '$lib/server/foods';
-import { and, eq, desc, inArray, gte, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, desc, inArray, gte, lte, sql } from 'drizzle-orm';
 import { todayInTimeZone } from '$lib/utils/dates';
 import { getUserTimeZone } from '$lib/server/preferences';
 import {
@@ -490,10 +491,12 @@ export const logSupplement = async (
 		for (const ing of ingredients) {
 			servingsByFood.set(ing.foodId, (servingsByFood.get(ing.foodId) ?? 0) + ing.servings);
 		}
+		const ids = ascendingIds(servingsByFood.size);
 		await db
 			.insert(foodEntries)
 			.values(
-				[...servingsByFood].map(([foodId, servings]) => ({
+				[...servingsByFood].map(([foodId, servings], index) => ({
+					id: ids[index],
 					userId,
 					foodId,
 					supplementId,
@@ -516,7 +519,8 @@ export const logSupplement = async (
 					eq(foodEntries.supplementId, supplementId),
 					eq(foodEntries.date, date)
 				)
-			);
+			)
+			.orderBy(asc(foodEntries.id));
 
 		if (persisted.length === 0) {
 			return { success: false, error: new Error('Failed to log supplement') };

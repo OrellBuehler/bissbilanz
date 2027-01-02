@@ -1,5 +1,6 @@
-// Command server is the backend. It answers the API and passes the pages on to
-// the SvelteKit server: the one it starts with PAGES_COMMAND, or the one at PAGES_URL.
+// Command server is the backend. It answers the API and, with WEB_DIR, serves the
+// web app built there. With arguments it is the command line of docs/self-hosting.md
+// (`server account create anna`).
 package main
 
 import (
@@ -22,6 +23,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/auth"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/chat"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/cli"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/clock"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/config"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
@@ -31,10 +33,9 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/jobs"
 	mcproutes "github.com/OrellBuehler/bissbilanz/backend/internal/mcp/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/outbound"
-	"github.com/OrellBuehler/bissbilanz/backend/internal/pageserver"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/pages"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/push"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
-	signinroutes "github.com/OrellBuehler/bissbilanz/backend/internal/signin/routes"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/swissfoods"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/tasks"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
@@ -42,6 +43,9 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 {
+		os.Exit(cli.Run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
+	}
 	if err := run(); err != nil {
 		log.Printf("[startup] Failed: %v", err)
 		report.Error(context.Background(), err, report.Job("startup"))
@@ -64,6 +68,19 @@ func run() error {
 	clock.Shift(cfg.TestShift)
 	// The adapter refuses these before the original touches the database.
 	handler := &web.Server{Router: internal.Routes(), Hook: hooks.Handle, OnError: unexpected}
+	if dir := os.Getenv("WEB_DIR"); dir != "" {
+		site, err := pages.Open(dir, pages.Options{AppURL: cfg.App.URL, Env: map[string]string{
+			"PUBLIC_SENTRY_DSN":             cfg.Public.SentryDSN,
+			"PUBLIC_SENTRY_ENVIRONMENT":     cfg.Public.SentryEnvironment,
+			"PUBLIC_STRIPE_BUY_BUTTON_ID":   cfg.Public.StripeBuyButtonID,
+			"PUBLIC_STRIPE_PUBLISHABLE_KEY": cfg.Public.StripePublishableKey,
+		}})
+		if err != nil {
+			return fmt.Errorf("the web app: %w", err)
+		}
+		site.Routes(handler.Router)
+		handler.Files, handler.Missing = site, site.Missing
+	}
 	if err := handler.ConfigureFromEnv(os.LookupEnv); err != nil {
 		return err
 	}
@@ -117,23 +134,6 @@ func run() error {
 	tasks.StartWorker(ctx)
 	chat.StartWorker(ctx)
 
-	target := os.Getenv("PAGES_URL")
-	if command := os.Getenv("PAGES_COMMAND"); command != "" {
-		server, err := pageserver.Start(command)
-		if err != nil {
-			return err
-		}
-		defer server.Stop()
-		target = server.URL()
-	}
-	if target != "" {
-		pages, err := web.NewPages(target)
-		if err != nil {
-			return err
-		}
-		defer pages.Release()
-		handler.Pages = signinroutes.PageFacts(pages)
-	}
 	return serve(ctx, stop, handler, patience)
 }
 

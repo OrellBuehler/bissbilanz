@@ -12,6 +12,7 @@ import Smartphone from '@lucide/svelte/icons/smartphone';
 import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 import * as m from '$lib/paraglide/messages';
 import type { Component } from 'svelte';
+import type { HelpSlug } from './slugs';
 
 /**
  * Platform a guide (or a section of one) applies to. Guides can mix web-only,
@@ -27,7 +28,7 @@ export type HelpGuide = {
 	 * change without coordinating a mobile release. Also the key used to look
 	 * up this guide's content component in `./content/index.ts`.
 	 */
-	slug: string;
+	slug: HelpSlug;
 	icon: Component;
 	platforms: HelpPlatform[];
 	title: () => string;

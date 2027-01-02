@@ -1,3 +1,4 @@
+import net from 'node:net';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import Anthropic from '@anthropic-ai/sdk';
 
@@ -62,6 +63,7 @@ beforeEach(() => {
 	budget.reserveCall.mockReset().mockResolvedValue('usage-1');
 	budget.settleCall.mockReset().mockResolvedValue(undefined);
 	sentry.logger.info.mockReset();
+	sentry.captureException.mockReset();
 });
 
 afterEach(() => {
@@ -233,5 +235,62 @@ describe('streaming calls', () => {
 			stream: { onActivity: activity }
 		});
 		expect(activity).toHaveBeenCalled();
+	});
+});
+
+describe('a connection that drops', () => {
+	const STREAM =
+		'HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ntransfer-encoding: chunked\r\n\r\n';
+	const JSON_BODY =
+		'HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 500\r\n\r\n';
+	const begun = streamBody.slice(0, streamBody.indexOf('event: content_block_start'));
+	const chunk = (value: string) => `${Buffer.byteLength(value).toString(16)}\r\n${value}\r\n`;
+	let server: net.Server | undefined;
+
+	const answering = async (sent: string) => {
+		server = net.createServer((socket) => {
+			socket.on('error', () => {});
+			socket.once('data', () => {
+				if (sent) socket.write(sent);
+				setTimeout(() => socket.destroy(), 50);
+			});
+		});
+		await new Promise<void>((listening) => server!.listen(0, '127.0.0.1', listening));
+		const { port } = server.address() as net.AddressInfo;
+		const real = globalThis.fetch;
+		vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) =>
+			real(String(input).replace(/^https:\/\/[^/]+/, `http://127.0.0.1:${port}`), init)
+		);
+	};
+
+	afterEach(() => void server?.close());
+
+	test.each([
+		['before the answer', true, '', false],
+		['after the headers', true, STREAM, true],
+		['after the first event', true, STREAM + chunk(begun), true],
+		['in the middle of an event', true, `${STREAM}ffff\r\n${begun}`, true],
+		['before an answer in one piece', false, '', false],
+		['within an answer in one piece', false, `${JSON_BODY}{"id":`, false]
+	])('%s is a connection error, billed as unknown', async (_name, streams, sent, began) => {
+		await answering(sent);
+		const { callClaude } = await load();
+		const activity = vi.fn();
+		await expect(
+			callClaude({
+				userId: 'u1',
+				feature: 'chat',
+				model: 'claude-opus-5-5',
+				params,
+				imageCount: 0,
+				stream: streams ? { onActivity: activity } : undefined
+			})
+		).rejects.toMatchObject({ name: 'ClaudeApiError', kind: 'connection', retryable: true });
+		expect(activity.mock.calls.length > 0).toBe(began);
+		expect(budget.settleCall).toHaveBeenCalledExactlyOnceWith(
+			'usage-1',
+			expect.objectContaining({ status: 'failed', errorCode: 'billing_unknown' })
+		);
+		expect(sentry.captureException).not.toHaveBeenCalled();
 	});
 });

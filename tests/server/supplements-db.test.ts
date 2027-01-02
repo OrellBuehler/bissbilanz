@@ -653,6 +653,24 @@ describe('supplements-db', () => {
 			const result = await logSupplement(TEST_USER.id, TEST_SUPPLEMENT.id, '2026-02-17');
 			expect(result.success).toBe(false);
 		});
+
+		test('writes the ingredients with ascending ids, so lists keep their order', async () => {
+			const takenAt = new Date('2026-02-17T07:00:00Z');
+			const foodIds = ['f3', 'f1', 'f5', 'f2', 'f4'];
+			queueResults([
+				[...foodIds, 'f3'].map((foodId) => ({ foodId, servings: 1 })),
+				[],
+				[{ id: 'e1', eatenAt: takenAt }]
+			]);
+			const result = await logSupplement(TEST_USER.id, TEST_SUPPLEMENT.id, '2026-02-17');
+			expect(result).toMatchObject({ success: true, data: { takenAt, entryIds: ['e1'] } });
+
+			const rows = callArgs('values')[0] as { id: string; foodId: string; servings: number }[];
+			expect(rows.map((row) => row.foodId)).toEqual(foodIds);
+			expect(rows.map((row) => row.servings)).toEqual([2, 1, 1, 1, 1]);
+			const ids = rows.map((row) => row.id);
+			expect(ids).toEqual([...new Set(ids)].sort());
+		});
 	});
 
 	describe('unlogSupplement', () => {

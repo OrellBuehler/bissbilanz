@@ -85,7 +85,7 @@ export type Definition = {
 	refusals?: boolean;
 	/** The requests are random: any status is fine as long as both servers give it. */
 	anything?: boolean;
-	/** Answers list the rows of a day, which the original asks for without an order. */
+	/** Answers list rows the original asks for without an order. */
 	anyOrder?: boolean;
 };
 
@@ -110,6 +110,45 @@ export const loadScenarios = async () => {
 	}
 	return definitions;
 };
+
+const isPage = (answer: Answer) =>
+	answer.headers.get('content-type')?.startsWith('text/html') ?? false;
+
+/**
+ * What a page says. What belongs to its scripts is left out: the TypeScript server renders a page
+ * for the request, the Go server sends the files of the build.
+ */
+const shown = (html: string) =>
+	new HTMLRewriter()
+		.on(
+			'script, style, link[rel="modulepreload"], link[rel="stylesheet"], link[rel="preload"], link[rel="manifest"], meta[name="robots"], meta[name^="sentry-"]',
+			{ element: (element) => void element.remove() }
+		)
+		.onDocument({ comments: (comment) => void comment.remove() })
+		.transform(html)
+		.replace(/\s+/g, ' ');
+
+/** A policy without what allows the page's own scripts. */
+const policy = (value: string) =>
+	value
+		.replace(/ '(nonce|sha256)-[^']+'/g, '')
+		.split(';')
+		.map((directive) => directive.trim())
+		.sort()
+		.join('; ');
+
+/** Headers only one of the servers sends with a page. */
+const PAGE_HEADERS = new Set([
+	'etag',
+	'link',
+	'x-sveltekit-page',
+	// The page the browser fills says so itself only once it is filled.
+	'x-robots-tag',
+	'cache-control',
+	'vary',
+	'content-encoding',
+	'content-length'
+]);
 
 /** Set by the HTTP server, not by the backend. */
 const IGNORED_HEADERS = new Set(['date', 'connection', 'keep-alive', 'transfer-encoding']);
@@ -293,7 +332,6 @@ export class Scenario {
 			);
 		}
 		for (const [pattern, replacement] of o.replace ?? []) out = out.replace(pattern, replacement);
-		out = out.replace(/nonce(=\\?"|-)[\w+/]{22}==/g, 'nonce$1<nonce>');
 		return this.normalizer.text(side, out);
 	}
 
@@ -303,8 +341,11 @@ export class Scenario {
 			if (IGNORED_HEADERS.has(name)) return;
 			// A masked or labelled body may differ in length; an equal one may not.
 			if (name === 'content-length' && (!sameBody || value === '0')) return;
-			// The hash of a page covers its script nonce.
-			if (name === 'etag' && answer.headers.get('content-type')?.startsWith('text/html')) return;
+			if (isPage(answer)) {
+				if (PAGE_HEADERS.has(name)) return;
+				if (name === 'content-security-policy') value = policy(value);
+				if (name === 'content-type') value = 'text/html';
+			}
 			lines.push(`${name}: ${this.clean(side, value, o)}`);
 		});
 		return lines.sort();
@@ -349,7 +390,10 @@ export class Scenario {
 				report(`bytes differ: ts has ${ts.bytes.length}, go ${go.bytes.length}`);
 			}
 		} else {
-			const [a, b] = [this.clean('ts', ts.text, options), this.clean('go', go.text, options)];
+			const [a, b] = (['ts', 'go'] as const).map((side) => {
+				const answer = side === 'ts' ? ts : go;
+				return this.clean(side, isPage(answer) ? shown(answer.text) : answer.text, options);
+			});
 			if (a === b) {
 				// The same.
 			} else if (this.definition.anything && unordered(a) === unordered(b)) {

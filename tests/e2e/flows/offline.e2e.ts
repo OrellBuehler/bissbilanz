@@ -41,7 +41,7 @@ test('the app opens, reloads and finds its foods without the server', async ({ p
 	await gotoReady(page, '/home');
 	await serviceWorkerReady(page);
 	// A few seconds after the start the app copies what the server calculates for some pages.
-	const lastCopy = page.waitForResponse((answer) => answer.url().includes('/settings/__data.json'));
+	const lastCopy = page.waitForResponse((answer) => answer.url().includes('/api/maintenance'));
 	await page.reload();
 	await lastCopy;
 	await context.setOffline(true);
@@ -56,6 +56,18 @@ test('the app opens, reloads and finds its foods without the server', async ({ p
 
 	await page.goto('/weight');
 	await expect(page.getByRole('heading', { name: 'Weight', exact: true })).toBeVisible();
+
+	for (const [path, title] of [
+		['/insights', 'Insights'],
+		['/maintenance', 'Maintenance Calculator'],
+		['/settings', 'Settings'],
+		['/de/settings/security', 'Einstellungen']
+	]) {
+		await page.goto(path);
+		await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+	}
+	await page.goto('/history');
+	await expect(page.getByRole('main').getByText('History', { exact: true })).toBeVisible();
 	await context.setOffline(false);
 });
 
@@ -106,6 +118,7 @@ test('a food created without the server keeps its photo and brings it along late
 		await form.locator(`#${field}`).fill(value);
 	}
 	await form.getByRole('button', { name: 'Save' }).dispatchEvent('click');
+	await expect(form).toBeHidden();
 
 	const row = page.getByRole('link', { name: /^Almond Butter/ });
 	const photo = page.getByRole('main').locator('img');

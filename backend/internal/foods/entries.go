@@ -8,6 +8,7 @@ import (
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/app"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/auth"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/lww"
@@ -90,6 +91,10 @@ type DayEntries struct {
 	Total int        `json:"total"`
 }
 
+// entryOrder lists entries as they were logged; an import gives all its entries
+// one created_at.
+const entryOrder = `order by food_entries.date asc, food_entries.created_at asc, food_entries.eaten_at asc, food_entries.id asc`
+
 // ListByDate is listEntriesByDate; its defaults are 100 and 0.
 func ListByDate(ctx context.Context, userID, date string, limit, offset float64) (DayEntries, error) {
 	where := db.F("(food_entries.user_id = ? and food_entries.date = ?)", userID, date)
@@ -102,7 +107,7 @@ func ListByDate(ctx context.Context, userID, date string, limit, offset float64)
 			food_entries.food_id, food_entries.recipe_id, `+quickColumns+`, ?,
 			COALESCE(foods.image_url, recipes.image_url) as image_url, food_entries.eaten_at,
 			food_entries.created_at, food_entries.planned_meal_id, foods.serving_size, foods.serving_unit
-		from food_entries ? where ? limit ?`,
+		from food_entries ? where ? `+entryOrder+` limit ?`,
 		RecipeMacrosCTE(userID), EntryMacroColumns(), entryJoins(userID), where, limit).Append(skip))
 	if err != nil {
 		return DayEntries{}, err
@@ -140,7 +145,7 @@ func ListByDateRange(ctx context.Context, userID, startDate, endDate string, eat
 	rows, err := db.All[RangeEntry](ctx, app.DB(), db.F(`?
 		select food_entries.id, food_entries.date, food_entries.meal_type, food_entries.servings,
 			food_entries.notes, food_entries.food_id, food_entries.recipe_id, ?
-		from food_entries ? where ?`,
+		from food_entries ? where ? `+entryOrder,
 		RecipeMacrosCTE(userID), EntryMacroColumns(), entryJoins(userID), db.And(dateRange(userID, startDate, endDate), eaten)))
 	if err != nil {
 		return nil, err
@@ -174,7 +179,7 @@ func ListByDateRangeDetailed(ctx context.Context, userID, startDate, endDate str
 			food_entries.notes, food_entries.food_id, food_entries.recipe_id, food_entries.supplement_id,
 			food_entries.eaten_at, food_entries.created_at, food_entries.planned_meal_id, `+quickColumns+`,
 			foods.serving_size, foods.serving_unit, ?
-		from food_entries ? where ?`,
+		from food_entries ? where ? `+entryOrder,
 		RecipeMacrosCTE(userID), EntryMacroColumns(), entryJoins(userID), dateRange(userID, startDate, endDate)))
 	if err != nil {
 		return nil, err
@@ -286,6 +291,8 @@ func CreateEntry(ctx context.Context, userID string, payload any, editedAt *time
 	}
 	row.Set("quickNutrients", quickNutrientsOf(data.Get("quickNutrients")))
 	row.Set("eatenAt", eatenAt)
+	// Several entries made in one transaction keep the order they were made in.
+	row.Set("createdAt", db.Raw("clock_timestamp()"))
 	// The client's edit time and not the arrival time, so an offline edit of the
 	// same row made later still wins.
 	row.Set("updatedAt", lww.Stamp(editedAt))
@@ -400,7 +407,7 @@ func DeleteEntry(ctx context.Context, userID, id string, editedAt *time.Time, q 
 // CopyEntries is copyEntries: a day's entries again on another day, eaten at
 // the same wall-clock time.
 func CopyEntries(ctx context.Context, userID, fromDate, toDate string) ([]db.FoodEntriesRow, error) {
-	entries, err := db.All[db.FoodEntriesRow](ctx, app.DB(), db.F("select ? from food_entries where user_id = ? and date = ?",
+	entries, err := db.All[db.FoodEntriesRow](ctx, app.DB(), db.F("select ? from food_entries where user_id = ? and date = ? "+entryOrder,
 		db.FoodEntries.Columns(""), userID, fromDate))
 	if err != nil || len(entries) == 0 {
 		return entries, err
@@ -409,9 +416,11 @@ func CopyEntries(ctx context.Context, userID, fromDate, toDate string) ([]db.Foo
 	if err != nil {
 		return nil, err
 	}
+	ids := auth.AscendingUUIDs(len(entries))
 	rows := make([]*js.Object, len(entries))
 	for i, e := range entries {
 		rows[i] = js.NewObject(
+			"id", ids[i],
 			"userId", userID,
 			"foodId", e.FoodID,
 			"recipeId", e.RecipeID,

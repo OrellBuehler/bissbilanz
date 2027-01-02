@@ -1,25 +1,18 @@
 import { matchPrecache } from 'workbox-precaching';
-import { version } from '$app/env';
 import { resolve } from '$app/paths';
 import { self } from '$app/service-worker';
-import {
-	carriesData,
-	isAppPage,
-	isPageData,
-	isStartPage,
-	pageDataKey
-} from '$lib/pwa/offline-pages';
+import { isAppPage, isStartPage } from '$lib/pwa/offline-pages';
 
 /**
- * Opens the app without the server. The server renders its pages while it can be reached;
- * otherwise the browser gets the shell, in which the client renders the page from what the
- * device has. Data the server calculates for a page is kept from the last visit.
+ * Opens the app without the server. Every page of the app is the same empty document, in
+ * which the client renders what the device has; the shell is the copy of it kept here.
  */
 export const SHELLS = { en: resolve('/app-shell'), de: '/de/app-shell' };
 
-const DATA_CACHE_PREFIX = 'page-data-';
-/** The data has the shape this build's pages expect, so it goes when the build does. */
-const DATA_CACHE = `${DATA_CACHE_PREFIX}${version}`;
+/** The PUBLIC_ variables of the server. They change without a build, so its answer goes first. */
+const ENV = '/_app/env.js';
+const ENV_CACHE = 'app-env';
+
 const PATIENCE_MS = 4_000;
 /** A server that was silent a moment ago does not get that long again. */
 const SHORT_PATIENCE_MS = 500;
@@ -60,52 +53,30 @@ async function openPage(request: Request, url: URL): Promise<Response> {
 	return Response.redirect(`${german ? '/de' : ''}/home${url.search}`, 302);
 }
 
-async function keepData(key: string, answer: Response): Promise<void> {
-	const body = await answer.text();
-	if (!carriesData(body)) return;
-	const copy = new Response(body, {
-		headers: { 'content-type': answer.headers.get('content-type') ?? 'application/json' }
-	});
-	await (await caches.open(DATA_CACHE)).put(key, copy);
-}
-
-async function readData(event: FetchEvent, url: URL): Promise<Response> {
-	const key = pageDataKey(url.pathname);
-	const copy = key && (await caches.match(key, { cacheName: DATA_CACHE }));
-	const answer = await fromServer(event.request, Boolean(copy));
-	if (answer) {
-		if (key && answer.ok) event.waitUntil(keepData(key, answer.clone()));
-		return answer;
-	}
-	return (
-		copy ||
-		Response.json(
-			{ message: 'The server cannot be reached' },
-			{ status: 503, headers: { 'Retry-After': '10' } }
-		)
-	);
+async function readEnv(event: FetchEvent): Promise<Response> {
+	const cache = await caches.open(ENV_CACHE);
+	const copy = await cache.match(ENV);
+	const answer = await fromServer(event.request, copy !== undefined);
+	if (!answer) return copy ?? Response.error();
+	if (answer.ok) event.waitUntil(cache.put(ENV, answer.clone()));
+	return answer;
 }
 
 export function installOfflinePages(): void {
-	self.addEventListener('activate', (event) => {
-		const dropOld = async () => {
-			const names = await caches.keys();
-			const old = names.filter((name) => name.startsWith(DATA_CACHE_PREFIX) && name !== DATA_CACHE);
-			await Promise.all(old.map((name) => caches.delete(name)));
-		};
-		event.waitUntil(dropOld());
+	self.addEventListener('install', (event) => {
+		event.waitUntil(caches.open(ENV_CACHE).then((cache) => cache.add(ENV)));
 	});
 
 	self.addEventListener('fetch', (event) => {
 		const { request } = event;
 		const url = new URL(request.url);
 		if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-		if (request.mode === 'navigate') {
-			if (isStartPage(url.pathname) || isAppPage(url.pathname)) {
-				event.respondWith(openPage(request, url));
-			}
-		} else if (isPageData(url.pathname)) {
-			event.respondWith(readData(event, url));
+		if (url.pathname === ENV) event.respondWith(readEnv(event));
+		else if (
+			request.mode === 'navigate' &&
+			(isStartPage(url.pathname) || isAppPage(url.pathname))
+		) {
+			event.respondWith(openPage(request, url));
 		}
 	});
 }

@@ -1,7 +1,8 @@
+import { ascendingIds } from '$lib/server/ascending-ids';
 import { getDB } from '$lib/server/db';
 import { foodEntries, foods, recipes, customMealTypes, plannedMeals } from '$lib/server/schema';
 import { entryCreateSchema, entryUpdateSchema } from '$lib/server/validation';
-import { and, count, eq, gte, lte, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, gte, lte, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import type { Result } from '$lib/server/types';
 import { DEFAULT_MEAL_TYPES } from '$lib/utils/meals';
 import { roundNutrition } from '$lib/utils/round-nutrition';
@@ -49,6 +50,14 @@ export const entryMacroColumns = (rm: RecipeMacrosCte) => ({
 	)
 });
 
+/** As they were logged; an import gives all its entries one `createdAt`. */
+const entryOrder = [
+	asc(foodEntries.date),
+	asc(foodEntries.createdAt),
+	asc(foodEntries.eatenAt),
+	asc(foodEntries.id)
+];
+
 export const listEntriesByDate = async (
 	userId: string,
 	date: string,
@@ -93,6 +102,7 @@ export const listEntriesByDate = async (
 			.leftJoin(recipes, and(eq(foodEntries.recipeId, recipes.id), eq(recipes.userId, userId)))
 			.leftJoin(recipeMacrosCte, eq(recipeMacrosCte.recipeId, foodEntries.recipeId))
 			.where(whereClause)
+			.orderBy(...entryOrder)
 			.limit(limit)
 			.offset(offset),
 		db.select({ total: count() }).from(foodEntries).where(whereClause)
@@ -167,6 +177,8 @@ export const createEntry = async (
 			quickFiber: result.data.quickFiber ?? null,
 			quickNutrients: normalizeQuickNutrients(result.data.quickNutrients),
 			eatenAt: result.data.eatenAt ? new Date(result.data.eatenAt) : new Date(),
+			// Several entries made in one transaction keep the order they were made in.
+			createdAt: sql`clock_timestamp()`,
 			// Seed the LWW clock from the client's edit time, not the arrival time:
 			// an offline create drained after an offline edit of the same row would
 			// otherwise out-date that edit and reject it as "server newer".
@@ -343,7 +355,8 @@ export const listEntriesByDateRange = async (
 				dateRangeWhere(userId, startDate, endDate),
 				options?.eatenOnly ? isEatenEntry() : undefined
 			)
-		);
+		)
+		.orderBy(...entryOrder);
 	return roundNutrition(rows);
 };
 
@@ -388,7 +401,8 @@ export const listEntriesByDateRangeDetailed = async (
 		.leftJoin(foods, and(eq(foodEntries.foodId, foods.id), eq(foods.userId, userId)))
 		.leftJoin(recipes, and(eq(foodEntries.recipeId, recipes.id), eq(recipes.userId, userId)))
 		.leftJoin(recipeMacrosCte, eq(recipeMacrosCte.recipeId, foodEntries.recipeId))
-		.where(dateRangeWhere(userId, startDate, endDate));
+		.where(dateRangeWhere(userId, startDate, endDate))
+		.orderBy(...entryOrder);
 	return roundNutrition(rows);
 };
 
@@ -397,12 +411,15 @@ export const copyEntries = async (userId: string, fromDate: string, toDate: stri
 	const entries = await db
 		.select()
 		.from(foodEntries)
-		.where(and(eq(foodEntries.userId, userId), eq(foodEntries.date, fromDate)));
+		.where(and(eq(foodEntries.userId, userId), eq(foodEntries.date, fromDate)))
+		.orderBy(...entryOrder);
 
 	if (!entries.length) return [];
 
 	const timeZone = await getUserTimeZone(userId);
-	const rows = entries.map((entry) => ({
+	const ids = ascendingIds(entries.length);
+	const rows = entries.map((entry, index) => ({
+		id: ids[index],
 		userId,
 		foodId: entry.foodId,
 		recipeId: entry.recipeId,

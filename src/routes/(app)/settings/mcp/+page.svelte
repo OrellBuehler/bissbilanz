@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { instantDateLabel } from '$lib/utils/ledger-dates';
-	import { enhance } from '$app/forms';
 	import { Button, buttonVariants } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
@@ -17,31 +16,35 @@
 	import QrCode from '$lib/components/shared/QrCode.svelte';
 	import { CHATGPT_URL, claudeInstallUrl } from '$lib/mcp-connect';
 	import { cn } from '$lib/utils';
+	import { authRequest } from '$lib/sign-in/client';
+	import { failureMessage } from '$lib/sign-in/messages';
+	import { toast } from 'svelte-sonner';
 	import * as m from '$lib/paraglide/messages';
-	import type { PageData, ActionData } from './$types';
+	import type { PageData } from './$types';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let { data }: { data: PageData } = $props();
+
+	// Each starts as loaded; an answer to a change replaces it.
+	let apps = $derived(data.apps);
+	let redirectUris = $derived(data.redirectUris);
+	let clientSecret = $derived(data.clientSecret);
+	let busy = $state(false);
 
 	let chatgptCopied = $state(false);
 	let newRedirectUri = $state('');
 	let advancedOpen = $state(false);
 	let clientsOpen = $state(false);
 
-	let revokeForm = $state<HTMLFormElement | null>(null);
 	let revokeClientId = $state('');
 	let revokeOpen = $state(false);
 
-	let activeClientSecret = $derived(form?.clientSecret || data.clientSecret);
 	let codeCommand = $derived(`claude mcp add --transport http bissbilanz ${data.serverUrl}`);
-	let claudeLink = $derived(claudeInstallUrl(data.serverUrl ?? ''));
+	let claudeLink = $derived(claudeInstallUrl(data.serverUrl));
 	let connectedNames = $derived(
-		(data.authorizedClients ?? []).map(
-			(client) => client.clientName ?? m.mcp_client_name_fallback()
-		)
+		apps.map((client) => client.clientName ?? m.mcp_client_name_fallback())
 	);
 
 	async function copyServerUrl() {
-		if (!data.serverUrl) return;
 		try {
 			await navigator.clipboard.writeText(data.serverUrl);
 			chatgptCopied = true;
@@ -56,10 +59,58 @@
 		revokeOpen = true;
 	};
 
+	async function change<T>(
+		method: 'POST' | 'DELETE',
+		path: string,
+		body: unknown,
+		apply: (answer: T) => void
+	) {
+		if (busy) return;
+		busy = true;
+		const result = await authRequest<T>(method, `mcp-client/${path}`, body);
+		busy = false;
+		if (result.ok) apply(result.data);
+		else toast.error(failureMessage(result.failure) ?? m.signin_error_failed());
+	}
+
 	const confirmRevoke = () => {
 		revokeOpen = false;
-		revokeForm?.requestSubmit();
+		void change<{ apps: typeof apps }>(
+			'DELETE',
+			`apps?clientId=${encodeURIComponent(revokeClientId)}`,
+			undefined,
+			(answer) => (apps = answer.apps)
+		);
 	};
+
+	const regenerateSecret = () =>
+		change<{ clientSecret: string }>(
+			'POST',
+			'secret',
+			undefined,
+			(answer) => (clientSecret = answer.clientSecret)
+		);
+
+	const addRedirectUri = (event: SubmitEvent) => {
+		event.preventDefault();
+		void change<{ redirectUris: string[] }>(
+			'POST',
+			'redirect-uris',
+			{ redirectUri: newRedirectUri },
+			(answer) => {
+				redirectUris = answer.redirectUris;
+				newRedirectUri = '';
+			}
+		);
+	};
+
+	const removeRedirectUri = (uri: string) =>
+		change<{ redirectUris: string[] }>(
+			'DELETE',
+			`redirect-uris?uri=${encodeURIComponent(uri)}`,
+			undefined,
+			(answer) => (redirectUris = answer.redirectUris)
+		);
 
 	const chatgptSteps = [
 		m.mcp_chatgpt_step_1,
@@ -175,7 +226,7 @@
 				<p class="type-eyebrow text-ink-secondary" id="mcp-server-url-label">
 					{m.mcp_server_url_label()}
 				</p>
-				<CodeBlock value={data.serverUrl ?? ''} label={m.mcp_server_url_label()} />
+				<CodeBlock value={data.serverUrl} label={m.mcp_server_url_label()} />
 			</div>
 			<div class="self-start overflow-hidden rounded-[10px] border border-hairline">
 				<QrCode value={claudeLink} label={m.mcp_qr_label()} class="block size-48" />
@@ -186,9 +237,9 @@
 	<div class="flex min-w-0 flex-col gap-8">
 		<LedgerSection title={m.mcp_connected_apps()} id="mcp-connected">
 			<p class="type-label pt-2.5 pb-1 text-ink-secondary">{m.mcp_connected_apps_desc()}</p>
-			{#if data.authorizedClients && data.authorizedClients.length > 0}
+			{#if apps.length > 0}
 				<ul class="flex flex-col">
-					{#each data.authorizedClients as client (client.clientId)}
+					{#each apps as client (client.clientId)}
 						<li class="flex min-h-14 items-center gap-3 border-b border-hairline py-2">
 							<div class="flex min-w-0 flex-1 flex-col gap-0.5">
 								<p class="type-body break-words text-ink">
@@ -219,9 +270,6 @@
 					{m.mcp_no_connected_apps()}
 				</p>
 			{/if}
-			<form method="POST" action="?/revokeClient" use:enhance bind:this={revokeForm} hidden>
-				<input type="hidden" name="clientId" value={revokeClientId} />
-			</form>
 		</LedgerSection>
 
 		<section class="flex flex-col" aria-labelledby="mcp-clients-heading">
@@ -271,12 +319,12 @@
 					/>
 					<div class="flex flex-col gap-2">
 						<p class="type-eyebrow text-ink-secondary">{m.mcp_client_id_label()}</p>
-						<CodeBlock value={data.clientId ?? ''} label={m.mcp_client_id_label()} />
+						<CodeBlock value={data.clientId} label={m.mcp_client_id_label()} />
 					</div>
 					<div class="flex flex-col gap-2">
 						<p class="type-eyebrow text-ink-secondary">{m.mcp_client_secret_label()}</p>
-						{#if activeClientSecret}
-							<CodeBlock value={activeClientSecret} label={m.mcp_client_secret_label()} />
+						{#if clientSecret}
+							<CodeBlock value={clientSecret} label={m.mcp_client_secret_label()} />
 							<p class="type-label text-warning">{m.mcp_client_secret_warning()}</p>
 						{:else}
 							<p class="type-label text-ink-secondary">{m.mcp_client_secret_hidden()}</p>
@@ -287,48 +335,48 @@
 						title={m.mcp_regenerate_title()}
 						description={m.mcp_regenerate_desc()}
 					/>
-					<form method="POST" action="?/regenerate" use:enhance>
-						<Button type="submit" variant="destructive" class="w-full sm:w-auto">
-							{m.mcp_regenerate_button()}
-						</Button>
-					</form>
+					<Button
+						variant="destructive"
+						class="w-full sm:w-auto sm:self-start"
+						disabled={busy}
+						onclick={regenerateSecret}
+					>
+						{m.mcp_regenerate_button()}
+					</Button>
 
 					<SettingsSubheader
 						title={m.mcp_redirect_uris_title()}
 						description={m.mcp_redirect_uris_desc()}
 					/>
-					<form method="POST" action="?/addRedirectUri" use:enhance class="flex gap-2">
+					<form method="post" class="flex gap-2" onsubmit={addRedirectUri}>
 						<Input
 							type="url"
-							name="redirectUri"
 							placeholder={m.mcp_redirect_uri_placeholder()}
 							aria-label={m.mcp_redirect_uris_title()}
 							bind:value={newRedirectUri}
 							class="min-w-0 flex-1 font-mono text-sm"
 						/>
-						<Button type="submit" variant="outline" disabled={!newRedirectUri}>
+						<Button type="submit" variant="outline" disabled={busy || !newRedirectUri}>
 							{m.mcp_add()}
 						</Button>
 					</form>
 
-					{#if data.allowedRedirectUris && data.allowedRedirectUris.length > 0}
+					{#if redirectUris.length > 0}
 						<div class="flex flex-col">
 							<p class="type-eyebrow border-b border-hairline pb-2 text-ink-secondary">
 								{m.mcp_redirect_uris_registered_label()}
 							</p>
 							<ul class="flex flex-col">
-								{#each data.allowedRedirectUris as uri (uri)}
+								{#each redirectUris as uri (uri)}
 									<li class="flex min-h-12 items-center gap-3 border-b border-hairline">
 										<code class="type-row-value min-w-0 flex-1 py-2 break-all text-ink">{uri}</code>
-										<form method="POST" action="?/removeRedirectUri" use:enhance>
-											<input type="hidden" name="redirectUri" value={uri} />
-											<button
-												type="submit"
-												class="type-action -mr-3 inline-flex h-11 shrink-0 items-center rounded-lg px-3 text-destructive transition-colors hover:bg-raised"
-											>
-												{m.mcp_remove()}
-											</button>
-										</form>
+										<button
+											type="button"
+											class="type-action -mr-3 inline-flex h-11 shrink-0 items-center rounded-lg px-3 text-destructive transition-colors hover:bg-raised"
+											onclick={() => removeRedirectUri(uri)}
+										>
+											{m.mcp_remove()}
+										</button>
 									</li>
 								{/each}
 							</ul>

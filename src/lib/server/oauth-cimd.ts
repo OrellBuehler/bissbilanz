@@ -183,8 +183,6 @@ export async function resolveClientIdMetadata(
 		return undefined;
 	}
 	if (!metadata) return undefined;
-	// Behind the Go server the authorization requests go there: a copy kept here could be older.
-	if (process.env.PAGES_ONLY === 'true') return metadata;
 
 	if (cache.size >= CIMD_CACHE_MAX_ENTRIES) {
 		const oldest = cache.keys().next().value;

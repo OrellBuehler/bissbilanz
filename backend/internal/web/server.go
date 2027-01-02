@@ -1,16 +1,14 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log"
 	"math"
-	"net"
 	"net/http"
-	"net/http/httputil"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -28,14 +26,22 @@ type Resolve func(e *Event) *Response
 // Hook is a handle function. An error it returns skips the hooks outside it.
 type Hook func(e *Event, resolve Resolve) (*Response, error)
 
-// Server answers the routes of its router and passes every other request on.
+// Files are the files of the built web app.
+type Files interface {
+	// Serve answers a request for the file called name. It reports whether there is one.
+	Serve(w http.ResponseWriter, r *http.Request, name string) bool
+}
+
+// Server answers the routes of its router, the files of the web app and, with
+// Missing, everything else.
 type Server struct {
 	Router *Router
 	Hook   Hook
 	// OnError hears about errors that are neither Error nor Redirect.
 	OnError func(e *Event, err error)
-	// Pages serves what no route matches; nil answers 501.
-	Pages http.Handler
+	Files   Files
+	// Missing answers what is neither a route nor a file; nil answers 501.
+	Missing Handler
 
 	Origin                                                string
 	AddressHeader, ProtocolHeader, HostHeader, PortHeader string
@@ -202,13 +208,13 @@ func (b *limitedBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// delocalize is Paraglide's: a path under /de/ is the German form of the rest.
+// delocalize is Paraglide's: a path under /de/ is the German form of the rest, and one under
+// /en/ leads to the same as the rest.
 func delocalize(path string) (string, string) {
-	if rest, ok := strings.CutPrefix(path, "/de/"); ok {
-		return "/" + rest, "de"
-	}
-	if path == "/de" {
-		return "/", "de"
+	for _, language := range []string{"de", "en"} {
+		if rest, ok := strings.CutPrefix(path, "/"+language); ok && (rest == "" || rest[0] == '/') {
+			return cmp.Or(rest, "/"), language
+		}
 	}
 	return path, "en"
 }
@@ -275,12 +281,17 @@ func (s *Server) serve(w *pacedWriter, r *http.Request) {
 		found, params = s.Router.find(path)
 	}
 	if found == nil {
-		if s.Pages == nil {
+		if s.Files != nil {
+			if name, ok := weburl.DecodeURIComponent(u.Pathname); ok && s.Files.Serve(w, r, name) {
+				return
+			}
+		}
+		if s.Missing == nil {
 			s.write(w, r, Text(http.StatusNotImplemented, "not ported: "+path))
 			return
 		}
-		s.Pages.ServeHTTP(w, r)
-		return
+		missing := s.Missing
+		found = &route{methods: &Methods{GET: missing, POST: missing, PUT: missing, PATCH: missing, DELETE: missing, OPTIONS: missing}}
 	}
 	for _, p := range u.Params() {
 		if strings.HasPrefix(p.Key, "x-sveltekit-") {
@@ -288,7 +299,7 @@ func (s *Server) serve(w *pacedWriter, r *http.Request) {
 			return
 		}
 	}
-	if strings.HasSuffix(u.Pathname, "/") {
+	if strings.HasSuffix(u.Pathname, "/") && u.Pathname != "/" && found.id != "" {
 		trimmed := strings.TrimSuffix(u.Pathname, "/")
 		last := trimmed[strings.LastIndexByte(strings.TrimSuffix(trimmed, "/"), '/')+1:]
 		s.write(w, r, Redirection(http.StatusPermanentRedirect, "../"+last+u.Search).Set("x-sveltekit-normalize", "1"))
@@ -336,7 +347,11 @@ func (s *Server) respond(e *Event) (response *Response) {
 	}
 	response, err := s.Hook(e, s.resolve)
 	if err != nil {
-		return e.errorResponse(err)
+		response = e.errorResponse(err)
+		var redirect *RedirectError
+		if errors.As(err, &redirect) {
+			e.addCookies(response)
+		}
 	}
 	return response
 }
@@ -349,10 +364,14 @@ func (s *Server) resolve(e *Event) *Response {
 	for name, values := range e.headers {
 		response.Header[name] = values
 	}
+	e.addCookies(response)
+	return response
+}
+
+func (e *Event) addCookies(response *Response) {
 	for _, line := range e.Cookies.lines() {
 		response.Header.Add("Set-Cookie", line)
 	}
-	return response
 }
 
 func (s *Server) endpoint(e *Event) (response *Response, err error) {
@@ -419,55 +438,4 @@ func (s *Server) write(w *pacedWriter, r *http.Request, response *Response) {
 		// The client may be gone; there is nobody left to tell.
 		_, _ = w.Write(response.Body)
 	}
-}
-
-// Pages is the server that renders the pages.
-type Pages struct {
-	*httputil.ReverseProxy
-	transport *http.Transport
-}
-
-// Release closes the connections no request is using.
-func (p *Pages) Release() { p.transport.CloseIdleConnections() }
-
-// NewPages passes requests on to the server that renders the pages, at an
-// http:// address or a unix:// socket.
-func NewPages(target string) (*Pages, error) {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy, transport.DisableCompression = nil, true
-	transport.MaxIdleConnsPerHost = 32
-	if socket, ok := strings.CutPrefix(target, "unix://"); ok {
-		target = "http://pages"
-		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
-		}
-	}
-	u, err := url.Parse(target)
-	if err != nil || u.Host == "" {
-		return nil, fmt.Errorf("invalid page server address %q", target)
-	}
-	return &Pages{transport: transport, ReverseProxy: &httputil.ReverseProxy{
-		FlushInterval: -1,
-		Transport:     transport,
-		Rewrite: func(p *httputil.ProxyRequest) {
-			p.Out.URL.Scheme, p.Out.URL.Host = u.Scheme, u.Host
-			p.Out.URL.RawQuery = p.In.URL.RawQuery
-			p.Out.Host = p.In.Host
-			if host, _, err := net.SplitHostPort(p.In.RemoteAddr); err == nil {
-				p.Out.Header.Set("X-Forwarded-For", host)
-			}
-			for _, name := range []string{"X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "Forwarded"} {
-				if v, ok := p.In.Header[name]; ok {
-					p.Out.Header[name] = v
-				}
-			}
-		},
-		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			if !errors.Is(err, context.Canceled) {
-				log.Printf("page server: %v", err)
-				report.Error(r.Context(), fmt.Errorf("page server: %w", err), report.Warning, report.Job("page-server"))
-			}
-			w.WriteHeader(http.StatusBadGateway)
-		},
-	}}, nil
 }

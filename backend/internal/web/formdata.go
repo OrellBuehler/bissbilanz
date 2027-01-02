@@ -183,6 +183,14 @@ func isASCII(s string) bool {
 	return true
 }
 
+// ContentType is Bun's type of a file by its name.
+func ContentType(filename string) string {
+	if kind := typeByExtension(filename); kind != "" {
+		return kind
+	}
+	return bytesType
+}
+
 func typeByExtension(filename string) string {
 	base := path.Base(filename)
 	dot := strings.LastIndexByte(base, '.')

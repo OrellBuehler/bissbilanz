@@ -52,22 +52,6 @@ jobs:
             GIT_HASH=${{ github.sha }}
             BUILD_TIMESTAMP=${{ github.event.pull_request.updated_at }}
 
-      # fflate's async zip() (account export) runs in a Worker; it silently
-      # received undefined payloads on Bun 1.3.x, so exercise it on the image's
-      # exact runtime rather than under vitest/Node.
-      - name: Check fflate async zip on the image runtime
-        run: |
-          docker run --rm --entrypoint bun "$IMAGE_TAG" --smol -e '
-            const { zip, strToU8 } = await import("fflate");
-            // Small payloads pass even on the broken runtime; an export-sized one (many files, stored images) does not.
-            const files = { "bissbilanz.json": strToU8(JSON.stringify(Array.from({ length: 20000 }, (_, i) => ({ id: i, name: "food " + i })))) };
-            for (let i = 0; i < 8; i++) files["csv/" + i + ".csv"] = strToU8("a,b,c\n".repeat(5000));
-            for (let i = 0; i < 12; i++) files["images/" + i + ".webp"] = [new Uint8Array(200000).map(() => Math.random() * 255), { level: 0 }];
-            const out = await new Promise((res, rej) => zip(files, { level: 6 }, (e, d) => (e ? rej(e) : res(d))));
-            if (!(out.length > 0)) throw new Error("empty zip");
-            console.log("fflate async zip ok:", out.length, "bytes");
-          '
-
       - name: Start container
         run: |
           docker run -d --name bissbilanz-smoke --network host \
@@ -106,12 +90,29 @@ jobs:
       # The commands docs/self-hosting.md gives, in the image people run.
       - name: Create an account on the command line and sign in with it
         run: |
-          password="$(docker exec bissbilanz-smoke bun cli/account.js create smoke | sed -n 's/.*Password: //p')"
-          docker exec bissbilanz-smoke bun cli/admin.js grant smoke
-          curl -sS --fail-with-body http://127.0.0.1:3000/api/auth/local/login \
+          password="$(docker exec bissbilanz-smoke ./server account create smoke | sed -n 's/.*Password: //p')"
+          docker exec bissbilanz-smoke ./server admin grant smoke
+          curl -sS --fail-with-body -c smoke.txt http://127.0.0.1:3000/api/auth/local/login \
             -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:3000' \
             -d "{\"username\":\"smoke\",\"password\":\"$password\"}"
 
-      - name: Stop container
+      # It loads the image library, which the Dockerfile takes out of the package of sharp.
+      - name: Upload a picture
+        run: |
+          curl -sS --fail-with-body -b smoke.txt -H 'Origin: http://127.0.0.1:3000' \
+            -F image=@static/apple-touch-icon.png http://127.0.0.1:3000/api/images/upload
+
+      - name: Open the web app
+        run: |
+          for page in privacy:200 de/help:200 weight:200 nowhere:404; do
+            status="$(curl -sS -o page.html -w '%{http_code}' -b smoke.txt "http://127.0.0.1:3000/${page%:*}")"
+            echo "/${page%:*} answers $status"
+            test "$status" = "${page#*:}"
+            grep -q '/_app/immutable/entry/start' page.html
+          done
+          script="$(grep -o '/_app/immutable/entry/start[^"]*js' page.html | head -1)"
+          curl -sS --fail -o /dev/null "http://127.0.0.1:3000$script"
+
+      - name: Stop containers
         if: always()
         run: docker rm -f bissbilanz-smoke

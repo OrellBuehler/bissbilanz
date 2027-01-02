@@ -36,6 +36,7 @@ import { cleanupStaleWidgetInstallations } from '$lib/server/widgets/installatio
 import { cleanupSwissFoodSearches } from '$lib/server/swiss-foods';
 import { notifyWidgetChange } from '$lib/server/widgets/notify';
 import { affectsWidgets } from '$lib/server/widgets/triggers';
+import { pageRedirect } from '$lib/server/page-redirects';
 import { acceptsBearerAuth } from '$lib/server/auth-paths';
 import { readIdempotencyKey } from '$lib/server/sync/headers';
 import {
@@ -44,6 +45,7 @@ import {
 	requiredMinimum,
 	updateRequiredResponse
 } from '$lib/server/client-version';
+import { building } from '$app/env';
 import { PUBLIC_SENTRY_DSN, PUBLIC_SENTRY_ENVIRONMENT } from '$app/env/public';
 import { sentryRelease } from '$lib/sentry-release';
 import { annotateRequestSpan, clientIdentity } from '$lib/server/request-telemetry';
@@ -55,8 +57,8 @@ if (PUBLIC_SENTRY_DSN && PUBLIC_SENTRY_ENVIRONMENT) {
 		dsn: PUBLIC_SENTRY_DSN,
 		environment: PUBLIC_SENTRY_ENVIRONMENT,
 		release: sentryRelease(config.app.version),
-		// Behind the Go server this process only renders pages; Go tags its own events "go".
-		initialScope: { tags: { backend: process.env.PAGES_ONLY === 'true' ? 'pages' : 'typescript' } },
+		// The Go server tags its own events "go".
+		initialScope: { tags: { backend: 'typescript' } },
 		tracesSampleRate: import.meta.env.DEV ? 1.0 : 0.2,
 		beforeSendLog: (log) => (import.meta.env.DEV ? log : null)
 	});
@@ -75,9 +77,6 @@ async function startServer() {
 	if (problems.length > 0) {
 		throw new Error(`Invalid environment configuration:\n- ${problems.join('\n- ')}`);
 	}
-	// Behind the Go server this process only renders pages; migrations, clean-ups
-	// and the background workers run there.
-	if (process.env.PAGES_ONLY === 'true') return;
 	if (!migrationsRan) {
 		await runMigrations();
 		migrationsRan = true;
@@ -115,6 +114,8 @@ async function startServer() {
 }
 
 export async function init() {
+	// The build renders the public pages with this same code.
+	if (building) return;
 	try {
 		await startServer();
 	} catch (err) {
@@ -146,7 +147,10 @@ const paraglideHandle: Handle = ({ event, resolve }) => {
 		return resolve(event, {
 			transformPageChunk: ({ html }) => {
 				const page = html.replace('%lang%', locale);
-				return countsVisits(event.url.pathname, config.app.url) ? page : withoutAnalytics(page);
+				// Who counts visits is not known at build time; the server takes the script out.
+				return building || countsVisits(event.url.pathname, config.app.url)
+					? page
+					: withoutAnalytics(page);
 			},
 			preload: preloadAsset
 		});
@@ -283,6 +287,9 @@ const sessionHandle: Handle = async ({ event, resolve }) => {
 	const isPublicRoute =
 		stripped === '/' || PUBLIC_PATHS.some((p) => p !== '/' && stripped.startsWith(p));
 
+	const elsewhere = pageRedirect(event, stripped);
+	if (elsewhere) redirect(elsewhere.status, elsewhere.location);
+
 	// Unmatched paths (route.id === null) must fall through to a real 404 —
 	// redirecting them to /login turns every bad URL into a soft 404 that
 	// search engines index as a redirect chain.
@@ -378,6 +385,8 @@ const idempotencyHandle: Handle = async ({ event, resolve }) => {
  * itself goes out later from a timer and never affects this response.
  */
 const widgetPushHandle: Handle = async ({ event, resolve }) => {
+	const unknownEndpoint = event.route.id === null && event.url.pathname.startsWith('/api/');
+	if (unknownEndpoint) return json({ error: 'Not found' }, { status: 404 });
 	const response = await resolve(event);
 	const user = event.locals.user;
 	if (user && affectsWidgets(event.request.method, event.url.pathname, response.status)) {

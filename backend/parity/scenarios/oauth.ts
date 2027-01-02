@@ -216,47 +216,75 @@ scenario('consent, code and token exchange', async (t) => {
 	await t.req(null, 'GET', '/api/weight', { headers: { authorization: `Bearer ${access}` } });
 });
 
+const consentQuery = (clientId: string, extra: Record<string, string | undefined> = {}) => {
+	const { response_type: _, ...query } = authorizeQuery(clientId, extra);
+	return query;
+};
+
+scenario('the answer on the consent page', async (t) => {
+	const user = await t.user({ empty: true });
+	const clientId = await addClient(t, 'page', [REDIRECT, 'http://localhost/cb']);
+	const show = (query: Record<string, string | undefined>, options: RequestOptions = {}) =>
+		t.req(user, 'GET', '/api/auth/consent', { query, as: 'session', ...options });
+	const answer = (body: Record<string, unknown>, options: RequestOptions = {}) =>
+		t.req(user, 'POST', '/api/auth/consent', { body, as: 'session', replace: CODE, ...options });
+	await show(consentQuery(clientId));
+	await show(consentQuery(clientId, { redirect_uri: 'http://localhost:9/cb' }));
+	await t.req(user, 'GET', '/oauth/consent', { query: consentQuery(clientId), as: 'session' });
+	await answer({ ...consentQuery(clientId), approve: false });
+
+	for (let i = 0; i < 2; i++) {
+		const approved = await answer({ ...consentQuery(clientId), approve: true });
+		const located = (side: Side) =>
+			new URL(approved[side].json.location).searchParams.get('code') ?? '';
+		await token(t, {
+			grant_type: 'authorization_code',
+			client_id: clientId,
+			redirect_uri: REDIRECT,
+			code: t.refOf({ ts: located('ts'), go: located('go') }),
+			code_verifier: VERIFIER
+		});
+	}
+});
+
 scenario(
-	'the answer on the consent page',
+	'consent requests that are refused',
 	async (t) => {
 		const user = await t.user({ empty: true });
-		const clientId = await addClient(t, 'page', [REDIRECT]);
-		const { response_type: _, ...query } = authorizeQuery(clientId);
-		const fields = query as Record<string, string>;
-		// A plain form gets a redirect, the script of the page the same as JSON.
-		const plain = { ...FORM, accept: 'text/html', origin: 'http://parity.test' };
-		const script = { ...plain, accept: 'application/json', 'x-sveltekit-action': 'true' };
-		const answer = (action: string, raw: string, options: RequestOptions) =>
-			t.req(user, 'POST', `/oauth/consent?/${action}`, {
-				raw,
-				as: 'session',
-				replace: CODE,
-				...options
-			});
-		await answer('deny', form(fields), { headers: plain, status: 302 });
-		await answer('deny', form(fields), { headers: script });
-		await answer('approve', form({ ...fields, state: '' }), { headers: script, status: 400 });
-		await t.req(null, 'POST', '/oauth/consent?/approve', {
-			raw: form(fields),
-			headers: script,
-			status: 401
-		});
-
-		const redirected = await answer('approve', form(fields), { headers: plain, status: 302 });
-		const scripted = await answer('approve', form(fields), { headers: script });
-		const located = (side: Side) =>
-			new URL(JSON.parse(scripted[side].text).location).searchParams.get('code') ?? '';
-		for (const code of [codeOf(t, redirected), t.refOf({ ts: located('ts'), go: located('go') })]) {
-			await token(t, {
-				grant_type: 'authorization_code',
-				client_id: clientId,
-				redirect_uri: REDIRECT,
-				code,
-				code_verifier: VERIFIER
-			});
+		const clientId = await addClient(t, 'refused', [REDIRECT]);
+		for (const extra of [
+			{ client_id: undefined },
+			{ state: '' },
+			{ client_id: 'nobody-ünknown' },
+			{ client_id: 'https://10.0.0.1/client.json' },
+			{ redirect_uri: 'https://client.example/other' },
+			{ redirect_uri: 'not a url' },
+			{ code_challenge_method: 'plain' },
+			{ code_challenge: 'short' }
+		] as Record<string, string | undefined>[]) {
+			const query = consentQuery(clientId, extra);
+			await t.req(user, 'GET', '/api/auth/consent', { query, as: 'session' });
+			for (const approve of [true, false]) {
+				const body = { ...query, approve };
+				await t.req(user, 'POST', '/api/auth/consent', { body, as: 'session' });
+			}
 		}
+		const query = consentQuery(clientId);
+		for (const body of [{}, query, { ...query, approve: 'yes' }, [], null]) {
+			await t.req(user, 'POST', '/api/auth/consent', { body, as: 'session' });
+		}
+		await t.req(user, 'POST', '/api/auth/consent', { raw: '{', as: 'session' });
+		for (const as of ['bearer', 'none'] as const) {
+			await t.req(user, 'GET', '/api/auth/consent', { query, as });
+			await t.req(user, 'POST', '/api/auth/consent', { body: { ...query, approve: true }, as });
+		}
+		await t.req(user, 'POST', '/api/auth/consent', {
+			body: { ...query, approve: true },
+			as: 'session',
+			headers: { 'sec-fetch-site': 'cross-site' }
+		});
 	},
-	{ profile: { name: 'sign-in-pages', pages: true } }
+	{ refusals: true }
 );
 
 scenario(

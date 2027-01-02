@@ -21,7 +21,7 @@
 	import type { SummaryTile } from '$lib/insights/summary';
 	import { filterDaysWithEntries } from '$lib/utils/insights';
 	import { summarizeGoalAdherence } from '$lib/analytics/goal-adherence';
-	import { today, shiftDate } from '$lib/utils/dates';
+	import { shiftDate } from '$lib/utils/dates';
 	import { rangeLabel as formatRange } from '$lib/utils/ledger-dates';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
@@ -83,8 +83,7 @@
 		{ value: '90', label: m.ledger_range_90_short(), description: m.ledger_range_90() }
 	]);
 
-	// The loader's "today" is the user's time zone; the client's is the fallback.
-	const endDate = $derived(pageData.endDate ?? today());
+	const endDate = $derived(pageData.endDate);
 	const rangeStart = $derived(shiftDate(endDate, -(rangeDays - 1)));
 	const rangeEyebrow = $derived(formatRange(rangeStart, endDate));
 

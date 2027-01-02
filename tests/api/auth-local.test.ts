@@ -46,6 +46,7 @@ vi.mock('$lib/server/db', async () => ({
 }));
 
 vi.mock('$lib/server/auth-providers', () => ({
+	enabledProviderIds: () => ['google'],
 	defaultProviderId: () => 'google',
 	getProvider: () => ({
 		id: 'google',
@@ -61,6 +62,7 @@ const routes = {
 	register: await import('../../src/routes/api/auth/local/register/+server'),
 	login: await import('../../src/routes/api/auth/local/login/+server'),
 	secondFactor: await import('../../src/routes/api/auth/second-factor/+server'),
+	signIn: await import('../../src/routes/api/auth/sign-in/+server'),
 	passkeyOptions: await import('../../src/routes/api/auth/passkey/options/+server'),
 	passkeyLogin: await import('../../src/routes/api/auth/passkey/login/+server'),
 	security: await import('../../src/routes/api/auth/security/+server'),
@@ -97,10 +99,12 @@ function browser(signedIn?: { confirmedAt: Date | null }) {
 		route: keyof typeof routes,
 		method: Method,
 		body?: unknown,
-		params: Record<string, string> = {}
+		params: Record<string, string> = {},
+		query = ''
 	) => {
 		const event = {
 			cookies,
+			url: new URL(query, ORIGIN),
 			params,
 			locals: signedIn
 				? { user: USER, session: { id: 'session-1', userId: USER.id, ...signedIn } }
@@ -289,6 +293,36 @@ describe('a sign-in the app started', () => {
 			status: 410,
 			body: { code: 'expired' }
 		});
+	});
+});
+
+describe('what the sign-in pages show', () => {
+	const options = {
+		appExpired: false,
+		providers: ['google'],
+		localAccounts: { enabled: true, signup: true },
+		passkeys: true,
+		secondFactor: false
+	};
+	const ask = async (query = '', tab = browser()) =>
+		(await tab.send('signIn', 'GET', undefined, {}, query)).body;
+
+	test('the ways in, or none of the providers for a page an app opened', async () => {
+		expect(await ask()).toEqual(options);
+		const app = startAppSignIn({ state: 's', codeChallenge: CHALLENGE });
+		expect(await ask(`?app=${app}`)).toEqual({ ...options, providers: [] });
+		for (const query of ['?app=gone', '?app=']) {
+			expect(await ask(query)).toEqual({ ...options, providers: [], appExpired: true });
+		}
+	});
+
+	test('whether a sign-in waits for its code', async () => {
+		const tab = browser();
+		tab.jar.set('signin_2fa', 'gone');
+		expect(await ask('', tab)).toEqual(options);
+		const waiting = { userId: USER.id, locale: null, destination: { kind: 'web' as const } };
+		tab.jar.set('signin_2fa', holdForSecondFactor(waiting));
+		expect(await ask('', tab)).toEqual({ ...options, secondFactor: true });
 	});
 });
 

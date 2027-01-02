@@ -33,6 +33,11 @@ updates:
         patterns:
           - 'testcontainers'
           - '@testcontainers/*'
+      # Every Stryker package requires the others at its own exact version. Only the
+      # weekly mutation run uses them, so a mismatch would pass the pull request.
+      stryker:
+        patterns:
+          - '@stryker-mutator/*'
 
   # Go (backend)
   - package-ecosystem: 'gomod'

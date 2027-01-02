@@ -164,6 +164,8 @@ const withoutRandom = ({ table, json }: Row): Row => {
 		const key = column.slice(table.length + 1);
 		if (value[key]) value[key] = `<random:${value[key].length}>`;
 	}
+	// The client of an account gets a random id; the others bring their own.
+	if (table === 'oauth_clients' && value.user_id) value.client_id = '<random>';
 	return { table, json: JSON.stringify(value) };
 };
 

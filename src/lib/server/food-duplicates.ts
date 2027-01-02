@@ -1,6 +1,6 @@
 import { getDB } from '$lib/server/db';
 import { foods } from '$lib/server/schema';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { unitDimension, unitConversionFactor, type ServingUnit } from '$lib/units';
 import { productBarcode } from '$lib/utils/barcode';
 
@@ -431,7 +431,8 @@ export async function findDuplicateGroups(userId: string): Promise<DuplicateGrou
 			fat: foods.fat
 		})
 		.from(foods)
-		.where(and(eq(foods.userId, userId), eq(foods.kind, 'food')));
+		.where(and(eq(foods.userId, userId), eq(foods.kind, 'food')))
+		.orderBy(asc(foods.createdAt), asc(foods.id));
 
 	const byBarcode = new Map<string, DuplicateFood[]>();
 	const byNameBrand = new Map<string, DuplicateFood[]>();

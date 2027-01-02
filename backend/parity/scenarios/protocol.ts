@@ -42,76 +42,108 @@ scenario('methods', async (t) => {
 	}
 });
 
-const PAGES = { profile: { name: 'pages', pages: true } };
+scenario('paths', async (t) => {
+	const user = await t.user();
+	for (const path of [
+		'/api/weight/',
+		'/api/weight/?limit=1&x=%20',
+		'/api/weight//',
+		'/api//weight',
+		'/api/%77eight',
+		'/api/weight%2Flatest',
+		'/api/weight/latest/',
+		'/api/weight/%E4',
+		'/api/Weight',
+		'/de/api/weight',
+		'/de/api/weight/',
+		'/en/api/weight',
+		'/api/weight?x-sveltekit-invalidated=1',
+		'/api/weight?x-sveltekit-trailing-slash=1',
+		'/api/weight?limit=1&limit=2',
+		'/api/weight?limit=%zz',
+		'/api/weight?limit=+1',
+		'/api/weight?limit',
+		'/api/health/',
+		'/api/health?x=1'
+	]) {
+		await t.req(user, 'GET', path);
+		await t.req(user, 'GET', path, { as: 'session' });
+		await t.req(null, 'GET', path);
+	}
+	await t.req(user, 'POST', '/api/weight/', { body: WEIGHT });
+	await t.req(user, 'DELETE', '/de/api/weight/latest');
+});
 
-scenario(
-	'paths',
-	async (t) => {
-		const user = await t.user();
-		for (const path of [
-			'/api/weight/',
-			'/api/weight/?limit=1&x=%20',
-			'/api/weight//',
-			'/api//weight',
-			'/api/%77eight',
-			'/api/weight%2Flatest',
-			'/api/weight/latest/',
-			'/api/weight/%E4',
-			'/api/Weight',
-			'/de/api/weight',
-			'/de/api/weight/',
-			'/en/api/weight',
-			'/api/weight?x-sveltekit-invalidated=1',
-			'/api/weight?x-sveltekit-trailing-slash=1',
-			'/api/weight?limit=1&limit=2',
-			'/api/weight?limit=%zz',
-			'/api/weight?limit=+1',
-			'/api/weight?limit',
-			'/api/health/',
-			'/api/health?x=1'
-		]) {
-			await t.req(user, 'GET', path);
-			await t.req(user, 'GET', path, { as: 'session' });
-			await t.req(null, 'GET', path);
-		}
-		await t.req(user, 'POST', '/api/weight/', { body: WEIGHT });
-		await t.req(user, 'DELETE', '/de/api/weight/latest');
-	},
-	PAGES
-);
+scenario('pages', async (t) => {
+	const user = await t.user();
+	const everyone = async (path: string, options: RequestOptions = {}) => {
+		await t.req(user, 'GET', path, { as: 'session', ...options });
+		await t.req(null, 'GET', path, options);
+		if (path !== '/sitemap.xml') await t.req(null, 'HEAD', path, options);
+	};
+	for (const path of [
+		'/',
+		'/de',
+		'/de/',
+		'/en',
+		'/en/login',
+		'/privacy',
+		'/de/privacy',
+		'/de/help',
+		'/weight',
+		'/de/weight',
+		'/foods/1',
+		'/login',
+		'/de/login',
+		'/privacy/',
+		'/embed/recap',
+		'/de/embed/recap',
+		'/app-shell',
+		'/de/app-shell',
+		'/app',
+		'/app/',
+		'/app/foods?x=1',
+		'/de/app/foods',
+		'/sitemap.xml',
+		'/login?z=1&a=x;y&b=%zz',
+		'/authorize?b=2&a=1;z&c=%zz',
+		'/api/nowhere'
+	]) {
+		await everyone(path);
+	}
+	// The TypeScript server sends the finished error page, the Go server lets the browser make it.
+	for (const path of ['/today', '/nowhere', '/de/nowhere', '/privacy/nowhere']) {
+		await everyone(path, { compare: () => [] });
+	}
+});
 
-scenario(
-	'pages',
-	async (t) => {
-		const user = await t.user();
-		for (const path of [
-			'/',
-			'/de',
-			'/de/',
-			'/today',
-			'/weight',
-			'/de/weight',
-			'/nowhere',
-			'/login',
-			'/privacy/',
-			'/app-shell',
-			'/de/app-shell',
-			'/sitemap.xml',
-			'/robots.txt',
-			'/weight/__data.json',
-			'/api/weight/__data.json',
-			'/login?z=1&a=x;y&b=%zz',
-			'/authorize?b=2&a=1;z&c=%zz',
-			'/_app/version.json',
-			'/api/nowhere'
-		]) {
-			await t.req(user, 'GET', path, { as: 'session' });
-			await t.req(null, 'GET', path);
-			await t.req(null, 'HEAD', path);
+scenario('files of the build', async (t) => {
+	for (const path of ['/robots.txt', '/favicon.svg', '/_app/version.json', '/_app/env.js']) {
+		for (const encoding of ['identity', 'br', 'gzip;q=0.5, br;q=0']) {
+			const [ts, go] = await Promise.all(
+				SIDES.map(async (side) => {
+					const answer = await fetch(t.url(side) + path, {
+						headers: { 'accept-encoding': encoding }
+					});
+					const again = await fetch(t.url(side) + path, {
+						headers: {
+							'accept-encoding': encoding,
+							'if-none-match': answer.headers.get('etag') ?? ''
+						}
+					});
+					const headers = ['content-type', 'content-encoding', 'cache-control'];
+					return {
+						status: [answer.status, again.status],
+						headers: headers.map((name) => answer.headers.get(name)),
+						// The names of the variables may be quoted.
+						text: (await answer.text()).replace(/"(PUBLIC_\w+)":/g, '$1:')
+					};
+				})
+			);
+			t.same(`${path} ${encoding}`, ts, go);
 		}
-	},
-	PAGES
-);
+	}
+});
 
 scenario('who is asking', async (t) => {
 	const user = await t.user();
@@ -604,39 +636,38 @@ const headerLines = (answer: string) =>
 		.map((h) => h.replace(/^[^:]+:/, (name) => name.toLowerCase()))
 		.sort();
 
-scenario(
-	'odd requests for pages',
-	async (t) => {
-		const user = await t.user();
-		const cookie = `Cookie: session=${user.session}\r\n`;
-		for (const [line, extra, body] of [
-			['POST /privacy', '', 'a=1'],
-			['PUT /weight', cookie, ''],
-			['OPTIONS /login', '', ''],
-			['PROPFIND /login', '', ''],
-			['HEAD /privacy', '', ''],
-			['HEAD /nowhere', '', ''],
-			['POST /oauth/consent?/approve', cookie, 'a=1'],
-			['POST /oauth/consent?/deny', 'Origin: http://parity.test\r\n', 'client_id=x'],
-			['GET /favicon.svg', 'Range: bytes=0-9\r\n', ''],
-			['GET /_app/version.json', 'Accept-Encoding: br, gzip\r\n', ''],
-			['GET /privacy', 'Accept-Encoding: br\r\n', ''],
-			['GET /app/weight?x=1', '', ''],
-			['GET /weight', 'X-Forwarded-For: 1.2.3.4\r\n', '']
-		]) {
-			const length = body
-				? `Content-Type: application/x-www-form-urlencoded\r\nContent-Length: ${body.length}\r\n`
-				: '';
-			const text = `${line} HTTP/1.1\r\nHost: parity.test\r\nConnection: close\r\n${extra}${length}\r\n${body}`;
-			const [ts, go] = await Promise.all(
-				SIDES.map(async (side) =>
-					headerLines(await rawRequest(t.url(side), text)).filter(
-						(h) => !/^(etag|last-modified|link|content-security-policy|content-length):/.test(h)
-					)
-				)
-			);
-			t.same(`${line} ${extra}`, ts, go);
-		}
-	},
-	PAGES
-);
+const OF_THE_FILE =
+	/^(etag|last-modified|link|content-security-policy|content-length|cache-control|vary|x-sveltekit-page|x-robots-tag):/;
+
+scenario('odd requests for pages', async (t) => {
+	const user = await t.user();
+	const cookie = `Cookie: session=${user.session}\r\n`;
+	for (const [line, extra, body] of [
+		['POST /privacy', '', 'a=1'],
+		['PUT /weight', cookie, ''],
+		['OPTIONS /login', '', ''],
+		['PROPFIND /login', '', ''],
+		['HEAD /privacy', '', ''],
+		['HEAD /nowhere', '', ''],
+		['GET /favicon.svg', 'Range: bytes=0-9\r\n', ''],
+		['GET /privacy', 'Accept-Encoding: br\r\n', ''],
+		['GET /app/weight?x=1', '', ''],
+		['GET /weight', 'X-Forwarded-For: 1.2.3.4\r\n', '']
+	]) {
+		const length = body
+			? `Content-Type: application/x-www-form-urlencoded\r\nContent-Length: ${body.length}\r\n`
+			: '';
+		const text = `${line} HTTP/1.1\r\nHost: parity.test\r\nConnection: close\r\n${extra}${length}\r\n${body}`;
+		const [ts, go] = await Promise.all(
+			SIDES.map(async (side) => {
+				const answer = await rawRequest(t.url(side), text);
+				// How a wrong method is refused is each server's own matter.
+				if (answer.startsWith('HTTP/1.1 405 ')) return 'refused';
+				return headerLines(answer)
+					.filter((h) => !OF_THE_FILE.test(h))
+					.map((h) => h.replace(/^(content-type: text\/html);.*/, '$1'));
+			})
+		);
+		t.same(`${line} ${extra}`, ts, go);
+	}
+});
