@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -33,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -51,6 +55,8 @@ import com.bissbilanz.android.util.DashboardSection
 import com.bissbilanz.android.util.applyDashboardReorder
 import com.bissbilanz.android.util.dashboardSectionOrder
 import com.bissbilanz.android.util.isVisible
+import com.bissbilanz.android.util.moved
+import com.bissbilanz.android.util.showsRatingPrompt
 import com.bissbilanz.android.util.visibilityUpdate
 import com.bissbilanz.model.PreferencesUpdate
 import org.koin.androidx.compose.koinViewModel
@@ -85,10 +91,7 @@ fun DashboardLayoutScreen(navController: NavController) {
             val lazyListState = rememberLazyListState()
             val reorderableState =
                 rememberReorderableLazyListState(lazyListState) { from, to ->
-                    sections =
-                        sections.toMutableList().apply {
-                            add(to.index, removeAt(from.index))
-                        }
+                    sections = sections.moved(from.key, to.key)
                 }
 
             LazyColumn(
@@ -105,6 +108,20 @@ fun DashboardLayoutScreen(navController: NavController) {
                 item(key = "header") {
                     SectionHeader(stringResource(R.string.dashboard_layout_widgets))
                 }
+                item(key = "rating-prompt") {
+                    LayoutRow(
+                        title = stringResource(R.string.rating_prompt_title),
+                        description = stringResource(R.string.rating_prompt_setting_desc),
+                    ) {
+                        LayoutSwitch(
+                            title = stringResource(R.string.rating_prompt_title),
+                            checked = p.showsRatingPrompt,
+                            onCheckedChange = { viewModel.updatePreference(PreferencesUpdate(showRatingPromptWidget = it)) },
+                        )
+                        Spacer(Modifier.width(Dimens.TouchTarget))
+                    }
+                    HairlineRule()
+                }
                 itemsIndexed(sections, key = { _, section -> section.key }) { index, section ->
                     ReorderableItem(reorderableState, key = section.key) { isDragging ->
                         // The lifted row is the one raised block, not a shadow.
@@ -117,23 +134,12 @@ fun DashboardLayoutScreen(navController: NavController) {
                                         RoundedCornerShape(Dimens.LargeRadius),
                                     ).padding(horizontal = Dimens.ExpandedRowBleed),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.PickerRowHeight).padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(section.title(), style = Ledger.type.bodyDense, color = Ledger.colors.ink)
-                                    Text(section.description(), style = Ledger.type.label, color = Ledger.colors.secondary)
-                                }
+                            LayoutRow(section.title(), section.description()) {
                                 if (section != DashboardSection.DAYLOG) {
-                                    Switch(
+                                    LayoutSwitch(
+                                        title = section.title(),
                                         checked = section.isVisible(p),
                                         onCheckedChange = { value ->
-                                            haptic(HapticFeedbackType.LongPress)
                                             section.visibilityUpdate(value)?.let { viewModel.updatePreference(it) }
                                         },
                                     )
@@ -170,6 +176,45 @@ fun DashboardLayoutScreen(navController: NavController) {
             }
         }
     }
+}
+
+@Composable
+private fun LayoutRow(
+    title: String,
+    description: String,
+    controls: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.PickerRowHeight).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(title, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
+            Text(description, style = Ledger.type.label, color = Ledger.colors.secondary)
+        }
+        controls()
+    }
+}
+
+@Composable
+private fun LayoutSwitch(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val haptic = rememberHaptic()
+    Switch(
+        checked = checked,
+        onCheckedChange = {
+            haptic(HapticFeedbackType.LongPress)
+            onCheckedChange(it)
+        },
+        modifier = Modifier.semantics { contentDescription = title },
+    )
 }
 
 @Composable

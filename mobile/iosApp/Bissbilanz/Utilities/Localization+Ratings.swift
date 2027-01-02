@@ -83,6 +83,14 @@ extension L10n {
         localized("rating_prompt_title", en: "How was it?", de: "Wie war’s?")
     }
 
+    static var ratingPromptSettingDescription: String {
+        localized(
+            "rating_prompt_setting_description",
+            en: "Asks about yesterday's biggest meal without a rating. Always at the top.",
+            de: "Fragt nach der größten Mahlzeit von gestern ohne Bewertung. Immer ganz oben."
+        )
+    }
+
     static func ratingPromptDismiss(_ name: String) -> String {
         localized("rating_prompt_dismiss", en: "Don't ask about \(name) again", de: "Nicht mehr nach \(name) fragen")
     }

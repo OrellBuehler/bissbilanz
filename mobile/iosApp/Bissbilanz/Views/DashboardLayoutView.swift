@@ -22,6 +22,7 @@ struct DashboardLayoutView: View {
     var body: some View {
         List {
             Section {
+                ratingPromptRow
                 ForEach(rows, id: \.self) { section in
                     row(for: section)
                 }
@@ -45,6 +46,28 @@ struct DashboardLayoutView: View {
         } message: {
             if let errorMessage { Text(errorMessage) }
         }
+    }
+
+    /// "How was it?" has no key in `widgetOrder`: it can be hidden, not moved.
+    private var ratingPromptRow: some View {
+        HStack(spacing: 12) {
+            LedgerRowLabel(label: L10n.ratingPromptTitle, supportingText: L10n.ratingPromptSettingDescription)
+                .accessibilityElement(children: .combine)
+            Toggle("", isOn: Binding(
+                get: { preferences.showsRatingPrompt },
+                set: { newValue in
+                    Task {
+                        await apply(PreferencesUpdate(showRatingPromptWidget: newValue), section: "rating-prompt")
+                    }
+                }
+            ))
+            .labelsHidden()
+            .accessibilityLabel(L10n.ratingPromptTitle)
+        }
+        .padding(.vertical, 10)
+        .frame(minHeight: SettingsMetric.rowHeight)
+        .moveDisabled(true)
+        .ledgerListRow()
     }
 
     private func row(for section: DashboardSection) -> some View {
@@ -123,12 +146,16 @@ struct DashboardLayoutView: View {
     private func setEnabled(_ section: DashboardSection, _ value: Bool) async {
         var update = PreferencesUpdate()
         section.applyVisibility(value, to: &update)
+        await apply(update, section: section.rawValue)
+    }
+
+    private func apply(_ update: PreferencesUpdate, section: String) async {
         do {
             preferences = try await preferencesRepository.update(update)
         } catch {
             ErrorReporter.captureWarning(
                 "Dashboard widget toggle failed",
-                context: ["reason": ErrorReporter.reason(for: error), "section": section.rawValue]
+                context: ["reason": ErrorReporter.reason(for: error), "section": section]
             )
             errorMessage = L10n.error
             preferences = preferencesRepository.preferences() ?? preferences

@@ -4948,6 +4948,10 @@
 										"description": "Show recipe suggestions",
 										"type": "boolean"
 									},
+									"showRatingPromptWidget": {
+										"description": "Ask \"How was it?\" about yesterday's biggest unrated meal",
+										"type": "boolean"
+									},
 									"widgetOrder": {
 										"description": "Dashboard sections from top to bottom, by key. Keys left out are put back at their default place; \"day-properties\" is a placeholder kept for older apps.",
 										"type": "array",

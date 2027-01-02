@@ -339,6 +339,51 @@ struct MigratorTests {
         #expect(harness.recordedRequests.last == "PUT /api/day-properties")
     }
 
+    @Test("The migration sends the \"How was it?\" switch on its own and only when it was set")
+    func migrateUploadsRatingPrompt() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        var preferences = Preferences.defaults
+        #expect(preferences.showRatingPromptWidget == nil)
+        preferences.showRatingPromptWidget = false
+        harness.context.insert(LocalPreferences(preferences: preferences))
+        try harness.context.save()
+        stubAllCreates(harness)
+
+        let migrator = harness.migrator
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        let bodies = harness.recordedBodies("PATCH", "/api/preferences")
+        #expect(bodies.count == 2)
+        let main = try #require(JSONSerialization.jsonObject(with: bodies[0]) as? [String: Any])
+        #expect(main["showRatingPromptWidget"] == nil)
+        let sent = try #require(JSONSerialization.jsonObject(with: bodies[1]) as? [String: Any])
+        #expect(Set(sent.keys) == ["showRatingPromptWidget"])
+        #expect(sent["showRatingPromptWidget"] as? Bool == false)
+    }
+
+    @Test("A server that does not know the \"How was it?\" switch does not fail the migration")
+    func migrateSurvivesRejectedRatingPrompt() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        var preferences = Preferences.defaults
+        preferences.showRatingPromptWidget = false
+        harness.context.insert(LocalPreferences(preferences: preferences))
+        try harness.context.save()
+        stubAllCreates(harness)
+        let rejection = #"{"error": "Unrecognized key(s) in object: 'showRatingPromptWidget'"}"#
+        harness.stubSequence("PATCH", "/api/preferences", [
+            (status: 200, json: Self.preferencesJSON, headers: [:]),
+            (status: 400, json: rejection, headers: [:]),
+        ])
+
+        let migrator = harness.migrator
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        #expect(harness.appMode.mode == .synced)
+        #expect(harness.recordedBodies("PATCH", "/api/preferences").count == 2)
+    }
+
     @Test("Any other failure of the reference values PATCH still fails the migration")
     func migrateFailsOnReferenceServerError() async throws {
         let harness = try RepositoryHarness(mode: .local)

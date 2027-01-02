@@ -211,6 +211,7 @@ export type DexieUserPreferences = {
 	showActivityWidget: boolean;
 	showNotesWidget: boolean;
 	showRecipeSuggestionsWidget: boolean;
+	showRatingPromptWidget?: boolean;
 	widgetOrder: string[];
 	mealOrder: string[];
 	startPage: string;

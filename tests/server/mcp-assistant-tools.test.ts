@@ -463,6 +463,15 @@ describe('preference tools', () => {
 		expect(deps.updatePreferences).toHaveBeenCalledWith(USER, { todayHeroFigure: 'budget' });
 	});
 
+	test('update_preferences switches "How was it?" on Today off', async () => {
+		deps.updatePreferences.mockResolvedValue(ok({ showRatingPromptWidget: false, locale: 'en' }));
+		expect(await h.handleUpdatePreferences(USER, { showRatingPromptWidget: false })).toEqual({
+			success: true,
+			preferences: { showRatingPromptWidget: false }
+		});
+		expect(deps.updatePreferences).toHaveBeenCalledWith(USER, { showRatingPromptWidget: false });
+	});
+
 	test('update_preferences sets the nutrient reference values', async () => {
 		const input = { nutrientReferenceSet: 'custom', customNutrientReferences: { iron: 15 } };
 		deps.updatePreferences.mockResolvedValue(ok({ ...input, locale: 'en' }));

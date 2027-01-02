@@ -1056,14 +1056,17 @@ class LocalDataMigrator(
         val prefs = json.decodePreferencesOrNull(row.jsonData) ?: return done
         progress(done, total, STEP_PREFERENCES)
         api.updatePreferences(prefs.toPreferencesUpdate())
-        prefs.toReferencesUpdate()?.let { uploadNewer(it, "Nutrient reference values") }
-        prefs.toTrainingOrderUpdate()?.let { uploadNewer(it, "The place of the workout card") }
+        prefs.toReferencesUpdate()?.let { uploadNewerPreferences(it, "Nutrient reference values") }
+        prefs.toTrainingOrderUpdate()?.let { uploadNewerPreferences(it, "The place of the workout card") }
+        prefs.showRatingPromptWidget?.let {
+            uploadNewerPreferences(PreferencesUpdate(showRatingPromptWidget = it), "Rating question on Today")
+        }
         progress(++done, total, STEP_PREFERENCES)
         return done
     }
 
-    /** Settings that a custom server may be too old for: refused, they do not fail the sign-in. */
-    private suspend fun uploadNewer(
+    /** A server older than these keys answers 400, which must not fail the sign-in. */
+    private suspend fun uploadNewerPreferences(
         update: PreferencesUpdate,
         what: String,
     ) {

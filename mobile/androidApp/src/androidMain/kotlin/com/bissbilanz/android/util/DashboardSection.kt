@@ -137,6 +137,27 @@ fun DashboardSection.visibilityUpdate(value: Boolean): PreferencesUpdate? =
     }
 
 /**
+ * "How was it?" sits under the headline and has no key in `widgetOrder`, so it is no
+ * [DashboardSection]. Hidden until the preferences load; absent from them means shown.
+ */
+val Preferences?.showsRatingPrompt: Boolean
+    get() = this != null && showRatingPromptWidget != false
+
+/**
+ * The order while a row is dragged over another one. By key, since the rows' indices in
+ * the editor's list count what stands above the sections too.
+ */
+fun List<DashboardSection>.moved(
+    from: Any,
+    to: Any,
+): List<DashboardSection> {
+    val source = indexOfFirst { it.key == from }
+    val target = indexOfFirst { it.key == to }
+    if (source < 0 || target < 0) return this
+    return toMutableList().apply { add(target, removeAt(source)) }
+}
+
+/**
  * Rebuilds the full `widgetOrder` payload after a drag in the layout editor. Keys the
  * editor doesn't show (`summary`, `streaks`, `training` while it is switched off, or
  * anything future/unknown) keep their original slot; [newVisibleOrder] fills the remaining,

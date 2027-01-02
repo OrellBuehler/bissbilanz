@@ -36,6 +36,7 @@ import kotlinx.serialization.encoding.*
  * @param showActivityWidget
  * @param showNotesWidget
  * @param showRecipeSuggestionsWidget
+ * @param showRatingPromptWidget Whether Today may ask 'How was it?' about yesterday's biggest unrated food or recipe. True by default.
  * @param widgetOrder
  * @param startPage
  * @param favoriteTapAction
@@ -90,6 +91,8 @@ data class PreferencesUpdate(
     @SerialName(value = "showActivityWidget") val showActivityWidget: kotlin.Boolean? = null,
     @SerialName(value = "showNotesWidget") val showNotesWidget: kotlin.Boolean? = null,
     @SerialName(value = "showRecipeSuggestionsWidget") val showRecipeSuggestionsWidget: kotlin.Boolean? = null,
+    // Whether Today may ask 'How was it?' about yesterday's biggest unrated food or recipe. True by default.
+    @SerialName(value = "showRatingPromptWidget") val showRatingPromptWidget: kotlin.Boolean? = null,
     @SerialName(value = "widgetOrder") val widgetOrder: kotlin.collections.List<PreferencesUpdate.WidgetOrder>? = null,
     @SerialName(value = "startPage") val startPage: PreferencesUpdate.StartPage? = null,
     @SerialName(value = "favoriteTapAction") val favoriteTapAction: PreferencesUpdate.FavoriteTapAction? = null,

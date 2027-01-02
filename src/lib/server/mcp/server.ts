@@ -2013,6 +2013,7 @@ export function createMcpServer(userId: string): McpServer {
 				showActivityWidget: 'Show the activity card',
 				showNotesWidget: 'Show the day notes card',
 				showRecipeSuggestionsWidget: 'Show recipe suggestions',
+				showRatingPromptWidget: 'Ask "How was it?" about yesterday\'s biggest unrated meal',
 				widgetOrder:
 					'Dashboard sections from top to bottom, by key. Keys left out are put back at their default place; "day-properties" is a placeholder kept for older apps.',
 				startPage: 'The page the app opens on',

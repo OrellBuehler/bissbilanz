@@ -117,7 +117,8 @@
 			water: p?.showWaterWidget ?? true,
 			activity: p?.showActivityWidget ?? true,
 			notes: p?.showNotesWidget ?? true,
-			training: p?.showTrainingWidget ?? false
+			training: p?.showTrainingWidget ?? false,
+			ratingPrompt: p?.showRatingPromptWidget ?? true
 		};
 	});
 

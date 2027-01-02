@@ -168,7 +168,7 @@ extension DashboardView {
     }
 
     private func loadRatingPrompt() async {
-        guard selectedDate.isToday else { return }
+        guard selectedDate.isToday, preferences.showsRatingPrompt else { return }
         await ratingPrompt.load(
             now: AppClock.now,
             entries: entryRepository,

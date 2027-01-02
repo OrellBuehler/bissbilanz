@@ -1,54 +1,99 @@
 <script lang="ts">
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import HelpShot from '$lib/components/help/HelpShot.svelte';
 </script>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Macro goals</h2>
-<p class="mb-6">
-	On the <strong>Goals</strong> page, set a daily calorie target, then protein, carbs and fat with
-	the sliders (fiber follows the carb goal and can be pulled down independently). These are what
-	your dashboard rings, history and insights compare your logged days against. You can also set an
-	optional target weight and date — the <a href="/help/body-tracking" class="underline">Weight</a>
-	page then shows a projection of whether your current rate of change gets you there in time.
+<h2>Daily goals</h2>
+<p>
+	Set a calorie goal for the day and split it into protein, carbs and fat. Today, the calendars and
+	the insights compare every day against these numbers. On the web this is the
+	<strong>Goals</strong> page, in the apps <strong>More › Daily goals</strong>.
+</p>
+
+<HelpShot
+	name="goals"
+	alt="The daily goals with calories, macro sliders, reference values and activity calories"
+	marks={['calories', 'macros', 'save', 'reference', 'workouts']}
+>
+	<li><strong>Calories.</strong> Your goal for a day.</li>
+	<li>
+		<strong>Macros.</strong> Split the calories into protein, carbs and fat. Together they have to make
+		up 100%. Fiber has its own goal.
+	</li>
+	<li><strong>Save.</strong> Nothing changes before you tap it.</li>
+	<li>
+		<strong>Reference values.</strong> The recommended amounts of vitamins and minerals the
+		<a href="/help/insights">insights</a> compare with: from the US, from Switzerland, or your own. On
+		the web it's in Settings.
+	</li>
+	<li><strong>Activity.</strong> Gives you more to eat on active days, see below.</li>
+</HelpShot>
+
+<p>
+	You can also set a target weight with a date. The
+	<a href="/help/body-tracking">Weight</a> page then shows how far it is and when you get there if you
+	go on like this.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Crediting activity calories</h2>
 <p class="mb-6">
-	Still on the Goals page, <strong>Increase goals by activity calories</strong> raises a day's
-	calorie budget on days you were active, instead of leaving you to eat back exercise calories out
-	of your normal budget. Protein, carbs, fat and fiber rise in the same proportion, so your macro
-	split stays put. The <strong>Credit percentage</strong> slider below it controls what share of the burned
-	calories gets added — 100% credits every calorie burned, lower values are more conservative (at 50%,
-	400 kcal burned adds 200 kcal).
+	<strong>Increase goals by activity calories</strong>, on the same page, gives you more to eat on
+	days you were active. Protein, carbs, fat and fiber rise in the same proportion, so your split
+	stays the same.
+	<strong>Credit percentage</strong> sets how much of the burned calories counts: at 50%, 400 kcal burned
+	add 200 kcal. If your goal comes from your maintenance calories, your usual training is already in it,
+	so take a lower share.
 </p>
-<p class="mb-6">
-	Wherever a day's budget is shown — Today's "kcal left", a past day, Log food's "leaves", the
-	recipe suggestions, the widgets and the watch — it is the raised one, and the headline notes the
-	addition (for example "+200 activity"). Goal adherence and the calendars judge each day against
-	its own raised goal. The maintenance estimate is not affected: it is worked out from what you ate
-	and how your weight moved.
+<p>
+	Everything that shows a day's budget uses the raised one: Today, past days, the Log food sheet,
+	recipe suggestions, the widgets and the watch. Today also says how much was added, for example
+	"+200 activity". Goal adherence and the calendars measure each day against its own raised goal.
+	The maintenance calories don't change: they come from what you ate and how your weight moved.
 </p>
-<p class="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
+<h3 class="flex items-center gap-2">
+	Activity from your phone
 	<Badge variant="outline">iPhone</Badge>
 	<Badge variant="outline">Android</Badge>
-	The mobile apps can fill in a day's activity calories automatically from Apple Health or Health Connect:
-	those of your workouts, or all active energy including everyday movement (<strong
-		>What counts</strong
-	>
-	in the health settings). On the web, add them yourself in a day's <strong>activity</strong> card. The
-	value is saved with the day, so every device and connected assistant sees the same budget. A value you
-	enter yourself always wins over an import, and an import only replaces a value that came from the same
-	health app.
+</h3>
+<p>
+	The apps can fill in a day's activity calories from Apple Health or Health Connect: only those of
+	your workouts, or all active energy including everyday movement (<strong>What counts</strong> in
+	the health settings). On the web, you enter them in a day's <strong>activity</strong> section. The value
+	is saved with the day, so every device sees the same budget. A value you entered yourself is never replaced
+	by an import.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Maintenance calories</h2>
-<p class="mb-6">
-	The <strong>Maintenance</strong> page estimates how many calories you burn a day from your actual logged
-	intake and your weight trend over a date range — pick a preset (2, 4, 8 or 12 weeks) or a custom range.
-	It splits your weight change into fat and muscle using the body-composition slider (lean mass changes
-	more slowly, so this affects the estimate), and shows the breakdown alongside the result.
+<h2>Maintenance calories</h2>
+<p>
+	The <strong>Maintenance</strong> page works out how many calories you need to keep your weight. It doesn't
+	use a formula with your age and height, but what you logged and how your weight moved: if you ate 2000
+	kcal a day and lost weight, you burn more than 2000.
 </p>
-<p class="mb-6">
-	The estimate gets more reliable the more consistently you both log food and weigh in over the
-	range — a warning appears when coverage is too low to trust the number. It's meant to be
-	recalculated every few weeks as new data comes in, not set once and forgotten.
+
+<HelpShot
+	name="maintenance"
+	alt="The maintenance calculator with its result and range"
+	marks={['period', 'ratio', 'result', 'range']}
+>
+	<li>
+		<strong>Period.</strong> How many weeks to look back. Four or more give a steadier result than two.
+		On the web you can also pick the dates.
+	</li>
+	<li>
+		<strong>Muscle and fat.</strong> How much of the weight change was muscle. It matters because a kilo
+		of fat holds about four times the energy of a kilo of muscle. If you don't know, leave it at 30 and
+		70%.
+	</li>
+	<li><strong>Result.</strong> What you burned per day, on average.</li>
+	<li>
+		<strong>Likely between.</strong> How sure the result is. The more often you weigh yourself, the narrower
+		it gets.
+	</li>
+</HelpShot>
+
+<p>
+	The estimate is only as good as your log. A warning appears when too many days have no food
+	logged. Calculate it again every few weeks, because what you burn changes with your weight. The
+	studies behind it are listed in
+	<a href="/help/insights#studies">Insights &amp; statistics</a>.
 </p>

@@ -26,6 +26,7 @@
 					"showActivityWidget": true,
 					"showNotesWidget": true,
 					"showRecipeSuggestionsWidget": false,
+					"showRatingPromptWidget": false,
 					"widgetOrder": [
 						"fasting",
 						"activity",
@@ -140,6 +141,7 @@
 					"showActivityWidget": true,
 					"showNotesWidget": true,
 					"showRecipeSuggestionsWidget": true,
+					"showRatingPromptWidget": true,
 					"widgetOrder": [
 						"fasting",
 						"water",
@@ -274,6 +276,7 @@
 					"showActivityWidget": true,
 					"showNotesWidget": true,
 					"showRecipeSuggestionsWidget": false,
+					"showRatingPromptWidget": false,
 					"widgetOrder": [
 						"fasting",
 						"activity",

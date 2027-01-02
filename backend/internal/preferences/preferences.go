@@ -46,6 +46,7 @@ func Default() *js.Object {
 		"showActivityWidget", true,
 		"showNotesWidget", true,
 		"showRecipeSuggestionsWidget", true,
+		"showRatingPromptWidget", true,
 		"widgetOrder", []string{
 			"fasting", "water", "activity", "notes", "day-properties", "chart", "favorites", "recipe-suggestions",
 			"supplements", "weight", "meal-breakdown", "top-foods", "sleep", "summary", "daylog",

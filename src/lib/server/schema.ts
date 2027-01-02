@@ -702,6 +702,8 @@ export const userPreferences = pgTable(
 		showActivityWidget: boolean('show_activity_widget').notNull().default(true),
 		showNotesWidget: boolean('show_notes_widget').notNull().default(true),
 		showRecipeSuggestionsWidget: boolean('show_recipe_suggestions_widget').notNull().default(true),
+		// "How was it?" under the headline of Today; it has no place in widget_order.
+		showRatingPromptWidget: boolean('show_rating_prompt_widget').notNull().default(true),
 		widgetOrder: text('widget_order')
 			.array()
 			.notNull()

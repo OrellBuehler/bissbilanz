@@ -3,6 +3,7 @@ import ClipboardList from '@lucide/svelte/icons/clipboard-list';
 import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
 import Utensils from '@lucide/svelte/icons/utensils';
 import CookingPot from '@lucide/svelte/icons/cooking-pot';
+import CalendarDays from '@lucide/svelte/icons/calendar-days';
 import Target from '@lucide/svelte/icons/target';
 import HeartPulse from '@lucide/svelte/icons/heart-pulse';
 import Dumbbell from '@lucide/svelte/icons/dumbbell';
@@ -71,6 +72,13 @@ export const helpGuides: HelpGuide[] = [
 		platforms: ['web', 'ios', 'android'],
 		title: () => m.help_guide_recipes_title(),
 		summary: () => m.help_guide_recipes_summary()
+	},
+	{
+		slug: 'meal-plan',
+		icon: CalendarDays,
+		platforms: ['web', 'ios', 'android'],
+		title: () => m.help_guide_meal_plan_title(),
+		summary: () => m.help_guide_meal_plan_summary()
 	},
 	{
 		slug: 'goals-maintenance',

@@ -62,6 +62,10 @@ export const preferencesUpdateSchema = z
 		showActivityWidget: z.boolean().optional(),
 		showNotesWidget: z.boolean().optional(),
 		showRecipeSuggestionsWidget: z.boolean().optional(),
+		showRatingPromptWidget: z.boolean().optional().meta({
+			description:
+				"Whether Today may ask 'How was it?' about yesterday's biggest unrated food or recipe. True by default."
+		}),
 		widgetOrder: z
 			.array(
 				z.enum([

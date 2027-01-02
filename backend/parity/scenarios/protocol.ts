@@ -116,7 +116,13 @@ scenario('pages', async (t) => {
 });
 
 scenario('files of the build', async (t) => {
-	for (const path of ['/robots.txt', '/favicon.svg', '/_app/version.json', '/_app/env.js']) {
+	for (const path of [
+		'/robots.txt',
+		'/favicon.svg',
+		'/help/today-en.png',
+		'/_app/version.json',
+		'/_app/env.js'
+	]) {
 		for (const encoding of ['identity', 'br', 'gzip;q=0.5, br;q=0']) {
 			const [ts, go] = await Promise.all(
 				SIDES.map(async (side) => {

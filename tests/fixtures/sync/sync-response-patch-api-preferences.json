@@ -33,6 +33,7 @@
 					"showActivityWidget": true,
 					"showNotesWidget": true,
 					"showRecipeSuggestionsWidget": false,
+					"showRatingPromptWidget": false,
 					"widgetOrder": [
 						"fasting",
 						"activity",
@@ -159,6 +160,7 @@
 					"showActivityWidget": true,
 					"showNotesWidget": true,
 					"showRecipeSuggestionsWidget": false,
+					"showRatingPromptWidget": false,
 					"widgetOrder": [
 						"fasting",
 						"activity",

@@ -31,6 +31,10 @@ struct Preferences: Codable, Equatable {
     var showNotesWidget: Bool = true
     /// Same "cached row predates this widget" fallback as the two above.
     var showRecipeSuggestionsWidget: Bool = true
+    /// Whether Today may ask "How was it?" (`showsRatingPrompt`). Nil on a
+    /// cached row or an older server that predates it, and in Local mode until
+    /// it is switched.
+    var showRatingPromptWidget: Bool? = nil
     let widgetOrder: [String]
     let startPage: String
     let favoriteTapAction: String
@@ -101,6 +105,10 @@ struct Preferences: Codable, Equatable {
     var chatAutoApproveLibraryChanges: Bool? = nil
     var chatAutoApproveBulkChanges: Bool? = nil
     var chatAutoApprovePreferences: Bool? = nil
+
+    var showsRatingPrompt: Bool {
+        showRatingPromptWidget ?? true
+    }
 
     static let aiTaskProcessorAssistant = "assistant"
     static let aiTaskProcessorDevice = "device"
@@ -222,7 +230,7 @@ extension Preferences {
         case showChartWidget, showFavoritesWidget, showSupplementsWidget, showWeightWidget
         case showMealBreakdownWidget, showTopFoodsWidget, showSleepWidget
         case showFastingWidget, showDayPropertiesWidget, showRecipeSuggestionsWidget
-        case showWaterWidget, showActivityWidget, showNotesWidget
+        case showWaterWidget, showActivityWidget, showNotesWidget, showRatingPromptWidget
         case widgetOrder, startPage, favoriteTapAction, favoriteMealAssignmentMode
         case visibleNutrients, biologicalSex, locale, timeZone, waterGoalMl
         case activityGoalAdjustment, activityCreditPercent
@@ -252,6 +260,7 @@ extension Preferences {
             ?? showDayPropertiesWidget
         showRecipeSuggestionsWidget =
             try container.decodeIfPresent(Bool.self, forKey: .showRecipeSuggestionsWidget) ?? true
+        showRatingPromptWidget = try container.decodeIfPresent(Bool.self, forKey: .showRatingPromptWidget)
         widgetOrder = try container.decode([String].self, forKey: .widgetOrder)
         startPage = try container.decode(String.self, forKey: .startPage)
         favoriteTapAction = try container.decode(String.self, forKey: .favoriteTapAction)
@@ -299,6 +308,7 @@ extension Preferences {
         try container.encode(showActivityWidget, forKey: .showActivityWidget)
         try container.encode(showNotesWidget, forKey: .showNotesWidget)
         try container.encode(showRecipeSuggestionsWidget, forKey: .showRecipeSuggestionsWidget)
+        try container.encodeIfPresent(showRatingPromptWidget, forKey: .showRatingPromptWidget)
         try container.encode(widgetOrder, forKey: .widgetOrder)
         try container.encode(startPage, forKey: .startPage)
         try container.encode(favoriteTapAction, forKey: .favoriteTapAction)
@@ -425,6 +435,7 @@ struct PreferencesUpdate: Codable {
     var showActivityWidget: Bool?
     var showNotesWidget: Bool?
     var showRecipeSuggestionsWidget: Bool?
+    var showRatingPromptWidget: Bool?
     var widgetOrder: [String]?
     var startPage: String?
     var favoriteTapAction: String?
@@ -465,7 +476,7 @@ extension PreferencesUpdate {
         case showChartWidget, showFavoritesWidget, showSupplementsWidget, showWeightWidget
         case showMealBreakdownWidget, showTopFoodsWidget, showSleepWidget
         case showFastingWidget, showDayPropertiesWidget, showRecipeSuggestionsWidget
-        case showWaterWidget, showActivityWidget, showNotesWidget
+        case showWaterWidget, showActivityWidget, showNotesWidget, showRatingPromptWidget
         case widgetOrder, startPage, favoriteTapAction, favoriteMealAssignmentMode
         case visibleNutrients, biologicalSex, locale, timeZone, favoriteMealTimeframes, waterGoalMl
         case activityGoalAdjustment, activityCreditPercent
@@ -491,6 +502,7 @@ extension PreferencesUpdate {
         showActivityWidget = try container.decodeIfPresent(Bool.self, forKey: .showActivityWidget)
         showNotesWidget = try container.decodeIfPresent(Bool.self, forKey: .showNotesWidget)
         showRecipeSuggestionsWidget = try container.decodeIfPresent(Bool.self, forKey: .showRecipeSuggestionsWidget)
+        showRatingPromptWidget = try container.decodeIfPresent(Bool.self, forKey: .showRatingPromptWidget)
         widgetOrder = try container.decodeIfPresent([String].self, forKey: .widgetOrder)
         startPage = try container.decodeIfPresent(String.self, forKey: .startPage)
         favoriteTapAction = try container.decodeIfPresent(String.self, forKey: .favoriteTapAction)
@@ -543,6 +555,7 @@ extension PreferencesUpdate {
         try container.encodeIfPresent(showActivityWidget, forKey: .showActivityWidget)
         try container.encodeIfPresent(showNotesWidget, forKey: .showNotesWidget)
         try container.encodeIfPresent(showRecipeSuggestionsWidget, forKey: .showRecipeSuggestionsWidget)
+        try container.encodeIfPresent(showRatingPromptWidget, forKey: .showRatingPromptWidget)
         try container.encodeIfPresent(widgetOrder, forKey: .widgetOrder)
         try container.encodeIfPresent(startPage, forKey: .startPage)
         try container.encodeIfPresent(favoriteTapAction, forKey: .favoriteTapAction)

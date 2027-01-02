@@ -5,6 +5,7 @@ export const HELP_SLUGS = [
 	'scanning',
 	'food-database',
 	'recipes',
+	'meal-plan',
 	'goals-maintenance',
 	'body-tracking',
 	'training',

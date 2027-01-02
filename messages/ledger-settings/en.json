@@ -11,6 +11,7 @@
 	"ledger_settings_count_of": "{count} of {total}",
 	"ledger_settings_dashboard_layout": "Dashboard layout",
 	"ledger_settings_dashboard_layout_desc": "Drag to reorder the sections of Today. Switch one off to hide it.",
+	"ledger_settings_rating_prompt_desc": "Asks about yesterday's biggest meal without a rating. Always at the top.",
 	"ledger_settings_today_figure": "Big number on Today",
 	"ledger_settings_today_figure_desc": "What the large number at the top of Today shows. The other two figures appear below it.",
 	"ledger_settings_today_figure_remaining": "Calories left",

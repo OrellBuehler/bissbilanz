@@ -13312,6 +13312,10 @@
 					"showRecipeSuggestionsWidget": {
 						"type": "boolean"
 					},
+					"showRatingPromptWidget": {
+						"description": "Whether Today may ask 'How was it?' about yesterday's biggest unrated food or recipe. True by default.",
+						"type": "boolean"
+					},
 					"widgetOrder": {
 						"type": "array",
 						"items": {
@@ -20004,6 +20008,10 @@
 						"type": "boolean"
 					},
 					"showRecipeSuggestionsWidget": {
+						"type": "boolean"
+					},
+					"showRatingPromptWidget": {
+						"description": "Whether Today may ask 'How was it?' about yesterday's biggest unrated food or recipe. The card sits below the headline and has no key in widgetOrder. The server always sends it; treat absent as true.",
 						"type": "boolean"
 					},
 					"widgetOrder": {

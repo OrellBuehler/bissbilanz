@@ -11,6 +11,7 @@ import LoggingEn from './en/logging.svelte';
 import ScanningEn from './en/scanning.svelte';
 import FoodDatabaseEn from './en/food-database.svelte';
 import RecipesEn from './en/recipes.svelte';
+import MealPlanEn from './en/meal-plan.svelte';
 import GoalsMaintenanceEn from './en/goals-maintenance.svelte';
 import BodyTrackingEn from './en/body-tracking.svelte';
 import TrainingEn from './en/training.svelte';
@@ -25,6 +26,7 @@ import LoggingDe from './de/logging.svelte';
 import ScanningDe from './de/scanning.svelte';
 import FoodDatabaseDe from './de/food-database.svelte';
 import RecipesDe from './de/recipes.svelte';
+import MealPlanDe from './de/meal-plan.svelte';
 import GoalsMaintenanceDe from './de/goals-maintenance.svelte';
 import BodyTrackingDe from './de/body-tracking.svelte';
 import TrainingDe from './de/training.svelte';
@@ -40,6 +42,7 @@ export const helpContent: Record<string, { en: Component; de: Component }> = {
 	scanning: { en: ScanningEn, de: ScanningDe },
 	'food-database': { en: FoodDatabaseEn, de: FoodDatabaseDe },
 	recipes: { en: RecipesEn, de: RecipesDe },
+	'meal-plan': { en: MealPlanEn, de: MealPlanDe },
 	'goals-maintenance': { en: GoalsMaintenanceEn, de: GoalsMaintenanceDe },
 	'body-tracking': { en: BodyTrackingEn, de: BodyTrackingDe },
 	training: { en: TrainingEn, de: TrainingDe },

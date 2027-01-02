@@ -2136,7 +2136,7 @@
     <string name="balance_verdict_above">zu viel</string>
     <string name="balance_note">Gezählt nach Labels und Zutaten, für geplante Tage. Ein Fertiggericht mit Gemüse zählt als eine Portion.</string>
     <string name="balance_source">Quelle: Schweizer Ernährungsempfehlungen 2024, BLV und SGE</string>
-    <string name="balance_source_url">https://www.blv.admin.ch/blv/de/home/lebensmittel-und-ernaehrung/ernaehrung/empfehlungen-informationen/schweizer-ernaehrungsempfehlungen.html</string>
+    <string name="balance_source_url">https://www.blv.admin.ch/de/ernaehrung-erwachsene</string>
     <string name="balance_empty">Plane zuerst Gerichte aus deinen Lebensmitteln und Rezepten.</string>
     <string name="fill_title">Lücken füllen</string>
     <string name="fill_eyebrow">KW %1$d · %2$s</string>

@@ -102,6 +102,19 @@ class WorkflowUITestCase: XCTestCase {
         }
     }
 
+    /// Swipes [row] to the left and taps [action] under it; a full swipe runs the action by itself
+    /// and takes the row away. The simulator sometimes loses a swipe (in the recording the row
+    /// does not move at all), so a row that shows no action is swiped again, three times at most.
+    func swipe(_ row: XCUIElement, andTap action: XCUIElement) {
+        for _ in 0 ..< 3 where row.exists {
+            row.swipeLeft()
+            if action.waitForExistence(timeout: 3) {
+                action.tap()
+                return
+            }
+        }
+    }
+
     private func isTappable(_ element: XCUIElement) -> Bool {
         guard element.exists, element.isHittable else { return false }
         let tab = self.element("tab.home")

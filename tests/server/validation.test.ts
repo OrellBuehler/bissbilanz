@@ -261,6 +261,17 @@ describe('validation schemas', () => {
 		expect(preferencesUpdateSchema.safeParse({}).success).toBe(true);
 	});
 
+	test('preferencesUpdateSchema takes only a boolean for showRatingPromptWidget', () => {
+		expect(preferencesUpdateSchema.safeParse({ showRatingPromptWidget: false }).data).toEqual({
+			showRatingPromptWidget: false
+		});
+		for (const value of ['false', 0, null]) {
+			expect(preferencesUpdateSchema.safeParse({ showRatingPromptWidget: value }).success).toBe(
+				false
+			);
+		}
+	});
+
 	test('preferencesUpdateSchema accepts each chat approval on its own and rejects a non-boolean', () => {
 		for (const key of [
 			'chatAutoApproveAll',

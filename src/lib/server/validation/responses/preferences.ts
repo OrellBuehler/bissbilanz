@@ -39,6 +39,10 @@ const preferencesSchema = z
 		showActivityWidget: z.boolean(),
 		showNotesWidget: z.boolean(),
 		showRecipeSuggestionsWidget: z.boolean(),
+		showRatingPromptWidget: z.boolean().optional().meta({
+			description:
+				"Whether Today may ask 'How was it?' about yesterday's biggest unrated food or recipe. The card sits below the headline and has no key in widgetOrder. The server always sends it; treat absent as true."
+		}),
 		widgetOrder: z.array(z.string()),
 		mealOrder: z.array(z.string()),
 		startPage: z.string(),
