@@ -70,6 +70,8 @@ type WebTransaction struct {
 	// Link connects the identity to the signed-in UserID instead of signing in.
 	Link   bool
 	UserID string
+	// ReturnTo is where a sign-in leads other than Today.
+	ReturnTo string
 }
 
 var webTransactions = newTTLStore[WebTransaction](10 * time.Minute)

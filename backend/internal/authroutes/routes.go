@@ -10,13 +10,14 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/auth"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/signin"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/weburl"
 )
 
 const maxFieldLength = 2048
 
-var sessionCookie = regexp.MustCompile(`session=([^;]+)`)
+var sessionCookie = regexp.MustCompile(`(?:^|;\s*)session=([^;]+)`)
 
 func Routes(r *web.Router) {
 	r.Handle("/api/oauth/authorize", web.Methods{GET: authorize})
@@ -101,7 +102,7 @@ func authorize(e *web.Event) (*web.Response, error) {
 		return nil, oauthError("unregistered_redirect_uri", redirectURI)
 	}
 
-	login := web.Redirect(302, withQuery("/", "redirect", e.URL.Pathname+e.URL.Search))
+	login := web.Redirect(302, signin.PathFor(withQuery("/login", "redirect", e.URL.Pathname+e.URL.Search), e.Locale))
 	match := sessionCookie.FindStringSubmatch(e.Header("Cookie"))
 	if match == nil {
 		return nil, login

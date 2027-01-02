@@ -38,7 +38,7 @@
 	let browserHasPasskeys = $state(true);
 
 	const passkeys = $derived(data.passkeys && browserHasPasskeys);
-	const app = $derived(data.app ?? undefined);
+	const origin = $derived({ app: data.app ?? undefined, redirect: data.returnTo });
 
 	onMount(() => {
 		browserHasPasskeys = browserSupportsWebAuthn();
@@ -62,7 +62,11 @@
 	const submit = (event: SubmitEvent) => {
 		event.preventDefault();
 		void signIn('form', () =>
-			authRequest('POST', creating ? 'local/register' : 'local/login', { username, password, app })
+			authRequest('POST', creating ? 'local/register' : 'local/login', {
+				username,
+				password,
+				...origin
+			})
 		);
 	};
 
@@ -128,7 +132,7 @@
 							variant="outline"
 							size="lg"
 							class="relative w-full max-[359px]:pl-12"
-							onclick={() => login(provider)}
+							onclick={() => login(provider, data.returnTo)}
 						>
 							<ProviderIcon {provider} class="absolute left-5 size-5" />
 							<span>{providerLabels[provider]?.() ?? provider}</span>
@@ -140,7 +144,7 @@
 							size="lg"
 							class="relative w-full max-[359px]:pl-12"
 							disabled={busy !== null}
-							onclick={() => signIn('passkey', () => signInWithPasskey(app))}
+							onclick={() => signIn('passkey', () => signInWithPasskey(origin))}
 						>
 							{#if busy === 'passkey'}
 								<LoaderCircle class="absolute left-5 size-5 animate-spin" />

@@ -75,10 +75,15 @@ const usePasskey = async (optionsPath: string) => {
 	return passkeyDialog(() => startAuthentication({ optionsJSON: options.data }));
 };
 
-export async function signInWithPasskey(app?: string): Promise<AuthResult<SignInResult>> {
+/** Where the sign-in page was opened from, as its address says. */
+export type SignInOrigin = { app?: string; redirect?: string };
+
+export async function signInWithPasskey(
+	origin: SignInOrigin = {}
+): Promise<AuthResult<SignInResult>> {
 	const passkey = await usePasskey('passkey/options');
 	if (!passkey.ok) return passkey;
-	return authRequest('POST', 'passkey/login', { passkey: passkey.data, app });
+	return authRequest('POST', 'passkey/login', { passkey: passkey.data, ...origin });
 }
 
 export async function confirmWithPasskey(): Promise<AuthResult<unknown>> {

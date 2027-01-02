@@ -1,6 +1,7 @@
 import type { Cookies } from '@sveltejs/kit';
 import { randomBytes } from 'node:crypto';
 import { baseLocale, isLocale, localizeHref } from '$lib/paraglide/runtime';
+import { returnAddress } from '$lib/auth-rules';
 import { createTtlStore } from '../auth-transactions';
 import type { User } from '../db';
 import { config } from '../env';
@@ -14,9 +15,12 @@ const SIGN_IN_TTL_MS = 10 * 60 * 1000;
 const MAX_CODE_ATTEMPTS = 5;
 const SECOND_FACTOR_COOKIE = 'signin_2fa';
 
-/** Where a sign-in ends: a cookie in this browser, or a one-time code for the app. */
+/**
+ * Where a sign-in ends: a cookie in this browser, which then goes to `returnTo` or Today, or
+ * a one-time code for the app.
+ */
 export type SignInDestination =
-	{ kind: 'web' } | { kind: 'app'; state: string; codeChallenge?: string };
+	{ kind: 'web'; returnTo?: string } | { kind: 'app'; state: string; codeChallenge?: string };
 
 type AppSignIn = { state: string; codeChallenge: string };
 
@@ -48,9 +52,18 @@ export function startAppSignIn(input: AppSignIn): string {
 
 export const isAppSignInOpen = (id: string): boolean => appSignIns.peek(id) !== undefined;
 
-/** The destination a request from the sign-in page names, `app` being the id above. */
-export function destinationFor(app: string | undefined): SignInDestination {
-	if (app === undefined) return { kind: 'web' };
+/**
+ * The destination a request from the sign-in page names, `app` being the id above and
+ * `redirect` the one in the page's address.
+ */
+export function destinationFor({
+	app,
+	redirect
+}: {
+	app?: string;
+	redirect?: string;
+}): SignInDestination {
+	if (app === undefined) return { kind: 'web', returnTo: returnAddress(redirect) };
 	const signIn = appSignIns.peek(app);
 	if (!signIn) throw new AuthError('expired');
 	return { kind: 'app', ...signIn };
@@ -98,7 +111,7 @@ async function finish(input: {
 		return { location: appCallbackUrl(destination.state, { code }), external: true };
 	}
 	await startSession(input);
-	return { location: pathFor('/home', input.locale), external: false };
+	return { location: destination.returnTo ?? pathFor('/home', input.locale), external: false };
 }
 
 /** Remembers a sign-in that still owes its second factor and returns its ticket. */

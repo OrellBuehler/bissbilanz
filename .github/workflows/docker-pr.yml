@@ -87,6 +87,13 @@ jobs:
           docker logs bissbilanz-smoke
           exit 1
 
+      # Docker Desktop gives localhost an IPv6 address first, where nothing listens.
+      - name: Run the healthcheck of the image where localhost is IPv6
+        run: |
+          check="$(docker inspect --format '{{index .Config.Healthcheck.Test 1}}' bissbilanz-smoke)"
+          docker run --rm --network host --add-host localhost:::1 \
+            --entrypoint sh "$IMAGE_TAG" -c "$check"
+
       # The commands docs/self-hosting.md gives, in the image people run.
       - name: Create an account on the command line and sign in with it
         run: |
