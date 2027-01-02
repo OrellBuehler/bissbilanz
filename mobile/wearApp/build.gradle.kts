@@ -3,7 +3,10 @@ plugins {
     alias(libs.plugins.kotlinAndroid)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.sentry)
 }
+
+val sentryAuthToken = System.getenv("SENTRY_AUTH_TOKEN")
 
 val appVersion = (findProperty("APP_VERSION") as? String)?.trimStart('v') ?: "dev"
 val buildNumber = (findProperty("BUILD_NUMBER") as? String)?.toIntOrNull() ?: 0
@@ -53,7 +56,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Google Play limits apps with more than 10 MB of unoptimized DEX, watches included.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             if (System.getenv("ANDROID_KEYSTORE_FILE") != null) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -112,4 +118,14 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.compose.ui.test.junit4)
+}
+
+sentry {
+    org.set("orells-organization")
+    projectName.set("bissbilanz")
+    authToken.set(sentryAuthToken)
+    includeProguardMapping.set(true)
+    autoUploadProguardMapping.set(!sentryAuthToken.isNullOrBlank())
+    autoInstallation { enabled.set(false) }
+    tracingInstrumentation { enabled.set(false) }
 }

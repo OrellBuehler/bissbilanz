@@ -16,7 +16,7 @@ cd mobile && ./gradlew :shared:ktlintCheck :androidApp:ktlintCheck
 
 - **Shared module** (`mobile/shared/`): KMP code shared between Android and iOS — models, API client, repositories, auth, DI
 - **Android app** (`mobile/androidApp/`): Jetpack Compose UI with Material 3
-- **Wear OS app** (`mobile/wearApp/`): Compose for Wear OS, talks to `mobile/wearProtocol` for phone communication
+- **Wear OS app** (`mobile/wearApp/`): Compose for Wear OS, talks to `mobile/wearProtocol` for phone communication. Release builds are optimized by R8 like the phone app's (Google Play requires it above 10 MB of DEX), so code that looks a class up by name needs a keep rule
 - **iOS app** (`mobile/iosApp/`): SwiftUI, project generated with XcodeGen (`project.yml`); includes widgets and an Apple Watch app target
 - Use `expect`/`actual` for platform-specific implementations (HTTP engine, secure storage, SHA-256)
 - Use Koin for dependency injection
