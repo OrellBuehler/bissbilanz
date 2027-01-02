@@ -19,7 +19,7 @@ final class LogFoodWorkflowTests: WorkflowUITestCase {
 
         tap(mealOnToday("Dinner", containing: oats.name), "the Dinner rows")
         tap(dayLogRow(oats.name, calories: oats.calories * 2), "the day log row of 2 servings")
-        tap(element("stepper.plus"), "More on the entry's servings")
+        stepServings(to: 2.5)
         tap(button(labeled: "Save"), "Save on the entry")
         waitFor(dayLogRow(oats.name, calories: oats.calories * 2.5), "the day log row of 2.5 servings")
         back()

@@ -23,7 +23,7 @@ final class TypeServingsWorkflowTests: WorkflowUITestCase {
 
         let done = waitFor(button(labeled: "Done"), "Done above the keyboard")
         XCTAssertLessThanOrEqual(done.frame.maxY, logButton.frame.minY, "Done should sit above the log button")
-        tap(element("stepper.plus"), "More on the servings with the keyboard up")
+        stepServings(to: 3.5)
         XCTAssertEqual(servings.value as? String, "3.5", "the servings after typing and stepping")
 
         attachScreenshot("Servings typed with the keyboard up")
