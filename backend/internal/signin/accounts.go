@@ -216,6 +216,11 @@ func RegisterLocalAccount(ctx context.Context, username, password, locale string
 	if !app.Config().LocalAccounts.Signup {
 		return nil, refuse("signup_closed")
 	}
+	return CreateLocalAccount(ctx, username, password, locale)
+}
+
+// CreateLocalAccount makes an account whatever the sign-up switch says.
+func CreateLocalAccount(ctx context.Context, username, password, locale string) (*db.UsersRow, error) {
 	subject, err := requireUsername(username)
 	if err != nil {
 		return nil, err
@@ -304,16 +309,20 @@ func AddPassword(ctx context.Context, userID, username, password string) error {
 }
 
 // ChangePassword also ends every other way in that the old password may have
-// opened: web sessions but the one given, and the apps' tokens.
+// opened: web sessions but the one given, if any, and the apps' tokens.
 func ChangePassword(ctx context.Context, userID, username, password, keepSessionID string) error {
 	if err := requirePassword(password, username); err != nil {
 		return err
 	}
 	hash := HashPassword(password)
+	sessions := db.F("delete from sessions where user_id = ?", userID)
+	if keepSessionID != "" {
+		sessions = db.F("delete from sessions where user_id = ? and id <> ?", userID, keepSessionID)
+	}
 	return app.DB().Tx(ctx, func(tx *db.Tx) error {
 		for _, stmt := range []db.Frag{
 			db.F("update local_credentials set password_hash = ?, password_changed_at = ? where user_id = ?", hash, clock.Now(), userID),
-			db.F("delete from sessions where user_id = ? and id <> ?", userID, keepSessionID),
+			sessions,
 			db.F("delete from oauth_tokens where user_id = ? and client_id = ?", userID, auth.MobileClientID),
 		} {
 			if _, err := db.Exec(ctx, tx, stmt); err != nil {

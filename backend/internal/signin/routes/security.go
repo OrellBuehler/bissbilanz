@@ -255,7 +255,7 @@ func disableTotp(e *web.Event, user *db.UsersRow, session *db.SessionsRow) (*web
 	if err := signin.RequireConfirmation(e.Ctx(), session); err != nil {
 		return nil, err
 	}
-	if err := signin.DisableSecondFactor(e.Ctx(), user.ID); err != nil {
+	if _, err := signin.DisableSecondFactor(e.Ctx(), user.ID); err != nil {
 		return nil, err
 	}
 	return ok(), nil

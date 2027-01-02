@@ -10,8 +10,6 @@ export type Profile = {
 	name: string;
 	env?: Record<string, string | undefined>;
 	now?: string;
-	/** The Go server starts a page server, as in production; without one, what is not ported answers 501. */
-	pages?: boolean;
 };
 
 /** Where the Go server notes the lines it ran. */
@@ -87,7 +85,7 @@ export class Server {
 			PARITY_UPSTREAM: upstream.url[side],
 			PARITY_UPSTREAM_H2: upstream.h2[side],
 			PARITY_SHIFT_MS: String(shift),
-			PAGES_COMMAND: profile.pages && side === 'go' ? ts.join(' ') : undefined,
+			WEB_DIR: side === 'go' ? tsBuild() : undefined,
 			GOCOVERDIR: LINES_DIR,
 			DATABASE_POOL_MAX: oneConnection.has(side) ? '1' : undefined,
 			...profile.env

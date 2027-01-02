@@ -137,6 +137,24 @@ func providers(e *web.Event) (*web.Response, error) {
 	)), nil
 }
 
+// signInOptions is what the sign-in pages show in this browser.
+func signInOptions(e *web.Event) (*web.Response, error) {
+	app_, byApp := e.Query().Get("app")
+	providers := []string{}
+	if !byApp {
+		providers = signin.EnabledProviderIDs()
+	}
+	local := app.Config().LocalAccounts
+	ticket, _ := e.Cookies.Get(signin.SecondFactorCookie)
+	return web.JSON(js.NewObject(
+		"appExpired", byApp && !signin.IsAppSignInOpen(app_),
+		"providers", providers,
+		"localAccounts", js.NewObject("enabled", local.Enabled, "signup", local.Signup),
+		"passkeys", signin.PasskeysAvailable(),
+		"secondFactor", signin.IsSecondFactorPending(ticket),
+	)), nil
+}
+
 func me(e *web.Event) (*web.Response, error) {
 	nobody := web.JSON(js.NewObject("user", nil))
 	token, _ := e.Cookies.Get("session")

@@ -174,14 +174,18 @@ func EnableSecondFactor(ctx context.Context, userID, code string) ([]string, err
 	return codes, err
 }
 
-func DisableSecondFactor(ctx context.Context, userID string) error {
-	return app.DB().Tx(ctx, func(tx *db.Tx) error {
-		if _, err := db.Exec(ctx, tx, db.F("delete from totp_credentials where user_id = ?", userID)); err != nil {
+// DisableSecondFactor says whether there was one.
+func DisableSecondFactor(ctx context.Context, userID string) (bool, error) {
+	var removed int64
+	err := app.DB().Tx(ctx, func(tx *db.Tx) error {
+		var err error
+		if removed, err = db.Exec(ctx, tx, db.F("delete from totp_credentials where user_id = ?", userID)); err != nil {
 			return err
 		}
-		_, err := db.Exec(ctx, tx, db.F("delete from recovery_codes where user_id = ?", userID))
+		_, err = db.Exec(ctx, tx, db.F("delete from recovery_codes where user_id = ?", userID))
 		return err
 	})
+	return removed > 0, err
 }
 
 func RenewRecoveryCodes(ctx context.Context, userID string) ([]string, error) {

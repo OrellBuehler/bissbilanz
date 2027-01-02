@@ -4,10 +4,11 @@ A drop-in replacement for the server part of Bissbilanz: same address, same envi
 same database, same uploads, same answers down to the byte. The TypeScript code stays the
 authority. Where the two differ, the Go code is wrong.
 
-The Go server answers the API, MCP, sign-in and uploads and passes everything else, the web pages,
-on to the SvelteKit server. It starts that server itself with the
-command in `PAGES_COMMAND`, or uses the one running at `PAGES_URL`. Either way it runs with
-`PAGES_ONLY=true` and leaves migrations, clean-ups and workers to Go.
+The Go server answers the API, MCP, sign-in and uploads, and serves the web app that `bun run build`
+made: `WEB_DIR` names the folder with `client` (the files for the browser) and `pages` (the public
+pages as finished HTML, `app.html` for everything the browser renders, `routes.json` with the
+addresses there are). Without it every page answers 501. With arguments the same program is the
+command line of `docs/self-hosting.md`: `go run ./cmd/server account create anna`.
 
 The plan, how sameness is proven and the known differences are in `docs/plans/go-backend.md`.
 
@@ -42,7 +43,6 @@ cd backend && gofmt -l . && go vet ./... && go test ./...
 bun backend/tools/package-map.ts [package]        # where each TypeScript file goes
 backend/tools/bun.sh --preload ./backend/tools/vectors/preload.ts backend/tools/vectors/<name>.ts   # record answers
 backend/tools/worktree.sh foods                   # a checkout to work in beside others
-backend/trial/trial.sh --host USER@SERVER         # both backends here, on a copy of a server's data
 ```
 
 After a change to the TypeScript code, regenerate what was derived from it:
@@ -50,8 +50,8 @@ After a change to the TypeScript code, regenerate what was derived from it:
 `export-messages.ts` (texts), `export-constants.ts` (reference values, food groups, lowest app
 versions) and every recorder, all in `backend/tools/`, then run everything.
 
-The reference is the Bun of the production image. `backend/tools/bun.sh` runs exactly that one
-without a container, the harness starts the TypeScript server with it, and everything that records
+The reference is the Bun of the Alpine image, in which the TypeScript server ran in production.
+`backend/tools/bun.sh` runs exactly that one without a container, the harness starts the TypeScript server with it, and everything that records
 answers has to use it too: another build of Bun gives other last digits for `Math.sin` and
 `Math.atan2`.
 
@@ -93,6 +93,8 @@ emoji, zero and huge numbers.
 - Another environment or time of day: `profile: { name, env, now }`. Each profile starts two more
   servers, so share them; name one profile per purpose.
 - Keep a file's run below ten seconds. No fixed sleeps.
+- Of a page only what it says is compared, with its status, language, policy and cookies: the
+  TypeScript server renders it for the request, the Go server sends the file of the build.
 
 ## How the code is laid out
 
@@ -116,6 +118,8 @@ not need each other in circles. Keep to it. `internal/weight` is the model of a 
 | `outbound`                                                       | every request to another server                                                                                     |
 | `report`                                                         | Sentry; background work runs in `report.Go`, or in `report.Guard` where its caller waits                            |
 | `app`                                                            | the open database and the configuration                                                                             |
+| `pages`                                                          | the built web app                                                                                                   |
+| `cli`                                                            | the commands for accounts and admins (`scripts/account.ts`, `scripts/admin.ts`)                                     |
 | `dates`, `nutrition`, `nutrients`, `labels`, `meals`, `schedule` | shared rules                                                                                                        |
 
 ## Rules for porting
@@ -151,7 +155,7 @@ not need each other in circles. Keep to it. `internal/weight` is the model of a 
   the database keep whatever protection they had there.
 - `Promise.all` over queries may run one after the other or in goroutines; the answer must not
   depend on it, and the first error in the original's order wins.
-- **Memory** is short (512 MB on the live server, shared with the page server). A result that grows
+- **Memory** is short (512 MB on the live server). A result that grows
   with the account is not held twice: `db.Each` hands over one row at a time, uploads and stored zip
   entries are parts of the body and must not be written to.
 - Outgoing requests: same URL, method, headers and body, same timeouts and limits, through
