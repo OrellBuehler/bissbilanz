@@ -15,11 +15,13 @@ import com.bissbilanz.android.screenshots.ScreenshotApp
 import com.bissbilanz.android.screenshots.SeededApp
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.api.BissbilanzApi
+import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.spyk
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
@@ -49,7 +51,11 @@ class SettingsSignOutTest {
     val compose = createComposeRule()
 
     private fun openSettings() {
-        GlobalContext.get().get<AppModeManager>().setMode(AppMode.SYNCED)
+        val koin = GlobalContext.get()
+        // Settings asks the server which sign-in buttons to show.
+        val auth = spyk(koin.get<AuthManager>()) { coEvery { fetchLoginProviders() } returns null }
+        koin.loadModules(listOf(module { single<AuthManager> { auth } }))
+        koin.get<AppModeManager>().setMode(AppMode.SYNCED)
         compose.setContent { BissbilanzTheme { SettingsScreen(rememberNavController()) } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Sign out")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Sign out").performScrollTo().performClick()
