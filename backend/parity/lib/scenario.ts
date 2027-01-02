@@ -111,7 +111,6 @@ export const loadScenarios = async () => {
 	return definitions;
 };
 
-/** Set by the HTTP server, not by the backend. */
 const isPage = (answer: Answer) =>
 	answer.headers.get('content-type')?.startsWith('text/html') ?? false;
 
@@ -120,11 +119,13 @@ const isPage = (answer: Answer) =>
  * for the request, the Go server sends the files of the build.
  */
 const shown = (html: string) =>
-	html
-		.replace(/<(script|style)\b[^>]*>.*?<\/\1>/gs, '')
-		.replace(/<link\b[^>]*rel="(modulepreload|stylesheet|preload|manifest)"[^>]*>/g, '')
-		.replace(/<meta\b[^>]*name="(robots|sentry-[\w-]+)"[^>]*>/g, '')
-		.replace(/<!--.*?-->/gs, '')
+	new HTMLRewriter()
+		.on(
+			'script, style, link[rel="modulepreload"], link[rel="stylesheet"], link[rel="preload"], link[rel="manifest"], meta[name="robots"], meta[name^="sentry-"]',
+			{ element: (element) => void element.remove() }
+		)
+		.onDocument({ comments: (comment) => void comment.remove() })
+		.transform(html)
 		.replace(/\s+/g, ' ');
 
 /** A policy without what allows the page's own scripts. */
@@ -149,6 +150,7 @@ const PAGE_HEADERS = new Set([
 	'content-length'
 ]);
 
+/** Set by the HTTP server, not by the backend. */
 const IGNORED_HEADERS = new Set(['date', 'connection', 'keep-alive', 'transfer-encoding']);
 
 const at = (value: unknown, path: string) =>

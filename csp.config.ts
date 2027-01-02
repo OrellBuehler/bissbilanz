@@ -6,7 +6,7 @@ import type { Config } from '@sveltejs/kit/vite';
 type CspDirectives = NonNullable<NonNullable<Config['csp']>['directives']>;
 
 const template = readFileSync(join(import.meta.dirname, 'src/app.html'), 'utf8');
-const inlineScript = template.match(/<script>([^]*?)<\/script>/)![1];
+const inlineScript = template.split('<script>')[1].split('</script>')[0];
 const inlineScriptHash =
 	`sha256-${createHash('sha256').update(inlineScript).digest('base64')}` as const;
 
