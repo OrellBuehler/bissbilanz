@@ -4,7 +4,8 @@ import { browser } from '$app/env';
 import { db } from '$lib/db';
 import type { DexieFood } from '$lib/db/types';
 import { api } from '$lib/api/client';
-import { withOfflineFallback } from './base';
+import { pendingIdsFor } from '$lib/stores/offline-queue';
+import { isRetryableStatus, mustQueue, withOfflineFallback } from './base';
 import { refreshFoodsDelta } from './food-delta';
 import {
 	favoriteFoods,
@@ -17,6 +18,7 @@ import { normalizeLabels } from '$lib/labels';
 import { NO_QUEUE_HEADER } from '$lib/utils/api';
 import type { components, paths } from '$lib/api/generated/schema';
 
+type Food = components['schemas']['Food'];
 type FoodCreate = paths['/api/foods']['post']['requestBody']['content']['application/json'];
 type FoodBatchBody =
 	paths['/api/foods/batch']['post']['requestBody']['content']['application/json'];
@@ -85,6 +87,8 @@ async function removeLocal(ids: string[]) {
 
 async function refreshById(id: string) {
 	try {
+		// A change that still waits is newer than what the server has.
+		if ((await pendingIdsFor('foods')).has(id)) return;
 		const { data } = await api.GET('/api/foods/{id}', {
 			params: { path: { id } }
 		});
@@ -99,7 +103,10 @@ async function refreshById(id: string) {
 	}
 }
 
-async function create(food: FoodCreate) {
+/** `quiet`: the caller tells the user about a write the server refused. */
+type WriteOptions = { quiet?: boolean };
+
+async function create(food: FoodCreate, { quiet }: WriteOptions = {}) {
 	const now = new Date().toISOString();
 	const id = crypto.randomUUID();
 
@@ -172,13 +179,14 @@ async function create(food: FoodCreate) {
 
 	await db.foods.put(dexieFood);
 
-	await withOfflineFallback(() => api.POST('/api/foods', { body: food }), {
+	return withOfflineFallback(() => api.POST('/api/foods', { body: food }), {
 		onSuccess: async (data) => {
 			// The server assigns its own id; drop the optimistic row so the food is not listed twice.
 			if (data.food.id !== id) await db.foods.delete(id);
 			await db.foods.put(data.food as unknown as DexieFood);
 		},
 		revert: () => db.foods.delete(id),
+		quiet,
 		method: 'POST',
 		url: '/api/foods',
 		body: food,
@@ -187,11 +195,11 @@ async function create(food: FoodCreate) {
 	});
 }
 
-async function update(id: string, food: FoodUpdate) {
+async function update(id: string, food: FoodUpdate, { quiet }: WriteOptions = {}) {
 	const now = new Date().toISOString();
 	await db.foods.update(id, { ...food, updatedAt: now });
 
-	await withOfflineFallback(
+	return withOfflineFallback(
 		() =>
 			api.PATCH('/api/foods/{id}', {
 				params: { path: { id } },
@@ -202,6 +210,7 @@ async function update(id: string, food: FoodUpdate) {
 				await db.foods.put(data.food as unknown as DexieFood);
 			},
 			revert: () => refreshById(id),
+			quiet,
 			method: 'PATCH',
 			url: `/api/foods/${id}`,
 			body: food,
@@ -245,23 +254,31 @@ async function setLabels(id: string, labels: string[]): Promise<string[]> {
 	return dropped;
 }
 
-async function deleteFood(id: string) {
-	await db.foods.delete(id);
-
-	await withOfflineFallback(
+/**
+ * A food that is still logged or cooked with is not deleted without `force`: the result then
+ * carries the server's counts. The row stays until the delete is through or queued.
+ */
+async function deleteFood(
+	id: string,
+	{ force = false, quiet }: WriteOptions & { force?: boolean } = {}
+) {
+	const result = await withOfflineFallback(
 		() =>
 			api.DELETE('/api/foods/{id}', {
-				params: { path: { id } }
+				params: force ? { path: { id }, query: { force: true } } : { path: { id } }
 			}),
 		{
 			revert: () => refreshById(id),
+			quiet,
 			method: 'DELETE',
-			url: `/api/foods/${id}`,
+			url: force ? `/api/foods/${id}?force=true` : `/api/foods/${id}`,
 			body: {},
 			affectedTable: 'foods',
 			affectedId: id
 		}
 	);
+	if (result.status !== 'error') await removeLocal([id]);
+	return result;
 }
 
 /**
@@ -363,31 +380,29 @@ async function saveFromSwiss(id: string, lang: SwissLang): Promise<DexieFood | n
 	return food;
 }
 
-/**
- * Online-only calls for the foods page. They hand back the raw API result so the
- * caller can react to specific error codes (duplicate barcode, in-use conflict)
- * and they leave the Dexie mirror to the caller's refresh.
- */
+/** The server's copy, or the one on the device while the server has nothing newer to say. */
+async function forEditing(id: string): Promise<Food | null> {
+	if (await mustQueue()) {
+		const row = await db.foods.get(id);
+		if (row) return row as unknown as Food;
+	}
+	try {
+		const { data, response } = await fetchById(id);
+		if (data) return data.food;
+		if (!isRetryableStatus(response.status)) return null;
+	} catch (err) {
+		if (!(err instanceof TypeError)) throw err;
+	}
+	return ((await db.foods.get(id)) as unknown as Food | undefined) ?? null;
+}
+
+/** Online-only calls: they hand back the raw API result and leave the Dexie mirror to the caller. */
 function duplicates() {
 	return api.GET('/api/foods/duplicates');
 }
 
 function fetchById(id: string) {
 	return api.GET('/api/foods/{id}', { params: { path: { id } } });
-}
-
-function createOnline(body: FoodCreate) {
-	return api.POST('/api/foods', { body });
-}
-
-function updateOnline(id: string, body: FoodUpdate) {
-	return api.PATCH('/api/foods/{id}', { params: { path: { id } }, body });
-}
-
-function deleteOnline(id: string, force = false) {
-	return api.DELETE('/api/foods/{id}', {
-		params: force ? { path: { id }, query: { force: true } } : { path: { id } }
-	});
 }
 
 function fetchOffProduct(barcode: string) {
@@ -468,6 +483,10 @@ function cancelEnrichment(): Promise<FoodEnrichmentStatus> {
 	return enrichmentRequest(() => api.DELETE('/api/foods/enrichment', { headers: noQueue }));
 }
 
+/** Another of the user's foods has the barcode already. */
+export const isDuplicateBarcode = (error: unknown): boolean =>
+	(error as { error?: unknown } | undefined)?.error === 'duplicate_barcode';
+
 export const foodService = {
 	allFoodsPage,
 	foodById,
@@ -492,9 +511,7 @@ export const foodService = {
 	saveFromSwiss,
 	duplicates,
 	fetchById,
-	createOnline,
-	updateOnline,
-	deleteOnline,
+	forEditing,
 	fetchOffProduct,
 	searchOff,
 	searchSwiss,

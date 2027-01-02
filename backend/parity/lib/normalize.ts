@@ -66,7 +66,7 @@ export class Normalizer {
 	/** The chat tells the model the minute, which can turn between the two sides. */
 	private minutes(text: string) {
 		return text.replace(
-			/(Now: (\d{4}-\d\d-\d\d) \(\w+\), )(\d\d:\d\d)(, time zone ([\w/+-]+))/g,
+			/((?:Now|Arrived): (\d{4}-\d\d-\d\d) \(\w+\), )(\d\d:\d\d)(, time zone ([\w/+-]+))/g,
 			(match, head: string, date: string, time: string, tail: string, zone: string) => {
 				const wall = new Intl.DateTimeFormat('sv-SE', {
 					timeZone: zone,

@@ -7,10 +7,14 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.chat.ChatDataRefresher
 import com.bissbilanz.android.chat.ChatOutbox
-import com.bissbilanz.android.chat.ChatPhoto
 import com.bissbilanz.android.chat.ChatRunWatcher
 import com.bissbilanz.android.chat.OutgoingChatMessage
 import com.bissbilanz.android.chat.ViewedDiaryDay
+import com.bissbilanz.android.outbox.DevicePhoto
+import com.bissbilanz.android.outbox.OutboxPhase
+import com.bissbilanz.android.outbox.OutboxResult
+import com.bissbilanz.android.outbox.isOutage
+import com.bissbilanz.android.outbox.retryThroughOutage
 import com.bissbilanz.android.ui.components.message
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.UnauthorizedException
@@ -43,6 +47,7 @@ import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.sync.ConnectivityProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -57,6 +62,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -74,8 +80,18 @@ data class ChatUiState(
     val stopping: Boolean = false,
     /** Held messages whose "Send again" is on its way. */
     val resending: Set<String> = emptySet(),
+    /** What is shown instead of the server's own version, which has not answered yet. */
+    val stale: StaleThread? = null,
 ) {
     val activeRunWorking: Boolean get() = ChatStatus.isWorking(thread?.activeRun?.status)
+}
+
+enum class StaleThread {
+    /** The chat as it was when it was last on screen. */
+    COPY,
+
+    /** Nothing of it is on this device; the user can write all the same. */
+    NO_COPY,
 }
 
 /** Images shared from another app; [unreadable] and [leftOut] say what did not make it. */
@@ -88,8 +104,9 @@ data class SharedChatPhotos(
 /**
  * The assistant chat (`docs/ai-chat.md`): the conversation list and one open conversation,
  * folded from the server's events while the screen is started ([whileVisible]). Messages are
- * sent through the app-wide [ChatOutbox], so a send outlives the screen; on a server with the
- * message queue they can be sent while the assistant answers and wait there.
+ * sent through the app-wide [ChatOutbox], so a send outlives the screen and waits on the device
+ * without the server; on a server with the message queue they can be sent while the assistant
+ * answers and wait there. Without the server a chat shows the copy of the last time.
  */
 @OptIn(ExperimentalUuidApi::class)
 class ChatViewModel(
@@ -104,7 +121,7 @@ class ChatViewModel(
     private val errorReporter: ErrorReporter,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
-    val conversations: StateFlow<List<ChatConversationListItem>?> = chatRepo.conversations
+    val conversations: StateFlow<List<ChatConversationListItem>?> = outbox.conversations
 
     /** Null while unknown (offline, not loaded yet): the composer then stays usable. */
     val capability: StateFlow<ChatCapability?> = prefsRepo.chatCapability
@@ -134,8 +151,8 @@ class ChatViewModel(
      */
     val draftRevision: StateFlow<Int> = _draftRevision.asStateFlow()
 
-    private val _attachments = MutableStateFlow<List<ChatPhoto>>(emptyList())
-    val attachments: StateFlow<List<ChatPhoto>> = _attachments.asStateFlow()
+    private val _attachments = MutableStateFlow<List<DevicePhoto>>(emptyList())
+    val attachments: StateFlow<List<DevicePhoto>> = _attachments.asStateFlow()
 
     /** How many more photos the next message can take: 5 per message, 20 per conversation. */
     val photoRoom: StateFlow<Int> =
@@ -186,7 +203,7 @@ class ChatViewModel(
             combine(outbox.messages, _state.map { it.openId }.distinctUntilChanged()) { outgoing, id -> outgoing to id }
                 .collect { (outgoing, id) -> if (id != null) takeAccepted(id, outgoing) }
         }
-        viewModelScope.launch { outbox.failures.collect { onSendFailed(it) } }
+        viewModelScope.launch { outbox.problems.collect { (id, problem) -> onSendFailed(id, problem) } }
         // With no chat to pick from, shared images go straight to a new one.
         viewModelScope.launch {
             combine(_sharedPhotos, conversations) { shared, list -> shared.takeIf { list != null && list.isEmpty() } }
@@ -207,6 +224,7 @@ class ChatViewModel(
             follow()
         } finally {
             visible = false
+            outbox.onScreen = null
             // The answer goes on without the screen; the diary should not wait for it.
             handOffActiveRun()
         }
@@ -214,17 +232,28 @@ class ChatViewModel(
 
     private suspend fun follow() {
         coroutineScope {
-            launch { loadConversations() }
+            launch {
+                chatRepo.showSavedConversations()
+                loadConversations()
+                retryThroughOutage(connectivity.isOnline, { _state.value.listFailed }) { loadConversations() }
+            }
+            launch {
+                _state.map { state -> state.openId.takeIf { state.stale != null } }.distinctUntilChanged().collectLatest { id ->
+                    if (id != null) retryThroughOutage(connectivity.isOnline, { true }) { reload(id) }
+                }
+            }
             // Today need not announce a chat the user has opened.
             launch { capability.collect { if (it?.available == true) prefsRepo.settleAiUnlock() } }
             _state.map { it.openId }.distinctUntilChanged().collectLatest { id ->
+                outbox.onScreen = id
                 if (id == null) return@collectLatest
                 watcher.stop(id)
-                if (!_state.value.isNew) reload(id)
+                if (!_state.value.isNew) load(id)
                 combine(
                     _state
-                        .map { state -> state.thread?.takeIf { it.conversationId == id }?.let(ChatFolder::isFollowed) == true }
-                        .distinctUntilChanged(),
+                        .map { state ->
+                            state.stale == null && state.thread?.takeIf { it.conversationId == id }?.let(ChatFolder::isFollowed) == true
+                        }.distinctUntilChanged(),
                     followGeneration,
                 ) { followed, _ -> followed }.collectLatest { followed -> if (followed) follow(id) }
             }
@@ -243,7 +272,7 @@ class ChatViewModel(
         try {
             chatRepo.refreshConversations()
             _state.update { it.copy(listFailed = false) }
-            if (!startedNewForEmptyList && _state.value.openId == null && chatRepo.conversations.value.isNullOrEmpty()) {
+            if (!startedNewForEmptyList && _state.value.openId == null && hasNoChats()) {
                 startedNewForEmptyList = true
                 startNew()
             }
@@ -253,6 +282,8 @@ class ChatViewModel(
             report(e)
         }
     }
+
+    private fun hasNoChats() = chatRepo.conversations.value.isNullOrEmpty() && outbox.current().isEmpty()
 
     private suspend fun refreshConversationsQuietly() {
         try {
@@ -265,13 +296,14 @@ class ChatViewModel(
 
     fun open(id: String) {
         if (id == _state.value.openId) return
-        setOpen(id, isNew = false, thread = null)
+        val unsent = outbox.isUnsent(id)
+        setOpen(id, isNew = unsent, thread = if (unsent) ChatThread(id) else null)
     }
 
     /** A new chat, optionally starting with [text] and [photos] in the composer. */
     fun startNew(
         text: String = "",
-        photos: List<ChatPhoto> = emptyList(),
+        photos: List<DevicePhoto> = emptyList(),
     ) {
         val id = Uuid.random().toString()
         savedStateHandle[draftKey(id)] = text
@@ -307,10 +339,10 @@ class ChatViewModel(
         val shared = arriving?.takeIf { it.first == id }?.second ?: return
         if (currentThread(id) == null) return
         arriving = null
-        val chatRoom = conversationRoom(_state.value, outbox.messages.value)
+        val chatRoom = conversationRoom(_state.value, outbox.current())
         val room = (minOf(MAX_PHOTOS_PER_MESSAGE, chatRoom) - _attachments.value.size).coerceAtLeast(0)
         val taken = shared.photos.take(room)
-        _attachments.update { it + taken.map { bytes -> ChatPhoto(Uuid.random().toString(), bytes) } }
+        _attachments.update { it + taken.map { bytes -> DevicePhoto(Uuid.random().toString(), bytes) } }
         if (chatRoom == 0) {
             _messages.tryEmit(R.string.chat_share_chat_full)
         } else if (shared.leftOut || shared.photos.size > taken.size) {
@@ -323,8 +355,10 @@ class ChatViewModel(
     fun startNewWith(messageId: String) {
         val message = outbox.find(messageId) ?: return
         if (message.sending) return
-        outbox.remove(listOf(messageId))
-        startNew(ChatRetry.newChatText(message.text, currentThread(message.conversationId)?.messages.orEmpty()), message.photos)
+        viewModelScope.launch {
+            if (!takeBack(message)) return@launch
+            startNew(ChatRetry.newChatText(message.text, currentThread(message.conversationId)?.messages.orEmpty()), message.photos)
+        }
     }
 
     /** "New chat" under an answer the chat was too long for: the question moves along. */
@@ -380,6 +414,7 @@ class ChatViewModel(
                 stopping = false,
                 followFailed = false,
                 connection = null,
+                stale = null,
             )
         }
     }
@@ -395,27 +430,19 @@ class ChatViewModel(
         title: String,
     ) {
         viewModelScope.launch {
-            try {
-                chatRepo.rename(id, title.trim().take(MAX_TITLE_CHARS).ifEmpty { null })
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                report(e)
-                _messages.emit(R.string.chat_rename_failed)
-            }
+            val result = outbox.rename(id, title.trim().take(MAX_TITLE_CHARS).ifEmpty { null })
+            if (result == OutboxResult.REFUSED) _messages.emit(R.string.chat_rename_failed)
         }
     }
 
     fun delete(id: String) {
         viewModelScope.launch {
-            try {
-                chatRepo.delete(id)
-                savedStateHandle.remove<String>(draftKey(id))
-                if (_state.value.openId == id) close()
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                report(e)
+            if (outbox.delete(id) == OutboxResult.REFUSED) {
                 _messages.emit(R.string.chat_delete_failed)
+                return@launch
             }
+            savedStateHandle.remove<String>(draftKey(id))
+            if (_state.value.openId == id) close()
         }
     }
 
@@ -423,7 +450,7 @@ class ChatViewModel(
     fun retryLoad() {
         val id = _state.value.openId ?: return
         viewModelScope.launch {
-            reload(id)
+            load(id)
             followGeneration.update { it + 1 }
         }
     }
@@ -445,7 +472,7 @@ class ChatViewModel(
     fun attach(photos: List<ByteArray>) {
         val room = photoRoom.value
         if (room <= 0) return
-        _attachments.update { it + photos.take(room).map { bytes -> ChatPhoto(Uuid.random().toString(), bytes) } }
+        _attachments.update { it + photos.take(room).map { bytes -> DevicePhoto(Uuid.random().toString(), bytes) } }
     }
 
     fun removeAttachment(id: String) {
@@ -462,9 +489,15 @@ class ChatViewModel(
             trimmed.isNotEmpty() &&
             trimmed.length <= MAX_TEXT_CHARS &&
             (capability.value?.queue == true || !state.activeRunWorking) &&
-            state.thread.queued.size < MAX_QUEUED_MESSAGES &&
-            outbox.messages.value.none { it.conversationId == state.openId && it.sending } &&
+            !queueFull(state) &&
             ChatProblems.block(capability.value) == null
+    }
+
+    /** The server takes so many messages in a row per chat, those still on this device included. */
+    private fun queueFull(state: ChatUiState): Boolean {
+        val queued = state.thread?.queued.orEmpty()
+        val waiting = outbox.current().count { it.conversationId == state.openId && it.accepted == null }
+        return queued.size + waiting >= MAX_QUEUED_MESSAGES
     }
 
     fun send() {
@@ -472,10 +505,6 @@ class ChatViewModel(
         val conversationId = state.openId ?: return
         val text = draftFor(conversationId).trim()
         if (!canSend(text)) return
-        if (!connectivity.isOnline.value) {
-            _messages.tryEmit(R.string.chat_send_offline)
-            return
-        }
         val message =
             OutgoingChatMessage(
                 id = Uuid.random().toString(),
@@ -491,23 +520,13 @@ class ChatViewModel(
         outbox.send(message)
     }
 
-    fun retry(messageId: String) {
-        if (!connectivity.isOnline.value) {
-            _messages.tryEmit(R.string.chat_send_offline)
-            return
-        }
-        outbox.retry(messageId)
-    }
+    fun retry(messageId: String) = outbox.retry(messageId)
 
     fun retryFailedTurn(prompt: String) {
         val conversationId = _state.value.openId ?: return
         val thread = currentThread(conversationId) ?: return
-        val pending = outbox.messages.value.any { it.conversationId == conversationId }
+        val pending = outbox.current().any { it.conversationId == conversationId }
         ChatRetry.target(thread, pending, blocked = ChatProblems.block(capability.value) != null) ?: return
-        if (!connectivity.isOnline.value) {
-            _messages.tryEmit(R.string.chat_problem_offline)
-            return
-        }
         outbox.send(
             OutgoingChatMessage(
                 id = Uuid.random().toString(),
@@ -529,34 +548,71 @@ class ChatViewModel(
         val message = outbox.find(messageId) ?: return
         if (message.sending) return
         val outcomeUnknown = message.problem == ChatSendProblem.NETWORK || message.problem == ChatSendProblem.UNKNOWN
-        if (!outcomeUnknown) {
-            outbox.remove(listOf(messageId))
-            putBack(message)
-            return
-        }
         viewModelScope.launch {
-            val detail =
-                try {
-                    chatRepo.conversation(message.conversationId)
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    report(e)
-                    _messages.emit(R.string.chat_discard_unverified)
-                    return@launch
+            if (outcomeUnknown) {
+                when (arrived(message)) {
+                    true -> {
+                        outbox.remove(listOf(messageId))
+                        return@launch
+                    }
+                    false -> {}
+                    null -> {
+                        _messages.emit(R.string.chat_discard_unverified)
+                        return@launch
+                    }
                 }
-            outbox.remove(listOf(messageId))
-            if (_state.value.openId == message.conversationId) applyDetail(message.conversationId, detail)
-            val arrived =
-                detail.messages.any { it.id == message.id } || detail.queuedMessages.orEmpty().any { it.id == message.id }
-            if (!arrived) putBack(message)
+            }
+            if (takeBack(message) && draftFor(message.conversationId).isBlank()) putBack(message)
         }
     }
 
+    /** Puts a message that still waits back into the composer, before what is written there. */
+    fun editWaiting(messageId: String) = withdraw(messageId) { putBack(it) }
+
+    fun removeWaiting(messageId: String) = withdraw(messageId) {}
+
+    /** One that was tried may have arrived after all: then it stays where the server has it. */
+    private fun withdraw(
+        messageId: String,
+        then: (OutgoingChatMessage) -> Unit,
+    ) {
+        val message = outbox.find(messageId)?.takeIf { it.phase == OutboxPhase.WAITING } ?: return
+        viewModelScope.launch {
+            if (message.tried && connectivity.isOnline.value && withTimeoutOrNull(ARRIVED_LIMIT_MS) { arrived(message) } == true) {
+                outbox.remove(listOf(messageId))
+            } else if (takeBack(message)) {
+                then(message)
+            }
+        }
+    }
+
+    private suspend fun takeBack(message: OutgoingChatMessage): Boolean {
+        message.photos.forEach { it.detach() }
+        if (outbox.find(message.id)?.sending != false) return false
+        outbox.remove(listOf(message.id))
+        return true
+    }
+
+    /** Whether the server has the message; null when it cannot say. */
+    private suspend fun arrived(message: OutgoingChatMessage): Boolean? {
+        val detail =
+            try {
+                chatRepo.conversation(message.conversationId)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (e.isGone()) return false
+                report(e)
+                return null
+            }
+        if (_state.value.openId == message.conversationId) applyDetail(message.conversationId, detail)
+        return detail.messages.any { it.id == message.id } || detail.queuedMessages.orEmpty().any { it.id == message.id }
+    }
+
     private fun putBack(message: OutgoingChatMessage) {
-        if (_state.value.openId != message.conversationId || draftFor(message.conversationId).isNotBlank()) return
+        if (_state.value.openId != message.conversationId) return
         if (ChatRetry.isPrompt(message.text) && message.photos.isEmpty()) return
-        setDraft(message.text)
-        if (_attachments.value.isEmpty()) _attachments.value = message.photos
+        setDraft(listOf(message.text, draftFor(message.conversationId)).filter { it.isNotBlank() }.joinToString("\n"))
+        _attachments.update { (message.photos + it).take(MAX_PHOTOS_PER_MESSAGE) }
     }
 
     private fun messageContext() =
@@ -573,11 +629,14 @@ class ChatViewModel(
     ) {
         val mine = outgoing.filter { it.conversationId == id }
         if (mine.any { !it.createsConversation }) markCreated(id)
-        if (currentThread(id) == null) return
         val accepted = mine.filter { it.accepted != null }
         if (accepted.isEmpty()) return
+        if (visible) watcher.stop(id)
+        if (currentThread(id) == null) return
         accepted.forEach { message -> message.accepted?.let { onAccepted(id, it) } }
         outbox.remove(accepted.map { it.id })
+        // The server answers again: what is shown is replaced by its own version.
+        if (_state.value.stale != null) viewModelScope.launch { reload(id) }
     }
 
     private fun onAccepted(
@@ -675,12 +734,15 @@ class ChatViewModel(
         if (api?.statusCode == 404 || api?.statusCode == 409) reload(id)
     }
 
-    private suspend fun onSendFailed(message: OutgoingChatMessage) {
-        when (message.problem) {
+    private suspend fun onSendFailed(
+        conversationId: String,
+        problem: ChatSendProblem,
+    ) {
+        when (problem) {
             ChatSendProblem.RUN_ACTIVE, ChatSendProblem.QUEUE_FULL ->
-                if (_state.value.openId == message.conversationId) reload(message.conversationId)
+                if (_state.value.openId == conversationId) reload(conversationId)
             ChatSendProblem.CONVERSATION_GONE -> refreshConversationsQuietly()
-            ChatSendProblem.SIGNED_OUT -> _messages.emit(R.string.chat_signed_out)
+            ChatSendProblem.SIGNED_OUT -> if (_state.value.openId == conversationId) _messages.emit(R.string.chat_signed_out)
             else -> {}
         }
     }
@@ -831,12 +893,40 @@ class ChatViewModel(
                 refresh(ChatRefreshPlan.of(event.changed ?: event.run?.changed, event.changes ?: event.run?.changes))
                 _state.update { it.copy(stopping = false) }
                 chatRepo.noteActiveRun(id, after.activeRun)
+                viewModelScope.launch { chatRepo.keepThread(after) }
+                // Written while the assistant answered, for a server that takes one at a time.
+                if (outbox.current().any { it.conversationId == id && it.phase == OutboxPhase.WAITING }) outbox.retryNow()
                 viewModelScope.launch { refreshConversationsQuietly() }
             }
         }
     }
 
     private fun refresh(plan: ChatRefreshPlan) = refresher.request(plan, viewedDay.current())
+
+    /** Reads the chat; the copy of the last time is shown when the answer takes long or does not come. */
+    private suspend fun load(id: String) =
+        coroutineScope {
+            val slow =
+                launch {
+                    delay(COPY_AFTER_MS)
+                    showSaved(id)
+                }
+            reload(id)
+            slow.cancel()
+        }
+
+    private suspend fun showSaved(id: String) {
+        val saved = if (currentThread(id) == null) chatRepo.savedThread(id) else null
+        _state.update { state ->
+            if (state.openId != id || state.isNew || state.stale != null) return@update state
+            state.copy(
+                thread = state.thread ?: saved ?: ChatThread(id),
+                loadingThread = false,
+                stale = if (state.thread == null && saved == null) StaleThread.NO_COPY else StaleThread.COPY,
+            )
+        }
+        takeArriving(id)
+    }
 
     private suspend fun reload(id: String) {
         if (currentThread(id) == null) _state.update { it.copy(loadingThread = true, threadFailed = false) }
@@ -845,6 +935,7 @@ class ChatViewModel(
             applyDetail(id, detail)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
+            if (e.isOutage()) showSaved(id)
             _state.update { it.copy(loadingThread = false, threadFailed = currentThread(id) == null) }
             if (e.isGone()) conversationGone(id) else report(e)
         }
@@ -856,10 +947,11 @@ class ChatViewModel(
     ) {
         if (_state.value.openId != id) return
         val old = currentThread(id)
+        val known = _state.value.stale != StaleThread.NO_COPY
         val fresh = ChatFolder.reseed(old, detail)
         // Runs that ended while nothing followed them (the app was in the background) never
         // delivered their run_finished here; what they changed is in their tool parts.
-        if (old != null && fresh !== old) {
+        if (old != null && known && fresh !== old) {
             (fresh.finishedRunIds - old.finishedRunIds).forEach { refresh(ChatRefreshPlan.ofRun(fresh.messages, it)) }
         }
         _state.update { state ->
@@ -867,12 +959,15 @@ class ChatViewModel(
                 thread = fresh,
                 loadingThread = false,
                 threadFailed = false,
+                stale = null,
                 stopping = state.stopping && fresh.activeRun != null && fresh.activeRun?.id == old?.activeRun?.id,
             )
         }
+        viewModelScope.launch { chatRepo.keepThread(fresh) }
         val onServer = fresh.messages.mapTo(mutableSetOf()) { it.id }.apply { fresh.queued.forEach { add(it.id) } }
         outbox.remove(
-            outbox.messages.value
+            outbox
+                .current()
                 .map { it.id }
                 .filter { it in onServer },
         )
@@ -880,6 +975,11 @@ class ChatViewModel(
     }
 
     private suspend fun conversationGone(id: String) {
+        // Deleted elsewhere while messages wait for it here: they start it again.
+        if (outbox.current().any { it.conversationId == id && it.accepted == null }) {
+            _state.update { if (it.openId == id) it.copy(thread = ChatThread(id), threadFailed = false, stale = null) else it }
+            return
+        }
         savedStateHandle.remove<String>(draftKey(id))
         if (_state.value.openId == id) {
             close()
@@ -922,6 +1022,10 @@ class ChatViewModel(
         const val MAX_PHOTOS_PER_MESSAGE = 5
         const val MAX_PHOTOS_PER_CONVERSATION = 20
         const val MAX_QUEUED_MESSAGES = 10
+
+        /** A copy is better than a spinner, but the real chat mostly arrives sooner. */
+        private const val COPY_AFTER_MS = 3_000L
+        private const val ARRIVED_LIMIT_MS = 5_000L
         private const val KEY_OPEN = "chat_open_conversation"
         private const val KEY_OPEN_NEW = "chat_open_is_new"
         private const val KEY_DRAFT_PREFIX = "chat_draft_"

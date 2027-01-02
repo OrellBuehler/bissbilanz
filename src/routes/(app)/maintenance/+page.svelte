@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { today, shiftDate } from '$lib/utils/dates';
 	import { DEFAULT_MUSCLE_RATIO } from '$lib/utils/maintenance';
-	import { api } from '$lib/api/client';
+	import { isOutage } from '$lib/outbox/outbox.svelte';
+	import { maintenance } from '$lib/pwa/page-data';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Slider } from '$lib/components/ui/slider/index.js';
 	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
@@ -93,19 +94,20 @@
 		meta = null;
 
 		try {
-			const ratio = muscleRatio / 100;
-			const { data, error: apiError } = await api.GET('/api/maintenance', {
-				params: { query: { startDate, endDate, muscleRatio: ratio } }
-			});
+			const answer = await maintenance({ startDate, endDate, muscleRatio: muscleRatio / 100 });
 
-			if (apiError) {
-				error = apiError.error;
+			if ('error' in answer) {
+				error = answer.error === 'insufficient_data' ? m.confidence_insufficient() : answer.error;
 				return;
 			}
 
-			result = data.result;
-			meta = data.meta;
+			result = answer.result;
+			meta = answer.meta;
 		} catch (err) {
+			if (isOutage(err)) {
+				error = m.error_page_unreachable_title();
+				return;
+			}
 			Sentry.captureException(err, { extra: { startDate, endDate } });
 			error = m.maintenance_calculate_error();
 		} finally {
@@ -130,7 +132,7 @@
 	<ScreenHeader
 		title={m.maintenance_title()}
 		eyebrow={startDate && endDate && startDate <= endDate
-			? rangeLabel(startDate, endDate)
+			? rangeLabel(meta?.startDate ?? startDate, meta?.endDate ?? endDate)
 			: undefined}
 	/>
 

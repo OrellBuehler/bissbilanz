@@ -316,6 +316,21 @@ SELECT label, COUNT(*) AS foodCount FROM CachedFoodLabel GROUP BY label;
 updateFoodKeys:
 UPDATE CachedFood SET servingUnit = :servingUnit, updatedAt = :updatedAt WHERE id = :id;
 
+-- A photo that waited on the device is on the server now (see WaitingPhotos.kt).
+swapFoodImage:
+UPDATE CachedFood SET jsonData = replace(jsonData, :local, :hosted) WHERE instr(jsonData, :local) > 0;
+
+swapRecipeImage:
+UPDATE CachedRecipe SET jsonData = replace(jsonData, :local, :hosted) WHERE instr(jsonData, :local) > 0;
+
+swapEntryImage:
+UPDATE CachedEntry SET jsonData = replace(jsonData, :local, :hosted) WHERE instr(jsonData, :local) > 0;
+
+countImageUses:
+SELECT
+    (SELECT COUNT(*) FROM CachedFood WHERE instr(jsonData, :url) > 0) +
+    (SELECT COUNT(*) FROM CachedRecipe WHERE instr(jsonData, :url) > 0);
+
 selectFoodById:
 SELECT * FROM CachedFood WHERE id = ?;
 

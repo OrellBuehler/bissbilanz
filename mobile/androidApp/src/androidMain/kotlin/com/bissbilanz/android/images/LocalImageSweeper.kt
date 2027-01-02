@@ -4,14 +4,21 @@ import android.content.Context
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.sync.SyncOperation
+import com.bissbilanz.sync.SyncQueue
+import com.bissbilanz.sync.isWaitingPhotoFile
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.decodeOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
  * Deletes on-device photos no food, recipe or recipe step points at any more.
+ *
+ * Signed in, only photos picked without the server are its business: one stays while a
+ * change in the sync queue or a cached row names it, and for the grace period after that.
  *
  * An account has the server's hourly sweep for this (`src/lib/server/
  * image-cleanup.ts`): an upload no row references is an orphan once it is old
@@ -27,11 +34,15 @@ class LocalImageSweeper(
     private val db: UserDataDatabase,
     private val json: Json,
     private val appModeManager: AppModeManager,
+    private val syncQueue: SyncQueue,
 ) {
     suspend fun sweep() {
-        // Synced mode's files are a download cache of images the server still owns:
-        // nothing here is the only copy, and the server does the real cleanup.
-        if (!appModeManager.isLocal) return
+        // Synced mode's other files are a download cache of images the server still owns:
+        // nothing there is the only copy, and the server does the real cleanup.
+        if (!appModeManager.isLocal) {
+            sweepWaiting()
+            return
+        }
         val queries = db.userDataDatabaseQueries
         val referenced =
             withContext(Dispatchers.IO) {
@@ -49,6 +60,23 @@ class LocalImageSweeper(
                 }
             }
         sweepUnreferenced(context, referenced)
+    }
+
+    internal suspend fun sweepWaiting(now: Long = System.currentTimeMillis()) {
+        withContext(Dispatchers.IO) {
+            val old =
+                LocalImageStore
+                    .directory(context)
+                    .listFiles { file -> isWaitingPhotoFile(file.name) && file.lastModified() <= now - GRACE_MS }
+                    .orEmpty()
+            if (old.isEmpty()) return@withContext
+            val queued = syncQueue.all().map { json.encodeToString<SyncOperation>(it.operation) }
+            for (file in old) {
+                val url = LocalImageStore.fileUri(file)
+                val named = queued.any { url in it } || db.userDataDatabaseQueries.countImageUses(url).executeAsOne() > 0
+                if (!named) file.delete()
+            }
+        }
     }
 }
 

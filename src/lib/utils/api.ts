@@ -1,5 +1,6 @@
 import { browser } from '$app/env';
 import { enqueue } from '$lib/stores/offline-queue';
+import { watchRequest } from '$lib/stores/server-health';
 import { IDEMPOTENCY_KEY_HEADER, CLIENT_EDITED_AT_HEADER } from '$lib/sync/contract';
 import {
 	applyClientVersionHeaders,
@@ -100,9 +101,14 @@ async function apiFetchRequest(request: Request): Promise<Response> {
 			isWrite
 		);
 		try {
-			const response = await fetch(new Request(request, { headers }), {
-				duplex: 'half'
-			} as RequestInit);
+			const response = await watchRequest(
+				(signal) =>
+					fetch(new Request(request, { headers }), { duplex: 'half', signal } as RequestInit),
+				{
+					signal: request.signal,
+					patient: request.headers.get('content-type')?.includes('multipart/form-data')
+				}
+			);
 			return tagAnsweredWrite(response, headers, isWrite);
 		} catch (err) {
 			if (isWrite) tagFailedWrite(err, headers);
@@ -138,7 +144,11 @@ async function apiFetchString(url: string, options: RequestInit = {}): Promise<R
 			isWrite
 		);
 		try {
-			return tagAnsweredWrite(await fetch(url, { ...options, headers }), headers, isWrite);
+			const response = await watchRequest((signal) => fetch(url, { ...options, headers, signal }), {
+				signal: options.signal,
+				patient: options.body instanceof FormData
+			});
+			return tagAnsweredWrite(response, headers, isWrite);
 		} catch (err) {
 			if (isWrite) tagFailedWrite(err, headers);
 			throw err;

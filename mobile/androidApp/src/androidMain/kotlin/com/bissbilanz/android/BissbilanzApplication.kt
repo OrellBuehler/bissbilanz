@@ -2,6 +2,7 @@ package com.bissbilanz.android
 
 import android.app.Application
 import android.content.res.Configuration
+import androidx.work.WorkManager
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -10,6 +11,7 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.aitasks.AiTaskDiaryRefresher
 import com.bissbilanz.android.aitasks.AiTaskNotificationPreferences
 import com.bissbilanz.android.aitasks.AiTaskNotifier
+import com.bissbilanz.android.aitasks.AiTaskOutbox
 import com.bissbilanz.android.aitasks.AiTaskPollWorker
 import com.bissbilanz.android.aitasks.AiTaskReplyAlerts
 import com.bissbilanz.android.aitasks.McpConnectionStore
@@ -25,6 +27,7 @@ import com.bissbilanz.android.health.HealthImportLedger
 import com.bissbilanz.android.images.ApiHostAuthInterceptor
 import com.bissbilanz.android.images.LocalImageStore
 import com.bissbilanz.android.images.LocalImageSweeper
+import com.bissbilanz.android.outbox.Outbox
 import com.bissbilanz.android.reminders.RescheduleGeneralRemindersWorker
 import com.bissbilanz.android.reminders.RescheduleRemindersWorker
 import com.bissbilanz.android.sync.RefreshManager
@@ -43,9 +46,11 @@ import com.bissbilanz.api.UnauthorizedException
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.auth.AuthState
 import com.bissbilanz.cache.LocalDataWiper
+import com.bissbilanz.cache.SnapshotStore
 import com.bissbilanz.di.sharedModule
 import com.bissbilanz.foodpackage.BulkFoodUploader
 import com.bissbilanz.foodpackage.BulkUploadStore
+import com.bissbilanz.foodpackage.PackageImageStore
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.recap.RecapArchive
@@ -186,10 +191,14 @@ class BissbilanzApplication :
             LocalImageStore.clear(this@BissbilanzApplication)
             mcpConnectionStore.clear()
             koin.get<PreferencesRepository>().clearClaudeCapability()
+            // First, so nothing of this account goes out or is stored while the rest is cleared.
+            koin.get<Outbox>().clear()
             koin.get<ChatRepository>().clear()
+            koin.get<AiTaskRepository>().clear()
             koin.get<ChatOutbox>().clear()
             koin.get<ChatRunWatcher>().clear()
             koin.get<ChatDataRefresher>().clear()
+            koin.get<SnapshotStore>().clear()
             // Shortcuts and thumbnails were drawn from the data just wiped. The widgets
             // redraw once the logout drops the token (see the signed-in observer below).
             FoodShortcutPublisher.clear(this@BissbilanzApplication)
@@ -203,6 +212,7 @@ class BissbilanzApplication :
         }
         // A diary entry that points at a food still waiting for its bulk upload sends that food first.
         koin.get<SyncManager>().bulkFoodGate = koin.get<BulkFoodUploader>()
+        koin.get<SyncManager>().photoStore = koin.get<PackageImageStore>()
 
         koin.get<FoodRepository>().onFoodChanged =
             inBackground {
@@ -345,6 +355,14 @@ class BissbilanzApplication :
             FavoritesWidgetWorker.enqueue(this@BissbilanzApplication)
         }
 
+        // Chat messages, meals, replies and changes to AI tasks that wait for the server. Both
+        // senders have to exist before the outbox starts.
+        koin.get<ChatOutbox>()
+        koin.get<AiTaskOutbox>()
+        koin.get<Outbox>().start()
+        // Meals have gone through the outbox since; the class these jobs name is gone.
+        WorkManager.getInstance(this).cancelAllWorkByTag("ai_task_upload")
+
         // Nothing else publishes the launcher/Assistant shortcuts while the app is
         // closed unless the quick-add widget is on a home screen, so seed them once
         // per launch from whatever the cache already holds.
@@ -363,7 +381,7 @@ class BissbilanzApplication :
             )
         }
 
-        // Local mode has no server-side orphan cleanup; start-up is the one moment
+        // Nothing else cleans up photos that only exist on the device; start-up is the one moment
         // no form is open, so an abandoned photo can be dropped safely.
         koin.get<CoroutineScope>().launch {
             koin.get<LocalImageSweeper>().sweep()

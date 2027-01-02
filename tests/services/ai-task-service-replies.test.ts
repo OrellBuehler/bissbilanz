@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, test, beforeEach, afterEach, vi } from 'vitest';
 
 vi.mock('$lib/api/client', () => ({
@@ -13,6 +14,8 @@ vi.mock('@sentry/sveltekit', () => ({ captureException: vi.fn(), addBreadcrumb: 
 import { aiTaskService, type AiTask } from '../../src/lib/services/ai-task-service.svelte';
 import { entryService } from '$lib/services/entry-service.svelte';
 import { api } from '../../src/lib/api/client';
+import { db } from '../../src/lib/db';
+import { outbox } from '../../src/lib/outbox/outbox.svelte';
 import { NO_QUEUE_HEADER } from '../../src/lib/utils/api';
 import { IDEMPOTENCY_KEY_HEADER } from '../../src/lib/sync/contract';
 import * as Sentry from '@sentry/sveltekit';
@@ -82,6 +85,12 @@ const memoryStorage = () => {
 
 beforeEach(async () => {
 	vi.clearAllMocks();
+	await db.outbox.clear();
+	outbox.reset();
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async () => new Response('{"ok":true}'))
+	);
 	vi.stubGlobal('navigator', { onLine: true });
 	vi.stubGlobal('localStorage', memoryStorage());
 	await load([]);
@@ -92,7 +101,7 @@ afterEach(() => {
 });
 
 describe('aiTaskService.reply', () => {
-	test('posts online only with the idempotency key, replaces the task and syncs the badge', async () => {
+	test('posts with an idempotency key, never through the sync queue, replaces the task and syncs the badge', async () => {
 		const setAppBadge = vi.fn(() => Promise.resolve());
 		const clearAppBadge = vi.fn(() => Promise.resolve());
 		vi.stubGlobal('navigator', { onLine: true, setAppBadge, clearAppBadge });
@@ -103,11 +112,11 @@ describe('aiTaskService.reply', () => {
 			data: { task: queued },
 			response: new Response(null, { status: 201 })
 		});
-		expect(await aiTaskService.reply('t1', 'That was 250 g', 'key-1')).toBe('sent');
+		expect(await aiTaskService.reply('t1', 'That was 250 g')).toBe('sent');
 		expect(mockApi.POST).toHaveBeenCalledWith('/api/ai-tasks/{id}/replies', {
 			params: { path: { id: 't1' } },
 			body: { text: 'That was 250 g' },
-			headers: { [NO_QUEUE_HEADER]: '1', [IDEMPOTENCY_KEY_HEADER]: 'key-1' }
+			headers: { [NO_QUEUE_HEADER]: '1', [IDEMPOTENCY_KEY_HEADER]: expect.any(String) }
 		});
 		expect(aiTaskService.tasks[0]!.claudeThread!.messages).toHaveLength(1);
 		expect(clearAppBadge).toHaveBeenCalled();
@@ -118,44 +127,65 @@ describe('aiTaskService.reply', () => {
 			error: { error: 'busy', code: 'correction_in_flight' },
 			response: new Response(null, { status: 409 })
 		});
-		expect(await aiTaskService.reply('t1', 'hi', 'key-1')).toBe('correction_in_flight');
+		expect(await aiTaskService.reply('t1', 'hi')).toBe('correction_in_flight');
 		expect(Sentry.addBreadcrumb).toHaveBeenCalled();
 		expect(Sentry.captureException).not.toHaveBeenCalled();
 		expect(mockApi.GET).toHaveBeenCalledTimes(2);
 	});
 
-	test('a rejection without a code fails, other errors fail without refreshing', async () => {
+	test('a limit with a code of its own needs the user, a busy server does not', async () => {
+		mockApi.POST.mockResolvedValue({
+			error: { error: 'limit', code: 'reply_limit_reached' },
+			response: new Response(null, { status: 429 })
+		});
+		expect(await aiTaskService.reply('t1', 'hi')).toBe('reply_limit_reached');
+		expect(outbox.items).toEqual([]);
 		mockApi.POST.mockResolvedValue({
 			error: { error: 'too many' },
 			response: new Response(null, { status: 429 })
 		});
-		expect(await aiTaskService.reply('t1', 'hi', 'key-1')).toBe('failed');
-		mockApi.GET.mockClear();
-		mockApi.POST.mockResolvedValue({
-			error: { error: 'boom' },
-			response: new Response(null, { status: 500 })
-		});
-		expect(await aiTaskService.reply('t1', 'hi', 'key-1')).toBe('failed');
-		expect(mockApi.GET).not.toHaveBeenCalled();
+		expect(await aiTaskService.reply('t1', 'hi')).toBe('waiting');
 	});
 
-	test('offline sends nothing; a network error is reported', async () => {
+	test('waits without a connection, is shown meanwhile and goes out under one key', async () => {
+		await load([task()]);
 		vi.stubGlobal('navigator', { onLine: false });
-		expect(await aiTaskService.reply('t1', 'hi', 'key-1')).toBe('offline');
+		expect(await aiTaskService.reply('t1', 'hi')).toBe('waiting');
 		expect(mockApi.POST).not.toHaveBeenCalled();
+		expect(aiTaskService.waitingReply('t1')).toMatchObject({ text: 'hi', state: 'waiting' });
+		expect(aiTaskService.waitingReply('t2')).toBeNull();
 		vi.stubGlobal('navigator', { onLine: true });
-		mockApi.POST.mockRejectedValue(new TypeError('Failed to fetch'));
-		expect(await aiTaskService.reply('t1', 'hi', 'key-1')).toBe('failed');
-		expect(Sentry.captureException).toHaveBeenCalled();
+		mockApi.POST.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+		await outbox.retryNow();
+		mockApi.POST.mockResolvedValue({
+			data: { task: task([message({ role: 'user', outcome: null, unread: false })]) },
+			response: new Response(null, { status: 201 })
+		});
+		await outbox.retryNow();
+		const keys = mockApi.POST.mock.calls.map(([, init]) => init.headers[IDEMPOTENCY_KEY_HEADER]);
+		expect(keys).toEqual([keys[0], keys[0]]);
+		expect(aiTaskService.waitingReply('t1')).toBeNull();
+		expect(aiTaskService.tasks[0]!.claudeThread!.messages).toHaveLength(1);
+		expect(Sentry.captureException).not.toHaveBeenCalled();
 	});
 
-	test('going offline mid-request is offline, not a failure to report', async () => {
-		mockApi.POST.mockImplementation(() => {
-			vi.stubGlobal('navigator', { onLine: false });
-			throw new TypeError('Failed to fetch');
+	test('one the server refuses later stays with its text until the user decides', async () => {
+		vi.stubGlobal('navigator', { onLine: false });
+		await aiTaskService.reply('t1', 'hi');
+		vi.stubGlobal('navigator', { onLine: true });
+		mockApi.POST.mockResolvedValue({
+			error: { error: 'busy', code: 'correction_in_flight' },
+			response: new Response(null, { status: 409 })
 		});
-		expect(await aiTaskService.reply('t1', 'hi', 'key-1')).toBe('offline');
-		expect(Sentry.captureException).not.toHaveBeenCalled();
+		await outbox.retryNow();
+		const waiting = aiTaskService.waitingReply('t1');
+		expect(waiting).toMatchObject({
+			text: 'hi',
+			state: 'refused',
+			refusal: { code: 'correction_in_flight' }
+		});
+		await aiTaskService.discardWaiting(waiting!.id);
+		expect(aiTaskService.waitingReply('t1')).toBeNull();
 	});
 });
 

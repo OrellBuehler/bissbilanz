@@ -14,9 +14,7 @@ private let stepPhotoQuality: CGFloat = 0.85
 /// Unlike `FoodImageField` there is no square crop — a step photo is shown
 /// whole in cooking mode. A picked photo goes through `PhotoReviewSheet` (a
 /// look at the whole picture and the "Remove background" switch), then is
-/// stored the way a food's is: uploaded with `purpose=recipe_step` when signed in, written
-/// into `LocalImageStore` as a `file://` URL in Local mode (which is what lets
-/// `LocalDataMigrator` re-upload it on sign-in). The new URL, or nil once the
+/// stored the way a food's is (`PhotoUploader`), as a step photo. The new URL, or nil once the
 /// photo is removed, goes out through `onChange`; the field holds no copy of it,
 /// so a step that was deleted or moved while an upload was in flight can never
 /// be written to through a stale binding.
@@ -27,6 +25,7 @@ struct RecipeStepPhotoField: View {
 
     @Environment(BissbilanzAPI.self) private var api
     @Environment(AppModeManager.self) private var appMode
+    @Environment(ConnectivityMonitor.self) private var connectivity
     @Environment(FoodImageLoader.self) private var imageLoader
 
     @State private var photoItem: PhotosPickerItem?
@@ -152,30 +151,15 @@ struct RecipeStepPhotoField: View {
             errorMessage = L10n.photoSaveFailed
             return
         }
-        let data = photo.data
-
-        if appMode.isLocal {
-            guard let url = LocalImageStore.writeLocalPhoto(data, fileExtension: photo.fileExtension) else {
-                errorMessage = L10n.photoSaveFailed
-                return
-            }
-            onChange(url)
+        let uploader = PhotoUploader(api: api, appMode: appMode, connectivity: connectivity)
+        guard let url = await uploader.store(photo, purpose: PhotoPurpose.recipeStep) else {
+            errorMessage = L10n.photoSaveFailed
             return
         }
-
-        do {
-            let url = try await api.uploadImage(data, filename: photo.filename, purpose: "recipe_step")
-            // Seed the cache with the bytes already in hand so the thumbnail
-            // (and cooking mode, offline) needs no round trip.
-            imageLoader.seed(data, for: url)
-            onChange(url)
-        } catch {
-            ErrorReporter.captureWarning(
-                "Recipe step photo upload failed",
-                context: ["reason": ErrorReporter.reason(for: error)]
-            )
-            errorMessage = L10n.photoSaveFailed
-        }
+        // Seed the cache with the bytes already in hand so the thumbnail
+        // (and cooking mode, offline) needs no round trip.
+        imageLoader.seed(photo.data, for: url)
+        onChange(url)
     }
 }
 

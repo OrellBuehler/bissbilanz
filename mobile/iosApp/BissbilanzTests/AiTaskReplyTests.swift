@@ -301,17 +301,7 @@ struct AiTaskReplyTests {
         #expect(!AiTaskReplyFailure.failed(status: 500).isExpected)
     }
 
-    // MARK: - Keys and text
-
-    @Test("A retry of the same text keeps its key; a different text gets a new one")
-    func attemptKeys() {
-        let first = AiTaskReplyAttempt.next(for: "It was 200 g", previous: nil, makeKey: { "k1" })
-        #expect(first == AiTaskReplyAttempt(key: "k1", text: "It was 200 g"))
-        #expect(AiTaskReplyAttempt.next(for: "It was 200 g", previous: first, makeKey: { "k2" }).key == "k1")
-        #expect(AiTaskReplyAttempt.next(for: "It was 250 g", previous: first, makeKey: { "k2" }).key == "k2")
-        let fresh = AiTaskReplyAttempt.next(for: "x", previous: nil)
-        #expect(fresh.key != AiTaskReplyAttempt.next(for: "x", previous: nil).key)
-    }
+    // MARK: - Text
 
     @Test("Reply text is trimmed, counted and cut the way the server counts it")
     func draftRules() {
@@ -375,7 +365,7 @@ struct AiTaskReplyTests {
 
     // MARK: - Sending
 
-    @Test("A reply posts the trimmed text with a key, swaps in the task and never queues")
+    @Test("A reply posts the trimmed text with a key and swaps in the task")
     func sendReplySucceeds() async throws {
         let harness = try RepositoryHarness()
         let store = try await Self.loadedStore(harness, tasks: [Self.task()])
@@ -391,28 +381,65 @@ struct AiTaskReplyTests {
         let body = try #require(harness.recordedBodies("POST", Self.repliesPath).first)
         #expect(try JSONDecoder().decode(AiTaskReplyCreate.self, from: body).text == "It was 200 g")
         #expect(Self.sentKeys(harness).first?.isEmpty == false)
-        #expect(harness.syncManager.queuedRows().isEmpty)
+        #expect(store.waitingReply(for: "t1") == nil)
     }
 
-    @Test("A failed send keeps its key for the same text; new text or a sent reply gets a new one")
-    func sendReplyKeys() async throws {
+    @Test("A reply without an answer waits, goes out again under its key, and the next one gets a new one", arguments: [
+        500, 502, 0
+    ])
+    func replyWaits(status: Int) async throws {
         let harness = try RepositoryHarness()
-        let store = try await Self.loadedStore(harness, tasks: [Self.task()])
+        let outbox = harness.makeOutbox()
+        let store = harness.makeAiTaskStore(outbox: outbox)
+        harness.stub("GET", "/api/ai-tasks", json: try Self.listJSON([Self.task()]))
+        try await store.refresh()
+        if status == 0 {
+            harness.stubError("POST", Self.repliesPath, code: .notConnectedToInternet)
+        } else {
+            harness.stub("POST", Self.repliesPath, status: status, json: #"{"error": "boom"}"#)
+        }
+        store.setReplyText("It was 200 g ", for: "t1")
 
-        harness.stub("POST", Self.repliesPath, status: 500, json: #"{"error": "boom"}"#)
-        #expect(await store.sendReply(taskId: "t1", text: "It was 200 g") == .failed(.failed(status: 500)))
-        harness.stubError("POST", Self.repliesPath, code: .notConnectedToInternet)
-        #expect(await store.sendReply(taskId: "t1", text: "It was 200 g ") == .failed(.network))
+        #expect(await store.sendReply(taskId: "t1", text: "It was 200 g ") == .waiting)
+
+        let waiting = try #require(store.waitingReply(for: "t1"))
+        #expect(waiting.text == "It was 200 g")
+        #expect(waiting.phase == .waiting)
+        #expect(waiting.failure == nil)
+        // The box is free again, but one reply at a time.
+        #expect(store.replyComposer(for: "t1") == AiTaskReplyComposer())
+        #expect(store.replySettleCount(for: "t1") == 1)
+        #expect(await store.sendReply(taskId: "t1", text: "And no cheese") == .skipped)
+
         harness.stub("POST", Self.repliesPath, status: 201, json: try Self.taskJSON(Self.sentTask))
-        #expect(await store.sendReply(taskId: "t1", text: "It was 250 g") == .sent)
-        #expect(await store.sendReply(taskId: "t1", text: "It was 250 g") == .sent)
+        outbox.retryNow()
+        await harness.waitUntil { store.waitingReply(for: "t1") == nil }
+        #expect(store.waitingReply(for: "t1") == nil)
+        #expect(store.tasks.first?.claudeThread?.messages.map(\.id) == ["m1"])
+        #expect(await store.sendReply(taskId: "t1", text: "And no cheese") == .sent)
 
         let keys = Self.sentKeys(harness)
-        #expect(keys.count == 4)
+        #expect(keys.count == 3)
         #expect(keys[0] == keys[1])
         #expect(keys[2] != keys[1])
-        #expect(keys[3] != keys[2])
-        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("A waiting reply goes back in the box to be changed, or is taken back")
+    func changesWaitingReply() async throws {
+        let harness = try RepositoryHarness()
+        let store = try await Self.loadedStore(harness, tasks: [Self.task()])
+        harness.stubError("POST", Self.repliesPath, code: .notConnectedToInternet)
+        #expect(await store.sendReply(taskId: "t1", text: "It was 200 g") == .waiting)
+
+        let settles = store.replySettleCount(for: "t1")
+        store.editWaitingReply(for: "t1")
+        #expect(store.waitingReply(for: "t1") == nil)
+        #expect(store.replyComposer(for: "t1").text == "It was 200 g")
+        #expect(store.replySettleCount(for: "t1") == settles + 1)
+
+        #expect(await store.sendReply(taskId: "t1", text: "It was 250 g") == .waiting)
+        store.discardWaitingReply(for: "t1")
+        #expect(store.waitingReply(for: "t1") == nil)
     }
 
     @Test("A key the server tied to another request is replaced")
@@ -465,6 +492,7 @@ struct AiTaskReplyTests {
         #expect(keys.count == 2)
         #expect(keys[0] == keys[1])
         // The replayed body is not laid over the list; the list is read instead.
+        await store.followUpTask?.value
         #expect(Self.getCount(harness) == 2)
         #expect(store.tasks.first?.claudeThread?.messages.isEmpty == true)
     }
@@ -486,10 +514,12 @@ struct AiTaskReplyTests {
         let result = await store.sendReply(taskId: "t1", text: "It was 200 g")
 
         #expect(result == .sent)
+        // The re-read, then what follows every read.
+        await store.followUpTask?.value
+        await store.followUpTask?.value
         #expect(store.tasks.first?.claudeThread?.messages.map(\.id) == ["m1", "m2"])
         #expect(Self.getCount(harness) == 2)
         #expect(store.replyComposer(for: "t1") == AiTaskReplyComposer())
-        await store.followUpTask?.value
         #expect(recorder.dates.isEmpty)
     }
 
@@ -504,6 +534,7 @@ struct AiTaskReplyTests {
         )
 
         #expect(await store.sendReply(taskId: "t1", text: "It was 200 g") == .sent)
+        await store.followUpTask?.value
 
         #expect(store.tasks.first?.claudeThread?.messages.map(\.id) == ["m1"])
         #expect(store.hasActiveClaudeWork)
@@ -523,12 +554,13 @@ struct AiTaskReplyTests {
         harness.stub("GET", "/api/ai-tasks", json: try Self.listJSON([current]))
 
         let send = Task { await store.sendReply(taskId: "t1", text: "It was 200 g") }
-        try await Task.sleep(for: .milliseconds(50))
+        await harness.waitUntil { !Self.sentKeys(harness).isEmpty }
         // A read that lands while the send is out already shows the reply and the answer.
         try await store.refresh()
         harness.stubError("GET", "/api/ai-tasks", code: .notConnectedToInternet)
 
         #expect(await send.value == .sent)
+        await store.followUpTask?.value
         #expect(store.tasks.first?.claudeThread?.messages.map(\.id) == ["m1", "m2"])
     }
 
@@ -542,11 +574,11 @@ struct AiTaskReplyTests {
             try? await Task.sleep(for: .milliseconds(500))
             recorder.events.append("finished")
         }
-        harness.stub("POST", Self.repliesPath, status: 502, json: #"{"error": "Bad gateway"}"#)
+        harness.stub("POST", Self.repliesPath, status: 409, json: #"{"error": "No", "code": "brand_new"}"#)
 
         let result = await store.sendReply(taskId: "t1", text: "It was 200 g")
 
-        #expect(result == .failed(.failed(status: 502)))
+        #expect(result == .failed(.rejected(status: 409, code: "brand_new")))
         #expect(store.sendingReplies.isEmpty)
         #expect(!recorder.events.contains("finished"))
         #expect(Self.getCount(harness) == 2)
@@ -554,85 +586,45 @@ struct AiTaskReplyTests {
         #expect(recorder.events == ["started", "finished"])
     }
 
-    @Test("A lost answer to a reply that did land is found by re-reading the list")
-    func lostResponseThatLandedCountsAsSent() async throws {
-        let harness = try RepositoryHarness()
-        let store = try await Self.loadedStore(harness, tasks: [Self.task()])
-        harness.stubError("POST", Self.repliesPath, code: .networkConnectionLost)
-        harness.stub("GET", "/api/ai-tasks", json: try Self.listJSON([Self.sentTask]))
-
-        let result = await store.sendReply(taskId: "t1", text: "It was 200 g ")
-
-        #expect(result == .sent)
-        #expect(store.replyComposer(for: "t1") == AiTaskReplyComposer())
-        #expect(store.hasActiveClaudeWork)
-        #expect(Self.getCount(harness) == 2)
-    }
-
-    @Test("A lost answer keeps the text until a later read shows the reply landed")
+    @Test("A lost answer to a reply that did land is settled by the next read")
     func lostResponseSettlesOnLaterRead() async throws {
         let harness = try RepositoryHarness()
         let store = try await Self.loadedStore(harness, tasks: [Self.task()])
-        harness.stubError("POST", Self.repliesPath, code: .timedOut)
+        harness.stubError("POST", Self.repliesPath, code: .networkConnectionLost)
+        #expect(await store.sendReply(taskId: "t1", text: "It was 200 g") == .waiting)
 
-        #expect(await store.sendReply(taskId: "t1", text: "It was 200 g") == .failed(.network))
-        #expect(store.replyComposer(for: "t1").text == "It was 200 g")
-        #expect(store.replyComposer(for: "t1").failure == .network)
-
-        #expect(store.replySettleCount(for: "t1") == 0)
-        store.setReplyText("It was 200 g!", for: "t1")
-        store.setReplyText("It was 200 g", for: "t1")
-        // Ordinary edits are not something the field has to copy back.
-        #expect(store.replySettleCount(for: "t1") == 0)
+        // Still without it: the reply keeps waiting.
+        try await store.refresh()
+        #expect(store.waitingReply(for: "t1") != nil)
 
         harness.stub("GET", "/api/ai-tasks", json: try Self.listJSON([Self.sentTask]))
         try await store.refresh()
 
-        #expect(store.replyComposer(for: "t1") == AiTaskReplyComposer())
-        #expect(store.replySettleCount(for: "t1") == 1)
-        // The attempt is done, so the same words again are a new reply with a new key.
-        harness.stub("POST", Self.repliesPath, status: 201, json: try Self.taskJSON(Self.sentTask))
-        #expect(await store.sendReply(taskId: "t1", text: "It was 200 g") == .sent)
-        let keys = Self.sentKeys(harness)
-        #expect(keys.count == 2)
-        #expect(keys[0] != keys[1])
+        #expect(store.waitingReply(for: "t1") == nil)
+        #expect(store.hasActiveClaudeWork)
+        #expect(Self.sentKeys(harness).count == 1)
     }
 
-    @Test("Text edited after a lost answer stays when the first reply turns out to have landed")
-    func editedTextSurvivesLateLanding() async throws {
-        let harness = try RepositoryHarness()
-        let store = try await Self.loadedStore(harness, tasks: [Self.task()])
-        harness.stubError("POST", Self.repliesPath, code: .timedOut)
-        #expect(await store.sendReply(taskId: "t1", text: "It was 200 g") == .failed(.network))
-
-        store.setReplyText("It was 250 g", for: "t1")
-        harness.stub("GET", "/api/ai-tasks", json: try Self.listJSON([Self.sentTask]))
-        try await store.refresh()
-
-        #expect(store.replyComposer(for: "t1").text == "It was 250 g")
-        #expect(store.replyComposer(for: "t1").failure == nil)
-    }
-
-    @Test("A 429 without a code turns Send off until Retry-After, without re-reading the list")
+    @Test("A refusal with Retry-After turns Send off until then")
     func retryAfterBlocksSend() async throws {
         let harness = try RepositoryHarness()
         let store = try await Self.loadedStore(harness, tasks: [Self.task()])
         harness.stub(
-            "POST", Self.repliesPath, status: 429, json: #"{"error": "Too many requests"}"#,
+            "POST", Self.repliesPath, status: 429, json: #"{"error": "Too many replies", "code": "rate_limited"}"#,
             headers: ["Retry-After": "30"]
         )
 
         let sentAt = Date()
         let first = await store.sendReply(taskId: "t1", text: "It was 200 g", now: sentAt)
-        #expect(first == .failed(.tooManyRequests(retryAfter: 30)))
+        #expect(first == .failed(.blocked(.rateLimited, retryAfter: 30)))
+        #expect(store.replyComposer(for: "t1").text == "It was 200 g")
         #expect(store.replyComposer(for: "t1").blockedUntil == sentAt.addingTimeInterval(30))
         #expect(store.replyComposer(for: "t1").isBlocked(at: Date()))
         #expect(await store.sendReply(taskId: "t1", text: "It was 200 g") == .skipped)
         // Editing keeps the reason up while Send is off.
         store.setReplyText("It was 250 g", for: "t1")
-        #expect(store.replyComposer(for: "t1").failure == .tooManyRequests(retryAfter: 30))
+        #expect(store.replyComposer(for: "t1").failure == .blocked(.rateLimited, retryAfter: 30))
         #expect(Self.sentKeys(harness).count == 1)
-        #expect(Self.getCount(harness) == 1)
 
         harness.stub("POST", Self.repliesPath, status: 201, json: try Self.taskJSON(Self.sentTask))
         let later = Date().addingTimeInterval(31)
@@ -643,13 +635,13 @@ struct AiTaskReplyTests {
     func composerLivesInTheStore() async throws {
         let harness = try RepositoryHarness()
         let store = try await Self.loadedStore(harness, tasks: [Self.task(), Self.task(id: "t2")])
-        harness.stub("POST", Self.repliesPath, status: 500, json: #"{"error": "boom"}"#)
-        #expect(await store.sendReply(taskId: "t1", text: "It was 200 g") == .failed(.failed(status: 500)))
+        harness.stub("POST", Self.repliesPath, status: 400, json: #"{"error": "Invalid"}"#)
+        #expect(await store.sendReply(taskId: "t1", text: "It was 200 g") == .failed(.invalid))
 
         store.setReplyText("Draft for the other meal", for: "t2")
         #expect(store.replyComposer(for: "t2").text == "Draft for the other meal")
         #expect(store.replyComposer(for: "t1").text == "It was 200 g")
-        #expect(store.replyComposer(for: "t1").failure == .failed(status: 500))
+        #expect(store.replyComposer(for: "t1").failure == .invalid)
 
         store.setReplyText("It was 210 g", for: "t1")
         #expect(store.replyComposer(for: "t1").failure == nil)
@@ -964,31 +956,41 @@ struct AiTaskReplyTests {
     // MARK: - Pure reply rules
 
     @Test("A reply counts as landed only for a new user message with the same text")
-    func attemptLanded() {
-        let attempt = AiTaskReplyAttempt(key: "k1", text: "It was 200 g", baseline: ["m0"])
+    func replyLanded() {
+        let reply = OutboxReply(taskId: "t1", text: "It was 200 g", baseline: ["m0"])
         let earlierSame = Self.message("m0", role: "user", outcome: nil, text: "It was 200 g")
         let newSame = Self.message("m1", role: "user", outcome: nil, text: " It was 200 g\n")
         let newOther = Self.message("m2", role: "user", outcome: nil, text: "It was 250 g")
         let answerSame = Self.message("m3", text: "It was 200 g")
 
-        #expect(attempt.landed(in: Self.thread([earlierSame, newSame])))
-        #expect(!attempt.landed(in: Self.thread([earlierSame, newOther, answerSame])))
-        #expect(!attempt.landed(in: nil))
-        #expect(AiTaskReplyAttempt.next(for: "x", previous: nil, baseline: ["m0"], makeKey: { "k" }).baseline == ["m0"])
+        #expect(reply.landed(in: Self.thread([earlierSame, newSame])))
+        #expect(!reply.landed(in: Self.thread([earlierSame, newOther, answerSame])))
+        #expect(!reply.landed(in: nil))
     }
 
-    @Test("Which failures may have landed, and which carry a wait")
-    func failureHints() {
-        #expect(AiTaskReplyFailure.network.mayHaveLanded)
-        #expect(AiTaskReplyFailure.requestInProgress(retryAfter: 5).mayHaveLanded)
-        #expect(AiTaskReplyFailure.failed(status: 502).mayHaveLanded)
-        #expect(AiTaskReplyFailure.failed(status: 201).mayHaveLanded)
-        #expect(AiTaskReplyFailure.failed(status: 0).mayHaveLanded)
-        #expect(!AiTaskReplyFailure.failed(status: 418).mayHaveLanded)
-        #expect(!AiTaskReplyFailure.blocked(.rateLimited, retryAfter: 60).mayHaveLanded)
-        #expect(!AiTaskReplyFailure.keyReused.mayHaveLanded)
-        #expect(!AiTaskReplyFailure.unauthorized.mayHaveLanded)
+    @Test("An outage is no refusal, and a stored refusal reads back as the failure it was")
+    func refusals() throws {
+        let passing: [AiTaskReplyFailure] = [
+            .network, .unauthorized, .updateRequired, .tooManyRequests(retryAfter: 60),
+            .requestInProgress(retryAfter: 1), .failed(status: 500), .failed(status: 0),
+        ]
+        for failure in passing {
+            #expect(failure.refusal(isLast: false) == nil, "\(failure)")
+        }
+        let final: [AiTaskReplyFailure] = [
+            .taskNotFound, .keyReused, .invalid, .rejected(status: 403, code: "brand_new"),
+            .blocked(.replyLimitReached, retryAfter: nil), .blocked(.rateLimited, retryAfter: 3600),
+            .failed(status: 418),
+        ]
+        for failure in final {
+            let refusal = try #require(failure.refusal(isLast: false), "\(failure)")
+            #expect(AiTaskReplyFailure(refusal: refusal) == failure)
+        }
+        #expect(AiTaskReplyFailure.failed(status: 500).refusal(isLast: true) != nil)
+    }
 
+    @Test("Which failures carry a wait")
+    func failureHints() {
         #expect(AiTaskReplyFailure.tooManyRequests(retryAfter: 30).retryAfter == 30)
         #expect(AiTaskReplyFailure.blocked(.failedTooOften, retryAfter: 3600).retryAfter == 3600)
         #expect(AiTaskReplyFailure.blocked(.replyLimitReached, retryAfter: nil).retryAfter == nil)

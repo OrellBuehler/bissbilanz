@@ -26,7 +26,10 @@ import type {
 	DexieTrainingPlan,
 	DexieTrainingSession,
 	DexieSyncQueueItem,
-	DexieSyncMeta
+	DexieSyncMeta,
+	DexieOutboxItem,
+	DexieWaitingPhoto,
+	DexieSnapshot
 } from './types';
 
 type BissbilanzDB = Dexie & {
@@ -55,6 +58,9 @@ type BissbilanzDB = Dexie & {
 	trainingMeasurements: EntityTable<DexieTrainingMeasurement, 'id'>;
 	syncQueue: EntityTable<DexieSyncQueueItem, 'id'>;
 	syncMeta: EntityTable<DexieSyncMeta, 'tableName'>;
+	outbox: EntityTable<DexieOutboxItem, 'id'>;
+	waitingPhotos: EntityTable<DexieWaitingPhoto, 'id'>;
+	snapshots: EntityTable<DexieSnapshot, 'key'>;
 };
 
 const db = new Dexie('bissbilanz') as BissbilanzDB;
@@ -203,6 +209,14 @@ db.version(15).stores({
 	trainingMeasurements: 'id, date'
 });
 
+// v16: what the user sends to the assistant while the server cannot be reached and food and
+// recipe photos picked meanwhile, and the last copy of chats, AI tasks and figures to read.
+db.version(16).stores({
+	outbox: 'id',
+	waitingPhotos: 'id',
+	snapshots: 'key, savedAt'
+});
+
 db.foods.hook('creating', (_primKey, obj) => {
 	obj.kind ||= 'food';
 	if (obj.isFavorite) obj.favKey = 1;
@@ -233,7 +247,9 @@ export async function clearAllData(): Promise<void> {
 export async function clearCacheStorage(): Promise<void> {
 	if (typeof caches === 'undefined') return;
 	const keys = await caches.keys();
-	await Promise.all(keys.map((key) => caches.delete(key)));
+	// The app's own files hold nothing of the user, and it does not start offline without them.
+	const personal = keys.filter((key) => !key.startsWith('workbox-precache'));
+	await Promise.all(personal.map((key) => caches.delete(key)));
 }
 
 /**

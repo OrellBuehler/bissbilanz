@@ -2525,7 +2525,7 @@ struct RepositoryTests {
 
         let result = await store.acceptProposal(id: "t1", itemIds: ["i2"])
 
-        #expect(result == .logged)
+        #expect(result == .done)
         #expect(store.tasks.first?.status == "completed")
         #expect(store.tasks.first?.isProcessedByClaude == true)
         let bodies = harness.recordedBodies("POST", "/api/ai-tasks/t1/proposal/accept")
@@ -2551,19 +2551,42 @@ struct RepositoryTests {
         }
     }
 
-    @Test("A server error or an offline accept fails and leaves the list unchanged")
-    func acceptProposalFailure() async throws {
+    @Test("An accept the server does not answer waits, shows as done and goes out again under its key", arguments: [
+        true, false
+    ])
+    func acceptProposalWaits(isOffline: Bool) async throws {
         let harness = try RepositoryHarness()
-        let store = try await storeWithProposal(harness)
+        let outbox = harness.makeOutbox()
+        let store = harness.makeAiTaskStore(outbox: outbox)
+        let path = "/api/ai-tasks/t1/proposal/accept"
+        let listed = AiTasksResponse(tasks: [Self.proposalTask()], total: 1)
+        harness.stub("GET", "/api/ai-tasks", json: try Self.json(listed))
+        try await store.refresh()
+        if isOffline {
+            harness.stubError("POST", path, code: .notConnectedToInternet)
+        } else {
+            harness.stub("POST", path, status: 500, json: #"{"error": "boom"}"#)
+        }
 
-        harness.stub("POST", "/api/ai-tasks/t1/proposal/accept", status: 500, json: #"{"error": "boom"}"#)
-        #expect(await store.acceptProposal(id: "t1", itemIds: ["i1"]) == .failed)
-        #expect(store.tasks.first?.openProposal != nil)
+        #expect(await store.acceptProposal(id: "t1", itemIds: ["i1"]) == .waiting)
+        #expect(store.hasWaitingChange("t1"))
+        #expect(store.tasks.first?.status == "completed")
+        #expect(store.tasks.first?.openProposal == nil)
 
-        harness.stubError("POST", "/api/ai-tasks/t1/proposal/accept", code: .notConnectedToInternet)
-        #expect(await store.acceptProposal(id: "t1", itemIds: ["i1"]) == .failed)
-        #expect(store.tasks.first?.openProposal != nil)
-        #expect(harness.recordedRequests.filter { $0 == "GET /api/ai-tasks" }.count == 1)
+        // A list read before the accept is through does not undo it on screen.
+        try await store.refresh()
+        #expect(store.tasks.first?.status == "completed")
+
+        let completed = Self.proposalTask(status: "completed", proposed: false)
+        harness.stub("POST", path, json: try Self.json(AiTaskResponse(task: completed)))
+        outbox.retryNow()
+        await harness.waitUntil { !store.hasWaitingChange("t1") }
+
+        #expect(!store.hasWaitingChange("t1"))
+        #expect(store.tasks.first?.status == "completed")
+        let keys = harness.recordedHeaders("POST", path).compactMap { $0["Idempotency-Key"] }
+        #expect(keys.count == 2)
+        #expect(Set(keys).count == 1)
     }
 
     @Test("Clearing the Claude capability drops it from memory and from storage")

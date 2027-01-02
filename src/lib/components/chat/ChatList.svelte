@@ -28,6 +28,12 @@
 			items.length === 0
 	);
 
+	const unsentOf = (id: string): string | undefined => {
+		const unsent = chatService.unsentState(id);
+		if (unsent === 'failed') return m.chat_web_not_sent();
+		return unsent === 'waiting' ? m.offline_waiting() : undefined;
+	};
+
 	const statusOf = (status: string | undefined): string | undefined =>
 		status === ChatStatus.awaitingConfirmation
 			? m.chat_web_status_waiting()
@@ -86,12 +92,15 @@
 			<ul aria-label={m.chat_web_list_label()}>
 				{#each items as item (item.id)}
 					{@const active = item.id === openId}
+					{@const stamp = conversationStamp(item.lastMessageAt)}
+					{@const unsent = unsentOf(item.id)}
 					<li>
 						<LedgerRow
 							href={`/chat/${item.id}`}
 							title={item.title ?? undefined}
-							meta={conversationStamp(item.lastMessageAt)}
-							value={statusOf(item.activeRun?.status)}
+							meta={unsent ? undefined : stamp}
+							caption={unsent && `${stamp} · ${unsent}`}
+							value={unsent ? undefined : statusOf(item.activeRun?.status)}
 							valueFont="text"
 							density="picker"
 							ariaCurrent={active ? 'page' : undefined}
@@ -115,7 +124,7 @@
 					</li>
 				{/each}
 			</ul>
-			{#if items.length < chatService.listTotal}
+			{#if chatService.hasMore}
 				<Button
 					variant="outline"
 					class="self-start"

@@ -508,7 +508,7 @@ class PreferencesRepositoryTest {
             refreshWith(ChatCapability(available = true))
 
             assertEquals(false, repository.aiUnlocked.first())
-            assertEquals(emptyMap(), storage.values)
+            assertNull(storage.values["ai_unlock_pending"])
         }
 
     @Test
@@ -660,5 +660,31 @@ class PreferencesRepositoryTest {
 
             assertEquals(EXTENDED_NUTRIENT_KEYS, updated.visibleNutrients)
             assertEquals(EXTENDED_NUTRIENT_KEYS, cached()?.visibleNutrients)
+        }
+
+    private fun reopened() = PreferencesRepository(api, db, cacheDb, syncQueue, json, appModeManager(), storage)
+
+    @Test
+    fun whatTheAccountMayDoIsKnownAgainAfterARestartWithoutTheServer() =
+        runTest {
+            refreshWith(ChatCapability(available = true, queue = true))
+
+            assertEquals(true, reopened().chatCapability.value?.queue)
+            assertEquals(false, reopened().claudeCapability.value?.available)
+
+            repository.clearClaudeCapability()
+            assertNull(reopened().chatCapability.value)
+            assertNull(reopened().claudeCapability.value)
+        }
+
+    @Test
+    fun aSpentBudgetIsNotRememberedAsItMayBeOver() =
+        runTest {
+            refreshWith(ChatCapability(false, "user_budget_exhausted"))
+            assertEquals("user_budget_exhausted", repository.chatCapability.value?.blockedReason)
+
+            assertNull(reopened().chatCapability.value)
+            refreshWith(ChatCapability(false, "no_access"))
+            assertEquals("no_access", reopened().chatCapability.value?.blockedReason)
         }
 }

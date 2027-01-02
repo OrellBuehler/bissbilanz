@@ -93,6 +93,7 @@ import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.WaitingLine
 import com.bissbilanz.android.ui.components.chatRows
 import com.bissbilanz.android.ui.components.ledgerMenuItemColors
 import com.bissbilanz.android.ui.components.message
@@ -101,6 +102,7 @@ import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.ChatViewModel
 import com.bissbilanz.android.ui.viewmodels.SharedChatPhotos
+import com.bissbilanz.android.ui.viewmodels.StaleThread
 import com.bissbilanz.android.util.formatIsoDateTime
 import com.bissbilanz.api.generated.model.ChatConversationListItem
 import com.bissbilanz.api.generated.model.ChatRun
@@ -271,6 +273,7 @@ fun ChatScreen(
                     onRename = { renaming = it },
                     onDelete = { deleting = it },
                     onRefresh = { viewModel.refreshConversations() },
+                    unsent = pending.filter { it.accepted == null && !it.sending }.groupBy({ it.conversationId }, { it.problem != null }),
                 )
             }
             if (openId == null) {
@@ -288,7 +291,7 @@ fun ChatScreen(
                                 modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.ListGap),
                             )
                         }
-                        if (thread != null && ChatFolder.isFollowed(thread)) {
+                        if (thread != null && state.stale == null && ChatFolder.isFollowed(thread)) {
                             when {
                                 state.followFailed ->
                                     Banner(
@@ -300,6 +303,11 @@ fun ChatScreen(
                                     }
                                 state.connection == ChatConnection.RECONNECTING -> Banner(stringResource(R.string.chat_reconnecting), null)
                             }
+                        }
+                        when (state.stale) {
+                            StaleThread.COPY -> Banner(stringResource(R.string.outbox_saved_copy), null)
+                            StaleThread.NO_COPY -> Banner(stringResource(R.string.chat_no_copy), null)
+                            null -> {}
                         }
                         Box(modifier = Modifier.weight(1f)) {
                             when {
@@ -363,7 +371,10 @@ fun ChatScreen(
                             onStop = viewModel::stop,
                             focusRequester = focusRequester,
                             queueable = capability?.queue == true,
-                            queueFull = block == null && thread?.queued.orEmpty().size >= ChatViewModel.MAX_QUEUED_MESSAGES,
+                            queueFull =
+                                block == null &&
+                                    thread?.queued.orEmpty().size + pending.count { it.conversationId == openId && it.accepted == null } >=
+                                    ChatViewModel.MAX_QUEUED_MESSAGES,
                         )
                     }
                 }
@@ -495,6 +506,8 @@ private fun ConversationView(
             onResendQueued = viewModel::resendQueued,
             onRemoveQueued = viewModel::removeQueued,
             onNewChatFromQueued = viewModel::startNewFromQueued,
+            onEditWaiting = viewModel::editWaiting,
+            onRemoveWaiting = viewModel::removeWaiting,
         )
         if (!stickToNewest) {
             LedgerFab(
@@ -589,6 +602,7 @@ private fun ConversationList(
     onRename: (String) -> Unit,
     onDelete: (String) -> Unit,
     onRefresh: suspend () -> Unit,
+    unsent: Map<String, List<Boolean>>,
 ) {
     PullToRefreshWrapper(onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         when {
@@ -601,7 +615,7 @@ private fun ConversationList(
                     contentPadding = PaddingValues(top = 4.dp, bottom = Dimens.ScreenPadding),
                 ) {
                     items(conversations, key = { it.id }) { conversation ->
-                        ConversationRow(conversation, onOpen, onRename, onDelete)
+                        ConversationRow(conversation, onOpen, onRename, onDelete, refused = unsent[conversation.id]?.any { it })
                     }
                 }
         }
@@ -614,6 +628,8 @@ private fun ConversationRow(
     onOpen: (String) -> Unit,
     onRename: (String) -> Unit,
     onDelete: (String) -> Unit,
+    /** Whether the server refused a message that is still here; null when none waits. */
+    refused: Boolean?,
 ) {
     val title = conversation.title ?: stringResource(R.string.chat_new)
     val answering = ChatStatus.isActiveRun(conversation.activeRun?.status)
@@ -630,7 +646,16 @@ private fun ConversationRow(
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, style = Ledger.type.body, color = Ledger.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (answering) {
+                if (refused == true) {
+                    Text(
+                        stringResource(R.string.outbox_not_sent),
+                        style = Ledger.type.label,
+                        color = Ledger.colors.destructive,
+                        maxLines = 1,
+                    )
+                } else if (refused == false) {
+                    WaitingLine()
+                } else if (answering) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(10.dp), strokeWidth = 1.5.dp, color = Ledger.colors.accent)
                         Text(

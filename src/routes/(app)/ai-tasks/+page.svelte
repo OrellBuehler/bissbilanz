@@ -6,11 +6,16 @@
 	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
 	import AiTaskCaptureModal from '$lib/components/ai-tasks/AiTaskCaptureModal.svelte';
 	import AiTaskList from '$lib/components/ai-tasks/AiTaskList.svelte';
+	import AiTaskWaiting from '$lib/components/ai-tasks/AiTaskWaiting.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Plug from '@lucide/svelte/icons/plug';
 	import { api } from '$lib/api/client';
-	import { aiTaskService, type AiTask } from '$lib/services/ai-task-service.svelte';
+	import {
+		aiTaskService,
+		type AiTask,
+		type WaitingTask
+	} from '$lib/services/ai-task-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { toast } from 'svelte-sonner';
@@ -26,6 +31,14 @@
 	const editTask = (task: AiTask) => {
 		editingTask = task;
 		editOpen = true;
+	};
+
+	let waitingOpen = $state(false);
+	let editingWaiting = $state.raw<WaitingTask | null>(null);
+
+	const editWaiting = (task: WaitingTask) => {
+		editingWaiting = task;
+		waitingOpen = true;
 	};
 	let mcpConnected = $state<boolean | null>(null);
 	let notificationPermission = $state<NotificationPermission | 'unsupported'>('unsupported');
@@ -67,8 +80,8 @@
 			await aiTaskService.updateStatus(id, 'dismissed');
 		} catch (err) {
 			const code = err instanceof Error ? err.message : '';
-			if (code === 'offline') {
-				toast.error(m.ai_tasks_offline_error());
+			if (code === 'no_room') {
+				toast.error(m.offline_no_room());
 			} else if (code === 'conflict') {
 				toast.error(
 					hadProposal ? m.ai_tasks_proposal_accept_conflict() : m.ai_tasks_dismiss_conflict()
@@ -173,8 +186,13 @@
 		<p class="type-label text-ink-secondary">{m.ai_tasks_notifications_blocked()}</p>
 	{/if}
 
+	{#if aiTaskService.waiting.length > 0}
+		<AiTaskWaiting tasks={aiTaskService.waiting} onEdit={editWaiting} />
+	{/if}
+
 	<AiTaskList
 		tasks={aiTaskService.tasks}
+		quietWhenEmpty={aiTaskService.waiting.length > 0}
 		onEdit={editTask}
 		onDismiss={dismissTask}
 		onDelete={deleteTask}
@@ -188,3 +206,10 @@
 	onCreated={() => aiTaskService.refresh()}
 />
 <AiTaskCaptureModal bind:open={editOpen} task={editingTask} {aiTaskProcessor} {autoLog} />
+<AiTaskCaptureModal
+	bind:open={waitingOpen}
+	waiting={editingWaiting}
+	{aiTaskProcessor}
+	{autoLog}
+	onClose={() => editingWaiting && void aiTaskService.releaseWaiting(editingWaiting.id)}
+/>

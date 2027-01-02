@@ -1,8 +1,8 @@
-import { apiFetch } from '$lib/utils/api';
-import type { LayoutLoad } from './$types';
+import { isOutage } from '$lib/outbox/outbox.svelte';
+import { settingsPage } from '$lib/pwa/page-data';
 
-export const load: LayoutLoad = async () => {
-	// A server without MCP has no such address.
-	const { status } = await apiFetch('/api/mcp/status');
-	return { mcpEnabled: status !== 404 };
-};
+export const load = () =>
+	settingsPage.load().catch((cause: unknown) => {
+		if (isOutage(cause)) return { mcpEnabled: true };
+		throw cause;
+	});

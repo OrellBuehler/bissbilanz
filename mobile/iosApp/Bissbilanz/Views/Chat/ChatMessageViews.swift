@@ -253,8 +253,8 @@ struct ChatCopyButton: View {
     }
 }
 
-/// A message not yet taken by the server: sending, or failed with a retry
-/// that reuses the same message id.
+/// A message not yet taken by the server: sending, waiting until it can be
+/// reached, or refused, with a retry that reuses the same message id.
 struct ChatPendingMessageView: View {
     let message: ChatPendingMessage
     let onRetry: () -> Void
@@ -274,7 +274,7 @@ struct ChatPendingMessageView: View {
                         .accessibilityLabel(L10n.chatPhoto(index + 1))
                 }
             }
-            ChatUserBubble(text: message.text)
+            ChatUserBubble(text: message.text, spokenStatus: message.state == .waiting ? L10n.offlineWaiting : nil)
                 .opacity(isSending ? 0.6 : 1)
             status
         }
@@ -298,10 +298,34 @@ struct ChatPendingMessageView: View {
                     .foregroundStyle(Ledger.secondary)
             }
             .accessibilityElement(children: .combine)
+        case .waiting:
+            ChatOfflineStatus(onEdit: message.isRetry ? nil : onEdit, onRemove: onDiscard)
         case let .failed(notice):
             ChatPendingFailure(
                 notice: notice, onRetry: onRetry, onDiscard: onDiscard, onEdit: onEdit, onNewChat: onNewChat
             )
+        }
+    }
+}
+
+private struct ChatOfflineStatus: View {
+    let onEdit: (() -> Void)?
+    let onRemove: () -> Void
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            Text(L10n.offlineWaiting)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
+                .accessibilityHidden(true)
+            HStack(spacing: 8) {
+                if let onEdit {
+                    Button(L10n.edit, action: onEdit)
+                }
+                Button(L10n.chatRemoveQueued, action: onRemove)
+            }
+            .buttonStyle(.ledgerQuiet)
+            .lineLimit(1)
         }
     }
 }

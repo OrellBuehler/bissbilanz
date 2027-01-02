@@ -1,0 +1,19 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"offline_waiting": "Waiting to be sent",
+	"offline_waiting_hint": "Kept on this device. It goes out on its own once the server can be reached.",
+	"offline_server_down": "The server can't be reached. Your changes are kept on this device and sent later.",
+	"offline_no_room": "There is no room left on this device to keep this. Try again once you are connected.",
+	"offline_photo_kept": "Photo saved on this device. It is uploaded once the server can be reached.",
+	"offline_photo_refused": "A photo could not be saved because the server did not accept it.",
+	"offline_chat_copy": "Saved copy. Anything new shows up once the server can be reached.",
+	"offline_chat_no_copy": "This chat isn't saved on this device. You can write anyway: your message is sent later.",
+	"offline_chat_refused": "A chat message could not be sent.",
+	"offline_task_section": "Not sent yet",
+	"offline_task_kept": "Saved on this device. It is sent once the server can be reached.",
+	"offline_task_change_kept": "Your change is saved on this device. It is sent once the server can be reached.",
+	"offline_task_refused": "A meal for the assistant could not be sent.",
+	"offline_task_refused_reason": "The server did not accept this meal. Change it or send it again.",
+	"offline_task_sent_meanwhile": "This meal was sent in the meantime. You find it in the list.",
+	"offline_reply_refused": "A reply to Claude could not be sent."
+}

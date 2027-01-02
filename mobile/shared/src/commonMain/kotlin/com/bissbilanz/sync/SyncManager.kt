@@ -7,6 +7,7 @@ import com.bissbilanz.api.HTTP_STATUS_UPDATE_REQUIRED
 import com.bissbilanz.api.UnauthorizedException
 import com.bissbilanz.api.generated.model.*
 import com.bissbilanz.api.generated.model.FoodUpdate
+import com.bissbilanz.foodpackage.PackageImageStore
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.cacheEntryRow
 import com.bissbilanz.repository.remapPlannedMealSources
@@ -82,6 +83,11 @@ class SyncManager(
      * that operation is sent. Set by the app once the bulk uploader exists.
      */
     var bulkFoodGate: BulkFoodGate? = null
+
+    /** Where photos picked without the server wait. Set by the app. */
+    var photoStore: PackageImageStore? = null
+
+    private val waitingPhotos = WaitingPhotos(api, db, json, errorReporter)
 
     /** Pending delayed re-drain, armed for when the soonest backoff gate expires. */
     private var retryJob: Job? = null
@@ -300,7 +306,13 @@ class SyncManager(
                         if (foodIds.isNotEmpty()) gate.ensureUploaded(foodIds)
                     }
 
-                    val remap = execute(op, req.idempotencyKey, req.clientEditedAt)
+                    val photos = waitingPhotos.prepare(op, photoStore)
+                    val remap = photos.operation?.let { execute(it, req.idempotencyKey, req.clientEditedAt) }
+                    waitingPhotos.settle(photos, photoStore)
+                    if (photos.refused) {
+                        addConflict("A photo could not be saved because the server did not accept it.")
+                        sawConflict = true
+                    }
                     if (remap != null) {
                         remaps[remap.tempId] = remap.serverId
                         syncQueue.recordTempIdRemap(remap.tempId, remap.serverId, generation)

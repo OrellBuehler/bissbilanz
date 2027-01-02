@@ -4,6 +4,8 @@
  * so cached data can be served directly without transformation.
  */
 import type { components } from '$lib/api/generated/schema';
+import type { StoredPhoto, UploadedPhotos } from '$lib/outbox/photos';
+import type { OutboxItem } from '$lib/outbox/types';
 
 // ── Foods ──────────────────────────────────────────────────────────
 export type DexieFood = {
@@ -411,6 +413,29 @@ export type DexieSyncQueueItem = {
 	retryCount?: number;
 	/** Epoch ms before which this item should not be retried (backoff gate). */
 	nextAttemptAt?: number;
+	/** Answers that blame this request (a 500), not a server that is down. */
+	serverErrors?: number;
+};
+
+// ── Outbox (chat messages and AI tasks the server has not accepted yet) ─
+export type DexieOutboxItem = OutboxItem;
+
+/** A food or recipe photo the server does not have yet, under the name its rows and writes use. */
+export type DexieWaitingPhoto = {
+	id: string;
+	photo: StoredPhoto;
+	purpose?: 'recipe_step';
+	keptAt: number;
+	uploaded: UploadedPhotos | null;
+	/** Something on the server uses the upload, so it stays there. */
+	attached?: boolean;
+};
+
+/** The last answer of the server for something that is not mirrored row by row. */
+export type DexieSnapshot = {
+	key: string;
+	savedAt: number;
+	value: unknown;
 };
 
 // ── Sync Metadata ──────────────────────────────────────────────────

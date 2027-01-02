@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+	import { photoSrc } from '$lib/photos/photo-src.svelte';
 	import { cn } from '$lib/utils.js';
 	import { thumbnailInitial } from '$lib/utils/thumbnail';
 
@@ -36,7 +37,8 @@
 		imageUrl;
 		failed = false;
 	});
-	const src = $derived(imageUrl && !failed ? imageUrl : null);
+	const photo = photoSrc(() => imageUrl);
+	const src = $derived(failed ? null : photo.current);
 </script>
 
 {#if src}

@@ -196,8 +196,12 @@ struct RepositoryHarness {
     let syncManager: SyncManager
     let defaults: UserDefaults
     let baseURL: String
+    /// What the app keeps in Application Support, in a folder of its own.
+    let deviceRoot: URL
 
-    init(mode: AppMode? = .synced, online: Bool = true) throws {
+    init(mode: AppMode? = .synced, online: Bool = true, photoFiles: WaitingPhotoFiles = .device) throws {
+        deviceRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("device-\(UUID().uuidString)", isDirectory: true)
         baseURL = "https://stub-\(UUID().uuidString.lowercased()).local"
         container = try LocalStore.makeContainer(inMemory: true)
         context = container.mainContext
@@ -215,7 +219,9 @@ struct RepositoryHarness {
         }
         connectivity = ConnectivityMonitor()
         connectivity.isOnline = online
-        syncManager = SyncManager(context: context, api: api, appMode: appMode, connectivity: connectivity)
+        syncManager = SyncManager(
+            context: context, api: api, appMode: appMode, connectivity: connectivity, photoFiles: photoFiles
+        )
         syncManager.autoDrain = false
     }
 
@@ -306,8 +312,49 @@ struct RepositoryHarness {
         GoalsRepository(context: context, api: api, appMode: appMode, syncManager: syncManager)
     }
 
+    /// A running outbox over this harness's folder, as the app has after its
+    /// start. A second one finds what the first left there.
+    func makeOutbox(now: @escaping () -> Date = { Date() }) -> Outbox {
+        let outbox = Outbox(
+            api: api,
+            appMode: appMode,
+            connectivity: connectivity,
+            disk: OutboxDisk(root: deviceRoot.appendingPathComponent("Outbox")),
+            legacyRoot: deviceRoot.appendingPathComponent("AiTaskUploads"),
+            now: now
+        )
+        outbox.start()
+        return outbox
+    }
+
+    var snapshots: SnapshotStore {
+        SnapshotStore(root: deviceRoot.appendingPathComponent("Snapshots"))
+    }
+
     var aiTaskStore: AiTaskStore {
-        AiTaskStore(api: api, appMode: appMode, defaults: defaults)
+        makeAiTaskStore(outbox: makeOutbox())
+    }
+
+    func makeAiTaskStore(outbox: Outbox) -> AiTaskStore {
+        AiTaskStore(api: api, appMode: appMode, outbox: outbox, snapshots: snapshots, defaults: defaults)
+    }
+
+    func makeChatStore(outbox: Outbox) -> ChatStore {
+        ChatStore(
+            api: api,
+            appMode: appMode,
+            preferences: preferencesRepository,
+            outbox: outbox,
+            snapshots: snapshots,
+            defaults: defaults
+        )
+    }
+
+    /// Waits up to `seconds` for `condition`.
+    func waitUntil(seconds: Double = 3, _ condition: () -> Bool) async {
+        for _ in 0 ..< Int(seconds * 100) where !condition() {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     var preferencesRepository: PreferencesRepository {

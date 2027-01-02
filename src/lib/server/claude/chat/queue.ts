@@ -155,7 +155,7 @@ export async function startNextQueued(
 			imageBytes: next.imageBytes,
 			context: next.context as TurnContext,
 			timeZone,
-			writtenAt: next.createdAt,
+			receivedAt: next.createdAt,
 			approvals
 		});
 	});

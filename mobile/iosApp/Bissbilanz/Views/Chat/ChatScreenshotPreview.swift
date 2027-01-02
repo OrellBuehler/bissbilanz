@@ -27,7 +27,6 @@ struct ChatScreenshotPreview: View {
             ChatComposer(
                 conversationId: Self.conversationId,
                 isEnabled: true,
-                isSending: false,
                 isAnswering: false,
                 isWaiting: false,
                 isStopping: false,

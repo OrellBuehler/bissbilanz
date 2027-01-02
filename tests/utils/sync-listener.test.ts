@@ -19,7 +19,9 @@ vi.mock('$lib/stores/sync-state.svelte', () => ({
 	addSyncError: vi.fn(),
 	clearSyncErrors: vi.fn(),
 	addSyncConflict: vi.fn(),
-	setAuthRequired: vi.fn()
+	setAuthRequired: vi.fn(),
+	setServerDown: vi.fn(),
+	getSyncState: () => ({ serverDown: false })
 }));
 vi.mock('$lib/paraglide/messages', () => ({
 	sync_conflict_superseded: () => 'superseded',
@@ -127,6 +129,25 @@ describe('startSyncListener', () => {
 
 		expect(sent).toEqual(['/api/foods/f1']);
 		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('does not wait out a backoff once the connection is back or the tab is opened', async () => {
+		const startSyncListener = await freshListener();
+		startSyncListener();
+		await settle();
+		const gated = { retryCount: 6, nextAttemptAt: Date.now() + 60_000 };
+
+		await enqueue('PATCH', '/api/foods/f1', {}, gated);
+		await settle();
+		expect(sent).toEqual([]);
+		win.dispatchEvent(new Event('online'));
+		await settle();
+		expect(sent).toEqual(['/api/foods/f1']);
+
+		await enqueue('PATCH', '/api/foods/f2', {}, gated);
+		doc.dispatchEvent(new Event('visibilitychange'));
+		await settle();
+		expect(sent).toEqual(['/api/foods/f1', '/api/foods/f2']);
 	});
 
 	test('drains when the tab becomes visible, not when it is hidden', async () => {

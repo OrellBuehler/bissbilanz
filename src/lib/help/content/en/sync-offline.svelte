@@ -6,7 +6,21 @@
 <p class="mb-6">
 	Bissbilanz is a PWA and keeps a local copy of your data on your device, so logging, browsing your
 	foods and reviewing recent history all keep working without a connection. Anything you do offline
-	is queued and sent the moment you're back online — you don't need to redo it.
+	is queued and sent the moment you're back online — you don't need to redo it. The same happens
+	when you are online but the server can't be reached.
+</p>
+<p class="mb-6">
+	You can write to the assistant as well: messages, meals for it and replies wait on your device,
+	photos included, and are marked "Waiting to be sent" until then. Your latest chats can be read
+	without a connection. Only the assistant's answers need one.
+</p>
+<p class="mb-6">
+	Photos for foods and recipes work the same way: a photo you pick is shown right away and uploaded
+	later, together with the food or recipe it belongs to. If the server doesn't accept it, the rest
+	is saved without it and you are told.
+</p>
+<p class="mb-6">
+	Signing out deletes everything that has not been sent yet, so you are asked first.
 </p>
 <p class="mb-6">
 	If the same entry was changed on two devices while one was offline, the later edit wins and a

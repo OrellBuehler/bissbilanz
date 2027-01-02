@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { logout } from '$lib/stores/auth.svelte';
-	import { getSyncState } from '$lib/stores/sync-state.svelte';
+	import { logout, unsentCount } from '$lib/stores/auth.svelte';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { buttonVariants } from '$lib/components/ui/button/index.js';
 	import { cn } from '$lib/utils';
@@ -9,8 +8,6 @@
 	type Props = { class?: string };
 
 	let { class: className }: Props = $props();
-
-	const sync = getSyncState();
 
 	let confirmOpen = $state(false);
 	let resolveConfirm: ((proceed: boolean) => void) | null = null;
@@ -51,7 +48,7 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title class="text-left">{m.auth_logout_confirm_title()}</AlertDialog.Title>
 			<AlertDialog.Description>
-				{m.auth_logout_confirm_desc({ count: sync.pendingCount })}
+				{m.auth_logout_confirm_desc({ count: unsentCount() })}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>

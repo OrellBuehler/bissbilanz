@@ -5,7 +5,17 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.api.generated.model.RecipeStep
+import com.bissbilanz.cache.DatabaseDriverFactory
+import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.sync.QueuedRequest
+import com.bissbilanz.sync.SyncOperation
+import com.bissbilanz.sync.SyncQueue
+import com.bissbilanz.userdata.UserDataDatabase
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,6 +37,10 @@ class LocalImageSweeperTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val now = 1_800_000_000_000L
     private val dayMs = 24 * 60 * 60 * 1000L
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val syncQueue = mockk<SyncQueue>()
+    private val synced = mockk<AppModeManager> { every { isLocal } returns false }
 
     private fun photo(
         name: String,
@@ -108,5 +122,50 @@ class LocalImageSweeperTest {
             sweepUnreferenced(context, referenced = setOf(LocalImageStore.fileUri(stepPhoto)), now = now)
 
             assertTrue(stepPhoto.exists())
+        }
+
+    @Test
+    fun `signed in only old waiting photos nobody names are deleted`() =
+        runTest {
+            val cover = photo("waiting-queued.jpg", ageMs = 2 * dayMs)
+            val orphan = photo("waiting-orphan.jpg", ageMs = 2 * dayMs)
+            val fresh = photo("waiting-fresh.jpg", ageMs = dayMs / 2)
+            val onRow = photo("waiting-row.jpg", ageMs = 2 * dayMs)
+            val cached = photo("aaaaaaaa-1111.webp", ageMs = 2 * dayMs)
+            val change = SyncOperation.SetFoodImage("f1", LocalImageStore.fileUri(cover))
+            coEvery { syncQueue.all() } returns listOf(QueuedRequest(1, change, 0, 0, "key", "2027-01-01T00:00:00Z", 0))
+            val driver = DatabaseDriverFactory(context).createUserDataDriver()
+            val db = UserDataDatabase(driver)
+            db.userDataDatabaseQueries.insertFood(
+                id = "f2",
+                name = "Rice",
+                brand = null,
+                calories = 0.0,
+                protein = 0.0,
+                carbs = 0.0,
+                fat = 0.0,
+                fiber = 0.0,
+                isFavorite = 0L,
+                barcode = null,
+                jsonData = """{"imageUrl":"${LocalImageStore.fileUri(onRow)}"}""",
+                rating = null,
+            )
+
+            LocalImageSweeper(context, db, json, synced, syncQueue).sweepWaiting(now)
+            driver.close()
+
+            assertTrue(cover.exists() && fresh.exists() && onRow.exists() && cached.exists())
+            assertTrue(!orphan.exists())
+        }
+
+    @Test
+    fun `an uploaded waiting photo becomes the cached copy and stays until it is swept`() =
+        runTest {
+            val waiting = photo("waiting-sent.jpg", ageMs = 0)
+
+            AndroidPackageImageStore(context).adoptUploaded(LocalImageStore.fileUri(waiting), "/uploads/bbbbbbbb-2222.webp")
+
+            assertTrue(waiting.exists())
+            assertTrue(LocalImageStore.cachedFile(context, "/uploads/bbbbbbbb-2222.webp") != null)
         }
 }

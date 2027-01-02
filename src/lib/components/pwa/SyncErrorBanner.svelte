@@ -2,6 +2,7 @@
 	import { getSyncState, setFailedCount, dismissSyncError } from '$lib/stores/sync-state.svelte';
 	import { retryFailed, discardFailed, countFailed } from '$lib/stores/offline-queue';
 	import { syncQueue } from '$lib/stores/sync';
+	import { outbox } from '$lib/outbox/outbox.svelte';
 	import { login } from '$lib/stores/auth.svelte';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import StatusStrip from './StatusStrip.svelte';
@@ -28,7 +29,7 @@
 
 {#if sync.authRequired}
 	<StatusStrip icon={TriangleAlert} tone="destructive" role="alert">
-		<NumText text={m.sync_auth_required({ count: sync.pendingCount })} />
+		<NumText text={m.sync_auth_required({ count: sync.pendingCount + outbox.items.length })} />
 		{#snippet actions()}
 			<button type="button" class={actionClass} onclick={() => login()}>
 				{m.auth_login()}

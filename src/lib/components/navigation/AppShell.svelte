@@ -22,6 +22,9 @@
 		const onToday = deLocalizeHref(page.url.pathname) === '/home';
 		openLogFood({ date: onToday ? page.url.searchParams.get('date') : null });
 	};
+
+	/** What the strips above a page take from a screen that fills the window. */
+	let stripsHeight = $state(0);
 </script>
 
 <!--
@@ -36,13 +39,15 @@
 >
 	{m.ledger_skip_to_content()}
 </a>
-<div class="min-h-dvh bg-ground md:flex">
+<div class="min-h-dvh bg-ground md:flex" style:--strips-height="{stripsHeight}px">
 	<LedgerRail onLogFood={logFoodFromShell} />
 	<div class="flex min-w-0 flex-1 flex-col">
 		<FallbackTopBar />
-		<OfflineIndicator />
-		<SyncErrorBanner />
-		<SyncConflictBanner />
+		<div bind:clientHeight={stripsHeight}>
+			<OfflineIndicator />
+			<SyncErrorBanner />
+			<SyncConflictBanner />
+		</div>
 		<main
 			id="main"
 			tabindex="-1"

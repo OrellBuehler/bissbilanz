@@ -9,8 +9,9 @@ extension SnapshotTests {
     /// copy button under it, a one-step answer, an answer still looking things
     /// up, one stopped during a step, two failed answers of which only the last
     /// offers Try again, the closed row in German, where a long step label
-    /// gives way to "11 Schritte", and two messages waiting behind a running
-    /// answer. Also Today's note that the assistant was enabled.
+    /// gives way to "11 Schritte", two messages waiting behind a running answer,
+    /// and two the server does not have yet: one waits for it, one was refused.
+    /// Also Today's note that the assistant was enabled.
     @MainActor
     @Suite
     struct Chat {
@@ -64,6 +65,38 @@ extension SnapshotTests {
                     ),
                     ChatQueuedMessage(id: "chat-waiting", text: "Log 150 g skyr for breakfast", imageUrls: [])
                 ]
+            )
+        }
+
+        /// One message that goes out by itself, one the server did not take.
+        @Test func waitingForServer() async throws {
+            try await snapshotTranscript([Self.question, Self.answer], pending: Self.unsent)
+        }
+
+        @Test func waitingForServerGerman() async throws {
+            try await snapshotTranscript([], pending: Self.unsent, locale: .de, styles: [.light])
+        }
+
+        private static var unsent: [ChatPendingMessage] {
+            [
+                pending("chat-unsent", "Log 150 g skyr for breakfast", state: .waiting),
+                pending("chat-refused", "And a banana", state: .failed(.failed)),
+            ]
+        }
+
+        private static func pending(
+            _ id: String,
+            _ text: String,
+            state: ChatPendingMessage.State
+        ) -> ChatPendingMessage {
+            ChatPendingMessage(
+                id: id,
+                messageId: id,
+                conversationId: "chat",
+                text: text,
+                images: [],
+                context: ChatMessageContext(),
+                state: state
             )
         }
 
@@ -228,6 +261,7 @@ extension SnapshotTests {
             expanded: Set<String> = [],
             streaming: String? = nil,
             queued: [ChatQueuedMessage] = [],
+            pending: [ChatPendingMessage] = [],
             locale: AppLocale = .en,
             styles: [UIUserInterfaceStyle] = [.light, .dark],
             fileID: StaticString = #fileID,
@@ -256,6 +290,15 @@ extension SnapshotTests {
                             isResending: false,
                             onResend: {},
                             onRemove: {},
+                            onNewChat: {}
+                        )
+                    }
+                    ForEach(pending) { message in
+                        ChatPendingMessageView(
+                            message: message,
+                            onRetry: {},
+                            onDiscard: {},
+                            onEdit: {},
                             onNewChat: {}
                         )
                     }

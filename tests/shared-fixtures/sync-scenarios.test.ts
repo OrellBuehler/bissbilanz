@@ -18,7 +18,9 @@ vi.mock('$lib/stores/sync-state.svelte', () => ({
 	addSyncError: vi.fn(),
 	clearSyncErrors: vi.fn(),
 	addSyncConflict: vi.fn(),
-	setAuthRequired: vi.fn()
+	setAuthRequired: vi.fn(),
+	setServerDown: vi.fn(),
+	getSyncState: () => ({ serverDown: false })
 }));
 vi.mock('$lib/paraglide/messages', () => ({
 	sync_conflict_superseded: () => 'superseded',
@@ -116,6 +118,8 @@ async function queueStep(step: Step, ids: Map<string, string>): Promise<number> 
 function scriptedFetch(server: Record<string, Scripted[]>, sent: Sent[]) {
 	const cursor = new Map<string, number>();
 	return vi.fn(async (url: string, init: RequestInit) => {
+		// The web asks how the server is before it gives up on a write; here it is well.
+		if (url === '/api/health') return new Response('{}', { status: 200 });
 		const signature = `${init.method} ${url}`;
 		const headers = new Headers(init.headers);
 		sent.push({

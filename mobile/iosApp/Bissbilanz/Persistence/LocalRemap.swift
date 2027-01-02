@@ -108,6 +108,69 @@ enum LocalRemap {
         context.saveReportingFailure("LocalRemap.save")
     }
 
+    // MARK: - Photos
+
+    /// Puts the hosted URLs of photos that waited for the server into the row
+    /// they belong to and the entries that show it. A `lost` photo is taken out.
+    static func replacePhotos(
+        _ hosted: [String: String],
+        lost: Set<String>,
+        table: String?,
+        id: String,
+        in context: ModelContext
+    ) {
+        func replaced<T: Codable>(_ record: T?) -> T? {
+            guard let record else { return nil }
+            do {
+                let fields = try JSONPatch.dictionary(of: record).mapValues {
+                    photosReplaced(in: $0, hosted, lost: lost)
+                }
+                return try JSONPatch.decode(T.self, from: fields)
+            } catch {
+                ErrorReporter.captureWarning(
+                    "Replacing a waiting photo failed",
+                    context: ["reason": ErrorReporter.reason(for: error)]
+                )
+                return nil
+            }
+        }
+
+        let entries: FetchDescriptor<LocalEntry>
+        switch table {
+        case "foods":
+            if let row = foodRow(id: id, in: context), let food = replaced(row.toFood()) { row.update(from: food) }
+            entries = FetchDescriptor<LocalEntry>(predicate: #Predicate { $0.foodId == id })
+        case "recipes":
+            if let row = recipeRow(id: id, in: context), let recipe = replaced(row.toRecipe()) {
+                row.update(from: recipe)
+            }
+            entries = FetchDescriptor<LocalEntry>(predicate: #Predicate { $0.recipeId == id })
+        default:
+            return
+        }
+        for row in (try? context.fetch(entries)) ?? [] {
+            guard let entry = row.toEntry(), let url = entry.imageUrl, hosted[url] != nil || lost.contains(url),
+                  let patched = replaced(entry)
+            else { continue }
+            row.jsonData = LocalStoreCoding.encode(patched)
+        }
+        context.saveReportingFailure("LocalRemap.save")
+    }
+
+    private static func photosReplaced(in value: Any, _ hosted: [String: String], lost: Set<String>) -> Any {
+        switch value {
+        case let text as String:
+            if lost.contains(text) { return NSNull() }
+            return hosted[text] ?? text
+        case let list as [Any]:
+            return list.map { photosReplaced(in: $0, hosted, lost: lost) }
+        case let object as [String: Any]:
+            return object.mapValues { photosReplaced(in: $0, hosted, lost: lost) }
+        default:
+            return value
+        }
+    }
+
     // MARK: - Reference rewriting
 
     /// Rewrites entry, recipe-ingredient and supplement-ingredient references

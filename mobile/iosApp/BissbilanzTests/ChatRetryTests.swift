@@ -184,14 +184,13 @@ struct ChatRetryTests {
     @Test("Edit puts an unsent message back in the composer, but never a Try again")
     func composerText() {
         let typed = ChatPendingMessage(
-            id: UUID(),
+            id: "message-1",
             messageId: "message-1",
             conversationId: Fixture.conversationId,
             text: "Log a banana",
             images: [],
-            imageFilenames: [],
             context: ChatMessageContext(date: nil, timezone: "Europe/Zurich", locale: "en"),
-            state: .failed(.offline)
+            state: .waiting
         )
         var retry = typed
         retry.isRetry = true

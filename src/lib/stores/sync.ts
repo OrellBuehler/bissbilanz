@@ -11,14 +11,20 @@ import {
 	remapQueuedIds,
 	rewriteIds,
 	backoffDelay,
+	hasLiveWrites,
+	isOutageStatus,
+	isServerDownStatus,
 	forgetRefreshOf,
 	isStillQueued,
 	isTransientStatus,
+	retryNow,
 	releaseStrandedDependents,
 	setDrainRequester,
 	type QueuedRequest
 } from '$lib/stores/offline-queue';
 import { db } from '$lib/db';
+import { settleUploads, sweepWaitingPhotos, withUploads } from '$lib/photos/waiting-photos';
+import { serverIsHealthy, watchRequest } from '$lib/stores/server-health';
 import { extractCreatedId, remapLocalId } from '$lib/sync/temp-ids';
 import {
 	setSyncing,
@@ -28,7 +34,8 @@ import {
 	addSyncError,
 	clearSyncErrors,
 	addSyncConflict,
-	setAuthRequired
+	setAuthRequired,
+	setServerDown
 } from '$lib/stores/sync-state.svelte';
 import {
 	IDEMPOTENCY_KEY_HEADER,
@@ -64,12 +71,30 @@ let listenerStarted = false;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 /** A write was queued since the current pass read its batch. */
 let drainRequested = false;
+let currentPass: Promise<number> | null = null;
 
-/** Max transient-failure retries before an item is dead-lettered. */
+/** Server errors blamed on one write before it is parked, while the server itself is well. */
 const MAX_RETRIES = 5;
 
 export async function syncQueue(): Promise<number> {
 	if (!browser || syncing || !navigator.onLine) return 0;
+	const pass = runPass();
+	currentPass = pass;
+	try {
+		return await pass;
+	} finally {
+		if (currentPass === pass) currentPass = null;
+	}
+}
+
+/** Sends what is queued, a running pass included, until nothing is left or nothing moves. */
+export async function drainEverything(): Promise<void> {
+	while (browser && navigator.onLine && (await hasLiveWrites())) {
+		if ((await (currentPass ?? syncQueue())) === 0) return;
+	}
+}
+
+async function runPass(): Promise<number> {
 	syncing = true;
 	drainRequested = false;
 	setSyncing(true);
@@ -114,11 +139,19 @@ export async function syncQueue(): Promise<number> {
 				if (req.idempotencyKey) headers.set(IDEMPOTENCY_KEY_HEADER, req.idempotencyKey);
 				if (req.clientEditedAt) headers.set(CLIENT_EDITED_AT_HEADER, req.clientEditedAt);
 				const day = await dayOf(req);
-				const response = await fetch(req.url, {
-					method: req.method,
-					headers,
-					body: req.method !== 'DELETE' ? req.body : undefined
-				});
+				const prepared = await withUploads(req.body);
+				const response =
+					'answer' in prepared
+						? prepared.answer
+						: await watchRequest((signal) =>
+								fetch(req.url, {
+									method: req.method,
+									headers,
+									body: req.method !== 'DELETE' ? prepared.body : undefined,
+									signal
+								})
+							);
+				if (!isServerDownStatus(response.status)) setServerDown(false);
 
 				const conflict = response.headers.get(SYNC_CONFLICT_HEADER) === SYNC_CONFLICT_SERVER_NEWER;
 
@@ -132,6 +165,11 @@ export async function syncQueue(): Promise<number> {
 					synced++;
 				} else if (response.ok) {
 					// Success (including idempotent replays of an already-applied write).
+					if ('uploads' in prepared) {
+						await settleUploads(prepared.uploads, req);
+						if ([...prepared.uploads.values()].includes(null))
+							addSyncError(m.offline_photo_refused());
+					}
 					if (req.method === 'POST' && req.affectedId && req.affectedTable) {
 						await adoptServerId(req, queued.slice(index + 1), response);
 					}
@@ -179,11 +217,19 @@ export async function syncQueue(): Promise<number> {
 					synced++;
 					addSyncError(m.sync_error_item({ reason }));
 					if (deadLettered.length > 1) addSyncError(m.sync_error_dependency());
+					// The foods feed only lists what changed on the server, which this did not.
+					if (req.affectedTable === 'foods' && req.affectedId && req.method !== 'POST') {
+						void foodService.refreshById(req.affectedId);
+					}
 				} else {
-					// Server error (5xx, incl. 503 request_in_progress for an idempotency
-					// claim still in flight) or 408/425/429 (rate limited) — transient; retry with exponential backoff.
+					// An outage or a rate limit (408/425/429/502/503/504, incl. 503
+					// request_in_progress for an idempotency claim still in flight) is
+					// retried with backoff for as long as it takes. Another 5xx may be this
+					// write's own fault: it is parked after MAX_RETRIES of them, unless the
+					// server is not well either.
 					const count = (req.retryCount ?? 0) + 1;
-					if (count >= MAX_RETRIES) {
+					const serverErrors = (req.serverErrors ?? 0) + (isOutageStatus(response.status) ? 0 : 1);
+					if (serverErrors >= MAX_RETRIES && (await serverIsHealthy())) {
 						const reason = `HTTP ${response.status}`;
 						const deadLettered = await markFailed(
 							req.id!,
@@ -194,7 +240,7 @@ export async function syncQueue(): Promise<number> {
 						addSyncError(m.sync_error_gave_up({ retries: MAX_RETRIES, reason }));
 						if (deadLettered.length > 1) addSyncError(m.sync_error_dependency());
 					} else {
-						await scheduleRetry(req.id!, count, Date.now() + backoffDelay(count));
+						await scheduleRetry(req.id!, count, Date.now() + backoffDelay(count), serverErrors);
 						// Stop this pass; the backoff timer (or next event) re-drains.
 						break;
 					}
@@ -202,9 +248,14 @@ export async function syncQueue(): Promise<number> {
 
 				setPendingCount(queued.length - synced);
 			} catch (err) {
-				// Network error — stop syncing, will retry on next online event
-				if (!(browser && !navigator.onLine)) {
-					Sentry.captureException(err, { extra: { context: 'sync.syncQueue', url: req.url } });
+				// The server cannot be reached. The browser may still call itself online
+				// (only the server is down), so no event announces when it is back.
+				if (navigator.onLine) {
+					const count = (req.retryCount ?? 0) + 1;
+					await scheduleRetry(req.id!, count, Date.now() + backoffDelay(count));
+					if (!(err instanceof TypeError)) {
+						Sentry.captureException(err, { extra: { context: 'sync.syncQueue', url: req.url } });
+					}
 				}
 				break;
 			}
@@ -346,6 +397,12 @@ export function startSyncListener(onSynced?: () => void): void {
 		const count = await syncQueue();
 		if (count > 0 && onSynced) onSynced();
 	};
+	const drainNow = () =>
+		void retryNow()
+			.catch((err: unknown) => {
+				Sentry.captureException(err, { extra: { context: 'sync.retryNow' } });
+			})
+			.then(drain);
 
 	// A write queued while online goes out now, or right after the running pass;
 	// one behind a backoff gate gets its timer from that pass.
@@ -362,12 +419,15 @@ export function startSyncListener(onSynced?: () => void): void {
 		.catch((err: unknown) => {
 			Sentry.captureException(err, { extra: { context: 'sync.releaseStrandedDependents' } });
 		})
-		.then(drain);
+		.then(drainNow);
+	void sweepWaitingPhotos().catch((err: unknown) => {
+		Sentry.captureException(err, { extra: { context: 'sync.sweepWaitingPhotos' } });
+	});
 
-	window.addEventListener('online', () => void drain());
+	window.addEventListener('online', drainNow);
 
 	// Catch writes queued while the tab was hidden/backgrounded.
 	document.addEventListener('visibilitychange', () => {
-		if (document.visibilityState === 'visible') void drain();
+		if (document.visibilityState === 'visible') drainNow();
 	});
 }

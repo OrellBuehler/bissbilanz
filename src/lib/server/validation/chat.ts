@@ -45,6 +45,10 @@ export const chatMessageContextSchema = z
 		locale: z.string().min(2).max(35).optional().meta({
 			description:
 				"BCP 47 language of the app, e.g. de or en-US. The assistant replies in it; defaults to the account's locale."
+		}),
+		writtenAt: z.iso.datetime({ offset: true }).optional().meta({
+			description:
+				'When the user wrote the message, for one that waited on the device without a connection. The assistant reads "today" and "just now" relative to it. Leave it out for a message sent right away; a time in the future, less than a minute ago or more than 90 days ago is ignored.'
 		})
 	})
 	.meta({ id: 'ChatMessageContext' });

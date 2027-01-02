@@ -279,12 +279,7 @@ struct ChatAPITests {
     // MARK: - Store
 
     private static func store(_ harness: RepositoryHarness) -> ChatStore {
-        ChatStore(
-            api: harness.api,
-            appMode: harness.appMode,
-            preferences: harness.preferencesRepository,
-            defaults: harness.defaults
-        )
+        harness.makeChatStore(outbox: harness.makeOutbox())
     }
 
     @Test("A first message creates the chat, follows the run to its end and refreshes what changed")
@@ -304,10 +299,11 @@ struct ChatAPITests {
             )],
             total: 1
         )))
-        let store = Self.store(harness)
+        let outbox = harness.makeOutbox()
+        let store = harness.makeChatStore(outbox: outbox)
         let recorder = ChatHookRecorder()
         store.refreshData = { plan, _ in recorder.plans.append(plan) }
-        store.prepareToSend = { recorder.drains += 1 }
+        outbox.prepareToSend = { recorder.drains += 1 }
 
         await store.open(ChatRoute(id: Self.conversationId, isNew: true))
         #expect(store.detailState == .loaded)
@@ -337,7 +333,7 @@ struct ChatAPITests {
         #expect(store.conversations.first?.title == "Log 150 g yogurt")
     }
 
-    @Test("A retry after a failed send reuses the message id and does not create the chat again")
+    @Test("A message the server did not answer waits, and goes out under its id without creating the chat again")
     func retryReusesId() async throws {
         let harness = try RepositoryHarness()
         harness.stub(
@@ -345,12 +341,12 @@ struct ChatAPITests {
             json: try Self.json(ChatConversationResponse(conversation: Self.conversation))
         )
         harness.stubError("POST", Self.messagesPath, code: .notConnectedToInternet)
-        let store = Self.store(harness)
+        let outbox = harness.makeOutbox()
+        let store = harness.makeChatStore(outbox: outbox)
         await store.open(ChatRoute(id: Self.conversationId, isNew: true))
         store.send(text: "Hello", images: [], in: Self.conversationId, contextDate: nil)
         await Self.waitUntil { store.pending.first?.state != .sending }
-        let failed = try #require(store.pending.first)
-        #expect(failed.state == .failed(.offline))
+        #expect(store.pending.first?.state == .waiting)
 
         harness.stub("POST", Self.messagesPath, status: 202, json: try Self.accepted(runStatus: "completed"))
         harness.stub("GET", Self.detailPath, json: try Self.json(ChatConversationDetailResponse(
@@ -361,7 +357,7 @@ struct ChatAPITests {
             lastSeq: 13,
             capability: ChatCapability(available: true)
         )))
-        store.retry(failed.id)
+        outbox.retryNow()
         await Self.waitUntil { store.pending.isEmpty && store.transcript.lastSeq == 13 }
 
         let ids = try harness.recordedBodies("POST", Self.messagesPath).map {
@@ -509,17 +505,18 @@ struct ChatAPITests {
         let harness = try RepositoryHarness()
         try Self.stubCreate(harness)
         harness.stub("POST", Self.messagesPath, status: 202, json: try Self.accepted(runStatus: "completed"))
-        harness.stub("GET", Self.detailPath, json: try Self.detail(), delayMs: 200)
+        harness.stub("GET", Self.detailPath, json: try Self.detail(), delayMs: 400)
         let store = Self.store(harness)
 
         let opening = Task { await store.open(ChatRoute(id: Self.conversationId, isNew: false)) }
+        await Self.waitUntil { harness.recordedRequests.contains("GET \(Self.detailPath)") }
         store.send(text: "Log 150 g yogurt", images: [], in: Self.conversationId, contextDate: nil)
         await opening.value
         await Self.waitUntil {
             store.pending.isEmpty && harness.recordedRequests.filter { $0 == "GET \(Self.detailPath)" }.count >= 2
         }
         await Self.waitUntil { store.detailState == .loaded }
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(500))
 
         #expect(store.transcript.messages.map(\.id) == [Fixture.userMessageId])
         #expect(store.transcript.activeRun == nil)
@@ -535,12 +532,8 @@ struct ChatAPITests {
         store.send(text: "Hello", images: [], in: Self.conversationId, contextDate: nil)
         await Self.waitUntil { store.pending.first?.state != .sending }
         let failed = try #require(store.pending.first)
+        #expect(failed.state == .waiting)
         #expect(failed.mayHaveLanded)
-
-        harness.stubError("GET", Self.detailPath, code: .notConnectedToInternet)
-        let unchecked = await store.discard(failed.id)
-        #expect(unchecked == nil)
-        #expect(store.pending.count == 1)
 
         var landed = Fixture.userMessage
         landed = ChatMessage(
@@ -554,15 +547,23 @@ struct ChatAPITests {
         #expect(store.transcript.messages.map(\.id) == [failed.messageId])
     }
 
-    @Test("A refused send is not of unknown outcome and discards at once")
-    func mayHaveLanded() {
-        let refused = ChatFailure.rejected(ChatRejection(status: 409, body: nil, retryAfter: nil))
-        let broken = ChatFailure.rejected(ChatRejection(status: 503, body: nil, retryAfter: nil))
-        #expect(!ChatStore.mayHaveLanded(refused))
-        #expect(ChatStore.mayHaveLanded(broken))
-        #expect(ChatStore.mayHaveLanded(ChatFailure.transport(.networkError(URLError(.timedOut)))))
-        #expect(!ChatStore.mayHaveLanded(ChatFailure.transport(.unauthorized)))
-        #expect(!ChatStore.mayHaveLanded(CancellationError()))
+    @Test("Discarding without the server hands the message back at once")
+    func discardWithoutServer() async throws {
+        let harness = try RepositoryHarness()
+        try Self.stubCreate(harness)
+        harness.stubError("POST", Self.messagesPath, code: .networkConnectionLost)
+        harness.stubError("GET", Self.detailPath, code: .notConnectedToInternet)
+        let store = Self.store(harness)
+        await store.open(ChatRoute(id: Self.conversationId, isNew: true))
+        store.send(text: "Hello", images: [], in: Self.conversationId, contextDate: nil)
+        await Self.waitUntil { store.pending.first?.state != .sending }
+        let waiting = try #require(store.pending.first)
+
+        let message = await store.discard(waiting.id)
+
+        #expect(message?.text == "Hello")
+        #expect(store.pending.isEmpty)
+        store.resetAccountState()
     }
 
     @Test("A run that ends before its answer still says how it ended")
@@ -618,7 +619,7 @@ struct ChatAPITests {
         let route = store.moveToNewChat(failed.id)
         #expect(route.isNew)
         #expect(store.draft(for: route.id) == "One more")
-        #expect(store.attachments(for: route.id) == [photo])
+        #expect(store.attachments(for: route.id).count == 1)
         #expect(store.pending.isEmpty)
     }
 
@@ -698,7 +699,7 @@ struct ChatAPITests {
         #expect(!harness.recordedRequests.contains("POST \(Self.messagesPath)"))
     }
 
-    @Test("Try again does nothing while a message of the chat failed to send")
+    @Test("Try again does nothing while a message of the chat waits to be sent")
     func retryAnswerWaitsForUnsent() async throws {
         let harness = try RepositoryHarness()
         harness.stub("GET", Self.detailPath, json: try Self.detail(
@@ -709,7 +710,7 @@ struct ChatAPITests {
         await store.open(ChatRoute(id: Self.conversationId, isNew: false))
         store.send(text: "Hello", images: [], in: Self.conversationId, contextDate: nil)
         await Self.waitUntil { store.pending.first?.state != .sending }
-        #expect(store.pending.first?.state == .failed(.offline))
+        #expect(store.pending.first?.state == .waiting)
         let attempts = harness.recordedRequests.filter { $0 == "POST \(Self.messagesPath)" }.count
 
         store.retryAnswer(in: Self.conversationId, contextDate: nil)
@@ -769,19 +770,26 @@ struct ChatAPITests {
         #expect(store.pending.isEmpty)
     }
 
-    @Test("Only one message of a chat is on its way at a time")
-    func isSending() async throws {
+    @Test("Messages written while one is on its way follow it in order")
+    func sendsInOrder() async throws {
         let harness = try RepositoryHarness()
         try Self.stubCreate(harness)
-        harness.stub("POST", Self.messagesPath, status: 202, json: try Self.accepted(runStatus: "completed"), delayMs: 300)
+        harness.stub("POST", Self.messagesPath, status: 202, json: try Self.accepted(runStatus: "completed"), delayMs: 200)
         harness.stub("GET", Self.detailPath, json: try Self.detail(messages: [Fixture.userMessage], lastSeq: 1))
         let store = Self.store(harness)
         await store.open(ChatRoute(id: Self.conversationId, isNew: true))
         store.send(text: "Hello", images: [], in: Self.conversationId, contextDate: nil)
-        #expect(store.isSending(in: Self.conversationId))
-        #expect(!store.isSending(in: "another"))
+        store.send(text: "One more thing", images: [], in: Self.conversationId, contextDate: nil)
+        #expect(store.pending.map(\.text) == ["Hello", "One more thing"])
+        #expect(store.pending.allSatisfy { $0.state == .sending })
+
         await Self.waitUntil { store.pending.isEmpty }
-        #expect(!store.isSending(in: Self.conversationId))
+
+        let texts = try harness.recordedBodies("POST", Self.messagesPath).map {
+            try JSONDecoder().decode(ChatMessageCreate.self, from: $0).text
+        }
+        #expect(texts == ["Hello", "One more thing"])
+        #expect(harness.recordedRequests.filter { $0 == "POST \(Self.conversationsPath)" }.count == 1)
     }
 
     @Test("After sign-out, a send that was out writes nothing")
@@ -791,11 +799,13 @@ struct ChatAPITests {
             "POST", Self.conversationsPath, status: 201,
             json: try Self.json(ChatConversationResponse(conversation: Self.conversation)), delayMs: 300
         )
-        let store = Self.store(harness)
+        let outbox = harness.makeOutbox()
+        let store = harness.makeChatStore(outbox: outbox)
         await store.open(ChatRoute(id: Self.conversationId, isNew: true))
         store.send(text: "Hello", images: [], in: Self.conversationId, contextDate: nil)
-        store.resetAccountState()
         await Self.waitUntil { harness.recordedRequests.contains("POST \(Self.conversationsPath)") }
+        outbox.clear()
+        store.resetAccountState()
         try await Task.sleep(for: .milliseconds(500))
         #expect(store.conversations.isEmpty)
         #expect(store.pending.isEmpty)

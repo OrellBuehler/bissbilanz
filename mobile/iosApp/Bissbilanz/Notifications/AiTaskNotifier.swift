@@ -159,16 +159,33 @@ enum AiTaskNotifier {
         defaults.stringArray(forKey: notifiedRepliesKey) ?? []
     }
 
-    /// The meal never reached the server after every retry. Fires only when the
-    /// user is not looking at the app — in the foreground the list shows the
-    /// failed upload itself.
+    /// The server refused a meal nobody is looking at; in the foreground the list
+    /// shows it itself.
     static func notifyUploadFailed(description: String?) async {
+        await notifyRefused(title: L10n.aiTaskUploadFailedTitle, body: description ?? "", opensTasks: true)
+    }
+
+    static func notifyReplyRefused(text: String) async {
+        await notifyRefused(title: L10n.offlineReplyRefused, body: text, opensTasks: true)
+    }
+
+    static func notifyChangeRefused() async {
+        await notifyRefused(title: L10n.offlineChangeRefused, body: L10n.offlineTaskChanged, opensTasks: true)
+    }
+
+    static func notifyChatMessageRefused(text: String) async {
+        await notifyRefused(title: L10n.offlineChatRefused, body: text, opensTasks: false)
+    }
+
+    private static func notifyRefused(title: String, body: String, opensTasks: Bool) async {
         guard await SupplementReminderScheduler.authorizationStatus() == .authorized else { return }
         let content = UNMutableNotificationContent()
-        content.title = L10n.aiTaskUploadFailedTitle
-        content.body = description.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.aiTaskUploadFailedBody
+        content.title = title
+        content.body = body.isEmpty ? L10n.aiTaskUploadFailedBody : body
         content.sound = .default
-        content.categoryIdentifier = categoryIdentifier
+        if opensTasks {
+            content.categoryIdentifier = categoryIdentifier
+        }
         let request = UNNotificationRequest(
             identifier: "\(identifierPrefix)upload-failed-\(UUID().uuidString)",
             content: content,

@@ -1,8 +1,11 @@
 <script lang="ts">
 	import * as Sentry from '@sentry/sveltekit';
 	import { setUser } from '$lib/stores/auth.svelte';
+	import { rememberUser } from '$lib/stores/session-user';
 	import { startSyncListener, refreshPendingCount } from '$lib/stores/sync';
 	import { migrateOldOfflineQueue, ensureUserScope } from '$lib/db';
+	import { startOutbox } from '$lib/outbox/start';
+	import { schedulePageCopies } from '$lib/pwa/page-copies';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { closeForgottenWorkout, loadWorkout } from '$lib/stores/workout.svelte';
 	import InstallBanner from '$lib/components/pwa/InstallBanner.svelte';
@@ -71,12 +74,15 @@
 		// Awaited so no component reads stale data from a previous user.
 		if (data.user?.id) {
 			await ensureUserScope(data.user.id).catch((err) => Sentry.captureException(err));
+			void rememberUser(data.user);
 			loadWorkout(data.user.id);
 			void closeForgottenWorkout().catch((err) => Sentry.captureException(err));
 		}
 		// Migrate any pending items from the old bissbilanz-offline IndexedDB
 		migrateOldOfflineQueue().then(() => refreshPendingCount());
 		startSyncListener();
+		void startOutbox();
+		schedulePageCopies();
 		// Report the device timezone so server-side analytics/MCP use the user's tz.
 		if (data.user?.id) preferencesService.reportTimeZone();
 	});

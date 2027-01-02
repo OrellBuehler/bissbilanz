@@ -11,8 +11,11 @@ import com.bissbilanz.api.generated.model.ChatEvent
 import com.bissbilanz.api.generated.model.ChatMessage
 import com.bissbilanz.api.generated.model.ChatMessageAcceptedResponse
 import com.bissbilanz.api.generated.model.ChatMessageCreate
+import com.bissbilanz.api.generated.model.ChatMessagePart
 import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
 import com.bissbilanz.api.generated.model.ChatRun
+import com.bissbilanz.chat.ChatThread
+import com.bissbilanz.test.MemorySnapshots
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -141,5 +144,97 @@ class ChatRepositoryTest {
             coEvery { api.removeQueuedChatMessage("c1", "m1") } throws ApiException("started", 409, responseBody = body)
 
             assertFailsWith<ApiException> { repository.removeQueued("c1", "m1") }
+        }
+
+    private fun turn(
+        id: String,
+        role: String,
+        vararg parts: ChatMessagePart,
+        status: String = "completed",
+        runId: String = "r1",
+    ) = ChatMessage(
+        id = id,
+        conversationId = "c1",
+        role = role,
+        parts = parts.toList(),
+        status = status,
+        reason = null,
+        runId = runId,
+        createdAt = "x",
+        updatedAt = "x",
+    )
+
+    @Test
+    fun aKeptChatComesBackWithoutWhatOnlyTheServerCanAnswer() =
+        runTest {
+            val copies = MemorySnapshots()
+            val question = turn("u1", "user", ChatMessagePart(type = "text", text = "Delete it?"))
+            val answer =
+                turn(
+                    "a1",
+                    "assistant",
+                    ChatMessagePart(type = "text", text = "Sure"),
+                    ChatMessagePart(type = "action", status = "pending"),
+                )
+            val writing = turn("a2", "assistant", ChatMessagePart(type = "text", text = "Hal"), status = "in_progress", runId = "r2")
+            ChatRepository(api, prefsRepo, copies).keepThread(ChatThread("c1", listOf(question, answer, writing), lastSeq = 7))
+
+            val saved = ChatRepository(api, prefsRepo, copies).savedThread("c1")!!
+
+            assertEquals(listOf("u1", "a1"), saved.messages.map { it.id })
+            assertEquals(
+                listOf("text"),
+                saved.messages
+                    .last()
+                    .parts
+                    .map { it.type },
+            )
+            assertEquals(7, saved.lastSeq)
+            assertEquals(setOf("r1"), saved.finishedRunIds)
+            assertNull(saved.activeRun)
+            assertNull(ChatRepository(api, prefsRepo, copies).savedThread("c2"))
+        }
+
+    @Test
+    fun onlyThirtyChatsAreKeptAndADeletedOneNotAtAll() =
+        runTest {
+            val copies = MemorySnapshots()
+            val repository = ChatRepository(api, prefsRepo, copies)
+            (1..32).forEach { repository.keepThread(ChatThread("c$it")) }
+            assertEquals((3..32).map { "chat-c$it" }, copies.copies.keys.toList())
+
+            coEvery { api.deleteChatConversation("c5") } returns Unit
+            repository.delete("c5")
+
+            assertNull(repository.savedThread("c5"))
+        }
+
+    @Test
+    fun theListOfTheLastTimeShowsUntilTheServerAnswers() =
+        runTest {
+            val copies = MemorySnapshots()
+            coEvery { api.listChatConversations(any(), any()) } returns ChatConversationsResponse(listOf(item("c1")), 1)
+            ChatRepository(api, prefsRepo, copies).refreshConversations()
+
+            val next = ChatRepository(api, prefsRepo, copies)
+            next.showSavedConversations()
+            assertEquals(listOf("c1"), next.conversations.value?.map { it.id })
+
+            coEvery { api.listChatConversations(any(), any()) } returns ChatConversationsResponse(listOf(item("c2")), 1)
+            next.refreshConversations()
+            next.showSavedConversations()
+            assertEquals(listOf("c2"), next.conversations.value?.map { it.id })
+        }
+
+    @Test
+    fun aMessageAsksWhatTheServerCanDoWhenItIsNotKnown() =
+        runTest {
+            val capability = MutableStateFlow<ChatCapability?>(null)
+            every { prefsRepo.chatCapability } returns capability
+            coEvery { prefsRepo.refresh() } answers { capability.value = ChatCapability(available = true, queue = true) }
+            val answer = ChatMessageQueuedResponse(queued = null, message = null, run = null, seq = null)
+            coEvery { api.queueChatMessage("c1", hello) } returns answer
+
+            assertEquals(answer, repository.send("c1", hello))
         }
 }

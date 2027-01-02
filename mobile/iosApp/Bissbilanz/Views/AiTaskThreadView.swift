@@ -48,9 +48,9 @@ struct AiTaskThreadView: View {
             footer
         }
         .onAppear { text = composerState.text }
-        // The store clears the text on its own only when the reply it held
-        // landed; ordinary edits never come back, so they cannot fight typing
-        // or marked-text input.
+        // The store changes the text on its own only when the reply it held
+        // went out or came back to be edited; ordinary edits never come back,
+        // so they cannot fight typing or marked-text input.
         .onChange(of: store.replySettleCount(for: task.id)) { _, _ in
             text = composerState.text
         }
@@ -72,7 +72,9 @@ struct AiTaskThreadView: View {
     @ViewBuilder
     private var footer: some View {
         let correction = thread.correction
-        if correction.isInFlight {
+        if let waiting = store.waitingReply(for: task.id) {
+            waitingReply(waiting)
+        } else if correction.isInFlight {
             working(correction)
         } else if thread.canReply {
             if isComposing || !composerState.text.isEmpty || composerState.failure != nil {
@@ -91,6 +93,43 @@ struct AiTaskThreadView: View {
             Label(L10n.aiTasksReplyBlocked(reason), systemImage: "info.circle")
                 .ledgerType(.label)
                 .foregroundStyle(Ledger.secondary)
+        }
+    }
+
+    /// The reply as it will stand in the thread, and why it does not yet.
+    private func waitingReply(_ reply: AiTaskWaitingReply) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            AiTaskUserBlock(text: reply.text)
+            switch reply.phase {
+            case .sending:
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(L10n.chatSending)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            case .waiting:
+                OfflineWaitingText()
+                LedgerFormNote(L10n.offlineWaitingHint)
+            case .refused:
+                LedgerFormNote(L10n.aiTasksReplyFailure(reply.failure ?? .invalid), tint: Ledger.destructive)
+            }
+            if reply.phase != .sending {
+                HStack(spacing: 8) {
+                    Button(L10n.edit) {
+                        isComposing = true
+                        store.editWaitingReply(for: task.id)
+                    }
+                    Button(L10n.chatRemoveQueued, role: .destructive) {
+                        store.discardWaitingReply(for: task.id)
+                    }
+                }
+                .buttonStyle(.ledgerSecondary)
+                .controlSize(.small)
+                .lineLimit(1)
+            }
         }
     }
 
@@ -176,7 +215,7 @@ struct AiTaskThreadView: View {
     /// the user can fix or resend it, and clears both once the reply is in.
     private func send() async {
         switch await store.sendReply(taskId: task.id, text: text) {
-        case .sent:
+        case .sent, .waiting:
             isFocused = false
             isComposing = false
         case .failed:
@@ -187,25 +226,15 @@ struct AiTaskThreadView: View {
     }
 }
 
-/// One message: the user's own as a raised block, Claude's as plain text on
-/// the ground under a line that says who answered and what it did to the meal.
-private struct AiTaskThreadMessageRow: View {
-    let message: AiTaskThreadMessage
+private struct AiTaskUserBlock: View {
+    let text: String
 
     var body: some View {
-        if message.isFromUser {
-            userBlock
-        } else {
-            answer
-        }
-    }
-
-    private var userBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L10n.aiTasksReplyYou)
                 .ledgerType(.eyebrow)
                 .foregroundStyle(Ledger.secondary)
-            Text(message.text)
+            Text(text)
                 .ledgerType(.bodyDense)
                 .foregroundStyle(Ledger.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -215,6 +244,20 @@ private struct AiTaskThreadMessageRow: View {
         .padding(.vertical, 12)
         .background(Ledger.raised, in: RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// One message: the user's own as a raised block, Claude's as plain text on
+/// the ground under a line that says who answered and what it did to the meal.
+private struct AiTaskThreadMessageRow: View {
+    let message: AiTaskThreadMessage
+
+    var body: some View {
+        if message.isFromUser {
+            AiTaskUserBlock(text: message.text)
+        } else {
+            answer
+        }
     }
 
     private var answer: some View {

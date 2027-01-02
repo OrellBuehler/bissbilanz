@@ -222,15 +222,6 @@ struct ClaudeProcessingTests {
         #expect(AiTaskProposalSelection.format(12.6) == "12.6")
         #expect(AiTaskProposalSelection.format(.nan).isEmpty == false)
     }
-
-    @Test("A 409, 404 or 400 means the proposal is gone; other errors do not")
-    func conflictClassification() {
-        #expect(AiTaskStore.isProposalGone(APIError.conflict(serverNewer: false, body: nil)))
-        #expect(AiTaskStore.isProposalGone(APIError.notFound))
-        #expect(AiTaskStore.isProposalGone(APIError.badRequest("stale ids")))
-        #expect(AiTaskStore.isProposalGone(APIError.serverError(500, nil)) == false)
-        #expect(AiTaskStore.isProposalGone(URLError(.notConnectedToInternet)) == false)
-    }
 }
 
 @Suite("Claude preferences and capability")

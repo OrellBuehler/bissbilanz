@@ -10,6 +10,8 @@ let lastSyncedAt = $state<number | null>(null);
 let errors = $state<string[]>([]);
 /** A queued item hit a 401/403 — the user must re-authenticate before it (and anything queued after it) can sync. */
 let authRequired = $state(false);
+/** The last request found no server behind a connection the browser calls online. */
+let serverDown = $state(false);
 /**
  * Non-fatal conflict notices: an offline edit that lost last-write-wins to a
  * newer change, or targeted a record deleted on another device. Surfaced so the
@@ -40,6 +42,9 @@ export function getSyncState() {
 		},
 		get authRequired() {
 			return authRequired;
+		},
+		get serverDown() {
+			return serverDown;
 		}
 	};
 }
@@ -75,6 +80,10 @@ export function clearSyncErrors() {
 
 export function setAuthRequired(value: boolean) {
 	authRequired = value;
+}
+
+export function setServerDown(value: boolean) {
+	serverDown = value;
 }
 
 export function addSyncConflict(message: string) {

@@ -4,6 +4,7 @@ import {
 	isUpdateRequired,
 	reloadForUpdate
 } from '$lib/utils/client-version';
+import { watchRequest } from '$lib/stores/server-health';
 import { ChatApiError } from './errors';
 import type { ChatEventSource } from './follower';
 import { readEventStream, type StreamItem } from './sse';
@@ -48,8 +49,8 @@ const errorBodyOf = async (response: Response): Promise<ChatErrorBody | null> =>
 };
 
 /**
- * One chat request. Chat is online only, so this is a plain fetch: no offline queue and, as
- * docs/ai-chat.md §2 asks, no Idempotency-Key (the message id is the key).
+ * One chat request, never part of the sync queue: what cannot go out waits in the outbox
+ * (`$lib/outbox`). As docs/ai-chat.md §2 asks there is no Idempotency-Key, the message id is it.
  */
 async function chatFetch(
 	path: string,
@@ -59,12 +60,16 @@ async function chatFetch(
 		new Headers({ Accept: init.accept ?? 'application/json' })
 	);
 	if (init.body !== undefined) headers.set('Content-Type', 'application/json');
-	const response = await fetch(path, {
-		method: init.method ?? 'GET',
-		headers,
-		body: init.body === undefined ? undefined : JSON.stringify(init.body),
-		signal: init.signal
-	});
+	const response = await watchRequest(
+		(signal) =>
+			fetch(path, {
+				method: init.method ?? 'GET',
+				headers,
+				body: init.body === undefined ? undefined : JSON.stringify(init.body),
+				signal
+			}),
+		{ signal: init.signal }
+	);
 	if (isUpdateRequired(response)) await reloadForUpdate();
 	if (!response.ok) {
 		throw new ChatApiError(

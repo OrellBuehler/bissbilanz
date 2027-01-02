@@ -15,6 +15,8 @@ export type QueuedRequest = {
 	clientEditedAt?: string;
 	retryCount?: number;
 	nextAttemptAt?: number;
+	/** Answers that blame this request (a 500), not a server that is down. */
+	serverErrors?: number;
 };
 
 type QueueMeta = {
@@ -98,11 +100,25 @@ export async function hasLiveWrites(): Promise<boolean> {
 }
 
 const BASE_BACKOFF_MS = 2000;
+/** Only an open tab waits, so a restarted server is noticed within a minute. */
+const MAX_BACKOFF_MS = 60_000;
 
-/** Delay before the Nth retry (1-based): doubling, plus up to a second of jitter. */
+/** Delay before the Nth retry (1-based): doubling up to a minute, plus up to a second of jitter. */
 export function backoffDelay(retryCount: number): number {
-	return BASE_BACKOFF_MS * 2 ** (retryCount - 1) + Math.floor(Math.random() * 1000);
+	return (
+		Math.min(BASE_BACKOFF_MS * 2 ** (retryCount - 1), MAX_BACKOFF_MS) +
+		Math.floor(Math.random() * 1000)
+	);
 }
+
+/** The server is down, restarting or busy: nothing is wrong with the request itself. */
+export function isOutageStatus(status: number): boolean {
+	return isServerDownStatus(status) || status === 408 || status === 425 || status === 429;
+}
+
+/** Nobody answered behind the proxy, or nothing did at all. */
+export const isServerDownStatus = (status: number): boolean =>
+	status === 502 || status === 503 || status === 504;
 
 /** Server errors and 408/425/429 mean "try again later", not "this request is invalid" (matches the mobile SyncManager). */
 export function isTransientStatus(status: number): boolean {
@@ -178,10 +194,25 @@ export async function pendingIdsFor(
 export async function scheduleRetry(
 	id: number,
 	retryCount: number,
-	nextAttemptAt: number
+	nextAttemptAt: number,
+	serverErrors?: number
 ): Promise<void> {
 	if (!browser) return;
-	await db.syncQueue.update(id, { retryCount, nextAttemptAt });
+	await db.syncQueue.update(id, {
+		retryCount,
+		nextAttemptAt,
+		...(serverErrors === undefined ? {} : { serverErrors })
+	});
+}
+
+/** Lifts every backoff gate: the connection is back, or the user is looking. */
+export async function retryNow(): Promise<void> {
+	if (!browser) return;
+	await db.syncQueue
+		.where('nextAttemptAt')
+		.above(0)
+		.filter((item) => !item.failedAt)
+		.modify({ nextAttemptAt: 0 });
 }
 
 /**
@@ -310,6 +341,7 @@ export async function retryFailed(): Promise<void> {
 		.modify((item) => {
 			delete item.failedAt;
 			delete item.failureReason;
+			delete item.serverErrors;
 		});
 }
 

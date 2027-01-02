@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import com.bissbilanz.android.R
 import com.bissbilanz.android.chat.OutgoingChatMessage
+import com.bissbilanz.android.outbox.OutboxPhase
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.message
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.queued
@@ -121,6 +124,8 @@ class ChatMessageListTest {
                     onResendQueued = { queueActions += "resend $it" },
                     onRemoveQueued = { queueActions += "remove $it" },
                     onNewChatFromQueued = { queueActions += "new chat $it" },
+                    onEditWaiting = { queueActions += "edit $it" },
+                    onRemoveWaiting = { queueActions += "drop $it" },
                 )
             }
         }
@@ -463,6 +468,7 @@ class ChatMessageListTest {
     private fun outgoing(
         id: String,
         problem: ChatSendProblem? = null,
+        phase: OutboxPhase = if (problem == null) OutboxPhase.SENDING else OutboxPhase.REFUSED,
     ) = OutgoingChatMessage(
         id = id,
         conversationId = "c1",
@@ -470,7 +476,7 @@ class ChatMessageListTest {
         photos = emptyList(),
         context = ChatMessageContext(date = "2026-12-23", timezone = "Europe/Zurich"),
         createsConversation = false,
-        sending = problem == null,
+        phase = phase,
         problem = problem,
     )
 
@@ -564,11 +570,17 @@ class ChatMessageListTest {
     }
 
     @Test
-    fun aMessageTheFullQueueRefusedSaysHowManyWaitAndCanBeTriedAgain() {
-        shownOutbox = listOf(outgoing("s1", ChatSendProblem.QUEUE_FULL))
-        show()
+    fun aMessageWithoutTheServerSaysThatItWaitsAndCanBeEditedOrRemoved() {
+        shownOutbox = listOf(outgoing("s1", phase = OutboxPhase.WAITING), outgoing("s2", phase = OutboxPhase.WAITING))
+        show(message("u1", "c1", "user", listOf(text("Log my lunch"))))
 
-        compose.onNodeWithText("10 messages are already waiting. Wait for the assistant first.").assertExists()
-        button("Retry").assertExists()
+        compose.onAllNodesWithText("Waiting to be sent").assertCountEquals(2)
+        compose
+            .onAllNodesWithText(ApplicationProvider.getApplicationContext<Context>().getString(R.string.outbox_waiting_hint))
+            .assertCountEquals(1)
+        compose.onAllNodes(hasText("Edit") and hasClickAction())[0].performClick()
+        compose.onAllNodes(hasText("Remove") and hasClickAction())[0].performClick()
+
+        assertEquals(listOf("edit s2", "drop s2"), queueActions)
     }
 }

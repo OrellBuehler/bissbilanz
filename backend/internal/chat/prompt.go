@@ -61,7 +61,9 @@ func chatSystem(options claude.AssistantOptions, tools []any) []any {
 
 // turnContext is ChatTurnContext.
 type turnContext struct {
-	now            time.Time
+	now time.Time
+	// Set for a message that waited on the user's device: now is then when they wrote it.
+	arrivedAt      *time.Time
 	timeZone       string
 	viewedDate     *string
 	deviceTimeZone *string
@@ -115,6 +117,11 @@ func buildContextText(ctx context.Context, c turnContext) string {
 	}
 	if device := c.deviceTimeZone; device != nil && *device != "" && validTimeZone(ctx, *device) != zone {
 		lines = append(lines, "The user's device is set to the time zone "+*device+"; the diary uses "+zone+".")
+	}
+	if c.arrivedAt != nil {
+		arrived := c.arrivedAt.In(location)
+		lines = append(lines, "Arrived: "+strconv.Itoa(arrived.Year())+arrived.Format("-01-02 (Monday), 15:04")+", time zone "+zone+
+			`. The user wrote this message without a connection, at the time given as Now: "today" and "just now" mean that time. The tools take today from the arrival, so always pass the date, and eatenAt for what the user ate.`)
 	}
 	if approvals := c.approvals.Context(); approvals != "" {
 		lines = append(lines, approvals)

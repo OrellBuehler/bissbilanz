@@ -166,12 +166,12 @@ class ChatDataRefresher(
 
     /**
      * Uploads what is waiting in the sync queue, so the assistant sees the user's latest edits.
-     * Bounded by [FLUSH_TIMEOUT_MS]: a slow upload delays the message, it never blocks it.
+     * Bounded by [limitMs]: a slow upload delays the message, it never blocks it.
      */
-    suspend fun flushLocalChanges() {
+    suspend fun flushLocalChanges(limitMs: Long = FLUSH_TIMEOUT_MS) {
         try {
             if (syncQueue.pendingCount() == 0L) return
-            withTimeoutOrNull(FLUSH_TIMEOUT_MS) {
+            withTimeoutOrNull(limitMs) {
                 syncManager.syncPendingQueue()
                 // A drain that was already running when this one was asked for still has to end.
                 syncManager.withSyncPaused {}

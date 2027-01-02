@@ -36,12 +36,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
 import com.bissbilanz.android.R
 import com.bissbilanz.android.aitasks.AiTaskNotifier
-import com.bissbilanz.android.aitasks.AiTaskUploadStatus
-import com.bissbilanz.android.aitasks.AiTaskUploadWorker
-import com.bissbilanz.android.aitasks.QueuedAiTaskUpload
+import com.bissbilanz.android.aitasks.WaitingMeal
+import com.bissbilanz.android.aitasks.WaitingReply
+import com.bissbilanz.android.outbox.OutboxPhase
 import com.bissbilanz.android.ui.components.AiMealSheet
 import com.bissbilanz.android.ui.components.AiTaskImageViewer
 import com.bissbilanz.android.ui.components.AiTaskThread
@@ -57,9 +56,11 @@ import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LoadingScreen
+import com.bissbilanz.android.ui.components.LocalPhotoThumb
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.TertiaryButton
 import com.bissbilanz.android.ui.components.UnderlineTabs
+import com.bissbilanz.android.ui.components.WaitingLine
 import com.bissbilanz.android.ui.components.formatTimeOfDay
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
 import com.bissbilanz.android.ui.theme.Dimens
@@ -79,7 +80,6 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
-import java.io.File
 import kotlin.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,7 +91,10 @@ fun AiTasksScreen(
     val viewModel: AiTasksViewModel = koinViewModel()
     val context = LocalContext.current
     val tasks by viewModel.visibleTasks.collectAsStateWithLifecycle()
-    val queuedUploads by viewModel.queuedUploads.collectAsStateWithLifecycle()
+    val waitingMeals by viewModel.waitingMeals.collectAsStateWithLifecycle()
+    val waitingReplies by viewModel.waitingReplies.collectAsStateWithLifecycle()
+    val changedTaskIds by viewModel.changedTaskIds.collectAsStateWithLifecycle()
+    val showsCopy by viewModel.showsCopy.collectAsStateWithLifecycle()
     val selectedFilter by viewModel.filter.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val loadFailed by viewModel.loadFailed.collectAsStateWithLifecycle()
@@ -102,6 +105,7 @@ fun AiTasksScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val loadFailedMessage = stringResource(R.string.ai_tasks_load_failed)
     val taskUpdatedMessage = stringResource(R.string.ai_tasks_updated)
+    val taskUpdateKeptMessage = stringResource(R.string.outbox_change_kept)
     var taskToDelete by remember { mutableStateOf<AiTask?>(null) }
     var taskToEdit by remember { mutableStateOf<AiTask?>(null) }
     var gallery by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
@@ -207,7 +211,7 @@ fun AiTasksScreen(
                 Crossfade(targetState = isLoading, label = "ai-tasks") { loading ->
                     if (loading) {
                         LoadingScreen()
-                    } else if (tasks.isEmpty() && queuedUploads.isEmpty()) {
+                    } else if (tasks.isEmpty() && waitingMeals.isEmpty()) {
                         EmptyState(stringResource(selectedFilter.emptyMessage), Icons.Default.AutoAwesome)
                     } else {
                         val listState = rememberLazyListState()
@@ -232,11 +236,21 @@ fun AiTasksScreen(
                                     bottom = Dimens.ScreenPadding,
                                 ),
                         ) {
-                            items(queuedUploads, key = { "upload-${it.id}" }) { upload ->
-                                QueuedUploadRow(
-                                    upload = upload,
-                                    onRetry = { AiTaskUploadWorker.retry(context, upload.id) },
-                                    onDiscard = { AiTaskUploadWorker.discard(context, upload.id) },
+                            if (showsCopy) {
+                                item(key = "copy") {
+                                    Text(
+                                        stringResource(R.string.outbox_saved_copy),
+                                        style = Ledger.type.label,
+                                        color = Ledger.colors.secondary,
+                                        modifier = Modifier.padding(top = 12.dp).animateItem(),
+                                    )
+                                }
+                            }
+                            items(waitingMeals, key = { "waiting-${it.id}" }) { meal ->
+                                WaitingMealRow(
+                                    meal = meal,
+                                    onRetry = { viewModel.retryMeal(meal.id) },
+                                    onDiscard = { viewModel.discardMeal(meal.id) },
                                     modifier = Modifier.animateItem(),
                                 )
                             }
@@ -250,6 +264,9 @@ fun AiTasksScreen(
                                     onDiscardProposal = { viewModel.discardProposal(task.id) },
                                     replyDraft = replyDrafts[task.id] ?: ReplyDraft(),
                                     newReplyIds = newReplyIds,
+                                    waitingReply = waitingReplies[task.id],
+                                    onEditReply = { viewModel.editReply(task.id) },
+                                    changeWaits = task.id in changedTaskIds,
                                     onReplyTextChange = { viewModel.updateReplyText(task.id, it) },
                                     onSendReply = { viewModel.sendReply(task.id) },
                                     onAnswerVisible = { id, visible ->
@@ -280,79 +297,83 @@ fun AiTasksScreen(
             date = task.date,
             task = task,
             onDismiss = { taskToEdit = null },
-            onSaved = {
+            onSaved = { sent ->
                 taskToEdit = null
-                scope.launch { snackbarHostState.showSnackbar(taskUpdatedMessage) }
+                scope.launch { snackbarHostState.showSnackbar(if (sent) taskUpdatedMessage else taskUpdateKeptMessage) }
             },
         )
     }
 }
 
 /**
- * A meal still on its way to the server, or one that ran out of retries and can
- * be sent again without re-entering anything — WorkManager keeps the photos and
- * description in [AiTaskUploadQueue] rather than deleting them. Mirrors iOS's
- * PendingUploadRow. A ledger row: photo, state, description, then Retry and Discard.
+ * A meal the server does not have yet: on its way, waiting until the server can be reached, or
+ * refused and the user's to send again. The photos and the description stay on the device until
+ * then. Mirrors iOS's PendingUploadRow. A ledger row: photo, state, description, then the actions.
  */
 @Composable
-private fun QueuedUploadRow(
-    upload: QueuedAiTaskUpload,
+internal fun WaitingMealRow(
+    meal: WaitingMeal,
     onRetry: () -> Unit,
     onDiscard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val failed = upload.status == AiTaskUploadStatus.FAILED
+    val refused = meal.phase == OutboxPhase.REFUSED
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            upload.photoPaths.firstOrNull()?.let { path ->
-                AsyncImage(
-                    model = File(path),
-                    contentDescription = null,
-                    modifier = Modifier.size(Dimens.ThumbCard).clip(RoundedCornerShape(Dimens.ControlRadius)),
-                    contentScale = ContentScale.Crop,
-                )
-            }
+            meal.photos.firstOrNull()?.let { LocalPhotoThumb(it, size = Dimens.ThumbCard.value.toInt()) }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (failed) {
-                        Icon(
-                            Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = Ledger.colors.destructive,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            stringResource(R.string.ai_tasks_upload_failed_title),
-                            style = Ledger.type.labelMedium,
-                            color = Ledger.colors.destructive,
-                        )
-                    } else {
-                        CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp, color = Ledger.colors.secondary)
-                        Text(
-                            stringResource(R.string.ai_task_upload_sending),
-                            style = Ledger.type.labelMedium,
-                            color = Ledger.colors.secondary,
-                        )
-                    }
+                when (meal.phase) {
+                    OutboxPhase.REFUSED ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(
+                                Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = Ledger.colors.destructive,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                stringResource(R.string.ai_tasks_upload_failed_title),
+                                style = Ledger.type.labelMedium,
+                                color = Ledger.colors.destructive,
+                            )
+                        }
+                    OutboxPhase.SENDING ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(12.dp),
+                                strokeWidth = 1.5.dp,
+                                color = Ledger.colors.secondary,
+                            )
+                            Text(
+                                stringResource(R.string.ai_task_upload_sending),
+                                style = Ledger.type.labelMedium,
+                                color = Ledger.colors.secondary,
+                            )
+                        }
+                    OutboxPhase.WAITING -> WaitingLine()
                 }
-                val description = upload.description
+                val description = meal.description
                 Text(
                     if (!description.isNullOrBlank()) {
                         description
-                    } else if (upload.photoPaths.size > 1) {
-                        stringResource(R.string.ai_tasks_photos_only, upload.photoPaths.size)
+                    } else if (meal.photos.size > 1) {
+                        stringResource(R.string.ai_tasks_photos_only, meal.photos.size)
                     } else {
                         stringResource(R.string.ai_tasks_photo_only)
                     },
                     style = Ledger.type.body,
                     color = if (description.isNullOrBlank()) Ledger.colors.secondary else Ledger.colors.ink,
                 )
-                if (failed) {
-                    upload.lastError?.let { Text(it, style = Ledger.type.label, color = Ledger.colors.secondary) }
+                if (meal.phase != OutboxPhase.SENDING) {
+                    Text(
+                        stringResource(if (refused) R.string.ai_task_refused_hint else R.string.outbox_waiting_hint),
+                        style = Ledger.type.label,
+                        color = Ledger.colors.secondary,
+                    )
                 }
             }
         }
@@ -361,7 +382,7 @@ private fun QueuedUploadRow(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (failed && upload.retryable) {
+            if (refused) {
                 TertiaryButton(stringResource(R.string.action_retry), onClick = onRetry)
             }
             TertiaryButton(stringResource(R.string.action_discard), onClick = onDiscard, color = Ledger.colors.secondary)
@@ -385,6 +406,9 @@ private fun AiTaskListItem(
     onDiscardProposal: () -> Unit,
     replyDraft: ReplyDraft,
     newReplyIds: Set<String>,
+    waitingReply: WaitingReply?,
+    onEditReply: () -> Unit,
+    changeWaits: Boolean,
     onReplyTextChange: (String) -> Unit,
     onSendReply: () -> Unit,
     onAnswerVisible: (messageId: String, visible: Boolean) -> Unit,
@@ -438,6 +462,8 @@ private fun AiTaskListItem(
             }
             HeaderIconAction(Icons.Default.Delete, stringResource(R.string.ai_tasks_delete), onDelete, tint = Ledger.colors.secondary)
         }
+
+        if (changeWaits) WaitingLine(Modifier.padding(top = 10.dp))
 
         // Every photo of the meal, in a row — not just the first with a "+N"
         // badge — so the user can check any of them against what the
@@ -548,6 +574,8 @@ private fun AiTaskListItem(
                 onSend = onSendReply,
                 onAnswerVisible = onAnswerVisible,
                 viewportHeight = viewportHeight,
+                waiting = waitingReply,
+                onEditWaiting = onEditReply,
                 modifier = Modifier.padding(top = 14.dp),
             )
         }

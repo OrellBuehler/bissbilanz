@@ -22,16 +22,19 @@ export const todayInTimeZone = (timeZone: string): string => {
 	return `${get('year')}-${get('month')}-${get('day')}`;
 };
 
+/** The local calendar day of an instant. */
+export const isoDateOf = (d: Date): string =>
+	`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+export const isoTime = (at: number): string => new Date(at).toISOString();
+
 /**
  * The current calendar date in the runtime-local timezone. In the browser this
  * is the user's device timezone (the correct "today" for display + logging).
  * Server code must use {@link todayInTimeZone} with the user's stored timezone
  * instead, since the server's runtime timezone is not the user's.
  */
-export const today = () => {
-	const d = new Date();
-	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+export const today = () => isoDateOf(new Date());
 
 export const yesterday = () => shiftDate(today(), -1);
 

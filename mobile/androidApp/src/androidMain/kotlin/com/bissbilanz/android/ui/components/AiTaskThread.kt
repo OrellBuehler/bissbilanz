@@ -47,10 +47,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
+import com.bissbilanz.android.aitasks.WaitingReply
+import com.bissbilanz.android.outbox.OutboxPhase
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.ReplyDraft
 import com.bissbilanz.android.ui.viewmodels.message
+import com.bissbilanz.android.ui.viewmodels.refusalMessage
 import com.bissbilanz.api.generated.model.AiTaskClaudeThread
 import com.bissbilanz.api.generated.model.AiTaskThreadMessage
 import com.bissbilanz.util.AI_TASK_REPLY_MAX_CHARS
@@ -79,6 +82,8 @@ fun AiTaskThread(
     modifier: Modifier = Modifier,
     onAnswerVisible: (messageId: String, visible: Boolean) -> Unit = { _, _ -> },
     viewportHeight: () -> Int = { 0 },
+    waiting: WaitingReply? = null,
+    onEditWaiting: () -> Unit = {},
 ) {
     val correction = thread.correction()
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -92,14 +97,13 @@ fun AiTaskThread(
             )
         }
         when {
+            waiting != null -> WaitingReplyBlock(waiting, onEditWaiting)
             correction.isInProgress() -> CorrectionInProgress(retrying = correction == CorrectionState.RETRYING)
             thread.canReply -> ReplyComposer(draft = draft, onTextChange = onTextChange, onSend = onSend)
-            else -> {
+            else ->
                 thread.replyBlock()?.takeIf { thread.replyBlockedReason != null && it != ReplyBlock.NOT_COMPLETED }?.let {
                     Text(stringResource(it.message()), style = Ledger.type.label, color = Ledger.colors.secondary)
                 }
-                RetryHint(draft)
-            }
         }
     }
 }
@@ -124,19 +128,7 @@ private fun ThreadMessage(
 ) {
     val fromUser = message.author() == ReplyAuthor.USER
     if (fromUser) {
-        Box(modifier = Modifier.fillMaxWidth().padding(start = 32.dp), contentAlignment = Alignment.CenterEnd) {
-            Column(
-                modifier =
-                    Modifier
-                        .background(Ledger.colors.raised, RoundedCornerShape(Dimens.LargeRadius))
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                        .semantics(mergeDescendants = true) {},
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(stringResource(R.string.ai_tasks_reply_you), style = Ledger.type.labelMedium, color = Ledger.colors.secondary)
-                Text(message.text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
-            }
-        }
+        UserReply(message.text)
         return
     }
     val outcome = message.replyOutcome()
@@ -168,6 +160,46 @@ private fun ThreadMessage(
             if (isNew) Text(stringResource(R.string.ai_tasks_unread), style = Ledger.type.labelStrong, color = Ledger.colors.accent)
         }
         Text(message.text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
+    }
+}
+
+@Composable
+private fun UserReply(text: String) {
+    Box(modifier = Modifier.fillMaxWidth().padding(start = 32.dp), contentAlignment = Alignment.CenterEnd) {
+        Column(
+            modifier =
+                Modifier
+                    .background(Ledger.colors.raised, RoundedCornerShape(Dimens.LargeRadius))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .semantics(mergeDescendants = true) {},
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(stringResource(R.string.ai_tasks_reply_you), style = Ledger.type.labelMedium, color = Ledger.colors.secondary)
+            Text(text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
+        }
+    }
+}
+
+/** A reply that is only on this device: it goes out by itself, or says why the server did not take it. */
+@Composable
+private fun WaitingReplyBlock(
+    reply: WaitingReply,
+    onEdit: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        UserReply(reply.text)
+        val refusal = reply.refusalMessage()
+        if (refusal == null) {
+            WaitingLine(Modifier.padding(top = 6.dp))
+        } else {
+            Text(
+                stringResource(refusal),
+                style = Ledger.type.label,
+                color = Ledger.colors.destructive,
+                modifier = Modifier.padding(start = 32.dp, top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        TertiaryButton(stringResource(R.string.action_edit), onClick = onEdit, enabled = reply.phase != OutboxPhase.SENDING)
     }
 }
 
@@ -250,7 +282,6 @@ private fun ReplyComposer(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
-    RetryHint(draft)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             stringResource(R.string.ai_tasks_reply_hint),
@@ -277,12 +308,6 @@ private fun ReplyComposer(
             Text(stringResource(R.string.ai_tasks_reply_send), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-}
-
-@Composable
-private fun RetryHint(draft: ReplyDraft) {
-    val seconds = draft.retryAfterSeconds?.takeIf { draft.waiting } ?: return
-    Text(retryAfterText(seconds), style = Ledger.type.label, color = Ledger.colors.secondary)
 }
 
 @Composable

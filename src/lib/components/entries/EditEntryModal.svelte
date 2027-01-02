@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Photo from '$lib/components/shared/Photo.svelte';
 	import { liveQuery } from 'dexie';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -342,9 +343,8 @@
 			<div class="flex items-end justify-between gap-4">
 				<HeroNumber value={formatKcal(figures.calories)} unit={m.ledger_kcal()} size="figure" />
 				{#if !isQuickEntry && entry?.imageUrl}
-					<img
+					<Photo
 						src={entry.imageUrl}
-						alt=""
 						class="size-14 shrink-0 rounded-[10px] object-cover"
 						loading="lazy"
 					/>

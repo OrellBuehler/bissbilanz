@@ -50,10 +50,11 @@ extension BissbilanzAPI {
     /// means the proposal is no longer open or its items changed (already
     /// accepted, the task changed, the processor moved away from Claude, or a
     /// proposed food, recipe or meal type was deleted).
-    func acceptAiTaskProposal(id: String, itemIds: [String]) async throws -> AiTask {
+    func acceptAiTaskProposal(id: String, itemIds: [String], idempotencyKey: String? = nil) async throws -> AiTask {
         let response: AiTaskResponse = try await post(
             "/api/ai-tasks/\(id)/proposal/accept",
-            body: AiTaskProposalAccept(itemIds: itemIds)
+            body: AiTaskProposalAccept(itemIds: itemIds),
+            idempotencyKey: idempotencyKey
         )
         return response.task
     }
@@ -97,9 +98,7 @@ extension BissbilanzAPI {
     nonisolated static let aiTaskReplyInProgressRetries = 2
     nonisolated static let aiTaskReplyInProgressMaxWait: TimeInterval = 10
 
-    /// Replies to Claude about a task it processed on the server. A direct,
-    /// online-only call that never goes through `SyncManager`: a reply asks
-    /// Claude to act now, it is not an edit to replay later. Reuse
+    /// Replies to Claude about a task it processed on the server. Reuse
     /// `idempotencyKey` for a retry of the same reply.
     ///
     /// Throws `AiTaskReplyFailure` for every non-2xx answer and transport

@@ -20,7 +20,8 @@
 			"./messages/training/{locale}.json",
 			"./messages/recap/{locale}.json",
 			"./messages/sign-in/{locale}.json",
-			"./messages/meal-plan/{locale}.json"
+			"./messages/meal-plan/{locale}.json",
+			"./messages/offline/{locale}.json"
 		]
 	}
 }

@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { browser } from '$app/env';
 	import { onMount } from 'svelte';
+	import { awaitServer } from '$lib/stores/server-health';
 	import { getSyncState } from '$lib/stores/sync-state.svelte';
+	import { outbox } from '$lib/outbox/outbox.svelte';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import StatusStrip from './StatusStrip.svelte';
@@ -9,6 +12,7 @@
 
 	let online = $state(browser ? navigator.onLine : true);
 	const sync = getSyncState();
+	const waiting = $derived(sync.pendingCount + outbox.items.length);
 
 	// Most passes find nothing to send or finish at once; a strip that comes and goes for them
 	// would push the page down and back.
@@ -24,6 +28,8 @@
 		};
 	});
 
+	$effect(() => (online && sync.serverDown ? awaitServer() : undefined));
+
 	onMount(() => {
 		const goOnline = () => (online = true);
 		const goOffline = () => (online = false);
@@ -36,11 +42,11 @@
 	});
 </script>
 
-{#if !online}
-	<StatusStrip icon={WifiOff} tone="warning">
-		{m.pwa_offline()}
-		{#if sync.pendingCount > 0}
-			<span class="num text-ink-secondary">({sync.pendingCount})</span>
+{#if !online || sync.serverDown}
+	<StatusStrip icon={online ? CloudOff : WifiOff} tone="warning">
+		{online ? m.offline_server_down() : m.pwa_offline()}
+		{#if waiting > 0}
+			<span class="num text-ink-secondary">({waiting})</span>
 		{/if}
 	</StatusStrip>
 {:else if slowSync}

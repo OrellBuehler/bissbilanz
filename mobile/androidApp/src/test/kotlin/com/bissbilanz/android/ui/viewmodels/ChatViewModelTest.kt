@@ -7,6 +7,9 @@ import com.bissbilanz.android.chat.ChatDataRefresher
 import com.bissbilanz.android.chat.ChatOutbox
 import com.bissbilanz.android.chat.ChatRunWatcher
 import com.bissbilanz.android.chat.ViewedDiaryDay
+import com.bissbilanz.android.outbox.OutboxAlerts
+import com.bissbilanz.android.outbox.OutboxPhase
+import com.bissbilanz.android.outbox.TestOutbox
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.accepted
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.action
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.actionPart
@@ -35,6 +38,7 @@ import com.bissbilanz.chat.ChatDomain
 import com.bissbilanz.chat.ChatFeedItem
 import com.bissbilanz.chat.ChatRefreshPlan
 import com.bissbilanz.chat.ChatSendProblem
+import com.bissbilanz.chat.ChatThread
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.AiTaskRepository
 import com.bissbilanz.repository.ChatRepository
@@ -49,12 +53,9 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -62,9 +63,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -88,9 +89,10 @@ class ChatViewModelTest {
     private lateinit var prefsRepo: PreferencesRepository
     private lateinit var refresher: ChatDataRefresher
     private lateinit var errorReporter: ErrorReporter
-    private lateinit var outboxScope: CoroutineScope
+    private lateinit var kit: TestOutbox
     private lateinit var outbox: ChatOutbox
     private val watcher: ChatRunWatcher = mockk(relaxed = true)
+    private val alerts: OutboxAlerts = mockk(relaxed = true)
     private lateinit var viewModel: ChatViewModel
     private val viewedDay = ViewedDiaryDay()
     private val entries = listOf(ChatChange(domain = ChatDomain.ENTRIES, dates = listOf("2026-11-18")))
@@ -108,6 +110,7 @@ class ChatViewModelTest {
                 }
             }
         coEvery { chatRepo.refreshConversations() } answers { if (conversations.value == null) conversations.value = emptyList() }
+        coEvery { chatRepo.savedThread(any()) } returns null
         acceptSends()
         refresher = mockk(relaxed = true)
         errorReporter = mockk(relaxed = true)
@@ -121,8 +124,9 @@ class ChatViewModelTest {
         val appModeManager: AppModeManager = mockk { every { isLocal } returns false }
         val aiTaskRepo: AiTaskRepository = mockk(relaxed = true)
         coEvery { aiTaskRepo.uploadPhotos(any()) } returns listOf("/uploads/p1.webp")
-        outboxScope = CoroutineScope(SupervisorJob() + testDispatcher)
-        outbox = ChatOutbox(chatRepo, aiTaskRepo, refresher, errorReporter, outboxScope)
+        kit = TestOutbox(testDispatcher, online, errorReporter, syncFirst = { refresher.flushLocalChanges(it) })
+        outbox = ChatOutbox(kit.outbox, chatRepo, aiTaskRepo, watcher, alerts, errorReporter, kit.scope, kit::now)
+        kit.outbox.start()
         viewModel =
             ChatViewModel(
                 chatRepo,
@@ -140,13 +144,13 @@ class ChatViewModelTest {
 
     @AfterTest
     fun tearDown() {
-        outboxScope.cancel()
+        kit.close()
         Dispatchers.resetMain()
     }
 
     @Test
     fun anApprovalSendsOnlyItsOwnSwitchAndAFailureIsReported() =
-        runTest {
+        kit.test {
             viewModel.setApproval(ChatApproval.DIARY_DELETES, true)
             testDispatcher.scheduler.advanceUntilIdle()
             coVerify(exactly = 1) { prefsRepo.updatePreferences(PreferencesUpdate(chatAutoApproveDiaryDeletes = true), emptySet()) }
@@ -228,7 +232,7 @@ class ChatViewModelTest {
 
     @Test
     fun anOpenChatWithAccessNeedsNoAnnouncementOnToday() =
-        runTest {
+        kit.test {
             visible()
             capability.value = ChatCapability(false, "no_access")
             runCurrent()
@@ -241,7 +245,7 @@ class ChatViewModelTest {
 
     @Test
     fun aChatThatIsNotOnScreenKeepsTheAnnouncement() =
-        runTest {
+        kit.test {
             visible()
             stopped()
 
@@ -253,7 +257,7 @@ class ChatViewModelTest {
 
     @Test
     fun withoutAnyChatTheScreenOpensANewOne() =
-        runTest {
+        kit.test {
             visible()
 
             val state = viewModel.state.value
@@ -263,7 +267,7 @@ class ChatViewModelTest {
 
     @Test
     fun aMessageIsSentAfterTheQueueIsFlushedAndTheAnswerIsFollowedToItsEnd() =
-        runTest {
+        kit.test {
             visible()
             val id = openId()
             viewedDay.viewing("2026-11-18")
@@ -272,7 +276,7 @@ class ChatViewModelTest {
             sendText("Log 150 g yogurt")
 
             coVerifyOrder {
-                refresher.flushLocalChanges()
+                refresher.flushLocalChanges(any())
                 chatRepo.createConversation(id)
                 chatRepo.send(id, any())
             }
@@ -324,7 +328,7 @@ class ChatViewModelTest {
 
     @Test
     fun aLaterWriteToTheSameDayIsRefreshedAgain() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
 
             emit(ChatFeedItem.Event(event(7, "tool_finished", partIndex = 2, status = "ok", changes = entries)))
@@ -335,18 +339,19 @@ class ChatViewModelTest {
         }
 
     @Test
-    fun aFailedSendStaysInTheChatAndARetryReusesItsId() =
-        runTest {
+    fun withoutTheServerAMessageWaitsInTheChatAndGoesOutWithItsIdLater() =
+        kit.test {
             visible()
             failSends { ApiException("down", 503) }
             sendText("Hello")
 
-            val failed = outbox.messages.value.single()
-            assertEquals(ChatSendProblem.NETWORK, failed.problem)
-            assertFalse(failed.sending)
+            val waiting = outbox.messages.value.single()
+            assertEquals(OutboxPhase.WAITING, waiting.phase)
+            assertNull(waiting.problem)
+            assertTrue(waiting.tried)
 
             acceptSends()
-            viewModel.retry(failed.id)
+            advanceTimeBy(5_001)
 
             assertEquals(2, sent.size)
             assertEquals(sent[0].id, sent[1].id)
@@ -361,7 +366,7 @@ class ChatViewModelTest {
 
     @Test
     fun anIdTakenElsewhereIsReplacedByAFreshOne() =
-        runTest {
+        kit.test {
             visible()
             var first = true
             coEvery { chatRepo.send(any(), any()) } answers {
@@ -383,7 +388,7 @@ class ChatViewModelTest {
 
     @Test
     fun aBudgetRefusalShowsItsProblemAndPhotosAreUploadedOnlyOnce() =
-        runTest {
+        kit.test {
             visible()
             failSends {
                 ApiException(
@@ -412,7 +417,7 @@ class ChatViewModelTest {
 
     @Test
     fun aRetriedSendWhoseRunAlreadyEndedReadsTheAnswer() =
-        runTest {
+        kit.test {
             visible()
             val id = openId()
             val changes = listOf(ChatChange(domain = ChatDomain.WEIGHT))
@@ -452,7 +457,7 @@ class ChatViewModelTest {
 
     @Test
     fun theSendGoesOnWhileTheScreenIsStopped() =
-        runTest {
+        kit.test {
             visible()
             val id = openId()
             val gate = CompletableDeferred<Unit>()
@@ -479,23 +484,39 @@ class ChatViewModelTest {
         }
 
     @Test
-    fun offlineNothingIsSentAndTheDraftStays() =
-        runTest {
+    fun messagesWrittenOfflineWaitInOrderAndGoOutOnceTheConnectionIsBack() =
+        kit.test {
             val messages = collectMessages()
             visible()
+            val id = openId()
+            coEvery { chatRepo.createConversation(id) } answers {
+                conversations.value = listOf(listItem(id))
+                mockk()
+            }
             online.value = false
 
             sendText("Hello")
+            viewModel.attach(listOf(byteArrayOf(1)))
+            sendText("And this?")
 
+            assertEquals(listOf(OutboxPhase.WAITING, OutboxPhase.WAITING), outbox.messages.value.map { it.phase })
+            assertEquals("", viewModel.draftFor(id))
+            assertEquals(emptyList(), viewModel.attachments.value)
+            assertEquals(emptyList(), messages)
+            assertEquals(emptyList(), sent)
+
+            online.value = true
+            runCurrent()
+
+            assertEquals(listOf("Hello", "And this?"), sent.map { it.text })
+            assertEquals(listOf(null, listOf("/uploads/p1.webp")), sent.map { it.imageFilenames })
             assertEquals(emptyList(), outbox.messages.value)
-            assertEquals("Hello", viewModel.draftFor(openId()))
-            assertEquals(listOf(R.string.chat_send_offline), messages)
-            coVerify(exactly = 0) { chatRepo.send(any(), any()) }
+            coVerify(exactly = 1) { chatRepo.createConversation(id) }
         }
 
     @Test
     fun nothingCanBeSentWhileChatIsClosed() =
-        runTest {
+        kit.test {
             visible()
             capability.value = ChatCapability(false, "no_access")
 
@@ -507,7 +528,7 @@ class ChatViewModelTest {
 
     @Test
     fun approvingResumesTheRun() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
             coEvery { chatRepo.decide("a1", true) } returns ChatActionDecisionResponse(action(id, "approved"), run("queued", id))
 
@@ -527,7 +548,7 @@ class ChatViewModelTest {
 
     @Test
     fun aSlowApprovalDoesNotRestartARunThatAlreadyEnded() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
             val answer = CompletableDeferred<ChatActionDecisionResponse>()
             coEvery { chatRepo.decide("a1", true) } coAnswers { answer.await() }
@@ -545,7 +566,7 @@ class ChatViewModelTest {
 
     @Test
     fun rejectingSendsTheRejection() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
             coEvery { chatRepo.decide("a1", false) } returns ChatActionDecisionResponse(action(id, "rejected"), run("queued", id))
 
@@ -564,7 +585,7 @@ class ChatViewModelTest {
 
     @Test
     fun anExpiredConfirmationShowsAsExpiredAndTheChatIsReloaded() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
             val id = openWithPendingAction()
             val expired = action(id, "expired")
@@ -602,7 +623,7 @@ class ChatViewModelTest {
 
     @Test
     fun stoppingCancelsTheRunAndKeepsFollowingUntilItEnds() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
             emit(ChatFeedItem.Event(event(7, "run_resumed", run = run("running", id))))
             coEvery { chatRepo.cancel(ChatTestFixtures.RUN) } returns run("running", id)
@@ -621,7 +642,7 @@ class ChatViewModelTest {
 
     @Test
     fun aCancelThatEndedTheRunStopsStoppingAndReadsTheAnswerBack() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
             emit(ChatFeedItem.Event(event(7, "run_resumed", run = run("running", id))))
             coEvery { chatRepo.cancel(ChatTestFixtures.RUN) } returns run("cancelled", id, changes = entries)
@@ -645,7 +666,7 @@ class ChatViewModelTest {
 
     @Test
     fun aConversationWithoutARunIsNotFollowed() =
-        runTest {
+        kit.test {
             conversations.value = listOf(listItem("c2"))
             coEvery { chatRepo.conversation("c2") } returns detail("c2", emptyList(), lastSeq = 4)
             visible()
@@ -659,7 +680,7 @@ class ChatViewModelTest {
 
     @Test
     fun aStartAfterAStopReloadsAndFollowsOnFromTheLastSeq() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
             assertEquals(listOf(6), followedFrom)
             emit(ChatFeedItem.Event(event(7, "run_resumed", run = run("running", id))))
@@ -683,7 +704,7 @@ class ChatViewModelTest {
 
     @Test
     fun aRunThatEndedWhileTheScreenWasStoppedStillRefreshesWhatItChanged() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
             stopped()
             val finished =
@@ -710,7 +731,7 @@ class ChatViewModelTest {
 
     @Test
     fun anEventThatDoesNotDecodeIsReportedSkippedAndTheChatReloaded() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
             val bad = IllegalArgumentException("bad event")
 
@@ -722,7 +743,7 @@ class ChatViewModelTest {
 
     @Test
     fun aDeletedConversationClosesWithAMessage() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
             conversations.value = listOf(listItem("c3"))
             coEvery { chatRepo.conversation("c3") } throws ApiException("gone", 404)
@@ -737,7 +758,7 @@ class ChatViewModelTest {
 
     @Test
     fun photosAreLimitedPerMessage() =
-        runTest {
+        kit.test {
             visible()
 
             viewModel.attach(List(7) { byteArrayOf(it.toByte()) })
@@ -748,7 +769,7 @@ class ChatViewModelTest {
 
     @Test
     fun discardingARefusedMessagePutsItsTextBack() =
-        runTest {
+        kit.test {
             visible()
             val revision = viewModel.draftRevision.value
             failSends { ApiException("invalid", 400, responseBody = """{"error":"x","code":"invalid_image"}""") }
@@ -764,22 +785,22 @@ class ChatViewModelTest {
         }
 
     @Test
-    fun discardingAfterALostAnswerDropsAMessageTheServerHas() =
-        runTest {
+    fun takingBackATriedMessageDropsOneTheServerHas() =
+        kit.test {
             visible()
             val id = openId()
             failSends { RuntimeException("timeout") }
             sendText("Log a banana")
-            val failed = outbox.messages.value.single()
+            val waiting = outbox.messages.value.single()
             coEvery { chatRepo.conversation(id) } returns
-                detail(id, listOf(message(failed.id, id, "user", listOf(text("Log a banana")))), lastSeq = 3)
+                detail(id, listOf(message(waiting.id, id, "user", listOf(text("Log a banana")))), lastSeq = 3)
 
-            viewModel.discard(failed.id)
+            viewModel.editWaiting(waiting.id)
 
             assertEquals(emptyList(), outbox.messages.value)
             assertEquals("", viewModel.draftFor(id))
             assertEquals(
-                listOf(failed.id),
+                listOf(waiting.id),
                 viewModel.state.value.thread
                     ?.messages
                     ?.map { it.id },
@@ -787,12 +808,66 @@ class ChatViewModelTest {
         }
 
     @Test
-    fun discardingAfterALostAnswerPutsBackAMessageTheServerLacks() =
-        runTest {
+    fun aWaitingMessageTakenBackComesBeforeWhatIsBeingWritten() =
+        kit.test {
             visible()
             val id = openId()
-            failSends { RuntimeException("timeout") }
+            online.value = false
+            viewModel.attach(listOf(byteArrayOf(1)))
             sendText("Log a banana")
+            viewModel.updateDraft("and a coffee")
+            viewModel.attach(listOf(byteArrayOf(2)))
+
+            viewModel.editWaiting(
+                outbox.messages.value
+                    .single()
+                    .id,
+            )
+
+            assertEquals(emptyList(), outbox.messages.value)
+            assertEquals("Log a banana\nand a coffee", viewModel.draftFor(id))
+            assertEquals(listOf(1, 2), attached())
+        }
+
+    @Test
+    fun aRemovedWaitingMessageIsGoneAndNeverSent() =
+        kit.test {
+            visible()
+            online.value = false
+            sendText("Log a banana")
+
+            viewModel.removeWaiting(
+                outbox.messages.value
+                    .single()
+                    .id,
+            )
+            online.value = true
+            runCurrent()
+
+            assertEquals(emptyList(), outbox.messages.value)
+            assertEquals("", viewModel.draftFor(openId()))
+            assertEquals(emptyList(), sent)
+        }
+
+    /** A server that is up but fails five times: nothing but the message can be to blame. */
+    private fun TestScope.sendUntilRefused(send: () -> Unit) {
+        failSends { RuntimeException("broken answer") }
+        send()
+        advanceTimeBy(80_000)
+        assertEquals(
+            OutboxPhase.REFUSED,
+            outbox.messages.value
+                .single()
+                .phase,
+        )
+    }
+
+    @Test
+    fun discardingAfterALostAnswerPutsBackAMessageTheServerLacks() =
+        kit.test {
+            visible()
+            val id = openId()
+            sendUntilRefused { sendText("Log a banana") }
             coEvery { chatRepo.conversation(id) } returns detail(id, emptyList(), lastSeq = 0)
 
             viewModel.discard(
@@ -807,12 +882,11 @@ class ChatViewModelTest {
 
     @Test
     fun aDiscardThatCannotCheckTheServerKeepsTheMessage() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
             visible()
             val id = openId()
-            failSends { RuntimeException("timeout") }
-            sendText("Log a banana")
+            sendUntilRefused { sendText("Log a banana") }
             coEvery { chatRepo.conversation(id) } throws RuntimeException("offline")
 
             viewModel.discard(
@@ -827,7 +901,7 @@ class ChatViewModelTest {
 
     @Test
     fun aNewChatForAFullOneTakesTheMessageAndItsPhotosAlong() =
-        runTest {
+        kit.test {
             visible()
             val full = openId()
             failSends { ApiException("too long", 409, responseBody = """{"error":"x","code":"conversation_too_long"}""") }
@@ -853,7 +927,7 @@ class ChatViewModelTest {
 
     @Test
     fun sharedImagesStartANewChatWithThemInTheComposerAndSendNothing() =
-        runTest {
+        kit.test {
             visible()
             val before = openId()
 
@@ -874,7 +948,7 @@ class ChatViewModelTest {
 
     @Test
     fun moreSharedImagesThanAMessageTakesKeepTheFirstOnesAndSayso() =
-        runTest {
+        kit.test {
             visible()
             val messages = collectMessages()
 
@@ -890,7 +964,7 @@ class ChatViewModelTest {
 
     @Test
     fun sharedImagesThatWereLeftOutOrUnreadableAreAnnounced() =
-        runTest {
+        kit.test {
             visible()
             val messages = collectMessages()
 
@@ -916,7 +990,7 @@ class ChatViewModelTest {
 
     @Test
     fun sharedImagesWaitForTheUserToPickAChat() =
-        runTest {
+        kit.test {
             conversations.value = listOf(listItem("c1"))
             visible()
 
@@ -937,7 +1011,7 @@ class ChatViewModelTest {
 
     @Test
     fun dismissedSharedImagesGoNowhere() =
-        runTest {
+        kit.test {
             conversations.value = listOf(listItem("c1"))
             visible()
             viewModel.receiveSharedPhotos(SharedChatPhotos(photos(1)))
@@ -951,7 +1025,7 @@ class ChatViewModelTest {
 
     @Test
     fun sharedImagesReachAnExistingChatOnceItIsLoaded() =
-        runTest {
+        kit.test {
             conversations.value = listOf(listItem("c1"))
             val loaded = CompletableDeferred<Unit>()
             coEvery { chatRepo.conversation("c1") } coAnswers {
@@ -974,7 +1048,7 @@ class ChatViewModelTest {
 
     @Test
     fun sharedImagesJoinWhatTheOpenChatsComposerHolds() =
-        runTest {
+        kit.test {
             conversations.value = listOf(listItem("c1"))
             coEvery { chatRepo.conversation("c1") } returns userPhotos("c1", 0)
             visible()
@@ -995,7 +1069,7 @@ class ChatViewModelTest {
 
     @Test
     fun aChatFullOfPhotosTakesNoSharedOnesAndSaysSo() =
-        runTest {
+        kit.test {
             conversations.value = listOf(listItem("c1"))
             coEvery { chatRepo.conversation("c1") } returns userPhotos("c1", ChatViewModel.MAX_PHOTOS_PER_CONVERSATION)
             visible()
@@ -1011,7 +1085,7 @@ class ChatViewModelTest {
 
     @Test
     fun aSuggestionSetsTheDraftButTypingDoesNotRewriteTheField() =
-        runTest {
+        kit.test {
             visible()
             val revision = viewModel.draftRevision.value
 
@@ -1025,7 +1099,7 @@ class ChatViewModelTest {
 
     @Test
     fun leavingTheScreenDuringARunHandsItToTheWatcherAndComingBackTakesItBack() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
 
             stopped()
@@ -1038,7 +1112,7 @@ class ChatViewModelTest {
 
     @Test
     fun openingAnotherChatDuringARunHandsTheRunToTheWatcher() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
             coEvery { chatRepo.conversation("c2") } returns detail("c2", emptyList(), lastSeq = 0)
 
@@ -1050,7 +1124,7 @@ class ChatViewModelTest {
 
     @Test
     fun aRunlessChatIsNotWatched() =
-        runTest {
+        kit.test {
             visible()
             stopped()
 
@@ -1059,7 +1133,7 @@ class ChatViewModelTest {
 
     @Test
     fun aLateDecisionDoesNotTouchTheChatOpenedMeanwhile() =
-        runTest {
+        kit.test {
             val id = openWithPendingAction()
             val answer = CompletableDeferred<ChatActionDecisionResponse>()
             coEvery { chatRepo.decide("a1", true) } coAnswers { answer.await() }
@@ -1083,7 +1157,7 @@ class ChatViewModelTest {
 
     @Test
     fun nothingCanBeSentWhileTheChatIsLoadingOrFailedToLoad() =
-        runTest {
+        kit.test {
             conversations.value = listOf(listItem("c4"))
             val reply = CompletableDeferred<com.bissbilanz.api.generated.model.ChatConversationDetailResponse>()
             coEvery { chatRepo.conversation("c4") } coAnswers { reply.await() }
@@ -1099,8 +1173,8 @@ class ChatViewModelTest {
         }
 
     @Test
-    fun aSecondMessageWaitsForTheFirstToBeSent() =
-        runTest {
+    fun aSecondMessageGoesOutAfterTheFirst() =
+        kit.test {
             visible()
             val gate = CompletableDeferred<Unit>()
             coEvery { chatRepo.send(any(), any()) } coAnswers {
@@ -1111,17 +1185,18 @@ class ChatViewModelTest {
             }
 
             sendText("First")
-            assertFalse(viewModel.canSend("Second"))
             sendText("Second")
+            coVerify(exactly = 1) { chatRepo.send(any(), any()) }
+            assertTrue(outbox.messages.value.all { it.sending })
             gate.complete(Unit)
             runCurrent()
 
-            assertEquals(listOf("First"), sent.map { it.text })
+            assertEquals(listOf("First", "Second"), sent.map { it.text })
         }
 
     @Test
     fun aSignOutStopsASendInFlight() =
-        runTest {
+        kit.test {
             visible()
             val gate = CompletableDeferred<Unit>()
             coEvery { chatRepo.send(any(), any()) } coAnswers {
@@ -1132,6 +1207,7 @@ class ChatViewModelTest {
             }
 
             sendText("Hello")
+            kit.outbox.clear()
             outbox.clear()
             gate.complete(Unit)
             runCurrent()
@@ -1142,13 +1218,15 @@ class ChatViewModelTest {
 
     @Test
     fun aSendThatOutlivesAnAccountSwitchIsNotSent() =
-        runTest {
+        kit.test {
             visible()
-            var account = 0
-            every { chatRepo.accountGeneration } answers { account }
-            coEvery { refresher.flushLocalChanges() } answers { account++ }
+            val synced = CompletableDeferred<Unit>()
+            coEvery { refresher.flushLocalChanges(any()) } coAnswers { synced.await() }
 
             sendText("Hello")
+            kit.outbox.clear()
+            synced.complete(Unit)
+            runCurrent()
 
             coVerify(exactly = 0) { chatRepo.send(any(), any()) }
         }
@@ -1206,7 +1284,7 @@ class ChatViewModelTest {
 
     @Test
     fun tryAgainSendsThePromptAsANewMessageWithoutPhotosAndKeepsTheDraft() =
-        runTest {
+        kit.test {
             val id = openFailed()
             viewModel.updateDraft("Something else")
 
@@ -1233,7 +1311,7 @@ class ChatViewModelTest {
 
     @Test
     fun anInterruptedAnswerCanBeTriedAgain() =
-        runTest {
+        kit.test {
             openFailed(status = "interrupted", reason = "server_restart")
             viewModel.retryFailedTurn(prompt)
             assertEquals(listOf(prompt), sent.map { it.text })
@@ -1241,7 +1319,7 @@ class ChatViewModelTest {
 
     @Test
     fun aRefusedAnswerIsNotSentAgain() =
-        runTest {
+        kit.test {
             openFailed(reason = "refusal")
 
             viewModel.retryFailedTurn(prompt)
@@ -1251,7 +1329,7 @@ class ChatViewModelTest {
 
     @Test
     fun aChatAtItsMessageLimitIsNotTriedAgain() =
-        runTest {
+        kit.test {
             openFailed(earlier = 39)
 
             viewModel.retryFailedTurn(prompt)
@@ -1261,7 +1339,7 @@ class ChatViewModelTest {
 
     @Test
     fun aChatOneMessageBelowItsLimitCanStillBeTriedAgain() =
-        runTest {
+        kit.test {
             openFailed(earlier = 38)
 
             viewModel.retryFailedTurn(prompt)
@@ -1270,22 +1348,32 @@ class ChatViewModelTest {
         }
 
     @Test
-    fun offlineTryAgainSendsNothingAndSaysSo() =
-        runTest {
+    fun offlineTryAgainWaitsLikeAnyMessageAndIsAskedOnce() =
+        kit.test {
             val messages = collectMessages()
             openFailed()
             online.value = false
 
             viewModel.retryFailedTurn(prompt)
+            viewModel.retryFailedTurn(prompt)
 
-            assertEquals(listOf(R.string.chat_problem_offline), messages)
-            assertEquals(emptyList(), outbox.messages.value)
+            assertEquals(
+                OutboxPhase.WAITING,
+                outbox.messages.value
+                    .single()
+                    .phase,
+            )
             coVerify(exactly = 0) { chatRepo.send(any(), any()) }
+            online.value = true
+            runCurrent()
+
+            assertEquals(listOf(prompt), sent.map { it.text })
+            assertEquals(emptyList(), messages)
         }
 
     @Test
     fun aSecondTapWhileTheRetryIsOnItsWaySendsNothingMore() =
-        runTest {
+        kit.test {
             openFailed()
             val gate = CompletableDeferred<Unit>()
             coEvery { chatRepo.send(any(), any()) } coAnswers {
@@ -1305,7 +1393,7 @@ class ChatViewModelTest {
 
     @Test
     fun aTapWhileTheRetryIsRunningSendsNothingMore() =
-        runTest {
+        kit.test {
             openFailed()
             viewModel.retryFailedTurn(prompt)
             runCurrent()
@@ -1324,7 +1412,7 @@ class ChatViewModelTest {
 
     @Test
     fun nothingIsTriedAgainWhileChatIsClosed() =
-        runTest {
+        kit.test {
             openFailed()
             capability.value = ChatCapability(false, "no_access")
 
@@ -1335,7 +1423,7 @@ class ChatViewModelTest {
 
     @Test
     fun aNewChatForAFullChatAfterARetryTakesTheQuestionNotThePrompt() =
-        runTest {
+        kit.test {
             val full = openFailed(reason = "conversation_too_long", last = prompt)
 
             viewModel.startNewFromRun("r1")
@@ -1347,7 +1435,7 @@ class ChatViewModelTest {
 
     @Test
     fun aRetryTheFullChatRefusedMovesTheQuestionToTheNewChat() =
-        runTest {
+        kit.test {
             val full = openFailed()
             failSends { ApiException("too long", 409, responseBody = """{"error":"x","code":"conversation_too_long"}""") }
             viewModel.retryFailedTurn(prompt)
@@ -1365,7 +1453,7 @@ class ChatViewModelTest {
 
     @Test
     fun discardingARefusedRetryLeavesTheComposerEmpty() =
-        runTest {
+        kit.test {
             val id = openFailed()
             failSends { ApiException("invalid", 400, responseBody = """{"error":"x","code":"invalid_image"}""") }
             viewModel.retryFailedTurn(prompt)
@@ -1380,11 +1468,9 @@ class ChatViewModelTest {
 
     @Test
     fun discardingARetryTheServerLacksLeavesTheComposerEmpty() =
-        runTest {
+        kit.test {
             val id = openFailed()
-            failSends { RuntimeException("timeout") }
-            viewModel.retryFailedTurn(prompt)
-            runCurrent()
+            sendUntilRefused { viewModel.retryFailedTurn(prompt) }
             val lost = outbox.messages.value.single()
             coEvery { chatRepo.conversation(id) } returns detail(id, emptyList(), lastSeq = 0)
 
@@ -1423,7 +1509,7 @@ class ChatViewModelTest {
 
     @Test
     fun onAServerWithTheQueueAMessageSentWhileTheAssistantAnswersWaits() =
-        runTest {
+        kit.test {
             openQueue()
             acceptSends { conversation, request -> waiting(conversation, request) }
 
@@ -1439,7 +1525,7 @@ class ChatViewModelTest {
 
     @Test
     fun photosSharedIntoABusyChatGoThereAndWait() =
-        runTest {
+        kit.test {
             openQueue()
             acceptSends { conversation, request -> waiting(conversation, request) }
 
@@ -1454,7 +1540,7 @@ class ChatViewModelTest {
 
     @Test
     fun withoutTheQueueNothingCanBeSentWhileTheAssistantAnswers() =
-        runTest {
+        kit.test {
             openQueue()
             capability.value = ChatCapability(available = true)
 
@@ -1463,7 +1549,7 @@ class ChatViewModelTest {
 
     @Test
     fun theEventOfAMessageThatWaitsTakesItOffTheSendingList() =
-        runTest {
+        kit.test {
             val id = openQueue()
             val gate = CompletableDeferred<Unit>()
             coEvery { chatRepo.send(any(), any()) } coAnswers {
@@ -1482,7 +1568,7 @@ class ChatViewModelTest {
 
     @Test
     fun aWaitingMessageThatStartsBringsItsRunWhileTheChatStaysFollowed() =
-        runTest {
+        kit.test {
             val id = openQueue(queued = listOf(queued("q1", "c1")))
 
             emit(ChatFeedItem.Event(event(7, "run_finished", status = "completed", run = run("completed", id))))
@@ -1500,7 +1586,7 @@ class ChatViewModelTest {
 
     @Test
     fun theFollowerKnowsWhetherAMessageStillWaitsByItself() =
-        runTest {
+        kit.test {
             val queueWaits = mutableListOf<() -> Boolean>()
             every { chatRepo.follow(any(), any(), any()) } answers {
                 queueWaits += thirdArg<() -> Boolean>()
@@ -1516,7 +1602,7 @@ class ChatViewModelTest {
 
     @Test
     fun leavingWithAWaitingMessageHandsItToTheWatcher() =
-        runTest {
+        kit.test {
             val held = queued("q2", "c1", holdReason = "stopped")
             val id = openQueue(queued = listOf(queued("q1", "c1"), held), activeRun = null)
 
@@ -1527,7 +1613,7 @@ class ChatViewModelTest {
 
     @Test
     fun aHeldMessageAloneIsNeitherFollowedNorWatched() =
-        runTest {
+        kit.test {
             openQueue(queued = listOf(queued("q1", "c1", holdReason = "stopped")), activeRun = null)
 
             stopped()
@@ -1538,7 +1624,7 @@ class ChatViewModelTest {
 
     @Test
     fun aMessageAcceptedAfterTheScreenStoppedIsStillWatched() =
-        runTest {
+        kit.test {
             val id = openQueue(activeRun = null)
             val gate = CompletableDeferred<Unit>()
             coEvery { chatRepo.send(any(), any()) } coAnswers {
@@ -1557,7 +1643,7 @@ class ChatViewModelTest {
 
     @Test
     fun theWaitingMessagesPhotosCountIntoTheConversationsPhotos() =
-        runTest {
+        kit.test {
             val waiting = List(3) { queued("q$it", "c1", imageUrls = List(5) { photo -> "/uploads/$photo.webp" }) }
 
             openQueue(queued = waiting, photos = 3)
@@ -1567,7 +1653,7 @@ class ChatViewModelTest {
 
     @Test
     fun tenWaitingMessagesHeldOnesIncludedBlockSending() =
-        runTest {
+        kit.test {
             openQueue(queued = List(9) { queued("q$it", "c1", holdReason = "stopped".takeIf { _ -> it == 0 }) })
             assertTrue(viewModel.canSend("One more"))
 
@@ -1577,8 +1663,8 @@ class ChatViewModelTest {
         }
 
     @Test
-    fun aMessageTheFullQueueRefusedReadsTheQueueAgain() =
-        runTest {
+    fun aMessageForAFullQueueWaitsHereAndReadsTheQueueAgain() =
+        kit.test {
             val id = openQueue()
             failSends { refused(409, "queue_full") }
 
@@ -1586,17 +1672,148 @@ class ChatViewModelTest {
             runCurrent()
 
             assertEquals(
-                ChatSendProblem.QUEUE_FULL,
+                OutboxPhase.WAITING,
                 outbox.messages.value
                     .single()
-                    .problem,
+                    .phase,
             )
             coVerify(exactly = 2) { chatRepo.conversation(id) }
         }
 
     @Test
+    fun aMessageAnOlderServerCannotTakeDuringARunGoesOutWhenTheRunEnds() =
+        kit.test {
+            val id = openQueue()
+            failSends { refused(409, "run_active") }
+            sendText("And a coffee")
+            acceptSends()
+
+            emit(ChatFeedItem.Event(event(7, "run_finished", status = "completed", run = run("completed", id))))
+
+            assertEquals(listOf("And a coffee", "And a coffee"), sent.map { it.text })
+            assertEquals(emptyList(), outbox.messages.value)
+        }
+
+    private val saved =
+        ChatThread("c1", messages = listOf(message("u1", "c1", "user", listOf(text("Log my lunch")))), lastSeq = 4)
+
+    private fun TestScope.openOffline(): String {
+        conversations.value = listOf(listItem("c1"))
+        coEvery { chatRepo.conversation("c1") } throws ApiException("down", 503)
+        coEvery { chatRepo.refreshConversations() } throws ApiException("down", 503)
+        visible()
+        viewModel.open("c1")
+        runCurrent()
+        return "c1"
+    }
+
+    @Test
+    fun withoutTheServerAChatShowsItsCopyAndTakesMessages() =
+        kit.test {
+            coEvery { chatRepo.savedThread("c1") } returns saved
+            failSends { ApiException("down", 503) }
+            val id = openOffline()
+
+            val state = viewModel.state.value
+            assertEquals(StaleThread.COPY, state.stale)
+            assertEquals(saved, state.thread)
+            assertFalse(state.threadFailed)
+            assertTrue(viewModel.canSend("And a coffee"))
+            sendText("And a coffee")
+            assertEquals(
+                OutboxPhase.WAITING,
+                outbox.messages.value
+                    .single()
+                    .phase,
+            )
+
+            coEvery { chatRepo.conversation(id) } returns
+                detail(id, listOf(message("u2", id, "user", listOf(text("Newer")))), lastSeq = 9)
+            advanceTimeBy(10_001)
+
+            assertNull(viewModel.state.value.stale)
+            assertEquals(
+                listOf("u2"),
+                viewModel.state.value.thread
+                    ?.messages
+                    ?.map { it.id },
+            )
+        }
+
+    @Test
+    fun aChatWithoutACopySaysSoAndTakesMessagesAllTheSame() =
+        kit.test {
+            openOffline()
+
+            assertEquals(StaleThread.NO_COPY, viewModel.state.value.stale)
+            assertFalse(viewModel.state.value.threadFailed)
+            assertTrue(viewModel.canSend("And a coffee"))
+        }
+
+    @Test
+    fun theCopyShowsWhileTheServerTakesLongAndGivesWayToItsAnswer() =
+        kit.test {
+            coEvery { chatRepo.savedThread("c1") } returns saved
+            conversations.value = listOf(listItem("c1"))
+            val answer = CompletableDeferred<Unit>()
+            coEvery { chatRepo.conversation("c1") } coAnswers {
+                answer.await()
+                detail("c1", listOf(message("u2", "c1", "user", listOf(text("Newer")))), lastSeq = 9)
+            }
+            visible()
+            viewModel.open("c1")
+            advanceTimeBy(2_999)
+            assertNull(viewModel.state.value.thread)
+
+            advanceTimeBy(2)
+            assertEquals(StaleThread.COPY, viewModel.state.value.stale)
+
+            answer.complete(Unit)
+            runCurrent()
+            assertNull(viewModel.state.value.stale)
+        }
+
+    @Test
+    fun aChatStartedWithoutTheServerIsListedAndCanBeOpenedAgain() =
+        kit.test {
+            visible()
+            val id = openId()
+            online.value = false
+            sendText("Plan my week")
+            viewModel.close()
+
+            val listed = viewModel.conversations.value!!.single()
+            assertEquals(id, listed.id)
+            assertEquals("Plan my week", listed.title)
+
+            viewModel.open(id)
+            assertTrue(viewModel.state.value.isNew)
+            assertTrue(viewModel.canSend("And on Monday?"))
+            coVerify(exactly = 0) { chatRepo.conversation(any()) }
+        }
+
+    @Test
+    fun aChatRenamedOrDeletedOfflineShowsItAtOnceAndTellsTheServerLater() =
+        kit.test {
+            conversations.value = listOf(listItem("c1"), listItem("c2"))
+            visible()
+            online.value = false
+
+            viewModel.rename("c1", "Lunches")
+            viewModel.delete("c2")
+
+            assertEquals(listOf("c1" to "Lunches"), viewModel.conversations.value!!.map { it.id to it.title })
+            coVerify(exactly = 0) { chatRepo.rename(any(), any()) }
+            online.value = true
+            runCurrent()
+
+            coVerify { chatRepo.rename("c1", "Lunches") }
+            coVerify { chatRepo.delete("c2") }
+        }
+
+    @Test
     fun sendingAHeldMessageAgainPostsItsIdAndTextOnce() =
-        runTest {
+        kit.test {
             val held = queued("q1", "c1", holdReason = "stopped", imageUrls = listOf("/uploads/p.webp"))
             val id = openQueue(queued = listOf(held), activeRun = null)
             val answer = CompletableDeferred<ChatMessageQueuedResponse>()
@@ -1615,13 +1832,13 @@ class ChatViewModelTest {
             assertEquals(listOf(ChatMessageCreate(id = "q1", text = "And a coffee")), posted)
             assertEquals(emptySet(), viewModel.state.value.resending)
             assertEquals(listOf<String?>(null), queuedNow().map { it.holdReason })
-            coVerify { refresher.flushLocalChanges() }
+            coVerify { refresher.flushLocalChanges(any()) }
             coVerify(exactly = 0) { chatRepo.send(any(), any()) }
         }
 
     @Test
     fun aHeldMessageSentAgainAfterLeavingItsChatIsStillWatched() =
-        runTest {
+        kit.test {
             val id = openQueue(queued = listOf(queued("q1", "c1", holdReason = "stopped")), activeRun = null)
             val answer = CompletableDeferred<ChatMessageQueuedResponse>()
             coEvery { chatRepo.queue(id, any()) } coAnswers { answer.await() }
@@ -1638,7 +1855,7 @@ class ChatViewModelTest {
 
     @Test
     fun aRefusedSendAgainSaysWhyAndKeepsTheMessage() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
             val id = openQueue(queued = listOf(queued("q1", "c1", holdReason = "chat_unavailable")), activeRun = null)
             coEvery { chatRepo.queue(id, any()) } throws refused(403, "chat_unavailable")
@@ -1652,7 +1869,7 @@ class ChatViewModelTest {
 
     @Test
     fun offlineAWaitingMessageIsNeitherSentAgainNorRemoved() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
             openQueue(queued = listOf(queued("q1", "c1", holdReason = "stopped")), activeRun = null)
             online.value = false
@@ -1667,7 +1884,7 @@ class ChatViewModelTest {
 
     @Test
     fun aRemovedMessageIsGoneAndNoLongerFollowed() =
-        runTest {
+        kit.test {
             val id = openQueue(queued = listOf(queued("q1", "c1")), activeRun = null)
 
             viewModel.removeQueued("q1")
@@ -1680,7 +1897,7 @@ class ChatViewModelTest {
 
     @Test
     fun removingAMessageThatStartedMeanwhileReadsTheChatWithoutAnError() =
-        runTest {
+        kit.test {
             val messages = collectMessages()
             val id = openQueue(queued = listOf(queued("q1", "c1")))
             coEvery { chatRepo.removeQueued(id, "q1") } throws refused(409, "message_started")
@@ -1701,7 +1918,7 @@ class ChatViewModelTest {
 
     @Test
     fun aHeldMessageOfAFullChatMovesItsTextToANewChat() =
-        runTest {
+        kit.test {
             val full = openQueue(queued = listOf(queued("q1", "c1", holdReason = "conversation_too_long")), activeRun = null)
 
             viewModel.startNewFromQueued("q1")
@@ -1712,7 +1929,7 @@ class ChatViewModelTest {
 
     @Test
     fun whatEveryRunChangedWhileNothingFollowedIsRefreshed() =
-        runTest {
+        kit.test {
             val id = openQueue(queued = listOf(queued("q1", "c1")))
             stopped()
             val logged = ChatMessagePart(type = "tool", name = "log_food", label = "Logging food", status = "ok", changes = entries)
@@ -1738,10 +1955,9 @@ class ChatViewModelTest {
 
     @Test
     fun discardingAMessageThatWaitsOnTheServerAfterAllDoesNotPutItBack() =
-        runTest {
+        kit.test {
             val id = openQueue()
-            failSends { RuntimeException("timeout") }
-            sendText("And a coffee")
+            sendUntilRefused { sendText("And a coffee") }
             val lost = outbox.messages.value.single()
             coEvery { chatRepo.conversation(id) } returns
                 detail(id, emptyList(), lastSeq = 6, activeRun = run("running", id), queued = listOf(queued(lost.id, id)))

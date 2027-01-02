@@ -97,8 +97,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.bissbilanz.android.R
-import com.bissbilanz.android.chat.ChatPhoto
 import com.bissbilanz.android.chat.OutgoingChatMessage
+import com.bissbilanz.android.outbox.DevicePhoto
+import com.bissbilanz.android.outbox.OutboxPhase
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.Motion
@@ -222,7 +223,10 @@ fun ChatMessageList(
     onResendQueued: (String) -> Unit = {},
     onRemoveQueued: (String) -> Unit = {},
     onNewChatFromQueued: (String) -> Unit = {},
+    onEditWaiting: (String) -> Unit = {},
+    onRemoveWaiting: (String) -> Unit = {},
 ) {
+    val newestWaiting = rows.firstOrNull { it is ChatRow.Outgoing && it.message.waiting }?.key
     // Ticks so a confirmation card turns to "expired" while it is on screen.
     val now by produceState(Clock.System.now()) {
         while (true) {
@@ -271,7 +275,12 @@ fun ChatMessageList(
                         )
                     }
                 }
-                is ChatRow.Outgoing -> OutgoingMessage(row.message, copy, onRetry, onDiscard) { onNewChatWith(row.message.id) }
+                is ChatRow.Outgoing ->
+                    if (row.message.waiting) {
+                        WaitingMessage(row.message, copy, onEditWaiting, onRemoveWaiting, explain = row.key == newestWaiting)
+                    } else {
+                        OutgoingMessage(row.message, copy, onRetry, onDiscard) { onNewChatWith(row.message.id) }
+                    }
                 is ChatRow.Queued ->
                     QueuedMessage(row.message, row.message.id in resending, copy, onOpenPhoto, onResendQueued, onRemoveQueued) {
                         onNewChatFromQueued(row.message.id)
@@ -941,7 +950,74 @@ private fun NewChatButton(
     LinkAction(stringResource(R.string.chat_new), onNewChat, modifier = modifier)
 }
 
+private val OutgoingChatMessage.waiting: Boolean get() = phase == OutboxPhase.WAITING && accepted == null
+
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OutgoingBlock(
+    message: OutgoingChatMessage,
+    copy: (String, Boolean) -> Unit,
+) {
+    UserBlock(message.text.takeIf { it.isNotBlank() }?.let { text -> { text } }, copy) {
+        if (message.photos.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                message.photos.forEach { LocalPhotoThumb(it, size = 72) }
+            }
+        }
+        Text(message.text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
+    }
+}
+
+/** A message on this device that goes out by itself once the server can be reached; the newest one says so. */
+@Composable
+private fun WaitingMessage(
+    message: OutgoingChatMessage,
+    copy: (String, Boolean) -> Unit,
+    onEdit: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    explain: Boolean,
+) {
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        OutgoingBlock(message, copy)
+        WaitingLine(Modifier.padding(top = 6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TertiaryButton(
+                stringResource(R.string.chat_queue_remove),
+                onClick = { onRemove(message.id) },
+                modifier = Modifier.heightIn(min = RetryTouchTarget),
+                color = Ledger.colors.secondary,
+            )
+            TertiaryButton(
+                stringResource(R.string.action_edit),
+                onClick = { onEdit(message.id) },
+                modifier = Modifier.heightIn(min = RetryTouchTarget),
+            )
+        }
+        if (explain) {
+            Text(
+                stringResource(R.string.outbox_waiting_hint),
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
+                textAlign = TextAlign.End,
+                modifier = Modifier.padding(start = 48.dp, top = 2.dp),
+            )
+        }
+    }
+}
+
+/** "Waiting to be sent", for anything of the user's the server does not have yet. */
+@Composable
+fun WaitingLine(modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Icon(Icons.Default.Schedule, contentDescription = null, tint = Ledger.colors.secondary, modifier = Modifier.size(14.dp))
+        Text(stringResource(R.string.outbox_waiting), style = Ledger.type.label, color = Ledger.colors.secondary)
+    }
+}
+
 @Composable
 private fun OutgoingMessage(
     message: OutgoingChatMessage,
@@ -951,14 +1027,7 @@ private fun OutgoingMessage(
     onNewChat: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        UserBlock(message.text.takeIf { it.isNotBlank() }?.let { text -> { text } }, copy) {
-            if (message.photos.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    message.photos.forEach { LocalPhotoThumb(it, size = 72) }
-                }
-            }
-            Text(message.text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
-        }
+        OutgoingBlock(message, copy)
         val problem = message.problem
         if (message.sending || problem == null) {
             Row(
@@ -986,10 +1055,16 @@ private fun OutgoingMessage(
                     },
                     style = Ledger.type.label,
                     color = Ledger.colors.destructive,
+                    textAlign = TextAlign.End,
                 )
                 message.retryAfterSeconds?.let { seconds ->
                     if (problem == ChatSendProblem.DAILY_LIMIT || problem == ChatSendProblem.RATE_LIMITED) {
-                        Text(retryAfterText(seconds), style = Ledger.type.label, color = Ledger.colors.secondary)
+                        Text(
+                            retryAfterText(seconds),
+                            style = Ledger.type.label,
+                            color = Ledger.colors.secondary,
+                            textAlign = TextAlign.End,
+                        )
                     }
                 }
             }
@@ -1010,12 +1085,12 @@ private fun OutgoingMessage(
 
 @Composable
 fun LocalPhotoThumb(
-    photo: ChatPhoto,
+    photo: DevicePhoto,
     size: Int,
     modifier: Modifier = Modifier,
 ) {
     AsyncImage(
-        model = photo.jpeg,
+        model = photo.model,
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = modifier.size(size.dp).clip(RoundedCornerShape(Dimens.ControlRadius)),

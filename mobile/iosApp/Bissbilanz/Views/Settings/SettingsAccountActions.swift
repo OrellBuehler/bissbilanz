@@ -15,6 +15,7 @@ struct SettingsAccountActionsSection: View {
     @Environment(FoodEnrichmentController.self) private var foodEnrichment
     @Environment(FoodLabelSweepController.self) private var foodLabelSweep
     @Environment(AiTaskStore.self) private var aiTaskStore
+    @Environment(Outbox.self) private var outbox
     @Environment(PreferencesRepository.self) private var preferencesRepository
     @Environment(WorkoutStore.self) private var workoutStore
     @Binding var errorMessage: String?
@@ -52,11 +53,19 @@ struct SettingsAccountActionsSection: View {
         }
     }
 
-    /// What signing out costs: the local data, and imported foods that never reached the server.
+    /// What signing out costs: the local data, and everything that never reached
+    /// the server.
     private var signOutMessage: String {
-        guard bulkUploadManager.hasWork else { return L10n.signOutConfirmation }
-        let unsynced = bulkUploadManager.pendingCount + bulkUploadManager.failedCount
-        return L10n.signOutConfirmation + "\n\n" + L10n.signOutBulkWarning(unsynced)
+        var message = L10n.signOutConfirmation
+        if bulkUploadManager.hasWork {
+            let unsynced = bulkUploadManager.pendingCount + bulkUploadManager.failedCount
+            message += "\n\n" + L10n.signOutBulkWarning(unsynced)
+        }
+        let unsent = syncManager.pendingCount + syncManager.failedCount + outbox.items.count
+        if unsent > 0 {
+            message += "\n\n" + L10n.signOutUnsentWarning(unsent)
+        }
+        return message
     }
 
     private var signOutButton: some View {
@@ -149,6 +158,7 @@ struct SettingsAccountActionsSection: View {
         bulkUploadManager.reset()
         foodEnrichment.reset()
         foodLabelSweep.reset()
+        outbox.clear()
         aiTaskStore.resetAccountState()
         migrator.wipeLocalData()
         preferencesRepository.clearClaudeCapability()

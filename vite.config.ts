@@ -82,6 +82,8 @@ export default defineConfig({
 				]
 			},
 			serviceWorker: { register: false },
+			// The service worker answers any address of the app with the same document (/app-shell).
+			paths: { relative: false },
 			// Poll for a newer deploy so `updated.current` flips while a PWA tab
 			// sits open for days; the root layout then hard-navigates instead of
 			// importing chunks that no longer exist (see hooks.client.ts).

@@ -270,6 +270,8 @@ struct ChatMessageContext: Codable, Equatable, Sendable {
     var date: String?
     var timezone: String?
     var locale: String?
+    /// When it was written, on a message that waited for the server.
+    var writtenAt: String?
 }
 
 struct ChatMessageCreate: Codable, Equatable, Sendable {

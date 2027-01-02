@@ -4,6 +4,8 @@
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Clock from '@lucide/svelte/icons/clock';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { toast } from 'svelte-sonner';
@@ -19,13 +21,11 @@
 
 	const thread = $derived(task.claudeThread);
 	const working = $derived(isCorrectionActive(task));
+	const waiting = $derived(aiTaskService.waitingReply(task.id));
 
 	let text = $state('');
 	let sending = $state(false);
 	let formEl = $state<HTMLFormElement | null>(null);
-	// One key per reply, kept for a retry after a network failure so the server
-	// answers it from the first attempt instead of recording the reply twice.
-	let pending = $state<{ key: string; text: string } | null>(null);
 
 	const blockedText = (reason: string | null | undefined) => {
 		switch (reason) {
@@ -52,25 +52,21 @@
 			toast.error(m.ai_tasks_reply_too_long({ max: String(MAX_CHARS) }));
 			return;
 		}
-		const key = pending?.text === reply ? pending.key : crypto.randomUUID();
-		pending = { key, text: reply };
 		sending = true;
 		try {
-			const result = await aiTaskService.reply(task.id, reply, key);
-			if (result === 'sent') {
-				text = '';
-				pending = null;
-			} else if (result === 'offline') {
-				toast.error(m.ai_tasks_reply_offline());
-			} else if (result === 'failed') {
-				toast.error(m.ai_tasks_reply_error());
-			} else {
-				pending = null;
-				toast.error(blockedText(result));
-			}
+			const result = await aiTaskService.reply(task.id, reply);
+			if (result === 'sent' || result === 'waiting') text = '';
+			else if (result === 'failed') toast.error(m.ai_tasks_reply_error());
+			else toast.error(blockedText(result));
 		} finally {
 			sending = false;
 		}
+	};
+
+	const takeBack = () => {
+		if (!waiting) return;
+		text = waiting.text;
+		void aiTaskService.discardWaiting(waiting.id);
 	};
 
 	// Cmd/Ctrl+Enter sends; a plain Enter keeps adding lines.
@@ -130,7 +126,31 @@
 			</ol>
 		{/if}
 
-		{#if working}
+		{#if waiting && waiting.state !== 'sending'}
+			<div class="flex flex-col items-end gap-1.5" data-testid="ai-task-reply-waiting">
+				<p
+					class="type-body-dense ml-8 rounded-xl bg-raised px-3.5 py-2.5 break-words whitespace-pre-line text-ink sm:ml-16"
+				>
+					<span class="sr-only">{m.ai_tasks_reply_you()}:</span>
+					<NumText text={waiting.text} />
+				</p>
+				<div class="flex flex-wrap items-center justify-end gap-2">
+					{#if waiting.refusal}
+						<p class="type-label text-destructive" role="alert">
+							{waiting.refusal.code === 'failed'
+								? m.ai_tasks_reply_error()
+								: blockedText(waiting.refusal.code)}
+						</p>
+					{:else}
+						<p class="type-label flex items-center gap-1.5 text-ink-secondary" role="status">
+							<Clock class="size-3.5" />
+							{m.offline_waiting()}
+						</p>
+					{/if}
+					<Button variant="ghost" size="sm" onclick={takeBack}>{m.ai_tasks_edit()}</Button>
+				</div>
+			</div>
+		{:else if working}
 			<p
 				class="type-label flex items-center gap-1.5 text-ink-secondary"
 				role="status"

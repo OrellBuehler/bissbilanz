@@ -98,6 +98,8 @@ scenario('pages', async (t) => {
 		'/privacy/',
 		'/embed/recap',
 		'/de/embed/recap',
+		'/app-shell',
+		'/de/app-shell',
 		'/app',
 		'/app/',
 		'/app/foods?x=1',

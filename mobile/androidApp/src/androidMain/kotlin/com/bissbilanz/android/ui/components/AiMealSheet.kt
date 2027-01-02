@@ -34,8 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
-import com.bissbilanz.android.aitasks.AiTaskUploadWorker
+import com.bissbilanz.android.aitasks.AiTaskOutbox
 import com.bissbilanz.android.aitasks.McpConnectionStore
+import com.bissbilanz.android.outbox.OutboxResult
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.AI_TASK_PHOTO_MAX_DIMENSION
@@ -52,7 +53,6 @@ import com.bissbilanz.android.util.toJpegBytes
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.AiTask
 import com.bissbilanz.api.generated.model.AiTaskUpdate
-import com.bissbilanz.repository.AiTaskRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.util.AiTaskField
 import com.bissbilanz.util.MAX_AI_TASK_PHOTOS
@@ -85,6 +85,9 @@ private const val MAX_AI_TASK_DESCRIPTION_LENGTH = 2000
  * Passing [task] switches the sheet to edit mode for that still-open task instead:
  * the same fields, prefilled, PATCHing the task on save rather than queuing a new
  * one. [date] is only used to seed a new task and is ignored once [task] is set.
+ *
+ * Both go through the app's outbox, so without the server they wait on the device: [onQueued]
+ * and [onSaved] say whether the server has it already.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,12 +95,12 @@ fun AiMealSheet(
     date: String,
     task: AiTask? = null,
     onDismiss: () -> Unit,
-    onQueued: () -> Unit = {},
-    onSaved: () -> Unit = {},
+    onQueued: (sending: Boolean) -> Unit = {},
+    onSaved: (sent: Boolean) -> Unit = {},
     onConnectAssistant: (() -> Unit)? = null,
 ) {
     val errorReporter: ErrorReporter = koinInject()
-    val aiTaskRepo: AiTaskRepository = koinInject()
+    val aiTaskOutbox: AiTaskOutbox = koinInject()
     val api: BissbilanzApi = koinInject()
     val prefsRepo: PreferencesRepository = koinInject()
     val context = LocalContext.current
@@ -157,6 +160,7 @@ fun AiMealSheet(
 
     val sendFailed = stringResource(R.string.ai_task_send_failed)
     val saveFailed = stringResource(R.string.ai_task_save_failed)
+    val saveConflict = stringResource(R.string.ai_task_change_conflict)
     val photoReadFailed = stringResource(R.string.photo_read_failed)
     val totalPhotoCount = existingPhotoUrls.size + attached.size
 
@@ -268,14 +272,7 @@ fun AiMealSheet(
                             try {
                                 if (isEditing) {
                                     val currentTask = requireNotNull(task)
-                                    // Uploaded first, same as a new task's photos — the PATCH
-                                    // that follows carries only the final URLs.
-                                    val newPhotos =
-                                        withContext(Dispatchers.IO) {
-                                            attached.mapIndexed { index, bitmap -> "meal_$index.jpg" to bitmap.toJpegBytes() }
-                                        }
-                                    val uploadedUrls =
-                                        if (newPhotos.isNotEmpty()) aiTaskRepo.uploadPhotos(newPhotos) else emptyList()
+                                    val newPhotos = withContext(Dispatchers.IO) { attached.map { it.toJpegBytes() } }
                                     val diff =
                                         buildAiTaskUpdate(
                                             original = currentTask,
@@ -283,28 +280,36 @@ fun AiMealSheet(
                                             mealType = mealType,
                                             date = selectedDate,
                                             eatenAt = buildEatenAt(selectedDate, eatenHour, eatenMinute),
-                                            photoUrls = existingPhotoUrls.toList() + uploadedUrls,
+                                            photoUrls = existingPhotoUrls.toList(),
                                         )
-                                    aiTaskRepo.update(currentTask.id, diff.update, diff.clearedKeys.jsonKeys())
+                                    val (result, refusal) =
+                                        aiTaskOutbox.edit(
+                                            currentTask.id,
+                                            diff.update,
+                                            diff.clearedKeys.jsonKeys().toList(),
+                                            existingPhotoUrls.toList(),
+                                            newPhotos,
+                                        )
                                     isSending = false
-                                    onSaved()
+                                    if (result == OutboxResult.REFUSED) {
+                                        errorMessage = if (refusal?.code == AiTaskOutbox.CONFLICT) saveConflict else saveFailed
+                                    } else {
+                                        onSaved(result == OutboxResult.SENT)
+                                    }
                                 } else {
-                                    // Only the encoding happens here; the upload itself is
-                                    // WorkManager's, so closing the sheet or the app does
-                                    // not lose the meal.
-                                    withContext(Dispatchers.IO) {
-                                        val bytes = attached.map { it.toJpegBytes() }
-                                        AiTaskUploadWorker.enqueue(
-                                            context = context,
+                                    // Only the encoding happens here; the upload itself is the
+                                    // outbox's, so closing the sheet or the app does not lose the meal.
+                                    val photos = withContext(Dispatchers.IO) { attached.map { it.toJpegBytes() } }
+                                    val sending =
+                                        aiTaskOutbox.sendMeal(
                                             date = date,
                                             description = description.trim().ifBlank { null },
                                             mealType = mealType,
                                             eatenAt = buildEatenAt(date, eatenHour, eatenMinute),
-                                            photos = bytes,
+                                            photos = photos,
                                         )
-                                    }
                                     isSending = false
-                                    onQueued()
+                                    onQueued(sending)
                                 }
                             } catch (e: Exception) {
                                 if (e is CancellationException) throw e

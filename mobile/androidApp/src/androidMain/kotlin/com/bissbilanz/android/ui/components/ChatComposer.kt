@@ -55,7 +55,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
-import com.bissbilanz.android.chat.ChatPhoto
+import com.bissbilanz.android.outbox.DevicePhoto
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.ChatViewModel
@@ -82,7 +82,7 @@ import org.koin.compose.koinInject
 fun ChatComposer(
     text: TextFieldValue,
     onTextChange: (TextFieldValue) -> Unit,
-    attachments: List<ChatPhoto>,
+    attachments: List<DevicePhoto>,
     photoRoom: Int,
     onAttach: (List<ByteArray>) -> Unit,
     onRemoveAttachment: (String) -> Unit,

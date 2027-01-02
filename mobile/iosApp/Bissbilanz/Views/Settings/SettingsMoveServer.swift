@@ -13,6 +13,7 @@ struct SettingsMoveServerSheet: View {
     @Environment(AppModeManager.self) private var appModeManager
     @Environment(SyncManager.self) private var syncManager
     @Environment(BulkUploadManager.self) private var bulkUploadManager
+    @Environment(Outbox.self) private var outbox
     @Environment(PreferencesRepository.self) private var preferencesRepository
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -28,6 +29,7 @@ struct SettingsMoveServerSheet: View {
 
     private var hasUnsyncedChanges: Bool {
         syncManager.pendingCount > 0 || syncManager.failedCount > 0 || bulkUploadManager.hasWork
+            || !outbox.items.isEmpty
     }
 
     var body: some View {

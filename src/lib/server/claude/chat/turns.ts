@@ -22,7 +22,13 @@ import { buildUserContent } from './prompt';
 import { serializeMessage, serializeRun } from './store';
 import { appendRaw, transcriptSize } from './transcript';
 
-export type TurnContext = { date: string | null; timezone: string | null; locale: string };
+export type TurnContext = {
+	date: string | null;
+	timezone: string | null;
+	locale: string;
+	// Only on a message that waited on the device before it was sent.
+	writtenAt?: string;
+};
 
 export type Turn = {
 	id: string;
@@ -31,11 +37,22 @@ export type Turn = {
 	imageUrls: string[];
 	imageBytes: number;
 	context: TurnContext;
-	// The user's time zone preference and the moment they wrote the message.
+	// The user's time zone preference and the moment the server took the message.
 	timeZone: string;
-	writtenAt: Date;
+	receivedAt: Date;
 	approvals: ChatApprovals;
 };
+
+const LATE_AFTER_MS = 60_000;
+const LATE_AT_MOST_MS = 90 * 86_400_000;
+
+/** When the user wrote a message that waited on their device; null for one sent right away. */
+export function writtenLate(context: TurnContext, receivedAt: Date): Date | null {
+	if (!context.writtenAt) return null;
+	const written = new Date(context.writtenAt);
+	const age = receivedAt.getTime() - written.getTime();
+	return age >= LATE_AFTER_MS && age <= LATE_AT_MOST_MS ? written : null;
+}
 
 export type StoredTurn = { message: ChatMessageView; run: ChatRun; seq: number };
 
@@ -87,11 +104,13 @@ export async function storeTurn(
 		...turn.imageUrls.map((url): ChatPart => ({ type: 'image', url })),
 		{ type: 'text', text: turn.text }
 	];
+	const writtenAt = writtenLate(turn.context, turn.receivedAt);
 	const content = buildUserContent(
 		turn.text,
 		turn.imageUrls.map((url) => url.slice('/uploads/'.length)),
 		{
-			now: turn.writtenAt,
+			now: writtenAt ?? turn.receivedAt,
+			arrivedAt: writtenAt ? new Date() : null,
 			timeZone: turn.timeZone,
 			viewedDate: turn.context.date,
 			deviceTimeZone: turn.context.timezone,

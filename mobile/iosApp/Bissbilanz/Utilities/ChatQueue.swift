@@ -5,9 +5,9 @@ import Foundation
 /// `ChatTranscript`.
 enum ChatQueue {
     /// Send (or the microphone) is offered in Stop's place, and beside Stop
-    /// once the server queues messages and there is text.
-    static func offersSend(showsStop: Bool, canQueue: Bool, text: String) -> Bool {
-        !showsStop || (canQueue && !text.isEmpty)
+    /// once there is text.
+    static func offersSend(showsStop: Bool, text: String) -> Bool {
+        !showsStop || !text.isEmpty
     }
 
     /// The ids of the messages that still wait by themselves after `event`,

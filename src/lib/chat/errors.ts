@@ -1,3 +1,4 @@
+import type { ChatNotice } from './notices';
 import type { ChatErrorBody } from './types';
 
 /** A chat request the server answered with an error status (docs/ai-chat.md §4). */
@@ -21,6 +22,14 @@ export class ChatStreamIdleError extends Error {
 	constructor() {
 		super('The event stream went silent');
 		this.name = 'ChatStreamIdleError';
+	}
+}
+
+/** A change the server refused, with what to tell the user about it. */
+export class ChatRefusedError extends Error {
+	constructor(readonly notice: ChatNotice) {
+		super(notice.kind);
+		this.name = 'ChatRefusedError';
 	}
 }
 

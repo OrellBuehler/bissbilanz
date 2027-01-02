@@ -31,7 +31,9 @@ const syncState = vi.hoisted(() => ({
 	addSyncError: vi.fn(),
 	clearSyncErrors: vi.fn(),
 	addSyncConflict: vi.fn(),
-	setAuthRequired: vi.fn()
+	setAuthRequired: vi.fn(),
+	setServerDown: vi.fn(),
+	getSyncState: () => ({ serverDown: false })
 }));
 vi.mock('$lib/stores/sync-state.svelte', () => syncState);
 vi.mock('$lib/paraglide/messages', () => ({
@@ -121,6 +123,7 @@ let faults: (Response | 'network-before' | 'network-after')[] = [];
 
 const dispatch = async (input: string, init: RequestInit = {}): Promise<Response> => {
 	const url = new URL(input, 'http://localhost');
+	if (url.pathname === '/api/health') return Response.json({ ok: true });
 	const method = (init.method ?? 'GET').toUpperCase();
 	const request = new Request(url, { ...init, method });
 	const key = request.headers.get('idempotency-key');
@@ -231,7 +234,7 @@ beforeEach(async () => {
 	otherUserId = b.id;
 
 	await Promise.all(dexie.db.tables.map((t) => t.clear()));
-	Object.values(syncState).forEach((fn) => fn.mockClear());
+	Object.values(syncState).forEach((fn) => 'mockClear' in fn && fn.mockClear());
 	calls = [];
 	faults = [];
 	vi.stubGlobal('navigator', { onLine: true });
@@ -277,6 +280,7 @@ describe('idempotent replay of a queued create', () => {
 		expect(await queueRows()).toHaveLength(1);
 		expect((await queueRows())[0].idempotencyKey).toBe(queued.idempotencyKey);
 
+		await queue.retryNow();
 		expect(await sync.syncQueue()).toBe(1);
 		expect(await queueRows()).toHaveLength(0);
 		expect(await getTestDB(dbUrl).select().from(foods)).toHaveLength(1);
@@ -656,7 +660,7 @@ describe('how the client classifies real server responses', () => {
 		}
 	);
 
-	it('a network error keeps the item untouched and stops the pass', async () => {
+	it('a network error keeps the items until the connection is back and stops the pass', async () => {
 		await queue.enqueue('POST', '/api/foods', foodBody('Offline A'), { affectedTable: 'foods' });
 		await queue.enqueue('POST', '/api/foods', foodBody('Offline B'), { affectedTable: 'foods' });
 		faults = ['network-before'];
@@ -666,6 +670,7 @@ describe('how the client classifies real server responses', () => {
 		expect(await queueRows()).toHaveLength(2);
 		expect(await queue.countFailed()).toBe(0);
 
+		await queue.retryNow();
 		expect(await sync.syncQueue()).toBe(2);
 		expect(await getTestDB(dbUrl).select().from(foods)).toHaveLength(2);
 	});

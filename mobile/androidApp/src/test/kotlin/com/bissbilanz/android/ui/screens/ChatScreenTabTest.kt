@@ -27,6 +27,7 @@ import com.bissbilanz.android.navigation.PendingChatShare
 import com.bissbilanz.android.navigation.Screen
 import com.bissbilanz.android.navigation.tabReselections
 import com.bissbilanz.android.navigation.tapTab
+import com.bissbilanz.android.outbox.Outbox
 import com.bissbilanz.android.ui.components.CHAT_SHARE_PICKER_TAG
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.detail
@@ -108,12 +109,14 @@ class ChatScreenTabTest {
         val refresher: ChatDataRefresher = mockk(relaxed = true)
         val watcher: ChatRunWatcher = mockk(relaxed = true)
         val appModeManager = AppModeManager(mockk(relaxed = true))
+        val outbox: Outbox = mockk(relaxed = true) { every { items } returns MutableStateFlow(emptyList()) }
+        coEvery { chatRepo.savedThread(any()) } returns null
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         chat =
             ChatViewModel(
                 chatRepo,
                 prefsRepo,
-                ChatOutbox(chatRepo, mockk(relaxed = true), refresher, errorReporter, scope),
+                ChatOutbox(outbox, chatRepo, mockk(relaxed = true), watcher, mockk(relaxed = true), errorReporter, scope),
                 watcher,
                 refresher,
                 ViewedDiaryDay(),

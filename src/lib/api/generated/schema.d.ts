@@ -3341,6 +3341,11 @@ export interface components {
 			timezone?: string;
 			/** @description BCP 47 language of the app, e.g. de or en-US. The assistant replies in it; defaults to the account's locale. */
 			locale?: string;
+			/**
+			 * Format: date-time
+			 * @description When the user wrote the message, for one that waited on the device without a connection. The assistant reads "today" and "just now" relative to it. Leave it out for a message sent right away; a time in the future, less than a minute ago or more than 90 days ago is ignored.
+			 */
+			writtenAt?: string;
 		};
 		ChatActionDecision: {
 			/** @enum {string} */

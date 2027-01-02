@@ -4,6 +4,7 @@ import { localizedPath } from '$lib/i18n';
 import type { UserProfile } from '$lib/server/types';
 import { clearAllData, clearCacheStorage } from '$lib/db';
 import { getSyncState } from '$lib/stores/sync-state.svelte';
+import { outbox } from '$lib/outbox/outbox.svelte';
 import { refreshPendingCount, syncNow } from '$lib/stores/sync';
 import { getWorkout, handOverWorkout } from '$lib/stores/workout.svelte';
 
@@ -65,6 +66,18 @@ export function login(provider?: string, redirect?: string): void {
 	window.location.href = query ? `/api/auth/login?${query}` : '/api/auth/login';
 }
 
+/** What signing out would lose: changes of the diary, and what waits for the assistant. */
+export const unsentCount = (): number => getSyncState().pendingCount + outbox.items.length;
+
+const SIGN_OUT_WAIT_MS = 10_000;
+
+const giveUpAfter = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+async function sendEverything(): Promise<void> {
+	await syncNow();
+	await outbox.retryNow();
+}
+
 /**
  * Signs the user out. If offline writes are still queued, tries one sync
  * drain first; if changes remain pending after that, `confirmDiscard` (when
@@ -77,14 +90,17 @@ export async function logout(confirmDiscard?: () => Promise<boolean>): Promise<v
 			isWorkoutSent = await handOverWorkout(syncNow);
 			await refreshPendingCount();
 		}
-		if (browser && (!isWorkoutSent || getSyncState().pendingCount > 0)) {
-			if (getSyncState().pendingCount > 0) await syncNow();
-			if (!isWorkoutSent || getSyncState().pendingCount > 0) {
+		if (browser && (!isWorkoutSent || unsentCount() > 0)) {
+			if (navigator.onLine && unsentCount() > 0) {
+				await Promise.race([sendEverything(), giveUpAfter(SIGN_OUT_WAIT_MS)]);
+			}
+			if (!isWorkoutSent || unsentCount() > 0) {
 				const proceed = confirmDiscard ? await confirmDiscard() : true;
 				if (!proceed) return;
 			}
 		}
 		await fetch('/api/auth/logout', { method: 'POST' });
+		outbox.reset();
 		// Clear all cached data from Dexie and Cache Storage to prevent data leaking between users
 		await clearAllData().catch((err) => {
 			console.error('Clear data failed:', err);

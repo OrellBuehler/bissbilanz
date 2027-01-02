@@ -66,10 +66,12 @@ struct ChatConversationView: View {
     }
 
     private var title: String {
-        if isCurrent, let title = store.conversation?.title, !title.isEmpty {
-            return title
-        }
-        return store.conversations.first { $0.id == route.id }?.title ?? L10n.chatNewChat
+        guard let title = store.title(of: route.id), !title.isEmpty else { return L10n.chatNewChat }
+        return title
+    }
+
+    private var savedCopy: ChatSavedCopy? {
+        isCurrent ? store.savedCopy : nil
     }
 
     var body: some View {
@@ -224,7 +226,12 @@ struct ChatConversationView: View {
                 privacyAcknowledged = true
             }
         }
-        if messages.isEmpty, pending.isEmpty, queued.isEmpty {
+        if let savedCopy {
+            LedgerFormNote(
+                savedCopy == .missing ? L10n.offlineChatMissing : L10n.offlineSavedCopy,
+                systemImage: "icloud.slash"
+            )
+        } else if messages.isEmpty, pending.isEmpty, queued.isEmpty {
             ChatEmptyState(isEnabled: store.unavailableNotice == nil, onSelect: select)
         }
         ForEach(messages) { message in
@@ -315,7 +322,6 @@ struct ChatConversationView: View {
             ChatComposer(
                 conversationId: route.id,
                 isEnabled: canCompose,
-                isSending: store.isSending(in: route.id),
                 isAnswering: isAnswering,
                 isWaiting: activeRun?.status == ChatRunStatus.awaitingConfirmation,
                 isStopping: store.isCancelling,
@@ -409,7 +415,7 @@ struct ChatConversationView: View {
             isLast: message.id == messages.last?.id,
             run: activeRun,
             hasPending: !pending.isEmpty || !queued.isEmpty,
-            canSend: canCompose,
+            canSend: canCompose && savedCopy == nil,
             userMessages: store.transcript.userMessageCount
         )
         guard offers else { return nil }
@@ -430,9 +436,9 @@ struct ChatConversationView: View {
 
     /// Delete drops the message; Edit puts its text and photos back in the
     /// composer, after what is being typed there.
-    private func discard(_ localId: UUID, restore: Bool) {
+    private func discard(_ id: String, restore: Bool) {
         Task {
-            guard let message = await store.discard(localId), restore,
+            guard let message = await store.discard(id), restore,
                   let text = ChatRetry.composerText(restoring: message, after: store.draft(for: route.id))
             else { return }
             seed = ChatComposerSeed(text: text, images: message.images)

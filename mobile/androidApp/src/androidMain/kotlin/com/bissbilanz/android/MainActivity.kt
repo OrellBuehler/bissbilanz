@@ -20,6 +20,7 @@ import com.bissbilanz.android.navigation.PendingNavigation
 import com.bissbilanz.android.navigation.PendingPackageImport
 import com.bissbilanz.android.navigation.incomingShare
 import com.bissbilanz.android.navigation.takeNavigateRoute
+import com.bissbilanz.android.outbox.Outbox
 import com.bissbilanz.android.reminders.RescheduleGeneralRemindersWorker
 import com.bissbilanz.android.reminders.RescheduleRemindersWorker
 import com.bissbilanz.android.ui.AppLanguage
@@ -41,6 +42,7 @@ import kotlin.math.roundToInt
 class MainActivity : ComponentActivity() {
     private val authManager: AuthManager by inject()
     private val healthImporter: HealthImporter by inject()
+    private val outbox: Outbox by inject()
     private val assistantFoodLogger: AssistantFoodLogger by inject()
     private val errorReporter: ErrorReporter by inject()
     private val appScope: CoroutineScope by inject()
@@ -78,6 +80,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             healthImporter.importAllIfEnabled()
         }
+        outbox.retryNow()
         // Safety net for the cases nothing else catches: a force-stop or an aggressive
         // OEM task-killer clears pending alarms silently, and there is no broadcast for
         // either. Re-arming on every activation is cheap and self-healing.

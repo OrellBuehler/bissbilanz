@@ -9,13 +9,22 @@ import com.bissbilanz.api.generated.model.ChatActionDecisionResponse
 import com.bissbilanz.api.generated.model.ChatConversation
 import com.bissbilanz.api.generated.model.ChatConversationDetailResponse
 import com.bissbilanz.api.generated.model.ChatConversationListItem
+import com.bissbilanz.api.generated.model.ChatMessage
 import com.bissbilanz.api.generated.model.ChatMessageCreate
 import com.bissbilanz.api.generated.model.ChatMessageQueuedResponse
+import com.bissbilanz.api.generated.model.ChatQueuedMessage
 import com.bissbilanz.api.generated.model.ChatRun
+import com.bissbilanz.cache.NoSnapshots
+import com.bissbilanz.cache.SnapshotStore
 import com.bissbilanz.chat.ChatEventFollower
 import com.bissbilanz.chat.ChatEventSource
 import com.bissbilanz.chat.ChatEventType
 import com.bissbilanz.chat.ChatFeedItem
+import com.bissbilanz.chat.ChatPartType
+import com.bissbilanz.chat.ChatRole
+import com.bissbilanz.chat.ChatStatus
+import com.bissbilanz.chat.ChatThread
+import com.bissbilanz.util.decodeOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,15 +33,18 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /**
- * The assistant chat. Online only, nothing is cached on disk and nothing goes through the
- * offline sync queue (`docs/ai-chat.md` §4). Every capability a chat response carries is
- * handed to [PreferencesRepository.chatCapability].
+ * The assistant chat. It lives on the server (`docs/ai-chat.md` §4); [snapshots] keeps the list
+ * and the chats read last for showing them without it. Every capability a chat response carries
+ * is handed to [PreferencesRepository.chatCapability].
  */
 class ChatRepository(
     private val api: ChatApi,
     private val prefsRepo: PreferencesRepository,
+    private val snapshots: SnapshotStore = NoSnapshots,
 ) : ChatEventSource {
     private val follower = ChatEventFollower(this)
 
@@ -50,7 +62,41 @@ class ChatRepository(
     suspend fun refreshConversations() {
         val generation = accountGeneration
         val conversations = api.listChatConversations(limit = LIST_LIMIT).conversations
-        if (generation == accountGeneration) _conversations.value = conversations
+        if (generation != accountGeneration) return
+        _conversations.value = conversations
+        keepList()
+    }
+
+    /** Shows the list of the last time until the server answers, or while it cannot be reached. */
+    suspend fun showSavedConversations() {
+        if (_conversations.value != null) return
+        val generation = accountGeneration
+        val saved = snapshots.read(LIST_COPY)?.let { copyJson.decodeOrNull<List<ChatConversationListItem>>(it) } ?: return
+        if (generation == accountGeneration) _conversations.compareAndSet(null, saved.map { it.copy(activeRun = null) })
+    }
+
+    private suspend fun keepList() {
+        snapshots.write(LIST_COPY) { _conversations.value?.let(copyJson::encodeToString) }
+    }
+
+    /** The chat as it was when it was last on screen, without a run or a confirmation to answer. */
+    suspend fun savedThread(id: String): ChatThread? {
+        val saved = snapshots.read(CHAT_COPY + id)?.let { copyJson.decodeOrNull<SavedChat>(it) } ?: return null
+        return ChatThread(
+            conversationId = id,
+            messages = saved.messages,
+            lastSeq = saved.lastSeq,
+            queued = saved.queued,
+            finishedRunIds = saved.messages.filter { it.role != ChatRole.USER }.mapNotNullTo(mutableSetOf()) { it.runId },
+        )
+    }
+
+    suspend fun keepThread(thread: ChatThread) {
+        val generation = accountGeneration
+        snapshots.write(CHAT_COPY + thread.conversationId) {
+            if (generation == accountGeneration) copyJson.encodeToString(SavedChat.of(thread)) else null
+        }
+        snapshots.keepNewest(CHAT_COPY, CHAT_COPIES)
     }
 
     /** Creating an id that already exists returns it again, so this is safe to retry. */
@@ -71,6 +117,7 @@ class ChatRepository(
                 )
             listOf(item) + list.orEmpty().filter { it.id != id }
         }
+        keepList()
         return conversation
     }
 
@@ -97,6 +144,7 @@ class ChatRepository(
     ) {
         val conversation = api.renameChatConversation(id, title)
         _conversations.update { list -> list?.map { if (it.id == id) it.copy(title = conversation.title) else it } }
+        keepList()
     }
 
     /** A conversation that is already gone (deleted on another device) counts as deleted. */
@@ -107,6 +155,8 @@ class ChatRepository(
             if (e.statusCode != 404) throw e
         }
         _conversations.update { list -> list?.filter { it.id != id } }
+        keepList()
+        snapshots.remove(CHAT_COPY + id)
     }
 
     /**
@@ -117,6 +167,7 @@ class ChatRepository(
         conversationId: String,
         message: ChatMessageCreate,
     ): ChatMessageQueuedResponse {
+        if (prefsRepo.chatCapability.value == null) prefsRepo.refresh()
         if (prefsRepo.chatCapability.value?.queue == true) return queue(conversationId, message)
         val accepted = applyingRefusal { api.sendChatMessage(conversationId, message) }
         return ChatMessageQueuedResponse(queued = null, message = accepted.message, run = accepted.run, seq = accepted.seq)
@@ -216,5 +267,36 @@ class ChatRepository(
 
     companion object {
         const val LIST_LIMIT = 100
+        private const val LIST_COPY = "chats"
+        private const val CHAT_COPY = "chat-"
+        private const val CHAT_COPIES = 30
+        private val copyJson = Json { ignoreUnknownKeys = true }
+    }
+}
+
+/** What is kept of a chat: a confirmation is only answered with the server, and a run goes on without this copy. */
+@Serializable
+private data class SavedChat(
+    val messages: List<ChatMessage>,
+    val lastSeq: Int,
+    val queued: List<ChatQueuedMessage> = emptyList(),
+) {
+    companion object {
+        fun of(thread: ChatThread) =
+            SavedChat(
+                messages =
+                    thread.messages
+                        .filter { it.role == ChatRole.USER || it.status != ChatStatus.IN_PROGRESS }
+                        .map { message ->
+                            message.copy(
+                                parts =
+                                    message.parts.filterNot {
+                                        it.type == ChatPartType.ACTION && it.status == ChatStatus.ACTION_PENDING
+                                    },
+                            )
+                        },
+                lastSeq = thread.lastSeq,
+                queued = thread.queued,
+            )
     }
 }

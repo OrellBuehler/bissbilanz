@@ -4,12 +4,16 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.AiTask
+import com.bissbilanz.api.generated.model.AiTaskCreate
 import com.bissbilanz.api.generated.model.AiTaskUpdate
 import com.bissbilanz.api.isReplyBlocked
+import com.bissbilanz.cache.NoSnapshots
+import com.bissbilanz.cache.SnapshotStore
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.util.AI_TASK_ACKNOWLEDGE_MAX_IDS
 import com.bissbilanz.util.TaskReply
 import com.bissbilanz.util.changedReplies
+import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.threadMessageIds
 import com.bissbilanz.util.unreadReplies
 import com.bissbilanz.util.unreadTaskReplies
@@ -20,21 +24,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
 
 /**
- * AI tasks, held in memory rather than in SQLDelight.
- *
- * Deliberately not the offline-first pattern the other repositories use: a task is
- * only ever resolved elsewhere (the MCP assistant, Claude on the server, or the user's
- * iPhone), so a local mirror could never be authoritative and there is nothing to
- * queue — the web client made the same call and skips its Dexie mirror. In Local mode
- * the queue does not exist at all.
+ * AI tasks, held in memory rather than in SQLDelight: a task is only ever resolved elsewhere
+ * (the MCP assistant, Claude on the server, or the user's iPhone), so a local mirror could never
+ * be authoritative. [snapshots] keeps the list of the last time for showing it without the
+ * server; what the user sends meanwhile waits in the app's outbox. In Local mode there are none.
  */
 class AiTaskRepository(
     private val api: BissbilanzApi,
     private val errorReporter: ErrorReporter,
     private val appModeManager: AppModeManager,
+    private val snapshots: SnapshotStore = NoSnapshots,
 ) {
     /**
      * Bumped whenever a local accept or edit lands, so a list read that started earlier
@@ -88,6 +91,7 @@ class AiTaskRepository(
         val previous = if (loaded) _tasks.value else null
         _tasks.value = response.tasks
         loaded = true
+        keepList()
         val unread = response.tasks.filter { it.isUnreadDismissal() }
         if (unread.isNotEmpty()) {
             onUnreadDismissals?.invoke(unread, response.tasks.mapTo(mutableSetOf()) { it.id })
@@ -95,6 +99,25 @@ class AiTaskRepository(
         val replies = response.tasks.flatMap { it.unreadTaskReplies() }
         if (replies.isNotEmpty()) onUnreadReplies?.invoke(replies)
         return changedReplies(previous, response.tasks)
+    }
+
+    /** Shows the list of the last time until the server answers, or while it cannot be reached. */
+    suspend fun showSaved() {
+        if (loaded || appModeManager.isLocal) return
+        val generation = mutationGeneration
+        val saved = snapshots.read(LIST_COPY)?.let { copyJson.decodeOrNull<List<AiTask>>(it) } ?: return
+        if (!loaded && generation == mutationGeneration) _tasks.compareAndSet(emptyList(), saved)
+    }
+
+    private suspend fun keepList() {
+        snapshots.write(LIST_COPY) { if (loaded) copyJson.encodeToString(_tasks.value) else null }
+    }
+
+    /** Sign-out and account switches: one account's tasks never show for the next. */
+    fun clear() {
+        mutationGeneration++
+        loaded = false
+        _tasks.value = emptyList()
     }
 
     private suspend fun handleChangedReplies(changed: List<TaskReply>) {
@@ -128,6 +151,7 @@ class AiTaskRepository(
         mutationGeneration++
         if (!result.replayed) {
             _tasks.update { tasks -> tasks.map { if (it.id == id) result.task else it } }
+            keepList()
             return result.task
         }
         val changed =
@@ -188,11 +212,20 @@ class AiTaskRepository(
         }
     }
 
-    suspend fun delete(id: String) {
+    /** A task that is already gone (deleted on another device) counts as deleted. */
+    suspend fun delete(
+        id: String,
+        idempotencyKey: String? = null,
+    ) {
         if (appModeManager.isLocal) return
-        api.deleteAiTask(id)
+        try {
+            api.deleteAiTask(id, idempotencyKey)
+        } catch (e: ApiException) {
+            if (e.statusCode != 404) throw e
+        }
         mutationGeneration++
         _tasks.value = _tasks.value.filterNot { it.id == id }
+        keepList()
     }
 
     /**
@@ -204,15 +237,20 @@ class AiTaskRepository(
         id: String,
         update: AiTaskUpdate,
         clearedKeys: Collection<String> = emptyList(),
+        idempotencyKey: String? = null,
     ): AiTask {
-        val updated = api.updateAiTask(id, update, clearedKeys = clearedKeys)
+        val updated = api.updateAiTask(id, update, idempotencyKey, clearedKeys = clearedKeys)
         mutationGeneration++
         _tasks.value = _tasks.value.map { if (it.id == id) updated else it }
+        keepList()
         return updated
     }
 
     /** Gives up on a still-open task, the same status change the web list's dismiss button makes. */
-    suspend fun dismiss(id: String): AiTask = update(id, AiTaskUpdate(status = AiTaskUpdate.Status.dismissed))
+    suspend fun dismiss(
+        id: String,
+        idempotencyKey: String? = null,
+    ): AiTask = update(id, AiTaskUpdate(status = AiTaskUpdate.Status.dismissed), idempotencyKey = idempotencyKey)
 
     /**
      * Logs a Claude proposal and swaps in the resolved task. A 409, 404 or 400 means the proposal is
@@ -223,11 +261,13 @@ class AiTaskRepository(
     suspend fun acceptProposal(
         id: String,
         itemIds: List<String>,
+        idempotencyKey: String? = null,
     ): AiTask {
         try {
-            val accepted = api.acceptAiTaskProposal(id, itemIds)
+            val accepted = api.acceptAiTaskProposal(id, itemIds, idempotencyKey)
             mutationGeneration++
             _tasks.value = _tasks.value.map { if (it.id == id) accepted else it }
+            keepList()
             return accepted
         } catch (e: ApiException) {
             if (e.statusCode == 409 || e.statusCode == 404 || e.statusCode == 400) {
@@ -242,12 +282,29 @@ class AiTaskRepository(
         }
     }
 
+    /** Hands a meal over; the same [idempotencyKey] returns the task it already made. */
+    suspend fun create(
+        task: AiTaskCreate,
+        idempotencyKey: String,
+    ): AiTask {
+        val created = api.createAiTask(task, idempotencyKey)
+        mutationGeneration++
+        _tasks.update { tasks -> listOf(created) + tasks.filter { it.id != created.id } }
+        keepList()
+        return created
+    }
+
     /** Uploads new photos for an edit, ahead of [update] — mirrors how a new task's photos go up first. */
     suspend fun uploadPhotos(photos: List<Pair<String, ByteArray>>): List<String> = api.uploadAiTaskPhotos(photos)
 
     fun unreadCount(): Int = _tasks.value.count { it.isUnreadDismissal() }
 
     fun unreadReplyCount(): Int = _tasks.value.sumOf { it.unreadReplies().size }
+
+    private companion object {
+        const val LIST_COPY = "ai-tasks"
+        val copyJson = Json { ignoreUnknownKeys = true }
+    }
 }
 
 fun AiTask.isUnreadDismissal(): Boolean = status == AiTask.Status.dismissed && acknowledgedAt == null

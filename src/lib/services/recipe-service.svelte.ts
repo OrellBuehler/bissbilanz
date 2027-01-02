@@ -112,6 +112,8 @@ async function prefetchMissingSteps() {
  */
 async function refreshById(id: string) {
 	try {
+		// A change that still waits is newer than what the server has.
+		if ((await pendingIdsFor('recipes')).has(id)) return null;
 		const { data } = await api.GET('/api/recipes/{id}', {
 			params: { path: { id } }
 		});
@@ -177,7 +179,7 @@ async function create(recipe: Record<string, unknown>): Promise<MutationResult> 
 		name: (recipe.name as string) ?? '',
 		totalServings: (recipe.totalServings as number) ?? 1,
 		isFavorite: false,
-		imageUrl: null,
+		imageUrl: (recipe.imageUrl as string | null | undefined) ?? null,
 		cookedWeight: (recipe.cookedWeight as number | null | undefined) ?? null,
 		calories: null,
 		protein: null,

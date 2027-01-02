@@ -24,6 +24,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.bissbilanz.android.R
+import com.bissbilanz.android.aitasks.WaitingReply
+import com.bissbilanz.android.outbox.OutboxPhase
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.ReplyDraft
 import com.bissbilanz.android.ui.viewmodels.ReplyFailure
@@ -161,16 +165,6 @@ class AiTaskThreadTest {
     }
 
     @Test
-    fun aBlockedReplyShowsWhenItCanBeTriedAgain() {
-        show(
-            thread(canReply = false, replyBlockedReason = "rate_limited"),
-            draft = ReplyDraft(text = "x", retryAfterSeconds = 7200, waiting = true),
-        )
-
-        composeTestRule.onNodeWithText("You can try again in 2 hours.").assertIsDisplayed()
-    }
-
-    @Test
     fun typingAndSendingGoThroughTheCallbacks() {
         var text by mutableStateOf("")
         var sent = 0
@@ -204,16 +198,14 @@ class AiTaskThreadTest {
     }
 
     @Test
-    fun aFailedSendKeepsTheTextAndSaysWhatToDo() {
-        show(
-            thread(),
-            draft = ReplyDraft(text = "It was 3 eggs", failure = ReplyFailure.TOO_MANY_REQUESTS, retryAfterSeconds = 90, waiting = true),
-        )
+    fun aFailedSendKeepsTheTextAndSaysWhy() {
+        show(thread(), draft = ReplyDraft(text = "It was 3 eggs", failure = ReplyFailure.UNKNOWN))
 
         composeTestRule.onNodeWithText("It was 3 eggs").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Too many requests at the moment.").assertIsDisplayed()
-        composeTestRule.onNodeWithText("You can try again in 2 minutes.").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Send reply").assertIsNotEnabled()
+        composeTestRule
+            .onNodeWithText(ApplicationProvider.getApplicationContext<Application>().getString(R.string.ai_tasks_reply_error))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Send reply").assertIsEnabled()
     }
 
     @Test
@@ -332,12 +324,36 @@ class AiTaskThreadTest {
         composeTestRule.onNodeWithText("Reply to Claude").assertIsFocused()
     }
 
-    @Test
-    fun aShortWaitReadsAsAMoment() {
-        show(thread(), draft = ReplyDraft(text = "x", failure = ReplyFailure.STILL_SENDING, retryAfterSeconds = 2, waiting = true))
+    private fun showWaiting(
+        reply: WaitingReply,
+        onEdit: () -> Unit = {},
+    ) {
+        composeTestRule.setContent {
+            BissbilanzTheme {
+                AiTaskThread(thread(), ReplyDraft(), emptySet(), {}, {}, waiting = reply, onEditWaiting = onEdit)
+            }
+        }
+    }
 
-        composeTestRule.onNodeWithText("Your reply is still being sent.").assertIsDisplayed()
-        composeTestRule.onNodeWithText("You can try again in a moment.").assertIsDisplayed()
+    @Test
+    fun aReplyThatWaitsTakesThePlaceOfTheComposerAndCanBeEdited() {
+        var edited = 0
+        showWaiting(WaitingReply("r1", "It was 3 eggs", OutboxPhase.WAITING)) { edited++ }
+
+        composeTestRule.onNodeWithText("It was 3 eggs").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Waiting to be sent").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Send reply").assertCountEqualsTo(0)
+        composeTestRule.onNodeWithText("Edit").performClick()
+
+        assertEquals(1, edited)
+    }
+
+    @Test
+    fun aRefusedReplySaysWhy() {
+        showWaiting(WaitingReply("r1", "It was 3 eggs", OutboxPhase.REFUSED, refusal = "reply_limit_reached"))
+
+        composeTestRule.onNodeWithText("This task has reached its reply limit.").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Waiting to be sent").assertCountEqualsTo(0)
     }
 
     private fun androidx.compose.ui.test.SemanticsNodeInteractionCollection.assertCountEqualsTo(count: Int) {

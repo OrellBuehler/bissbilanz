@@ -282,10 +282,10 @@ struct AiTaskAttentionCountTests {
         state: "proposed", proposal: AiTaskProposal(summary: nil, items: [])
     )
 
-    private static func upload(_ state: PendingAiTaskUpload.State) -> PendingAiTaskUpload {
+    private static func upload(_ phase: OutboxPhase) -> PendingAiTaskUpload {
         PendingAiTaskUpload(
-            id: UUID(), description: "soup", photoCount: 0, date: "2026-11-01", mealType: nil, eatenAt: nil,
-            state: state
+            id: UUID().uuidString, description: "soup", photoCount: 0, date: "2026-11-01", mealType: nil,
+            eatenAt: nil, phase: phase
         )
     }
 
@@ -296,7 +296,8 @@ struct AiTaskAttentionCountTests {
             Self.task(id: "b", status: "pending", acknowledgedAt: nil),
             Self.task(id: "c", thread: Self.thread(unread: false)),
         ]
-        #expect(AiTaskStore.attentionCount(tasks: tasks, uploads: [Self.upload(.sending)]) == 0)
+        let uploads = [Self.upload(.sending), Self.upload(.waiting)]
+        #expect(AiTaskStore.attentionCount(tasks: tasks, uploads: uploads) == 0)
     }
 
     @Test("Counts unread dismissals and answers, proposals and failed uploads")
@@ -307,7 +308,7 @@ struct AiTaskAttentionCountTests {
             Self.task(id: "c", status: "pending", acknowledgedAt: nil, processing: Self.proposed),
             Self.task(id: "d"),
         ]
-        let uploads = [Self.upload(.failed("Offline", retryable: true)), Self.upload(.sending)]
+        let uploads = [Self.upload(.refused), Self.upload(.sending)]
         #expect(AiTaskStore.attentionCount(tasks: tasks, uploads: uploads) == 4)
     }
 
@@ -324,11 +325,11 @@ struct AiTaskAttentionCountTests {
         #expect(AiTaskThreadChanges.statusWithNews(in: tasks) == nil)
     }
 
-    @Test("Only failed uploads count as failed")
+    @Test("Only meals the server refused count as failed")
     func failedUploads() {
-        let uploads = [Self.upload(.sending), Self.upload(.failed("Offline", retryable: false))]
+        let uploads = [Self.upload(.sending), Self.upload(.waiting), Self.upload(.refused)]
         #expect(AiTaskStore.failedUploadCount(in: uploads) == 1)
-        #expect(AiTaskStore.failedUploadCount(in: [Self.upload(.sending)]) == 0)
+        #expect(AiTaskStore.failedUploadCount(in: [Self.upload(.waiting)]) == 0)
     }
 
     @Test("The list opens on Open when only a proposal waits, after dismissals and answers")

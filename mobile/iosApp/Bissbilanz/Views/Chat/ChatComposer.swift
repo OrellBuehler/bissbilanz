@@ -18,10 +18,8 @@ struct ChatComposerSeed: Equatable {
 struct ChatComposer: View {
     let conversationId: String
     let isEnabled: Bool
-    /// A message of this chat is still on its way: one at a time.
-    let isSending: Bool
-    /// The run is queued or running: Stop instead of Send, or beside it when
-    /// the server queues messages.
+    /// The run is queued or running: Stop instead of Send, or beside it once
+    /// there is text. What is sent meanwhile waits for it.
     let isAnswering: Bool
     /// The run waits for a confirmation: Stop is offered while the box is empty.
     let isWaiting: Bool
@@ -65,7 +63,7 @@ struct ChatComposer: View {
     }
 
     private var canSend: Bool {
-        isEnabled && !isSending && (!isAnswering || store.canQueue) && !isQueueFull && !trimmed.isEmpty && !isTooLong
+        isEnabled && !isQueueFull && !trimmed.isEmpty && !isTooLong
     }
 
     private var showsStop: Bool {
@@ -73,7 +71,7 @@ struct ChatComposer: View {
     }
 
     private var showsSend: Bool {
-        ChatQueue.offersSend(showsStop: showsStop, canQueue: store.canQueue, text: trimmed)
+        ChatQueue.offersSend(showsStop: showsStop, text: trimmed)
     }
 
     private var showsMicrophone: Bool {

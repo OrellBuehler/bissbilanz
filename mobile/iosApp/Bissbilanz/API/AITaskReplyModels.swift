@@ -167,6 +167,20 @@ enum AiTaskReplyBlockedReason: Equatable {
     init(code: String) {
         self = AiTaskReplyBlockedReason(knownCode: code) ?? .other
     }
+
+    var code: String {
+        switch self {
+        case .notProcessedByServer: "not_processed_by_server"
+        case .notCompleted: "not_completed"
+        case .correctionInFlight: "correction_in_flight"
+        case .replyLimitReached: "reply_limit_reached"
+        case .failedTooOften: "failed_too_often"
+        case .processorUnavailable: "processor_unavailable"
+        case .budgetExhausted: "budget_exhausted"
+        case .rateLimited: "rate_limited"
+        case .other: "other"
+        }
+    }
 }
 
 /// Body of `POST /api/ai-tasks/{id}/replies`.
@@ -256,28 +270,13 @@ enum AiTaskReplyFailure: Error, Equatable {
         }
     }
 
-    /// The server's view of the thread has moved on (or the earlier attempt may
-    /// have landed), so the list is re-read to show it.
+    /// The server's view of the thread has moved on, so the list is re-read to
+    /// show it.
     var refreshesList: Bool {
         switch self {
         case .taskNotFound, .blocked, .rejected, .requestInProgress:
             true
         case .network, .unauthorized, .updateRequired, .tooManyRequests, .keyReused, .invalid, .failed:
-            false
-        }
-    }
-
-    /// No 201 arrived, but the server may still have stored the reply: the
-    /// response was lost, the first attempt is still running, or the server
-    /// failed after accepting it. The list is re-read to find out.
-    var mayHaveLanded: Bool {
-        switch self {
-        case .network, .requestInProgress:
-            true
-        case let .failed(status):
-            status == 0 || status >= 500 || (200 ..< 300).contains(status)
-        case .unauthorized, .updateRequired, .taskNotFound, .blocked, .tooManyRequests, .keyReused, .invalid,
-             .rejected:
             false
         }
     }
@@ -312,9 +311,59 @@ enum AiTaskReplyFailure: Error, Equatable {
     }
 }
 
+/// What the outbox keeps of a refused reply.
+extension AiTaskReplyFailure {
+    private enum Code {
+        static let taskGone = "task_not_found"
+        static let keyReused = "idempotency_key_reused"
+        static let invalid = "invalid"
+        static let rejected = "rejected"
+        static let failed = "failed"
+    }
+
+    /// Nil while the same reply can still go through.
+    func refusal(isLast: Bool) -> OutboxRefusal? {
+        switch self {
+        case .network, .unauthorized, .updateRequired, .tooManyRequests, .requestInProgress:
+            nil
+        case .taskNotFound:
+            OutboxRefusal(code: Code.taskGone)
+        case let .blocked(reason, delay):
+            OutboxRefusal(code: reason.code, retryAfter: delay)
+        case .keyReused:
+            OutboxRefusal(code: Code.keyReused)
+        case .invalid:
+            OutboxRefusal(code: Code.invalid)
+        case let .rejected(status, code):
+            OutboxRefusal(code: Code.rejected, status: status, message: code)
+        case let .failed(status):
+            isLast || (400 ..< 500).contains(status) ? OutboxRefusal(code: Code.failed, status: status) : nil
+        }
+    }
+
+    init(refusal: OutboxRefusal) {
+        switch refusal.code {
+        case Code.taskGone:
+            self = .taskNotFound
+        case Code.keyReused:
+            self = .keyReused
+        case Code.invalid:
+            self = .invalid
+        case Code.rejected:
+            self = .rejected(status: refusal.status ?? 409, code: refusal.message)
+        case Code.failed:
+            self = .failed(status: refusal.status ?? 0)
+        default:
+            self = .blocked(AiTaskReplyBlockedReason(code: refusal.code), retryAfter: refusal.retryAfter)
+        }
+    }
+}
+
 /// How `AiTaskStore.sendReply` ended, for the reply box.
 enum AiTaskReplySendResult: Equatable {
     case sent
+    /// Kept on the device; it goes out once the server can be reached.
+    case waiting
     case failed(AiTaskReplyFailure)
     /// Nothing was sent: the text was empty, a reply to this task is already
     /// on its way, or there is no server (Local mode).
@@ -327,38 +376,6 @@ enum AiTaskReplySendResult: Equatable {
 struct AiTaskReplyReceipt {
     let task: AiTask
     let isReplay: Bool
-}
-
-/// One reply's `Idempotency-Key`. Retrying the same text reuses it, so the
-/// server answers from the first attempt instead of recording the reply twice;
-/// a different text is a different reply and gets a new key.
-struct AiTaskReplyAttempt: Equatable {
-    let key: String
-    let text: String
-    /// The user's messages the thread held when this reply was first sent.
-    var baseline: Set<String> = []
-
-    static func next(
-        for text: String,
-        previous: AiTaskReplyAttempt?,
-        baseline: Set<String> = [],
-        makeKey: () -> String = { UUID().uuidString }
-    ) -> AiTaskReplyAttempt {
-        if let previous, previous.text == text {
-            return previous
-        }
-        return AiTaskReplyAttempt(key: makeKey(), text: text, baseline: baseline)
-    }
-
-    /// The thread holds this reply: a user message the thread did not have
-    /// when it was sent, with the same text. How a send whose answer was lost
-    /// turns out to have landed after all.
-    func landed(in thread: AiTaskClaudeThread?) -> Bool {
-        let messages = thread?.messages ?? []
-        return messages.contains { message in
-            message.isFromUser && !baseline.contains(message.id) && AiTaskReplyDraft.trimmed(message.text) == text
-        }
-    }
 }
 
 /// What the reply box of one task holds. Kept by the store, keyed by task, so

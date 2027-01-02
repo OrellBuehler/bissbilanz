@@ -29,9 +29,9 @@
 	});
 
 	async function remove(food: { id: string; name: string }, force: boolean) {
-		const { error, response } = await foodService.deleteOnline(food.id, force);
-		if (!force && response.status === 409 && error) {
-			const details = error as {
+		const result = await foodService.delete(food.id, { force, quiet: true });
+		if (!force && result.status === 'error' && result.response.status === 409 && result.error) {
+			const details = result.error as {
 				entryCount?: number;
 				recipeCount?: number;
 				supplementIngredientCount?: number;
@@ -48,13 +48,8 @@
 			return;
 		}
 		conflict = null;
-		if (error) {
-			toast.error(m.foods_delete_failed());
-		} else {
-			// A delete leaves no trace in the delta feed, so drop the row here.
-			await foodService.removeLocal([food.id]);
-			onDeleted?.(food.id);
-		}
+		if (result.status === 'error') toast.error(m.foods_delete_failed());
+		else onDeleted?.(food.id);
 		void foodService.refresh();
 		onDone();
 	}

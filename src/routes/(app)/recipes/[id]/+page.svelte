@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Photo from '$lib/components/shared/Photo.svelte';
 	import { goto } from '$lib/i18n';
 	import { page } from '$app/state';
 	import { browser } from '$app/env';
@@ -343,9 +344,8 @@
 						size="display"
 					/>
 					{#if recipe.imageUrl}
-						<img
+						<Photo
 							src={recipe.imageUrl}
-							alt=""
 							class="size-16 shrink-0 rounded-[10px] object-cover"
 							loading="lazy"
 						/>
@@ -403,7 +403,7 @@
 										>{step.text}</span
 									>
 									{#if step.imageUrl}
-										<img
+										<Photo
 											src={step.imageUrl}
 											alt={m.recipe_cook_step_image({ n: i + 1 })}
 											class="size-12 shrink-0 rounded-[10px] object-cover"

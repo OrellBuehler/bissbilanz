@@ -11,6 +11,7 @@ import Foundation
 /// can reach it later without a second migration.
 enum LocalImageStore {
     static let directoryName = "local-images"
+    private static let waitingPrefix = "waiting-"
 
     /// Filenames `processImage` produces server-side, and the only shape the
     /// `/uploads/` route will serve.
@@ -86,6 +87,46 @@ enum LocalImageStore {
         let ext = fileExtension.isEmpty ? "jpg" : fileExtension
         guard let url = write(data, named: "local-\(UUID().uuidString).\(ext)") else { return nil }
         return url.absoluteString
+    }
+
+    /// Stores a photo picked while the server could not be reached. The sync
+    /// queue uploads it with the change that names it (`WaitingPhotos`).
+    static func writeWaitingPhoto(_ data: Data, fileExtension: String = "jpg") -> String? {
+        write(data, named: "\(waitingPrefix)\(UUID().uuidString).\(fileExtension)")?.absoluteString
+    }
+
+    /// The server hosts a locally-attached photo now: its bytes become the
+    /// cached copy. A photo that waited stays until `sweepWaiting` takes it,
+    /// because an open form or a later change can still name it.
+    static func adoptUploaded(_ localUrl: String, as hostedUrl: String) {
+        guard let photo = localPhoto(for: localUrl) else { return }
+        if let key = cacheKey(for: hostedUrl) {
+            write(photo.data, named: key)
+        }
+        if !photo.filename.hasPrefix(waitingPrefix) {
+            evict(localUrl)
+        }
+    }
+
+    /// Deletes photos that were picked more than a day ago and that no URL in
+    /// `named` points at: sent, or from a form the user left without saving.
+    static func sweepWaiting(keeping named: [String], now: Date = Date()) {
+        guard let dir = directory,
+              let files = try? FileManager.default.contentsOfDirectory(
+                  at: dir, includingPropertiesForKeys: [.contentModificationDateKey]
+              )
+        else { return }
+        let kept = Set(named.compactMap { URL(string: $0)?.lastPathComponent })
+        for file in files where isForgotten(file, keeping: kept, now: now) {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
+    private static func isForgotten(_ file: URL, keeping kept: Set<String>, now: Date) -> Bool {
+        guard file.lastPathComponent.hasPrefix(waitingPrefix), !kept.contains(file.lastPathComponent),
+              let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        else { return false }
+        return now.timeIntervalSince(modified) > 24 * 60 * 60
     }
 
     /// Reads back a locally-attached photo for re-upload during migration.

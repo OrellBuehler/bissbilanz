@@ -8,12 +8,11 @@ private let maxAiTaskDescriptionLength = 2000
 /// Completed/dismissed tasks are read-only and never reach this sheet — the
 /// list only offers it while the task is still pending.
 struct AiTaskEditSheet: View {
-    @Environment(BissbilanzAPI.self) private var api
     @Environment(AiTaskStore.self) private var aiTaskStore
     @Environment(\.dismiss) private var dismiss
 
     let task: AiTask
-    var onSaved: (AiTask) -> Void = { _ in }
+    var onSaved: () -> Void = {}
 
     @State private var description: String
     @State private var existingPhotoUrls: [String]
@@ -31,7 +30,7 @@ struct AiTaskEditSheet: View {
 
     private let mealTypes = ["Breakfast", "Lunch", "Dinner", "Snacks"]
 
-    init(task: AiTask, onSaved: @escaping (AiTask) -> Void = { _ in }) {
+    init(task: AiTask, onSaved: @escaping () -> Void = {}) {
         self.task = task
         self.onSaved = onSaved
         _description = State(initialValue: task.description ?? "")
@@ -169,34 +168,29 @@ struct AiTaskEditSheet: View {
     private func save() async {
         guard canSave else { return }
         isSaving = true
-        do {
-            let uploadedUrls = try await uploadNewPhotos()
-            var update = AiTaskUpdate(
-                photoUrls: existingPhotoUrls + uploadedUrls, date: taskDate.isoDateString
-            )
-            // Always sent, never omitted: an emptied description has to reach
-            // the server as an explicit null, matching `EntryEditSheet.notes`.
-            let storedDescription: String? = trimmedDescription.isEmpty ? nil : trimmedDescription
-            update.description = .some(storedDescription)
-            update.mealType = .some(mealType)
-            update.eatenAt = eatenAtPatchValue()
-            let updated = try await aiTaskStore.update(id: task.id, update)
-            onSaved(updated)
-            dismiss()
-        } catch {
-            errorMessage = error.localizedDescription
+        defer { isSaving = false }
+        var update = AiTaskUpdate(date: taskDate.isoDateString)
+        if !newImages.isEmpty || existingPhotoUrls != task.photoUrls {
+            update.photoUrls = existingPhotoUrls
         }
-        isSaving = false
-    }
-
-    private func uploadNewPhotos() async throws -> [String] {
-        guard !newImages.isEmpty else { return [] }
-        let maxDimension = AiTaskLimits.photoMaxDimension
-        let quality = AiTaskLimits.photoJPEGQuality
-        let encoded = newImages.compactMap { $0.downscaledJPEGData(maxDimension: maxDimension, quality: quality) }
-        return try await api.uploadAiTaskPhotos(
-            encoded.enumerated().map { (data: $0.element, filename: "task_\($0.offset).jpg") }
+        // Always sent, never omitted: an emptied description has to reach
+        // the server as an explicit null, matching `EntryEditSheet.notes`.
+        let storedDescription: String? = trimmedDescription.isEmpty ? nil : trimmedDescription
+        update.description = .some(storedDescription)
+        update.mealType = .some(mealType)
+        update.eatenAt = eatenAtPatchValue()
+        let result = await aiTaskStore.edit(
+            id: task.id, update, keptPhotoUrls: existingPhotoUrls, newImages: newImages
         )
+        switch result {
+        case .done, .waiting:
+            onSaved()
+            dismiss()
+        case .conflict:
+            errorMessage = L10n.offlineTaskChanged
+        case .failed:
+            errorMessage = L10n.somethingWentWrong
+        }
     }
 
     /// `.some(nil)` clears `eatenAt`; `.some(value)` sets it. Plain `nil` (time

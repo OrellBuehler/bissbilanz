@@ -34,7 +34,7 @@
 		return date && isValidIsoDate(date) ? date : null;
 	});
 	const messages = $derived(chatService.thread?.messages ?? []);
-	const title = $derived(chatService.conversation?.title || m.chat_web_untitled());
+	const title = $derived(chatService.title || m.chat_web_untitled());
 	const lastMessageAt = $derived(chatService.conversation?.lastMessageAt);
 	const eyebrow = $derived(
 		(lastMessageAt && conversationDay(lastMessageAt)) || m.chat_web_eyebrow()
@@ -130,7 +130,7 @@
 
 <svelte:window {onscroll} />
 
-<div class="flex min-h-[calc(100dvh-4rem)] flex-col lg:min-h-dvh">
+<div class="flex min-h-[calc(100dvh-4rem-var(--strips-height,0px))] flex-col lg:min-h-dvh">
 	<div
 		class="sticky top-0 z-10 bg-ground py-2 lg:h-20 lg:border-b lg:border-hairline lg:px-10 lg:py-0"
 	>
@@ -145,10 +145,7 @@
 			{/snippet}
 			{#snippet actions()}
 				{#if chatService.exists && chatService.conversationId === id}
-					<ChatConversationMenu
-						target={{ id, title: chatService.conversation?.title ?? null }}
-						withAbout
-					/>
+					<ChatConversationMenu target={{ id, title: chatService.title }} withAbout />
 				{:else}
 					<HeaderAction
 						label={m.chat_web_approvals()}
@@ -171,6 +168,11 @@
 		class="flex flex-1 flex-col gap-6 pt-3 pb-6 lg:mx-auto lg:w-full lg:max-w-[66rem] lg:px-10 lg:pt-8 lg:pb-10"
 	>
 		<ChatPrivacyNotice />
+		{#if chatService.copy}
+			<p class="type-label text-ink-secondary" role="status">
+				{chatService.copy === 'saved' ? m.offline_chat_copy() : m.offline_chat_no_copy()}
+			</p>
+		{/if}
 		{#if chatService.status === 'missing'}
 			<EmptyState title={noticeText(notice('conversation_missing'))}>
 				{#snippet actions()}

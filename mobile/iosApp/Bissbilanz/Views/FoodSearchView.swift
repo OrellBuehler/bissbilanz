@@ -2000,8 +2000,8 @@ private struct FoodPickerSheets: ViewModifier {
                 AIMealSheet(date: logDate, onLogged: { count in
                     toastMessage = L10n.aiMealItemsLogged(count)
                     onLogged()
-                }, onQueued: {
-                    toastMessage = L10n.aiTaskQueued
+                }, onQueued: { message in
+                    toastMessage = message
                 })
                 .ledgerSheet()
             }

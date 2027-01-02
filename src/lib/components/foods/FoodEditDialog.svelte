@@ -3,7 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
 	import FoodFormModal from '$lib/components/foods/FoodFormModal.svelte';
-	import { foodService } from '$lib/services/food-service.svelte';
+	import { foodService, isDuplicateBarcode } from '$lib/services/food-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { removeImage, uploadImage } from '$lib/utils/image-upload';
 	import { DEFAULT_VISIBLE_NUTRIENTS, pickNutrients } from '$lib/nutrients';
@@ -41,15 +41,15 @@
 			onClose();
 		};
 		void foodService
-			.fetchById(id)
-			.then(({ data, error }) => {
+			.forEditing(id)
+			.then((food) => {
 				if (cancelled) return;
-				if (error || !data) {
+				if (!food) {
 					failed();
 					return;
 				}
-				editingFood = data.food;
-				imageUrl = data.food.imageUrl;
+				editingFood = food;
+				imageUrl = food.imageUrl;
 				qualityOpen = false;
 				open = true;
 			})
@@ -134,10 +134,10 @@
 		const food = editingFood;
 		if (!food) return;
 		const { labels, ...fields } = payload as { labels?: string[] };
-		const { error } = await foodService.updateOnline(food.id, { ...fields, imageUrl });
-		if (error) {
+		const result = await foodService.update(food.id, { ...fields, imageUrl }, { quiet: true });
+		if (result.status === 'error') {
 			toast.error(
-				error.error === 'duplicate_barcode' ? m.detail_duplicate_barcode() : m.detail_save_failed()
+				isDuplicateBarcode(result.error) ? m.detail_duplicate_barcode() : m.detail_save_failed()
 			);
 			return;
 		}

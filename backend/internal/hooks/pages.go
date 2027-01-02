@@ -19,7 +19,7 @@ func withoutLanguage(path string) string {
 
 // isPublic: the pages and endpoints that need no session of their own.
 func isPublic(path string) bool {
-	return path == "/" || hasPrefix(path, "/login", "/privacy", "/account-deletion", "/support", "/help", "/embed/",
+	return path == "/" || hasPrefix(path, "/login", "/privacy", "/account-deletion", "/support", "/help", "/embed/", "/app-shell",
 		"/sitemap.xml", "/api/", "/authorize", "/token", "/oauth/", "/.well-known/", "/uploads/", "/_app/")
 }
 
