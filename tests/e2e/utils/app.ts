@@ -24,6 +24,12 @@ export async function prepare(page: Page, options: { fixedClock?: boolean } = {}
 		(url) => url.pathname === '/api/swiss-foods/search',
 		(route) => route.fulfill({ json: { results: [], unavailable: false } })
 	);
+	// The settings are shown as on a server without MCP, which the sign-in of an
+	// assistant needs (oauth-consent).
+	await page.route(
+		(url) => url.pathname === '/api/mcp/status',
+		(route) => route.fulfill({ status: 404 })
+	);
 	await page.addInitScript((ids) => {
 		localStorage.setItem('bissbilanz_hints_v1', JSON.stringify(ids));
 	}, HINT_IDS);

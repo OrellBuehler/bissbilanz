@@ -80,6 +80,7 @@ const routes = {
 const { hashPassword } = await import('../../src/lib/server/local-auth/password');
 const { startAppSignIn, isAppSignInOpen, holdForSecondFactor, pendingSecondFactor } =
 	await import('../../src/lib/server/local-auth/sign-in');
+const { consumeWebTransaction } = await import('../../src/lib/server/auth-transactions');
 const { RateLimitError } = await import('../../src/lib/server/errors');
 const { resolveUser } = await import('../../src/lib/server/admin/flag');
 const { createAccountFor, removeSecondFactor, resetPassword } =
@@ -270,6 +271,65 @@ describe('a username and password', () => {
 		const answer = await browser().post('register', { username: 'anna', password: PASSWORD });
 		expect(answer.status).toBe(500);
 		expect(JSON.stringify(answer.body)).not.toContain('secret detail');
+	});
+});
+
+describe('a sign-in an assistant needed', () => {
+	const redirect = '/api/oauth/authorize?response_type=code&client_id=c&state=a%20b';
+	const back = { location: redirect, external: false };
+
+	test('leads back to its request, whatever the way in', async () => {
+		const body = { username: 'anna', password: PASSWORD, redirect };
+		expect((await browser().post('register', body)).body).toEqual(back);
+		haveLocalAccount();
+		expect((await browser().post('login', body)).body).toEqual(back);
+
+		const { phone } = await havePasskey();
+		const tab = browser();
+		const { body: options } = await tab.post('passkeyOptions');
+		const passkey = phone.sign(options);
+		expect((await tab.post('passkeyLogin', { passkey, redirect })).body).toEqual(back);
+	});
+
+	test('still does so after the second factor', async () => {
+		haveLocalAccount();
+		const { secret } = await turnOnSecondFactor();
+		const tab = browser();
+		const first = await tab.post('login', { username: 'anna', password: PASSWORD, redirect });
+		expect(first.body).toEqual({ location: '/de/login/verify', external: false });
+		expect((await tab.post('secondFactor', { code: codeFor(secret) })).body).toEqual(back);
+	});
+
+	test('leads nowhere else, and not away from the app', async () => {
+		haveLocalAccount();
+		const body = { username: 'anna', password: PASSWORD };
+		for (const other of ['https://evil.example/', `//evil.example${redirect}`, '/foods', '']) {
+			const answer = await browser().post('login', { ...body, redirect: other });
+			expect(answer.body).toEqual({ location: '/de/home', external: false });
+		}
+		const app = startAppSignIn({ state: 's', codeChallenge: CHALLENGE });
+		const answer = await browser().post('login', { ...body, app, redirect });
+		expect(answer.body.location).toMatch(/^bissbilanz:\/\//);
+	});
+
+	test.each([
+		['a sign-in', '', redirect],
+		['a sign-in to another place', '', undefined],
+		['connecting a provider', '&link=1', undefined]
+	])('%s with a provider keeps it on the server', async (name, link, returnTo) => {
+		const to = name.includes('another') ? '/foods' : redirect;
+		const url = new URL(`${ORIGIN}/api/auth/login?provider=google${link}`);
+		url.searchParams.set('redirect', to);
+		const session = { id: 'session-1', userId: USER.id, confirmedAt: new Date() };
+		const started = async () =>
+			startProviderSignIn({
+				url,
+				locals: link ? { user: USER, session } : {},
+				cookies: browser().cookies
+			} as never);
+		const { location } = await started().catch((err) => err);
+		const state = new URL(location).searchParams.get('state')!;
+		expect(consumeWebTransaction(state)?.returnTo).toBe(returnTo);
 	});
 });
 

@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import { localizeHref } from '$lib/paraglide/runtime';
 import type { RequestHandler } from './$types';
 import { parseSessionCookie, getSessionWithUser } from '$lib/server/session';
 import {
@@ -70,17 +71,10 @@ export const GET: RequestHandler = async (event) => {
 
 	// Check if user is authenticated
 	const sessionId = parseSessionCookie(request.headers.get('cookie'));
-	if (!sessionId) {
-		const loginUrl = new URL('/', url.origin);
-		loginUrl.searchParams.set('redirect', url.pathname + url.search);
-		throw redirect(302, loginUrl.pathname + loginUrl.search);
-	}
-
-	const sessionData = await getSessionWithUser(sessionId);
+	const sessionData = sessionId ? await getSessionWithUser(sessionId) : null;
 	if (!sessionData) {
-		const loginUrl = new URL('/', url.origin);
-		loginUrl.searchParams.set('redirect', url.pathname + url.search);
-		throw redirect(302, loginUrl.pathname + loginUrl.search);
+		const query = new URLSearchParams({ redirect: url.pathname + url.search });
+		throw redirect(302, localizeHref(`/login?${query}`));
 	}
 
 	const userId = sessionData.user.id;

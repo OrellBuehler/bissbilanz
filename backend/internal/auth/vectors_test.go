@@ -13,6 +13,10 @@ func TestRuleVectors(t *testing.T) {
 		key, ok := UsernameKey(args.Values()[0].(string))
 		return vectors.OrNull(key, ok), nil
 	})
+	vectors.Replay(t, "returnAddress", func(args vectors.Args) (any, error) {
+		address := ReturnAddress(args.Values()[0].(string))
+		return vectors.OrNull(address, address != ""), nil
+	})
 }
 
 func TestClientMetadataVectors(t *testing.T) {

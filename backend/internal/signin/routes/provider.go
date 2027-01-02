@@ -67,8 +67,12 @@ func login(e *web.Event) (*web.Response, error) {
 
 	state, nonce, verifier := signin.NewState(), signin.NewState(), signin.NewCodeVerifier()
 
-	if link || provider.FormPost {
-		transaction := signin.WebTransaction{Nonce: nonce, Provider: provider.ID, Link: link}
+	returnTo := ""
+	if !link {
+		returnTo = auth.ReturnAddress(query.Value("redirect"))
+	}
+	if link || returnTo != "" || provider.FormPost {
+		transaction := signin.WebTransaction{Nonce: nonce, Provider: provider.ID, Link: link, ReturnTo: returnTo}
 		if link {
 			transaction.UserID = e.Locals.User.ID
 		}
@@ -90,17 +94,24 @@ func callbackLimit(e *web.Event) error {
 	return nil
 }
 
-// webSignIn signs the browser in as the provider's account and says where to go.
-func webSignIn(e *web.Event, provider *signin.Provider, profile signin.Profile, refreshToken string, status int) (*web.Response, error) {
+// webSignIn signs the browser in as the provider's account and says where to go,
+// returnTo being where the sign-in leads other than Today.
+func webSignIn(e *web.Event, provider *signin.Provider, profile signin.Profile, refreshToken, returnTo string, status int) (*web.Response, error) {
 	locale := requestLocale(e)
 	user, err := signin.FindOrCreateUser(e.Ctx(), provider.ID, profile, locale)
 	if errors.Is(err, signin.ErrSignupClosed) {
-		return nil, web.Redirect(303, signin.PathFor("/login?error="+signupClosed, locale))
+		var query weburl.Params
+		query.Set("error", signupClosed)
+		if returnTo != "" {
+			query.Set("redirect", returnTo)
+		}
+		return nil, web.Redirect(303, signin.PathFor("/login?"+query.String(), locale))
 	}
 	if err != nil {
 		return nil, err
 	}
-	result, err := signin.Complete(e, user.ID, user.Locale, signin.ByProvider, signin.Destination{}, refreshToken)
+	result, err := signin.Complete(e, user.ID, user.Locale, signin.ByProvider,
+		signin.Destination{ReturnTo: returnTo}, refreshToken)
 	if err != nil {
 		return nil, err
 	}
@@ -150,13 +161,12 @@ func handleWebCallback(e *web.Event, providerID string) (*web.Response, error) {
 	for _, name := range oidcCookies {
 		e.Cookies.Delete(name, web.CookieOptions{Path: "/"})
 	}
-	// Only link flows leave a transaction behind; a plain sign-in has none.
-	if state != "" {
-		if transaction, found := signin.ConsumeWebTransaction(state); found && transaction.Link {
-			return completeLink(e, transaction, provider, profile)
-		}
+	// A plain sign-in leaves no transaction behind.
+	transaction, _ := signin.ConsumeWebTransaction(state)
+	if transaction.Link {
+		return completeLink(e, transaction, provider, profile)
 	}
-	return webSignIn(e, provider, profile, refreshToken, 302)
+	return webSignIn(e, provider, profile, refreshToken, transaction.ReturnTo, 302)
 }
 
 func infomaniakCallback(e *web.Event) (*web.Response, error) {
@@ -276,7 +286,7 @@ func formPostCallback(e *web.Event) (*web.Response, error) {
 		return completeLink(e, transaction, provider, profile)
 	}
 	// 303 so the browser follows up with a GET, which carries the session cookie.
-	return webSignIn(e, provider, profile, refreshToken, 303)
+	return webSignIn(e, provider, profile, refreshToken, transaction.ReturnTo, 303)
 }
 
 // handleMobileCallback keeps its state on the server, since the app holds none

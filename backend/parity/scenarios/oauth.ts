@@ -158,6 +158,10 @@ scenario(
 			as: 'none',
 			headers: { cookie: 'session=nothing' }
 		});
+		await authorize(t, user, authorizeQuery(clientId), {
+			as: 'none',
+			headers: { cookie: 'other_session=nothing' }
+		});
 		await authorize(t, user, authorizeQuery(clientId), { as: 'bearer' });
 		await t.req(null, 'GET', '/de/api/oauth/authorize', { query: authorizeQuery(clientId) });
 		await t.req(null, 'GET', '/authorize?client_id=a%20b&x=%E2%9C%93', { status: 302 });

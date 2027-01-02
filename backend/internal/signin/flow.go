@@ -20,11 +20,12 @@ const (
 
 var errInvalidURL = errors.New("Invalid URL")
 
-// Destination is where a sign-in ends: a cookie in this browser, or with App a
-// one-time code for the app.
+// Destination is where a sign-in ends: a cookie in this browser, which then goes
+// to ReturnTo or Today, or with App a one-time code for the app.
 type Destination struct {
 	App                  bool
 	State, CodeChallenge string
+	ReturnTo             string
 }
 
 type appSignIn struct{ state, codeChallenge string }
@@ -68,16 +69,17 @@ func IsAppSignInOpen(id string) bool {
 	return ok
 }
 
-// DestinationFor is what a request of the sign-in page names, "" being the browser.
-func DestinationFor(id string) (Destination, error) {
+// DestinationFor is what a request of the sign-in page names: id is the sign-in an
+// app opened, "" being the browser, and redirect the one in the page's address.
+func DestinationFor(id, redirect string) (Destination, error) {
 	if id == "" {
-		return Destination{}, nil
+		return Destination{ReturnTo: auth.ReturnAddress(redirect)}, nil
 	}
 	found, ok := appSignIns.peek(id)
 	if !ok {
 		return Destination{}, refuse("expired")
 	}
-	return Destination{true, found.state, found.codeChallenge}, nil
+	return Destination{App: true, State: found.state, CodeChallenge: found.codeChallenge}, nil
 }
 
 // SetCookie is how the sign-in cookies are written.
@@ -113,6 +115,9 @@ func finish(e *web.Event, userID string, locale *string, refreshToken string, to
 	}
 	if err := startSession(e, userID, locale, refreshToken); err != nil {
 		return Result{}, err
+	}
+	if to.ReturnTo != "" {
+		return Result{to.ReturnTo, false}, nil
 	}
 	return Result{pathFor("/home", locale), false}, nil
 }
