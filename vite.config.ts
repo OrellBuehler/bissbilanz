@@ -1,5 +1,4 @@
 import path from 'node:path';
-import adapter from '@sveltejs/adapter-bun';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { sentrySvelteKit } from '@sentry/sveltekit/vite';
@@ -8,6 +7,8 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import { cspDirectives } from './csp.config.ts';
 import { ocrAssetBase, ocrAssets } from './scripts/ocr-assets.ts';
+import { withStaticPages } from './scripts/static-pages.ts';
+import { HELP_SLUGS } from './src/lib/help/slugs.ts';
 import { sentryRelease } from './src/lib/sentry-release.ts';
 
 // Self-hosted Tesseract assets for the nutrition-label scanner, staged out of
@@ -20,6 +21,12 @@ const ocrBase = ocrAssetBase();
 // skip the upload and keep generating no maps.
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 const release = sentryRelease(process.env.VITE_APP_VERSION);
+
+// The public pages are finished HTML files in both languages (`prerender` in their +page.ts);
+// everything else is the app's empty page, filled in the browser.
+const publicPages = ['', '/privacy', '/support', '/account-deletion', '/help'].concat(
+	HELP_SLUGS.map((slug) => `/help/${slug}`)
+);
 
 export default defineConfig({
 	server: {
@@ -64,7 +71,16 @@ export default defineConfig({
 		}),
 		sveltekit({
 			preprocess: vitePreprocess(),
-			adapter: adapter({ precompress: true }),
+			adapter: withStaticPages({ precompress: true }),
+			prerender: {
+				crawl: false,
+				entries: [
+					'/',
+					'/sitemap.xml',
+					...publicPages.flatMap((page) => (page ? [page as `/${string}`] : [])),
+					...publicPages.map((page) => `/de${page}` as const)
+				]
+			},
 			serviceWorker: { register: false },
 			// Poll for a newer deploy so `updated.current` flips while a PWA tab
 			// sits open for days; the root layout then hard-navigates instead of

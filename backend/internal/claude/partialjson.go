@@ -9,8 +9,9 @@ import (
 )
 
 // A port of the SDK's _vendor/partial-json-parser, which reads the input of a
-// tool call while it is still arriving. Bytes stand for its characters: all it
-// looks at is ASCII, and whatever else there is outside a string is skipped.
+// tool call while it is still arriving. It completes JSON that is cut off; anything
+// else is parsed as it is, so that it fails and is never repaired. Bytes stand for
+// its characters: all it looks at is ASCII.
 
 type jsonToken struct {
 	kind, value string
@@ -21,7 +22,18 @@ type jsonToken struct {
 func isDigit(c byte) bool  { return c >= '0' && c <= '9' }
 func isLetter(c byte) bool { return c|0x20 >= 'a' && c|0x20 <= 'z' }
 
-func tokenize(input string) []jsonToken {
+var jsonLiterals = []string{"true", "false", "null"}
+
+// isTruncatedLiteral is a literal cut off by the end of the text, such as "nul".
+func isTruncatedLiteral(word, rest string) bool {
+	return strings.Trim(rest, " \t\n\r") == "" && slices.ContainsFunc(jsonLiterals, func(literal string) bool {
+		return literal != word && strings.HasPrefix(literal, word)
+	})
+}
+
+// tokenize is false when the input holds anything other than JSON tokens and
+// whitespace outside its strings.
+func tokenize(input string) ([]jsonToken, bool) {
 	var tokens []jsonToken
 	at := func(i int) byte {
 		if i < len(input) {
@@ -32,7 +44,7 @@ func tokenize(input string) []jsonToken {
 	add := func(kind, value string) { tokens = append(tokens, jsonToken{kind: kind, value: value}) }
 	for current := 0; current < len(input); {
 		switch c := input[current]; {
-		case c == '\\':
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
 			current++
 		case c == '{' || c == '}':
 			add("brace", string(c))
@@ -92,16 +104,16 @@ func tokenize(input string) []jsonToken {
 				value += input[current : current+1]
 				current++
 			}
-			if value == "true" || value == "false" || value == "null" {
+			if slices.Contains(jsonLiterals, value) {
 				add("name", value)
-			} else {
-				current++
+			} else if !isTruncatedLiteral(value, input[current:]) {
+				return nil, false
 			}
 		default:
-			current++
+			return nil, false
 		}
 	}
-	return tokens
+	return tokens, true
 }
 
 var jsonNumber = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?$`)
@@ -149,47 +161,43 @@ loop:
 	return tokens[:length]
 }
 
-func unstrip(tokens []jsonToken) []jsonToken {
-	var tail []string
-	// splice(lastIndexOf(x), 1) removes the last element when x is not there.
-	drop := func(x string) {
-		i := len(tail) - 1
-		for j := len(tail) - 1; j >= 0; j-- {
-			if tail[j] == x {
-				i = j
-				break
-			}
-		}
-		if i >= 0 {
-			tail = slices.Delete(tail, i, i+1)
-		}
-	}
+// unstrip is false when a closing bracket does not match the innermost open one.
+func unstrip(tokens []jsonToken) ([]jsonToken, bool) {
+	var tail []jsonToken
 	for _, t := range tokens {
 		switch {
-		case t.kind == "brace" && t.value == "{":
-			tail = append(tail, "}")
-		case t.kind == "brace":
-			drop("}")
-		case t.kind == "paren" && t.value == "[":
-			tail = append(tail, "]")
-		case t.kind == "paren":
-			drop("]")
+		case t.kind != "brace" && t.kind != "paren":
+		case t.value == "{":
+			tail = append(tail, jsonToken{kind: "brace", value: "}"})
+		case t.value == "[":
+			tail = append(tail, jsonToken{kind: "paren", value: "]"})
+		case len(tail) == 0 || tail[len(tail)-1].value != t.value:
+			return nil, false
+		default:
+			tail = tail[:len(tail)-1]
 		}
 	}
-	for i := len(tail) - 1; i >= 0; i-- {
-		kind := "brace"
-		if tail[i] == "]" {
-			kind = "paren"
-		}
-		tokens = append(tokens, jsonToken{kind: kind, value: tail[i]})
-	}
-	return tokens
+	slices.Reverse(tail)
+	return append(tokens, tail...), true
 }
+
+func (t jsonToken) scalar() bool { return t.kind == "string" || t.kind == "number" || t.kind == "name" }
 
 // partialParse is partialParse of the SDK.
 func partialParse(input string) (any, error) {
+	tokens, ok := tokenize(input)
+	if ok {
+		tokens, ok = unstrip(strip(tokens))
+	}
+	if !ok {
+		return js.Parse([]byte(input))
+	}
 	var out strings.Builder
-	for _, t := range unstrip(strip(tokenize(input))) {
+	for i, t := range tokens {
+		// Scalars side by side stay apart, so that "12 3" still fails.
+		if i > 0 && tokens[i-1].scalar() && t.scalar() {
+			out.WriteByte(' ')
+		}
 		if t.kind == "string" {
 			out.WriteString(`"` + t.value + `"`)
 		} else {

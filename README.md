@@ -87,8 +87,7 @@ Health Connect / Apple Health integration.
 
 ```mermaid
 flowchart LR
-    API["Go server<br/>API · MCP · sign-in · uploads"]
-    WEB["SvelteKit on Bun<br/>web pages"]
+    API["Go server<br/>API · MCP · sign-in · uploads · web app"]
     DB[("PostgreSQL<br/>Drizzle ORM")]
     OFF["Open Food Facts"]
     SFD["Swiss Food<br/>Composition Database"]
@@ -106,7 +105,6 @@ flowchart LR
     A -- "REST + sync queue" --> API
     I -- "REST + sync queue" --> API
     C -- "/api/mcp (OAuth)" --> API
-    API -- "web pages" --> WEB
     API --> DB
     API --> OFF
     API --> SFD
@@ -116,10 +114,10 @@ The Zod validation schemas are the single source of truth: `bun run api:generate
 `docs/openapi.json` and from it both the TypeScript and Kotlin client models, so the web,
 Android and iOS clients can't silently drift from the server.
 
-Since 2.10.0 a Go server answers the API in production and hands the web pages to SvelteKit,
-which runs beside it in the same image. The TypeScript handlers stay as the reference: a
-harness sends the same requests to both servers and compares answers and database rows byte by
-byte. See [backend/README.md](backend/README.md).
+In production a Go server answers everything: the API, and the files of the web app, which is
+rendered in the browser (the public pages are finished HTML). The TypeScript handlers run in
+development and stay as the reference: a harness sends the same requests to both servers and
+compares answers and database rows byte by byte. See [backend/README.md](backend/README.md).
 
 ## Talk to your food log
 
@@ -156,7 +154,7 @@ everywhere (`bread` finds `Vollkornbrot`) and how the phone matches a food from 
 | Layer   | Choice                                                                                                                  |
 | ------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Web     | SvelteKit 3 · Svelte 5 runes · Tailwind CSS 4 · shadcn-svelte · layerchart                                              |
-| Runtime | Go for the API, MCP, sign-in and uploads · Bun (`@sveltejs/adapter-bun`) for the web pages and development              |
+| Runtime | Go in production · Bun for development and the build                                                                    |
 | Data    | PostgreSQL · Drizzle ORM · versioned migrations applied on boot                                                         |
 | Mobile  | Kotlin Multiplatform shared core · Jetpack Compose · SwiftUI · Ktor · SQLDelight · Koin                                 |
 | Offline | Dexie (web) · SQLDelight (Android) · SwiftData (iOS) · idempotent sync queue                                            |
@@ -194,7 +192,7 @@ Requires [Bun](https://bun.sh), PostgreSQL, and a way to sign in: local accounts
 bun install
 cp .env.example .env       # fill in DATABASE_URL, SESSION_SECRET, a way to sign in
 bun run dev                # migrations run automatically on start
-bun run dev:go             # the same behind the Go server, as in production (needed for workouts)
+bun run dev:go             # the same with the Go server answering, as in production (needed for workouts)
 ```
 
 ```bash

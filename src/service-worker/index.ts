@@ -1,7 +1,7 @@
 import { clientsClaim } from 'workbox-core';
 import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
 import { version } from '$app/env';
-import { assets, immutable, prerendered } from '$app/manifest';
+import { assets, immutable } from '$app/manifest';
 import { asset, resolve } from '$app/paths';
 import { self } from '$app/service-worker';
 import './push.js';
@@ -24,7 +24,6 @@ precacheAndRoute([
 		.map(({ path }) => ({ url: resolve(path), revision: null })),
 	...assets
 		.filter(({ path }) => isPrecached(path))
-		.map(({ path }) => ({ url: asset(path), revision: version })),
-	...prerendered.map(({ path }) => ({ url: resolve(path), revision: version }))
+		.map(({ path }) => ({ url: asset(path), revision: version }))
 ]);
 cleanupOutdatedCaches();

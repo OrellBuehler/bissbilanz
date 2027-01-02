@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/config"
@@ -78,8 +77,11 @@ func sdkFailure(message string) error { return &sdkError{class: errSDK, cause: e
 // that has not the shape of a message.
 var errTypeError = errors.New("TypeError: undefined is not an object")
 
+var errRequestTimeout = errors.New("request timed out")
+
 type sdkClient struct {
 	baseURL, apiKey string
+	timeout         time.Duration
 	// custom are the headers of ANTHROPIC_CUSTOM_HEADERS.
 	custom [][2]string
 }
@@ -88,7 +90,7 @@ func newSDKClient(baseURL, apiKey, customHeaders string) sdkClient {
 	if baseURL == "" {
 		baseURL = anthropicBaseURL
 	}
-	c := sdkClient{baseURL: baseURL, apiKey: apiKey}
+	c := sdkClient{baseURL: baseURL, apiKey: apiKey, timeout: config.RequestTimeout}
 	for line := range strings.SplitSeq(customHeaders, "\n") {
 		if name, value, ok := strings.Cut(line, ":"); ok {
 			c.custom = append(c.custom, [2]string{js.Trim(name), js.Trim(value)})
@@ -98,17 +100,14 @@ func newSDKClient(baseURL, apiKey, customHeaders string) sdkClient {
 }
 
 // send posts a request and returns a successful answer with its body still to be
-// read. The timeout covers the wait for the headers only; stop releases it.
+// read; stop releases it. The timeout covers the wait for the headers and the body,
+// but only the headers of a stream that is answered.
 func (c sdkClient) send(signal context.Context, body *js.Object, stream bool, activity func()) (res *http.Response, stop func(), err error) {
 	if signal.Err() != nil {
 		return nil, nil, &sdkError{class: errAbort}
 	}
-	ctx, cancel := context.WithCancel(signal)
-	var timedOut atomic.Bool
-	timer := time.AfterFunc(config.RequestTimeout, func() {
-		timedOut.Store(true)
-		cancel()
-	})
+	ctx, cancel := context.WithCancelCause(signal)
+	timer := time.AfterFunc(c.timeout, func() { cancel(errRequestTimeout) })
 	path := c.baseURL
 	if strings.HasSuffix(path, "/") {
 		path += "v1/messages"
@@ -118,7 +117,7 @@ func (c sdkClient) send(signal context.Context, body *js.Object, stream bool, ac
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, path, bytes.NewReader(js.Stringify(body)))
 	if err != nil {
 		timer.Stop()
-		cancel()
+		cancel(nil)
 		return nil, nil, &sdkError{class: errConnection, cause: err}
 	}
 	req.Header.Set("Accept", "application/json")
@@ -132,27 +131,33 @@ func (c sdkClient) send(signal context.Context, body *js.Object, stream bool, ac
 		req.Header.Set("X-Stainless-Helper-Method", "stream")
 	}
 	res, err = outbound.Client.Do(req)
-	timer.Stop()
 	if err != nil {
-		cancel()
+		timer.Stop()
+		timedOut := context.Cause(ctx) == errRequestTimeout
+		cancel(nil)
 		var network net.Error
 		switch {
 		case signal.Err() != nil:
 			return nil, nil, &sdkError{class: errAbort}
-		case timedOut.Load() || (errors.As(err, &network) && network.Timeout()):
+		case timedOut || (errors.As(err, &network) && network.Timeout()):
 			return nil, nil, &sdkError{class: errTimeout, cause: err}
 		}
 		return nil, nil, &sdkError{class: errConnection, cause: err}
 	}
 	if activity != nil {
+		activity()
 		res.Body = &watched{res.Body, activity}
 	}
 	responseBody := res.Body
 	stop = func() {
+		timer.Stop()
 		responseBody.Close()
-		cancel()
+		cancel(nil)
 	}
 	if res.StatusCode >= 200 && res.StatusCode < 300 {
+		if stream {
+			timer.Stop()
+		}
 		return res, stop, nil
 	}
 	defer stop()
@@ -161,6 +166,18 @@ func (c sdkClient) send(signal context.Context, body *js.Object, stream bool, ac
 		failure.body = errorBody(js.DecodeText(raw))
 	}
 	return nil, nil, failure
+}
+
+// bodyError is what reading a body that is no stream fails with: a cut connection
+// and the timeout are errors of the SDK, an abort is none.
+func bodyError(signal context.Context, res *http.Response, err error) error {
+	switch {
+	case signal.Err() != nil:
+		return err
+	case context.Cause(res.Request.Context()) == errRequestTimeout:
+		return &sdkError{class: errTimeout, cause: err}
+	}
+	return &sdkError{class: errConnection, cause: err}
 }
 
 type watched struct {
@@ -192,8 +209,7 @@ func isJSONType(contentType string) bool {
 }
 
 // create is messages.create without streaming: the parsed body (a string for one
-// that is not JSON) and the response headers. An abort or a cut connection while
-// the body arrives is no SDK error.
+// that is not JSON) and the response headers.
 func (c sdkClient) create(signal context.Context, body *js.Object) (any, http.Header, error) {
 	res, stop, err := c.send(signal, body, false, nil)
 	if err != nil {
@@ -209,7 +225,7 @@ func (c sdkClient) create(signal context.Context, body *js.Object) (any, http.He
 	}
 	raw, err := io.ReadAll(res.Body)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, bodyError(signal, res, err)
 	}
 	if !isJSONType(contentType) {
 		return js.DecodeText(raw), res.Header, nil

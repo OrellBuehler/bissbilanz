@@ -18,6 +18,8 @@ export type UpstreamReply = {
 	delayMs?: number;
 	/** Close the connection without an answer. */
 	drop?: boolean;
+	/** Break the connection after the body; without one, before the headers are complete. */
+	cut?: boolean;
 };
 export type UpstreamHandler = (call: UpstreamCall) => UpstreamReply | Promise<UpstreamReply>;
 
@@ -46,6 +48,15 @@ const headersOf = (host: string, path: string, entries: [string, string][]) => {
 	);
 };
 
+const brokenOff = (body: string | Uint8Array = '') =>
+	new ReadableStream<Uint8Array>({
+		async start(controller) {
+			if (body.length > 0) controller.enqueue(new Uint8Array(Buffer.from(body as string)));
+			await Bun.sleep(20);
+			controller.error(new Error('cut'));
+		}
+	});
+
 /**
  * Stands in for every service the backend calls. Each side has its own port, so a
  * call is known to come from the TypeScript or the Go server; the host it was meant
@@ -71,6 +82,7 @@ export class Upstream {
 			const server = Bun.serve({
 				port: 0,
 				hostname: '127.0.0.1',
+				development: false,
 				idleTimeout: 60,
 				fetch: async (request) => {
 					const target = new URL(request.url);
@@ -84,10 +96,13 @@ export class Upstream {
 						body: Buffer.from(await request.arrayBuffer()).toString('latin1')
 					});
 					if (reply.drop) return new Response(null, { status: 599 });
-					return new Response((reply.body ?? '') as BodyInit, {
-						status: reply.status ?? 200,
-						headers: reply.headers
-					});
+					return new Response(
+						(reply.cut ? brokenOff(reply.body) : (reply.body ?? '')) as BodyInit,
+						{
+							status: reply.status ?? 200,
+							headers: reply.headers
+						}
+					);
 				}
 			});
 			url[side] = `http://127.0.0.1:${server.port}`;

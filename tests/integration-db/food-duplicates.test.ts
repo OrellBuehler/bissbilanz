@@ -70,6 +70,34 @@ describe('findDuplicateGroups (integration)', () => {
 		expect(barcodeGroups[0].foods).toHaveLength(2);
 	});
 
+	it('lists the groups and their foods in the order they were added, then by id', async () => {
+		const db = getTestDB(dbUrl);
+		const row = (n: number, name: string, day: number) => ({
+			id: `00000000-0000-4000-8000-00000000000${n}`,
+			userId,
+			name,
+			createdAt: new Date(Date.UTC(2026, 0, day)),
+			...baseFood
+		});
+		await db
+			.insert(foods)
+			.values([
+				row(6, 'Zopf', 3),
+				row(5, 'Quark', 2),
+				row(4, 'zopf', 1),
+				row(3, 'quark', 2),
+				row(2, 'QUARK', 2),
+				row(1, 'ZOPF', 3)
+			]);
+
+		const { findDuplicateGroups } = await import('$lib/server/food-duplicates');
+		const groups = (await findDuplicateGroups(userId)).filter((g) => g.reason === 'name_brand');
+		expect(groups.map((group) => group.foods.map((food) => food.name))).toEqual([
+			['zopf', 'ZOPF', 'Zopf'],
+			['QUARK', 'quark', 'Quark']
+		]);
+	});
+
 	it('does not group similar foods that carry different barcodes', async () => {
 		const db = getTestDB(dbUrl);
 		await db.insert(foods).values([

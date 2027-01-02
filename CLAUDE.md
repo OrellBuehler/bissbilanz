@@ -24,11 +24,11 @@ Bissbilanz is a food tracking application that allows users to:
 ### Core
 
 - **Frontend:** SvelteKit 3.x with Svelte 5 (runes)
-- **Runtime:** Bun (development and production)
+- **Runtime:** Bun for development and the build, Go in production (see "Go backend")
 - **Database:** PostgreSQL
 - **ORM:** Drizzle ORM with drizzle-kit
 - **Authentication:** OIDC (Infomaniak, Google, Apple), optional local accounts (Argon2id through `Bun.password`), passkeys (`@simplewebauthn/server` and `/browser`), TOTP (own code, RFC 6238)
-- **Deployment:** @sveltejs/adapter-bun (config lives in `vite.config.ts`, there is no `svelte.config.js`; CSP directives in `csp.config.ts`; public env vars declared in `src/env.ts`). It assumes https and reads the host from the `Host` header, so set `ORIGIN` when running `bun build/index.js` over plain http; `BODY_SIZE_LIMIT` and `CONNECTION_IDLE_TIMEOUT` are its env names
+- **Build:** @sveltejs/adapter-bun and `scripts/static-pages.ts` (config lives in `vite.config.ts`, there is no `svelte.config.js`; CSP directives in `csp.config.ts`; public env vars declared in `src/env.ts`). `build/client` and `build/pages` are what production serves; `build/index.js` is the TypeScript server, which assumes https: set `ORIGIN` when running it over plain http
 
 ### UI & Styling
 
@@ -62,7 +62,7 @@ bun install
 
 # Start dev server
 bun run dev
-bun run dev:go                  # The Go server with Vite behind it, as in production; workouts need it
+bun run dev:go                  # The same with the Go server answering, as in production; workouts need it
 
 # Type checking (no longer rewrites files; svelte-check warnings are ratcheted by scripts/svelte-check-baseline.json)
 bun run check
@@ -132,7 +132,9 @@ Routes under `src/routes/api/`, `src/lib/server/validation/` and the MCP tools a
 
 ### Go backend
 
-`backend/` is the Go server that answers the API, MCP, sign-in and uploads in production; SvelteKit renders the pages behind it. The TypeScript handlers under `src/routes/` and `src/lib/server/` stay: they are the reference the Go code is compared with, and the way back (`bun --smol ./build/index.js` runs them out of the same image). `bun run dev` runs the TypeScript server alone. `bun run dev:go` puts the Go server in front of it. How it works and how to port: `backend/README.md`; the plan, the switch and the known differences: `docs/plans/go-backend.md`.
+`backend/` is the Go server that runs in production: it answers the API, MCP, sign-in and uploads and serves the built web app; the image has no Bun. The TypeScript handlers under `src/routes/` and `src/lib/server/` stay: they are the reference the Go code is compared with, and what `bun run dev` runs. How it works and how to port: `backend/README.md`; the plan, the way back and the known differences: `docs/plans/go-backend.md`.
+
+- **The web app has no server of its own.** The pages behind the sign-in are rendered in the browser (`ssr = false` in `src/routes/(app)/+layout.ts`), the public ones become HTML files at build time (`prerender`, English and German). So no `+page.server.ts`, no form actions and no `event.locals` in a page: what a page needs from the server it asks for under `/api/`. A redirect that has to happen before a page is sent goes into `src/lib/server/page-redirects.ts` and `backend/internal/hooks/pages.go`. Only what `src/env.ts` declares is known at run time.
 
 - **Every change to the server is made twice in the same pull request**, first in TypeScript, then in Go, with the same status, headers, body bytes and rows. The workouts are the exception: their server part is in Go only (see "Workouts"). That includes routes, validation, MCP tools, background jobs in `src/hooks.server.ts`, and server rules shared with the web. A fix for the live server is not done until the Go side has it.
 - After a change to Zod schemas, `schema.ts`, texts or constants, regenerate what Go derives from them (`backend/tools/export-*.ts` and the recorders in `backend/tools/vectors/`). Never edit those files by hand.
@@ -143,7 +145,7 @@ Routes under `src/routes/api/`, `src/lib/server/validation/` and the MCP tools a
 
 The code is in `src/lib/server/local-auth/`, the pages are `/login`, `/login/verify` and Settings › Security (`src/routes/(app)/settings/security/`), the texts `messages/sign-in/` (keys `signin_*`). Operators read `docs/self-hosting.md`.
 
-- **Local accounts** exist only with `LOCAL_ACCOUNTS_ENABLED=true` (off by default, off on the official server); signing in, signing up and adding a password check `config` first. `LOCAL_SIGNUP_ENABLED` opens or closes the form for new ones; unset, it is open unless `SIGNUP_ALLOWED_EMAILS` is set, because a username proves no address. The username is an identity with `provider = 'local'` (`identities.subject`, the form `usernameKey` in `$lib/auth-rules.ts` gives), the password hash a row in `local_credentials`; the account may have no email. The server sends no mail, so passwords are reset with `scripts/account.ts` (`create`, `reset-password`, `disable-2fa`; bundled in the image as `bun cli/account.js`, next to `cli/admin.js`).
+- **Local accounts** exist only with `LOCAL_ACCOUNTS_ENABLED=true` (off by default, off on the official server); signing in, signing up and adding a password check `config` first. `LOCAL_SIGNUP_ENABLED` opens or closes the form for new ones; unset, it is open unless `SIGNUP_ALLOWED_EMAILS` is set, because a username proves no address. The username is an identity with `provider = 'local'` (`identities.subject`, the form `usernameKey` in `$lib/auth-rules.ts` gives), the password hash a row in `local_credentials`; the account may have no email. The server sends no mail, so passwords are reset on the command line: `./server account create|reset-password|disable-2fa` in the image (`backend/internal/cli`, next to `./server admin`), `scripts/account.ts` and `scripts/admin.ts` in development.
 - **Passkeys and two-factor sign-in** work for every account, provider accounts included, with no switch. Passkeys belong to the host of `PUBLIC_APP_URL` and are not offered at an IP address or without https (`passkeysAvailable`; localhost is fine). An account whose only other way in is a password cannot use its passkey while local accounts are off.
 - **One end for every sign-in:** `completeSignIn` in `local-auth/sign-in.ts`, whatever the first factor was. It asks for the second factor (authenticator code or one of ten recovery codes) after a password and after a provider, never after a passkey. A new way to sign in must go through it, or it skips the second factor.
 - **Changes to how an account signs in** (password, passkeys, two-factor, connected providers) ask `requireConfirmation` for a proof within the last 15 minutes when the account has one to give (with two-factor on, the password alone is not one). They need a web session (`securityRoute`), except disconnecting a provider, which the apps' tokens may do as before. The last way to sign in cannot be removed.

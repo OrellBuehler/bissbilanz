@@ -38,6 +38,11 @@ const log = (values: Record<string, unknown>) => ({
 const quick = (name: string, values: Record<string, unknown> = {}) =>
 	use('log_food', log({ quickName: name, quickCalories: 100.5, ...values }));
 
+/** An answer whose connection drops half way. */
+const cut: Turn = {
+	raw: { cut: true, headers: { 'content-type': 'application/json' }, body: '{"id":"msg_cut",' }
+};
+
 const food = (values: Record<string, unknown> = {}) => ({
 	name: 'Iced tea',
 	brand: null,
@@ -295,6 +300,7 @@ scenario(
 			'error-server': [{ error: 500 }, { error: 500 }, { error: 500 }],
 			'error-busy': [{ error: 529, type: 'overloaded_error' }],
 			'error-drop': [{ raw: { drop: true } }, { raw: { drop: true } }, { raw: { drop: true } }],
+			'error-cut': [cut, cut, cut],
 			'error-garbage': [{ raw: { body: 'nope' } }],
 			'error-policy': [
 				{
@@ -324,6 +330,7 @@ scenario(
 				{ error: 529, type: 'overloaded_error' },
 				done()
 			],
+			'model-cut': [cut, done()],
 			'model-none': [
 				{ error: 404, type: 'not_found_error', message: 'model: not found' },
 				{ error: 404, type: 'not_found_error', message: 'model: not found' }
@@ -356,7 +363,7 @@ scenario(
 			 task_fallback_models = '{claude-sonnet-5-5,claude-haiku-4-5}' WHERE user_id = $1`,
 			[user.id]
 		);
-		for (const name of ['model-busy', 'model-none', 'model-history'])
+		for (const name of ['model-busy', 'model-cut', 'model-none', 'model-history'])
 			await runTask(t, user, name, {}, ++count);
 		t.upstreamCalls();
 	},

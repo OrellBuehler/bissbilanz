@@ -15,7 +15,7 @@ var handler = regexp.MustCompile(`export (?:const|async function|function) (GET|
 
 var parameter = regexp.MustCompile(`\[(\w+)\]`)
 
-// Every handler of the original has to be here: what is missing would go to the page server.
+// Every handler of the original has to be here.
 func TestEveryRouteIsPorted(t *testing.T) {
 	root := "../../src/routes"
 	registered := Routes().Routes()
@@ -24,7 +24,7 @@ func TestEveryRouteIsPorted(t *testing.T) {
 			return err
 		}
 		id := strings.TrimPrefix(filepath.ToSlash(filepath.Dir(path)), root)
-		// Of the pages.
+		// A file of the build.
 		if id == "/sitemap.xml" {
 			return nil
 		}

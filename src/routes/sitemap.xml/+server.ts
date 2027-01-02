@@ -16,6 +16,8 @@ const PAGES = [
 	{ path: '/account-deletion', changefreq: 'yearly', priority: '0.2' }
 ];
 
+export const prerender = 'auto';
+
 export const GET: RequestHandler = async () => {
 	const urls = PAGES.flatMap((page) =>
 		locales.map((locale) => {

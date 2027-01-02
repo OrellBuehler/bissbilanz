@@ -41,8 +41,8 @@ jobs:
             ~/.bun/install/cache
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: e2e-${{ runner.os }}-${{ hashFiles('bun.lock', 'backend/go.sum') }}
-          restore-keys: e2e-${{ runner.os }}-
+          key: bun-go-${{ runner.os }}-${{ hashFiles('bun.lock', 'backend/go.sum') }}
+          restore-keys: bun-go-${{ runner.os }}-
 
       - run: bun install --frozen-lockfile
 
@@ -79,10 +79,10 @@ jobs:
           TEST_AUTH_TOKEN: 'test-integration-token'
           LOCAL_ACCOUNTS_ENABLED: 'true'
           PORT: '4000'
-        # As in production: the Go server answers, and starts the SvelteKit one for the pages.
+          WEB_DIR: build
         run: |
-          go build -C backend -o "$RUNNER_TEMP/server" ./cmd/server
-          PAGES_COMMAND='bun build/index.js' nohup "$RUNNER_TEMP/server" > app.log 2>&1 &
+          (cd backend && go build -o ../build/go-server ./cmd/server)
+          nohup build/go-server > app.log 2>&1 &
           for _ in $(seq 1 60); do
             curl -sf http://localhost:4000/api/health > /dev/null && exit 0
             sleep 1
@@ -111,7 +111,7 @@ jobs:
 
       - name: Comment on PR
         if: always()
-        uses: peter-evans/create-or-update-comment@ee1792e7f5fa94c6de14b15cce9615664734c35d # v5
+        uses: peter-evans/create-or-update-comment@e9ce7558a3004160b6faead2e02f5b034f67f4ce # v5
         with:
           issue-number: ${{ github.event.pull_request.number }}
           body: |
