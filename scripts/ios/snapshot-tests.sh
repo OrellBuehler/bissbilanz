@@ -71,11 +71,12 @@ if [ "$MODE" = "device" ]; then
   exit 0
 fi
 
-# Services of the simulator no view needs, left out of its boot on CI: GitHub's
-# xcode-27 runner (3 cores, 7 GB) chokes on a fully booted simulator until no
-# test ever starts (actions/runner-images#15553). The labels are from
-# github.com/mobai-app/simslim (MIT), without its groups for health, devices and
-# assets; gamed, assistantd and sharingd have to stay for the tests to start.
+# Services of the simulator no view needs, left out on CI: GitHub's xcode-27
+# runner (3 cores, 7 GB) chokes on a fully booted simulator until no test ever
+# starts (actions/runner-images#15553). Nothing of this outlasts the boot. The
+# labels are from github.com/mobai-app/simslim (MIT), without its groups for
+# health, devices and assets; gamed, assistantd and sharingd have to stay for
+# the tests to start.
 UNUSED_JOBS=(
   PosterBoard chronod liveactivitiesd navd
   assistant_cdmd assistant_service siriactionsd siriinferenced siriknowledged sirittsd
@@ -99,23 +100,47 @@ UNUSED_JOBS=(
   identityservicesd imdpersistence.IMDPersistenceAgent telephonyutilities.callservicesd
   ap.adprivacyd ap.promotedcontentd feedbackd rtcreportingd geoanalyticsd triald followupd
 )
+SLIM=0
 boot_simulator() {
-  if [ "${CI:-false}" = "true" ] && [[ "$(xcrun simctl help boot 2>&1)" == *--disabled-job* ]]; then
+  SLIM=0
+  if [ "${CI:-false}" = "true" ]; then
     if xcrun simctl boot "$DEVICE_ID" "${UNUSED_JOBS[@]/#/--disabled-job=com.apple.}" >&2; then
+      SLIM=1
       echo "Booted without ${#UNUSED_JOBS[@]} unused services" >&2
       return
     fi
-    echo "::warning::The simulator did not boot without its unused services, so it boots with them" >&2
+    xcrun simctl help boot >&2 || true
     xcrun simctl shutdown "$DEVICE_ID" >&2 || true
   fi
   xcrun simctl boot "$DEVICE_ID" >&2
+}
+# For a simulator that booted with all its services.
+stop_unused_services() {
+  local root job plist plists=()
+  root=$(xcrun simctl list runtimes --json | jq -r --arg id "$RUNTIME" '.runtimes[] | select(.identifier == $id) | .runtimeRoot')
+  for job in "${UNUSED_JOBS[@]}"; do
+    for plist in "$root"/System/Library/Launch{Daemons,Agents}/"com.apple.$job.plist"; do
+      if [ -f "$plist" ]; then
+        plists+=("$plist")
+      fi
+    done
+  done
+  echo "Stopping ${#plists[@]} unused services of $(ps -A | wc -l) processes" >&2
+  if [ "${#plists[@]}" -gt 0 ]; then
+    limited 180 xcrun simctl spawn "$DEVICE_ID" launchctl unload "${plists[@]}" >&2 || echo "launchctl ended with $?" >&2
+    echo "$(ps -A | wc -l) processes left" >&2
+  fi
 }
 wait_for_boot() {
   if ! limited "$BOOT_LIMIT" xcrun simctl bootstatus "$DEVICE_ID" -b; then
     echo "::warning::The simulator did not finish booting, so it boots again with all its services" >&2
     limited "$SIMCTL_LIMIT" xcrun simctl shutdown "$DEVICE_ID" >&2 || true
+    SLIM=0
     xcrun simctl boot "$DEVICE_ID" >&2
     xcrun simctl bootstatus "$DEVICE_ID" -b
+  fi
+  if [ "${CI:-false}" = "true" ] && [ "$SLIM" = 0 ]; then
+    stop_unused_services
   fi
 }
 # Boots while the tests build; the first boot of a fresh simulator takes minutes.
