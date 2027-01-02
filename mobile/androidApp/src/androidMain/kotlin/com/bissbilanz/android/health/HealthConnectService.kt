@@ -6,8 +6,10 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
@@ -20,16 +22,19 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.Period
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
+import kotlin.reflect.KClass
 
-/** A body-weight sample read back out of Health Connect. */
+/** A body-weight sample another app wrote to Health Connect. */
 data class WeightSample(
     val date: String,
     val weightKg: Double,
+    val time: Instant,
 )
 
-/** One night, aggregated from a Health Connect sleep session and its stages. */
+/** One night, aggregated from another app's sleep session and its stages. */
 data class SleepNight(
     val date: String,
     val durationMinutes: Int,
@@ -103,6 +108,7 @@ class HealthConnectService(
                         timeRangeFilter = TimeRangeFilter.after(since),
                     ),
                 ).records
+                .filterNot { it.isOwn() }
                 .map { record ->
                     WeightSample(
                         date =
@@ -111,6 +117,8 @@ class HealthConnectService(
                                 .toLocalDate()
                                 .toString(),
                         weightKg = record.weight.inKilograms,
+                        // As precise as the import ledger keeps it.
+                        time = record.time.truncatedTo(ChronoUnit.MILLIS),
                     )
                 }
         }.onFailure(::report).getOrDefault(emptyList())
@@ -131,12 +139,19 @@ class HealthConnectService(
                         weight = Mass.kilograms(weightKg),
                         time = instant,
                         zoneOffset = zone.rules.getOffset(instant),
-                        metadata = upsertMetadata("weight-$date"),
+                        metadata = upsertMetadata(weightRecordId(date)),
                     ),
                 ),
             )
         }.onFailure(::report).isSuccess
     }
+
+    /** Whether Health Connect holds a weight the app itself wrote for [date]. */
+    suspend fun hasOwnWeight(date: String): Boolean = ownRecordIds(WeightRecord::class, date).contains(weightRecordId(date))
+
+    suspend fun deleteOwnWeight(date: String): Boolean = deleteOwn(WeightRecord::class, weightRecordId(date))
+
+    private fun weightRecordId(date: String) = "weight-$date"
 
     // MARK: - Sleep
 
@@ -152,6 +167,7 @@ class HealthConnectService(
                         timeRangeFilter = TimeRangeFilter.after(since),
                     ),
                 ).records
+                .filterNot { it.isOwn() }
                 .mapNotNull { session -> session.toNight(zone) }
         }.onFailure(::report).getOrDefault(emptyList())
     }
@@ -172,10 +188,55 @@ class HealthConnectService(
                         startZoneOffset = zone.rules.getOffset(bedtime),
                         endTime = wakeTime,
                         endZoneOffset = zone.rules.getOffset(wakeTime),
-                        metadata = upsertMetadata("sleep-$date"),
+                        metadata = upsertMetadata(sleepRecordId(date)),
                     ),
                 ),
             )
+        }.onFailure(::report).isSuccess
+    }
+
+    /** Whether Health Connect holds a night the app itself wrote for [date]. */
+    suspend fun hasOwnSleep(date: String): Boolean = ownRecordIds(SleepSessionRecord::class, date).contains(sleepRecordId(date))
+
+    suspend fun deleteOwnSleep(date: String): Boolean = deleteOwn(SleepSessionRecord::class, sleepRecordId(date))
+
+    private fun sleepRecordId(date: String) = "sleep-$date"
+
+    // MARK: - The app's own records
+
+    private fun Record.isOwn() = metadata.dataOrigin.packageName == context.packageName
+
+    /**
+     * The client ids of the app's own records around [date], a day more on either side for a
+     * night's start and for a phone that changed its time zone. An app may read what it wrote
+     * itself without the read permission.
+     */
+    private suspend fun ownRecordIds(
+        recordType: KClass<out Record>,
+        date: String,
+    ): List<String> {
+        val client = client() ?: return emptyList()
+        val day = LocalDate.parse(date)
+        return runCatching {
+            client
+                .readRecords(
+                    ReadRecordsRequest(
+                        recordType = recordType,
+                        timeRangeFilter = TimeRangeFilter.between(day.minusDays(1).atStartOfDay(), day.plusDays(2).atStartOfDay()),
+                        dataOriginFilter = setOf(DataOrigin(context.packageName)),
+                    ),
+                ).records
+                .mapNotNull { it.metadata.clientRecordId }
+        }.onFailure(::report).getOrDefault(emptyList())
+    }
+
+    private suspend fun deleteOwn(
+        recordType: KClass<out Record>,
+        clientRecordId: String,
+    ): Boolean {
+        val client = client() ?: return false
+        return runCatching {
+            client.deleteRecords(recordType, recordIdsList = emptyList(), clientRecordIdsList = listOf(clientRecordId))
         }.onFailure(::report).isSuccess
     }
 

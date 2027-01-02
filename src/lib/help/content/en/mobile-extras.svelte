@@ -41,12 +41,19 @@
 	<Badge variant="outline">iPhone</Badge>
 	<Badge variant="outline">Android</Badge>
 </h2>
-<p class="mb-6">
+<p class="mb-4">
 	Turn on the health integration in the app's Settings to pull in activity calories automatically —
 	see
 	<a href="/help/goals-maintenance" class="underline">Goals &amp; maintenance calories</a> for how they
 	get credited toward your goal. You grant each permission individually and can revoke it at any time
 	from Apple Health or Health Connect.
+</p>
+<p class="mb-6">
+	Weight and sleep can go both ways: the app takes over what your scale or tracker recorded and
+	writes your own entries back. If a reading is corrected in Apple Health or Health Connect, the
+	entry imported from it follows, unless you have changed it yourself. An entry you delete in the
+	app is not imported again, and when you edit or delete one, what the app wrote to Apple Health or
+	Health Connect for it changes too.
 </p>
 
 <h2 class="mb-3 mt-8 flex items-center gap-2 text-xl font-semibold">

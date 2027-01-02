@@ -21,6 +21,7 @@ import com.bissbilanz.android.chat.ChatOutbox
 import com.bissbilanz.android.chat.ChatRunWatcher
 import com.bissbilanz.android.fasting.FastingManager
 import com.bissbilanz.android.health.HealthExporter
+import com.bissbilanz.android.health.HealthImportLedger
 import com.bissbilanz.android.images.ApiHostAuthInterceptor
 import com.bissbilanz.android.images.LocalImageStore
 import com.bissbilanz.android.images.LocalImageSweeper
@@ -198,6 +199,7 @@ class BissbilanzApplication :
             koin.get<FastingManager>().wipe()
             koin.get<WorkoutStore>().wipe()
             koin.get<RecapArchive>().clear()
+            koin.get<HealthImportLedger>().clear()
         }
         // A diary entry that points at a food still waiting for its bulk upload sends that food first.
         koin.get<SyncManager>().bulkFoodGate = koin.get<BulkFoodUploader>()
@@ -223,23 +225,26 @@ class BissbilanzApplication :
                 }
             }()
         }
-        val publishWeight =
+        // Weights logged elsewhere (web, MCP, iOS) arrive via refresh, not onWeightChanged:
+        // same consumers, or Health Connect, the widget and the watch all keep showing the
+        // last weight entered on this device.
+        val publishWeight: suspend (Set<String>) -> Unit = { edited ->
             inBackground {
                 QuickWeightWidget.updateAllWidgets(this@BissbilanzApplication)
-                healthExporter.exportLatestWeight()
+                healthExporter.exportWeights(edited)
                 wearPublisher.publish()
-            }
+            }()
+        }
         koin.get<WeightRepository>().onWeightChanged = publishWeight
-        // Weights logged elsewhere (web, MCP, iOS) arrive via refresh, not
-        // onWeightChanged — same three consumers, or Health Connect, the widget and
-        // the watch all keep showing the last weight entered on this device.
         koin.get<WeightRepository>().onWeightRefreshed = publishWeight
+        koin.get<SleepRepository>().onSleepChanged = { edited ->
+            inBackground { healthExporter.exportSleep(edited) }()
+        }
 
-        // Goals and sleep are the two things the watch shows that no callback announces:
-        // GoalsRepository and SleepRepository have no onXChanged hook. Observing their
-        // cached flows keeps the watch's rings measured against the current goal and its
-        // Sleep tab on last night, instead of both waiting for the next food log. The
-        // day widgets measure against the same goal.
+        // Goals and sleep reach the watch through their cached flows: observing those keeps
+        // the watch's rings measured against the current goal and its Sleep tab on last
+        // night, instead of both waiting for the next food log. The day widgets measure
+        // against the same goal.
         val wearScope = koin.get<CoroutineScope>()
         wearScope.launch {
             koin
