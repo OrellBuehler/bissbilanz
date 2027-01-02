@@ -16,7 +16,7 @@ export const POST: RequestHandler = signInRoute(async (event) => {
 	rateLimit(`auth:local:${getRequestIp(event)}`, 20, WINDOW_MS);
 
 	const body = await readBody(event.request, localSignInSchema);
-	const destination = destinationFor(body.app);
+	const destination = destinationFor(body);
 	// Guessing one account's password from many addresses.
 	rateLimit(`auth:local:user:${body.username.trim().toLowerCase()}`, 30, WINDOW_MS);
 

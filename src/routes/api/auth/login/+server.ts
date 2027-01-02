@@ -14,6 +14,7 @@ import { rateLimit } from '$lib/server/rate-limit';
 import { noteRateLimited } from '$lib/server/errors';
 import { AuthError } from '$lib/server/local-auth/errors';
 import { requireConfirmation } from '$lib/server/local-auth/confirmation';
+import { returnAddress } from '$lib/auth-rules';
 import { localizeHref } from '$lib/paraglide/runtime';
 import type { RequestHandler } from './$types';
 import { getRequestIp } from '$lib/server/client-ip';
@@ -53,15 +54,19 @@ export const GET: RequestHandler = async (event) => {
 	const challenge = await createCodeChallenge(verifier);
 	const secure = config.app.secureCookies;
 
-	if (isLink || provider.responseMode === 'form_post') {
+	const returnTo = isLink ? undefined : returnAddress(url.searchParams.get('redirect'));
+
+	if (isLink || returnTo || provider.responseMode === 'form_post') {
 		// A form_post provider replies with a cross-site POST, which carries no
 		// SameSite=Lax cookies, so its flow state has to live on the server. Link
-		// flows use the same store so the intent survives either callback shape.
+		// flows and the way back to an assistant use the same store, so they survive
+		// either callback shape.
 		storeWebTransaction(state, {
 			nonce,
 			provider: provider.id,
 			flow: isLink ? 'link' : 'login',
-			userId: isLink ? locals.user!.id : undefined
+			userId: isLink ? locals.user!.id : undefined,
+			returnTo
 		});
 	}
 

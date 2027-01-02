@@ -145,6 +145,41 @@ scenario(
 );
 
 scenario(
+	'back to the assistant that needed the sign-in',
+	async (t) => {
+		const name = username(t);
+		const back = '/api/oauth/authorize?response_type=code&client_id=c&state=a%20b';
+		const send = (path: string, redirect: unknown, options: RequestOptions = {}, app?: string) =>
+			post(
+				t,
+				`/api/auth/local/${path}`,
+				{ username: name, password: PASSWORD, redirect, app },
+				options
+			);
+		await send('register', back, { status: 201 });
+		for (const redirect of [
+			back,
+			`${back}${'x'.repeat(8192 - back.length)}`,
+			`${back}${'x'.repeat(8193 - back.length)}`,
+			`https://evil.example${back}`,
+			`//evil.example${back}`,
+			`/de${back}`,
+			`${back}\n`,
+			`${back}ä`,
+			'/api/oauth/authorize?',
+			'/foods',
+			''
+		]) {
+			await send('login', redirect, { status: 200, note: redirect.slice(0, 80) });
+		}
+		await send('login', 7, { status: 400 });
+		await send('login', null, { status: 400 });
+		await send('login', back, { status: 410 }, 'nothing');
+	},
+	{ refusals: true }
+);
+
+scenario(
 	'passwords hashed by either server',
 	async (t) => {
 		const user = await t.user({ empty: true });
@@ -223,7 +258,12 @@ scenario(
 
 		const second = (body: unknown, cookie?: string, options: RequestOptions = {}) =>
 			post(t, '/api/auth/second-factor', body, { cookie, ...options });
-		const fresh = async () => cookies(t, await login(t, name), 'signin_2fa');
+		const fresh = async (redirect?: string) =>
+			cookies(
+				t,
+				await post(t, '/api/auth/local/login', { username: name, password: PASSWORD, redirect }),
+				'signin_2fa'
+			);
 		const withCode = (cookie: string, steps: number, options: RequestOptions = {}) =>
 			page(t, 'POST', '/api/auth/second-factor', {
 				cookie,
@@ -242,7 +282,7 @@ scenario(
 		await withCode(cookie, -1, { status: 401, note: 'the step that enabled it' });
 		await withCode(cookie, 0);
 		await withCode(cookie, 1, { status: 410, note: 'the ticket is spent' });
-		cookie = await fresh();
+		cookie = await fresh('/api/oauth/authorize?client_id=c&state=a%20b');
 		await withCode(cookie, 0, { status: 401, note: 'replay' });
 		await withCode(cookie, 1);
 

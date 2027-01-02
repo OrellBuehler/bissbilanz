@@ -95,17 +95,18 @@ const SIGNUP_CLOSED = 'signup_closed';
 async function webSignIn(
 	providerId: ProviderConfig['id'],
 	profile: ProviderProfile,
-	locale: string
+	locale: string,
+	returnTo: string | undefined
 ): Promise<Awaited<ReturnType<typeof findOrCreateUserByIdentity>>> {
 	try {
 		return await findOrCreateUserByIdentity(providerId, profile, locale);
 	} catch (e) {
 		if (e instanceof SignupClosedError) {
+			const query = new URLSearchParams({ error: SIGNUP_CLOSED });
+			if (returnTo) query.set('redirect', returnTo);
 			throw redirect(
 				303,
-				localizeHref(`/login?error=${SIGNUP_CLOSED}`, {
-					locale: isLocale(locale) ? locale : baseLocale
-				})
+				localizeHref(`/login?${query}`, { locale: isLocale(locale) ? locale : baseLocale })
 			);
 		}
 		throw e;
@@ -179,18 +180,19 @@ export async function handleWebCallback(input: {
 
 	clearOidcCookies(input.cookies);
 
-	// Only link flows leave a transaction behind; a plain sign-in has none.
+	// A plain sign-in leaves no transaction behind.
 	const transaction = input.state ? consumeWebTransaction(input.state) : undefined;
 	if (transaction?.flow === 'link') {
 		return completeLink(transaction, provider, profile);
 	}
 
-	const user = await webSignIn(provider.id, profile, detectLocale(input.request));
+	const returnTo = transaction?.returnTo;
+	const user = await webSignIn(provider.id, profile, detectLocale(input.request), returnTo);
 
 	const { location } = await completeSignIn({
 		user,
 		method: 'provider',
-		destination: { kind: 'web' },
+		destination: { kind: 'web', returnTo },
 		refreshToken: tokens.refresh_token,
 		cookies: input.cookies
 	});
@@ -260,12 +262,13 @@ export async function handleFormPostCallback(input: {
 		return completeLink(transaction, provider, profile);
 	}
 
-	const user = await webSignIn(provider.id, profile, detectLocale(input.request));
+	const { returnTo } = transaction;
+	const user = await webSignIn(provider.id, profile, detectLocale(input.request), returnTo);
 
 	const { location } = await completeSignIn({
 		user,
 		method: 'provider',
-		destination: { kind: 'web' },
+		destination: { kind: 'web', returnTo },
 		refreshToken: tokens.refresh_token,
 		cookies: input.cookies
 	});

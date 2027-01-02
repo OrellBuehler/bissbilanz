@@ -31,9 +31,10 @@
 	</li>
 </ul>
 <p class="mb-6">
-	You approve each assistant once on a consent screen that names it and where it came from. Revoke
-	access at any time on the web, in the same place under <strong>Connected Applications</strong>.
-	The assistant is locked out immediately.
+	You approve each assistant once on a consent screen that names it and where it came from. If you
+	are not signed in to Bissbilanz in that browser, you sign in first and then get to this screen.
+	Revoke access at any time on the web, in the same place under
+	<strong>Connected Applications</strong>. The assistant is locked out immediately.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">What it can do</h2>

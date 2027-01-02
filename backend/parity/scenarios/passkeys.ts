@@ -80,14 +80,15 @@ const signIn = async (
 	t: Scenario,
 	device: Authenticator,
 	change: Ceremony = {},
-	options: RequestOptions & { cookie?: string } = {}
+	options: RequestOptions & { cookie?: string; redirect?: string } = {}
 ) => {
+	const { redirect, ...rest } = options;
 	const offered = await post(t, '/api/auth/passkey/options');
-	const body = perSide((s) => ({ passkey: device.assert(offered[s].json, change) }));
+	const body = perSide((s) => ({ passkey: device.assert(offered[s].json, change), redirect }));
 	const signed = await post(t, '/api/auth/passkey/login', {
 		raw: body,
 		headers: JSON_TYPE,
-		...options
+		...rest
 	});
 	return { offered, signed, body };
 };
@@ -255,7 +256,12 @@ scenario(
 			headers: { cookie: cookies(t, signed, 'session') }
 		});
 
-		await signIn(t, device, { counter: 5 });
+		await signIn(
+			t,
+			device,
+			{ counter: 5 },
+			{ redirect: '/api/oauth/authorize?client_id=c&state=a%20b' }
+		);
 		await signIn(t, device, { counter: 5 }, { status: 401, note: 'counter standing still' });
 		await signIn(t, device, { counter: 4 }, { status: 401, note: 'counter going back' });
 		await signIn(t, device, {}, { status: 401, note: 'counter back to none' });

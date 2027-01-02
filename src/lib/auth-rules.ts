@@ -11,6 +11,17 @@ export function usernameKey(value: string): string | null {
 	return USERNAME_RE.test(key) ? key : null;
 }
 
+const RETURN_RE = /^\/api\/oauth\/authorize\?[!-~]+$/;
+const RETURN_MAX_LENGTH = 8192;
+
+/**
+ * Where a sign-in leads other than Today: back to the request of an assistant that needed it.
+ * Anything else an address names is ignored, so a link to the sign-in page leads nowhere else.
+ */
+export function returnAddress(value: string | null | undefined): string | undefined {
+	return value && value.length <= RETURN_MAX_LENGTH && RETURN_RE.test(value) ? value : undefined;
+}
+
 /** Why a sign-in or a change to it was refused. The web maps each one to a message. */
 export type AuthErrorCode =
 	| 'invalid_credentials'

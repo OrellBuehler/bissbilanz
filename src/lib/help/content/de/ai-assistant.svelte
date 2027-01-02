@@ -35,7 +35,8 @@
 </ul>
 <p class="mb-6">
 	Du bestätigst jeden Assistenten einmal auf einem Zustimmungsbildschirm, der ihn und seine Herkunft
-	nennt. Entziehe den Zugriff jederzeit im Web, am selben Ort unter
+	nennt. Bist du in diesem Browser nicht bei Bissbilanz angemeldet, meldest du dich zuerst an und
+	kommst dann zu diesem Bildschirm. Entziehe den Zugriff jederzeit im Web, am selben Ort unter
 	<strong>Verbundene Anwendungen</strong>. Der Assistent ist dann sofort ausgesperrt.
 </p>
 

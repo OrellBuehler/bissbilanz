@@ -449,6 +449,11 @@ describe('session-db', () => {
 			expect(sessionId).toBe('xyz789');
 		});
 
+		test('is not taken from a cookie whose name only ends the same', () => {
+			expect(parseSessionCookie('other_session=abc; session=xyz789')).toBe('xyz789');
+			expect(parseSessionCookie('other_session=abc')).toBeNull();
+		});
+
 		test('handles UUID session IDs', () => {
 			const cookieHeader = `session=${TEST_SESSION.id}; Path=/`;
 			const sessionId = parseSessionCookie(cookieHeader);

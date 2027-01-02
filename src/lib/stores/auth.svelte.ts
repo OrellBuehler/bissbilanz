@@ -56,10 +56,12 @@ export async function fetchUser(): Promise<void> {
 	}
 }
 
-export function login(provider?: string): void {
-	window.location.href = provider
-		? `/api/auth/login?provider=${encodeURIComponent(provider)}`
-		: '/api/auth/login';
+/** `redirect` is where the sign-in leads other than Today. */
+export function login(provider?: string, redirect?: string): void {
+	const query = Object.entries({ provider, redirect })
+		.flatMap(([name, value]) => (value ? `${name}=${encodeURIComponent(value)}` : []))
+		.join('&');
+	window.location.href = query ? `/api/auth/login?${query}` : '/api/auth/login';
 }
 
 /**
