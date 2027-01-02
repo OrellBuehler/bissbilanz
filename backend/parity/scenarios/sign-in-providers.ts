@@ -140,11 +140,11 @@ const param = (t: Scenario, step: Step, name: string) =>
 const start = (
 	t: Scenario,
 	provider: Provider,
-	options: RequestOptions & { link?: string; cookie?: string } = {}
+	options: RequestOptions & { link?: string; redirect?: string; cookie?: string } = {}
 ) => {
-	const { link, cookie, headers, ...rest } = options;
+	const { link, redirect, cookie, headers, ...rest } = options;
 	return t.req(null, 'GET', '/api/auth/login', {
-		query: { provider, link },
+		query: { provider, link, redirect },
 		replace: MASKS,
 		status: 302,
 		...rest,
@@ -159,6 +159,7 @@ type SignIn = {
 	token?: (nonce: string) => UpstreamReply;
 	cookie?: string;
 	link?: string;
+	redirect?: string;
 	headers?: Record<string, string>;
 	/** The fields of Apple's form; `state` is filled in. */
 	form?: Record<string, string>;
@@ -170,7 +171,8 @@ let codes = 0;
 /** A whole round trip through a provider, the way the browser makes it. */
 const signIn = async (t: Scenario, answers: Answers, provider: Provider, options: SignIn = {}) => {
 	const code = options.code ?? `code-${++codes}`;
-	const begun = await start(t, provider, { link: options.link, cookie: options.cookie });
+	const { link, redirect } = options;
+	const begun = await start(t, provider, { link, redirect, cookie: options.cookie });
 	for (const side of SIDES) {
 		const nonce = location(begun, side).searchParams.get('nonce')!;
 		const access = `access-${code}`;
@@ -355,6 +357,48 @@ scenario(
 	{ ...all, refusals: true }
 );
 
+const ASSISTANT = '/api/oauth/authorize?response_type=code&client_id=c&state=a%20b&x=%26%2B';
+
+scenario(
+	'back to the assistant that needed the sign-in',
+	async (t) => {
+		const answers = providers(t);
+		for (const provider of ['google', 'infomaniak', 'apple'] as const) {
+			const sub = who(t, `back-${provider}`);
+			const email = `${sub}@example.com`;
+			const person = { claims: { sub, email }, userinfo: { sub, email } };
+			for (const redirect of [
+				ASSISTANT,
+				ASSISTANT.replace('?', '/../evil?'),
+				`https://evil.example${ASSISTANT}`,
+				`//evil.example${ASSISTANT}`,
+				`${ASSISTANT} ä`,
+				'/foods',
+				''
+			]) {
+				await signIn(t, answers, provider, { ...person, redirect });
+			}
+			await signIn(t, answers, provider, {
+				...person,
+				redirect: ASSISTANT,
+				headers: { 'accept-language': 'de' }
+			});
+			await account(t, sub);
+		}
+
+		const google = who(t, 'back-google');
+		const first = await signIn(t, answers, 'google', { claims: { sub: google } });
+		await signIn(t, answers, 'google', {
+			claims: { sub: who(t, 'back-linked') },
+			link: '1',
+			redirect: ASSISTANT,
+			cookie: cookies(t, first, 'session')
+		});
+		compareCalls(t, answers);
+	},
+	all
+);
+
 scenario(
 	'answers a provider gets wrong',
 	async (t) => {
@@ -516,6 +560,7 @@ scenario(
 		});
 		const held = await signIn(t, answers, 'google', {
 			claims,
+			redirect: ASSISTANT,
 			headers: { 'accept-language': 'de' }
 		});
 		await page(t, 'POST', '/api/auth/second-factor', {
@@ -790,6 +835,11 @@ scenario(
 		await signIn(t, answers, 'google', google('nobody@example.com', true, `${sub}-1`));
 		await signIn(t, answers, 'google', {
 			...google('nobody@example.com', true, `${sub}-1`),
+			headers: { 'accept-language': 'de' }
+		});
+		await signIn(t, answers, 'google', {
+			...google('nobody@example.com', true, `${sub}-1`),
+			redirect: ASSISTANT,
 			headers: { 'accept-language': 'de' }
 		});
 		await signIn(t, answers, 'google', google('ALLOWED@example.com', true, `${sub}-2`));

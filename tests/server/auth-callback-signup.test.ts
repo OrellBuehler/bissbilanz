@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('@sentry/sveltekit', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 vi.mock('$lib/server/env', () => ({ config: {} }));
@@ -35,6 +35,7 @@ vi.mock('$lib/server/auth-account', () => {
 	};
 });
 const completeSignIn = vi.hoisted(() => vi.fn());
+const transaction = vi.hoisted((): { returnTo?: string } => ({}));
 vi.mock('$lib/server/local-auth/sign-in', () => ({ completeSignIn }));
 vi.mock('$lib/server/mobile-auth', async (importOriginal) => ({
 	appCallbackUrl: (await importOriginal<typeof import('$lib/server/mobile-auth')>()).appCallbackUrl,
@@ -48,7 +49,7 @@ vi.mock('$lib/server/mobile-auth', async (importOriginal) => ({
 vi.mock('$lib/server/db', () => ({}));
 vi.mock('$lib/server/auth-transactions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth-transactions')>()),
-	consumeWebTransaction: () => ({ flow: 'login', provider: 'google', nonce: 'n' })
+	consumeWebTransaction: () => ({ flow: 'login', provider: 'google', nonce: 'n', ...transaction })
 }));
 
 const { handleWebCallback, handleFormPostCallback, handleMobileCallback } =
@@ -59,6 +60,8 @@ const cookies = { get: vi.fn(() => 'x'), delete: vi.fn(), set: vi.fn() };
 const request = new Request('https://app/api/auth/callback/google', {
 	headers: { 'accept-language': 'de' }
 });
+const ASSISTANT = '/api/oauth/authorize?client_id=c&state=a%20b';
+afterEach(() => void delete transaction.returnTo);
 const web = { providerId: 'google', code: 'c', state: 's', cookies, request, clientAddress: '1' };
 
 describe('a sign-in the sign-up allowlist refuses', () => {
@@ -81,6 +84,18 @@ describe('a sign-in the sign-up allowlist refuses', () => {
 			status: 303,
 			location: expect.stringMatching(/\/login\?error=signup_closed$/)
 		});
+	});
+
+	test('the way back to an assistant stays in the address', async () => {
+		transaction.returnTo = ASSISTANT;
+		for (const callback of [
+			handleWebCallback(web as never),
+			handleFormPostCallback({ ...web, appleUserField: null } as never)
+		]) {
+			const { location } = await callback.catch((err) => err);
+			const query = new URL(location, 'https://app').searchParams;
+			expect(Object.fromEntries(query)).toEqual({ error: 'signup_closed', redirect: ASSISTANT });
+		}
 	});
 
 	test('the mobile callback hands signup_closed and the state back to the app', async () => {
@@ -127,6 +142,11 @@ describe('a provider sign-in ends like every other one', () => {
 		await expect(callback()).rejects.toMatchObject({ location: '/de/login/verify' });
 		expect(completeSignIn).toHaveBeenCalledWith(
 			expect.objectContaining({ user, method: 'provider', destination: { kind: 'web' } })
+		);
+		transaction.returnTo = ASSISTANT;
+		await expect(callback()).rejects.toMatchObject({ location: '/de/login/verify' });
+		expect(completeSignIn).toHaveBeenLastCalledWith(
+			expect.objectContaining({ destination: { kind: 'web', returnTo: ASSISTANT } })
 		);
 	});
 

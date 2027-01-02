@@ -48,6 +48,7 @@ export default defineConfig({
 						TEST_MODE: 'true',
 						TEST_AUTH_TOKEN: 'test-integration-token',
 						LOCAL_ACCOUNTS_ENABLED: 'true',
+						MCP_ENDPOINT_ENABLED: 'true',
 						PORT: '4000'
 					}
 				}

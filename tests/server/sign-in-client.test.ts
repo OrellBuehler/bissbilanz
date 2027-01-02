@@ -67,7 +67,7 @@ describe('passkeys', () => {
 		fetchMock.mockResolvedValueOnce(json({ challenge: 'c' }));
 		fetchMock.mockResolvedValueOnce(json({ location: 'bissbilanz://x', external: true }));
 		startAuthentication.mockResolvedValue({ id: 'key' });
-		expect((await signInWithPasskey('app-1')).ok).toBe(true);
+		expect((await signInWithPasskey({ app: 'app-1' })).ok).toBe(true);
 		expect(startAuthentication).toHaveBeenCalledWith({ optionsJSON: { challenge: 'c' } });
 		expect(sent(0).url).toBe('/api/auth/passkey/options');
 		expect(sent(1)).toMatchObject({

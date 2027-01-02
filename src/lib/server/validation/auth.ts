@@ -38,6 +38,8 @@ export const appleSignInRequestSchema = z
 
 /** The id of the sign-in an app opened on this page; without it the browser signs in. */
 const appSignInId = z.string().min(1).max(128).optional();
+/** The `redirect` of the page's address; `returnAddress` says which ones count. */
+const redirect = z.string().optional();
 const password = z.string().min(1).max(1024);
 const code = z.string().trim().min(6).max(40);
 
@@ -73,9 +75,10 @@ const registration = passkeyRegistration as unknown as z.ZodType<RegistrationRes
 export const localSignInSchema = z.object({
 	username: z.string().min(1).max(256),
 	password,
-	app: appSignInId
+	app: appSignInId,
+	redirect
 });
-export const passkeySignInSchema = z.object({ passkey: assertion, app: appSignInId });
+export const passkeySignInSchema = z.object({ passkey: assertion, app: appSignInId, redirect });
 export const secondFactorSchema = z.object({ code });
 export const confirmationSchema = z.union([
 	z.object({ password }),

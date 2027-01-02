@@ -1,4 +1,4 @@
-import { usernameKey } from '../../../src/lib/auth-rules';
+import { returnAddress, usernameKey } from '../../../src/lib/auth-rules';
 import { isClientIdMetadataUrl, parseClientIdMetadata } from '../../../src/lib/server/oauth-cimd';
 import { randomizer, record, write } from './lib';
 
@@ -103,10 +103,39 @@ const documents: unknown[] = [
 	doc({ client_name: 5, client_uri: {} })
 ];
 
+const authorize = '/api/oauth/authorize?';
+const addresses = [
+	'',
+	authorize,
+	`${authorize}a=b`,
+	`${authorize}response_type=code&state=a%20b&redirect_uri=https%3A%2F%2Fapp.example%2Fcb`,
+	`${authorize}a=b#c`,
+	`${authorize}a=b\n`,
+	`${authorize}a b`,
+	`${authorize}ä`,
+	`${authorize}a\r\nSet-Cookie: x=y`,
+	`${authorize}${'x'.repeat(8192 - authorize.length)}`,
+	`${authorize}${'x'.repeat(8193 - authorize.length)}`,
+	` ${authorize}a=b`,
+	`/${authorize}a=b`,
+	`/de${authorize}a=b`,
+	`https://evil.example${authorize}a=b`,
+	`//evil.example${authorize}a=b`,
+	'/api/oauth/authorize',
+	'/api/oauth/authorize/../../evil?a=b',
+	'/api/oauth/authorizeX?a=b',
+	'/API/oauth/authorize?a=b',
+	'/home'
+];
+
 write('auth', {
 	username: record(
 		usernameKey,
 		names.map((n) => [n] as [string])
+	),
+	returnAddress: record(
+		returnAddress,
+		addresses.map((a) => [a] as [string])
 	),
 	clientURL: record(
 		isClientIdMetadataUrl,
