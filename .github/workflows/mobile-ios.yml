@@ -482,8 +482,8 @@ jobs:
       - name: Set up the Xcode runner
         uses: ./.github/actions/ios-setup
 
-      # Only does something on an image whose iOS 27.0 runtime fell back to a
-      # disk image, where a booted simulator overloads the machine.
+      # Only on an image that mounts the iOS 27.0 runtime as a plain disk image,
+      # where a booted simulator overloads the machine (see the script).
       - name: Repair the iOS 27.0 simulator runtime
         timeout-minutes: 40
         run: ../scripts/ios/reinstall-runtime.sh
