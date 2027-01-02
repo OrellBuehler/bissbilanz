@@ -14,8 +14,9 @@
 		<link rel="icon" href="/favicon.ico" sizes="any" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-		<!-- Applies the appearance setting before first paint; keep in step with $lib/stores/theme.svelte.ts. -->
-		<script nonce="%sveltekit.nonce%">
+		<!-- Applies the appearance setting before first paint; keep in step with
+		$lib/stores/theme.svelte.ts. csp.config.ts allows it by its hash. -->
+		<script>
 			(function () {
 				var pref = 'system';
 				try {

@@ -11,7 +11,7 @@ import (
 
 // limitMemory tells Go how much memory the container has, which it does not look
 // up itself: it would let the heap grow to twice what is in use and be killed for
-// it. The limit is soft. The page server needs the rest. GOMEMLIMIT sets another.
+// it. The limit is soft. GOMEMLIMIT sets another.
 func limitMemory() {
 	if os.Getenv("GOMEMLIMIT") != "" {
 		return
@@ -21,9 +21,6 @@ func limitMemory() {
 		return
 	}
 	limit := container / 10 * 9
-	if os.Getenv("PAGES_COMMAND") != "" {
-		limit = container / 5 * 2
-	}
 	debug.SetMemoryLimit(limit)
 	log.Printf("Memory: aiming at %d of the container's %d MB", limit>>20, container>>20)
 }

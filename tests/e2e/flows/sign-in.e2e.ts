@@ -161,16 +161,17 @@ test('the app’s sign-in page ends in the app’s link', async ({ page }) => {
 	await expect(page.getByRole('alert')).toContainText('This sign-in has expired');
 });
 
-test('a form cannot be sent before the page is ready', async ({ browser, baseURL }) => {
+test('there is no form to send before the page is ready', async ({ browser, page, baseURL }) => {
 	const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
-	const page = await context.newPage();
-	await page.goto('/login');
-	await fillSignIn(page, 'someone');
-	await page.getByLabel('Password', { exact: true }).press('Enter');
-	await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeDisabled();
-	await expect(page).toHaveURL(/\/login$/);
-	await expect(page.locator('form')).toHaveAttribute('method', 'post');
+	const withoutScripts = await context.newPage();
+	for (const address of ['/login', '/login/verify', '/de/login']) {
+		expect((await withoutScripts.goto(address))?.status()).toBe(200);
+		await expect(withoutScripts.locator('form, input')).toHaveCount(0);
+	}
 	await context.close();
+
+	await gotoReady(page, '/login');
+	await expect(page.locator('form')).toHaveAttribute('method', 'post');
 });
 
 test('an administrator merges two accounts of one person', async ({ page }) => {

@@ -2,8 +2,7 @@
 
 Goal: a Go server that replaces the TypeScript backend without anyone noticing. Same routes and
 answers, same database and migrations, same environment, uploads and tokens. Every released app,
-the web app and every MCP client keep working, and going back to the TypeScript server stays
-possible at any time.
+the web app and every MCP client keep working.
 
 How to work on it: `backend/README.md`.
 
@@ -11,22 +10,20 @@ How to work on it: `backend/README.md`.
 
 ```
 client -> Go server (PORT) -> PostgreSQL, uploads, outside services
-                |
-                +-> SvelteKit server: web pages and static files only
 ```
 
-- **In Go:** `/api/*` with MCP, `/token`, `/authorize`, `/.well-known/*`, `/uploads/*`, sign-in,
-  clean-ups, push reminders, widget pushes, AI tasks, chat, food enrichment.
-- **Stays in SvelteKit:** the pages. They are Svelte components rendered on the server and have
-  nothing to gain from Go. The Go server starts their server itself (`PAGES_COMMAND`), on a socket
-  no one else reaches and with `PAGES_ONLY=true`, so that it does no background work. It is
-  restarted when it ends. `PAGES_URL` names one that is already running instead.
-- **Stays in Bun:** the command line tools of `docs/self-hosting.md` (`cli/account.js`,
-  `cli/admin.js`). They are in the image as before.
-- A route Go does not know goes to the SvelteKit server. A test fails when an API route of the
-  original is missing in Go.
-- Two pages need what only the backend knows (`/login?app=…`, `/login/verify`): Go hands it over
-  in internal request headers, which it removes from requests of clients.
+- **In Go:** everything a server does. `/api/*` with MCP, `/token`, `/authorize`, `/.well-known/*`,
+  `/uploads/*`, sign-in, clean-ups, push reminders, widget pushes, AI tasks, chat, food enrichment,
+  and the commands for accounts and admins (`docs/self-hosting.md`).
+- **The web app is files** (`internal/pages`). `bun run build` makes them: the code for the browser,
+  the public pages as finished HTML in both languages, and one empty page for everything behind the
+  sign-in, which the browser fills from the API. No page has a `+page.server.ts`; what one needs
+  from the server it asks for under `/api/`. `scripts/static-pages.ts` puts them into `build/pages`.
+- What only the server can decide before a page is sent is in `pageRedirect`
+  (`internal/hooks/pages.go`, `src/lib/server/page-redirects.ts`): `/` of someone signed in, the old
+  addresses below `/app`, and the ticket of a second factor in a link.
+- A test fails when an API route of the original is missing in Go.
+- The image has no Bun and no `node_modules`, only the image library out of the package of sharp.
 
 ## Why it behaves the same
 
@@ -40,8 +37,8 @@ client -> Go server (PORT) -> PostgreSQL, uploads, outside services
 4. **A review of every part** by someone who did not write it, against the TypeScript code.
 5. **Before the switch:** random requests generated from the validation rules, the existing
    integration tests of the repository against the Go server, the API gate
-   (`scripts/api/verify.sh`), the browser tests of the web app, then the trial on a copy of the
-   production database.
+   (`scripts/api/verify.sh`), the browser tests of the web app, and a trial of both servers on a
+   copy of the production database.
 
 ## The existing database
 
@@ -54,47 +51,35 @@ client -> Go server (PORT) -> PostgreSQL, uploads, outside services
 
 ## State
 
-The live server has run on Go since release 2.10.0 (31 December 2026). Everything is ported and
-reviewed; the TypeScript backend stays as the reference and as the way back.
+The live server has run on Go since release 2.10.0 (31 December 2026). Until the web app became
+files, SvelteKit rendered the pages in a second process, and the image could run the TypeScript
+backend as well. The TypeScript backend stays in the repository as the reference and for
+development.
 
 `bun backend/tools/package-map.ts` lists every file, its place in Go and what depends on what.
 
-## Switching, and back
-
-The image holds both servers and needs no new setting: Go takes the port and starts SvelteKit
-inside the container. A server that updates to 2.10.0 or later switches by itself. To stay on the
-TypeScript backend, set the command below before the update.
-
-After the switch, look at it: open the web app and a phone app, log something, ask over MCP, read
-the container's log and Sentry (below). The next reminder and the next AI task show that the
-background work runs.
-
-Back, when something is wrong:
+## The way back
 
 - **By itself:** a release that does not report healthy is replaced by the previous image.
-- **By hand, without a new image:** set the command of the container to
-  `bun --smol ./build/index.js` (`command:` in the compose file) and recreate it. It runs the
-  TypeScript backend out of the same image.
-- **By hand, with the previous image:** "Rollback" in `docs/release.md`.
+- **By hand:** "Rollback" in `docs/release.md`. Images up to the last one with Bun inside also run
+  the TypeScript backend: `bun --smol ./build/index.js` as the command of the container.
 
 Nothing in the database has to be undone, and nobody is signed out, in either direction. A restored
 dump is not needed and would lose what was logged since.
 
-The switch is all or nothing for background work: with `PAGES_ONLY=true` the SvelteKit server
-runs none. A new job in `src/hooks.server.ts` needs its counterpart in `cmd/server/main.go`.
+A new job in `src/hooks.server.ts` needs its counterpart in `cmd/server/main.go`.
 
 ### Errors in Sentry
 
 Everything stays in the project `bissbilanz`, under the release of the image. The tag `backend` says
-which server reported an error: `go`, `pages` (SvelteKit behind Go) or `typescript` (the way back).
+which server reported an error: `go` or `typescript` (`pages` before the web app became files).
 Search for `is:unresolved backend:go`.
 
 - **An error in a request** names the route, and has the stack down to the line that failed with its
   code, the address, the user agent and the app version. A database error adds the statement, the
   code and the constraint, never the values. Cookies and tokens are not sent, nor the parameters of
   the sign-in routes.
-- **An error in the background** has the tag `job`: a job's name, `startup`, `page-server` when
-  SvelteKit ended and was started again.
+- **An error in the background** has the tag `job`: a job's name, or `startup`.
 - **A crash** (`job:crash`) is reported by the next start, from a file in the container's `/tmp`. It
   is lost when the container is replaced before it starts again. When the kernel ends the server
   for lack of memory, nothing is reported; the uptime monitor and `docker inspect` show it (see
@@ -115,7 +100,7 @@ A line may only have the fields listed in `logged`; all others are dropped befor
 user's among them. Its text is always one of the code, never that of an error, which may quote a
 value. Keep it that way: the privacy policy says what the log contains. Sentry shows `[Filtered]` for
 a field whose value holds a word such as "oauth"; the text of the line still names it. The
-TypeScript server and the page server send no logs.
+TypeScript server sends no logs.
 
 The alert "Email me about new and returning errors" (Sentry, Alerts) covers the environment
 `production` of the server, the web app and the phone apps.
@@ -123,57 +108,18 @@ The alert "Email me about new and returning errors" (Sentry, Alerts) covers the 
 "Email me about outages and error spikes" covers what that one cannot see: the uptime monitor, which
 asks `/api/health` every minute and reports two failures in a row, and more than 20 errors within
 15 minutes. Its environment stays empty, because an outage has none and would not match a rule for
-`production`. A page server that hangs while the API answers is not an outage to this monitor; Go
-replaces it by itself.
+`production`.
 
 ### Memory
 
-The container holds two processes: Go and the page server (60 to 100 MB of its own). Go learns the
-limit of the container at the start and collects garbage more often from two fifths of it on; the
-log says so (`Memory: aiming at 204 of the container's 512 MB`, the limit on the live server since
-January 2027, 256 MB before). `GOMEMLIMIT` sets another value.
+Go learns the limit of the container at the start and collects garbage more often from nine tenths
+of it on; the log says so (`Memory: aiming at 460 of the container's 512 MB`, the limit on the live
+server since January 2027, 256 MB before). `GOMEMLIMIT` sets another value.
 The limit is soft: it bounds the garbage, not what a request really needs. So nothing that grows
 with an account may be held more than once: rows are decoded while they arrive, `/api/foods` writes
 its answer food by food, exports load a few rows at a time, an upload is read once and its files are
 parts of that buffer. In a container of 256 MB, six requests at once against an account with 16,000
 foods, each with a picture, take about 120 MB in Go, ten photos of 6 MB in one upload about 140 MB.
-
-### The trial
-
-`backend/trial/trial.sh`, on a computer with Docker that reaches the server over SSH:
-
-```bash
-git clone --depth 1 https://github.com/OrellBuehler/bissbilanz.git
-bissbilanz/backend/trial/trial.sh --host USER@SERVER
-```
-
-It runs two servers, a PostgreSQL and the comparison at once, which is too much for a small server.
-With `--host` the server only hands out the copy: `pg_dump` runs in the container of its database
-and `tar` in the one of the app, no container is started and no file written there. The copy and the
-settings of the server are on the computer until the end of the trial (with `--keep` until the next
-one). On a server with 4 GB of free memory the script also runs right there, without `--host`, and
-no data leaves it.
-
-It only reads the running server: it dumps the database, copies the pictures and reads the
-container's settings and limits. Then it starts both servers on their own copy, in containers
-without a way out to the internet, compares them and removes everything. It checks:
-
-- Go starts with the real settings, on the real limits (memory, read-only file system, user). Both
-  servers get these limits. One that runs out of memory is started again and the comparison goes on;
-  the report says so, with the memory each server used for every account. Only for Go is that a
-  failure: the TypeScript server goes on with 3 GB, so that there is something to compare with.
-- After the start, every row of both copies is the same: Go migrates nothing the other would not.
-- The reads the apps and the web make, for the 25 busiest accounts (`--users`): foods, recipes and
-  supplements, days, months and ranges, the pictures, the export, the pages, the reading MCP tools.
-- Saves like those of the apps on each of these accounts' own data, a merge of foods, and each export
-  restored into a new account, then every row again.
-- The way back: the TypeScript server on the database the Go server has written to.
-
-The report, printed and written to `bissbilanz-trial-<time>.txt`, names routes, fields and counts,
-no names, ids or values (with `--show` it does). The log of a server that does not start is shown on
-the terminal only. It needs 5 GB of space and 4 GB of free memory (2 GB with an image that is built
-already) and takes about ten minutes. No release may be published while it copies: the restart
-would end it. The built image `bissbilanz-trial` stays.
 
 ## Keeping both the same
 
@@ -196,16 +142,12 @@ Accepted because no client can depend on them:
 - JSON nested more than 10,000 levels deep is refused; the original stops at about 20,000.
 - An `infinity` timestamp written into the database by hand no longer breaks the account export.
 - Requests to other services offer gzip only as compression.
+- `…/__data.json` is a 404: no page has data of its own on the server. Other methods than `GET` and
+  `HEAD` on a page get a plain 405 instead of the HTML error page.
+- A page is the file of the build, with a hash in its policy where the original writes a nonce.
 - A `HEAD` request is answered with the length of the body it would have; the original often says 0.
 
 Differences an operator can notice:
 
-- Two processes run in the container, each with its own database pool: up to twice
-  `DATABASE_POOL_MAX` connections.
-- Go starts a page server that ended again (after 1 to 30 seconds) and replaces one that has not
-  answered for about two minutes. Until then pages answer 502; `/api/health` speaks for the API only.
-- The consent page fetches a client's metadata document itself, so a client named by a URL is asked
-  twice.
-- Go reads no `.env` file from its working directory (Bun does, so the page server still would),
-  trusts extra certificates from `SSL_CERT_FILE` rather than `NODE_EXTRA_CA_CERTS`, and ignores
+- Go reads no `.env` file from its working directory, trusts extra certificates from `SSL_CERT_FILE` rather than `NODE_EXTRA_CA_CERTS`, and ignores
   `REUSE_PORT`, `IPV6_ONLY` and `DEVELOPMENT`.

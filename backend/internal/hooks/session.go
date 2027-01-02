@@ -14,6 +14,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/db"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/report"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/signin"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 )
 
@@ -175,6 +176,14 @@ func session(e *web.Event, resolve web.Resolve) (*web.Response, error) {
 	api_ := strings.HasPrefix(path, "/api/")
 	if api_ {
 		report.Annotate(e.Ctx(), "client.identity", identity(e, cookie != ""))
+	}
+	plain := withoutLanguage(path)
+	if err := pageRedirect(e, plain); err != nil {
+		return nil, err
+	}
+	// An address without a page is a real 404, not a way to the sign-in page.
+	if !isPublic(plain) && e.Locals.User == nil && e.RouteID != "" {
+		return nil, web.Redirect(302, signin.PathFor("/login", e.Locale))
 	}
 	if e.Locals.User != nil && api_ && !isMCPRoute(path) && isWrite(e.Method) {
 		if err := api.RateLimitWrite(e.Locals.User.ID, path); err != nil {

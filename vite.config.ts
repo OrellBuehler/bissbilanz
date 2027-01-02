@@ -1,5 +1,4 @@
 import path from 'node:path';
-import adapter from '@sveltejs/adapter-bun';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { sentrySvelteKit } from '@sentry/sveltekit/vite';
@@ -8,6 +7,8 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import { cspDirectives } from './csp.config.ts';
 import { ocrAssetBase, ocrAssets } from './scripts/ocr-assets.ts';
+import { withStaticPages } from './scripts/static-pages.ts';
+import { HELP_SLUGS } from './src/lib/help/slugs.ts';
 import { sentryRelease } from './src/lib/sentry-release.ts';
 
 // Self-hosted Tesseract assets for the nutrition-label scanner, staged out of
@@ -21,6 +22,12 @@ const ocrBase = ocrAssetBase();
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 const release = sentryRelease(process.env.VITE_APP_VERSION);
 
+// The public pages are finished HTML files in both languages (`prerender` in their +page.ts);
+// everything else is the app's empty page, filled in the browser.
+const publicPages = ['', '/privacy', '/support', '/account-deletion', '/help'].concat(
+	HELP_SLUGS.map((slug) => `/help/${slug}`)
+);
+
 export default defineConfig({
 	server: {
 		port: 4000
@@ -33,20 +40,14 @@ export default defineConfig({
 		// deprecated in favour of #lib subpath imports. A plain Vite alias keeps
 		// the existing `$lib/...` imports working without a codebase-wide rename;
 		// tsconfig.json declares the matching paths for the type checker and Bun.
-		alias: {
-			$lib: path.resolve(import.meta.dirname, 'src/lib'),
-			// Kit and Sentry keep this one out of the server build by its name; the path gets it in.
-			'@opentelemetry/api': path.resolve(
-				import.meta.dirname,
-				'node_modules/@opentelemetry/api/build/esm/index.js'
-			)
-		}
+		alias: { $lib: path.resolve(import.meta.dirname, 'src/lib') }
 	},
 	ssr: {
-		// adapter-bun leaves every package listed in `dependencies` out of the server
-		// build, which then needs all of node_modules (600 MB) at run time. Only the two
-		// with native code stay outside; the Dockerfile installs them by name.
-		noExternal: [/^(?!(sharp|bcrypt)$)/]
+		// tw-animate-css is CSS-only (a `style` export and nothing else): the server
+		// build's externalisation check resolves it like Node would and fails.
+		// postgres must stay bundled: Sentry instruments it at bundle time, but
+		// adapter-bun externalises every package listed in `dependencies`.
+		noExternal: ['tw-animate-css', 'postgres']
 	},
 	plugins: [
 		ocrAssets(),
@@ -70,7 +71,16 @@ export default defineConfig({
 		}),
 		sveltekit({
 			preprocess: vitePreprocess(),
-			adapter: adapter({ precompress: true }),
+			adapter: withStaticPages({ precompress: true }),
+			prerender: {
+				crawl: false,
+				entries: [
+					'/',
+					'/sitemap.xml',
+					...publicPages.flatMap((page) => (page ? [page as `/${string}`] : [])),
+					...publicPages.map((page) => `/de${page}` as const)
+				]
+			},
 			serviceWorker: { register: false },
 			// Poll for a newer deploy so `updated.current` flips while a PWA tab
 			// sits open for days; the root layout then hard-navigates instead of

@@ -16,14 +16,12 @@
 	let recovery = $state(false);
 	let code = $state('');
 	let field = $state<HTMLInputElement | null>(null);
-	let ready = $state(false);
 	let busy = $state(false);
 	let problem = $state<string | null>(null);
 	let expired = $state(false);
 	let appLink = $state<string | null>(null);
 
 	onMount(() => {
-		ready = true;
 		field?.focus();
 	});
 
@@ -102,7 +100,7 @@
 					/>
 				</FormField>
 			{/key}
-			<Button type="submit" size="lg" class="mt-1 w-full" disabled={!ready || busy}>
+			<Button type="submit" size="lg" class="mt-1 w-full" disabled={busy}>
 				{#if busy}<LoaderCircle class="animate-spin" />{/if}
 				{m.signin_verify_submit()}
 			</Button>

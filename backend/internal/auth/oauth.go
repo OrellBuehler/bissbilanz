@@ -167,6 +167,14 @@ func AddAllowedRedirectURI(ctx context.Context, clientID, redirectURI string) (*
 		set, clientID, db.OauthClients.Returning()))
 }
 
+func RemoveAllowedRedirectURI(ctx context.Context, client *db.OauthClientsRow, redirectURI string) (*db.OauthClientsRow, error) {
+	uri := trimSlash(redirectURI)
+	left := slices.DeleteFunc(slices.Clone(client.AllowedRedirectUris), func(allowed string) bool { return allowed == uri })
+	set := db.UpdateSet(db.OauthClients, js.NewObject("allowedRedirectUris", left))
+	return db.One[db.OauthClientsRow](ctx, app.DB(), db.F("update oauth_clients set ? where client_id = ? ?",
+		set, client.ClientID, db.OauthClients.Returning()))
+}
+
 func loopbackKey(uri string) (string, bool) {
 	u, ok := weburl.Parse(uri)
 	if !ok || u.Protocol() != "http:" || !slices.Contains(loopbackHosts, u.Hostname) {

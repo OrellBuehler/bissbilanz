@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Runs the Bun of the production image, which is built against another C library (musl) than
-# the usual one and rounds sin, atan2 and others differently in the last digit. It needs no
-# container: the image's loader starts it right here. Use it for whatever serves as reference.
+# Runs the Bun of the Alpine image, in which the TypeScript server ran in production. It is built
+# against another C library (musl) than the usual one and rounds sin, atan2 and others differently
+# in the last digit. It needs no container: the image's loader starts it right here. Use it for
+# whatever serves as reference.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/../.." && pwd)
 main=$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)")
-image=$(sed -n 's/^FROM \(oven\/bun:[^ ]*\) AS runner$/\1/p' "$here/Dockerfile")
+image=oven/bun:$(cat "$here/.bun-version")-alpine
 loader=ld-musl-$(uname -m).so.1
 dir=$main/backend/.parity/bun-${image##*:}
 if [ ! -d "$dir" ]; then

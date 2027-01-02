@@ -228,6 +228,21 @@ export async function addAllowedRedirectUri(
 	return updated;
 }
 
+export async function removeAllowedRedirectUri(
+	client: OAuthClient,
+	redirectUri: string
+): Promise<OAuthClient> {
+	const normalizedUri = redirectUri.replace(/\/$/, '');
+	const [updated] = await getDB()
+		.update(oauthClients)
+		.set({
+			allowedRedirectUris: client.allowedRedirectUris.filter((uri) => uri !== normalizedUri)
+		})
+		.where(eq(oauthClients.clientId, client.clientId))
+		.returning();
+	return updated;
+}
+
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 function loopbackKey(uri: string): string | undefined {
