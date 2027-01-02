@@ -1,0 +1,1 @@
+ALTER TABLE "user_preferences" ADD COLUMN "show_rating_prompt_widget" boolean DEFAULT true NOT NULL;

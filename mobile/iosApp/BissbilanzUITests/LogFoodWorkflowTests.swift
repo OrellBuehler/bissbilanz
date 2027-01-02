@@ -19,7 +19,7 @@ final class LogFoodWorkflowTests: WorkflowUITestCase {
 
         tap(mealOnToday("Dinner", containing: oats.name), "the Dinner rows")
         tap(dayLogRow(oats.name, calories: oats.calories * 2), "the day log row of 2 servings")
-        tap(element("stepper.plus"), "More on the entry's servings")
+        stepServings(to: 2.5)
         tap(button(labeled: "Save"), "Save on the entry")
         waitFor(dayLogRow(oats.name, calories: oats.calories * 2.5), "the day log row of 2.5 servings")
         back()
@@ -28,11 +28,7 @@ final class LogFoodWorkflowTests: WorkflowUITestCase {
         tap(mealOnToday("Dinner", containing: oats.name), "the Dinner rows")
         let row = dayLogRow(oats.name, calories: oats.calories * 2.5)
         waitFor(row, "the day log row of 2.5 servings")
-        row.swipeLeft()
-        let delete = button(labeled: "Delete")
-        if delete.waitForExistence(timeout: 3) {
-            delete.tap()
-        }
+        swipe(row, andTap: button(labeled: "Delete"))
         waitUntilGone(row, "the deleted row")
         back()
 

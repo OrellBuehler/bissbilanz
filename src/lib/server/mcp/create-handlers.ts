@@ -367,6 +367,7 @@ export const ASSISTANT_PREFERENCE_FIELDS = [
 	'showActivityWidget',
 	'showNotesWidget',
 	'showRecipeSuggestionsWidget',
+	'showRatingPromptWidget',
 	'widgetOrder',
 	'startPage',
 	'favoriteTapAction',

@@ -110,9 +110,11 @@ extension L10n {
     }
 
     static var balanceSourceURL: String {
-        let path = "/home/lebensmittel-und-ernaehrung/ernaehrung/empfehlungen-informationen/"
-            + "schweizer-ernaehrungsempfehlungen.html"
-        return "https://www.blv.admin.ch/blv/\(currentLocale.rawValue)\(path)"
+        localized(
+            "balance_source_url",
+            en: "https://www.blv.admin.ch/en/swiss-dietary-recommendations",
+            de: "https://www.blv.admin.ch/de/ernaehrung-erwachsene"
+        )
     }
 
     static var balanceEmpty: String {

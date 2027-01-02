@@ -1,58 +1,94 @@
 <script lang="ts">
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import HelpShot from '$lib/components/help/HelpShot.svelte';
 </script>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Warum du deine eigene Datenbank aufbaust</h2>
-<p class="mb-6">
-	Bissbilanz liefert keinen Katalog mit Millionen halbrichtiger Einträge mit — du baust stattdessen
-	deine eigene Lebensmitteldatenbank auf. Jedes Lebensmittel, das du einmal hinzufügst, gehört dir,
-	mit deinen Portionsgrössen und den Werten von der Verpackung, die du tatsächlich gekauft hast, und
-	ist danach nur noch einen Tipp entfernt. Barcode-Scan, Etikett-Scan und die Open-Food-Facts-Suche
-	sind dazu da, diesen ersten Eintrag für dich vorzubereiten, nicht ihn zu ersetzen.
+<h2>Warum du deine eigene Datenbank aufbaust</h2>
+<p>
+	Bissbilanz setzt dich nicht vor einen Katalog mit Millionen halbrichtiger Einträge. Du baust dir
+	deine eigene Liste auf. Jedes Lebensmittel, das du einmal hinzufügst, gehört dir, mit deiner
+	Portionsgrösse und den Werten von der Packung, die du wirklich gekauft hast, und ist danach nur
+	einen Tipp entfernt. Das Scannen und die Lebensmitteldatenbanken füllen den ersten Eintrag für
+	dich aus. Nach ein paar Wochen ist das meiste, was du isst, in deiner Liste.
 </p>
-<p class="mb-6">
-	Am schnellsten baust du sie mit einem über MCP verbundenen KI-Assistenten auf (siehe
-	<a href="/help/ai-assistant" class="underline">KI-Assistent</a>): Beschreibe in normaler Sprache,
-	was du gegessen hast, und der Assistent legt die Lebensmittel und Rezepte an und erfasst die
-	Einträge für dich. Nach ein paar Wochen normaler Nutzung ist das meiste, was du regelmässig isst,
-	bereits in deiner eigenen Liste — und genauer als eine generische Datenbank, weil die Werte die
-	sind, die du selbst eingegeben hast.
+<p>
+	Am schnellsten geht es mit einem <a href="/help/ai-assistant">KI-Assistenten</a>: Beschreibe, was
+	du gegessen hast, und er legt die Lebensmittel und Rezepte an und erfasst die Einträge für dich.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Ein Lebensmittel bearbeiten</h2>
-<p class="mb-6">
-	Tippe auf der Seite <strong>Lebensmittel</strong> auf ein beliebiges Lebensmittel, um Name, Marke, Portionsgrösse,
-	Makros, erweiterte Nährstoffe, Barcode und Bild zu bearbeiten. Ein Wert sah nach einem Scan falsch aus?
-	Korrigiere ihn hier — die Änderung betrifft nur deine Kopie, und jeder Eintrag, der bereits den alten
-	Wert verwendet hat, behält ihn (nur neue Einträge nutzen den korrigierten Wert).
+<HelpShot
+	name="foods"
+	alt="Die Seite Lebensmittel mit Suche, Tabs und der Liste"
+	marks={['duplicates', 'menu', 'create', 'search', 'tabs', 'log']}
+>
+	<li>
+		<strong>Doppelte Lebensmittel.</strong> Zeigt Lebensmittel, die nach demselben Produkt aussehen. Im
+		Web steht es im Menü daneben.
+	</li>
+	<li>
+		<strong>Menü.</strong> Wähle mehrere Lebensmittel auf einmal aus, teile Lebensmittel als Paket
+		mit jemandem oder importiere eines. Im Web importierst du hier auch
+		<a href="/help/import-export">Lebensmittel aus einer CSV-Datei</a>.
+	</li>
+	<li><strong>Plus.</strong> Erstellt ein Lebensmittel oder ein Rezept.</li>
+	<li><strong>Suche.</strong> Nach Name, Marke oder Label.</li>
+	<li>
+		<strong>Tabs.</strong> Alle Lebensmittel, zuletzt erfasste, deine Favoriten und was du bewertet hast.
+	</li>
+	<li><strong>Plus in einer Zeile.</strong> Erfasst das Lebensmittel sofort.</li>
+</HelpShot>
+
+<h2>Die Seite eines Lebensmittels</h2>
+<p>Tippe auf ein Lebensmittel, um alles darüber zu sehen.</p>
+
+<HelpShot
+	name="food"
+	alt="Die Seite eines Lebensmittels mit Kalorien, Makros, Bewertung und Nährstoffen"
+	marks={['favorite', 'edit', 'rating', 'log']}
+>
+	<li><strong>Herz.</strong> Macht es zum Favoriten.</li>
+	<li>
+		<strong>Bearbeiten.</strong> Name, Marke, Portionsgrösse, Nährwerte, Barcode, Labels und Foto.
+	</li>
+	<li><strong>Bewertung.</strong> Ein bis fünf Sterne und eine Notiz.</li>
+	<li><strong>Erfassen.</strong> Wähle die Menge und füge es der Mahlzeit hinzu.</li>
+</HelpShot>
+
+<p>
+	Ein Wert sieht nach dem Scannen falsch aus? Bearbeite das Lebensmittel und korrigiere ihn. Das
+	ändert nur deine Kopie, und die Tage, an denen du es schon erfasst hast, sind gleich mit
+	korrigiert. Hat ein Produkt eine neue Rezeptur und die alten Werte stimmten, erstelle besser ein
+	neues Lebensmittel.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Duplikate und Zusammenführen</h2>
-<p class="mb-6">
-	Landet dasselbe Lebensmittel doppelt in deiner Liste — einmal von Hand, einmal aus einem Scan —,
-	markiert ein Banner oben auf der Seite Lebensmittel mögliche Duplikate. Öffne es, um sie
-	zusammenzuführen: Wähle, welches erhalten bleibt, und jeder Tagebucheintrag, jedes Rezept und
-	jeder Favorit, der auf das andere verwiesen hat, wird übernommen, bevor es entfernt wird.
+<h2>Duplikate und Zusammenführen</h2>
+<p>
+	Dasselbe Lebensmittel steht zweimal in deiner Liste? Bissbilanz weist auf der Seite Lebensmittel
+	auf mögliche Duplikate hin. Wähle, welches bleibt, und alle Einträge, Rezepte und Favoriten des
+	anderen ziehen um, bevor es entfernt wird. Um zwei Lebensmittel zusammenzuführen, die nicht
+	erkannt wurden, öffne eines davon und wähle im Menü <strong>Zusammenführen mit…</strong>.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Labels</h2>
-<p class="mb-3">
-	Labels sind kurze englische Wörter dafür, was ein Lebensmittel physisch ist — <em>banana</em>,
-	<em>bread</em>, <em>bottle</em> — auch wenn sein Name auf Deutsch ist. Sie machen die Suche schlauer:
-	Die Suche nach "bread" findet ein Lebensmittel namens "Vollkornbrot", sobald es gelabelt ist. Ein Barcode-Scan
-	füllt sie automatisch aus der Kategorie des Produkts; von Hand bearbeitest du sie im Bearbeitungsformular
-	des Lebensmittels.
+<h2>Labels</h2>
+<p>
+	Labels sind kurze englische Wörter dafür, was ein Lebensmittel ist, zum Beispiel <em>banana</em>,
+	<em>bread</em> oder <em>bottle</em>, auch wenn sein Name deutsch ist. Sie machen die Suche
+	schlauer: «bread» findet das «Vollkornbrot», sobald es dieses Label hat. Und sie sagen dem
+	<a href="/help/meal-plan">Menüplan</a>, was als Gemüse, Hülsenfrüchte oder Fleisch zählt. Ein
+	Barcode-Scan füllt sie aus der Kategorie des Produkts aus, und du kannst sie beim Bearbeiten des
+	Lebensmittels ändern.
 </p>
-<p class="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
+<p class="flex items-center gap-2 text-sm text-muted-foreground">
 	<Badge variant="outline">iPhone</Badge>
-	Visual Intelligence kann ausserdem erkennen, was die Kamera sieht, und es mit einem gelabelten Lebensmittel
-	in deiner Datenbank abgleichen — siehe
-	<a href="/help/mobile-extras" class="underline">iPhone- &amp; Android-Extras</a>.
+	<span>
+		Visual Intelligence kann ausserdem abgleichen, was die Kamera sieht, mit einem Lebensmittel mit
+		Label in deiner Datenbank, siehe
+		<a href="/help/mobile-extras">iPhone- &amp; Android-Extras</a>.
+	</span>
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Fotos</h2>
-<p class="mb-6">
-	Füge einem Lebensmittel im Bearbeitungsformular ein Foto hinzu — es erscheint überall dort, wo das
-	Lebensmittel aufgeführt ist, was es schneller macht, eine lange Liste nach dem richtigen Eintrag
-	zu durchsuchen, als nur Namen zu lesen.
+<h2>Fotos</h2>
+<p>
+	Füge beim Bearbeiten ein Foto hinzu. Es erscheint überall neben dem Lebensmittel, und du findest
+	das richtige schneller, als wenn du Namen liest.
 </p>

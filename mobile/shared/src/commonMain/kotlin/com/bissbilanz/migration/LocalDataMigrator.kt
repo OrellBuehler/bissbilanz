@@ -1046,17 +1046,24 @@ class LocalDataMigrator(
         val prefs = json.decodePreferencesOrNull(row.jsonData) ?: return done
         progress(done, total, STEP_PREFERENCES)
         api.updatePreferences(prefs.toPreferencesUpdate())
-        prefs.toReferencesUpdate()?.let { uploadReferences(it) }
+        prefs.toReferencesUpdate()?.let { uploadNewerPreferences(it, "Nutrient reference values") }
+        prefs.showRatingPromptWidget?.let {
+            uploadNewerPreferences(PreferencesUpdate(showRatingPromptWidget = it), "Rating question on Today")
+        }
         progress(++done, total, STEP_PREFERENCES)
         return done
     }
 
-    private suspend fun uploadReferences(update: PreferencesUpdate) {
+    /** A server older than these keys answers 400, which must not fail the sign-in. */
+    private suspend fun uploadNewerPreferences(
+        update: PreferencesUpdate,
+        what: String,
+    ) {
         try {
             api.updatePreferences(update)
         } catch (e: ApiException) {
             if (e.statusCode != HTTP_STATUS_BAD_REQUEST) throw e
-            errorReporter.captureException(IllegalStateException("Nutrient reference values rejected on sign-in", e))
+            errorReporter.captureException(IllegalStateException("$what rejected on sign-in", e))
         }
     }
 

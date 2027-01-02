@@ -163,7 +163,7 @@
 	"mealplan_uncounted": "{count} entries without a food are left out.",
 	"mealplan_uncounted_one": "1 entry without a food is left out.",
 	"mealplan_balance_source": "Source: Swiss dietary recommendations 2024, FSVO and SSN",
-	"mealplan_balance_source_url": "https://www.blv.admin.ch/blv/en/home/lebensmittel-und-ernaehrung/ernaehrung/empfehlungen-informationen/schweizer-ernaehrungsempfehlungen.html",
+	"mealplan_balance_source_url": "https://www.blv.admin.ch/en/swiss-dietary-recommendations",
 	"mealplan_balance_empty": "Plan dishes from your foods and recipes first.",
 	"mealplan_fill": "Fill the gaps",
 	"mealplan_gaps": "Week {week} · {count} gaps",

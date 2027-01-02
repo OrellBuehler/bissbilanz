@@ -38,6 +38,7 @@ async function refresh() {
 				showActivityWidget: p.showActivityWidget,
 				showNotesWidget: p.showNotesWidget,
 				showRecipeSuggestionsWidget: p.showRecipeSuggestionsWidget,
+				showRatingPromptWidget: p.showRatingPromptWidget,
 				widgetOrder: p.widgetOrder,
 				mealOrder: p.mealOrder,
 				startPage: p.startPage,

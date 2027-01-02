@@ -163,7 +163,7 @@
 	"mealplan_uncounted": "{count} Einträge ohne Lebensmittel sind nicht dabei.",
 	"mealplan_uncounted_one": "1 Eintrag ohne Lebensmittel ist nicht dabei.",
 	"mealplan_balance_source": "Quelle: Schweizer Ernährungsempfehlungen 2024, BLV und SGE",
-	"mealplan_balance_source_url": "https://www.blv.admin.ch/blv/de/home/lebensmittel-und-ernaehrung/ernaehrung/empfehlungen-informationen/schweizer-ernaehrungsempfehlungen.html",
+	"mealplan_balance_source_url": "https://www.blv.admin.ch/de/ernaehrung-erwachsene",
 	"mealplan_balance_empty": "Plane zuerst Gerichte aus deinen Lebensmitteln und Rezepten.",
 	"mealplan_fill": "Lücken füllen",
 	"mealplan_gaps": "KW {week} · {count} Lücken",

@@ -38,6 +38,8 @@ jobs:
               - 'tests/fixtures/shared/**'
               - 'tests/fixtures/sync/**'
               - 'analytics-parity/**'
+              - 'static/help/**'
+              - 'src/lib/help/shots/**'
               - '.github/workflows/mobile-android.yml'
 
   build:
@@ -153,7 +155,8 @@ jobs:
         run: ./gradlew shared:verifySqlDelightMigration
 
       # The unit tests, with the screenshot tests compared against the committed goldens
-      # (mobile/androidApp/src/test/screenshots/): a changed pixel fails the step.
+      # (mobile/androidApp/src/test/screenshots/ and the help center's static/help/): a changed
+      # pixel fails the step.
       - name: Run Android unit and screenshot tests
         run: ./gradlew androidApp:verifyRoborazziDebug
 
@@ -161,8 +164,8 @@ jobs:
       - name: Check for orphaned screenshot goldens
         run: |
           orphans=$(comm -23 \
-            <(find androidApp/src/test/screenshots -name '*.png' | sort) \
-            <(jq -r '.results[].golden_file_path' androidApp/build/test-results/roborazzi/debug/results-summary.json | sed "s|^$PWD/||" | sort))
+            <(find androidApp/src/test/screenshots ../static/help -name '*.png' -exec realpath {} + | sort) \
+            <(jq -r '.results[].golden_file_path' androidApp/build/test-results/roborazzi/debug/results-summary.json | xargs -d '\n' realpath -m | sort))
           if [ -n "$orphans" ]; then
             echo "::error::Goldens no screenshot test captures, delete them:"
             echo "$orphans"

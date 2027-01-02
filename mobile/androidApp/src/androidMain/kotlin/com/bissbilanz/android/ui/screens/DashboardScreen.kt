@@ -117,6 +117,7 @@ import com.bissbilanz.android.util.formatHeaderDay
 import com.bissbilanz.android.util.formatShortDate
 import com.bissbilanz.android.util.millisUntilNextDay
 import com.bissbilanz.android.util.resolveDashboardSections
+import com.bissbilanz.android.util.showsRatingPrompt
 import com.bissbilanz.android.widget.DayOverviewWidgetReceiver
 import com.bissbilanz.chat.ChatDomain
 import com.bissbilanz.mealplan.plannedCalories
@@ -226,7 +227,8 @@ fun DashboardScreen(navController: NavController) {
     }
 
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-    LaunchedEffect(today) { ratingPrompt.show(today) }
+    val asksForRating = prefs.showsRatingPrompt
+    LaunchedEffect(today, asksForRating) { if (asksForRating) ratingPrompt.show(today) }
 
     val tipStore: TipStore = koinInject()
     val tipFoodLoggedCount by tipStore.foodLoggedCount.collectAsStateWithLifecycle()
@@ -410,7 +412,7 @@ fun DashboardScreen(navController: NavController) {
                         ),
                 )
 
-                ratingQuestion?.takeIf { selectedDate == today }?.let { question ->
+                ratingQuestion?.takeIf { asksForRating && selectedDate == today }?.let { question ->
                     Spacer(modifier = Modifier.height(Dimens.CardGap))
                     RatingPromptCard(
                         question = question,

@@ -12,6 +12,7 @@
 		water: boolean;
 		activity: boolean;
 		notes: boolean;
+		ratingPrompt: boolean;
 	};
 </script>
 
@@ -125,8 +126,11 @@
 			}));
 	});
 
+	// "How was it?" has a row and a switch but no place in the order, so it counts
+	// beside the sections.
 	const shownCount = $derived(
-		widgetOrder.filter((w) => !TOGGLES[w.key] || visibility[TOGGLES[w.key].key]).length
+		widgetOrder.filter((w) => !TOGGLES[w.key] || visibility[TOGGLES[w.key].key]).length +
+			(visibility.ratingPrompt ? 1 : 0)
 	);
 
 	// While a section is dragged the bottom sheet must not follow the pointer.
@@ -147,7 +151,7 @@
 	label={m.ledger_settings_dashboard_layout()}
 	value={m.ledger_settings_count_of({
 		count: String(shownCount),
-		total: String(widgetOrder.length)
+		total: String(widgetOrder.length + 1)
 	})}
 	chevron
 	onclick={() => (open = true)}
@@ -159,6 +163,20 @@
 	description={m.ledger_settings_dashboard_layout_desc()}
 >
 	<div data-vaul-no-drag={sorting ? '' : undefined}>
+		<div class="flex min-h-15 items-center gap-2 border-b border-hairline">
+			<span class="-ml-2 size-9 shrink-0"></span>
+			<div class="flex min-w-0 flex-1 flex-col gap-0.5 py-2.5">
+				<label for="widget-rating-prompt" class="type-body text-ink">
+					{m.ledger_rating_prompt_title()}
+				</label>
+				<span class="type-label text-ink-secondary">{m.ledger_settings_rating_prompt_desc()}</span>
+			</div>
+			<Switch
+				id="widget-rating-prompt"
+				checked={visibility.ratingPrompt}
+				onCheckedChange={(v) => onSavePreference('showRatingPromptWidget', v)}
+			/>
+		</div>
 		<SortableList.Root
 			gap={0}
 			modules={[autoScroll()]}

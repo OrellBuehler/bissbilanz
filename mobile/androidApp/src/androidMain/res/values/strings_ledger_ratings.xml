@@ -25,6 +25,7 @@
     <!-- Today: the question about yesterday. -->
     <string name="rating_prompt_title">How was it?</string>
     <string name="rating_prompt_dismiss">Don\'t ask about %1$s again</string>
+    <string name="rating_prompt_setting_desc">Asks about yesterday\'s biggest meal without a rating. Always at the top.</string>
     <string name="rating_saved">%1$s: %2$d of 5 stars</string>
     <string name="rating_add_note">Add note</string>
 

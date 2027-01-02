@@ -246,6 +246,7 @@ class PreferencesRepository(
             showActivityWidget = update.showActivityWidget ?: update.showDayPropertiesWidget ?: current.showActivityWidget,
             showNotesWidget = update.showNotesWidget ?: update.showDayPropertiesWidget ?: current.showNotesWidget,
             showRecipeSuggestionsWidget = update.showRecipeSuggestionsWidget ?: current.showRecipeSuggestionsWidget,
+            showRatingPromptWidget = update.showRatingPromptWidget ?: current.showRatingPromptWidget,
             widgetOrder = update.widgetOrder?.map { it.value } ?: current.widgetOrder,
             mealOrder = update.mealOrder ?: current.mealOrder,
             startPage = update.startPage?.value ?: current.startPage,

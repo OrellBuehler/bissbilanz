@@ -58,6 +58,7 @@
 		"showFavoritesWidget": true,
 		"showMealBreakdownWidget": true,
 		"showNotesWidget": true,
+		"showRatingPromptWidget": true,
 		"showRecipeSuggestionsWidget": true,
 		"showSleepWidget": true,
 		"showSupplementsWidget": true,

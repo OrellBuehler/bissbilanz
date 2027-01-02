@@ -29,6 +29,7 @@ func build(t *testing.T) string {
 	}
 	for name, content := range map[string]string{
 		"client/robots.txt":                    "User-agent: *",
+		"client/foods/rice.png":                "a picture",
 		"client/_app/version.json":             `{"version":"1"}`,
 		"client/_app/version.json.gz":          "gzipped",
 		"client/_app/version.json.br":          "brotli",
@@ -178,6 +179,9 @@ func TestFiles(t *testing.T) {
 	}
 	if r := get("GET", "/robots.txt", "Range", "bytes=0-3"); r.StatusCode != http.StatusPartialContent || body(t, r) != "User" {
 		t.Errorf("a part of robots.txt: %d", r.StatusCode)
+	}
+	if r := get("GET", "/foods/rice.png"); r.Header.Get("Content-Type") != "image/png" || body(t, r) != "a picture" {
+		t.Errorf("a file below a route with a parameter: %v", r.Header)
 	}
 	if r := get("GET", "/sitemap.xml"); r.StatusCode != 200 || body(t, r) != "<urlset/>" {
 		t.Errorf("sitemap.xml: %d", r.StatusCode)

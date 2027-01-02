@@ -89,6 +89,23 @@ class WorkflowUITestCase: XCTestCase {
         element.tap()
     }
 
+    /// Taps [element] until [result] shows, three times at most. The simulator sometimes loses a tap:
+    /// in the recording the button is pressed, but its action never runs.
+    func tap(
+        _ element: XCUIElement,
+        _ description: String,
+        toShow result: XCUIElement,
+        _ resultDescription: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        for _ in 0 ..< 3 {
+            tap(element, description, file: file, line: line)
+            if result.waitForExistence(timeout: 5) { return }
+        }
+        fail("\(resultDescription) to appear", timeout: 15, file: file, line: line)
+    }
+
     /// Swipes up until [element] can be tapped, for rows further down a long screen. A row under
     /// the tab bar counts as hittable, but the tap lands on the bar and switches the tab.
     func scrollTo(_ element: XCUIElement, _ description: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -99,6 +116,19 @@ class WorkflowUITestCase: XCTestCase {
         }
         if !isTappable(element) {
             fail("\(description) to scroll into view", timeout: 0, file: file, line: line)
+        }
+    }
+
+    /// Swipes [row] to the left and taps [action] under it; a full swipe runs the action by itself
+    /// and takes the row away. The simulator sometimes loses a swipe (in the recording the row
+    /// does not move at all), so a row that shows no action is swiped again, three times at most.
+    func swipe(_ row: XCUIElement, andTap action: XCUIElement) {
+        for _ in 0 ..< 3 where row.exists {
+            row.swipeLeft()
+            if action.waitForExistence(timeout: 3) {
+                action.tap()
+                return
+            }
         }
     }
 
@@ -347,11 +377,27 @@ class WorkflowUITestCase: XCTestCase {
         type(food.name, into: app.textFields["foodSearch.field"], "the Log food search field")
         tap(button(labeled: "All foods"), "the All foods tab")
         tap(button(labelStartingWith: "\(food.name), "), "the row of \(food.name)")
-        for _ in 0 ..< Int(((servings - 1) / 0.25).rounded()) {
-            tap(element("stepper.plus"), "More on the row's servings")
+        // The Add button names the amount, so it only matches once the stepper reads the servings.
+        func addButton(_ servings: Double) -> XCUIElement {
+            button(labeled: "Add \(number(food.servingSize * servings)) g")
         }
-        // The Add button names the amount, so it only matches once the stepper reads [servings].
-        tap(button(labeled: "Add \(number(food.servingSize * servings)) g"), "Add for \(number(servings)) servings")
+        for next in stride(from: 1.25, through: servings, by: 0.25) {
+            tap(
+                element("stepper.plus"), "More on the row's servings",
+                toShow: addButton(next), "Add for \(next) servings"
+            )
+        }
+        tap(addButton(servings), "Add for \(number(servings)) servings")
+    }
+
+    /// One tap on More beside the servings field of a form, which takes it to [servings].
+    func stepServings(to servings: Double, file: StaticString = #filePath, line: UInt = #line) {
+        let stepped = NSPredicate(format: "label == %@ AND value == %@", "Servings", number(servings))
+        tap(
+            element("stepper.plus"), "More on the servings",
+            toShow: element(matching: stepped), "the servings of \(number(servings))",
+            file: file, line: line
+        )
     }
 
     func closeLogFood() {

@@ -53,7 +53,7 @@ func updateGoals(ctx context.Context, userID string, args any) (any, error) {
 var assistantPreferenceFields = []string{
 	"showChartWidget", "showFavoritesWidget", "showSupplementsWidget", "showWeightWidget",
 	"showMealBreakdownWidget", "showTopFoodsWidget", "showSleepWidget", "showFastingWidget", "showWaterWidget",
-	"showActivityWidget", "showNotesWidget", "showRecipeSuggestionsWidget", "widgetOrder", "startPage",
+	"showActivityWidget", "showNotesWidget", "showRecipeSuggestionsWidget", "showRatingPromptWidget", "widgetOrder", "startPage",
 	"favoriteTapAction", "favoriteMealAssignmentMode", "favoriteMealTimeframes", "mealOrder", "pinnedInsights",
 	"visibleNutrients", "waterGoalMl", "activityGoalAdjustment", "activityCreditPercent", "todayHeroFigure",
 	"nutrientReferenceSet", "customNutrientReferences",

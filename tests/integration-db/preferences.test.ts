@@ -150,6 +150,19 @@ describe('preferences chat approvals (integration)', () => {
 	});
 });
 
+describe('preferences showRatingPromptWidget (integration)', () => {
+	it('is on by default and stays off through other updates once switched off', async () => {
+		const { updatePreferences, getPreferences } = await import('$lib/server/preferences');
+
+		await updatePreferences(userId, { showChartWidget: true });
+		expect((await getPreferences(userId))?.showRatingPromptWidget).toBe(true);
+
+		await updatePreferences(userId, { showRatingPromptWidget: false });
+		await updatePreferences(userId, { showWeightWidget: false });
+		expect((await getPreferences(userId))?.showRatingPromptWidget).toBe(false);
+	});
+});
+
 describe('preferences todayHeroFigure (integration)', () => {
 	it('defaults to remaining, stores a choice and keeps it through other updates', async () => {
 		const { updatePreferences, getPreferences } = await import('$lib/server/preferences');

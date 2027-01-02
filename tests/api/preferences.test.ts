@@ -34,6 +34,7 @@ const REAL_DEFAULT_PREFERENCES = {
 	showActivityWidget: true,
 	showNotesWidget: true,
 	showRecipeSuggestionsWidget: true,
+	showRatingPromptWidget: true,
 	widgetOrder: [
 		'fasting',
 		'water',

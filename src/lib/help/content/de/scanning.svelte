@@ -1,31 +1,70 @@
-<h2 class="mb-3 mt-8 text-xl font-semibold">Barcode scannen</h2>
-<p class="mb-6">
-	Tippe auf die Scan-Schaltfläche im Dashboard oder auf <strong>Scannen</strong> bei einem Tag im Verlauf,
-	um die Kamera zu öffnen. Richte sie auf den Barcode eines verpackten Produkts — ist es bereits in deiner
-	Lebensmitteldatenbank, kannst du es direkt erfassen; andernfalls sucht Bissbilanz es bei Open Food Facts
-	und füllt ein neues Lebensmittel mit Name, Portionsgrösse und Nährwerten vor, die du prüfen und speichern
-	kannst.
+<script lang="ts">
+	import HelpShot from '$lib/components/help/HelpShot.svelte';
+</script>
+
+<h2>Barcode scannen</h2>
+<p>
+	Die Schaltfläche zum Scannen steht bei <strong>Essen erfassen</strong> neben der Suche. Richte die Kamera
+	auf den Barcode eines verpackten Produkts. Ist es schon in deiner Lebensmitteldatenbank, kannst du es
+	direkt erfassen. Sonst sucht Bissbilanz es bei Open Food Facts und füllt ein neues Lebensmittel aus,
+	das du prüfst und speicherst.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Nährwertetikett scannen</h2>
-<p class="mb-6">
-	Nutze beim Hinzufügen oder Bearbeiten eines Lebensmittels <strong>Etikett scannen</strong>, um die
-	Nährwerttabelle auf der Verpackung zu fotografieren, statt jede Zahl von Hand einzutippen. Der
-	Scan läuft vollständig auf deinem Gerät — es wird nichts hochgeladen — und überträgt Kalorien,
-	Makros und die erkannten erweiterten Nährstoffe ins Formular, wo du sie vor dem Speichern prüfen
-	und korrigieren kannst.
+<h2>Nährwerttabelle scannen</h2>
+<p>
+	Das Produkt ist nicht bei Open Food Facts? Erstelle das Lebensmittel selbst und lass die Kamera
+	die Nährwerttabelle lesen.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Open Food Facts durchsuchen</h2>
-<p class="mb-6">
-	Kein Barcode zum Scannen oder das Produkt ist nicht verpackt? Suche danach auf der Seite
-	<strong>Lebensmittel</strong> — finden sich weniger als eine Handvoll eigener Lebensmittel, erscheinen
-	darunter Ergebnisse von Open Food Facts. Tippe auf eines, um ein neues Lebensmittel genauso vorauszufüllen
-	wie beim Barcode-Scan.
+<HelpShot
+	name="new-food"
+	alt="Das Formular für ein neues Lebensmittel mit der Schaltfläche zum Scannen des Etiketts"
+	marks={['label', 'barcode', 'per', 'save']}
+>
+	<li>
+		<strong>Etikett scannen.</strong> Fotografiere die Nährwerttabelle auf der Verpackung. Das Foto wird
+		auf deinem Gerät gelesen und nie hochgeladen. Kalorien, Makros und die erkannten Nährstoffe kommen
+		ins Formular.
+	</li>
+	<li>
+		<strong>Barcode.</strong> Scanne ihn auch gleich, dann genügt er beim nächsten Mal.
+	</li>
+	<li>
+		<strong>Werte pro.</strong> Wähle, ob die Zahlen auf der Packung für eine Portion oder für 100 g gelten.
+	</li>
+	<li>
+		<strong>Speichern.</strong> Prüfe die Zahlen zuerst, beim Scannen kann eine falsch gelesen werden.
+	</li>
+</HelpShot>
+
+<h2>Lebensmittel ohne Barcode</h2>
+<p>
+	Reis, Äpfel oder Brot haben keinen Barcode. Suche sie bei Essen erfassen: Zuerst kommen deine
+	eigenen Lebensmittel, dann die Schweizer Nährwertdatenbank, danach Produkte, die andere
+	gespeichert haben, und Open Food Facts.
 </p>
-<p class="mb-6">
-	In beiden Fällen landen die gespeicherten Werte als Kopie in <em>deiner</em>
-	Lebensmitteldatenbank — im Abschnitt
-	<a href="/help/food-database" class="underline">Deine Lebensmitteldatenbank</a> erfährst du, warum,
-	und wie du einen falschen Wert korrigierst.
+
+<HelpShot
+	name="swiss-foods"
+	alt="Eine Suche nach Reis mit eigenen Lebensmitteln und Treffern der Schweizer Nährwertdatenbank"
+	marks={['own', 'source', 'add']}
+>
+	<li><strong>Deine eigenen Lebensmittel</strong> stehen zuoberst.</li>
+	<li>
+		<strong>Schweizer Nährwertdatenbank.</strong> Werte für Grundnahrungsmittel, wie sie in der
+		Schweiz gegessen werden, vom Bundesamt für Lebensmittelsicherheit und Veterinärwesen (<a
+			href="https://naehrwertdaten.ch/de/"
+			target="_blank"
+			rel="noopener noreferrer">naehrwertdaten.ch</a
+		>). Sie gelten pro 100 g und enthalten auch Vitamine und Mineralstoffe.
+	</li>
+	<li>
+		<strong>Plus.</strong> Speichert das Lebensmittel in deiner Liste und erfasst es.
+	</li>
+</HelpShot>
+
+<p>
+	Woher die Werte auch kommen, sie werden in <em>deine</em> Lebensmitteldatenbank kopiert. Warum das
+	so ist und wie du einen falschen Wert korrigierst, steht unter
+	<a href="/help/food-database">Deine Lebensmitteldatenbank</a>.
 </p>
