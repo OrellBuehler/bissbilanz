@@ -32,6 +32,9 @@ RUN --mount=type=secret,id=sentry_auth_token \
 # The command line tools of docs/self-hosting.md: accounts, admins.
 RUN bun build scripts/account.ts scripts/admin.ts --target=bun --outdir=cli
 
+# drizzle-kit alone reads the snapshots.
+RUN rm drizzle/meta/*_snapshot.json
+
 RUN echo "GIT_HASH=${GIT_HASH}" > /app/version.txt && \
     echo "BUILD_TIMESTAMP=${BUILD_TIMESTAMP}" >> /app/version.txt
 
@@ -47,11 +50,18 @@ RUN go build -trimpath -ldflags="-s -w" -o /server ./cmd/server
 # What is left goes into the image: error reports show the lines around each frame.
 RUN find . -type f \( ! -name '*.go' -o -name '*_test.go' \) -delete
 
-# Production deps - install only production dependencies
-FROM oven/bun:1.4.2-alpine AS prod-deps
+# The server build has its packages inside. Only the two with native code are loaded from
+# node_modules (`ssr.noExternal` in vite.config.ts), and the backend takes sharp's image library.
+FROM oven/bun:1.4.2-alpine AS native-deps
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
+WORKDIR /native
+RUN cd /app && tar -c \
+        node_modules/sharp node_modules/@img/colour node_modules/@img/*linuxmusl* \
+        node_modules/detect-libc node_modules/semver \
+        node_modules/bcrypt node_modules/node-gyp-build \
+    | tar -x -C /native
 
 # Production stage - minimal runtime
 FROM oven/bun:1.4.2-alpine AS runner
@@ -74,7 +84,7 @@ RUN addgroup --system --gid 1001 nodejs && \
 COPY --from=builder --chown=sveltekit:nodejs /app/build ./build
 COPY --from=builder --chown=sveltekit:nodejs /app/cli ./cli
 COPY --from=builder --chown=sveltekit:nodejs /app/package.json ./
-COPY --from=prod-deps --chown=sveltekit:nodejs /app/node_modules ./node_modules
+COPY --from=native-deps --chown=sveltekit:nodejs /native/node_modules ./node_modules
 COPY --from=builder --chown=sveltekit:nodejs /app/drizzle ./drizzle
 COPY --from=builder --chown=sveltekit:nodejs /app/version.txt ./
 COPY --from=backend /server ./server

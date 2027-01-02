@@ -28,7 +28,7 @@ Bissbilanz is a food tracking application that allows users to:
 - **Database:** PostgreSQL
 - **ORM:** Drizzle ORM with drizzle-kit
 - **Authentication:** OIDC (Infomaniak, Google, Apple), optional local accounts (Argon2id through `Bun.password`), passkeys (`@simplewebauthn/server` and `/browser`), TOTP (own code, RFC 6238)
-- **Deployment:** @sveltejs/adapter-bun (config lives in `vite.config.ts`, there is no `svelte.config.js`; CSP directives in `csp.config.ts`; public env vars declared in `src/env.ts`). It assumes https and reads the host from the `Host` header, so set `ORIGIN` when running `bun build/index.js` over plain http; `BODY_SIZE_LIMIT` and `CONNECTION_IDLE_TIMEOUT` are its env names
+- **Deployment:** @sveltejs/adapter-bun (config lives in `vite.config.ts`, there is no `svelte.config.js`; CSP directives in `csp.config.ts`; public env vars declared in `src/env.ts`). It assumes https and reads the host from the `Host` header, so set `ORIGIN` when running `bun build/index.js` over plain http; `BODY_SIZE_LIMIT` and `CONNECTION_IDLE_TIMEOUT` are its env names. The server build contains its packages, so the image has no `node_modules` besides those with native code (`sharp`, `bcrypt`): another one of that kind goes into `ssr.noExternal` in `vite.config.ts` and into the `native-deps` stage of the `Dockerfile`
 
 ### UI & Styling
 

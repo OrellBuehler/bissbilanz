@@ -33,14 +33,20 @@ export default defineConfig({
 		// deprecated in favour of #lib subpath imports. A plain Vite alias keeps
 		// the existing `$lib/...` imports working without a codebase-wide rename;
 		// tsconfig.json declares the matching paths for the type checker and Bun.
-		alias: { $lib: path.resolve(import.meta.dirname, 'src/lib') }
+		alias: {
+			$lib: path.resolve(import.meta.dirname, 'src/lib'),
+			// Kit and Sentry keep this one out of the server build by its name; the path gets it in.
+			'@opentelemetry/api': path.resolve(
+				import.meta.dirname,
+				'node_modules/@opentelemetry/api/build/esm/index.js'
+			)
+		}
 	},
 	ssr: {
-		// tw-animate-css is CSS-only (a `style` export and nothing else): the server
-		// build's externalisation check resolves it like Node would and fails.
-		// postgres must stay bundled: Sentry instruments it at bundle time, but
-		// adapter-bun externalises every package listed in `dependencies`.
-		noExternal: ['tw-animate-css', 'postgres']
+		// adapter-bun leaves every package listed in `dependencies` out of the server
+		// build, which then needs all of node_modules (600 MB) at run time. Only the two
+		// with native code stay outside; the Dockerfile installs them by name.
+		noExternal: [/^(?!(sharp|bcrypt)$)/]
 	},
 	plugins: [
 		ocrAssets(),
