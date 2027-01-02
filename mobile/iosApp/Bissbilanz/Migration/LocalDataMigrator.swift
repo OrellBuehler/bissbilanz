@@ -203,6 +203,7 @@ final class LocalDataMigrator {
         // account's photos into the next.
         LocalImageStore.clear()
         RecapArchive.standard.clear()
+        HealthImportLedger.clear()
         defaults.removeObject(forKey: Self.normalizedMarkerKey)
         MovedFromServer.forget(in: defaults)
         defaults.removeObject(forKey: PreferencesRepository.claudeCapabilityKey)

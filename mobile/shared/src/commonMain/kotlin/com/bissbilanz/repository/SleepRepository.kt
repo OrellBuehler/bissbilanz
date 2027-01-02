@@ -19,6 +19,7 @@ import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.isTempId
 import com.bissbilanz.util.jsonKeys
 import com.bissbilanz.util.newTempId
+import com.bissbilanz.util.runHook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 class SleepRepository(
     private val api: BissbilanzApi,
@@ -37,6 +39,13 @@ class SleepRepository(
     private val errorReporter: ErrorReporter,
     private val appModeManager: AppModeManager,
 ) {
+    /**
+     * Fired after every change to the cached nights, a server refresh included, with the days
+     * whose night was edited or deleted (none for a new one, a rating or a note), for what
+     * was written to Health Connect.
+     */
+    var onSleepChanged: (suspend (Set<String>) -> Unit)? = null
+
     fun entries(): Flow<List<SleepEntry>> =
         db.userDataDatabaseQueries
             .selectAllSleepEntries()
@@ -51,7 +60,8 @@ class SleepRepository(
         if (appModeManager.isLocal) return
         try {
             val entries = api.getSleepEntries(from, to)
-            cacheSleepEntries(entries, from, to)
+            val edited = cacheSleepEntries(entries, from, to)
+            errorReporter.runHook { onSleepChanged?.invoke(edited) }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             errorReporter.captureException(e)
@@ -62,6 +72,7 @@ class SleepRepository(
         val temp = sleepCreateToEntry(entry)
         withContext(Dispatchers.IO) { cacheSleepEntry(temp) }
         syncQueue.enqueue(SyncOperation.CreateSleep(json.encodeToString(entry), localId = temp.id))
+        errorReporter.runHook { onSleepChanged?.invoke(emptySet()) }
         return temp
     }
 
@@ -127,13 +138,36 @@ class SleepRepository(
         } else {
             syncQueue.enqueue(SyncOperation.UpdateSleep(id, json.encodeToString(entry), cleared.jsonKeys()))
         }
+        errorReporter.runHook { onSleepChanged?.invoke(existing?.let { editedDays(it, result) }.orEmpty()) }
         return result
+    }
+
+    /** The days an edit changes the night's times on: none for a rating or a note, both for a move. */
+    private fun editedDays(
+        old: SleepEntry,
+        new: SleepEntry,
+    ): Set<String> {
+        // As instants: the server writes them differently than the app.
+        fun times(entry: SleepEntry) = listOf(entry.bedtime, entry.wakeTime).map { time -> time?.let { Instant.parseOrNull(it) } }
+        val isSame = times(old) == times(new) && old.entryDate == new.entryDate
+        return if (isSame) emptySet() else setOf(old.entryDate, new.entryDate)
     }
 
     suspend fun deleteEntry(id: String) {
         @Suppress("NAME_SHADOWING")
         val id = resolveId(id)
-        withContext(Dispatchers.IO) { db.userDataDatabaseQueries.deleteSleepEntry(id) }
+        val day =
+            withContext(Dispatchers.IO) {
+                val queries = db.userDataDatabaseQueries
+                val day =
+                    queries
+                        .selectAllSleepEntries()
+                        .executeAsList()
+                        .find { it.id == id }
+                        ?.entryDate
+                queries.deleteSleepEntry(id)
+                day
+            }
         if (id.isTempId()) {
             if (syncQueue.removeByAffected("sleep", id) == 0) {
                 val uploadedId = resolveId(id)
@@ -142,6 +176,7 @@ class SleepRepository(
         } else {
             syncQueue.enqueue(SyncOperation.DeleteSleep(id))
         }
+        errorReporter.runHook { onSleepChanged?.invoke(setOfNotNull(day)) }
     }
 
     /**
@@ -221,11 +256,12 @@ class SleepRepository(
         )
     }
 
+    /** Returns the days that were edited or deleted elsewhere. */
     private suspend fun cacheSleepEntries(
         entries: List<SleepEntry>,
         from: String?,
         to: String?,
-    ) {
+    ): Set<String> {
         // Rows with an un-uploaded write must survive: optimistic temp-id creates whose
         // upload is still queued, and rows carrying a queued update. A temp row that is
         // no longer pending was already swapped for its server record, so it goes.
@@ -234,14 +270,17 @@ class SleepRepository(
         // would otherwise re-create those nights and hit 409 duplicates).
         val pendingIds = pendingSleepIds()
         val queries = db.userDataDatabaseQueries
+        val replaced = mutableListOf<SleepEntry>()
         withContext(Dispatchers.IO) {
             queries.transaction {
-                queries
-                    .selectAllSleepEntries()
-                    .executeAsList()
-                    .filter { it.id !in pendingIds }
-                    .filter { (from == null || it.entryDate >= from) && (to == null || it.entryDate <= to) }
-                    .forEach { queries.deleteSleepEntry(it.id) }
+                val rows =
+                    queries
+                        .selectAllSleepEntries()
+                        .executeAsList()
+                        .filter { it.id !in pendingIds }
+                        .filter { (from == null || it.entryDate >= from) && (to == null || it.entryDate <= to) }
+                rows.forEach { queries.deleteSleepEntry(it.id) }
+                replaced += rows.mapNotNull { json.decodeOrNull<SleepEntry>(it.jsonData) }
                 entries.forEach { entry -> if (entry.id !in pendingIds) cacheSleepEntry(entry) }
             }
             // SyncMeta lives in the cache database; written after the user-data commit.
@@ -250,6 +289,13 @@ class SleepRepository(
                 lastSyncedAt = Clock.System.now().toString(),
             )
         }
+        val fetched = entries.associateBy { it.id }
+        // A full list ends early: a night before it is not deleted on the server.
+        val firstDay = if (entries.size < SERVER_LIST_LIMIT) "" else entries.minOf { it.entryDate }
+        return replaced
+            .flatMap { old ->
+                fetched[old.id]?.let { editedDays(old, it) } ?: setOf(old.entryDate).filter { it >= firstDay }
+            }.toSet()
     }
 
     /** Sleep-entry ids with an un-uploaded (queued or in-flight) sync operation. */
@@ -280,4 +326,9 @@ class SleepRepository(
             loggedAt = Clock.System.now().toString(),
             createdAt = Clock.System.now().toString(),
         )
+
+    private companion object {
+        /** How many nights the server returns at most when no range is asked for. */
+        const val SERVER_LIST_LIMIT = 100
+    }
 }
