@@ -15,7 +15,7 @@ export const POST: RequestHandler = signInRoute(async (event) => {
 	rateLimit(`auth:register:${getRequestIp(event)}`, 20, 60 * 60_000);
 
 	const body = await readBody(event.request, localSignInSchema);
-	const destination = destinationFor(body.app);
+	const destination = destinationFor(body);
 	const user = await registerLocalAccount({
 		username: body.username,
 		password: body.password,

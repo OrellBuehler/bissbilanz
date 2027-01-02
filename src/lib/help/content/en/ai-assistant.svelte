@@ -32,9 +32,10 @@
 	</li>
 </ul>
 <p class="mb-6">
-	You approve each assistant once on a consent screen that names it and where it came from. Revoke
-	access at any time from <strong>Settings → MCP → Connected Applications</strong> — that drops every
-	token the assistant holds immediately.
+	You approve each assistant once on a consent screen that names it and where it came from. If you
+	are not signed in to Bissbilanz in that browser, you sign in first and then get to this screen.
+	Revoke access at any time from <strong>Settings → MCP → Connected Applications</strong> — that drops
+	every token the assistant holds immediately.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">What it can do</h2>

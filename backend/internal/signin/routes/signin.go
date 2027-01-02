@@ -37,7 +37,7 @@ func localLogin(e *web.Event) (*web.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	to, err := signin.DestinationFor(field(body, "app"))
+	to, err := signin.DestinationFor(field(body, "app"), field(body, "redirect"))
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +71,7 @@ func register(e *web.Event) (*web.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	to, err := signin.DestinationFor(field(body, "app"))
+	to, err := signin.DestinationFor(field(body, "app"), field(body, "redirect"))
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func passkeyLogin(e *web.Event) (*web.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	to, err := signin.DestinationFor(field(body, "app"))
+	to, err := signin.DestinationFor(field(body, "app"), field(body, "redirect"))
 	if err != nil {
 		return nil, err
 	}

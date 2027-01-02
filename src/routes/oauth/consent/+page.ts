@@ -11,7 +11,12 @@ type ConsentRequest = {
 
 export const load: PageLoad = async ({ fetch, url }) => {
 	const response = await fetch(`/api/auth/consent${url.search}`);
-	if (response.status === 401) redirect(302, localizeHref('/login'));
+	if (response.status === 401) {
+		const request = new URLSearchParams(url.searchParams);
+		request.set('response_type', 'code');
+		const query = new URLSearchParams({ redirect: `/api/oauth/authorize?${request}` });
+		redirect(302, localizeHref(`/login?${query}`));
+	}
 	if (response.status === 400) {
 		const refusal: { error: string; detail?: string } = await response.json();
 		const query = new URLSearchParams({ code: refusal.error });
