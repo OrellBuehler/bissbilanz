@@ -1,12 +1,23 @@
 name: CloudKit Schema
 
-# The same check runs before every iOS release (mobile-release.yml). Start this one
-# by hand after deploying the schema or replacing the management token.
+# Imports schema.ckdb into CloudKit's development environment, then compares it with
+# production. Apple has no API for the step between the two, so after a schema change
+# this fails until someone deploys the changes in the CloudKit Console and re-runs it.
+# The comparison alone runs before every iOS release (mobile-release.yml).
 on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/ios/cloudkit/**
+      - .github/actions/cloudkit-check/**
+      - .github/workflows/cloudkit-schema.yml
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: cloudkit-schema
 
 jobs:
   check:
@@ -16,8 +27,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # A re-run of an older run must not import an older schema.
+          ref: main
 
       - uses: ./.github/actions/cloudkit-check
         with:
           management-token: ${{ secrets.CLOUDKIT_MANAGEMENT_TOKEN }}
           team-id: ${{ secrets.APPLE_TEAM_ID }}
+          import-development: true
