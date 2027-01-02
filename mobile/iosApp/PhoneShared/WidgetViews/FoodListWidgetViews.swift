@@ -78,7 +78,7 @@ private struct FavoriteWidgetRow: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            if let url = WidgetDeepLink.food(food.id) {
+            if let url = WidgetDeepLink.favorite(food) {
                 Link(destination: url) {
                     WidgetFoodLabel(food: food, strings: strings, tone: tone, showsThumbnail: true)
                 }

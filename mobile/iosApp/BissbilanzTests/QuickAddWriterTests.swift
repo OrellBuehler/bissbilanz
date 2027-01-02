@@ -54,7 +54,44 @@ struct QuickAddWriterTests {
         #expect(harness.syncManager.queuedRows().isEmpty)
     }
 
-    @Test("Fails closed when the food id doesn't resolve to a LocalFood row")
+    @Test("Logs a serving of a favorite recipe")
+    func writesRecipe() throws {
+        let harness = try RepositoryHarness(mode: .synced)
+        let recipe = try JSONPatch.decode(Recipe.self, from: [
+            "id": "r1", "name": "Curry", "totalServings": 2, "isFavorite": true, "calories": 900,
+        ])
+        harness.context.insert(LocalRecipe(recipe: recipe))
+        try harness.context.save()
+
+        let entry = try QuickAddWriter.write(
+            foodId: "r1", meal: .dinner, servings: 1, in: harness.context, isLocal: false
+        )
+        try harness.context.save()
+
+        #expect(entry.recipeId == "r1")
+        #expect(entry.foodId == nil)
+        #expect(entry.foodName == "Curry")
+        #expect(entry.calories == 450)
+        guard case let .createEntry(body, _)? = harness.syncManager.queuedRows().first?.operation() else {
+            Issue.record("expected a createEntry operation")
+            return
+        }
+        #expect(body.recipeId == "r1")
+        #expect(body.foodId == nil)
+    }
+
+    @Test("A favorite opens as what it is", arguments: [
+        (false, .food("a b")),
+        (nil, .food("a b")),
+        (true, .recipe("a b")),
+    ] as [(Bool?, DeepLink)])
+    func linksToFavorite(isRecipe: Bool?, link: DeepLink) throws {
+        let favorite = WidgetSnapshot.FavoriteFood(id: "a b", name: "Curry", calories: 450, isRecipe: isRecipe)
+        let url = try #require(WidgetDeepLink.favorite(favorite))
+        #expect(DeepLink.parse(url) == link)
+    }
+
+    @Test("Fails closed when the id is neither a food nor a recipe")
     func failsClosedWhenFoodMissing() throws {
         let harness = try RepositoryHarness(mode: .synced)
 
