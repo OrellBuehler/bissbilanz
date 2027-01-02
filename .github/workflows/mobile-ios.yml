@@ -18,6 +18,7 @@ on:
       - '.github/workflows/mobile-ios.yml'
       - '.github/actions/ios-setup/**'
       - 'scripts/ios/snapshot-tests.sh'
+      - 'scripts/ios/reinstall-runtime.sh'
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -58,17 +59,20 @@ jobs:
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
               - 'scripts/ios/snapshot-tests.sh'
+              - 'scripts/ios/reinstall-runtime.sh'
             snapshots:
               - 'mobile/iosApp/**'
               - 'mobile/shared/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
               - 'scripts/ios/snapshot-tests.sh'
+              - 'scripts/ios/reinstall-runtime.sh'
             ios:
               - 'mobile/iosApp/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
               - 'scripts/ios/snapshot-tests.sh'
+              - 'scripts/ios/reinstall-runtime.sh'
 
   # Framework and simulator app build first; on a PR the Kotlin/Native tests, the
   # device SDK build and the compile check of every test target follow on the same
@@ -477,6 +481,12 @@ jobs:
 
       - name: Set up the Xcode runner
         uses: ./.github/actions/ios-setup
+
+      # Only does something on an image whose iOS 27.0 runtime fell back to a
+      # disk image, where a booted simulator overloads the machine.
+      - name: Repair the iOS 27.0 simulator runtime
+        timeout-minutes: 40
+        run: ../scripts/ios/reinstall-runtime.sh
 
       # Every test step below runs on the simulator the snapshot references
       # were recorded on (iPhone 17, iOS 27.0; the script fails when the image

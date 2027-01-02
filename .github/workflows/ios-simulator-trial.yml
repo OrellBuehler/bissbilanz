@@ -1,0 +1,76 @@
+# Temporary: compares ways to get a usable iOS 27.0 simulator on GitHub's
+# xcode-27 image (actions/runner-images#15553). Goes before the merge.
+name: iOS simulator trial
+
+on:
+  push:
+    branches:
+      - claude/project-thread-ayn96s
+    paths:
+      - '.github/workflows/ios-simulator-trial.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        method: [none, download, image, remount]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: '27.0'
+
+      - name: Look at the machine
+        run: |
+          echo "$ImageOS $ImageVersion"
+          df -h / | tail -1
+          mount | grep -i "simulator\|cryptex" || true
+          xcrun simctl runtime list -v
+          ls /Applications | grep -i xcode
+          uptime
+
+      - name: Prepare the runtime
+        timeout-minutes: 40
+        env:
+          METHOD: ${{ matrix.method }}
+        run: |
+          scripts/ios/reinstall-runtime.sh "$METHOD"
+          mount | grep -i "simulator\|cryptex" || true
+
+      - name: Boot and measure
+        timeout-minutes: 25
+        env:
+          METHOD: ${{ matrix.method }}
+        run: |
+          source scripts/ios/simctl-limits.sh
+          sudo -n mdutil -a -i off > /dev/null 2>&1 || true
+          ID=$(xcrun simctl list devices available --json | jq -r '.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-0"] | map(select(.name == "iPhone 17")) | first | .udid')
+          xcrun simctl erase "$ID"
+          SECONDS=0
+          limited 120 xcrun simctl boot "$ID" || echo "boot: $?"
+          booted=no
+          limited 600 xcrun simctl bootstatus "$ID" -b > /dev/null && booted="${SECONDS}s" || true
+          echo "Booted: $booted"
+          loads=""
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            sleep 30
+            load=$(sysctl -n vm.loadavg | tr -d '{}' | awk '{print $1}')
+            loads="$loads $load"
+            echo "--- $SECONDS s, load $load"
+            ps -A -r -c -o %cpu,comm | sed -n 2,8p
+          done
+          start=$SECONDS
+          limited 180 xcrun simctl launch "$ID" com.apple.Preferences && launched="$((SECONDS - start))s" || launched=no
+          start=$SECONDS
+          limited 120 xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/screen.png" && shot="$((SECONDS - start))s" || shot=no
+          echo "::notice title=$METHOD::booted $booted, load$loads, Settings opened $launched, screenshot $shot"
+          limited 60 xcrun simctl shutdown "$ID" || true
