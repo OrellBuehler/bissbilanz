@@ -20,6 +20,8 @@ use is a custom **closed track named "beta-track"**, not Play's standard
 1. Play Console → Testing → Internal testing: the new release is live for
    internal testers immediately after CI (no draft step to publish).
 2. Verify the build (install via the internal-testers link).
+   If it asks for a Health Connect permission that earlier builds did not have,
+   update the Health apps declaration now (App content → Health apps).
 3. **Promote → beta-track** (the closed testing track testers are actually on)
    — reuses the same AAB, no rebuild.
 4. On promotion Play asks for release notes; copy from `store/metadata/whats-new.md`.
@@ -66,13 +68,16 @@ Rendered by `store/promo/` into `store/promo/out/` and uploaded on 2026-11-25:
       is limited to Austria and Switzerland.
 - [ ] Play: a stale `alpha` track draft (1.35.0) exists — confirm whether it
       still needs cleaning up before the first production release.
-- [ ] Play: do the Health apps declaration and Data safety form cover the
-      workout permissions (exercise, active calories burned; Fitness info)?
-      See `store/play-data-safety.md`.
-- [ ] Play: add writing hydration (the water counter, `WRITE_HYDRATION`) to the
-      Health apps declaration before the first release that has it.
-- [ ] Play: the same for reading in the background
-      (`READ_HEALTH_DATA_IN_BACKGROUND`, "Import in the background").
+- [x] Play: the Data safety form covers the workout permissions (Fitness info:
+      collected, not shared, optional, app functionality; added on 2027-01-02),
+      and the Health apps declaration lists them.
+- [ ] Play: declare the two permissions that are new after v2.10.0, writing
+      hydration (`WRITE_HYDRATION`) and reading in the background
+      (`READ_HEALTH_DATA_IN_BACKGROUND`), in the Health apps declaration, step 2
+      "Health data permissions". The form lists what the uploaded bundles
+      ask for, so this comes after the next release is on the internal track
+      and before it is promoted to beta-track. The answers are in
+      `store/play-data-safety.md`.
 - [x] App Store: the app is public in every territory except China mainland,
       which was removed on 2026-12-30. Apple rejects updates for China as long
       as the store texts or the app mention ChatGPT (guideline 5, deep

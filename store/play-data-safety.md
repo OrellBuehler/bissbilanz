@@ -92,11 +92,22 @@ medical questions. Re-check this answer before the chat ships in the Android app
 - **Data safety:** see above.
 - **Health apps declaration:** applies — the Android app integrates Health
   Connect (read and write weight and sleep, write nutrition and hydration, read exercise
-  and active calories burned). The declaration approved on 2026-08-29 named
-  weight, sleep and nutrition; whether it covers the workout permissions is open,
-  and hydration and reading in the background have to be added (see
-  `store/RELEASE.md`). The app still makes no health claims. If the
-  permissions change, the declaration has to be refiled.
+  and active calories burned, read in the background). The app still makes no
+  health claims. Features ticked in step 1: Activity and fitness, Nutrition and
+  weight management, Sleep management. Approved on 2026-08-29; on
+  2027-01-02 the form listed weight, sleep, nutrition, exercise and active
+  calories burned. Hydration and reading
+  in the background appear once a bundle with them is uploaded and have to be
+  declared then (see `store/RELEASE.md`):
+  - `WRITE_HYDRATION`: "Users can log how much they drink with a water counter.
+    If they switch on 'Water counter' in the Health Connect settings, the app
+    writes the day's total to Health Connect, so their other health apps show it.
+    The app does not read hydration."
+  - `READ_HEALTH_DATA_IN_BACKGROUND`: "Users can import weight, sleep and active
+    calories from Health Connect into their diary. If they also switch on 'Import
+    in the background', the app reads new values of the types they chose about
+    once an hour, so the diary, the home screen widgets and the watch are up to
+    date without opening the app. It is off by default."
 - **Target audience:** 18+ (or 13+; do NOT include under-13 — avoids Families
   policy requirements).
 - **News app:** No. **COVID-19 app:** No. **Government app:** No.
