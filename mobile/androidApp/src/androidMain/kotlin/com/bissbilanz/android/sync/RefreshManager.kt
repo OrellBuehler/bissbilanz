@@ -11,8 +11,10 @@ import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.repository.ReminderRepository
 import com.bissbilanz.repository.ShoppingRepository
 import com.bissbilanz.repository.SupplementRepository
+import com.bissbilanz.repository.TrainingRepository
 import com.bissbilanz.repository.WeightRepository
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -30,6 +32,7 @@ class RefreshManager(
     private val aiTaskRepo: AiTaskRepository,
     private val mealPlanRepo: MealPlanRepository,
     private val shoppingRepo: ShoppingRepository,
+    private val trainingRepo: TrainingRepository,
     private val errorReporter: ErrorReporter,
 ) {
     suspend fun refreshAll(date: String = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()) {
@@ -50,7 +53,10 @@ class RefreshManager(
             launch { safeRefresh { weightRepo.refresh() } }
             launch { safeRefresh { supplementRepo.refresh() } }
             launch { safeRefresh { reminderRepo.refresh() } }
-            launch { safeRefresh { prefsRepo.refresh() } }
+            launch {
+                safeRefresh { prefsRepo.refresh() }
+                safeRefresh { if (prefsRepo.preferences().first()?.trainingEnabled == true) trainingRepo.refresh() }
+            }
             launch { safeRefresh { prefsRepo.reportTimeZone(TimeZone.currentSystemDefault().id) } }
             launch { safeRefresh { aiTaskRepo.refresh() } }
             launch { safeRefresh { mealPlanRepo.refreshAround(Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()) } }

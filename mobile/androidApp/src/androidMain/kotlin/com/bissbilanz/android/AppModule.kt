@@ -40,6 +40,10 @@ import com.bissbilanz.android.sync.AndroidLocalPhotoReader
 import com.bissbilanz.android.sync.AndroidPhotoLocalizer
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.tips.TipStore
+import com.bissbilanz.android.training.TrainingAssets
+import com.bissbilanz.android.training.WorkoutAlerts
+import com.bissbilanz.android.training.WorkoutDraftFile
+import com.bissbilanz.android.training.WorkoutStore
 import com.bissbilanz.android.ui.AppLanguage
 import com.bissbilanz.android.ui.ContentLanguage
 import com.bissbilanz.android.ui.viewmodels.AddFoodViewModel
@@ -68,6 +72,7 @@ import com.bissbilanz.android.ui.viewmodels.ServerViewModel
 import com.bissbilanz.android.ui.viewmodels.SettingsViewModel
 import com.bissbilanz.android.ui.viewmodels.ShoppingViewModel
 import com.bissbilanz.android.ui.viewmodels.SleepViewModel
+import com.bissbilanz.android.ui.viewmodels.TrainingViewModel
 import com.bissbilanz.android.ui.viewmodels.WeightViewModel
 import com.bissbilanz.android.wear.WearStatePublisher
 import com.bissbilanz.android.widget.AssistantFoodLogger
@@ -158,7 +163,7 @@ internal val appModule =
         single { BulkImportScheduler(androidContext(), get()) }
         single<BulkImportCheckpoints> { PreferencesBulkImportCheckpoints(androidContext()) }
         single { BulkUploadController(androidContext(), get(), get(), get(), get()) }
-        single { RefreshManager(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+        single { RefreshManager(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         single {
             AccountDowngrader(
                 api = get(),
@@ -185,6 +190,19 @@ internal val appModule =
         }
         single { FastingSessionStore(androidContext(), get()) }
         single { FastingManager(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
+        single { TrainingAssets(androidContext()) }
+        single { WorkoutDraftFile(File(androidContext().filesDir, "training"), get(), get()) }
+        single { WorkoutAlerts(androidContext()) }
+        single {
+            WorkoutStore(
+                file = get(),
+                repository = get(),
+                assets = get(),
+                errorReporter = get(),
+                scope = get(),
+                onChange = get<WorkoutAlerts>()::follow,
+            )
+        }
         single<RecapFasts> {
             val store: FastingSessionStore = get()
             RecapFasts {
@@ -293,6 +311,7 @@ internal val appModule =
         viewModelOf(::ServerViewModel)
         viewModel { AddFoodViewModel(get(), get(), get(), get(), get(), get(), get()) }
         viewModelOf(::RatingPromptViewModel)
+        viewModelOf(::TrainingViewModel)
         viewModelOf(::RecapViewModel)
         viewModelOf(::MigrationViewModel)
     }

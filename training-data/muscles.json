@@ -1,0 +1,267 @@
+[
+	{
+		"id": "chest",
+		"name": {
+			"en": "Chest",
+			"de": "Brust"
+		},
+		"region": "upper-front"
+	},
+	{
+		"id": "chest-upper",
+		"name": {
+			"en": "Upper chest",
+			"de": "Obere Brust"
+		},
+		"region": "upper-front",
+		"parent": "chest"
+	},
+	{
+		"id": "delts-front",
+		"name": {
+			"en": "Front delt",
+			"de": "Vordere Schulter"
+		},
+		"region": "shoulders"
+	},
+	{
+		"id": "delts-side",
+		"name": {
+			"en": "Side delt",
+			"de": "Seitliche Schulter"
+		},
+		"region": "shoulders"
+	},
+	{
+		"id": "delts-rear",
+		"name": {
+			"en": "Rear delt",
+			"de": "Hintere Schulter"
+		},
+		"region": "shoulders"
+	},
+	{
+		"id": "rotator-cuff",
+		"name": {
+			"en": "Rotator cuff",
+			"de": "Rotatorenmanschette"
+		},
+		"region": "shoulders"
+	},
+	{
+		"id": "lats",
+		"name": {
+			"en": "Lats",
+			"de": "Latissimus"
+		},
+		"region": "back"
+	},
+	{
+		"id": "upper-back",
+		"name": {
+			"en": "Upper back",
+			"de": "Oberer Rücken"
+		},
+		"detail": {
+			"en": "Middle and lower trapezius, rhomboids",
+			"de": "Mittlerer und unterer Trapez, Rautenmuskeln"
+		},
+		"region": "back"
+	},
+	{
+		"id": "traps-upper",
+		"name": {
+			"en": "Upper traps",
+			"de": "Oberer Trapez"
+		},
+		"region": "back"
+	},
+	{
+		"id": "lower-back",
+		"name": {
+			"en": "Lower back",
+			"de": "Unterer Rücken"
+		},
+		"region": "back"
+	},
+	{
+		"id": "biceps",
+		"name": {
+			"en": "Biceps",
+			"de": "Bizeps"
+		},
+		"detail": {
+			"en": "With the other elbow flexors",
+			"de": "Mit den übrigen Armbeugern"
+		},
+		"region": "arms"
+	},
+	{
+		"id": "triceps",
+		"name": {
+			"en": "Triceps",
+			"de": "Trizeps"
+		},
+		"region": "arms"
+	},
+	{
+		"id": "triceps-long",
+		"name": {
+			"en": "Triceps, long head",
+			"de": "Trizeps, langer Kopf"
+		},
+		"region": "arms",
+		"parent": "triceps"
+	},
+	{
+		"id": "forearms",
+		"name": {
+			"en": "Forearms",
+			"de": "Unterarme"
+		},
+		"detail": {
+			"en": "With grip",
+			"de": "Mit Griffkraft"
+		},
+		"region": "arms"
+	},
+	{
+		"id": "abs",
+		"name": {
+			"en": "Abs",
+			"de": "Bauch"
+		},
+		"detail": {
+			"en": "Rectus abdominis",
+			"de": "Gerade Bauchmuskeln"
+		},
+		"region": "core"
+	},
+	{
+		"id": "obliques",
+		"name": {
+			"en": "Obliques",
+			"de": "Schräge Bauchmuskeln"
+		},
+		"region": "core"
+	},
+	{
+		"id": "quads",
+		"name": {
+			"en": "Quads",
+			"de": "Quadrizeps"
+		},
+		"region": "legs"
+	},
+	{
+		"id": "quads-rectus",
+		"name": {
+			"en": "Quads, front",
+			"de": "Quadrizeps, vorne"
+		},
+		"detail": {
+			"en": "Rectus femoris",
+			"de": "Gerader Schenkelmuskel"
+		},
+		"region": "legs",
+		"parent": "quads"
+	},
+	{
+		"id": "hamstrings",
+		"name": {
+			"en": "Hamstrings",
+			"de": "Hintere Oberschenkel"
+		},
+		"region": "legs"
+	},
+	{
+		"id": "glutes",
+		"name": {
+			"en": "Glutes",
+			"de": "Gesäss"
+		},
+		"detail": {
+			"en": "Gluteus maximus",
+			"de": "Grosser Gesässmuskel"
+		},
+		"region": "legs"
+	},
+	{
+		"id": "glutes-med",
+		"name": {
+			"en": "Side of the hip",
+			"de": "Seitliche Hüfte"
+		},
+		"detail": {
+			"en": "Gluteus medius and minimus",
+			"de": "Mittlerer und kleiner Gesässmuskel"
+		},
+		"region": "legs"
+	},
+	{
+		"id": "adductors",
+		"name": {
+			"en": "Adductors",
+			"de": "Adduktoren"
+		},
+		"region": "legs"
+	},
+	{
+		"id": "hip-flexors",
+		"name": {
+			"en": "Hip flexors",
+			"de": "Hüftbeuger"
+		},
+		"region": "legs"
+	},
+	{
+		"id": "calves",
+		"name": {
+			"en": "Calves",
+			"de": "Waden"
+		},
+		"region": "legs"
+	},
+	{
+		"id": "calves-gastroc",
+		"name": {
+			"en": "Calves, gastrocnemius",
+			"de": "Waden, Zwillingswadenmuskel"
+		},
+		"region": "legs",
+		"parent": "calves"
+	},
+	{
+		"id": "calves-soleus",
+		"name": {
+			"en": "Calves, soleus",
+			"de": "Waden, Schollenmuskel"
+		},
+		"region": "legs",
+		"parent": "calves"
+	},
+	{
+		"id": "tibialis",
+		"name": {
+			"en": "Shins",
+			"de": "Schienbeinmuskel"
+		},
+		"region": "legs"
+	},
+	{
+		"id": "neck",
+		"name": {
+			"en": "Neck",
+			"de": "Nacken"
+		},
+		"region": "neck"
+	},
+	{
+		"id": "pelvic-floor",
+		"name": {
+			"en": "Pelvic floor",
+			"de": "Beckenboden"
+		},
+		"region": "core"
+	}
+]

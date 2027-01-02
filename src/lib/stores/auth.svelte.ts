@@ -4,7 +4,8 @@ import { localizedPath } from '$lib/i18n';
 import type { UserProfile } from '$lib/server/types';
 import { clearAllData, clearCacheStorage } from '$lib/db';
 import { getSyncState } from '$lib/stores/sync-state.svelte';
-import { syncQueue } from '$lib/stores/sync';
+import { refreshPendingCount, syncNow } from '$lib/stores/sync';
+import { getWorkout, handOverWorkout } from '$lib/stores/workout.svelte';
 
 interface AuthState {
 	user: UserProfile | null;
@@ -71,9 +72,14 @@ export function login(provider?: string, redirect?: string): void {
  */
 export async function logout(confirmDiscard?: () => Promise<boolean>): Promise<void> {
 	try {
-		if (browser && getSyncState().pendingCount > 0) {
-			if (navigator.onLine) await syncQueue();
-			if (getSyncState().pendingCount > 0) {
+		let isWorkoutSent = true;
+		if (browser && getWorkout()) {
+			isWorkoutSent = await handOverWorkout(syncNow);
+			await refreshPendingCount();
+		}
+		if (browser && (!isWorkoutSent || getSyncState().pendingCount > 0)) {
+			if (getSyncState().pendingCount > 0) await syncNow();
+			if (!isWorkoutSent || getSyncState().pendingCount > 0) {
 				const proceed = confirmDiscard ? await confirmDiscard() : true;
 				if (!proceed) return;
 			}

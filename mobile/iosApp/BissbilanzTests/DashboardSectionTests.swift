@@ -247,4 +247,56 @@ struct DashboardSectionTests {
         #expect(noopUpdate.showChartWidget == nil)
         #expect(noopUpdate.showFastingWidget == nil)
     }
+
+    // MARK: - Training
+
+    private func withTraining(_ enabled: Bool?, card: Bool?, order: [String] = []) -> Preferences {
+        var preferences = makePreferences(widgetOrder: order)
+        preferences.trainingEnabled = enabled
+        preferences.showTrainingWidget = card
+        return preferences
+    }
+
+    @Test("The workout card needs Training and its own switch")
+    func trainingCardIsOffUntilBothAreOn() {
+        func shows(_ enabled: Bool?, _ card: Bool?) -> Bool {
+            DashboardSection.resolve(order: [], preferences: withTraining(enabled, card: card)).contains(.training)
+        }
+        #expect(shows(true, true))
+        #expect(!shows(true, false))
+        #expect(!shows(true, nil))
+        #expect(!shows(false, true))
+        #expect(!shows(nil, nil))
+    }
+
+    @Test("The workout card follows the activity until the user moves it")
+    func trainingFollowsActivity() {
+        #expect(DashboardSection.normalizedOrder(["chart", "activity", "water", "notes"], training: true) == [
+            "chart", "activity", "training", "water", "notes",
+        ])
+        #expect(DashboardSection.normalizedOrder(["day-properties", "chart"], training: true) == [
+            "water", "activity", "training", "notes", "day-properties", "chart",
+        ])
+        let moved = ["training", "water", "activity", "notes", "chart"]
+        #expect(DashboardSection.normalizedOrder(moved, training: true) == moved)
+        #expect(DashboardSection.resolve(order: moved, preferences: withTraining(true, card: true)).first == .training)
+    }
+
+    @Test("Without Training nothing is added and its place is kept")
+    func trainingKeepsItsPlaceWhileOff() {
+        #expect(!DashboardSection.normalizedOrder([]).contains("training"))
+        let stored = ["water", "activity", "notes", "training", "daylog"]
+        #expect(DashboardSection.normalizedOrder(stored) == stored)
+        #expect(DashboardSection.resolve(order: stored, preferences: withTraining(false, card: true)) == [
+            .water, .activity, .notes, .daylog,
+        ])
+    }
+
+    @Test("The switch of the workout card writes its own field")
+    func trainingVisibility() {
+        var update = PreferencesUpdate()
+        DashboardSection.training.applyVisibility(true, to: &update)
+        #expect(update.showTrainingWidget == true)
+        #expect(update.trainingEnabled == nil)
+    }
 }

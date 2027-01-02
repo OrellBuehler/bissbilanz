@@ -48,6 +48,7 @@ final class SupplementNotificationDelegate: NSObject, UNUserNotificationCenterDe
     @MainActor private var weightRepository: WeightRepository?
     @MainActor private var sleepRepository: SleepRepository?
     @MainActor private var entryRepository: EntryRepository?
+    @MainActor private var workoutAlerts: WorkoutAlerts?
     @MainActor private var router: DeepLinkRouter?
 
     @MainActor
@@ -57,6 +58,7 @@ final class SupplementNotificationDelegate: NSObject, UNUserNotificationCenterDe
         weightRepository: WeightRepository,
         sleepRepository: SleepRepository,
         entryRepository: EntryRepository,
+        workoutAlerts: WorkoutAlerts,
         router: DeepLinkRouter
     ) {
         self.repository = repository
@@ -64,18 +66,25 @@ final class SupplementNotificationDelegate: NSObject, UNUserNotificationCenterDe
         self.weightRepository = weightRepository
         self.sleepRepository = sleepRepository
         self.entryRepository = entryRepository
+        self.workoutAlerts = workoutAlerts
         self.router = router
     }
 
     /// Show reminders that fire while the app is open — otherwise a user watching the
-    /// screen at 08:00 concludes reminders are broken.
+    /// screen at 08:00 concludes reminders are broken. The end of a rest is not shown over the
+    /// workout, which tells it itself.
     nonisolated func userNotificationCenter(
         _: UNUserNotificationCenter,
-        willPresent _: UNNotification,
+        willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
+        let isWorkout = notification.request.content.categoryIdentifier == WorkoutAlerts.categoryIdentifier
         let completion = UncheckedSendable(completionHandler)
         Task { @MainActor in
+            if isWorkout {
+                completion.value(workoutAlerts?.isWatched == true ? [] : [.banner, .sound, .list])
+                return
+            }
             await refill()
             completion.value([.banner, .sound, .list])
         }
@@ -102,6 +111,14 @@ final class SupplementNotificationDelegate: NSObject, UNUserNotificationCenterDe
             Task { @MainActor in
                 await handleReminder(action: action, payload: payload)
                 await refill()
+                completion.value()
+            }
+            return
+        }
+
+        if category == WorkoutAlerts.categoryIdentifier {
+            Task { @MainActor in
+                if workoutAlerts?.isOnScreen != true { router?.workoutRequested = true }
                 completion.value()
             }
             return

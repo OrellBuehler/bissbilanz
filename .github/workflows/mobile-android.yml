@@ -38,6 +38,7 @@ jobs:
               - 'tests/fixtures/shared/**'
               - 'tests/fixtures/sync/**'
               - 'analytics-parity/**'
+              - 'training-data/dist/**'
               - 'static/help/**'
               - 'src/lib/help/shots/**'
               - '.github/workflows/mobile-android.yml'

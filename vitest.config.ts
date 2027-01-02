@@ -23,6 +23,7 @@ export default defineConfig({
 			'.worktrees/**',
 			'.stryker-tmp/**',
 			'tests/integration-db/**',
+			'tests/integration-go/**',
 			'tests/e2e/**'
 		],
 		coverage: {

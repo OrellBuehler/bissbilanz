@@ -14,6 +14,7 @@ import RecipesEn from './en/recipes.svelte';
 import MealPlanEn from './en/meal-plan.svelte';
 import GoalsMaintenanceEn from './en/goals-maintenance.svelte';
 import BodyTrackingEn from './en/body-tracking.svelte';
+import TrainingEn from './en/training.svelte';
 import InsightsEn from './en/insights.svelte';
 import AiAssistantEn from './en/ai-assistant.svelte';
 import ImportExportEn from './en/import-export.svelte';
@@ -28,6 +29,7 @@ import RecipesDe from './de/recipes.svelte';
 import MealPlanDe from './de/meal-plan.svelte';
 import GoalsMaintenanceDe from './de/goals-maintenance.svelte';
 import BodyTrackingDe from './de/body-tracking.svelte';
+import TrainingDe from './de/training.svelte';
 import InsightsDe from './de/insights.svelte';
 import AiAssistantDe from './de/ai-assistant.svelte';
 import ImportExportDe from './de/import-export.svelte';
@@ -43,6 +45,7 @@ export const helpContent: Record<string, { en: Component; de: Component }> = {
 	'meal-plan': { en: MealPlanEn, de: MealPlanDe },
 	'goals-maintenance': { en: GoalsMaintenanceEn, de: GoalsMaintenanceDe },
 	'body-tracking': { en: BodyTrackingEn, de: BodyTrackingDe },
+	training: { en: TrainingEn, de: TrainingDe },
 	insights: { en: InsightsEn, de: InsightsDe },
 	'ai-assistant': { en: AiAssistantEn, de: AiAssistantDe },
 	'import-export': { en: ImportExportEn, de: ImportExportDe },

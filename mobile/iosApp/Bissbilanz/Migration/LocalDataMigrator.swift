@@ -15,12 +15,14 @@ struct MigrationPlan {
     let dayProperties: Int
     /// Planned meals, shopping items and shopping preferences.
     var planDocuments = 0
+    let training: Int
     let hasGoals: Bool
     let hasPreferences: Bool
 
     var total: Int {
         foods + recipes + entries + weights + sleepEntries + supplements + supplementLogs
-            + reminders + dayProperties + planDocuments + (hasGoals ? 1 : 0) + (hasPreferences ? 1 : 0)
+            + reminders + dayProperties + planDocuments + training
+            + (hasGoals ? 1 : 0) + (hasPreferences ? 1 : 0)
     }
 }
 
@@ -38,6 +40,7 @@ enum MigrationStep: String {
     case goals
     case preferences
     case dayProperties = "day_properties"
+    case training
 }
 
 enum MigrationState: Equatable {
@@ -65,7 +68,7 @@ enum MigrationState: Equatable {
 ///    re-keyed (and re-uploaded) again. The marker is cleared on success and
 ///    by `discardLocalData`.
 /// 3. Upload in dependency order — foods, recipes, entries, weights,
-///    supplements, supplement logs, goals, preferences, day properties. After
+///    supplements, supplement logs, goals, preferences, day properties, training. After
 ///    every successful create the local row is immediately replaced with the
 ///    server record and all local references re-keyed, so recipe/supplement
 ///    ingredients and entry references point at server ids by the time their
@@ -76,7 +79,8 @@ enum MigrationState: Equatable {
 /// 5. Any failure aborts the run (`.failed`) with all partial progress
 ///    preserved locally — calling `migrate` again resumes by uploading only
 ///    the remaining `temp_` rows. Goals, preferences and day properties have
-///    no ids; they are idempotent set-calls and simply re-run.
+///    no ids; they are idempotent set-calls and simply re-run. So are the
+///    training documents, which keep the id they were created with.
 @MainActor
 @Observable
 final class LocalDataMigrator {
@@ -89,6 +93,9 @@ final class LocalDataMigrator {
     private(set) var state: MigrationState = .idle
 
     @ObservationIgnored private var isMigrating = false
+
+    /// Set by the app: the local data went, so what is kept outside the store goes too.
+    @ObservationIgnored var onLocalDataWiped: (() -> Void)?
 
     private static let normalizedMarkerKey = "migration_normalized"
 
@@ -121,6 +128,7 @@ final class LocalDataMigrator {
             reminders: count(LocalReminder.self),
             dayProperties: count(LocalDayProperties.self),
             planDocuments: count(LocalPlanDocument.self),
+            training: count(LocalTrainingDocument.self),
             hasGoals: count(LocalGoals.self) > 0,
             hasPreferences: count(LocalPreferences.self) > 0
         )
@@ -159,10 +167,14 @@ final class LocalDataMigrator {
             done = try await uploadReminders(done: done, total: total)
             done = try await uploadGoals(done: done, total: total)
             done = try await uploadPreferences(done: done, total: total)
-            _ = try await uploadDayProperties(done: done, total: total)
+            done = try await uploadDayProperties(done: done, total: total)
+            let refused = try await uploadTraining(done: done, total: total)
             defaults.removeObject(forKey: Self.normalizedMarkerKey)
             MovedFromServer.forget(in: defaults)
+            TrainingStore.forgetRefresh(defaults)
             appMode.setMode(.synced)
+            // Only now: nothing is queued while the mode is still local.
+            refused.forEach { syncManager.enqueueDocument($0) }
             state = .completed
         } catch {
             state = .failed(error.localizedDescription)
@@ -196,6 +208,7 @@ final class LocalDataMigrator {
         deleteAll(LocalPreferences.self)
         deleteAll(LocalDayProperties.self)
         deleteAll(LocalPlanDocument.self)
+        deleteAll(LocalTrainingDocument.self)
         deleteAll(BulkUploadJob.self)
         context.saveReportingFailure("LocalDataMigrator.save")
         // Images live on the file system, not in SwiftData, so they survive the
@@ -207,10 +220,12 @@ final class LocalDataMigrator {
         defaults.removeObject(forKey: Self.normalizedMarkerKey)
         MovedFromServer.forget(in: defaults)
         defaults.removeObject(forKey: PreferencesRepository.claudeCapabilityKey)
+        TrainingStore.forgetRefresh(defaults)
         defaults.removeObject(forKey: PreferencesRepository.aiUnlockPendingKey)
         FoodMirrorState.reset(defaults)
         BulkUploadState.reset(defaults)
         FoodEnrichmentState.reset(defaults)
+        onLocalDataWiped?()
     }
 
     /// A failed delete is reported and the wipe carries on with the other models: a
@@ -770,6 +785,9 @@ final class LocalDataMigrator {
         if let references = Self.referencesUpdate(from: preferences) {
             try await uploadNewerPreferences(references, what: "Nutrient reference values")
         }
+        if let order = Self.trainingOrderUpdate(from: preferences) {
+            try await uploadNewerPreferences(order, what: "The place of the workout card")
+        }
         if let asks = preferences.showRatingPromptWidget {
             try await uploadNewerPreferences(
                 PreferencesUpdate(showRatingPromptWidget: asks), what: "Rating question on Today"
@@ -814,6 +832,41 @@ final class LocalDataMigrator {
             progress(done, total, .dayProperties)
         }
         return done
+    }
+
+    /// Uploads the training documents under the ids they already have, so running it again
+    /// replaces what is there. A document the server refuses for good (it does not know the
+    /// route yet, or the document) must not stop everything else from moving: it is returned
+    /// to be queued, where it stays with its local copy until the user retries it.
+    private func uploadTraining(done startDone: Int, total: Int) async throws -> [SyncOperation] {
+        var done = startDone
+        var refused: [SyncOperation] = []
+        progress(done, total, .training)
+        for row in fetchAll(LocalTrainingDocument.self) {
+            guard let kind = TrainingKind(rawValue: row.kind) else { continue }
+            let id = row.id
+            let body = try TrainingDocumentRow.requestBody(of: row.jsonData)
+            do {
+                try await api.putTraining(kind, id: id, body: body)
+            } catch let error as APIError {
+                guard Self.isRefusedForGood(error) else { throw error }
+                ErrorReporter.captureWarning(
+                    "A training document was refused on sign-in",
+                    context: ["kind": kind.rawValue, "reason": ErrorReporter.reason(for: error)]
+                )
+                refused.append(.upsertTraining(kind: kind, id: id, body: body))
+            }
+            done += 1
+            progress(done, total, .training)
+        }
+        return refused
+    }
+
+    private static func isRefusedForGood(_ error: APIError) -> Bool {
+        switch error {
+        case .badRequest, .notFound, .serverError(413, _): true
+        default: false
+        }
     }
 
     // MARK: - Model mapping
@@ -862,7 +915,8 @@ final class LocalDataMigrator {
         update.showActivityWidget = preferences.showActivityWidget
         update.showNotesWidget = preferences.showNotesWidget
         update.showRecipeSuggestionsWidget = preferences.showRecipeSuggestionsWidget
-        update.widgetOrder = preferences.widgetOrder.isEmpty ? nil : preferences.widgetOrder
+        let order = preferences.widgetOrder.filter { $0 != DashboardSection.training.rawValue }
+        update.widgetOrder = order.isEmpty ? nil : order
         update.startPage = preferences.startPage
         update.favoriteTapAction = preferences.favoriteTapAction
         update.favoriteMealAssignmentMode = preferences.favoriteMealAssignmentMode
@@ -882,6 +936,20 @@ final class LocalDataMigrator {
         if let figure = preferences.todayHeroFigure.flatMap(TodayHeroFigure.init(rawValue:)) {
             update.todayHeroFigure = figure.rawValue
         }
+        // The same for the workout module: nil is "never touched here".
+        update.trainingEnabled = preferences.trainingEnabled
+        update.showTrainingWidget = preferences.showTrainingWidget
+        update.effortPrompt = preferences.effortPrompt.flatMap(EffortPrompt.init(rawValue:))?.rawValue
+        update.effortScale = preferences.effortScale.flatMap(EffortScale.init(rawValue:))?.rawValue
+        update.hiddenMuscles = preferences.hiddenMuscles
+        update.trainingNotes = preferences.trainingNotes?.filter { TrainingNote(rawValue: $0) != nil }
+        return update
+    }
+
+    static func trainingOrderUpdate(from preferences: Preferences) -> PreferencesUpdate? {
+        guard preferences.widgetOrder.contains(DashboardSection.training.rawValue) else { return nil }
+        var update = PreferencesUpdate()
+        update.widgetOrder = preferences.widgetOrder
         return update
     }
 

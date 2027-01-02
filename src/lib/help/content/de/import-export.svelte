@@ -13,10 +13,10 @@
 </p>
 <p class="mb-6">
 	Importe sind idempotent: Eine bereits vorhandene Zeile (nach Datum bei Gewicht/Schlaf/Fasten, nach
-	ID bei Lebensmitteln, Rezepten, Supplementen und Einträgen) wird übersprungen statt dupliziert —
-	dieselbe Datei zweimal zu importieren ändert also nichts. Ein Bissbilanz-Export stellt
-	Lebensmittel, Rezepte, Supplemente, Einträge, Gewicht, Schlaf und Fastentage wieder her — nicht
-	deine Einstellungen, Ziele, KI-Aufgaben oder Fotos.
+	ID bei Lebensmitteln, Rezepten, Supplementen, Einträgen und Workouts) wird übersprungen statt
+	dupliziert — dieselbe Datei zweimal zu importieren ändert also nichts. Ein Bissbilanz-Export
+	stellt Lebensmittel, Rezepte, Supplemente, Einträge, Gewicht, Schlaf, Fastentage, Workouts und
+	deine eigenen Übungen wieder her — nicht deine Einstellungen, Ziele, KI-Aufgaben oder Fotos.
 </p>
 <p class="mb-6">
 	Gewichts- und Schlaf-CSVs akzeptieren Komma, Semikolon oder Tabulator als Trennzeichen,

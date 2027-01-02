@@ -21,6 +21,8 @@
 		divider?: boolean;
 		disabled?: boolean;
 		invalid?: boolean;
+		/** "text" for a number that may be negative: decimal keypads have no minus. */
+		inputmode?: 'decimal' | 'text';
 		describedBy?: string;
 		class?: string;
 		inputClass?: string;
@@ -38,6 +40,7 @@
 		divider = true,
 		disabled = false,
 		invalid = false,
+		inputmode = 'decimal',
 		describedBy,
 		class: className,
 		inputClass
@@ -74,6 +77,7 @@
 				bind:value
 				{placeholder}
 				{disabled}
+				{inputmode}
 				aria-invalid={invalid || undefined}
 				aria-describedby={describedBy}
 				class={cn('h-10 w-28 px-3 text-right text-[0.9375rem]', inputClass)}

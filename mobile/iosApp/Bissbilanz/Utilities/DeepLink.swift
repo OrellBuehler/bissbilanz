@@ -100,6 +100,8 @@ final class DeepLinkRouter {
     /// A widget tap that should land on Home. Stays set until ContentView
     /// exists to select the tab, so a cold launch gets there too.
     var homeRequested = false
+    /// The end of a rest was tapped: `opensWorkoutFromAlerts` shows the running workout.
+    var workoutRequested = false
     /// A share extension batch waiting for ContentView to open the chat, which
     /// only exists once the user is signed in or has chosen Local mode.
     var chatShare: UUID?

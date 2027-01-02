@@ -1,6 +1,9 @@
 package db
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Kind is the Drizzle column type, which decides how a value is written.
 type Kind int
@@ -85,4 +88,16 @@ func (t *Table) Returning() Frag {
 		names[i] = quote(c.Name)
 	}
 	return Raw("returning " + strings.Join(names, ", "))
+}
+
+// ByKey is select() of a table for a dynamic row: the columns in schema order under
+// their keys, without those named in except.
+func (t *Table) ByKey(except ...string) Frag {
+	var parts []string
+	for _, c := range t.Cols {
+		if !slices.Contains(except, c.Key) {
+			parts = append(parts, quote(t.Name)+"."+quote(c.Name)+" as "+quote(c.Key))
+		}
+	}
+	return Raw(strings.Join(parts, ", "))
 }

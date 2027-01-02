@@ -8,6 +8,7 @@ export const HELP_SLUGS = [
 	'meal-plan',
 	'goals-maintenance',
 	'body-tracking',
+	'training',
 	'insights',
 	'ai-assistant',
 	'import-export',

@@ -7,13 +7,14 @@ import SwiftUI
 /// `TabBarLayout`.
 struct TabSelectionView: View {
     @Environment(AppModeManager.self) private var appModeManager
+    @Environment(PreferencesRepository.self) private var preferencesRepository
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TabBarLayout.storageKey) private var selectedTabsRaw: String = TabBarLayout.defaultRaw
     @AppStorage(TabBarLayout.landingStorageKey) private var landingTabRaw: String = TabBarLayout.homeId
     @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 18
 
     private var layout: TabBarLayout {
-        TabBarLayout(raw: selectedTabsRaw)
+        TabBarLayout(raw: selectedTabsRaw, training: preferencesRepository.isTrainingEnabled)
     }
 
     private var isSignedIn: Bool {
@@ -26,7 +27,7 @@ struct TabSelectionView: View {
 
     private var otherTabs: [NavigableTab] {
         let chosen = chosenTabs
-        return NavigableTab.allCases.filter { !chosen.contains($0) }
+        return layout.candidates.filter { !chosen.contains($0) }
     }
 
     private var isFull: Bool {

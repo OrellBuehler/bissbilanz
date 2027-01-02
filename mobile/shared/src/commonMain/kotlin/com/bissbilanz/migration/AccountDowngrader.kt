@@ -10,6 +10,7 @@ import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.loggedAtMillis
 import com.bissbilanz.repository.toEntry
 import com.bissbilanz.sync.SyncQueue
+import com.bissbilanz.training.TrainingKind
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.Failures
 import com.bissbilanz.util.serverTotalsToPerServing
@@ -27,6 +28,8 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
 
 /**
@@ -95,6 +98,8 @@ class AccountDowngrader(
             downloadDatedCollections(floor, ceiling)
             onProgress(DownloadStep.MEASUREMENTS)
             downloadWeight()
+            onProgress(DownloadStep.TRAINING)
+            downloadTraining()
             onProgress(DownloadStep.SETTINGS)
             downloadGoals()
             downloadPreferences()
@@ -144,6 +149,8 @@ class AccountDowngrader(
     private suspend fun leaveAccount() {
         try {
             syncQueue.clear()
+            // The next account's workouts are read from the first one on, not for 90 days.
+            syncQueue.forgetTrainingRefresh()
             // The account is gone: foods still waiting to be uploaded stay as local foods, but
             // there is nothing left to upload them to.
             db.userDataDatabaseQueries.clearAllBulkUploadJobs()
@@ -160,7 +167,7 @@ class AccountDowngrader(
         appModeManager.setMode(AppMode.LOCAL)
     }
 
-    enum class DownloadStep { FOODS, RECIPES, SUPPLEMENTS, ENTRIES, MEASUREMENTS, SETTINGS }
+    enum class DownloadStep { FOODS, RECIPES, SUPPLEMENTS, ENTRIES, MEASUREMENTS, TRAINING, SETTINGS }
 
     private suspend fun localizedImageUrl(imageUrl: String?): String? {
         if (imageUrl == null || !imageUrl.startsWith("/uploads/")) return imageUrl
@@ -336,6 +343,32 @@ class AccountDowngrader(
                     loggedAt = entry.loggedAt,
                     jsonData = json.encodeToString(entry),
                 )
+            }
+        }
+    }
+
+    /** Every document as the server sent it, the ones this app has no screens for included. */
+    private suspend fun downloadTraining() {
+        val queries = db.userDataDatabaseQueries
+        for (kind in TrainingKind.entries) {
+            val rows =
+                try {
+                    api.getTrainingRows(kind)
+                } catch (e: ApiException) {
+                    // From a server without the routes the copies on this device are all there is.
+                    if (e.statusCode != HTTP_STATUS_NOT_FOUND) throw e
+                    return
+                }
+            queries.transaction {
+                for (row in rows) {
+                    queries.insertTraining(
+                        kind = kind.key,
+                        id = row.getValue("id").jsonPrimitive.content,
+                        date = row["date"]?.jsonPrimitive?.contentOrNull,
+                        startedAt = row["startedAt"]?.jsonPrimitive?.contentOrNull,
+                        jsonData = row.toString(),
+                    )
+                }
             }
         }
     }

@@ -584,7 +584,7 @@ final class BissbilanzAPI {
     /// decodes the body, wrapping decode failures as `.decodingError`. Shared by
     /// the first attempt and the post-refresh 401 retry so both paths handle
     /// errors identically.
-    private func decodeResponse<T: Decodable>(_ data: Data, _ httpResponse: HTTPURLResponse) throws -> T {
+    func decodeResponse<T: Decodable>(_ data: Data, _ httpResponse: HTTPURLResponse) throws -> T {
         if httpResponse.statusCode == 503,
            let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            body["error"] as? String == "request_in_progress"

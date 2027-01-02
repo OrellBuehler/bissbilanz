@@ -9,11 +9,13 @@ import Foundation
 /// into `water`, `activity` and `notes`; the server keeps the key so older
 /// builds still find their slot) are position placeholders: they round-trip
 /// through `widgetOrder` but never render, on the dashboard or as a
-/// `DashboardLayoutView` row.
+/// `DashboardLayoutView` row. `training` is a card only while Training is switched
+/// on; until then its place is kept the same way.
 enum DashboardSection: String, CaseIterable {
     case fasting
     case water
     case activity
+    case training
     case notes
     case dayProperties = "day-properties"
     case chart
@@ -42,8 +44,19 @@ enum DashboardSection: String, CaseIterable {
     /// `water`/`activity`/`notes` it lacks — a cached or local-mode order that
     /// predates the split — inserted where the `dayProperties` placeholder
     /// sits, else right after `fasting`, else at the front. Nothing already in
-    /// `order` is dropped or moved, so the result is safe to save back.
-    static func normalizedOrder(_ order: [String]) -> [String] {
+    /// `order` is dropped or moved, so the result is safe to save back. With
+    /// `training` the workouts get a place too, right after `activity`, until the
+    /// user moves them.
+    static func normalizedOrder(_ order: [String], training isTrainingOn: Bool = false) -> [String] {
+        let keys = withDayCards(order)
+        guard isTrainingOn, !keys.contains(training.rawValue) else { return keys }
+        var result = keys
+        let index = result.firstIndex(of: activity.rawValue).map { $0 + 1 } ?? result.endIndex
+        result.insert(training.rawValue, at: index)
+        return result
+    }
+
+    private static func withDayCards(_ order: [String]) -> [String] {
         let keys = order.isEmpty ? defaultOrder : order
         let missing = [water.rawValue, activity.rawValue, notes.rawValue].filter { !keys.contains($0) }
         guard !missing.isEmpty else { return keys }
@@ -80,6 +93,7 @@ enum DashboardSection: String, CaseIterable {
         case .fasting: preferences.showFastingWidget
         case .water: preferences.showWaterWidget
         case .activity: preferences.showActivityWidget
+        case .training: preferences.trainingEnabled == true && preferences.showTrainingWidget == true
         case .notes: preferences.showNotesWidget
         case .chart: preferences.showChartWidget
         case .favorites: preferences.showFavoritesWidget
@@ -100,6 +114,7 @@ enum DashboardSection: String, CaseIterable {
         case .fasting: update.showFastingWidget = value
         case .water: update.showWaterWidget = value
         case .activity: update.showActivityWidget = value
+        case .training: update.showTrainingWidget = value
         case .notes: update.showNotesWidget = value
         case .chart: update.showChartWidget = value
         case .favorites: update.showFavoritesWidget = value
@@ -120,7 +135,8 @@ enum DashboardSection: String, CaseIterable {
     /// future server addition this build doesn't recognize yet — are dropped
     /// rather than failing.
     static func resolve(order: [String], preferences: Preferences) -> [DashboardSection] {
-        return normalizedOrder(order).compactMap { DashboardSection(rawValue: $0) }
+        return normalizedOrder(order, training: preferences.trainingEnabled == true)
+            .compactMap { DashboardSection(rawValue: $0) }
             .filter { $0.isDashboardCard && $0.isEnabled(in: preferences) }
     }
 }

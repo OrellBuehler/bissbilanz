@@ -26,8 +26,13 @@ const LEADING_SECTION_KEYS = ['fasting', 'day-properties'];
 // the split; the separate cards slot in right before it when missing.
 const DAY_DETAIL_SECTION_KEYS = ['water', 'activity', 'notes'];
 
+// The workout card: kept where the user put it, but only added for those who use
+// workouts (`withTrainingSection`), so that nobody else's order has it.
+const TRAINING_SECTION_KEY = 'training';
+
 export const normalizeSectionOrder = (order: string[]): string[] => {
-	const result = order.filter((k, i) => ALL_SECTION_KEYS.includes(k) && order.indexOf(k) === i);
+	const known = [...ALL_SECTION_KEYS, TRAINING_SECTION_KEY];
+	const result = order.filter((k, i) => known.includes(k) && order.indexOf(k) === i);
 	let leadingInsertAt = 0;
 	for (const key of ALL_SECTION_KEYS) {
 		if (!result.includes(key)) {
@@ -90,4 +95,10 @@ export const todaySectionOrder = (order: string[]): string[] => {
 	);
 	if (!untouched) return normalized;
 	return ['daylog', ...normalized.filter((key) => key !== 'daylog')];
+};
+
+/** The order with the workout card, which follows the activity until the user moves it. */
+export const withTrainingSection = (order: string[]): string[] => {
+	if (order.includes(TRAINING_SECTION_KEY)) return order;
+	return order.toSpliced(order.indexOf('activity') + 1 || order.length, 0, TRAINING_SECTION_KEY);
 };

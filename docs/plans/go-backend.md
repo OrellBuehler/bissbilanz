@@ -22,7 +22,8 @@ client -> Go server (PORT) -> PostgreSQL, uploads, outside services
 - What only the server can decide before a page is sent is in `pageRedirect`
   (`internal/hooks/pages.go`, `src/lib/server/page-redirects.ts`): `/` of someone signed in, the old
   addresses below `/app`, and the ticket of a second factor in a link.
-- A test fails when an API route of the original is missing in Go.
+- A test fails when an API route of the original, or a documented one that only Go has, is missing
+  in Go.
 - The image has no Bun and no `node_modules`, only the image library out of the package of sharp.
 
 ## Why it behaves the same
@@ -124,8 +125,26 @@ foods, each with a picture, take about 120 MB in Go, ten photos of 6 MB in one u
 ## Keeping both the same
 
 Every change to the server is made in TypeScript and in Go in the same pull request (`CLAUDE.md`, "Go
-backend"). A missed port shows up as a failing comparison or a stale generated file: regenerate (see
+backend"), except for the workouts (below). A missed port shows up as a failing comparison or a stale generated file: regenerate (see
 the README), port the change, compare again. New tables or routes appear in the coverage list.
+
+## What only the Go server has
+
+The workouts (`/api/training/*`, root `CLAUDE.md`, "Workouts") were written after the switch and
+only in Go. The TypeScript server keeps their tables, for the migrations both apply, and their
+input schemas, from which the API description, the clients and Go's checks are generated.
+
+- It answers `/api/preferences` without the workout settings, like a server from before the
+  workouts, so the web and the apps hide them. `bun run dev:go` runs the web app with the Go server.
+- It exports no workouts, passes over them in an import, and refuses to merge away an account that
+  has some (409).
+
+After a rollback to an image from before the workouts the clients hide them in the same way. What is
+stored stays, and a workout that was still to be sent is refused and kept on the device, among the
+changes that can be tried again.
+
+The comparison of both servers leaves these parts out (`backend/parity/lib/go-only.ts`); they are
+tested in `tests/integration-go`.
 
 ## Known differences
 

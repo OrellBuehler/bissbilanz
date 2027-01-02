@@ -14,6 +14,7 @@
 	import MealBreakdownWidget from '$lib/components/dashboard/MealBreakdownWidget.svelte';
 	import TopFoodsWidget from '$lib/components/dashboard/TopFoodsWidget.svelte';
 	import SleepWidget from '$lib/components/dashboard/SleepWidget.svelte';
+	import TrainingWidget from '$lib/components/training/TrainingWidget.svelte';
 	import DayWaterCard from '$lib/components/entries/DayWaterCard.svelte';
 	import DayActivityCard from '$lib/components/entries/DayActivityCard.svelte';
 	import DayNotesCard from '$lib/components/entries/DayNotesCard.svelte';
@@ -30,8 +31,9 @@
 	import { goalsService } from '$lib/services/goals-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
+	import { useTrainingPreferences } from '$lib/training/access.svelte';
 	import { aiUnlock } from '$lib/utils/ai-unlock';
-	import { todaySectionOrder } from '$lib/utils/widget-order';
+	import { todaySectionOrder, withTrainingSection } from '$lib/utils/widget-order';
 	import { adjustGoalsForActivity } from '$lib/utils/activity-goals';
 	import { weightService } from '$lib/services/weight-service.svelte';
 	import { supplementService } from '$lib/services/supplement-service.svelte';
@@ -60,6 +62,7 @@
 
 	let userGoals = $derived(goalsQuery.value ?? null);
 	let userPrefs = $derived(prefsQuery.value ?? null);
+	const training = useTrainingPreferences();
 	let latestWeight = $derived(latestWeightQuery.value ?? null);
 	let supplementChecklist = $derived(checklistQuery.value);
 
@@ -101,7 +104,7 @@
 		return shortDate(activeDate);
 	});
 
-	const order = $derived(
+	const sections = $derived(
 		todaySectionOrder(
 			userPrefs?.widgetOrder ?? [
 				'fasting',
@@ -118,6 +121,7 @@
 			]
 		)
 	);
+	const order = $derived(training.onToday ? withTrainingSection(sections) : sections);
 
 	// On a wide screen the day's log stays in the main column and the
 	// secondary widgets form a second column of ledger groups.
@@ -130,6 +134,7 @@
 		'water',
 		'activity',
 		'notes',
+		'training',
 		'recipe-suggestions',
 		'top-foods',
 		'meal-breakdown'
@@ -260,6 +265,8 @@
 		<DayActivityCard date={activeDate} />
 	{:else if sectionKey === 'notes' && (userPrefs?.showNotesWidget ?? true)}
 		<DayNotesCard date={activeDate} />
+	{:else if sectionKey === 'training' && training.onToday}
+		<TrainingWidget date={activeDate} {isToday} />
 	{:else if sectionKey === 'sleep' && (userPrefs?.showSleepWidget ?? true)}
 		<SleepWidget date={activeDate} />
 	{:else if sectionKey === 'daylog'}

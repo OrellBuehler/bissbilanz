@@ -65,6 +65,11 @@ targets:
       - path: PhoneShared
       # The photo inbox shared with the share extension (BissbilanzShare).
       - path: ShareInbox
+      # Exercises, activities, rules and instructions of the training module, copied as the
+      # folder `dist` (`TrainingAssets`); the web and Android ship the same files.
+      - path: ../../training-data/dist
+        type: folder
+        buildPhase: resources
     settings:
       base:
         TARGETED_DEVICE_FAMILY: '1'

@@ -1,0 +1,63 @@
+{
+	"nextBefore": null,
+	"sessions": [
+		{
+			"date": "sample-date",
+			"doc": {
+				"activity": "sample-activity",
+				"bodyWeightKg": null,
+				"cardio": null,
+				"distanceM": null,
+				"energy": null,
+				"exported": [
+					{
+						"externalId": "sample-externalId",
+						"source": "sample-source"
+					}
+				],
+				"heart": null,
+				"items": [
+					{
+						"exerciseId": "sample-exerciseId",
+						"group": null,
+						"id": "090b1ede-7ad7-48bf-8e79-4b8c48f202d5",
+						"mode": "sample-mode",
+						"name": "sample-name",
+						"note": null,
+						"pain": null,
+						"perSide": true,
+						"restSec": 3,
+						"sets": [
+							{
+								"actual": null,
+								"doneAt": null,
+								"effort": null,
+								"heart": null,
+								"id": "f86fb0e1-be79-4e06-8a74-fcc731be72f4",
+								"kind": "sample-kind",
+								"startedAt": null,
+								"status": "sample-status",
+								"target": null
+							}
+						]
+					}
+				],
+				"linkedWorkout": null,
+				"name": null,
+				"notes": null,
+				"origin": "sample-origin",
+				"planDayId": null,
+				"planId": null,
+				"readiness": null,
+				"recordedBy": null,
+				"rev": 3,
+				"schemaVersion": 3,
+				"workoutEffort": null
+			},
+			"endedAt": null,
+			"id": "6edd75f6-6080-4df7-8753-7464455736cd",
+			"netKcal": null,
+			"startedAt": "sample-startedAt"
+		}
+	]
+}

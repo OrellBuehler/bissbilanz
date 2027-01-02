@@ -11,6 +11,13 @@ import {
 	MAX_WATER_ML
 } from './day-properties';
 import { scheduleRuleSchema } from './supplements';
+import {
+	trainingExerciseWriteSchema,
+	trainingGoalWriteSchema,
+	trainingMeasurementWriteSchema,
+	trainingPlanWriteSchema,
+	trainingSessionWriteSchema
+} from './training';
 
 const uuid = z.string().uuid();
 const isoDate = z
@@ -162,6 +169,8 @@ export const importReminderSchema = z.object({
 	enabled: z.boolean().nullish()
 });
 
+const trainingId = { id: uuid.toLowerCase() };
+
 /**
  * The subset of a Bissbilanz export archive that can be restored. Unknown keys
  * (profile, identities, preferences, AI tasks, images) are ignored rather than
@@ -179,7 +188,13 @@ export const importArchiveSchema = z.object({
 	weightEntries: z.array(importWeightEntrySchema).optional(),
 	sleepEntries: z.array(importSleepEntrySchema).optional(),
 	dayProperties: z.array(importDayPropertySchema).optional(),
-	reminders: z.array(importReminderSchema).optional()
+	reminders: z.array(importReminderSchema).optional(),
+	// Read by the Go server only.
+	trainingSessions: z.array(trainingSessionWriteSchema.safeExtend(trainingId)).optional(),
+	trainingPlans: z.array(trainingPlanWriteSchema.safeExtend(trainingId)).optional(),
+	trainingGoals: z.array(trainingGoalWriteSchema.safeExtend(trainingId)).optional(),
+	trainingExercises: z.array(trainingExerciseWriteSchema.safeExtend(trainingId)).optional(),
+	trainingMeasurements: z.array(trainingMeasurementWriteSchema.safeExtend(trainingId)).optional()
 });
 
 export type ImportArchive = z.infer<typeof importArchiveSchema>;

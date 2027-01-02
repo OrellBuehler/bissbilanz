@@ -78,7 +78,14 @@ scenario('every field', async (t) => {
 		{ aiTaskProcessor: 'claude' },
 		{ aiTaskProcessor: 'device' },
 		{ timeZone: 'Europe/Zurich' },
-		{ timeZone: 'utc' }
+		{ timeZone: 'utc' },
+		{ trainingEnabled: true, effortPrompt: 'every', effortScale: 'rpe' },
+		{ showTrainingWidget: true, widgetOrder: ['training', 'chart', 'daylog'] },
+		{ hiddenMuscles: ['neck', 'made-up', 'neck'], trainingNotes: ['readiness', 'readiness'] },
+		{ hiddenMuscles: [], trainingNotes: [] },
+		{ maxHeartRate: 190, maxHeartRateSource: 'entered' },
+		{ maxHeartRate: null, maxHeartRateSource: null },
+		{ trainingEnabled: false, showTrainingWidget: false }
 	]) {
 		await patch(t, user, body);
 		await t.req(user, 'GET', URL);
@@ -174,6 +181,16 @@ scenario(
 			{ timeZone: 'Mars/Olympus' },
 			{ timeZone: 'x'.repeat(65) },
 			{ locale: 'fr' },
+			{ trainingEnabled: 'yes' },
+			{ showTrainingWidget: 'yes' },
+			{ effortPrompt: 'first', effortScale: 'borg' },
+			{ hiddenMuscles: ['Upper Chest', 'x'.repeat(65)] },
+			{ hiddenMuscles: Array(61).fill('neck') },
+			{ trainingNotes: ['low_food', 'nope'] },
+			{ trainingNotes: Array(4).fill('low_food') },
+			{ maxHeartRate: 59 },
+			{ maxHeartRate: 180.5, maxHeartRateSource: 'guessed' },
+			{ maxHeartRate: '180' },
 			{ mealOrder: [''] },
 			{ favoriteMealTimeframes: [{ mealType: 'Lunch', startTime: '12:00' }] },
 			{ favoriteMealTimeframes: [{ mealType: 'Lunch', startTime: '12:00', endTime: '24:00' }] },
@@ -282,6 +299,7 @@ scenario('stored values are tidied', async (t) => {
 		`update user_preferences set widget_order = '{chart,nope,chart}', meal_order = '{Brunch,Lunch,Lunch}',
 		 visible_nutrients = '{sodium,zzz,sodium}', pinned_insights = '{a,a}', ai_task_processor = 'claude',
 		 today_hero_figure = 'sideways', nutrient_reference_set = 'mars',
+		 hidden_muscles = '{neck,x,neck}', training_notes = '{a,a}', effort_scale = 'mars',
 		 custom_nutrient_references = '{"vitaminD": 20, "iron": 1.5, "x": 1, "2": 3}' where user_id = $1`,
 		[user.id]
 	);

@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import * as Sentry from '@sentry/sveltekit';
+import { clearWorkoutDrafts } from '$lib/training/draft';
 import type {
 	DexieFood,
 	DexieFoodEntry,
@@ -19,6 +20,11 @@ import type {
 	DexiePlannedMeal,
 	DexieShoppingItem,
 	DexieShoppingPref,
+	DexieTrainingExercise,
+	DexieTrainingGoal,
+	DexieTrainingMeasurement,
+	DexieTrainingPlan,
+	DexieTrainingSession,
 	DexieSyncQueueItem,
 	DexieSyncMeta
 } from './types';
@@ -42,6 +48,11 @@ type BissbilanzDB = Dexie & {
 	plannedMeals: EntityTable<DexiePlannedMeal, 'id'>;
 	shoppingItems: EntityTable<DexieShoppingItem, 'id'>;
 	shoppingPrefs: EntityTable<DexieShoppingPref, 'key'>;
+	trainingSessions: EntityTable<DexieTrainingSession, 'id'>;
+	trainingPlans: EntityTable<DexieTrainingPlan, 'id'>;
+	trainingGoals: EntityTable<DexieTrainingGoal, 'id'>;
+	trainingExercises: EntityTable<DexieTrainingExercise, 'id'>;
+	trainingMeasurements: EntityTable<DexieTrainingMeasurement, 'id'>;
 	syncQueue: EntityTable<DexieSyncQueueItem, 'id'>;
 	syncMeta: EntityTable<DexieSyncMeta, 'tableName'>;
 };
@@ -182,6 +193,16 @@ db.version(14).stores({
 	shoppingPrefs: 'key'
 });
 
+// v15: workouts, plans, goals, own exercises and measurements. The running workout is
+// not stored here: it stays in localStorage until it is finished, like the running fast.
+db.version(15).stores({
+	trainingSessions: 'id, date, startedAt',
+	trainingPlans: 'id',
+	trainingGoals: 'id, startDate',
+	trainingExercises: 'id',
+	trainingMeasurements: 'id, date'
+});
+
 db.foods.hook('creating', (_primKey, obj) => {
 	obj.kind ||= 'food';
 	if (obj.isFavorite) obj.favKey = 1;
@@ -197,8 +218,12 @@ db.foods.hook('updating', (mods, _primKey, obj) => {
 
 export { db };
 
-/** Clear all user data from Dexie (e.g. on logout). Uses a transaction for atomicity. */
+/**
+ * Clear all user data from Dexie and the running workout from localStorage (e.g. on
+ * logout). Uses a transaction for atomicity.
+ */
 export async function clearAllData(): Promise<void> {
+	clearWorkoutDrafts();
 	await db.transaction('rw', db.tables, async () => {
 		await Promise.all(db.tables.map((table) => table.clear()));
 	});

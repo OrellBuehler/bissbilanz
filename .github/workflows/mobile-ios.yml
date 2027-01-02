@@ -14,9 +14,11 @@ on:
       - 'tests/fixtures/shared/**'
       - 'tests/fixtures/sync/**'
       - 'analytics-parity/**'
+      - 'training-data/dist/**'
       - '.github/workflows/mobile-ios.yml'
       - '.github/actions/ios-setup/**'
       - 'scripts/ios/snapshot-tests.sh'
+      - 'scripts/ios/reinstall-runtime.sh'
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -53,20 +55,24 @@ jobs:
               - 'tests/fixtures/shared/**'
               - 'tests/fixtures/sync/**'
               - 'analytics-parity/**'
+              - 'training-data/dist/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
               - 'scripts/ios/snapshot-tests.sh'
+              - 'scripts/ios/reinstall-runtime.sh'
             snapshots:
               - 'mobile/iosApp/**'
               - 'mobile/shared/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
               - 'scripts/ios/snapshot-tests.sh'
+              - 'scripts/ios/reinstall-runtime.sh'
             ios:
               - 'mobile/iosApp/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
               - 'scripts/ios/snapshot-tests.sh'
+              - 'scripts/ios/reinstall-runtime.sh'
 
   # Framework and simulator app build first; on a PR the Kotlin/Native tests, the
   # device SDK build and the compile check of every test target follow on the same
@@ -464,7 +470,7 @@ jobs:
     needs: [changes, ios-build]
     if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.changes.outputs.relevant == 'true'
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: mobile
@@ -475,6 +481,12 @@ jobs:
 
       - name: Set up the Xcode runner
         uses: ./.github/actions/ios-setup
+
+      # Only on an image that mounts the iOS 27.0 runtime as a plain disk image,
+      # where a booted simulator overloads the machine (see the script).
+      - name: Repair the iOS 27.0 simulator runtime
+        timeout-minutes: 40
+        run: ../scripts/ios/reinstall-runtime.sh
 
       # Every test step below runs on the simulator the snapshot references
       # were recorded on (iPhone 17, iOS 27.0; the script fails when the image
@@ -530,14 +542,14 @@ jobs:
       # leave settings behind that change the screens. One run, no retries;
       # only when iOS code, the shared module or this setup changed. After an
       # intended UI change, re-record with the "Record iOS Snapshots" workflow.
-      # They take about 11 minutes with the simulator boot; the timeout turns a
-      # hang into a failure with its log and result bundle instead of a job
-      # cancelled at 90 minutes with neither (twice on runner image
-      # 20261216.0451.1).
+      # They take about 11 minutes with the simulator boot. When none has started
+      # after 12 minutes the script starts the simulator again and tries once
+      # more. The timeout turns a hang into a failure with its log and result
+      # bundle instead of a cancelled job with neither.
       - name: Run iOS snapshot tests
         id: snapshots
         if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.snapshots == 'true' }}
-        timeout-minutes: 30
+        timeout-minutes: 55
         env:
           SNAPSHOT_BUILD: '0'
           SNAPSHOT_ERASE: '0'

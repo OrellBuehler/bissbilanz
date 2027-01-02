@@ -102,6 +102,7 @@ import com.bissbilanz.android.ui.components.TopFoodsWidget
 import com.bissbilanz.android.ui.components.WaterCard
 import com.bissbilanz.android.ui.components.WeightWidget
 import com.bissbilanz.android.ui.components.rememberPlanHost
+import com.bissbilanz.android.ui.components.training.TrainingWidget
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
@@ -516,6 +517,21 @@ fun DashboardScreen(navController: NavController) {
                                                     onClearActivity = { viewModel.setActivity(null, null, day) },
                                                 )
                                             }
+                                        }
+
+                                        DashboardSection.TRAINING -> {
+                                            Spacer(modifier = Modifier.height(Dimens.CardGap))
+                                            TrainingWidget(
+                                                date = selectedDate.toString(),
+                                                isToday = selectedDate == today,
+                                                onViewAll = { navController.openDestination(NavTabs.TRAINING, barRoutes) },
+                                                onOpenWorkout = {
+                                                    navController.navigate("training/workout") { launchSingleTop = true }
+                                                },
+                                                onOpenSession = {
+                                                    navController.navigate("training/session/$it") { launchSingleTop = true }
+                                                },
+                                            )
                                         }
 
                                         DashboardSection.NOTES -> {

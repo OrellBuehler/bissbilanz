@@ -6,7 +6,8 @@ import SwiftUI
 /// for visibility. `DashboardSection.isDashboardCard` is the single source of
 /// truth for which keys get a row here and on the dashboard itself — `summary`
 /// (the macro header), `streaks` (no dashboard card exists) and the
-/// `day-properties` placeholder (kept for older builds) never do.
+/// `day-properties` placeholder (kept for older builds) never do, and `training`
+/// only while Training is switched on.
 struct DashboardLayoutView: View {
     @Environment(PreferencesRepository.self) private var preferencesRepository
 
@@ -91,18 +92,23 @@ struct DashboardLayoutView: View {
     // MARK: - Data
 
     private func isRow(_ key: String) -> Bool {
-        DashboardSection(rawValue: key)?.isDashboardCard ?? false
+        guard let section = DashboardSection(rawValue: key) else { return false }
+        return section.isDashboardCard && (section != .training || preferences.trainingEnabled == true)
+    }
+
+    private static func order(of preferences: Preferences) -> [String] {
+        DashboardSection.normalizedOrder(preferences.widgetOrder, training: preferences.trainingEnabled == true)
     }
 
     private func load() {
         preferences = preferencesRepository.preferences() ?? .defaults
-        order = DashboardSection.normalizedOrder(preferences.widgetOrder)
+        order = Self.order(of: preferences)
     }
 
     /// `onMove` reports indices into `rows` (the sections that actually get a
     /// row), so the move is applied to that same filtered view of `order`
     /// first. Keys without a row — `summary`, `streaks`, the `day-properties`
-    /// placeholder, and any future server key this build doesn't recognize
+    /// placeholder, `training` while it is switched off, and any future server key this build doesn't recognize
     /// yet — are then reinserted at
     /// the absolute index they held before the move: their own position
     /// doesn't affect rendering, so keeping them roughly where they were is
@@ -124,7 +130,7 @@ struct DashboardLayoutView: View {
         update.widgetOrder = order
         do {
             preferences = try await preferencesRepository.update(update)
-            order = DashboardSection.normalizedOrder(preferences.widgetOrder)
+            order = Self.order(of: preferences)
         } catch {
             ErrorReporter.captureWarning(
                 "Dashboard layout reorder failed",
@@ -133,7 +139,7 @@ struct DashboardLayoutView: View {
             errorMessage = L10n.error
             let restored = preferencesRepository.preferences() ?? preferences
             preferences = restored
-            order = DashboardSection.normalizedOrder(restored.widgetOrder)
+            order = Self.order(of: restored)
         }
     }
 
@@ -163,6 +169,7 @@ struct DashboardLayoutView: View {
         case .fasting: L10n.fasting
         case .water: L10n.dayWaterTitle
         case .activity: L10n.dayActivityTitle
+        case .training: L10n.trainingTitle
         case .notes: L10n.dayNotesTitle
         case .chart: L10n.caloriesTrend
         case .favorites: L10n.favorites
@@ -182,6 +189,7 @@ struct DashboardLayoutView: View {
         case .fasting: L10n.dashboardSectionFastingDescription
         case .water: L10n.dashboardSectionWaterDescription
         case .activity: L10n.dashboardSectionActivityDescription
+        case .training: L10n.trainingWidgetDesc
         case .notes: L10n.dashboardSectionNotesDescription
         case .chart: L10n.dashboardSectionChartDescription
         case .favorites: L10n.dashboardSectionFavoritesDescription

@@ -136,6 +136,25 @@ describe('preferences', () => {
 		}
 	});
 
+	test('leaves out the workout settings, so that the apps offer no workouts here', async () => {
+		const workouts = {
+			trainingEnabled: true,
+			showTrainingWidget: true,
+			effortPrompt: 'every',
+			effortScale: 'rpe',
+			hiddenMuscles: ['neck'],
+			trainingNotes: ['readiness'],
+			maxHeartRate: 188,
+			maxHeartRateSource: 'entered'
+		};
+		setResult([{ userId: TEST_USER.id, widgetOrder: ['daylog'], ...workouts }]);
+
+		const preferences = await getPreferences(TEST_USER.id);
+
+		expect(preferences).toMatchObject({ userId: TEST_USER.id });
+		for (const key of Object.keys(workouts)) expect(preferences).not.toHaveProperty(key);
+	});
+
 	test('getUserLocale reads the account language, English when unset', async () => {
 		setResult([{ locale: 'de' }]);
 		expect(await getUserLocale(TEST_USER.id)).toBe('de');

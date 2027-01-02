@@ -32,11 +32,7 @@ type FavoriteMealTimeframePreference = {
 	sortOrder: number;
 };
 
-type PreferencesResponse = typeof userPreferences.$inferSelect & {
-	aiTaskProcessorKind: string;
-	locale: string | null;
-	favoriteMealTimeframes: FavoriteMealTimeframePreference[];
-};
+type PreferencesResponse = NonNullable<Awaited<ReturnType<typeof getPreferences>>>;
 
 export const DEFAULT_PREFERENCES = {
 	showChartWidget: true,
@@ -280,8 +276,20 @@ export const getPreferences = async (userId: string) => {
 			.orderBy(asc(customMealTypes.sortOrder))
 	]);
 
-	const [prefs] = prefsResult;
-	if (!prefs) return null;
+	const [stored] = prefsResult;
+	if (!stored) return null;
+	// Workouts are on the Go server only: without these fields the apps offer none here.
+	const {
+		trainingEnabled: _trainingEnabled,
+		showTrainingWidget: _showTrainingWidget,
+		effortPrompt: _effortPrompt,
+		effortScale: _effortScale,
+		hiddenMuscles: _hiddenMuscles,
+		trainingNotes: _trainingNotes,
+		maxHeartRate: _maxHeartRate,
+		maxHeartRateSource: _maxHeartRateSource,
+		...prefs
+	} = stored;
 
 	const [user] = userResult;
 	const customMealNames = customMeals.map((m) => m.name);

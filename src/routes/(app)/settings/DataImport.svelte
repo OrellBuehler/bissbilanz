@@ -8,6 +8,8 @@
 	import { toast } from 'svelte-sonner';
 	import { sleepService } from '$lib/services/sleep-service.svelte';
 	import { weightService } from '$lib/services/weight-service.svelte';
+	import { db } from '$lib/db';
+	import { TRAINING_HISTORY_KEY } from '$lib/stores/offline-queue';
 	import * as m from '$lib/paraglide/messages';
 	import type { components } from '$lib/api/generated/schema';
 
@@ -25,7 +27,13 @@
 		entries: m.import_section_entries,
 		weight: m.import_section_weight,
 		sleep: m.import_section_sleep,
-		dayProperties: m.import_section_day_properties
+		dayProperties: m.import_section_day_properties,
+		reminders: m.import_section_reminders,
+		trainingSessions: m.import_section_training_sessions,
+		trainingPlans: m.import_section_training_plans,
+		trainingGoals: m.import_section_training_goals,
+		trainingExercises: m.import_section_training_exercises,
+		trainingMeasurements: m.import_section_training_measurements
 	};
 
 	const sectionLabel = (name: string) => sectionLabels[name]?.() ?? name;
@@ -68,6 +76,8 @@
 		try {
 			const result = await send(selected, 'commit');
 			toast.success(m.settings_import_success({ count: String(result.imported) }));
+			// Imported workouts can be of any age, so the next refresh reads all of them.
+			await db.syncMeta.delete(TRAINING_HISTORY_KEY);
 			await Promise.all([weightService.refresh(), sleepService.refresh()]);
 			reset();
 		} catch (error) {

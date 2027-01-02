@@ -86,7 +86,7 @@ class DashboardLayoutFlowTest {
     @Test
     fun aSectionDraggedOverTheNextOneTakesItsPlace() {
         openEditor()
-        val before = dashboardSectionOrder(stored()?.widgetOrder)
+        val before = dashboardSectionOrder(stored()?.widgetOrder, training = false)
         val handles = compose.onAllNodesWithContentDescription("Drag to reorder")
         val tops = handles.fetchSemanticsNodes().map { it.positionInRoot.y }
 
@@ -97,7 +97,7 @@ class DashboardLayoutFlowTest {
         }
 
         val expected = listOf(before[1], before[0]) + before.drop(2)
-        compose.waitUntil(5_000) { dashboardSectionOrder(stored()?.widgetOrder) != before }
-        assertEquals<List<DashboardSection>>(expected, dashboardSectionOrder(stored()?.widgetOrder))
+        compose.waitUntil(5_000) { dashboardSectionOrder(stored()?.widgetOrder, training = false) != before }
+        assertEquals<List<DashboardSection>>(expected, dashboardSectionOrder(stored()?.widgetOrder, training = false))
     }
 }

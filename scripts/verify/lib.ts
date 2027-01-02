@@ -67,5 +67,8 @@ export const dockerAvailable = () =>
 		killSignal: 'SIGKILL'
 	}).exitCode === 0;
 
+/** The fixtures are the answers of the Go server, which the check builds. */
+export const goAvailable = () => Bun.which('go') !== null;
+
 export const syncFixturesStep = () =>
 	runStep('sync fixtures', ['bun', 'run', 'api:fixtures:sync:check']);

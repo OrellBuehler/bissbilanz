@@ -68,6 +68,12 @@ vi.mock('$lib/services/sleep-service.svelte', () => ({ sleepService: { refresh: 
 vi.mock('$lib/services/fasting-service.svelte', () => ({
 	fastingService: { refresh: vi.fn() }
 }));
+vi.mock('$lib/services/training-service.svelte', async (importOriginal) => {
+	const { isTrainingWrite } =
+		await importOriginal<typeof import('$lib/services/training-service.svelte')>();
+	const trainingService = { refreshSessions: vi.fn(), refreshExercises: vi.fn() };
+	return { isTrainingWrite, trainingService };
+});
 vi.mock('$lib/services/entry-service.svelte', () => ({ entryService: { refresh: vi.fn() } }));
 vi.mock('$lib/services/meal-plan-service.svelte', () => ({
 	mealPlanService: { refreshLoaded: vi.fn() }
@@ -97,7 +103,9 @@ const ROW_TABLES = [
 	'fastingSessions',
 	'reminders',
 	'plannedMeals',
-	'shoppingItems'
+	'shoppingItems',
+	'trainingSessions',
+	'trainingExercises'
 ];
 
 const TEMP_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -202,6 +210,18 @@ const writes: Record<string, Write> = {
 	'sync-response-put-api-shopping-prefs.json': {
 		table: 'shoppingPrefs',
 		affectedId: (c) => c.request.body.key
+	},
+	'sync-response-put-api-training-sessions-id.json': {
+		table: 'trainingSessions',
+		affectedId: pathId
+	},
+	'sync-response-put-api-training-exercises-id.json': {
+		table: 'trainingExercises',
+		affectedId: pathId
+	},
+	'sync-response-delete-api-training-sessions-id.json': {
+		table: 'trainingSessions',
+		affectedId: pathId
 	}
 };
 
@@ -215,7 +235,9 @@ const ERROR_OUTCOMES: Record<
 	'sync-response-delete-api-weight-id.json already_deleted': { queue: 'removed' },
 	'sync-response-patch-api-reminders-id.json stale': { queue: 'removed', conflict: true },
 	'sync-response-patch-api-meal-plan-id.json stale_409': { queue: 'removed', conflict: true },
-	'sync-response-delete-api-meal-plan-id.json already_deleted': { queue: 'removed' }
+	'sync-response-delete-api-meal-plan-id.json already_deleted': { queue: 'removed' },
+	'sync-response-put-api-training-sessions-id.json stale': { queue: 'removed', conflict: true },
+	'sync-response-delete-api-training-sessions-id.json already_deleted': { queue: 'removed' }
 };
 
 function concreteUrl(operation: string, c: SyncCase) {

@@ -39,13 +39,14 @@ enum LocalStore {
             LocalPreferences.self,
             LocalDayProperties.self,
             LocalPlanDocument.self,
+            LocalTrainingDocument.self,
         ]
     }
 
     /// Full union of persisted models. Computed because `Schema` is not
     /// Sendable — a stored static would not be concurrency-safe under Swift 6.
     static var schema: Schema {
-        Schema(versionedSchema: LocalSchemaV6.self)
+        Schema(versionedSchema: LocalSchemaV7.self)
     }
 
     /// Builds the container. `cloudKitEnabled` mirrors the data store to the

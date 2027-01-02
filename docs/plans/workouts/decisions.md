@@ -105,6 +105,7 @@ Studies: currier2026-acsm, pelland2026
 ### Where should training live?
 
 - **A Training tab you can switch on:** Whoever trains swaps it in for Foods or Insights. Whoever does not never sees it.
+- **Added on 1 January 2027:** Switched on, Training is under More and the tabs stay as they are, until the user gives it one. Today gets a card for the day's workouts that can be switched on and arranged like the others.
 
 Not chosen: Inside More, plus a row on Today; Through the round plus button.
 

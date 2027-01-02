@@ -3,6 +3,7 @@ package com.bissbilanz.android.ui.viewmodels
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.sync.RefreshManager
+import com.bissbilanz.android.training.WorkoutStore
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.auth.AuthManager
@@ -71,6 +72,7 @@ class SettingsViewModelTest {
     private lateinit var localDataWiper: LocalDataWiper
     private lateinit var accountDowngrader: AccountDowngrader
     private lateinit var syncManager: SyncManager
+    private lateinit var workoutStore: WorkoutStore
 
     @BeforeTest
     fun setup() {
@@ -86,6 +88,7 @@ class SettingsViewModelTest {
             mockk(relaxed = true) {
                 coEvery { withSyncPaused(any()) } coAnswers { firstArg<suspend () -> Unit>().invoke() }
             }
+        workoutStore = mockk(relaxed = true) { coEvery { handOver(any()) } returns true }
         goalsRepo =
             mockk(relaxed = true) {
                 every { goals() } returns MutableStateFlow(null)
@@ -122,6 +125,7 @@ class SettingsViewModelTest {
                 movedFromServer = mockk(relaxed = true),
                 serverConfig = mockk(relaxed = true),
             ),
+            workoutStore,
         )
 
     @Test
@@ -324,6 +328,31 @@ class SettingsViewModelTest {
                 authManager.logout()
             }
             assertNull(appModeManager.mode.value)
+        }
+
+    @Test
+    fun logoutAsksBeforeItDropsAWorkoutTheServerDoesNotHave() =
+        runTest {
+            appModeManager.setMode(AppMode.SYNCED)
+            coEvery { workoutStore.handOver(any()) } coAnswers {
+                firstArg<suspend () -> Unit>().invoke()
+                false
+            }
+
+            val viewModel = createViewModel()
+            viewModel.logout()
+
+            coVerify(exactly = 1) { syncManager.syncPendingQueue() }
+            assertTrue(viewModel.unsentWorkout.value)
+            assertFalse(viewModel.signingOut.value)
+            coVerify(exactly = 0) { localDataWiper.wipeAll() }
+            verify(exactly = 0) { authManager.logout() }
+
+            viewModel.logout(discardWorkout = true)
+
+            assertFalse(viewModel.unsentWorkout.value)
+            coVerify(exactly = 1) { localDataWiper.wipeAll() }
+            verify(exactly = 1) { authManager.logout() }
         }
 
     @Test

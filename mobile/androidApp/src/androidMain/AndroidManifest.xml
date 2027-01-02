@@ -344,6 +344,10 @@
             android:name=".fasting.FastingLiveUpdateReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".training.WorkoutAlertReceiver"
+            android:exported="false" />
+
         <!-- Supplement reminders. The first two are targeted only by our own explicit,
              immutable PendingIntents; the third needs an intent-filter for the system
              broadcasts, which are exempt from the implicit-broadcast ban. -->

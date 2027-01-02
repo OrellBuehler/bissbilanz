@@ -68,6 +68,11 @@ enum SyncOperation: Codable {
     /// `FastingSession.upsertBody`), so no temp-id remap is involved.
     case upsertFast(id: String, body: FastingSessionUpsert)
     case deleteFast(id: String)
+    /// The whole document of the training module under the id the client chose, `body` being
+    /// its request body. Queued with `SyncManager.enqueueDocument`, so only the newest write
+    /// of a document waits. Sent as stored, so a later build uploads it unchanged.
+    case upsertTraining(kind: TrainingKind, id: String, body: Data)
+    case deleteTraining(kind: TrainingKind, id: String)
     case updatePreferences(body: PreferencesUpdate)
     /// The client's UUID is the meal's id, so no temp-id remap is involved. The same
     /// goes for shopping items.
@@ -138,6 +143,8 @@ enum SyncOperation: Codable {
         case .deleteDayProperties: "delete_day_properties"
         case .upsertFast: "upsert_fast"
         case .deleteFast: "delete_fast"
+        case .upsertTraining: "upsert_training"
+        case .deleteTraining: "delete_training"
         case .updatePreferences: "update_preferences"
         case .createPlannedMeal: "create_planned_meal"
         case .updatePlannedMeal: "update_planned_meal"
@@ -165,6 +172,7 @@ enum SyncOperation: Codable {
         case .createReminder, .updateReminder, .deleteReminder: "reminders"
         case .setDayProperties, .deleteDayProperties: "day_properties"
         case .upsertFast, .deleteFast: "fasts"
+        case let .upsertTraining(kind, _, _), let .deleteTraining(kind, _): kind.queueTable
         case .updatePreferences: "preferences"
         case .createPlannedMeal, .updatePlannedMeal, .deletePlannedMeal: "meal_plan"
         case .upsertShoppingItem, .updateShoppingItem, .deleteShoppingItem: "shopping_items"
@@ -192,7 +200,8 @@ enum SyncOperation: Codable {
              let .updateReminder(id, _), let .deleteReminder(id),
              let .upsertFast(id, _), let .deleteFast(id),
              let .updatePlannedMeal(id, _), let .deletePlannedMeal(id),
-             let .updateShoppingItem(id, _), let .deleteShoppingItem(id):
+             let .updateShoppingItem(id, _), let .deleteShoppingItem(id),
+             let .upsertTraining(_, id, _), let .deleteTraining(_, id):
             id
         case let .createPlannedMeal(body):
             body.id
@@ -440,6 +449,8 @@ enum SyncOperation: Codable {
         case let .deleteDayProperties(date): "delete day properties \(date)"
         case let .upsertFast(id, _): "upsert fast \(id)"
         case let .deleteFast(id): "delete fast \(id)"
+        case let .upsertTraining(kind, id, _): "save training \(kind.rawValue) \(id)"
+        case let .deleteTraining(kind, id): "delete training \(kind.rawValue) \(id)"
         case .updatePreferences: "update preferences"
         case .createPlannedMeal: "plan meal"
         case let .updatePlannedMeal(id, _): "update planned meal \(id)"

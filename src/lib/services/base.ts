@@ -19,21 +19,31 @@ type RefreshTableOpts<T extends { id: string }> = {
 	syncTableName: string;
 	fetchServer: () => Promise<T[] | null | undefined>;
 	keepLocalRow?: (row: T) => boolean;
+	/** Rows whose write the server refused stay as they are too, until it is retried or discarded. */
+	keepParked?: boolean;
+	/** Ids that must stay as they are because they were written while the server was asked. */
+	writtenMeanwhile?: () => Iterable<string>;
+	/** Also marked in `syncMeta`: any upload marks `syncTableName`, only a refresh marks this. */
+	refreshedKey?: string;
 	extraTables?: Table[];
 	cascadeDelete?: (staleIds: string[]) => Promise<void>;
 };
 
+/** False when the server did not answer; the table is then unchanged. */
 export async function refreshTable<T extends { id: string }>(
 	opts: RefreshTableOpts<T>
-): Promise<void> {
+): Promise<boolean> {
 	try {
 		const serverRows = await opts.fetchServer();
-		if (!serverRows) return;
+		if (!serverRows) return false;
 		const serverIds = new Set(serverRows.map((r) => r.id));
 		// Rows with an un-synced queued write are the local truth for now: a
 		// refresh must neither delete an offline-created row (the server doesn't
 		// know it yet) nor overwrite an offline edit with the stale server copy.
-		const pendingIds = await pendingIdsFor(opts.syncTableName);
+		const pendingIds = await pendingIdsFor(opts.syncTableName, {
+			includeFailed: opts.keepParked
+		});
+		for (const id of opts.writtenMeanwhile?.() ?? []) pendingIds.add(id);
 
 		const localIds = opts.keepLocalRow
 			? (await opts.table.toArray()).filter(opts.keepLocalRow).map((r) => r.id)
@@ -54,13 +64,16 @@ export async function refreshTable<T extends { id: string }>(
 				await opts.table.bulkDelete(staleIds as never[]);
 			}
 			await opts.table.bulkPut(rowsToPut);
-			await db.syncMeta.put({ tableName: opts.syncTableName, lastSyncedAt: Date.now() });
+			for (const tableName of [opts.syncTableName, opts.refreshedKey])
+				if (tableName) await db.syncMeta.put({ tableName, lastSyncedAt: Date.now() });
 		});
+		return true;
 	} catch (err) {
 		// fire-and-forget — offline or network error is fine
 		if (!(browser && !navigator.onLine)) {
 			Sentry.captureException(err, { extra: { syncTableName: opts.syncTableName } });
 		}
+		return false;
 	}
 }
 
