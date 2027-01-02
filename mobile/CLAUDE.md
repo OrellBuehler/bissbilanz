@@ -115,7 +115,7 @@ The web's help center (`/help`, guides in `src/lib/help/content/{en,de}/`) shows
 cd mobile && ./gradlew androidApp:recordRoborazziDebug --tests '*HelpGuideScreenshotTest'
 ```
 
-Then read the guide that shows the picture: a changed screen often needs a changed sentence, in English and German. A new picture is one `guide(...)` in the test with its spots, and a `<HelpShot name alt marks>` with one `<li>` per mark in the guide of each language (`tests/utils/help-guides.test.ts` checks that they fit). `goals` needs a server at port 4000 to refuse the connection quietly, so behind a proxy it can fail locally after it has recorded; CI is the judge.
+Then read the guide that shows the picture: a changed screen often needs a changed sentence, in English and German. A new picture is one `guide(...)` in the test with its spots, and a `<HelpShot name alt marks>` with one `<li>` per mark in the guide of each language (`tests/utils/help-guides.test.ts` checks that they fit).
 
 ## Workflow end-to-end tests (Android)
 
