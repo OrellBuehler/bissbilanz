@@ -3708,6 +3708,30 @@ describe('a server tool called beside client tools', () => {
 			content: [thinking(), toolUse('search_nutrient_database', { query: 'skyr' }, 'toolu_1')]
 		});
 		expect(sent!.slice(2, 3)).toEqual([{ role: 'user', content: [answer] }]);
+		expect(h.captureMessage).not.toHaveBeenCalled();
+		expect(finalized()).toEqual([completed]);
+	});
+
+	test('lets the next call run the code a newer web search waits for', async () => {
+		h.ensurePromptSnapshot.mockResolvedValue({
+			...snapshot,
+			tools: [...snapshot.tools, { type: 'web_search_20260209', name: 'web_search' }]
+		});
+		const waiting = [
+			thinking(),
+			serverSearch('srv_1', 'code_execution'),
+			toolUse('search_nutrient_database', { query: 'skyr' }, 'toolu_1')
+		];
+		script(
+			message(waiting, 'tool_use'),
+			message([
+				{ type: 'code_execution_tool_result', tool_use_id: 'srv_1', content: {} } as Block,
+				text('Done')
+			])
+		);
+		await go();
+		expect(secondRequestMessages().at(-2)).toEqual({ role: 'assistant', content: waiting });
+		expect(h.captureMessage).not.toHaveBeenCalled();
 		expect(finalized()).toEqual([completed]);
 	});
 

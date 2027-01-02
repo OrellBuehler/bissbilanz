@@ -2,7 +2,9 @@ package claude
 
 import (
 	"context"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 
@@ -235,6 +237,41 @@ func WebFetchTool(model string, maxUses float64) *js.Object {
 func IsWebFetchTool(tool any) bool {
 	kind, ok := get(tool, "type").(string)
 	return ok && strings.HasPrefix(kind, "web_fetch")
+}
+
+// Since these versions web search and fetch run inside code the API executes
+// for them.
+const webToolsWithCode = 20260209
+
+var webToolVersion = regexp.MustCompile(`^web_(?:search|fetch)_(\d{8})$`)
+
+func runsCode(tool any) bool {
+	kind, _ := get(tool, "type").(string)
+	version := webToolVersion.FindStringSubmatch(kind)
+	if version == nil {
+		return false
+	}
+	date, _ := strconv.Atoi(version[1])
+	return date >= webToolsWithCode
+}
+
+// CallableToolNames are the names the tool calls of an answer to these tools
+// can have: the declared ones, and the code execution that newer web tools bring
+// along without a declaration.
+func CallableToolNames(tools []any) map[string]bool {
+	names := map[string]bool{}
+	for _, tool := range tools {
+		if t, ok := tool.(*js.Object); ok && t.Has("name") {
+			name, _ := t.Get("name").(string)
+			names[name] = true
+		}
+	}
+	if slices.ContainsFunc(tools, runsCode) {
+		for _, name := range []string{"code_execution", "bash_code_execution", "text_editor_code_execution"} {
+			names[name] = true
+		}
+	}
+	return names
 }
 
 // ServerTools is serverTools.

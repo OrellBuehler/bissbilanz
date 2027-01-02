@@ -218,6 +218,14 @@ func (r historyRepairs) count(kind string, times int) {
 	}
 }
 
+// isUnexpectedRepair is whether a repair says that something went wrong. A
+// server tool call is left waiting whenever a run is stopped, fails or is
+// overtaken by a new message beside it, and the stored history keeps it, so
+// every later run drops it again.
+func isUnexpectedRepair(repairs *js.Object) bool {
+	return slices.ContainsFunc(repairs.Keys(), func(kind string) bool { return kind != "waiting_server_tool" })
+}
+
 // historyTurn is a turn under repair; content is a list of blocks or a string.
 type historyTurn struct {
 	message *js.Object
@@ -380,17 +388,14 @@ func answerCalls(group []*historyTurn, calls []string, repairs historyRepairs) b
 }
 
 // dropStuckServerCalls drops a server tool call still waiting for the API to
-// run it that can no longer be resumed: by a user turn of only tool results and
-// with its tool still in the request.
-func dropStuckServerCalls(group, next []*historyTurn, tools map[string]bool, repairs historyRepairs) bool {
+// run it that can no longer be resumed: by a last user turn of only tool results
+// and with its tool still in the request. The result of a resumed call opens the
+// next assistant turn, so a call is answered by a result anywhere in the
+// history.
+func dropStuckServerCalls(group []*historyTurn, later [][]*historyTurn, answered, tools map[string]bool, repairs historyRepairs) bool {
 	blocks := blocksOfGroup(group)
-	answered := map[string]bool{}
-	for _, block := range blocks {
-		if id, ok := answeredID(block); ok {
-			answered[id] = true
-		}
-	}
-	followed := slices.ContainsFunc(blocksOfGroup(next), func(b any) bool { return blockType(b) != "tool_result" })
+	followed := len(later) > 1 ||
+		slices.ContainsFunc(blocksOfGroup(later[0]), func(b any) bool { return blockType(b) != "tool_result" })
 	stuck := js.NewObject()
 	for _, raw := range blocks {
 		block := object(raw)
@@ -421,6 +426,12 @@ func dropStuckServerCalls(group, next []*historyTurn, tools map[string]bool, rep
 
 func pairTurns(turns []*historyTurn, tools map[string]bool, repairs historyRepairs) bool {
 	groups := groupsOf(turns)
+	answered := map[string]bool{}
+	for _, block := range blocksOfGroup(turns) {
+		if id, ok := answeredID(block); ok {
+			answered[id] = true
+		}
+	}
 	changed := false
 	for i, group := range groups {
 		if group[0].role() == "user" {
@@ -433,7 +444,7 @@ func pairTurns(turns []*historyTurn, tools map[string]bool, repairs historyRepai
 			continue
 		}
 		next := groups[i+1]
-		changed = dropStuckServerCalls(group, next, tools, repairs) || changed
+		changed = dropStuckServerCalls(group, groups[i+1:], answered, tools, repairs) || changed
 		var calls []string
 		for _, block := range blocksOfGroup(group) {
 			if blockType(block) == "tool_use" {
@@ -466,8 +477,8 @@ func sameContent(content, original any) bool {
 // repairMessages is the rebuilt history as the Messages API accepts it. Each
 // fix touches only what the API rejects, so a valid history passes unchanged
 // (its thinking blocks keep the prefix they were made with), and the same
-// history is always repaired the same way. tools are the names the request
-// declares.
+// history is always repaired the same way. tools are the names the request can
+// run (claude.CallableToolNames).
 func repairMessages(messages []*js.Object, tools map[string]bool) ([]*js.Object, *js.Object) {
 	repairs := historyRepairs{js.NewObject()}
 	turns := make([]*historyTurn, len(messages))
@@ -602,14 +613,4 @@ func withCacheBreakpoints(s *promptSnapshot, messages []*js.Object) claude.CallP
 		}
 	}
 	return claude.CallParams{System: lastCached(s.system), Tools: lastCached(s.tools), Messages: out}
-}
-
-func toolNames(tools []any) map[string]bool {
-	names := map[string]bool{}
-	for _, raw := range tools {
-		if tool := object(raw); tool != nil && tool.Has("name") {
-			names[str(tool.Get("name"))] = true
-		}
-	}
-	return names
 }
