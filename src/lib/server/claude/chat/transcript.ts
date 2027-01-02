@@ -165,6 +165,14 @@ export type HistoryRepair =
 
 export type HistoryRepairs = Partial<Record<HistoryRepair, number>>;
 
+/**
+ * Whether a repair says that something went wrong. A server tool call is left
+ * waiting whenever a run is stopped, fails or is overtaken by a new message
+ * beside it, and the stored history keeps it, so every later run drops it again.
+ */
+export const isUnexpectedRepair = (repairs: HistoryRepairs): boolean =>
+	Object.keys(repairs).some((kind) => kind !== 'waiting_server_tool');
+
 export const MISSING_TOOL_RESULT =
 	'Outcome unknown: no result was recorded for this call. Check the data before retrying.';
 
@@ -277,18 +285,21 @@ function answerCalls(group: Turn[], calls: string[], repairs: HistoryRepairs): b
 
 /**
  * A server tool call still waiting for the API to run it can only be resumed by
- * a user turn of only tool results and with its tool still in the request
+ * a last user turn of only tool results and with its tool still in the request
  * (otherwise "… but no `web_fetch` tool was provided"); else the call is dropped.
+ * The result of a resumed call opens the next assistant turn, so a call is
+ * answered by a result anywhere in the history.
  */
 function dropStuckServerCalls(
 	group: Turn[],
-	next: Turn[],
+	later: Turn[][],
+	answered: ReadonlySet<string | null>,
 	tools: ReadonlySet<string> | undefined,
 	repairs: HistoryRepairs
 ): boolean {
 	const blocks = group.flatMap(blocksOf);
-	const answered = new Set(blocks.map(answeredId));
-	const followed = next.flatMap(blocksOf).some((block) => block.type !== 'tool_result');
+	const followed =
+		later.length > 1 || later[0]!.flatMap(blocksOf).some((block) => block.type !== 'tool_result');
 	const stuck = new Map<string, HistoryRepair>();
 	for (const block of blocks) {
 		if (block.type !== 'server_tool_use' || answered.has(block.id)) continue;
@@ -311,6 +322,7 @@ function pairTurns(
 	repairs: HistoryRepairs
 ): boolean {
 	const groups = groupsOf(turns);
+	const answered = new Set(turns.flatMap(blocksOf).map(answeredId));
 	let changed = false;
 	groups.forEach((group, index) => {
 		if (group[0]!.message.role === 'user') {
@@ -319,7 +331,8 @@ function pairTurns(
 		}
 		const next = groups[index + 1];
 		if (!next) return;
-		changed = dropStuckServerCalls(group, next, tools, repairs) || changed;
+		changed =
+			dropStuckServerCalls(group, groups.slice(index + 1), answered, tools, repairs) || changed;
 		const calls = group
 			.flatMap(blocksOf)
 			.flatMap((block) => (block.type === 'tool_use' ? [block.id] : []));
@@ -344,8 +357,8 @@ const sameContent = (content: Block[] | string, original: Anthropic.MessageParam
  * gets exactly one tool_result at the start of the next user turn (consecutive
  * turns of one role count as one, as the API joins them), and a server tool
  * call still waiting for the API to run it is dropped once anything but tool
- * results follows it or its tool (by name, from tools) is no longer in the
- * request. The calls of a last assistant turn are left as they are: a paused
+ * results follows it or the request can no longer run it (its name is not in
+ * tools, see callableToolNames). The calls of a last assistant turn are left as they are: a paused
  * turn ends a continuation on purpose.
  *
  * Thinking blocks are never changed. An empty text block dropped from the turn

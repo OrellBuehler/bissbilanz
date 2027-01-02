@@ -137,12 +137,15 @@ enum ErrorReporter {
     /// `capture`'s noise filter (offline/401/404 matter when the user sees the
     /// failure) — but a cancelled request (superseded or torn down mid-flight)
     /// is never a real failure, so warnings whose `reason` context value (from
-    /// `reason(for:)`) says "cancelled" are dropped.
+    /// `reason(for:)`) says "cancelled" are dropped. The message is the
+    /// fingerprint: grouped by stack trace, every warning landed in one issue
+    /// (BISSBILANZ-4X). So it must name the problem without ids or other values.
     static func captureWarning(_ message: String, context: [String: Any]? = nil) {
         guard isEnabled else { return }
         if context?["reason"] as? String == "cancelled" { return }
         SentrySDK.capture(message: message) { scope in
             scope.setLevel(.warning)
+            scope.setFingerprint([message])
             if let context {
                 scope.setContext(value: context, key: "details")
             }

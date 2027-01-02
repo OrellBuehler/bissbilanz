@@ -5,6 +5,7 @@
 	import { updated } from '$app/state';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte.js';
 	import { installLocalizedLinks } from '$lib/i18n';
+	import { pageTransition } from '$lib/utils/page-transition';
 	import { onMount } from 'svelte';
 
 	let { children } = $props();
@@ -24,18 +25,11 @@
 	});
 
 	onNavigate((navigation) => {
-		if (!document.startViewTransition) return;
-
 		// Skip view transitions on mobile — the sidebar sheet close animation
 		// conflicts with the view transition snapshot, causing a visible flash.
 		if (isMobile.current) return;
 
-		return new Promise((resolve) => {
-			document.startViewTransition(async () => {
-				resolve();
-				await navigation.complete;
-			});
-		});
+		return pageTransition(navigation.complete);
 	});
 </script>
 

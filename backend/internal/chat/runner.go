@@ -713,8 +713,8 @@ func (c *runContext) callWithRetries(paused []rawMessage, continuation bool) (*c
 		if err != nil {
 			return nil, err
 		}
-		messages, repairs := repairMessages(hydrated, toolNames(prompt.tools))
-		if repairs.Len() > 0 && !c.repairsReported {
+		messages, repairs := repairMessages(hydrated, claude.CallableToolNames(prompt.tools))
+		if isUnexpectedRepair(repairs) && !c.repairsReported {
 			c.repairsReported = true
 			report.Message(c.ctx, "A chat history was repaired before the call", report.Warning, report.Job("chat-run"),
 				report.Tag("model", route.Model()), report.Extra("repairs", repairs))

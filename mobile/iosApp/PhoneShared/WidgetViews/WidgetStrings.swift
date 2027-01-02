@@ -295,8 +295,9 @@ enum WidgetDeepLink {
     static let scanner = URL(string: "bissbilanz://scan")
     static let weight = URL(string: "bissbilanz://weight")
 
-    static func food(_ id: String) -> URL? {
-        guard let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
-        return URL(string: "bissbilanz://food/\(encoded)")
+    static func favorite(_ favorite: WidgetSnapshot.FavoriteFood) -> URL? {
+        guard let id = favorite.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
+        let host = favorite.isRecipe == true ? "recipe" : "food"
+        return URL(string: "bissbilanz://\(host)/\(id)")
     }
 }

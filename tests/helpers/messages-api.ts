@@ -8,9 +8,10 @@
  *   and the tool_result blocks come before anything else in it.
  * - A tool_result answers a tool_use of the turn right before it.
  * - A server tool call still waiting for the API to run it (no result block in
- *   its turn) may only be followed by tool_result blocks, and its tool has to
+ *   its turn or a later one: the answer that ran it opens with the result) may
+ *   only be followed by a last turn of tool_result blocks, and its tool has to
  *   be in the request ("… but no `web_fetch` tool was provided"), when tools
- *   are given.
+ *   are given. Web search and fetch from 2026 on bring code execution along.
  * - The history ends with a user turn: Claude 4.6 and later reject a prefilled
  *   assistant turn. A paused turn (a waiting server tool, no client call
  *   waiting) is the one assistant turn a request may end with.
@@ -30,12 +31,16 @@ export function messagesApiViolations(
 	tools?: Anthropic.MessageCreateParams['tools']
 ): string[] {
 	const provided = tools && new Set(tools.flatMap((tool) => ('name' in tool ? [tool.name] : [])));
+	if (tools?.some((tool) => 'type' in tool && /^web_(search|fetch)_2026/.test(tool.type ?? ''))) {
+		provided!.add('code_execution');
+	}
 	const turns: { role: string; blocks: Block[] }[] = [];
 	for (const message of messages) {
 		const last = turns[turns.length - 1];
 		if (last?.role === message.role) last.blocks.push(...blocksOf(message));
 		else turns.push({ role: message.role, blocks: [...blocksOf(message)] });
 	}
+	const answered = new Set(turns.flatMap((turn) => turn.blocks.map(answeredId)));
 	const violations: string[] = [];
 	if (turns[0]?.role !== 'user') violations.push('the history does not start with a user turn');
 	turns.forEach((turn, index) => {
@@ -55,7 +60,6 @@ export function messagesApiViolations(
 			return;
 		}
 		const calls = turn.blocks.flatMap((block) => (block.type === 'tool_use' ? [block.id] : []));
-		const answered = new Set(turn.blocks.map(answeredId));
 		const waiting = turn.blocks.flatMap((block) =>
 			block.type === 'server_tool_use' && !answered.has(block.id) ? [block.id] : []
 		);
@@ -92,7 +96,7 @@ export function messagesApiViolations(
 		for (const id of calls) {
 			if (!seen.has(id)) violations.push(`tool_use ${id} has no tool_result`);
 		}
-		if (waiting.length > 0 && firstOther !== -1) {
+		if (waiting.length > 0 && (firstOther !== -1 || index + 2 < turns.length)) {
 			violations.push(
 				`turn ${index + 1}: server tool ${waiting.join(', ')} is waiting but more than tool results follow`
 			);

@@ -156,6 +156,28 @@ export function webFetchTool(model: string, maxUses: number): Anthropic.ToolUnio
 export const isWebFetchTool = (tool: Anthropic.ToolUnion): boolean =>
 	'type' in tool && typeof tool.type === 'string' && tool.type.startsWith('web_fetch');
 
+// Since these versions web search and fetch run inside code the API executes for them.
+const WEB_TOOLS_WITH_CODE = 20260209;
+const CODE_EXECUTION_CALLS = [
+	'code_execution',
+	'bash_code_execution',
+	'text_editor_code_execution'
+];
+
+const runsCode = (tool: Anthropic.ToolUnion): boolean => {
+	const version = 'type' in tool && /^web_(?:search|fetch)_(\d{8})$/.exec(tool.type ?? '');
+	return !!version && Number(version[1]) >= WEB_TOOLS_WITH_CODE;
+};
+
+/**
+ * The names the tool calls of an answer to these tools can have: the declared ones, and the
+ * code execution that newer web tools bring along without a declaration.
+ */
+export function callableToolNames(tools: Anthropic.ToolUnion[]): Set<string> {
+	const declared = tools.flatMap((tool) => ('name' in tool ? [tool.name] : []));
+	return new Set([...declared, ...(tools.some(runsCode) ? CODE_EXECUTION_CALLS : [])]);
+}
+
 export function serverTools(
 	model: string,
 	limits: { webSearches: number; webFetches: number }

@@ -26,6 +26,7 @@ import { ClaudeAbortedError, ClaudeApiError, ClaudeGateError, apiErrorExtra } fr
 import { ModelRoute } from '../fallback';
 import {
 	acceptWebFetch,
+	callableToolNames,
 	isWebFetchAccepted,
 	isWebFetchRejected,
 	isWebFetchTool,
@@ -78,6 +79,7 @@ import {
 	hasReplayableContent,
 	holdsThinking,
 	hydrate,
+	isUnexpectedRepair,
 	loadRaw,
 	repairMessages,
 	storePromptSnapshot,
@@ -866,7 +868,7 @@ async function promptFor(ctx: RunContext, model: string): Promise<RunContext['sn
  * answered), and only once that try succeeds does the conversation keep
  * replaying it so. Without such thinking the try would send the same body, so
  * there is none. A history repaired before a call (repairMessages) is reported
- * once per run, by kind and count only.
+ * once per run, by kind and count only, unless the repair was to be expected.
  */
 async function callWithRetries(
 	ctx: RunContext,
@@ -892,9 +894,9 @@ async function callWithRetries(
 		);
 		const { messages, repairs } = repairMessages(
 			hydrated.messages,
-			new Set(prompt.tools.flatMap((tool) => ('name' in tool ? [tool.name] : [])))
+			callableToolNames(prompt.tools)
 		);
-		if (Object.keys(repairs).length > 0 && !ctx.repairsReported) {
+		if (isUnexpectedRepair(repairs) && !ctx.repairsReported) {
 			ctx.repairsReported = true;
 			Sentry.captureMessage('A chat history was repaired before the call', {
 				level: 'warning',

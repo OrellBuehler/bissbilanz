@@ -355,6 +355,41 @@ const result = (id: string, content = 'ok') => ({
 	content
 });
 
+const filtered = { ...searched, name: 'code_execution', input: { code: 'search()' } };
+const filteredResult = {
+	type: 'code_execution_tool_result',
+	tool_use_id: filtered.id,
+	content: {
+		type: 'code_execution_result',
+		stdout: '11 g',
+		stderr: '',
+		return_code: 0,
+		content: []
+	}
+};
+
+scenario(
+	'code a web search waits to run beside a client tool is run by the next call',
+	async (t) => {
+		const user = await claudeUser(t);
+		chats(t, {
+			filter: [
+				[filtered, use('list_meal_types', {})],
+				[filteredResult, text('11 g of protein.')],
+				[text('You are welcome.')]
+			]
+		});
+		const c = await conversation(t, user);
+		await c.send('one', 'filter the web for skyr');
+		await idle(t, user);
+		await c.send('two', 'thanks');
+		await idle(t, user, 2);
+		await c.detail();
+		await c.events();
+	},
+	chat
+);
+
 scenario(
 	'a history the API would refuse is mended on the way out',
 	async (t) => {
@@ -378,6 +413,16 @@ scenario(
 				['user', [result('toolu_3')]],
 				['assistant', [{ ...searched, id: 'srvtoolu_3', name: 'web_fetch' }, said('done')]],
 				['user', [said('more')]]
+			],
+			ran: [
+				['user', [said('ran')]],
+				['assistant', [{ ...filtered, id: 'srvtoolu_4' }, call('toolu_4', 'list_meal_types')]],
+				['user', [result('toolu_4')]],
+				['assistant', [{ ...filteredResult, tool_use_id: 'srvtoolu_4' }, said('found')]],
+				['user', [said('more')]],
+				['assistant', [{ ...filtered, id: 'srvtoolu_5' }, call('toolu_5', 'list_meal_types')]],
+				['user', [result('toolu_5')]],
+				['assistant', [said('went on without it')]]
 			]
 		};
 		chats(

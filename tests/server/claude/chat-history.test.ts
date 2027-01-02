@@ -5,8 +5,9 @@ import { messagesApiViolations } from '../../helpers/messages-api';
 vi.mock('$lib/server/db', () => ({ getDB: () => ({}) }));
 vi.mock('$lib/server/claude/tasks/photos', () => ({ loadTaskPhotos: vi.fn() }));
 
-const { MISSING_TOOL_RESULT, currentTurnStart, repairMessages } =
+const { MISSING_TOOL_RESULT, currentTurnStart, isUnexpectedRepair, repairMessages } =
 	await import('$lib/server/claude/chat/transcript');
+const { callableToolNames } = await import('$lib/server/claude/models');
 const { truncate } = await import('$lib/server/claude/chat/tools');
 
 type Message = Anthropic.MessageParam;
@@ -27,7 +28,8 @@ const result = (id: string, content = '{"ok":true}'): Block => ({
 	tool_use_id: id,
 	content
 });
-const serverCall = (id: string, name: 'web_search' | 'web_fetch' = 'web_search'): Block => ({
+type ServerTool = 'web_search' | 'web_fetch' | 'code_execution';
+const serverCall = (id: string, name: ServerTool = 'web_search'): Block => ({
 	type: 'server_tool_use',
 	id,
 	name,
@@ -262,6 +264,60 @@ describe('repairMessages', () => {
 			user(result('toolu_1'))
 		];
 		expect(repairMessages(answered, new Set(withoutFetch)).repairs).toEqual({});
+	});
+
+	describe('code the newer web tools run without a declared tool', () => {
+		const FILTERING = [
+			{ type: 'web_search_20260209', name: 'web_search' }
+		] as Anthropic.ToolUnion[];
+		const DIRECT = [{ type: 'web_search_20250305', name: 'web_search' }] as Anthropic.ToolUnion[];
+		const waiting = [
+			question,
+			assistant(thinking(), serverCall('srv_1', 'code_execution'), call('toolu_1')),
+			user(result('toolu_1'))
+		];
+		const codeResult = {
+			type: 'code_execution_tool_result',
+			tool_use_id: 'srv_1',
+			content: {
+				type: 'code_execution_result',
+				stdout: '',
+				stderr: '',
+				return_code: 0,
+				content: []
+			}
+		} as unknown as Block;
+
+		test('is resumed while the request has such a web tool, and only then', () => {
+			expect(messagesApiViolations(waiting, FILTERING)).toEqual([]);
+			const resumed = repairMessages(waiting, callableToolNames(FILTERING));
+			expect(resumed.repairs).toEqual({});
+			expect(resumed.messages[1]).toBe(waiting[1]);
+
+			expect(messagesApiViolations(waiting, DIRECT)).toHaveLength(1);
+			const dropped = repairMessages(waiting, callableToolNames(DIRECT));
+			expect(dropped.repairs).toEqual({ undefined_server_tool: 1 });
+			expect(messagesApiViolations(dropped.messages, DIRECT)).toEqual([]);
+		});
+
+		test('stays once a later turn has its result, whatever the request offers then', () => {
+			const answered = [...waiting, assistant(codeResult, text('Found')), user(text('Thanks'))];
+			for (const offered of [FILTERING, DIRECT, []]) {
+				const { messages, repairs } = repairMessages(answered, callableToolNames(offered));
+				expect(repairs).toEqual({});
+				messages.forEach((message, index) => expect(message).toBe(answered[index]));
+			}
+		});
+
+		test('is dropped once the conversation went on without its result', () => {
+			const wentOn = [...waiting, assistant(text('Logged')), user(text('Thanks'))];
+			expect(messagesApiViolations(wentOn, FILTERING)).toHaveLength(1);
+			const { messages, repairs } = repairMessages(wentOn, callableToolNames(FILTERING));
+			expect(repairs).toEqual({ waiting_server_tool: 1 });
+			expect(isUnexpectedRepair(repairs)).toBe(false);
+			expect(messagesApiViolations(messages, FILTERING)).toEqual([]);
+			expect(messages[1]!.content).toEqual([thinking(), call('toolu_1')]);
+		});
 	});
 
 	test('repairs the same history the same way, call after call', () => {
