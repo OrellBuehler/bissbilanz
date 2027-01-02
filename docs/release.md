@@ -50,17 +50,21 @@ missing there does not sync. `scripts/ios/cloudkit/schema.ckdb` holds the schema
 - `mobile-release.yml` compares the file with production before the iOS build and stops when
   something is missing. The Android build goes on.
 
-After a change to the file, and before the release, deploy it in the
-[CloudKit Console](https://icloud.developer.apple.com/) (container `iCloud.com.bissbilanz.ios`):
+When a change to the file reaches `main`, the `CloudKit Schema` workflow imports it into
+CloudKit's development environment and compares it with production. The run fails until the
+change is in production. That last step has no API, so do it by hand before the release:
 
-1. In **Development**, import `schema.ckdb`.
+1. Open the [CloudKit Console](https://icloud.developer.apple.com/), container
+   `iCloud.com.bissbilanz.ios`.
 2. **Deploy Schema Changes…** to production, and check that it lists only the new record
    types and fields. They can never be removed or change type in production, so keep a field
    in the file when a model drops it.
-3. Run `gh workflow run "CloudKit Schema"` to confirm it. If a release was stopped, re-run
-   its failed jobs.
+3. Re-run the failed `CloudKit Schema` run, or start it with
+   `gh workflow run "CloudKit Schema"`. If a release was stopped, re-run its failed jobs.
 
-The check reads production with a CloudKit management token, stored as
+The import replaces the development schema, so a record type that exists only there is lost.
+
+The workflows use a CloudKit management token, stored as
 `CLOUDKIT_MANAGEMENT_TOKEN` in the GitHub environment `cloudkit`, which only `main` and `v*`
 tags can use. It lasts one year. To replace it, create one in the CloudKit Console and run:
 

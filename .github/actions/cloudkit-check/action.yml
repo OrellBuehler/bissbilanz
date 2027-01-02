@@ -7,6 +7,9 @@ inputs:
   team-id:
     description: Apple team ID
     required: true
+  import-development:
+    description: Import schema.ckdb into the development environment first
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -18,6 +21,14 @@ runs:
       shell: bash
       working-directory: scripts/ios/cloudkit
       run: bun install --frozen-lockfile --ignore-scripts
+
+    - name: Import the schema into development
+      if: inputs.import-development == 'true'
+      shell: bash
+      env:
+        CLOUDKIT_MANAGEMENT_TOKEN: ${{ inputs.management-token }}
+        APPLE_TEAM_ID: ${{ inputs.team-id }}
+      run: bun scripts/ios/cloudkit/import-development.mjs
 
     - name: Compare the production schema with the app
       shell: bash
