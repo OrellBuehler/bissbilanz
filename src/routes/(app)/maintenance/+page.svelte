@@ -14,7 +14,6 @@
 	import { rangeLabel } from '$lib/utils/ledger-dates';
 	import { formatNumber } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
-	import type { PageData } from './$types';
 	import * as Sentry from '@sentry/sveltekit';
 	import HintCard from '$lib/components/help/HintCard.svelte';
 	import { isDismissed } from '$lib/stores/hints.svelte';
@@ -46,16 +45,14 @@
 		endDate: string;
 	};
 
-	let { data }: { data: PageData } = $props();
-
 	let endDate = $state(today());
 	// svelte-ignore state_referenced_locally
 	let startDate = $state(shiftDate(endDate, -27));
 	let muscleRatio = $state(DEFAULT_MUSCLE_RATIO * 100);
 
-	let result = $state<MaintenanceResult | null>(data.initialResult);
-	let meta = $state<Meta | null>(data.initialMeta);
-	let loading = $state(false);
+	let result = $state<MaintenanceResult | null>(null);
+	let meta = $state<Meta | null>(null);
+	let loading = $state(true);
 	let error: string | null = $state(null);
 
 	const fatRatio = $derived(100 - muscleRatio);
@@ -77,8 +74,6 @@
 		)
 	);
 
-	let initialized = !!data.initialResult;
-
 	function selectPreset(days: number) {
 		endDate = today();
 		startDate = shiftDate(endDate, -days);
@@ -88,10 +83,6 @@
 		void startDate;
 		void endDate;
 		void muscleRatio;
-		if (initialized) {
-			initialized = false;
-			return;
-		}
 		calculate();
 	});
 

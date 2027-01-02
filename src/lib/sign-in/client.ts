@@ -13,6 +13,17 @@ export type AuthResult<T> = { ok: true; data: T } | { ok: false; failure: AuthFa
 
 export type SignInResult = { location: string; external: boolean };
 
+/** What the sign-in pages may offer (`GET /api/auth/sign-in`). */
+export type SignInOptions = {
+	/** The app that opened the page waited too long. */
+	appExpired: boolean;
+	providers: string[];
+	localAccounts: { enabled: boolean; signup: boolean };
+	passkeys: boolean;
+	/** A sign-in in this browser still owes its second factor. */
+	secondFactor: boolean;
+};
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 const refused = (failure: AuthFailure): { ok: false; failure: AuthFailure } => ({

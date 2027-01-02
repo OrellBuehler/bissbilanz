@@ -1,6 +1,14 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Config } from '@sveltejs/kit/vite';
 
 type CspDirectives = NonNullable<NonNullable<Config['csp']>['directives']>;
+
+const template = readFileSync(join(import.meta.dirname, 'src/app.html'), 'utf8');
+const inlineScript = template.match(/<script>([^]*?)<\/script>/)![1];
+const inlineScriptHash =
+	`sha256-${createHash('sha256').update(inlineScript).digest('base64')}` as const;
 
 // script-src has no 'unsafe-inline': SvelteKit adds a nonce or hash for its own
 // inline scripts. Kept apart from vite.config.ts so tests can read the policy.
@@ -21,7 +29,13 @@ export const cspDirectives: CspDirectives = {
 	'font-src': ['self'],
 	// js.stripe.com serves the embedded buy button; the checkout it opens
 	// runs in a Stripe-hosted iframe, which default-src 'self' would block.
-	'script-src': ['self', 'wasm-unsafe-eval', 'https://a.orellbuehler.ch', 'https://js.stripe.com'],
+	'script-src': [
+		'self',
+		'wasm-unsafe-eval',
+		inlineScriptHash,
+		'https://a.orellbuehler.ch',
+		'https://js.stripe.com'
+	],
 	// js.stripe.com hosts the button itself, checkout.stripe.com the payment
 	// overlay, hooks.stripe.com the 3-D Secure challenge.
 	'frame-src': ['https://js.stripe.com', 'https://checkout.stripe.com', 'https://hooks.stripe.com'],

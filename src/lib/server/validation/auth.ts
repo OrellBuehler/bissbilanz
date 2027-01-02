@@ -90,3 +90,17 @@ export const passkeyNameSchema = z.object({
 	name: z.string().trim().min(1).max(PASSKEY_NAME_MAX_LENGTH)
 });
 export const addPasskeySchema = z.object({ passkey: registration });
+
+/** The parameters of an authorization request, as the client put them on the consent page. */
+export const consentQuerySchema = z.object({
+	client_id: z.string().min(1),
+	redirect_uri: z.string().min(1),
+	state: z.string().min(1),
+	code_challenge: z.string().min(1),
+	code_challenge_method: z.string().min(1)
+});
+export const consentAnswerSchema = consentQuerySchema.extend({ approve: z.boolean() });
+export type ConsentQuery = z.infer<typeof consentQuerySchema>;
+export type ConsentAnswer = z.infer<typeof consentAnswerSchema>;
+
+export const redirectUriSchema = z.object({ redirectUri: z.string().trim().min(1) });

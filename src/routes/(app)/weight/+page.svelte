@@ -55,8 +55,8 @@
 	const stats = $derived(computeWeightStats(entries));
 
 	const target = $derived({
-		targetWeightKg: cachedGoals.value?.targetWeightKg ?? data.target.targetWeightKg ?? null,
-		targetDate: cachedGoals.value?.targetDate ?? data.target.targetDate ?? null
+		targetWeightKg: cachedGoals.value?.targetWeightKg ?? null,
+		targetDate: cachedGoals.value?.targetDate ?? null
 	});
 
 	const projection = $derived(
