@@ -1,8 +1,6 @@
 package com.bissbilanz.android.health
 
 import androidx.health.connect.client.units.Mass
-import com.bissbilanz.api.generated.model.Food
-import com.bissbilanz.model.Entry
 
 /** Unit an extended nutrient is written to Health Connect's `NutritionRecord` in. */
 enum class HealthNutrientUnit {
@@ -12,15 +10,14 @@ enum class HealthNutrientUnit {
 }
 
 /**
- * One extended nutrient the app can write to Health Connect as part of the daily
- * nutrition totals, mirroring iOS's `HealthNutrient` catalog. Each is individually
+ * One extended nutrient the app can write to Health Connect as part of a
+ * meal, mirroring iOS's `HealthNutrient` catalog. Each is individually
  * opt-in and off by default — the five core macros (energy/protein/carbs/fat/fiber)
  * stay under the coarser [HealthSyncPreferences.writeNutrition] toggle, unchanged.
  */
 data class HealthNutrient(
     val key: String,
     val unit: HealthNutrientUnit,
-    val amount: (Food) -> Double?,
 )
 
 /**
@@ -35,51 +32,51 @@ val EXTENDED_HEALTH_NUTRIENT_CATEGORIES: List<Pair<String, List<HealthNutrient>>
     listOf(
         "fat_breakdown" to
             listOf(
-                HealthNutrient("saturatedFat", HealthNutrientUnit.GRAM) { it.saturatedFat },
-                HealthNutrient("monounsaturatedFat", HealthNutrientUnit.GRAM) { it.monounsaturatedFat },
-                HealthNutrient("polyunsaturatedFat", HealthNutrientUnit.GRAM) { it.polyunsaturatedFat },
-                HealthNutrient("cholesterol", HealthNutrientUnit.MILLIGRAM) { it.cholesterol },
+                HealthNutrient("saturatedFat", HealthNutrientUnit.GRAM),
+                HealthNutrient("monounsaturatedFat", HealthNutrientUnit.GRAM),
+                HealthNutrient("polyunsaturatedFat", HealthNutrientUnit.GRAM),
+                HealthNutrient("cholesterol", HealthNutrientUnit.MILLIGRAM),
             ),
         "sugar_carb" to
             listOf(
-                HealthNutrient("sugar", HealthNutrientUnit.GRAM) { it.sugar },
+                HealthNutrient("sugar", HealthNutrientUnit.GRAM),
             ),
         "mineral" to
             listOf(
-                HealthNutrient("sodium", HealthNutrientUnit.MILLIGRAM) { it.sodium },
-                HealthNutrient("potassium", HealthNutrientUnit.MILLIGRAM) { it.potassium },
-                HealthNutrient("calcium", HealthNutrientUnit.MILLIGRAM) { it.calcium },
-                HealthNutrient("iron", HealthNutrientUnit.MILLIGRAM) { it.iron },
-                HealthNutrient("magnesium", HealthNutrientUnit.MILLIGRAM) { it.magnesium },
-                HealthNutrient("phosphorus", HealthNutrientUnit.MILLIGRAM) { it.phosphorus },
-                HealthNutrient("zinc", HealthNutrientUnit.MILLIGRAM) { it.zinc },
-                HealthNutrient("copper", HealthNutrientUnit.MILLIGRAM) { it.copper },
-                HealthNutrient("manganese", HealthNutrientUnit.MILLIGRAM) { it.manganese },
-                HealthNutrient("selenium", HealthNutrientUnit.MICROGRAM) { it.selenium },
-                HealthNutrient("iodine", HealthNutrientUnit.MICROGRAM) { it.iodine },
-                HealthNutrient("chromium", HealthNutrientUnit.MICROGRAM) { it.chromium },
-                HealthNutrient("molybdenum", HealthNutrientUnit.MICROGRAM) { it.molybdenum },
-                HealthNutrient("chloride", HealthNutrientUnit.MILLIGRAM) { it.chloride },
+                HealthNutrient("sodium", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("potassium", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("calcium", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("iron", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("magnesium", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("phosphorus", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("zinc", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("copper", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("manganese", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("selenium", HealthNutrientUnit.MICROGRAM),
+                HealthNutrient("iodine", HealthNutrientUnit.MICROGRAM),
+                HealthNutrient("chromium", HealthNutrientUnit.MICROGRAM),
+                HealthNutrient("molybdenum", HealthNutrientUnit.MICROGRAM),
+                HealthNutrient("chloride", HealthNutrientUnit.MILLIGRAM),
             ),
         "vitamin" to
             listOf(
-                HealthNutrient("vitaminA", HealthNutrientUnit.MICROGRAM) { it.vitaminA },
-                HealthNutrient("vitaminB1", HealthNutrientUnit.MILLIGRAM) { it.vitaminB1 },
-                HealthNutrient("vitaminB2", HealthNutrientUnit.MILLIGRAM) { it.vitaminB2 },
-                HealthNutrient("vitaminB3", HealthNutrientUnit.MILLIGRAM) { it.vitaminB3 },
-                HealthNutrient("vitaminB5", HealthNutrientUnit.MILLIGRAM) { it.vitaminB5 },
-                HealthNutrient("vitaminB6", HealthNutrientUnit.MILLIGRAM) { it.vitaminB6 },
-                HealthNutrient("vitaminB7", HealthNutrientUnit.MICROGRAM) { it.vitaminB7 },
-                HealthNutrient("vitaminB9", HealthNutrientUnit.MICROGRAM) { it.vitaminB9 },
-                HealthNutrient("vitaminB12", HealthNutrientUnit.MICROGRAM) { it.vitaminB12 },
-                HealthNutrient("vitaminC", HealthNutrientUnit.MILLIGRAM) { it.vitaminC },
-                HealthNutrient("vitaminD", HealthNutrientUnit.MICROGRAM) { it.vitaminD },
-                HealthNutrient("vitaminE", HealthNutrientUnit.MILLIGRAM) { it.vitaminE },
-                HealthNutrient("vitaminK", HealthNutrientUnit.MICROGRAM) { it.vitaminK },
+                HealthNutrient("vitaminA", HealthNutrientUnit.MICROGRAM),
+                HealthNutrient("vitaminB1", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("vitaminB2", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("vitaminB3", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("vitaminB5", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("vitaminB6", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("vitaminB7", HealthNutrientUnit.MICROGRAM),
+                HealthNutrient("vitaminB9", HealthNutrientUnit.MICROGRAM),
+                HealthNutrient("vitaminB12", HealthNutrientUnit.MICROGRAM),
+                HealthNutrient("vitaminC", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("vitaminD", HealthNutrientUnit.MICROGRAM),
+                HealthNutrient("vitaminE", HealthNutrientUnit.MILLIGRAM),
+                HealthNutrient("vitaminK", HealthNutrientUnit.MICROGRAM),
             ),
         "other" to
             listOf(
-                HealthNutrient("caffeine", HealthNutrientUnit.MILLIGRAM) { it.caffeine },
+                HealthNutrient("caffeine", HealthNutrientUnit.MILLIGRAM),
             ),
     )
 
@@ -95,28 +92,4 @@ internal fun Map<String, Double>.massOf(key: String): Mass? {
         HealthNutrientUnit.MILLIGRAM -> Mass.milligrams(value)
         HealthNutrientUnit.MICROGRAM -> Mass.micrograms(value)
     }
-}
-
-/**
- * Day totals per extended nutrient key, resolved the way iOS resolves them: only
- * food-backed entries carry the full nutrient data, so recipe and quick-log entries
- * contribute nothing beyond the five core macros (see `HealthKitService.nutrientTotals`).
- */
-fun extendedNutrientTotals(
-    entries: List<Entry>,
-    enabledKeys: Set<String>,
-): Map<String, Double> {
-    if (enabledKeys.isEmpty()) return emptyMap()
-    val nutrients = EXTENDED_HEALTH_NUTRIENTS.filter { it.key in enabledKeys }
-    if (nutrients.isEmpty()) return emptyMap()
-    val totals = mutableMapOf<String, Double>()
-    for (entry in entries) {
-        val food = entry.food ?: continue
-        for (nutrient in nutrients) {
-            val perServing = nutrient.amount(food) ?: continue
-            if (perServing <= 0) continue
-            totals[nutrient.key] = (totals[nutrient.key] ?: 0.0) + perServing * entry.servings
-        }
-    }
-    return totals
 }

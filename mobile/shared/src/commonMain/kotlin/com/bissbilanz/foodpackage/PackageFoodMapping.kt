@@ -2,6 +2,8 @@ package com.bissbilanz.foodpackage
 
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.FoodPackageFoodRole
+import com.bissbilanz.api.generated.model.SupplementBackingFood
+import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,8 +22,15 @@ private val modelJson =
         ignoreUnknownKeys = true
     }
 
-internal fun Food.nutrientValues(): Map<String, Double> {
-    val obj = modelJson.encodeToJsonElement(Food.serializer(), this).jsonObject
+internal fun Food.nutrientValues(): Map<String, Double> = nutrientValuesOf(Food.serializer(), this)
+
+internal fun SupplementBackingFood.nutrientValues(): Map<String, Double> = nutrientValuesOf(SupplementBackingFood.serializer(), this)
+
+private fun <T> nutrientValuesOf(
+    serializer: SerializationStrategy<T>,
+    food: T,
+): Map<String, Double> {
+    val obj = modelJson.encodeToJsonElement(serializer, food).jsonObject
     val values = LinkedHashMap<String, Double>()
     for (key in EXTENDED_NUTRIENT_KEYS) {
         (obj[key] as? JsonPrimitive)?.doubleOrNull?.let { values[key] = it }

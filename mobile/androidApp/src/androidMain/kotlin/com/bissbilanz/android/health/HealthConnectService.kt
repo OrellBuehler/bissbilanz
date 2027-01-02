@@ -7,6 +7,7 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.MealType
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
@@ -20,6 +21,7 @@ import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Volume
+import com.bissbilanz.health.HealthMeal
 import com.bissbilanz.util.Failures
 import java.time.Instant
 import java.time.LocalDate
@@ -49,7 +51,7 @@ data class SleepNight(
 
 /**
  * Health Connect access, mirroring the iOS HealthKitService surface: read and
- * write body weight and sleep, and write daily nutrition and water totals.
+ * write body weight and sleep, and write the meals and the daily water total.
  *
  * Every method degrades to a no-op or empty result when Health Connect is
  * missing or a permission was not granted, so callers never have to guard.
@@ -161,7 +163,7 @@ class HealthConnectService(
     }
 
     /** Whether Health Connect holds a weight the app itself wrote for [date]. */
-    suspend fun hasOwnWeight(date: String): Boolean = ownRecordIds(WeightRecord::class, date).contains(weightRecordId(date))
+    suspend fun hasOwnWeight(date: String): Boolean = weightRecordId(date) in ownRecordIds(WeightRecord::class, date).orEmpty()
 
     suspend fun deleteOwnWeight(date: String): Boolean = deleteOwn(WeightRecord::class, weightRecordId(date))
 
@@ -210,7 +212,7 @@ class HealthConnectService(
     }
 
     /** Whether Health Connect holds a night the app itself wrote for [date]. */
-    suspend fun hasOwnSleep(date: String): Boolean = ownRecordIds(SleepSessionRecord::class, date).contains(sleepRecordId(date))
+    suspend fun hasOwnSleep(date: String): Boolean = sleepRecordId(date) in ownRecordIds(SleepSessionRecord::class, date).orEmpty()
 
     suspend fun deleteOwnSleep(date: String): Boolean = deleteOwn(SleepSessionRecord::class, sleepRecordId(date))
 
@@ -223,13 +225,13 @@ class HealthConnectService(
     /**
      * The client ids of the app's own records around [date], a day more on either side for a
      * night's start and for a phone that changed its time zone. An app may read what it wrote
-     * itself without the read permission.
+     * itself without the read permission. Null when they could not be read.
      */
     private suspend fun ownRecordIds(
         recordType: KClass<out Record>,
         date: String,
-    ): List<String> {
-        val client = client() ?: return emptyList()
+    ): List<String>? {
+        val client = client() ?: return null
         val day = LocalDate.parse(date)
         return runCatching {
             client
@@ -241,7 +243,7 @@ class HealthConnectService(
                     ),
                 ).records
                 .mapNotNull { it.metadata.clientRecordId }
-        }.onFailure(::report).getOrDefault(emptyList())
+        }.onFailure(::report).getOrNull()
     }
 
     private suspend fun deleteOwn(
@@ -337,71 +339,25 @@ class HealthConnectService(
 
     // MARK: - Nutrition
 
-    suspend fun writeNutrition(
+    /**
+     * Writes the day's [meals], and deletes what the app wrote for the day before and is not
+     * among them any more: a deleted meal, or the one record a day had in older builds.
+     */
+    suspend fun writeMeals(
         date: String,
-        calories: Double,
-        protein: Double,
-        carbs: Double,
-        fat: Double,
-        fiber: Double,
-        extended: Map<String, Double> = emptyMap(),
+        meals: List<HealthMeal>,
     ): Boolean {
         val client = client() ?: return false
         if (!has(HealthPermission.getWritePermission(NutritionRecord::class))) return false
-        val zone = ZoneId.systemDefault()
-        val localDate = LocalDate.parse(date)
-        val start = localDate.atStartOfDay(zone).toInstant()
-        val end = localDate.plusDays(1).atStartOfDay(zone).toInstant()
+        val dayId = "nutrition-$date"
+        val own = ownRecordIds(NutritionRecord::class, date) ?: return false
+        val records = meals.mapIndexed { index, meal -> meal.toRecord(ZoneId.systemDefault(), upsertMetadata("$dayId-$index")) }
+        val stale = own.filter { it.startsWith(dayId) } - records.mapNotNull { it.metadata.clientRecordId }.toSet()
         return runCatching {
-            client.insertRecords(
-                listOf(
-                    NutritionRecord(
-                        startTime = start,
-                        startZoneOffset = zone.rules.getOffset(start),
-                        endTime = end,
-                        endZoneOffset = zone.rules.getOffset(end),
-                        energy = Energy.kilocalories(calories),
-                        protein = Mass.grams(protein),
-                        totalCarbohydrate = Mass.grams(carbs),
-                        totalFat = Mass.grams(fat),
-                        dietaryFiber = Mass.grams(fiber),
-                        sugar = extended.massOf("sugar"),
-                        saturatedFat = extended.massOf("saturatedFat"),
-                        monounsaturatedFat = extended.massOf("monounsaturatedFat"),
-                        polyunsaturatedFat = extended.massOf("polyunsaturatedFat"),
-                        cholesterol = extended.massOf("cholesterol"),
-                        sodium = extended.massOf("sodium"),
-                        potassium = extended.massOf("potassium"),
-                        calcium = extended.massOf("calcium"),
-                        iron = extended.massOf("iron"),
-                        magnesium = extended.massOf("magnesium"),
-                        phosphorus = extended.massOf("phosphorus"),
-                        zinc = extended.massOf("zinc"),
-                        copper = extended.massOf("copper"),
-                        manganese = extended.massOf("manganese"),
-                        chloride = extended.massOf("chloride"),
-                        selenium = extended.massOf("selenium"),
-                        iodine = extended.massOf("iodine"),
-                        chromium = extended.massOf("chromium"),
-                        molybdenum = extended.massOf("molybdenum"),
-                        vitaminA = extended.massOf("vitaminA"),
-                        thiamin = extended.massOf("vitaminB1"),
-                        riboflavin = extended.massOf("vitaminB2"),
-                        niacin = extended.massOf("vitaminB3"),
-                        pantothenicAcid = extended.massOf("vitaminB5"),
-                        vitaminB6 = extended.massOf("vitaminB6"),
-                        biotin = extended.massOf("vitaminB7"),
-                        folate = extended.massOf("vitaminB9"),
-                        vitaminB12 = extended.massOf("vitaminB12"),
-                        vitaminC = extended.massOf("vitaminC"),
-                        vitaminD = extended.massOf("vitaminD"),
-                        vitaminE = extended.massOf("vitaminE"),
-                        vitaminK = extended.massOf("vitaminK"),
-                        caffeine = extended.massOf("caffeine"),
-                        metadata = upsertMetadata("nutrition-$date"),
-                    ),
-                ),
-            )
+            if (records.isNotEmpty()) client.insertRecords(records)
+            if (stale.isNotEmpty()) {
+                client.deleteRecords(NutritionRecord::class, recordIdsList = emptyList(), clientRecordIdsList = stale)
+            }
         }.onFailure(::report).isSuccess
     }
 
@@ -445,9 +401,9 @@ class HealthConnectService(
 
     /**
      * Health Connect has no update call: inserting again would append a second
-     * record for the same day, and for cumulative nutrition totals a reader sums
-     * them. A stable clientRecordId makes the insert an upsert instead, with the
-     * write time as the version so the newest totals always win.
+     * record for the same meal, and a reader sums the two. A stable clientRecordId
+     * makes the insert an upsert instead, with the write time as the version so the
+     * newest figures always win.
      */
     private fun upsertMetadata(clientRecordId: String): Metadata =
         Metadata.manualEntry(
@@ -455,6 +411,71 @@ class HealthConnectService(
             clientRecordVersion = System.currentTimeMillis(),
         )
 }
+
+/** A meal as one record. Health Connect wants it to last, so one eaten at once takes a minute. */
+internal fun HealthMeal.toRecord(
+    zone: ZoneId,
+    metadata: Metadata,
+): NutritionRecord {
+    val start = Instant.ofEpochMilli(startMillis)
+    val end = maxOf(Instant.ofEpochMilli(endMillis), start.plus(1, ChronoUnit.MINUTES))
+    val type = MEAL_TYPES[mealType.lowercase()]
+    return NutritionRecord(
+        startTime = start,
+        startZoneOffset = zone.rules.getOffset(start),
+        endTime = end,
+        endZoneOffset = zone.rules.getOffset(end),
+        name = if (type == null) mealType else null,
+        mealType = type ?: MealType.MEAL_TYPE_UNKNOWN,
+        energy = amounts["calories"]?.let(Energy::kilocalories),
+        protein = amounts["protein"]?.let(Mass::grams),
+        totalCarbohydrate = amounts["carbs"]?.let(Mass::grams),
+        totalFat = amounts["fat"]?.let(Mass::grams),
+        dietaryFiber = amounts["fiber"]?.let(Mass::grams),
+        sugar = amounts.massOf("sugar"),
+        saturatedFat = amounts.massOf("saturatedFat"),
+        monounsaturatedFat = amounts.massOf("monounsaturatedFat"),
+        polyunsaturatedFat = amounts.massOf("polyunsaturatedFat"),
+        cholesterol = amounts.massOf("cholesterol"),
+        sodium = amounts.massOf("sodium"),
+        potassium = amounts.massOf("potassium"),
+        calcium = amounts.massOf("calcium"),
+        iron = amounts.massOf("iron"),
+        magnesium = amounts.massOf("magnesium"),
+        phosphorus = amounts.massOf("phosphorus"),
+        zinc = amounts.massOf("zinc"),
+        copper = amounts.massOf("copper"),
+        manganese = amounts.massOf("manganese"),
+        chloride = amounts.massOf("chloride"),
+        selenium = amounts.massOf("selenium"),
+        iodine = amounts.massOf("iodine"),
+        chromium = amounts.massOf("chromium"),
+        molybdenum = amounts.massOf("molybdenum"),
+        vitaminA = amounts.massOf("vitaminA"),
+        thiamin = amounts.massOf("vitaminB1"),
+        riboflavin = amounts.massOf("vitaminB2"),
+        niacin = amounts.massOf("vitaminB3"),
+        pantothenicAcid = amounts.massOf("vitaminB5"),
+        vitaminB6 = amounts.massOf("vitaminB6"),
+        biotin = amounts.massOf("vitaminB7"),
+        folate = amounts.massOf("vitaminB9"),
+        vitaminB12 = amounts.massOf("vitaminB12"),
+        vitaminC = amounts.massOf("vitaminC"),
+        vitaminD = amounts.massOf("vitaminD"),
+        vitaminE = amounts.massOf("vitaminE"),
+        vitaminK = amounts.massOf("vitaminK"),
+        caffeine = amounts.massOf("caffeine"),
+        metadata = metadata,
+    )
+}
+
+private val MEAL_TYPES =
+    mapOf(
+        "breakfast" to MealType.MEAL_TYPE_BREAKFAST,
+        "lunch" to MealType.MEAL_TYPE_LUNCH,
+        "dinner" to MealType.MEAL_TYPE_DINNER,
+        "snacks" to MealType.MEAL_TYPE_SNACK,
+    )
 
 /**
  * Folds a sleep session into the app's night shape. The night is filed under the

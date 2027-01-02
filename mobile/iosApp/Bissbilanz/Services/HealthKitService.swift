@@ -336,39 +336,77 @@ final class HealthKitService {
         }
     }
 
-    /// One figure of a day on its way to Health.
+    /// One figure of a meal, or the day's water counter, on its way to Health.
     struct DietaryAmount: Equatable {
         let key: String
         let identifier: HKQuantityTypeIdentifier
         let unit: HealthNutrientUnit
         let value: Double
+        let start: Date
+        let end: Date
+        let mealType: String?
     }
 
-    /// The day's food totals for the enabled nutrients, and its water. Water is
-    /// apart because two figures share the type, what the foods contain and what
-    /// the counter says, and because a tap on the counter should not rewrite
-    /// every nutrient.
-    nonisolated static func dietaryAmounts(
+    /// What replaces everything the app wrote of these types for a day.
+    struct DietaryRewrite: Equatable {
+        let types: Set<HKQuantityTypeIdentifier>
+        let amounts: [DietaryAmount]
+    }
+
+    /// The day's meals for the enabled nutrients, and its water. Water is apart
+    /// because two figures share the type, what the foods contain and what the
+    /// counter says, and because a tap on the counter should not rewrite every
+    /// nutrient. The counter is one total per day, at noon.
+    nonisolated static func dietaryRewrites(
+        date: String,
         entries: [Entry],
-        foods: [String: Food],
+        sources: HealthNutrition.Sources,
         nutrients: [HealthNutrient],
         waterMl: Int?,
         writesWaterCounter: Bool
-    ) -> (nutrients: [DietaryAmount], water: [DietaryAmount]) {
-        let totals = nutrientTotals(entries: entries, foods: foods, nutrients: nutrients)
-        let amounts = nutrients.map {
-            DietaryAmount(key: $0.key, identifier: $0.identifier, unit: $0.unit, value: totals[$0.key] ?? 0)
+    ) -> (nutrients: DietaryRewrite, water: DietaryRewrite) {
+        let meals = HealthNutrition.meals(date: date, entries: entries, sources: sources, keys: Set(nutrients.map(\.key)))
+        var amounts: [DietaryAmount] = []
+        for meal in meals {
+            for nutrient in nutrients {
+                guard let value = meal.amounts[nutrient.key] else { continue }
+                amounts.append(DietaryAmount(
+                    key: nutrient.key,
+                    identifier: nutrient.identifier,
+                    unit: nutrient.unit,
+                    value: value,
+                    start: meal.start,
+                    end: meal.end,
+                    mealType: meal.mealType
+                ))
+            }
         }
-        var water = amounts.filter { $0.identifier == .dietaryWater }
+        var types = Set(nutrients.map(\.identifier))
         if writesWaterCounter {
-            water.append(DietaryAmount(
-                key: waterCounterKey,
-                identifier: .dietaryWater,
-                unit: .milliliter,
-                value: Double(waterMl ?? 0)
-            ))
+            types.insert(.dietaryWater)
+            if let waterMl, waterMl > 0, let day = DateFormatting.date(from: date) {
+                let noon = Calendar.current.startOfDay(for: day).addingTimeInterval(12 * 60 * 60)
+                amounts.append(DietaryAmount(
+                    key: waterCounterKey,
+                    identifier: .dietaryWater,
+                    unit: .milliliter,
+                    value: Double(waterMl),
+                    start: noon,
+                    end: noon,
+                    mealType: nil
+                ))
+            }
         }
-        return (amounts.filter { $0.identifier != .dietaryWater }, water)
+        return (
+            DietaryRewrite(
+                types: types.subtracting([.dietaryWater]),
+                amounts: amounts.filter { $0.identifier != .dietaryWater }
+            ),
+            DietaryRewrite(
+                types: types.intersection([.dietaryWater]),
+                amounts: amounts.filter { $0.identifier == .dietaryWater }
+            )
+        )
     }
 
     private nonisolated static let waterCounterKey = "waterCounter"
@@ -377,14 +415,15 @@ final class HealthKitService {
     /// of a day reach Health in order instead of both writing it.
     @ObservationIgnored private var dietarySync: Task<Void, Never>?
 
-    /// Replaces the app's dietary samples for one day with fresh daily totals
-    /// for every enabled nutrient type and the water counter. Failures stay
-    /// silent, matching the weight and sleep write-backs.
-    func syncNutrition(date: String, entries: [Entry], foods: [String: Food], waterMl: Int?) {
+    /// Replaces the app's dietary samples for one day with its meals, for every
+    /// enabled nutrient type, and the water counter. Failures stay silent,
+    /// matching the weight and sleep write-backs.
+    func syncNutrition(date: String, entries: [Entry], sources: HealthNutrition.Sources, waterMl: Int?) {
         guard isAvailable else { return }
-        let amounts = Self.dietaryAmounts(
+        let rewrites = Self.dietaryRewrites(
+            date: date,
             entries: entries,
-            foods: foods,
+            sources: sources,
             nutrients: HealthNutrient.all.filter(\.isEnabled),
             waterMl: waterMl,
             writesWaterCounter: Self.isWaterWriteEnabled
@@ -392,26 +431,24 @@ final class HealthKitService {
         let previous = dietarySync
         dietarySync = Task {
             await previous?.value
-            await rewrite(amounts.nutrients, of: date, markerName: date)
-            await rewrite(amounts.water, of: date, markerName: "\(date)_water")
+            await apply(rewrites.nutrients, to: date, markerName: date)
+            await apply(rewrites.water, to: date, markerName: "\(date)_water")
         }
     }
 
     /// Delete-then-rewrite keeps Health consistent through edits, deletes and
     /// copies without tracking sample ids.
-    private func rewrite(_ amounts: [DietaryAmount], of date: String, markerName: String) async {
-        guard !amounts.isEmpty, let day = DateFormatting.date(from: date) else { return }
+    private func apply(_ rewrite: DietaryRewrite, to date: String, markerName: String) async {
+        guard !rewrite.types.isEmpty, let day = DateFormatting.date(from: date) else { return }
 
         let calendar = Calendar.current
         let dayStart = calendar.startOfDay(for: day)
         guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) else { return }
-        // Daily totals carry no meal times — noon is a neutral anchor.
-        let sampleDate = dayStart.addingTimeInterval(12 * 60 * 60)
 
         // Now also triggered by every day refresh, not just mutations — skip
-        // the delete + rewrite when the enabled types and their totals match
+        // the delete + rewrite when the enabled types and their amounts match
         // what was last written, so routine refreshes don't churn Health.
-        let marker = amounts.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
+        let marker = Self.nutritionMarker(rewrite)
         let markerKey = Self.nutritionMarkerKey(markerName)
         if UserDefaults.standard.string(forKey: markerKey) == marker { return }
 
@@ -419,16 +456,16 @@ final class HealthKitService {
 
         // Clear the app's own samples first (other apps' data can't be
         // deleted anyway) so re-syncs replace instead of accumulate.
-        for identifier in Set(amounts.map(\.identifier)) {
+        for identifier in rewrite.types {
             _ = try? await healthStore.deleteObjects(of: HKQuantityType(identifier), predicate: dayPredicate)
         }
-        let written = amounts.filter { $0.value > 0 }
-        let samples = written.map {
+        let samples = rewrite.amounts.map {
             HKQuantitySample(
                 type: HKQuantityType($0.identifier),
                 quantity: HKQuantity(unit: $0.unit.hkUnit, doubleValue: $0.value),
-                start: sampleDate,
-                end: sampleDate
+                start: $0.start,
+                end: $0.end,
+                metadata: Self.sampleMetadata(mealType: $0.mealType)
             )
         }
 
@@ -441,8 +478,8 @@ final class HealthKitService {
         do {
             try await healthStore.save(samples)
             Self.storeNutritionMarker(marker, name: markerName, forDate: date)
-            for amount in written {
-                Self.markSynced(Self.nutrientWriteSyncKind(amount.key))
+            for key in Set(rewrite.amounts.map(\.key)) {
+                Self.markSynced(Self.nutrientWriteSyncKind(key))
             }
         } catch {
             // Permission denied or Health unavailable — silent by design. The
@@ -451,6 +488,20 @@ final class HealthKitService {
             Self.reportFailure("HealthKit nutrition sync failed", error)
             UserDefaults.standard.removeObject(forKey: markerKey)
         }
+    }
+
+    private static func sampleMetadata(mealType: String?) -> [String: Any]? {
+        guard let mealType else { return nil }
+        return [HKMetadataKeyFoodType: L10n.mealName(mealType)]
+    }
+
+    nonisolated static func nutritionMarker(_ rewrite: DietaryRewrite) -> String {
+        let types = rewrite.types.map(\.rawValue).sorted().joined(separator: ",")
+        let amounts = rewrite.amounts.map {
+            let time = "\($0.start.timeIntervalSince1970)-\($0.end.timeIntervalSince1970)"
+            return "\($0.mealType ?? ""):\(time):\($0.key)=\($0.value)"
+        }
+        return HealthNutrition.marker(([types] + amounts).joined(separator: "\n"))
     }
 
     private static let nutritionMarkerPrefix = "healthkit_nutrition_marker_"
@@ -506,38 +557,6 @@ final class HealthKitService {
             .map { String($0.dropFirst(nutritionMarkerPrefix.count)) }
         defaults.set(seeded, forKey: nutritionMarkerDatesKey)
         return seeded
-    }
-
-    /// Day totals per nutrient key. Food-backed entries use the food's full
-    /// nutrient data; recipe and quick entries only carry resolved macros and
-    /// contribute nothing beyond the five core macros.
-    nonisolated static func nutrientTotals(
-        entries: [Entry],
-        foods: [String: Food],
-        nutrients: [HealthNutrient]
-    ) -> [String: Double] {
-        let requestedKeys = Set(nutrients.map(\.key))
-        var totals: [String: Double] = [:]
-        for entry in entries {
-            if let foodId = entry.foodId, let food = foods[foodId] {
-                for nutrient in nutrients {
-                    guard let perServing = nutrient.amount(food), perServing > 0 else { continue }
-                    totals[nutrient.key, default: 0] += perServing * entry.servings
-                }
-            } else {
-                let macros = [
-                    ("calories", entry.totalCalories),
-                    ("protein", entry.totalProtein),
-                    ("carbs", entry.totalCarbs),
-                    ("fat", entry.totalFat),
-                    ("fiber", entry.totalFiber),
-                ]
-                for (key, total) in macros where requestedKeys.contains(key) && total > 0 {
-                    totals[key, default: 0] += total
-                }
-            }
-        }
-        return totals
     }
 
     struct WeightSample {

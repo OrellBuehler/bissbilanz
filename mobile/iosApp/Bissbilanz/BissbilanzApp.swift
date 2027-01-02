@@ -245,6 +245,10 @@ struct BissbilanzApp: App {
             entryRepo.entriesChanged(days)
         }
         let recipeRepo = RecipeRepository(context: context, api: api, appMode: appMode, syncManager: sync)
+        entryRepo.loadRecipe = { id in
+            try? await recipeRepo.refreshRecipe(id: id)
+            return recipeRepo.recipe(id: id)?.ingredients != nil
+        }
         let weightRepo = WeightRepository(
             context: context, api: api, appMode: appMode, syncManager: sync, reminderRepository: reminderRepo
         )

@@ -124,13 +124,14 @@
 			<p class="mb-6">
 				On iOS you can optionally connect Apple Health to import weight, sleep and activity calories
 				into your log and to write your logged weight, sleep, nutrition and water back to Health.
-				For activity the app reads your workouts and your active energy, adds up per day either the
-				workouts' energy or all of it, as you choose, and keeps only that daily total as the day's
-				activity calories, marked as coming from Apple Health. Workouts are never written to Health.
-				The app reads what you chose to import when you open it and when Health has new data, also
-				while the app is closed. Health data is read and written only on your device with your
-				permission; imported values become normal entries in your log. Bissbilanz never shares
-				Health data with third parties and does not use it for advertising.
+				Nutrition is written per meal, with its name and the time you ate it. For activity the app
+				reads your workouts and your active energy, adds up per day either the workouts' energy or
+				all of it, as you choose, and keeps only that daily total as the day's activity calories,
+				marked as coming from Apple Health. Workouts are never written to Health. The app reads what
+				you chose to import when you open it and when Health has new data, also while the app is
+				closed. Health data is read and written only on your device with your permission; imported
+				values become normal entries in your log. Bissbilanz never shares Health data with third
+				parties and does not use it for advertising.
 			</p>
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">Health Connect (Android)</h2>
@@ -149,8 +150,9 @@
 					write sleep you log in Bissbilanz back to Health Connect.
 				</li>
 				<li>
-					<strong>Nutrition (write only):</strong> to write the calories and macronutrients of the food
-					you log back to Health Connect. Bissbilanz never reads nutrition data written by other apps.
+					<strong>Nutrition (write only):</strong> to write your meals, with the time you ate them, their
+					calories and macronutrients and any other nutrients you switch on, back to Health Connect. Bissbilanz
+					never reads nutrition data written by other apps.
 				</li>
 				<li>
 					<strong>Reading in the background:</strong> to import the weight, sleep and activity you chose

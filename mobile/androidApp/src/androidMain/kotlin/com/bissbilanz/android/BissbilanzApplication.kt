@@ -148,12 +148,13 @@ class BissbilanzApplication :
             }
         }
 
-        koin.get<EntryRepository>().onEntryChanged =
+        koin.get<EntryRepository>().onEntryChanged = { days ->
             inBackground {
                 refreshDayWidgets()
-                healthExporter.exportNutrition(today())
+                days.forEach { healthExporter.exportNutrition(it) }
                 wearPublisher.publish()
-            }
+            }()
+        }
         // Counts real food logs (not edits or deletes) toward the usage-gated tips —
         // e.g. nudging a frequent logger toward favorites once they have earned it.
         val tipStore = koin.get<TipStore>()
@@ -162,8 +163,9 @@ class BissbilanzApplication :
         }
         // Entries logged elsewhere (web, MCP, iOS) arrive via refresh, not
         // onEntryChanged — export the refreshed day so Health Connect follows.
+        // In the background, since it may have to ask the server for a recipe first.
         koin.get<EntryRepository>().onEntriesRefreshed = { date ->
-            healthExporter.exportNutrition(date)
+            inBackground { healthExporter.exportNutrition(date) }()
             // The widgets only draw today; a refresh of another day leaves them as they are.
             if (date == today()) refreshDayWidgets()
         }

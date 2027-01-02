@@ -53,13 +53,11 @@ enum HealthNutrientUnit {
 
 // MARK: - Nutrient Catalog
 
-/// One nutrient the app can write to Apple Health as part of the daily
-/// totals sync. `amount` extracts the per-serving value from a food.
+/// One nutrient the app can write to Apple Health for each meal.
 struct HealthNutrient: Identifiable {
     let key: String
     let identifier: HKQuantityTypeIdentifier
     let unit: HealthNutrientUnit
-    let amount: @Sendable (Food) -> Double?
 
     var id: String {
         key
@@ -98,59 +96,53 @@ extension HealthNutrient {
     static var categories: [(name: String, nutrients: [HealthNutrient])] {
         [
             (L10n.mainMacros, [
-                make("calories", .dietaryEnergyConsumed, .kilocalorie) { $0.calories },
-                make("protein", .dietaryProtein, .gram) { $0.protein },
-                make("carbs", .dietaryCarbohydrates, .gram) { $0.carbs },
-                make("fat", .dietaryFatTotal, .gram) { $0.fat },
-                make("fiber", .dietaryFiber, .gram) { $0.fiber },
-                make("sugar", .dietarySugar, .gram) { $0.sugar },
+                make("calories", .dietaryEnergyConsumed, .kilocalorie),
+                make("protein", .dietaryProtein, .gram),
+                make("carbs", .dietaryCarbohydrates, .gram),
+                make("fat", .dietaryFatTotal, .gram),
+                make("fiber", .dietaryFiber, .gram),
+                make("sugar", .dietarySugar, .gram),
             ]),
             (L10n.fatBreakdown, [
-                make("saturatedFat", .dietaryFatSaturated, .gram) { $0.saturatedFat },
-                make("monounsaturatedFat", .dietaryFatMonounsaturated, .gram) {
-                    $0.monounsaturatedFat
-                },
-                make("polyunsaturatedFat", .dietaryFatPolyunsaturated, .gram) {
-                    $0.polyunsaturatedFat
-                },
-                make("cholesterol", .dietaryCholesterol, .milligram) { $0.cholesterol },
+                make("saturatedFat", .dietaryFatSaturated, .gram),
+                make("monounsaturatedFat", .dietaryFatMonounsaturated, .gram),
+                make("polyunsaturatedFat", .dietaryFatPolyunsaturated, .gram),
+                make("cholesterol", .dietaryCholesterol, .milligram),
             ]),
             (L10n.minerals, [
-                make("sodium", .dietarySodium, .milligram) { $0.sodium },
-                make("potassium", .dietaryPotassium, .milligram) { $0.potassium },
-                make("calcium", .dietaryCalcium, .milligram) { $0.calcium },
-                make("iron", .dietaryIron, .milligram) { $0.iron },
-                make("magnesium", .dietaryMagnesium, .milligram) { $0.magnesium },
-                make("phosphorus", .dietaryPhosphorus, .milligram) { $0.phosphorus },
-                make("zinc", .dietaryZinc, .milligram) { $0.zinc },
-                make("copper", .dietaryCopper, .milligram) { $0.copper },
-                make("manganese", .dietaryManganese, .milligram) { $0.manganese },
-                make("selenium", .dietarySelenium, .microgram) { $0.selenium },
-                make("iodine", .dietaryIodine, .microgram) { $0.iodine },
-                make("chromium", .dietaryChromium, .microgram) { $0.chromium },
-                make("molybdenum", .dietaryMolybdenum, .microgram) { $0.molybdenum },
-                make("chloride", .dietaryChloride, .milligram) { $0.chloride },
+                make("sodium", .dietarySodium, .milligram),
+                make("potassium", .dietaryPotassium, .milligram),
+                make("calcium", .dietaryCalcium, .milligram),
+                make("iron", .dietaryIron, .milligram),
+                make("magnesium", .dietaryMagnesium, .milligram),
+                make("phosphorus", .dietaryPhosphorus, .milligram),
+                make("zinc", .dietaryZinc, .milligram),
+                make("copper", .dietaryCopper, .milligram),
+                make("manganese", .dietaryManganese, .milligram),
+                make("selenium", .dietarySelenium, .microgram),
+                make("iodine", .dietaryIodine, .microgram),
+                make("chromium", .dietaryChromium, .microgram),
+                make("molybdenum", .dietaryMolybdenum, .microgram),
+                make("chloride", .dietaryChloride, .milligram),
             ]),
             (L10n.vitamins, [
-                make("vitaminA", .dietaryVitaminA, .microgram) { $0.vitaminA },
-                make("vitaminB1", .dietaryThiamin, .milligram) { $0.vitaminB1 },
-                make("vitaminB2", .dietaryRiboflavin, .milligram) { $0.vitaminB2 },
-                make("vitaminB3", .dietaryNiacin, .milligram) { $0.vitaminB3 },
-                make("vitaminB5", .dietaryPantothenicAcid, .milligram) {
-                    $0.vitaminB5
-                },
-                make("vitaminB6", .dietaryVitaminB6, .milligram) { $0.vitaminB6 },
-                make("vitaminB7", .dietaryBiotin, .microgram) { $0.vitaminB7 },
-                make("vitaminB9", .dietaryFolate, .microgram) { $0.vitaminB9 },
-                make("vitaminB12", .dietaryVitaminB12, .microgram) { $0.vitaminB12 },
-                make("vitaminC", .dietaryVitaminC, .milligram) { $0.vitaminC },
-                make("vitaminD", .dietaryVitaminD, .microgram) { $0.vitaminD },
-                make("vitaminE", .dietaryVitaminE, .milligram) { $0.vitaminE },
-                make("vitaminK", .dietaryVitaminK, .microgram) { $0.vitaminK },
+                make("vitaminA", .dietaryVitaminA, .microgram),
+                make("vitaminB1", .dietaryThiamin, .milligram),
+                make("vitaminB2", .dietaryRiboflavin, .milligram),
+                make("vitaminB3", .dietaryNiacin, .milligram),
+                make("vitaminB5", .dietaryPantothenicAcid, .milligram),
+                make("vitaminB6", .dietaryVitaminB6, .milligram),
+                make("vitaminB7", .dietaryBiotin, .microgram),
+                make("vitaminB9", .dietaryFolate, .microgram),
+                make("vitaminB12", .dietaryVitaminB12, .microgram),
+                make("vitaminC", .dietaryVitaminC, .milligram),
+                make("vitaminD", .dietaryVitaminD, .microgram),
+                make("vitaminE", .dietaryVitaminE, .milligram),
+                make("vitaminK", .dietaryVitaminK, .microgram),
             ]),
             (L10n.other, [
-                make("caffeine", .dietaryCaffeine, .milligram) { $0.caffeine },
-                make("water", .dietaryWater, .milliliter) { $0.water },
+                make("caffeine", .dietaryCaffeine, .milligram),
+                make("water", .dietaryWater, .milliliter),
             ]),
         ]
     }
@@ -158,9 +150,8 @@ extension HealthNutrient {
     private static func make(
         _ key: String,
         _ identifier: HKQuantityTypeIdentifier,
-        _ unit: HealthNutrientUnit,
-        _ amount: @escaping @Sendable (Food) -> Double?
+        _ unit: HealthNutrientUnit
     ) -> HealthNutrient {
-        HealthNutrient(key: key, identifier: identifier, unit: unit, amount: amount)
+        HealthNutrient(key: key, identifier: identifier, unit: unit)
     }
 }

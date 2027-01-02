@@ -58,7 +58,7 @@ class HealthCorrectionsTest {
     private val sleep = mockk<SleepRepository>(relaxed = true)
     private val errors = mockk<ErrorReporter>()
     private val importer = HealthImporter(health, prefs, weights, sleep, mockk(), errors, ledger)
-    private val exporter = HealthExporter(context, health, prefs, weights, sleep, mockk(), errors, ledger)
+    private val exporter = HealthExporter(context, health, prefs, weights, sleep, mockk(), errors, ledger, mockk())
 
     private val today: LocalDate = LocalDate.now()
     private val day = today.minusDays(2).toString()

@@ -30,7 +30,7 @@ class HealthWaterTest {
         }
     private val entries = mockk<EntryRepository>()
     private val exporter =
-        HealthExporter(context, health, prefs, mockk(), mockk(), entries, mockk<ErrorReporter>(), HealthImportLedger(context))
+        HealthExporter(context, health, prefs, mockk(), mockk(), entries, mockk<ErrorReporter>(), HealthImportLedger(context), mockk())
 
     private fun logged(waterMl: Int?) {
         coEvery { entries.localDayProperties(DAY) } returns

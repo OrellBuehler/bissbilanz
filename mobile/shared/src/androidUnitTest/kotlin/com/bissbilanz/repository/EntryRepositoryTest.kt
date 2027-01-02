@@ -80,6 +80,19 @@ class EntryRepositoryTest {
         }
 
     @Test
+    fun aChangedEntryNamesTheDaysItTouched() =
+        runTest {
+            val days = mutableListOf<Set<String>>()
+            repository.onEntryChanged = { days += it }
+
+            val created = repository.createEntry(EntryCreate(mealType = "lunch", servings = 1.0, date = "2024-01-15", foodId = "f1"))
+            repository.updateEntry(created.id, EntryUpdate(date = "2024-01-16"))
+            repository.deleteEntry(created.id)
+
+            assertEquals(listOf(setOf("2024-01-15"), setOf("2024-01-15", "2024-01-16"), setOf("2024-01-16")), days)
+        }
+
+    @Test
     fun refreshCachesDataOnSuccess() =
         runTest {
             val entries = listOf(TestFixtures.entry(id = "1"), TestFixtures.entry(id = "2"))

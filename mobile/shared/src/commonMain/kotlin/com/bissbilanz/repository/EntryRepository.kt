@@ -64,7 +64,12 @@ class EntryRepository(
     private val clock: Clock = Clock.System,
 ) {
     private var currentDate: String? = null
-    var onEntryChanged: (suspend () -> Unit)? = null
+
+    /**
+     * Fired after an entry was logged, edited or deleted in the app, with the days that
+     * changed: two when it moved to another one.
+     */
+    var onEntryChanged: (suspend (days: Set<String>) -> Unit)? = null
 
     /**
      * Fired after a server refresh replaced the cached day. Entries logged
@@ -241,7 +246,7 @@ class EntryRepository(
             }
         if (existing != null) return existing
         syncQueue.enqueue(SyncOperation.CreateEntry(json.encodeToString(resolved), localId = tempEntry.id))
-        errorReporter.runHook { onEntryChanged?.invoke() }
+        errorReporter.runHook { onEntryChanged?.invoke(setOfNotNull(tempEntry.date)) }
         errorReporter.runHook { onEntryCreated?.invoke() }
         return tempEntry
     }
@@ -295,20 +300,23 @@ class EntryRepository(
         } else {
             syncQueue.enqueue(SyncOperation.UpdateEntry(currentId, json.encodeToString(entry), cleared.jsonKeys()))
         }
-        errorReporter.runHook { onEntryChanged?.invoke() }
+        errorReporter.runHook { onEntryChanged?.invoke(existing?.let { setOfNotNull(it.date, result.date) }.orEmpty()) }
         return result
     }
 
     suspend fun deleteEntry(id: String) {
         val currentId = resolveId(id)
-        withContext(Dispatchers.IO) {
-            val queries = db.userDataDatabaseQueries
-            val mealId = queries.selectEntryById(currentId).executeAsOneOrNull()?.plannedMealId
-            queries.deleteEntry(currentId)
-            if (mealId != null && mealId !in queries.selectLoggedPlannedMealIds().executeAsList()) {
-                setPlannedMealLogged(mealId, false)
+        val day =
+            withContext(Dispatchers.IO) {
+                val queries = db.userDataDatabaseQueries
+                val row = queries.selectEntryById(currentId).executeAsOneOrNull()
+                val mealId = row?.plannedMealId
+                queries.deleteEntry(currentId)
+                if (mealId != null && mealId !in queries.selectLoggedPlannedMealIds().executeAsList()) {
+                    setPlannedMealLogged(mealId, false)
+                }
+                row?.date
             }
-        }
         if (currentId.isTempId()) {
             // Same race as in [updateEntry]: no queued create left means it just uploaded.
             if (syncQueue.removeByAffected("entries", currentId) == 0) {
@@ -318,7 +326,7 @@ class EntryRepository(
         } else {
             syncQueue.enqueue(SyncOperation.DeleteEntry(currentId))
         }
-        errorReporter.runHook { onEntryChanged?.invoke() }
+        errorReporter.runHook { onEntryChanged?.invoke(setOfNotNull(day)) }
     }
 
     /**
