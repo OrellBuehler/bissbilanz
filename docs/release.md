@@ -88,7 +88,7 @@ real device before or shortly after shipping:
   gets a sandbox push token, but registers it as `production`, so APNs refuses its pushes
   (`BadDeviceToken`). Then sign out offline and back online: the installation should be gone
   from `widget_installations` after the next launch
-- **Wear OS app** — health sync, complications
+- **Wear OS app** — health sync, complications; test a release build, debug builds skip R8
 
 If a release doesn't touch these areas, skip the ones that are clearly unaffected — but
 default to checking rather than assuming.
