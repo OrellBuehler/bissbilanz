@@ -20,6 +20,7 @@ struct AppleHealthSettingsView: View {
     @State private var weightWrite = UserDefaults.standard.bool(forKey: HealthKitService.writeWeightEnabledKey)
     @State private var sleepRead = UserDefaults.standard.bool(forKey: HealthKitService.readSleepEnabledKey)
     @State private var sleepWrite = UserDefaults.standard.bool(forKey: HealthKitService.writeSleepEnabledKey)
+    @State private var waterWrite = HealthKitService.isWaterWriteEnabled
     @State private var activityRead = UserDefaults.standard.bool(forKey: HealthKitService.readActivityEnabledKey)
     @State private var activityScope = HealthKitService.activityScope
     @State private var nutrientsEnabled: [String: Bool] = Dictionary(
@@ -27,7 +28,8 @@ struct AppleHealthSettingsView: View {
     )
 
     private var isConnected: Bool {
-        weightRead || weightWrite || sleepRead || sleepWrite || activityRead || nutrientsEnabled.values.contains(true)
+        weightRead || weightWrite || sleepRead || sleepWrite || waterWrite || activityRead
+            || nutrientsEnabled.values.contains(true)
     }
 
     var body: some View {
@@ -175,6 +177,14 @@ struct AppleHealthSettingsView: View {
                     await healthKit.requestSleepWriteAuthorization()
                 }
             )
+            HealthSyncRow(
+                name: L10n.healthWaterCounter,
+                identifier: HKQuantityTypeIdentifier.dietaryWater.rawValue,
+                lastSyncKind: HealthKitService.waterWriteSyncKind,
+                isOn: toggleBinding($waterWrite, key: HealthKitService.writeWaterEnabledKey) {
+                    await writeWater()
+                }
+            )
         }
     }
 
@@ -218,8 +228,11 @@ struct AppleHealthSettingsView: View {
             set: { enabled in
                 source.wrappedValue = enabled
                 UserDefaults.standard.set(enabled, forKey: key)
-                if enabled {
-                    Task { _ = await onEnable() }
+                Task {
+                    if enabled {
+                        _ = await onEnable()
+                    }
+                    HealthBackgroundDelivery.update()
                 }
             }
         )
@@ -231,7 +244,10 @@ struct AppleHealthSettingsView: View {
             set: { scope in
                 activityScope = scope
                 HealthKitService.activityScope = scope
-                Task { _ = await importActivity() }
+                Task {
+                    _ = await importActivity()
+                    HealthBackgroundDelivery.update()
+                }
             }
         )
     }
@@ -261,12 +277,21 @@ struct AppleHealthSettingsView: View {
         return true
     }
 
+    private func writeWater() async -> Bool {
+        guard await healthKit.requestWaterWriteAuthorization() else { return false }
+        entryRepository.syncDayToHealth(DateFormatting.isoString(from: Date()))
+        return true
+    }
+
     /// Mirrors the old master toggle: connecting turns on the weight import
     /// and asks for read permission. Everything else stays opt-in below.
     private func connect() {
         weightRead = true
         UserDefaults.standard.set(true, forKey: HealthKitService.syncEnabledKey)
-        Task { _ = await healthKit.requestReadAuthorization() }
+        Task {
+            _ = await healthKit.requestReadAuthorization()
+            HealthBackgroundDelivery.update()
+        }
     }
 
     /// HealthKit has no API to revoke permissions — disconnecting turns every
@@ -276,14 +301,17 @@ struct AppleHealthSettingsView: View {
         weightWrite = false
         sleepRead = false
         sleepWrite = false
+        waterWrite = false
         activityRead = false
         let defaults = UserDefaults.standard
         defaults.set(false, forKey: HealthKitService.syncEnabledKey)
         defaults.set(false, forKey: HealthKitService.writeWeightEnabledKey)
         defaults.set(false, forKey: HealthKitService.readSleepEnabledKey)
         defaults.set(false, forKey: HealthKitService.writeSleepEnabledKey)
+        defaults.set(false, forKey: HealthKitService.writeWaterEnabledKey)
         defaults.set(false, forKey: HealthKitService.readActivityEnabledKey)
         setAllNutrients(false)
+        HealthBackgroundDelivery.update()
     }
 
     /// All nutrient toggles at once — enabling requests one combined

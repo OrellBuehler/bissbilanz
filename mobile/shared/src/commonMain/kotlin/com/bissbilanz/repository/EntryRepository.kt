@@ -90,6 +90,9 @@ class EntryRepository(
      */
     var onDayPropertiesChanged: (suspend (date: String) -> Unit)? = null
 
+    /** The same for a day's water, whether it was logged here or arrived from the server. */
+    var onWaterChanged: (suspend (date: String) -> Unit)? = null
+
     fun entriesByDate(date: String): Flow<List<Entry>> =
         db.userDataDatabaseQueries
             .selectEntriesByDate(date)
@@ -356,9 +359,9 @@ class EntryRepository(
         }
         return try {
             val props = api.getDayProperties(date)
-            val cachedActivity =
+            val cached =
                 withContext(Dispatchers.IO) {
-                    val before = cachedDayProperties(date)?.activityCalories
+                    val before = cachedDayProperties(date)
                     if (props != null) {
                         cacheDayProperties(props)
                     } else {
@@ -366,7 +369,7 @@ class EntryRepository(
                     }
                     before
                 }
-            if (props?.activityCalories != cachedActivity) notifyDayPropertiesChanged(date)
+            notifyDayPropertiesChanged(date, cached, props)
             props
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -422,9 +425,7 @@ class EntryRepository(
                 }
             }
         }
-        changed
-            .filter { before[it]?.activityCalories != server[it]?.activityCalories }
-            .forEach { notifyDayPropertiesChanged(it) }
+        changed.forEach { notifyDayPropertiesChanged(it, before[it], server[it]) }
         return true
     }
 
@@ -487,22 +488,27 @@ class EntryRepository(
                 )
             syncQueue.enqueue(SyncOperation.SetDayProperties(date, json.encodeToString(body), cleared.jsonKeys()))
         }
-        if (updated.activityCalories != current?.activityCalories) notifyDayPropertiesChanged(date)
+        notifyDayPropertiesChanged(date, current, updated)
         return updated
     }
 
     suspend fun deleteDayProperties(date: String) {
-        val hadActivity = cachedDayProperties(date)?.activityCalories != null
+        val current = cachedDayProperties(date)
         withContext(Dispatchers.IO) { db.userDataDatabaseQueries.deleteDayProperties(date) }
         if (!appModeManager.isLocal) {
             syncQueue.enqueue(SyncOperation.DeleteDayProperties(date))
         }
-        if (hadActivity) notifyDayPropertiesChanged(date)
+        notifyDayPropertiesChanged(date, current, null)
     }
 
     /** The save already happened; a failing listener must not turn it into an error. */
-    private suspend fun notifyDayPropertiesChanged(date: String) {
-        errorReporter.runHook { onDayPropertiesChanged?.invoke(date) }
+    private suspend fun notifyDayPropertiesChanged(
+        date: String,
+        before: DayProperties?,
+        after: DayProperties?,
+    ) {
+        if (before?.activityCalories != after?.activityCalories) errorReporter.runHook { onDayPropertiesChanged?.invoke(date) }
+        if (before?.waterMl != after?.waterMl) errorReporter.runHook { onWaterChanged?.invoke(date) }
     }
 
     private fun emptyDayProperties(date: String): DayProperties =

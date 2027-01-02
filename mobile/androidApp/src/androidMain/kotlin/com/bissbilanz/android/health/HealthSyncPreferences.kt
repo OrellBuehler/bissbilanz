@@ -65,6 +65,16 @@ class HealthSyncPreferences(
         get() = prefs.getBoolean(KEY_WRITE_NUTRITION, false)
         set(value) = prefs.edit().putBoolean(KEY_WRITE_NUTRITION, value).apply()
 
+    /** Imports also while the app is closed ([HealthImportWorker]). */
+    var readInBackground: Boolean
+        get() = prefs.getBoolean(KEY_READ_IN_BACKGROUND, false)
+        set(value) = prefs.edit().putBoolean(KEY_READ_IN_BACKGROUND, value).apply()
+
+    /** Writes the water counter's day total. */
+    var writeWater: Boolean
+        get() = prefs.getBoolean(KEY_WRITE_WATER, false)
+        set(value) = prefs.edit().putBoolean(KEY_WRITE_WATER, value).apply()
+
     /** Timestamp of the last successful export or import, for the settings screen's status row. */
     var lastSyncedAt: Instant?
         get() = prefs.getLong(KEY_LAST_SYNCED_AT, -1L).takeIf { it >= 0 }?.let(Instant::ofEpochMilli)
@@ -94,8 +104,11 @@ class HealthSyncPreferences(
             editor.apply()
         }
 
+    val anyReadEnabled: Boolean
+        get() = readWeight || readSleep || readActivity
+
     val anyEnabled: Boolean
-        get() = readWeight || writeWeight || readSleep || writeSleep || writeNutrition || readActivity
+        get() = anyReadEnabled || writeWeight || writeSleep || writeNutrition || writeWater
 
     /** Per-nutrient opt-in for [EXTENDED_HEALTH_NUTRIENTS], off by default like iOS. */
     fun nutrientEnabled(key: String): Boolean = prefs.getBoolean(nutrientPrefKey(key), false)
@@ -131,6 +144,8 @@ class HealthSyncPreferences(
         const val KEY_ACTIVITY_SCOPE = "activity_scope"
         const val KEY_IMPORTED_ACTIVITY_SCOPE = "imported_activity_scope"
         const val KEY_WRITE_NUTRITION = "write_nutrition"
+        const val KEY_READ_IN_BACKGROUND = "read_in_background"
+        const val KEY_WRITE_WATER = "write_water"
         const val KEY_LAST_SYNCED_AT = "last_synced_at"
         const val KEY_LAST_ACTIVITY_IMPORT_AT = "last_activity_import_at"
         const val KEY_NUTRIENT_PREFIX = "nutrient_"

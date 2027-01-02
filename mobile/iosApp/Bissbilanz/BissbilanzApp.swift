@@ -559,6 +559,18 @@ struct BissbilanzApp: App {
             }
         }
 
+        // Not into the in-memory stand-in for a store that could not be opened:
+        // the import ledger would remember days that are gone with it.
+        let importsHealth = storeUnavailable == nil
+            && !(Self.isRunningTests || Self.isStoreScreenshotRun || Self.isUITestRun)
+        let importHealth: @MainActor () async -> Bool = {
+            await HealthKitImporter.importAllIfEnabled(
+                weightRepository: weightRepo,
+                sleepRepository: sleepRepo,
+                entryRepository: entryRepo
+            )
+        }
+
         // Periodic background pull so server-side changes (MCP agent logs,
         // other devices) reach the widgets while the app is closed. Must be
         // registered before launch completes — see BackgroundRefresher.
@@ -573,8 +585,16 @@ struct BissbilanzApp: App {
             supplementRepository: supplementRepo,
             reminderRepository: reminderRepo,
             aiTaskStore: aiTasks,
-            outbox: sending
+            outbox: sending,
+            importHealth: importsHealth ? importHealth : nil
         ))
+        if importsHealth {
+            HealthBackgroundDelivery.start {
+                guard await importHealth() else { return }
+                await sync.drainPendingQueue()
+                await WidgetSnapshotWriter.publish(container: container)
+            }
+        }
 
         // The same for the bulk food upload, which needs minutes at a time rather than seconds.
         BulkUploadScheduler.register(bulkUploads)

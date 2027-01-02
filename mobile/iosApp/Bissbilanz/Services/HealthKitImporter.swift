@@ -3,10 +3,10 @@ import Foundation
 /// Imports Apple Health weight, sleep and activity data the app doesn't have yet,
 /// and corrects what it imported when Health does (read-only — never writes back
 /// to Health from here). Shared by the app's foreground activation
-/// (`BissbilanzApp`) and the Weight/Sleep pages, so a synced night or scale
-/// reading reaches the local store — and, through the repositories' queued
-/// uploads, the backend — as soon as the app opens, not only when its page is
-/// visited.
+/// (`BissbilanzApp`), the Weight/Sleep pages and the background
+/// (`HealthBackgroundDelivery`, `BackgroundRefresher`), so a synced night or
+/// scale reading reaches the local store — and, through the repositories'
+/// queued uploads, the backend — without its page being visited.
 @MainActor
 enum HealthKitImporter {
     /// Posted after any import created entries, so live views (e.g. the
@@ -46,17 +46,34 @@ enum HealthKitImporter {
         }
     }
 
+    private static var lastImport: Task<Bool, Never>?
+
+    /// One import at a time: two at once would both add the day neither finds.
+    private static func inTurn(_ work: @escaping @MainActor () async -> Bool) async -> Bool {
+        let previous = lastImport
+        let task = Task { @MainActor in
+            _ = await previous?.value
+            return await work()
+        }
+        lastImport = task
+        return await task.value
+    }
+
+    /// Returns whether anything changed.
+    @discardableResult
     static func importAllIfEnabled(
         weightRepository: WeightRepository,
         sleepRepository: SleepRepository,
         entryRepository: EntryRepository
-    ) async {
+    ) async -> Bool {
         let importedWeights = await importWeightsIfEnabled(into: weightRepository)
         let importedSleep = await importSleepIfEnabled(into: sleepRepository)
         let importedActivity = await importActivityIfEnabled(into: entryRepository)
-        if importedWeights || importedSleep || importedActivity {
+        let imported = importedWeights || importedSleep || importedActivity
+        if imported {
             NotificationCenter.default.post(name: didImportNotification, object: nil)
         }
+        return imported
     }
 
     /// Imports weights from Apple Health, the latest reading of a day winning.
@@ -65,6 +82,10 @@ enum HealthKitImporter {
     /// Returns whether anything changed.
     @discardableResult
     static func importWeightsIfEnabled(into repository: WeightRepository) async -> Bool {
+        await inTurn { await importWeights(into: repository) }
+    }
+
+    private static func importWeights(into repository: WeightRepository) async -> Bool {
         guard UserDefaults.standard.bool(forKey: HealthKitService.syncEnabledKey) else { return false }
         let healthKit = HealthKitService.shared
         guard healthKit.isAvailable else { return false }
@@ -75,9 +96,12 @@ enum HealthKitImporter {
         else { return false }
 
         let ledger = HealthImportLedger.readings(.weight)
-        let stored = repository.entries(from: DateFormatting.isoString(from: since))
+        let firstDay = DateFormatting.isoString(from: since)
+        let changes = await knowingTheServer(isNew: { $0.entryId == nil }, refresh: repository.refresh) {
+            weightChanges(samples, stored: repository.entries(from: firstDay), ledger: ledger)
+        }
         var imported = false
-        for change in weightChanges(samples, stored: stored, ledger: ledger) {
+        for change in changes {
             // Recorded before the save, whose write-back asks the ledger what
             // Health already has.
             let reading = HealthImportLedger.Reading(
@@ -92,6 +116,19 @@ enum HealthKitImporter {
             }
         }
         return imported
+    }
+
+    /// What an import `changes`. Before it adds a day it asks the server once,
+    /// since the day may have been logged on another device and the import would
+    /// replace that entry. Offline it goes by what is here.
+    private static func knowingTheServer<Change>(
+        isNew: (Change) -> Bool,
+        refresh: @MainActor () async throws -> Void,
+        changes: () -> [Change]
+    ) async -> [Change] {
+        let local = changes()
+        guard local.contains(where: isNew), (try? await refresh()) != nil else { return local }
+        return changes()
     }
 
     struct WeightChange: Equatable {
@@ -152,6 +189,10 @@ enum HealthKitImporter {
     /// stays editable afterwards. Returns whether anything changed.
     @discardableResult
     static func importSleepIfEnabled(into repository: SleepRepository) async -> Bool {
+        await inTurn { await importSleep(into: repository) }
+    }
+
+    private static func importSleep(into repository: SleepRepository) async -> Bool {
         guard UserDefaults.standard.bool(forKey: HealthKitService.readSleepEnabledKey) else { return false }
         guard HealthKitService.shared.isAvailable else { return false }
         let since = importStart(kind: HealthKitService.sleepReadSyncKind)
@@ -160,8 +201,11 @@ enum HealthKitImporter {
         else { return false }
 
         let ledger = HealthImportLedger.readings(.sleep)
+        let changes = await knowingTheServer(isNew: { $0.entryId == nil }, refresh: repository.refresh) {
+            sleepChanges(nights, stored: repository.entries(from: firstDay), ledger: ledger)
+        }
         var imported = false
-        for change in sleepChanges(nights, stored: repository.entries(from: firstDay), ledger: ledger) {
+        for change in changes {
             if await save(change, over: ledger[change.night.entryDate], into: repository) {
                 imported = true
             }
@@ -272,6 +316,10 @@ enum HealthKitImporter {
     /// whether anything changed.
     @discardableResult
     static func importActivityIfEnabled(into repository: EntryRepository) async -> Bool {
+        await inTurn { await importActivity(into: repository) }
+    }
+
+    private static func importActivity(into repository: EntryRepository) async -> Bool {
         let healthKit = HealthKitService.shared
         guard isActivityImportEnabled, healthKit.isAvailable else { return false }
         let scope = HealthKitService.activityScope

@@ -2,9 +2,11 @@ package com.bissbilanz.android.health
 
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HydrationRecord
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
@@ -17,6 +19,7 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
+import androidx.health.connect.client.units.Volume
 import com.bissbilanz.util.Failures
 import java.time.Instant
 import java.time.LocalDate
@@ -46,7 +49,7 @@ data class SleepNight(
 
 /**
  * Health Connect access, mirroring the iOS HealthKitService surface: read and
- * write body weight and sleep, and write daily nutrition totals.
+ * write body weight and sleep, and write daily nutrition and water totals.
  *
  * Every method degrades to a no-op or empty result when Health Connect is
  * missing or a permission was not granted, so callers never have to guard.
@@ -70,14 +73,25 @@ class HealthConnectService(
             HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
         )
 
+    val waterPermission = HealthPermission.getWritePermission(HydrationRecord::class)
+
     val writePermissions =
         setOf(
             HealthPermission.getWritePermission(WeightRecord::class),
             HealthPermission.getWritePermission(SleepSessionRecord::class),
             HealthPermission.getWritePermission(NutritionRecord::class),
+            waterPermission,
         )
 
     val allPermissions = readPermissions + writePermissions
+
+    /** Asked for on its own, when the user switches the background import on. */
+    val backgroundPermission = HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
+
+    /** Whether this phone's Health Connect lets an app read while it is closed. */
+    fun supportsBackgroundReads(): Boolean =
+        client()?.features?.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) ==
+            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
 
     fun isAvailable(): Boolean = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
 
@@ -390,6 +404,44 @@ class HealthConnectService(
             )
         }.onFailure(::report).isSuccess
     }
+
+    // MARK: - Water
+
+    /**
+     * The day's total as one record. Today's ends now, so an app that reads the day so far
+     * counts all of it.
+     */
+    suspend fun writeWater(
+        date: String,
+        waterMl: Int,
+    ): Boolean {
+        val client = client() ?: return false
+        if (!has(waterPermission)) return false
+        val zone = ZoneId.systemDefault()
+        val day = LocalDate.parse(date)
+        val start = day.atStartOfDay(zone).toInstant()
+        val dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant()
+        val now = Instant.now()
+        val end = if (now.isAfter(start) && now.isBefore(dayEnd)) now else dayEnd
+        return runCatching {
+            client.insertRecords(
+                listOf(
+                    HydrationRecord(
+                        startTime = start,
+                        startZoneOffset = zone.rules.getOffset(start),
+                        endTime = end,
+                        endZoneOffset = zone.rules.getOffset(end),
+                        volume = Volume.milliliters(waterMl.toDouble()),
+                        metadata = upsertMetadata(waterRecordId(date)),
+                    ),
+                ),
+            )
+        }.onFailure(::report).isSuccess
+    }
+
+    suspend fun deleteWater(date: String): Boolean = deleteOwn(HydrationRecord::class, waterRecordId(date))
+
+    private fun waterRecordId(date: String) = "water-$date"
 
     /**
      * Health Connect has no update call: inserting again would append a second

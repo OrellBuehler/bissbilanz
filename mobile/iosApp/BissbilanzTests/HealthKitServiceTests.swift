@@ -488,6 +488,55 @@ struct NutrientTotalsTests {
     }
 }
 
+@Suite("Apple Health background delivery")
+struct HealthBackgroundDeliveryTests {
+    @Test("Only the types of the switched-on imports wake the app, active energy once an hour")
+    func followsTheSwitches() {
+        func delivered(weight: Bool = false, sleep: Bool = false, activity: HealthActivityScope? = nil) -> [String: HKUpdateFrequency] {
+            let deliveries = HealthBackgroundDelivery.deliveries(weight: weight, sleep: sleep, activity: activity)
+            return Dictionary(uniqueKeysWithValues: deliveries.map { ($0.type.identifier, $0.frequency) })
+        }
+
+        #expect(delivered().isEmpty)
+        #expect(delivered(weight: true, sleep: true) == [
+            HKQuantityTypeIdentifier.bodyMass.rawValue: .immediate,
+            HKCategoryTypeIdentifier.sleepAnalysis.rawValue: .immediate,
+        ])
+        #expect(delivered(activity: .workouts) == [HKObjectType.workoutType().identifier: .immediate])
+        #expect(delivered(activity: .allActivity) == [HKQuantityTypeIdentifier.activeEnergyBurned.rawValue: .hourly])
+    }
+}
+
+@Suite("Water counter write")
+struct WaterCounterWriteTests {
+    private func amounts(nutrients: [String], waterMl: Int?, writesCounter: Bool) -> (nutrients: [String], water: [String: Double]) {
+        let result = HealthKitService.dietaryAmounts(
+            entries: [makeNutrientEntry(foodId: nil, servings: 1, quickCalories: 250)],
+            foods: [:],
+            nutrients: HealthNutrient.all.filter { nutrients.contains($0.key) },
+            waterMl: waterMl,
+            writesWaterCounter: writesCounter
+        )
+        return (
+            result.nutrients.map { "\($0.key)=\($0.value)" },
+            Dictionary(uniqueKeysWithValues: result.water.map { ($0.key, $0.value) })
+        )
+    }
+
+    @Test("The counter is written apart from the food totals and beside the water in foods")
+    func counterIsApart() {
+        let both = amounts(nutrients: ["calories", "water"], waterMl: 750, writesCounter: true)
+        #expect(both.nutrients == ["calories=250.0"])
+        #expect(both.water == ["water": 0, "waterCounter": 750])
+    }
+
+    @Test("A cleared counter is written as zero, which deletes its sample, and nothing while it is off")
+    func clearedAndOff() {
+        #expect(amounts(nutrients: [], waterMl: nil, writesCounter: true).water == ["waterCounter": 0])
+        #expect(amounts(nutrients: ["calories"], waterMl: 750, writesCounter: false).water.isEmpty)
+    }
+}
+
 // MARK: - Nutrient test helpers
 
 private func makeNutrientFood(

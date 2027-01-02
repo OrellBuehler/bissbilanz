@@ -92,6 +92,18 @@ class HealthCorrectionsTest {
         }
 
     @Test
+    fun `a day another device has logged is not added`() =
+        runTest {
+            every { weights.entries() } returnsMany listOf(flowOf(emptyList()), flowOf(listOf(weight(day, 79.0))))
+            inHealth(at(7) to 80.0)
+
+            assertFalse(importer.importWeightsIfEnabled())
+
+            coVerify(exactly = 1) { weights.refresh(any()) }
+            coVerify(exactly = 0) { weights.createEntry(any<WeightCreate>()) }
+        }
+
+    @Test
     fun `an untouched import follows a reading that was replaced in Health Connect`() =
         runTest {
             ledger.record(Kind.WEIGHT, day, Reading(HealthImportLedger.weightValue(800.0), at(7)))

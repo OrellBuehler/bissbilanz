@@ -2847,9 +2847,13 @@ enum L10n {
     static var healthWritingFooter: String {
         localized(
             "health_writing_footer",
-            en: "Weight and sleep logged in the app are saved to Apple Health. Leave these off if another device already records them — you would get duplicates.",
-            de: "In der App erfasstes Gewicht und erfasster Schlaf werden in Apple Health gespeichert. Lass dies aus, wenn ein anderes Gerät sie bereits aufzeichnet — sonst entstehen Duplikate."
+            en: "Weight and sleep logged in the app and the day's total of your water counter are saved to Apple Health. Leave these off if another device or app already records them — you would get duplicates.",
+            de: "In der App erfasstes Gewicht, erfasster Schlaf und die Tagessumme deines Wasserzählers werden in Apple Health gespeichert. Lass dies aus, wenn ein anderes Gerät oder eine andere App sie bereits aufzeichnet — sonst entstehen Duplikate."
         )
+    }
+
+    static var healthWaterCounter: String {
+        localized("health_water_counter", en: "Water Counter", de: "Wasserzähler")
     }
 
     static var healthNutrientsFooter: String {

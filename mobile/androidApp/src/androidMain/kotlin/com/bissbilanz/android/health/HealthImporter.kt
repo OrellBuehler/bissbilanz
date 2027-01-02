@@ -15,6 +15,8 @@ import com.bissbilanz.repository.WeightRepository
 import com.bissbilanz.util.DayPropertiesField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -36,6 +38,9 @@ class HealthImporter(
     private val errorReporter: ErrorReporter,
     private val ledger: HealthImportLedger,
 ) {
+    /** One import at a time: two at once would both add the day neither of them finds. */
+    private val lock = Mutex()
+
     suspend fun importAllIfEnabled(): Boolean {
         if (!health.isAvailable()) return false
         val weights = importWeightsIfEnabled()
@@ -48,13 +53,18 @@ class HealthImporter(
      * The latest reading of a day wins. A day that already has an entry is left alone unless
      * that is an untouched import whose reading was corrected in Health Connect.
      */
-    suspend fun importWeightsIfEnabled(): Boolean {
+    suspend fun importWeightsIfEnabled(): Boolean = lock.withLock { importWeights() }
+
+    private suspend fun importWeights(): Boolean {
         if (!prefs.readWeight) return false
         return try {
             val samples = health.readWeights(since())
             if (samples.isEmpty()) return false
             val known = ledger.readings(Kind.WEIGHT)
-            val changes = weightChanges(samples, weightRepository.entries().first(), known)
+            val changes =
+                knowingTheServer({ it.entryId == null }, weightRepository::refresh) {
+                    weightChanges(samples, weightRepository.entries().first(), known)
+                }
             for (change in changes) {
                 // Recorded before the save, whose export asks the ledger what Health
                 // Connect already has.
@@ -80,13 +90,18 @@ class HealthImporter(
      * One night per day. A day that already has an entry is left alone unless that is an
      * untouched import and Health Connect has since changed the night.
      */
-    suspend fun importSleepIfEnabled(): Boolean {
+    suspend fun importSleepIfEnabled(): Boolean = lock.withLock { importSleep() }
+
+    private suspend fun importSleep(): Boolean {
         if (!prefs.readSleep) return false
         return try {
             val nights = readNights()
             if (nights.isEmpty()) return false
             val known = ledger.readings(Kind.SLEEP)
-            val changes = sleepChanges(nights, sleepRepository.entries().first(), known)
+            val changes =
+                knowingTheServer({ it.entryId == null }, sleepRepository::refresh) {
+                    sleepChanges(nights, sleepRepository.entries().first(), known)
+                }
             changes.forEach { save(it, known[it.night.date]) }
             if (changes.isNotEmpty()) prefs.lastSyncedAt = Instant.now()
             changes.isNotEmpty()
@@ -95,6 +110,28 @@ class HealthImporter(
             errorReporter.captureException(e)
             false
         }
+    }
+
+    /**
+     * What an import [changes]. Before it adds a day it asks the server once, since the day may
+     * have been logged on another device and the import would replace that entry. Offline it
+     * goes by what is here.
+     */
+    private suspend fun <T> knowingTheServer(
+        isNew: (T) -> Boolean,
+        refresh: suspend () -> Unit,
+        changes: suspend () -> List<T>,
+    ): List<T> {
+        val local = changes()
+        if (local.none(isNew)) return local
+        try {
+            refresh()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            errorReporter.captureException(e)
+            return local
+        }
+        return changes()
     }
 
     /**
@@ -163,16 +200,17 @@ class HealthImporter(
      * the scope changed, covers the full [IMPORT_WINDOW_DAYS]; a steady-state one starts
      * [ACTIVITY_RESCAN_WINDOW_DAYS] days before the last.
      */
-    suspend fun importActivityIfEnabled(): Boolean {
-        if (!prefs.readActivity) return false
-        return try {
-            importActivity(prefs.activityScope)
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            errorReporter.captureException(e)
-            false
+    suspend fun importActivityIfEnabled(): Boolean =
+        lock.withLock {
+            if (!prefs.readActivity) return@withLock false
+            try {
+                importActivity(prefs.activityScope)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                errorReporter.captureException(e)
+                false
+            }
         }
-    }
 
     private suspend fun importActivity(scope: HealthActivityScope): Boolean {
         val zone = ZoneId.systemDefault()
@@ -244,7 +282,9 @@ class HealthImporter(
      * back deleted ones, so it is only ever reached through an explicit, confirmed action in
      * the UI. Returns how many nights actually changed.
      */
-    suspend fun reimportSleep(): Int {
+    suspend fun reimportSleep(): Int = lock.withLock { rewriteNights() }
+
+    private suspend fun rewriteNights(): Int {
         if (!health.isAvailable()) return 0
         return try {
             val existing = sleepRepository.entries().first().associateBy { it.entryDate }

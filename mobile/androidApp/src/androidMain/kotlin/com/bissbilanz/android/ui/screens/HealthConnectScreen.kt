@@ -25,6 +25,8 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.health.EXTENDED_HEALTH_NUTRIENTS
 import com.bissbilanz.android.health.HealthActivityScope
 import com.bissbilanz.android.health.HealthConnectService
+import com.bissbilanz.android.health.HealthExporter
+import com.bissbilanz.android.health.HealthImportWorker
 import com.bissbilanz.android.health.HealthImporter
 import com.bissbilanz.android.health.HealthSyncPreferences
 import com.bissbilanz.android.ui.components.AppSnackbarHost
@@ -48,6 +50,7 @@ import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import java.time.LocalDate
 
 /**
  * Health Connect settings, mirroring the iOS Apple Health screen: a connection
@@ -60,6 +63,7 @@ fun HealthConnectScreen(navController: NavController) {
     val health: HealthConnectService = koinInject()
     val prefs: HealthSyncPreferences = koinInject()
     val importer: HealthImporter = koinInject()
+    val exporter: HealthExporter = koinInject()
     val errorReporter: ErrorReporter = koinInject()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -73,6 +77,8 @@ fun HealthConnectScreen(navController: NavController) {
     var readActivity by remember { mutableStateOf(prefs.readActivity) }
     var activityScope by remember { mutableStateOf(prefs.activityScope) }
     var writeNutrition by remember { mutableStateOf(prefs.writeNutrition) }
+    var writeWater by remember { mutableStateOf(prefs.writeWater) }
+    var readInBackground by remember { mutableStateOf(prefs.readInBackground) }
     var isImporting by remember { mutableStateOf(false) }
     var isReimporting by remember { mutableStateOf(false) }
     var showReimportConfirm by remember { mutableStateOf(false) }
@@ -86,6 +92,7 @@ fun HealthConnectScreen(navController: NavController) {
 
     var available by remember { mutableStateOf(health.isAvailable()) }
     var needsUpdate by remember { mutableStateOf(health.needsProviderUpdate()) }
+    val supportsBackgroundReads = remember(available) { available && health.supportsBackgroundReads() }
     val isConnected = granted.isNotEmpty()
     val exportableKeys = remember { EXTENDED_HEALTH_NUTRIENTS.map { it.key }.toSet() }
     val extendedNutrientCategories =
@@ -98,11 +105,21 @@ fun HealthConnectScreen(navController: NavController) {
     val nothingMessage = stringResource(R.string.health_import_nothing)
     val disconnectedMessage = stringResource(R.string.health_disconnected)
 
+    fun setReadInBackground(enabled: Boolean) {
+        readInBackground = enabled
+        prefs.readInBackground = enabled
+        HealthImportWorker.update(context, prefs)
+    }
+
     val permissionLauncher =
         rememberLauncherForActivityResult(
             PermissionController.createRequestPermissionResultContract(),
         ) {
-            scope.launch { granted = health.grantedPermissions() }
+            scope.launch {
+                granted = health.grantedPermissions()
+                if (readInBackground && health.backgroundPermission !in granted) setReadInBackground(false)
+                exporter.exportWater(LocalDate.now().toString())
+            }
         }
 
     // Health Connect can be installed, updated or have its permissions changed in its own
@@ -144,12 +161,14 @@ fun HealthConnectScreen(navController: NavController) {
                         scope.launch {
                             health.disconnect()
                             prefs.reset()
+                            setReadInBackground(false)
                             readWeight = false
                             writeWeight = false
                             readSleep = false
                             writeSleep = false
                             readActivity = false
                             writeNutrition = false
+                            writeWater = false
                             EXTENDED_HEALTH_NUTRIENTS.forEach { nutrientsEnabled[it.key] = false }
                             granted = health.grantedPermissions()
                             snackbarHostState.showSnackbar(disconnectedMessage)
@@ -324,6 +343,15 @@ fun HealthConnectScreen(navController: NavController) {
                         }
                         SettingCaption(stringResource(R.string.health_activity_scope_desc), Modifier.padding(vertical = 10.dp))
                     }
+                    if (supportsBackgroundReads && (readWeight || readSleep || readActivity)) {
+                        HealthToggle(stringResource(R.string.health_background_import), readInBackground) {
+                            setReadInBackground(it)
+                            if (it && health.backgroundPermission !in granted) {
+                                permissionLauncher.launch(setOf(health.backgroundPermission))
+                            }
+                        }
+                        SettingCaption(stringResource(R.string.health_background_import_desc), Modifier.padding(vertical = 10.dp))
+                    }
                     SettingActionRow(
                         label = stringResource(R.string.health_import_now),
                         onClick = {
@@ -362,6 +390,16 @@ fun HealthConnectScreen(navController: NavController) {
                     HealthToggle(stringResource(R.string.sleep_section_title), writeSleep) {
                         writeSleep = it
                         prefs.writeSleep = it
+                    }
+                    HealthToggle(stringResource(R.string.health_water), writeWater) {
+                        writeWater = it
+                        prefs.writeWater = it
+                        // Connected before this permission existed: ask for it alone.
+                        if (it && health.waterPermission !in granted) {
+                            permissionLauncher.launch(setOf(health.waterPermission))
+                        } else {
+                            scope.launch { exporter.exportWater(LocalDate.now().toString()) }
+                        }
                     }
                     HealthToggle(stringResource(R.string.health_nutrition), writeNutrition, divider = false) {
                         writeNutrition = it

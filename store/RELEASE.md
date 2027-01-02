@@ -69,6 +69,10 @@ Rendered by `store/promo/` into `store/promo/out/` and uploaded on 2026-11-25:
 - [ ] Play: do the Health apps declaration and Data safety form cover the
       workout permissions (exercise, active calories burned; Fitness info)?
       See `store/play-data-safety.md`.
+- [ ] Play: add writing hydration (the water counter, `WRITE_HYDRATION`) to the
+      Health apps declaration before the first release that has it.
+- [ ] Play: the same for reading in the background
+      (`READ_HEALTH_DATA_IN_BACKGROUND`, "Import in the background").
 - [x] App Store: the app is public in every territory except China mainland,
       which was removed on 2026-12-30. Apple rejects updates for China as long
       as the store texts or the app mention ChatGPT (guideline 5, deep

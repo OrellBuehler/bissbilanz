@@ -73,6 +73,25 @@ struct BackgroundRefresherTests {
         #expect(upload < fetch)
     }
 
+    @Test("What the Health import brings in is uploaded in the same run")
+    func pullUploadsTheHealthImport() async throws {
+        let harness = try RepositoryHarness()
+        stubPulls(harness)
+        var deps = dependencies(harness)
+        let weights = deps.weightRepository
+        let today = DateFormatting.today
+        harness.stub("POST", "/api/weight", json: """
+        {"entry": {"id": "w1", "userId": "u1", "weightKg": 80, "entryDate": "\(today)"}}
+        """)
+        deps.importHealth = {
+            await (try? weights.createEntry(WeightCreate(weightKg: 80, entryDate: today))) != nil
+        }
+
+        await BackgroundRefresher.pull(deps)
+
+        #expect(harness.recordedRequests.contains("POST /api/weight"))
+    }
+
     @Test("Pull never touches the network in Local mode")
     func pullSkipsNetworkInLocalMode() async throws {
         let harness = try RepositoryHarness(mode: .local)

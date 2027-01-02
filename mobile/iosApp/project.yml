@@ -97,7 +97,7 @@ targets:
         # app without it.
         NSPhotoLibraryAddUsageDescription: 'Bissbilanz saves the card you share from your year in review to your photos'
         NSHealthShareUsageDescription: 'Bissbilanz reads your weight, sleep, workouts and active energy to track trends and adjust your goals'
-        NSHealthUpdateUsageDescription: 'Bissbilanz saves nutrition, weight and sleep data to Health'
+        NSHealthUpdateUsageDescription: 'Bissbilanz saves nutrition, water, weight and sleep data to Health'
         # Voice input (Services/VoiceInput): the microphone for every engine;
         # speech recognition only for SFSpeechRecognizer (iOS 18 to 25, and the
         # fallback on 26), as SpeechAnalyzer does not ask for it. Both engines
@@ -174,6 +174,10 @@ targets:
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
+        # Wakes the app when Health has new data (HealthBackgroundDelivery).
+        # Part of the HealthKit capability; a profile made before it was known
+        # has to be refreshed (scripts/ios/refresh-provisioning-profiles.mjs).
+        com.apple.developer.healthkit.background-delivery: true
         com.apple.security.application-groups:
           - group.com.bissbilanz
         # CloudKit mirroring of the Local-mode SwiftData store (see LocalStore).

@@ -427,12 +427,12 @@ final class EntryRepository {
         IntentDonations.dayChanged(days)
     }
 
-    /// Rewrites the day's nutrition totals in Apple Health after a mutation.
-    /// Fire-and-forget like the weight and sleep write-backs — Health errors
-    /// never surface as logging failures.
-    private func syncDayToHealth(_ date: String, knownFood: Food? = nil) {
+    /// Rewrites the day's nutrition totals and its water in Apple Health after
+    /// a mutation. Fire-and-forget like the weight and sleep write-backs —
+    /// Health errors never surface as logging failures.
+    func syncDayToHealth(_ date: String, knownFood: Food? = nil) {
         let healthKit = HealthKitService.shared
-        guard healthKit.isAvailable, HealthNutrient.anyEnabled else { return }
+        guard healthKit.isAvailable, HealthNutrient.anyEnabled || HealthKitService.isWaterWriteEnabled else { return }
         let dayEntries = entries(date: date)
         var foods: [String: Food] = [:]
         if let knownFood {
@@ -443,9 +443,12 @@ final class EntryRepository {
                 foods[id] = food
             }
         }
-        Task {
-            await healthKit.syncNutrition(date: date, entries: dayEntries, foods: foods)
-        }
+        healthKit.syncNutrition(
+            date: date,
+            entries: dayEntries,
+            foods: foods,
+            waterMl: dayProperties(date: date)?.waterMl
+        )
     }
 
     private func resolvedFood(_ food: Food) -> Food {
@@ -509,7 +512,15 @@ final class EntryRepository {
             context.delete(row)
         }
         save()
+        syncWaterToHealth([date])
         IntentDonations.dayChanged([date])
+    }
+
+    private func syncWaterToHealth(_ dates: Set<String>) {
+        guard HealthKitService.isWaterWriteEnabled else { return }
+        for date in dates {
+            syncDayToHealth(date)
+        }
     }
 
     /// The stored rows of a span by date, days without one left out.
@@ -542,6 +553,7 @@ final class EntryRepository {
         }
         guard !changedDays.isEmpty else { return }
         save()
+        syncWaterToHealth(changedDays.filter { stored[$0]?.waterMl != dayProperties(date: $0)?.waterMl })
         IntentDonations.dayChanged(changedDays)
     }
 
@@ -556,6 +568,9 @@ final class EntryRepository {
         let merged = (try? JSONPatch.merged(DayProperties.self, base: current, patch: dict)) ?? current
         upsertDayProperties(merged)
         save()
+        if merged.waterMl != current.waterMl {
+            syncWaterToHealth([date])
+        }
         syncManager.enqueue(.setDayProperties(date: date, patch: patch))
         IntentDonations.dayChanged([date])
     }
@@ -571,6 +586,7 @@ final class EntryRepository {
         if let row = fetchDayPropertiesRow(date: date) {
             context.delete(row)
             save()
+            syncWaterToHealth([date])
         }
         syncManager.enqueue(.deleteDayProperties(date: date))
         IntentDonations.dayChanged([date])
