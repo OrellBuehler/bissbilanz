@@ -55,11 +55,11 @@ export type ClaudeCallParams = {
 export type ClaudeStreamHandlers = {
 	onText?: (delta: string) => void;
 	onBlock?: (block: Anthropic.ContentBlock) => void;
-	// Any bytes of the response, pings included.
+	// The response began, or any bytes of it came, pings included.
 	onActivity?: () => void;
 };
 
-// The SDK timeout only covers the wait for the response headers; a stream
+// For a stream the SDK timeout only covers the wait for the response headers; one
 // that stalls afterwards is cut by these, like any other unknown outcome.
 export const STREAM_IDLE_TIMEOUT_MS = 90_000;
 export const STREAM_TOTAL_TIMEOUT_MS = 10 * 60_000;
@@ -115,6 +115,7 @@ const activityMiddleware =
 	(onActivity: () => void): Middleware =>
 	async (request, next) => {
 		const response = await next(request);
+		onActivity();
 		if (!response.body) return response;
 		const watched = response.body.pipeThrough(
 			new TransformStream<Uint8Array, Uint8Array>({

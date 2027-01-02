@@ -51,9 +51,9 @@ Create the accounts you want, then close the form for new ones with
 command prints its first password:
 
 ```bash
-docker compose exec app bun cli/account.js create anna
-docker compose exec app bun cli/account.js reset-password anna   # new password, signs out everywhere
-docker compose exec app bun cli/account.js disable-2fa anna      # phone and recovery codes lost
+docker compose exec app ./server account create anna
+docker compose exec app ./server account reset-password anna   # new password, signs out everywhere
+docker compose exec app ./server account disable-2fa anna      # phone and recovery codes lost
 ```
 
 `disable-2fa` also takes an email address, for an account that signs in with a
@@ -134,7 +134,7 @@ The admin page (`/admin`) controls the AI features and merges accounts. Make you
 first sign-in, by username or email address:
 
 ```bash
-docker compose exec app bun cli/admin.js grant me@example.com
+docker compose exec app ./server admin grant me@example.com
 ```
 
 It also sets which models answer and in which order, for everyone and per user. With both an

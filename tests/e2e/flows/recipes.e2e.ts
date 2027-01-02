@@ -163,7 +163,7 @@ test('picking an Open Food Facts product copies it into the foods and uses it as
 	await expect(dialog.getByRole('combobox').first()).toHaveAccessibleName(
 		'Select food: Apple juice'
 	);
-	await expect(dialog.getByRole('button', { name: 'Unit · Apple juice' })).toHaveText('ml');
+	await expect(dialog.getByRole('combobox', { name: 'Unit · Apple juice' })).toHaveText('ml');
 });
 
 test('a Swiss food the database cannot hand over leaves the ingredient empty and says so', async ({

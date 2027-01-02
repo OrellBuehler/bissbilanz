@@ -58,7 +58,7 @@ async function batch(
 		user.id,
 		options.zone ?? 'Europe/Zurich'
 	]);
-	// A day's status adds its entries up in whatever order the rows come, which shows next to a
+	// Some sums add a day's entries up in whatever order the rows come, which shows next to a
 	// value as large as this one's.
 	await t.sql(`UPDATE food_entries SET date = '2026-03-05' WHERE id = $1`, [user.ids.entryMax]);
 	const list = await steps(user);
@@ -511,8 +511,7 @@ const creations = (user: User): Step[] => {
 				{ date: '2026-12-29', mealType: 'Lunch', quickName: 'Suppe 🍲', people: 3 }
 			]
 		}),
-		// One item, and a rebuild only refused: rows made at once are listed by their random ids.
-		call('add_shopping_items', { items: ['2 Zitronen'] }),
+		call('add_shopping_items', { items: ['2 Zitronen', 'Brot', '6 Eier'] }),
 		call('create_shopping_list', {}, 'reject'),
 		call('create_meal_type', { name: 'Spät', sortOrder: 9 }),
 		call('create_reminder', { kind: 'weight', time: '07:00', weekdays: [1, 2] }),

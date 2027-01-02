@@ -2,6 +2,9 @@ import { error, redirect } from '@sveltejs/kit';
 import { localizeHref } from '$lib/paraglide/runtime';
 import type { LayoutLoad } from './$types';
 
+// The app is rendered in the browser; only the public pages exist as finished HTML.
+export const ssr = false;
+
 export const load: LayoutLoad = async ({ fetch }) => {
 	const response = await fetch('/api/auth/me');
 	if (response.status === 401) {

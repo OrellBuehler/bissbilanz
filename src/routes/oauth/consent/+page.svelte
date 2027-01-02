@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { Button } from '$lib/components/ui/button';
 	import AppMark from '$lib/components/ledger/AppMark.svelte';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import { authRequest } from '$lib/sign-in/client';
 	import * as m from '$lib/paraglide/messages';
-	import type { PageData, SubmitFunction } from './$types';
+	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
@@ -20,17 +20,17 @@
 	let sending = $state(false);
 	let failed = $state(false);
 
-	// The way back leads to the client's own site. Chrome and Safari apply the
-	// form-action policy to the redirect of a plain form and would stop there.
-	const answer: SubmitFunction = () => {
+	async function answer(approve: boolean) {
 		sending = true;
 		failed = false;
-		return ({ result }) => {
-			if (result.type === 'redirect') window.location.href = result.location;
-			else failed = true;
-			sending = false;
-		};
-	};
+		const result = await authRequest<{ location: string }>('POST', 'consent', {
+			...data.answerTo,
+			approve
+		});
+		if (result.ok) window.location.href = result.data.location;
+		else failed = true;
+		sending = false;
+	}
 </script>
 
 <!--
@@ -106,25 +106,18 @@
 				<p class="type-label text-destructive" role="alert">{m.oauth_consent_failed()}</p>
 			{/if}
 			<div class="flex gap-2.5">
-				<form method="POST" action="?/deny" use:enhance={answer} class="flex-1">
-					<input type="hidden" name="client_id" value={data.clientId} />
-					<input type="hidden" name="redirect_uri" value={data.redirectUri} />
-					<input type="hidden" name="state" value={data.state} />
-					<Button type="submit" variant="outline" size="lg" class="w-full" disabled={sending}>
-						{m.oauth_consent_deny()}
-					</Button>
-				</form>
-
-				<form method="POST" action="?/approve" use:enhance={answer} class="flex-1">
-					<input type="hidden" name="client_id" value={data.clientId} />
-					<input type="hidden" name="redirect_uri" value={data.redirectUri} />
-					<input type="hidden" name="state" value={data.state} />
-					<input type="hidden" name="code_challenge" value={data.codeChallenge} />
-					<input type="hidden" name="code_challenge_method" value={data.codeChallengeMethod} />
-					<Button type="submit" size="lg" class="w-full" disabled={sending}
-						>{m.oauth_consent_approve()}</Button
-					>
-				</form>
+				<Button
+					variant="outline"
+					size="lg"
+					class="flex-1"
+					disabled={sending}
+					onclick={() => answer(false)}
+				>
+					{m.oauth_consent_deny()}
+				</Button>
+				<Button size="lg" class="flex-1" disabled={sending} onclick={() => answer(true)}>
+					{m.oauth_consent_approve()}
+				</Button>
 			</div>
 		</div>
 	</div>

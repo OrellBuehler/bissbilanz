@@ -10,8 +10,8 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 )
 
-// Handlers are what a caller of a stream hears. OnActivity is called for any
-// bytes of the response, pings included.
+// Handlers are what a caller of a stream hears. OnActivity is called when the
+// response begins and for any bytes of it, pings included.
 type Handlers struct {
 	OnText     func(delta string)
 	OnBlock    func(block any)
@@ -320,7 +320,7 @@ func (s *messageStream) read(signal context.Context, body io.Reader, headers htt
 			break
 		}
 		if err != nil {
-			return &sdkError{class: errSDK, cause: err}
+			return &sdkError{class: errConnection, cause: err}
 		}
 	}
 	if err := handle(lines.flush()); err != nil {

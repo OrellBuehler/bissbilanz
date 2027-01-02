@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
+import { ascendingIds } from '$lib/server/ascending-ids';
 import { getDB } from '$lib/server/db';
 import {
 	foods,
@@ -107,9 +107,7 @@ export const buildShoppingList = async (
 				...itemValues(item as ShoppingItem)
 			})),
 			// At most one new item per food a meal needs.
-			ids: Array.from({ length: meals.length + ingredients.length + items.length }, () =>
-				randomUUID()
-			)
+			ids: ascendingIds(meals.length + ingredients.length + items.length)
 		});
 
 		const now = new Date();
@@ -150,7 +148,10 @@ const textsSchema = z.object({
 export const addShoppingItems = (userId: string, texts: unknown): Promise<Result<ShoppingItem[]>> =>
 	withValidation(textsSchema, { items: texts }, async (data) => {
 		const { prefs } = await getShoppingList(userId);
-		const items = data.items.flatMap((text) => ownShoppingItem(text, randomUUID(), prefs) ?? []);
+		const ids = ascendingIds(data.items.length);
+		const items = data.items.flatMap(
+			(text, index) => ownShoppingItem(text, ids[index], prefs) ?? []
+		);
 		z.array(shoppingItemUpsertSchema).parse(items);
 		await getDB()
 			.insert(shoppingItems)

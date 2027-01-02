@@ -19,6 +19,7 @@ const window = 15 * api.Minute
 func Routes(r *web.Router) {
 	r.Handle("/api/auth/callback", web.Methods{GET: infomaniakCallback})
 	r.Handle("/api/auth/callback/[provider]", web.Methods{GET: providerCallback, POST: formPostCallback})
+	r.Handle("/api/auth/consent", web.Methods{GET: securityRoute(describeConsent), POST: securityRoute(answerConsent)})
 	r.Handle("/api/auth/identities", web.Methods{GET: identities})
 	r.Handle("/api/auth/identities/[id]", web.Methods{DELETE: disconnect})
 	r.Handle("/api/auth/local/login", web.Methods{POST: signInRoute(localLogin)})
@@ -26,6 +27,10 @@ func Routes(r *web.Router) {
 	r.Handle("/api/auth/login", web.Methods{GET: login})
 	r.Handle("/api/auth/logout", web.Methods{POST: logout})
 	r.Handle("/api/auth/me", web.Methods{GET: me})
+	r.Handle("/api/auth/mcp-client", web.Methods{GET: mcpClientRoute(mcpClient)})
+	r.Handle("/api/auth/mcp-client/apps", web.Methods{DELETE: mcpClientRoute(disconnectApp)})
+	r.Handle("/api/auth/mcp-client/redirect-uris", web.Methods{POST: mcpClientRoute(addRedirectURI), DELETE: mcpClientRoute(removeRedirectURI)})
+	r.Handle("/api/auth/mcp-client/secret", web.Methods{POST: mcpClientRoute(newClientSecret)})
 	r.Handle("/api/auth/mobile/apple", web.Methods{POST: appleSignIn})
 	r.Handle("/api/auth/mobile/callback", web.Methods{GET: mobileCallback})
 	r.Handle("/api/auth/mobile/callback/[provider]", web.Methods{GET: mobileCallback, POST: mobileFormPostCallback})
@@ -45,6 +50,7 @@ func Routes(r *web.Router) {
 	r.Handle("/api/auth/security/recovery-codes", web.Methods{POST: securityRoute(recoveryCodes)})
 	r.Handle("/api/auth/security/totp", web.Methods{POST: securityRoute(startTotp), DELETE: securityRoute(disableTotp)})
 	r.Handle("/api/auth/security/totp/enable", web.Methods{POST: securityRoute(enableTotp)})
+	r.Handle("/api/auth/sign-in", web.Methods{GET: signInOptions})
 	r.Handle("/api/auth/test-session", web.Methods{POST: testSession})
 }
 

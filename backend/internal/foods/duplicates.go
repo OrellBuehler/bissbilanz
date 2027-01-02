@@ -457,7 +457,8 @@ func DuplicateGroups(all []MacroRow) []DuplicateGroup {
 // FindDuplicateGroups is findDuplicateGroups.
 func FindDuplicateGroups(ctx context.Context, userID string) ([]DuplicateGroup, error) {
 	all, err := db.All[MacroRow](ctx, app.DB(), db.F(`select id, name, brand, barcode, serving_size, serving_unit,
-		calories, protein, carbs, fat from foods where foods.user_id = ? and foods.kind = ?`, userID, "food"))
+		calories, protein, carbs, fat from foods where foods.user_id = ? and foods.kind = ?
+		order by created_at, id`, userID, "food"))
 	if err != nil {
 		return nil, err
 	}

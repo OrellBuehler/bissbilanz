@@ -120,6 +120,20 @@ describe('meal plan (integration)', () => {
 		expect(await listPlannedMeals(userId, '2026-12-30', '2026-12-30')).toEqual([]);
 	});
 
+	it('keeps the order of meals planned at once', async () => {
+		const { listPlannedMeals, planMeals } = await import('$lib/server/meal-plan');
+		const names = ['Suppe', 'Salat', 'Fondue', 'Brot', 'Birne', 'Kuchen'];
+		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T08:00:00Z') });
+		const planned = await planMeals(
+			userId,
+			names.map((quickName) => ({ date: DAY, mealType: 'Dinner', quickName }))
+		).finally(() => vi.useRealTimers());
+		if (!planned.success) throw planned.error;
+		expect(planned.data.map((meal) => meal.name)).toEqual(names);
+		const listed = await listPlannedMeals(userId, DAY, DAY);
+		expect(listed.map((meal) => meal.name)).toEqual(names);
+	});
+
 	it('upserts by the client id, keeps the newer edit and drops unknown leftovers', async () => {
 		const id = '7a000000-0000-4000-8000-000000000001';
 		const cook = await plan({ recipeId, cookedServings: 4 });
@@ -302,6 +316,16 @@ describe('shopping list (integration)', () => {
 
 		expect(await deleteShoppingItem(userId, id)).toBe(true);
 		expect(await deleteShoppingItem(userId, id)).toBe(false);
+	});
+
+	it('keeps the order of items added at once', async () => {
+		const { getShoppingList } = await import('$lib/server/shopping');
+		const { addShoppingItems } = await import('$lib/server/shopping-list');
+		const names = ['Zitronen', 'Brot', 'Eier', 'Mehl', 'Apfel', 'Salz'];
+		const added = await addShoppingItems(userId, names);
+		if (!added.success) throw added.error;
+		const { items } = await getShoppingList(userId);
+		expect(items.map((item) => item.name)).toEqual(names);
 	});
 
 	it('is part of the export', async () => {

@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"slices"
 	"time"
 
 	"github.com/OrellBuehler/bissbilanz/backend/internal/api"
@@ -44,6 +45,17 @@ func NewUUID() string {
 	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
 	h := hex.EncodeToString(b[:])
 	return h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+}
+
+// AscendingUUIDs is ascendingIds: ids for rows written at once. These share
+// their time, so a list goes by the id.
+func AscendingUUIDs(count int) []string {
+	ids := make([]string, count)
+	for i := range ids {
+		ids[i] = NewUUID()
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 // CreateSession returns the row and the cookie value, which is never stored.
