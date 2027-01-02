@@ -61,6 +61,11 @@ jobs:
 
       - name: Start PostgreSQL
         run: |
+          # Docker Hub answers a pull with a 502 now and then.
+          for wait in 10 30 60; do
+            docker pull -q postgres:18 && break
+            sleep "$wait"
+          done
           docker run -d --name parity-pg -p 127.0.0.1:55432:5432 \
             -e POSTGRES_USER=parity -e POSTGRES_PASSWORD=parity -e POSTGRES_DB=parity \
             postgres:18 -c max_connections=400 -c fsync=off -c autovacuum=off
