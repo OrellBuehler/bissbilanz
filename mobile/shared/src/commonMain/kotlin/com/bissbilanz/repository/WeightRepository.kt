@@ -40,16 +40,21 @@ class WeightRepository(
     private val errorReporter: ErrorReporter,
     private val appModeManager: AppModeManager,
 ) {
-    var onWeightChanged: (suspend () -> Unit)? = null
+    /**
+     * Fired after a mutation made in the app, with the days whose weight was edited or
+     * deleted (none for a new entry or a note), for what was written to Health Connect.
+     */
+    var onWeightChanged: (suspend (Set<String>) -> Unit)? = null
 
     /**
-     * Fired after a server refresh replaced the cached entries. Weights logged
+     * Fired after a server refresh replaced the cached entries, with the days whose weight
+     * was edited or deleted elsewhere. Weights logged
      * outside this device (web, MCP, iOS) only arrive through refresh, so this is
      * where the Health Connect export, the weight widget and the watch state catch
      * them — [onWeightChanged] only covers mutations made in the app itself.
      * Mirrors [com.bissbilanz.repository.EntryRepository.onEntriesRefreshed].
      */
-    var onWeightRefreshed: (suspend () -> Unit)? = null
+    var onWeightRefreshed: (suspend (Set<String>) -> Unit)? = null
 
     fun entries(): Flow<List<WeightEntry>> =
         db.userDataDatabaseQueries
@@ -61,15 +66,15 @@ class WeightRepository(
     suspend fun refresh(limit: Int = 30) {
         if (appModeManager.isLocal) return
         val entries = api.getWeightEntries(limit)
-        cacheWeightEntries(entries)
-        errorReporter.runHook { onWeightRefreshed?.invoke() }
+        val edited = cacheWeightEntries(entries)
+        errorReporter.runHook { onWeightRefreshed?.invoke(edited) }
     }
 
     suspend fun createEntry(entry: WeightCreate): WeightEntry {
         val temp = weightCreateToEntry(entry)
         withContext(Dispatchers.IO) { cacheWeightEntry(temp) }
         syncQueue.enqueue(SyncOperation.CreateWeight(json.encodeToString(entry), localId = temp.id))
-        errorReporter.runHook { onWeightChanged?.invoke() }
+        errorReporter.runHook { onWeightChanged?.invoke(emptySet()) }
         return temp
     }
 
@@ -122,7 +127,7 @@ class WeightRepository(
         } else {
             syncQueue.enqueue(SyncOperation.UpdateWeight(id, json.encodeToString(entry), cleared.jsonKeys()))
         }
-        errorReporter.runHook { onWeightChanged?.invoke() }
+        errorReporter.runHook { onWeightChanged?.invoke(existing?.let { editedDays(it, result) }.orEmpty()) }
         return result
     }
 
@@ -184,7 +189,18 @@ class WeightRepository(
     suspend fun deleteEntry(id: String) {
         @Suppress("NAME_SHADOWING")
         val id = resolveId(id)
-        withContext(Dispatchers.IO) { db.userDataDatabaseQueries.deleteWeightEntry(id) }
+        val day =
+            withContext(Dispatchers.IO) {
+                val queries = db.userDataDatabaseQueries
+                val day =
+                    queries
+                        .selectAllWeightEntries()
+                        .executeAsList()
+                        .find { it.id == id }
+                        ?.entryDate
+                queries.deleteWeightEntry(id)
+                day
+            }
         if (id.isTempId()) {
             if (syncQueue.removeByAffected("weight", id) == 0) {
                 val uploadedId = resolveId(id)
@@ -193,8 +209,14 @@ class WeightRepository(
         } else {
             syncQueue.enqueue(SyncOperation.DeleteWeight(id))
         }
-        errorReporter.runHook { onWeightChanged?.invoke() }
+        errorReporter.runHook { onWeightChanged?.invoke(setOfNotNull(day)) }
     }
+
+    /** The days an edit changes the weight of: none for a note, both for a move. */
+    private fun editedDays(
+        old: WeightEntry,
+        new: WeightEntry,
+    ): Set<String> = if (old.weightKg == new.weightKg && old.entryDate == new.entryDate) emptySet() else setOf(old.entryDate, new.entryDate)
 
     private fun cacheWeightEntry(entry: WeightEntry) {
         db.userDataDatabaseQueries.insertWeightEntry(
@@ -206,7 +228,8 @@ class WeightRepository(
         )
     }
 
-    private suspend fun cacheWeightEntries(entries: List<WeightEntry>) {
+    /** Returns the days that were edited or deleted elsewhere. */
+    private suspend fun cacheWeightEntries(entries: List<WeightEntry>): Set<String> {
         val pendingIds = pendingWeightIds()
         val queries = db.userDataDatabaseQueries
         // Keep optimistic temp-id creates whose upload is still queued or in flight,
@@ -218,12 +241,12 @@ class WeightRepository(
         // no longer in `pendingIds` has nothing left to upload — the sync manager
         // already swapped it for the server record — so it must not be kept, or the
         // list shows the same weight twice.
-        val preserved =
+        val (preserved, replaced) =
             queries
                 .selectAllWeightEntries()
                 .executeAsList()
-                .filter { it.id in pendingIds }
                 .mapNotNull { json.decodeOrNull<WeightEntry>(it.jsonData) }
+                .partition { it.id in pendingIds }
         withContext(Dispatchers.IO) {
             queries.transaction {
                 queries.deleteAllWeightEntries()
@@ -236,6 +259,8 @@ class WeightRepository(
                 lastSyncedAt = Clock.System.now().toString(),
             )
         }
+        val fetched = entries.associateBy { it.id }
+        return replaced.flatMap { old -> fetched[old.id]?.let { editedDays(old, it) } ?: setOf(old.entryDate) }.toSet()
     }
 
     /** Weight-entry ids with an un-uploaded (queued or in-flight) sync operation. */

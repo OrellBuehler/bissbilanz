@@ -1539,6 +1539,56 @@ struct RepositoryTests {
         #expect(entries.first?.weightKg == 74.2)
     }
 
+    /// Without this the next Health import brings the day back.
+    @Test("A weight deleted here or elsewhere is dismissed for the Health import")
+    func deletedWeightIsDismissed() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.weightRepository
+        let days = [-40, -41, -42].map { DateFormatting.isoString(from: Date().adding(days: $0)) }
+        defer { days.forEach { HealthImportLedger.record(nil, on: $0, .weight) } }
+        for (index, day) in days.enumerated() {
+            try harness.context.insert(LocalWeightEntry(entry: harness.weight(id: "w\(index)", date: day, kg: 80)))
+            HealthImportLedger.record(.init(value: "80.0", at: Date()), on: day, .weight)
+        }
+        try harness.context.save()
+        harness.stub("DELETE", "/api/weight/w0", json: #"{"success": true}"#)
+        harness.stub("GET", "/api/weight", json: """
+        {"entries": [{"id": "w2", "userId": "u1", "weightKg": 80, "entryDate": "\(days[2])"}]}
+        """)
+
+        try await repo.deleteEntry(id: "w0")
+        #expect(HealthImportLedger.readings(.weight)[days[0]]?.value == nil)
+        #expect(HealthImportLedger.readings(.weight)[days[1]]?.value == "80.0")
+        try await repo.refresh()
+
+        let readings = HealthImportLedger.readings(.weight)
+        #expect(readings[days[0]] != nil)
+        #expect(readings[days[1]] != nil)
+        #expect(readings[days[1]]?.value == nil)
+        #expect(readings[days[2]]?.value == "80.0")
+    }
+
+    /// A full list ends early, so what lies before it is no deletion.
+    @Test("A night older than the server's list is not dismissed for the Health import")
+    func oldNightIsNotDismissed() async throws {
+        let harness = try RepositoryHarness()
+        let days = [-50, -51, -52].map { DateFormatting.isoString(from: Date().adding(days: $0)) }
+        defer { days.forEach { HealthImportLedger.record(nil, on: $0, .sleep) } }
+        try harness.context.insert(LocalSleepEntry(entry: harness.sleepEntry(id: "newer", date: days[0])))
+        try harness.context.insert(LocalSleepEntry(entry: harness.sleepEntry(id: "older", date: days[2])))
+        try harness.context.save()
+        let rows = (0 ..< 100).map {
+            #"{"id": "s\#($0)", "userId": "u1", "entryDate": "\#(days[1])", "durationMinutes": 430, "quality": 8}"#
+        }
+        harness.stub("GET", "/api/sleep", json: #"{"entries": [\#(rows.joined(separator: ","))]}"#)
+
+        try await harness.sleepRepository.refresh()
+
+        let readings = HealthImportLedger.readings(.sleep)
+        #expect(readings[days[0]] != nil)
+        #expect(readings[days[2]] == nil)
+    }
+
     // MARK: Sleep
 
     @Test("Sleep refresh upserts by id and drops rows deleted on the server")

@@ -103,6 +103,42 @@ class SleepRepositoryRefreshTest {
             assertTrue(repository.entries().first().none { it.id == "a" })
         }
 
+    @Test
+    fun changesNameTheEditedAndDeletedDays() =
+        runTest {
+            val edited = mutableListOf<Set<String>>()
+            repository.onSleepChanged = { edited += it }
+            val timed = entry("a", "2024-01-10").copy(bedtime = "2024-01-09T22:00:00Z", wakeTime = "2024-01-10T06:00:00Z")
+            coEvery { api.getSleepEntries(any(), any()) } returns listOf(timed, entry("b", "2024-01-11"))
+            repository.refresh()
+            coEvery { api.getSleepEntries(any(), any()) } returns listOf(timed.copy(bedtime = "2024-01-09T22:00:00.000Z"))
+            repository.refresh()
+
+            repository.createEntry(SleepCreate(durationMinutes = 420, quality = 7.0, entryDate = "2024-01-12"))
+            repository.updateEntry("a", SleepUpdate(quality = 9.0))
+            repository.updateEntry("a", SleepUpdate(wakeTime = "2024-01-10T07:00:00Z"))
+            repository.deleteEntry("a")
+
+            assertEquals(
+                listOf(emptySet(), setOf("2024-01-11"), emptySet(), emptySet(), setOf("2024-01-10"), setOf("2024-01-10")),
+                edited,
+            )
+        }
+
+    @Test
+    fun aNightOlderThanAFullListIsNotNamedAsDeleted() =
+        runTest {
+            coEvery { api.getSleepEntries(any(), any()) } returns listOf(entry("old", "2024-01-10"), entry("gone", "2024-01-12"))
+            repository.refresh()
+            var edited: Set<String>? = null
+            repository.onSleepChanged = { edited = it }
+
+            coEvery { api.getSleepEntries(any(), any()) } returns List(100) { entry("n$it", "2024-01-11") }
+            repository.refresh()
+
+            assertEquals(setOf("2024-01-12"), edited)
+        }
+
     private fun entry(
         id: String,
         date: String,

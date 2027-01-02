@@ -38,12 +38,20 @@
 	<Badge variant="outline">iPhone</Badge>
 	<Badge variant="outline">Android</Badge>
 </h2>
-<p class="mb-6">
+<p class="mb-4">
 	Aktiviere die Gesundheitsintegration in den Einstellungen der App, um Aktivitätskalorien
 	automatisch zu übernehmen — wie sie deinem Ziel angerechnet werden, steht unter
 	<a href="/help/goals-maintenance" class="underline">Ziele &amp; Erhaltungskalorien</a>. Du
 	erteilst jede Berechtigung einzeln und kannst sie jederzeit in Apple Health oder Health Connect
 	widerrufen.
+</p>
+<p class="mb-6">
+	Gewicht und Schlaf laufen auf Wunsch in beide Richtungen: Die App übernimmt, was deine Waage oder
+	dein Tracker aufgezeichnet hat, und schreibt deine eigenen Einträge zurück. Wird ein Messwert in
+	Apple Health oder Health Connect korrigiert, zieht der daraus importierte Eintrag nach, ausser du
+	hast ihn selbst geändert. Löschst du einen Eintrag in der App, wird er nicht wieder importiert.
+	Änderst oder löschst du einen Eintrag, ändert sich auch, was die App dafür in Apple Health oder
+	Health Connect geschrieben hat.
 </p>
 
 <h2 class="mb-3 mt-8 flex items-center gap-2 text-xl font-semibold">
