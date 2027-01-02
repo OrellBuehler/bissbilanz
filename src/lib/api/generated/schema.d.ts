@@ -2668,6 +2668,8 @@ export interface components {
 			showActivityWidget?: boolean;
 			showNotesWidget?: boolean;
 			showRecipeSuggestionsWidget?: boolean;
+			/** @description Whether Today may ask 'How was it?' about yesterday's biggest unrated food or recipe. True by default. */
+			showRatingPromptWidget?: boolean;
 			widgetOrder?: (
 				| 'fasting'
 				| 'water'
@@ -4098,6 +4100,8 @@ export interface components {
 			showActivityWidget: boolean;
 			showNotesWidget: boolean;
 			showRecipeSuggestionsWidget: boolean;
+			/** @description Whether Today may ask 'How was it?' about yesterday's biggest unrated food or recipe. The card sits below the headline and has no key in widgetOrder. The server always sends it; treat absent as true. */
+			showRatingPromptWidget?: boolean;
 			widgetOrder: string[];
 			mealOrder: string[];
 			startPage: string;

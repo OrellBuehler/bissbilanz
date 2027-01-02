@@ -2148,7 +2148,7 @@
     <string name="balance_verdict_above">too much</string>
     <string name="balance_note">Counted from labels and ingredients, for planned days. A ready meal with vegetables counts as one portion.</string>
     <string name="balance_source">Source: Swiss dietary recommendations 2024, FSVO and SSN</string>
-    <string name="balance_source_url">https://www.blv.admin.ch/blv/en/home/lebensmittel-und-ernaehrung/ernaehrung/empfehlungen-informationen/schweizer-ernaehrungsempfehlungen.html</string>
+    <string name="balance_source_url">https://www.blv.admin.ch/en/swiss-dietary-recommendations</string>
     <string name="balance_empty">Plan dishes from your foods and recipes first.</string>
     <string name="fill_title">Fill the gaps</string>
     <string name="fill_eyebrow">Week %1$d · %2$s</string>

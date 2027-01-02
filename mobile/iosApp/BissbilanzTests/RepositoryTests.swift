@@ -2166,6 +2166,53 @@ struct RepositoryTests {
         #expect(harness.recordedRequests.isEmpty)
     }
 
+    @Test("Switching off \"How was it?\" stores it, sends only it and leaves the widgets alone")
+    func preferencesRatingPromptSyncs() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.preferencesRepository
+        harness.context.insert(LocalPreferences(preferences: .defaults))
+        try harness.context.save()
+        #expect(repo.preferences()?.showsRatingPrompt == true)
+        harness.stub("PATCH", "/api/preferences", json: """
+        {"preferences": {
+            "showChartWidget": true, "showFavoritesWidget": true, "showSupplementsWidget": true,
+            "showWeightWidget": true, "showMealBreakdownWidget": true, "showTopFoodsWidget": true,
+            "showSleepWidget": true, "widgetOrder": [], "startPage": "dashboard", "favoriteTapAction": "instant",
+            "favoriteMealAssignmentMode": "time_based", "visibleNutrients": [], "showRatingPromptWidget": false
+        }}
+        """)
+
+        var update = PreferencesUpdate()
+        update.showRatingPromptWidget = false
+        let merged = try await repo.update(update)
+        #expect(merged.showsRatingPrompt == false)
+        #expect(repo.preferences()?.showsRatingPrompt == false)
+
+        await harness.syncManager.drainPendingQueue()
+        let body = try #require(harness.recordedBodies("PATCH", "/api/preferences").first)
+        let sent = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(sent["showRatingPromptWidget"] as? Bool == false)
+        #expect(sent.count == 1)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+        #expect(PreferencesRepository.affectsWidgets(sent) == false)
+    }
+
+    @Test("\"How was it?\" can be switched off on the device in Local mode")
+    func preferencesRatingPromptLocalMode() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let repo = harness.preferencesRepository
+
+        var update = PreferencesUpdate()
+        update.showRatingPromptWidget = false
+        _ = try await repo.update(update)
+        var other = PreferencesUpdate()
+        other.showChartWidget = false
+        _ = try await repo.update(other)
+
+        #expect(repo.preferences()?.showsRatingPrompt == false)
+        #expect(harness.recordedRequests.isEmpty)
+    }
+
     @Test("A fresh device credits half of the workout calories, a stored 100 stays")
     func preferencesActivityCreditDefault() async throws {
         let harness = try RepositoryHarness(mode: .local)

@@ -288,4 +288,35 @@ class DashboardSectionTest {
             result,
         )
     }
+
+    @Test
+    fun theRatingQuestionIsShownUnlessItWasSwitchedOff() {
+        val unloaded: Preferences? = null
+        assertEquals(false, unloaded.showsRatingPrompt)
+        assertEquals(true, preferences().showsRatingPrompt)
+        assertEquals(true, preferences().copy(showRatingPromptWidget = true).showsRatingPrompt)
+        assertEquals(false, preferences().copy(showRatingPromptWidget = false).showsRatingPrompt)
+    }
+
+    @Test
+    fun movedPutsTheDraggedSectionInTheOthersPlace() {
+        val order = listOf(DashboardSection.CHART, DashboardSection.SLEEP, DashboardSection.WEIGHT)
+
+        assertEquals(
+            listOf(DashboardSection.SLEEP, DashboardSection.WEIGHT, DashboardSection.CHART),
+            order.moved("chart", "weight"),
+        )
+        assertEquals(
+            listOf(DashboardSection.WEIGHT, DashboardSection.CHART, DashboardSection.SLEEP),
+            order.moved("weight", "chart"),
+        )
+    }
+
+    @Test
+    fun movedLeavesTheOrderAloneOverARowThatIsNoSection() {
+        val order = listOf(DashboardSection.CHART, DashboardSection.SLEEP)
+
+        assertEquals(order, order.moved("chart", "rating-prompt"))
+        assertEquals(order, order.moved("rating-prompt", "chart"))
+    }
 }

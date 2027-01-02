@@ -2,8 +2,7 @@
 <p class="mb-6">
 	Bissbilanz exposes your diary as a remote MCP server, so an AI assistant can log and review your
 	data in plain language — search or create foods, log entries, check your progress, log weight or
-	supplements, and more. Open <strong>Settings → Connect an assistant</strong> in the app (or
-	<strong>Settings → MCP</strong> on the web) to connect one.
+	supplements, and more. Open <strong>Settings › Connect an assistant</strong> to connect one.
 </p>
 <p class="mb-3">Depending on the assistant you use:</p>
 <ul class="mb-6 list-disc space-y-1 pl-6">
@@ -34,16 +33,17 @@
 <p class="mb-6">
 	You approve each assistant once on a consent screen that names it and where it came from. If you
 	are not signed in to Bissbilanz in that browser, you sign in first and then get to this screen.
-	Revoke access at any time from <strong>Settings → MCP → Connected Applications</strong> — that drops
-	every token the assistant holds immediately.
+	Revoke access at any time on the web, in the same place under
+	<strong>Connected Applications</strong>. The assistant is locked out immediately.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">What it can do</h2>
 <p class="mb-6">
 	A connected assistant can read and write your diary, foods, recipes, goals, weight, sleep,
-	supplements and statistics — the same conventions apply everywhere (dates in your timezone,
-	capitalized meal types, searching before creating a food). It's a normal conversation: "I had two
-	eggs and toast for breakfast" is enough for it to find or create the foods and log the entry.
+	supplements, statistics, meal plan and shopping list — the same conventions apply everywhere
+	(dates in your timezone, capitalized meal types, searching before creating a food). It's a normal
+	conversation: "I had two eggs and toast for breakfast" is enough for it to find or create the
+	foods and log the entry.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">AI tasks — logging by photo</h2>
@@ -52,6 +52,14 @@
 	and/or a description, with an optional meal and time — it's queued rather than logged immediately. The
 	next time your connected assistant checks in, it reviews the queue and logs the entry for you (or you
 	can describe and log it yourself in the same conversation).
+</p>
+
+<h2 class="mb-3 mt-8 text-xl font-semibold">The assistant on your Android phone</h2>
+<p class="mb-6">
+	On Android 16 and later, assistants that Android allows to act in apps, such as Gemini, can read
+	today's totals and log food, water, weight and fasts in Bissbilanz. You switch this on or off in
+	the app under Settings › <strong>Assistant on this phone</strong>. It also works without an
+	account.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Assistant chat in the app</h2>
@@ -73,7 +81,7 @@
 	after the first ten in one answer.
 </p>
 <p class="mb-3">
-	You decide what still needs that: under <strong>Settings → Chat approvals</strong>, or
+	You decide what still needs that: under <strong>Settings › Chat approvals</strong>, or
 	<strong>Approvals</strong> in the menu of a chat, you can approve single kinds of actions once and for
 	all, or everything. The assistant then does them right away. Most deletions and changes cannot be undone.
 </p>

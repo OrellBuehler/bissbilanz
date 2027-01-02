@@ -11,9 +11,13 @@ const PRECACHED_EXTENSIONS = /\.(js|css|ico|png|svg|webp|woff2?|wasm|webmanifest
 
 // The OCR worker, wasm core and language data are megabytes each and only
 // needed when the label scanner is opened, so they are not precached. The
-// landing page images are never shown inside the app.
+// landing page images are never shown inside the app, and the help center
+// loads its pictures when a guide is opened.
 const isPrecached = (path: string) =>
-	PRECACHED_EXTENSIONS.test(path) && !path.includes('ocr/') && !path.includes('landing/');
+	PRECACHED_EXTENSIONS.test(path) &&
+	!path.includes('ocr/') &&
+	!path.includes('landing/') &&
+	!path.includes('help/');
 
 void self.skipWaiting();
 clientsClaim();

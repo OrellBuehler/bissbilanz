@@ -50,6 +50,7 @@ import kotlinx.serialization.encoding.*
  * @param locale
  * @param timeZone
  * @param favoriteMealTimeframes
+ * @param showRatingPromptWidget Whether Today may ask 'How was it?' about yesterday's biggest unrated food or recipe. The card sits below the headline and has no key in widgetOrder. The server always sends it; treat absent as true.
  * @param pinnedInsights
  * @param caloricLagDaysOverride
  * @param biologicalSex
@@ -100,6 +101,8 @@ data class Preferences(
     @SerialName(value = "locale") @Required val locale: kotlin.String?,
     @SerialName(value = "timeZone") @Required val timeZone: kotlin.String,
     @SerialName(value = "favoriteMealTimeframes") @Required val favoriteMealTimeframes: kotlin.collections.List<FavoriteMealTimeframe>,
+    // Whether Today may ask 'How was it?' about yesterday's biggest unrated food or recipe. The card sits below the headline and has no key in widgetOrder. The server always sends it; treat absent as true.
+    @SerialName(value = "showRatingPromptWidget") val showRatingPromptWidget: kotlin.Boolean? = null,
     @SerialName(value = "pinnedInsights") val pinnedInsights: kotlin.collections.List<kotlin.String>? = null,
     @SerialName(value = "caloricLagDaysOverride") val caloricLagDaysOverride: kotlin.Int? = null,
     @SerialName(value = "biologicalSex") val biologicalSex: Preferences.BiologicalSex? = null,

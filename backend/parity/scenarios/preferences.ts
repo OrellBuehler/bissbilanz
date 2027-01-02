@@ -43,6 +43,7 @@ scenario('every field', async (t) => {
 		'showSleepWidget',
 		'showFastingWidget',
 		'showRecipeSuggestionsWidget',
+		'showRatingPromptWidget',
 		'aiTaskAutoLog',
 		'aiResearchNutrients',
 		'aiWebResearch',
@@ -83,6 +84,30 @@ scenario('every field', async (t) => {
 		await t.req(user, 'GET', URL);
 	}
 });
+
+scenario('"How was it?" off', async (t) => {
+	const user = await t.user();
+	await patch(t, user, { showRatingPromptWidget: false });
+	// An app from before this field saves only what it knows.
+	await patch(t, user, { showWeightWidget: false });
+	await t.req(user, 'GET', URL);
+	const fresh = await t.user({ empty: true });
+	await t.req(fresh, 'GET', URL);
+	await patch(t, fresh, { showRatingPromptWidget: false });
+});
+
+scenario(
+	'"How was it?" refused',
+	async (t) => {
+		const user = await t.user();
+		await patch(t, user, { showRatingPromptWidget: false });
+		for (const value of [null, 'true', 1, []]) {
+			await patch(t, user, { showRatingPromptWidget: value }, 400);
+		}
+		await t.req(user, 'GET', URL);
+	},
+	{ refusals: true }
+);
 
 const APPROVALS = [
 	'chatAutoApproveAll',

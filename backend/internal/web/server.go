@@ -32,7 +32,7 @@ type Files interface {
 	Serve(w http.ResponseWriter, r *http.Request, name string) bool
 }
 
-// Server answers the routes of its router, the files of the web app and, with
+// Server answers the files of the web app, the routes of its router and, with
 // Missing, everything else.
 type Server struct {
 	Router *Router
@@ -274,6 +274,12 @@ func (s *Server) serve(w *pacedWriter, r *http.Request) {
 		s.write(w, r, Text(http.StatusBadRequest, "Bad Request"))
 		return
 	}
+	// A file wins over a route of the same form, as in SvelteKit: /help/today-en.png is also /help/[slug].
+	if s.Files != nil {
+		if name, ok := weburl.DecodeURIComponent(u.Pathname); ok && s.Files.Serve(w, r, name) {
+			return
+		}
+	}
 	path, locale := delocalize(u.Pathname)
 	var found *route
 	var params map[string]string
@@ -281,11 +287,6 @@ func (s *Server) serve(w *pacedWriter, r *http.Request) {
 		found, params = s.Router.find(path)
 	}
 	if found == nil {
-		if s.Files != nil {
-			if name, ok := weburl.DecodeURIComponent(u.Pathname); ok && s.Files.Serve(w, r, name) {
-				return
-			}
-		}
 		if s.Missing == nil {
 			s.write(w, r, Text(http.StatusNotImplemented, "not ported: "+path))
 			return

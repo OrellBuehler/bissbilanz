@@ -158,6 +158,20 @@ class PreferencesRepositoryTest {
         }
 
     @Test
+    fun switchingOffTheRatingQuestionIsCachedQueuedAloneAndKeptByOtherUpdates() =
+        runTest {
+            val updated = repository.updatePreferences(PreferencesUpdate(showRatingPromptWidget = false))
+
+            assertEquals(false, updated.showRatingPromptWidget)
+            val op = syncQueue.drain().last().operation as SyncOperation.UpdatePreferences
+            assertEquals("""{"showRatingPromptWidget":false}""", op.body)
+
+            repository.updatePreferences(PreferencesUpdate(timeZone = "Europe/Zurich"))
+
+            assertEquals(false, cached()?.showRatingPromptWidget)
+        }
+
+    @Test
     fun aChatApprovalIsCachedQueuedAloneAndKeptByOtherUpdates() =
         runTest {
             ChatApproval.entries.forEach { approval ->

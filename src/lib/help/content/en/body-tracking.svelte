@@ -1,39 +1,115 @@
-<h2 class="mb-3 mt-8 text-xl font-semibold">Weight</h2>
-<p class="mb-6">
-	Log a weigh-in from the <strong>Weight</strong> page or the dashboard widget. The page shows your latest
-	reading, a 7-day average, your 30-day change and weekly rate of change, a chart, and full history you
-	can edit or delete from. If you've set a target weight and date on the Goals page, a projection shows
-	whether your current rate gets you there in time.
+<script lang="ts">
+	import { Badge } from '$lib/components/ui/badge/index.js';
+	import HelpShot from '$lib/components/help/HelpShot.svelte';
+</script>
+
+<h2>Weight</h2>
+<p>
+	Your weight goes up and down by a kilo or more within days, mostly water. Weigh yourself often,
+	best in the morning, and look at the trend instead of a single number.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Sleep</h2>
-<p class="mb-6">
-	Log a night from the <strong>Sleep</strong> page: pick the date, either a duration or a bedtime and
-	wake time (Bissbilanz works out the duration for you), a quality rating and, optionally, wake-ups and
-	notes. The page charts your trend and lists your history.
+<HelpShot
+	name="weight"
+	alt="The Weight page with the latest weight, the projection, the target and the trend"
+	marks={['add', 'trend', 'projected', 'target', 'range']}
+>
+	<li><strong>Plus.</strong> Logs a weigh-in.</li>
+	<li><strong>Direction.</strong> Whether you're losing, gaining or steady, per week.</li>
+	<li>
+		<strong>Projected.</strong> Where your weight is heading if you go on like this.
+	</li>
+	<li>
+		<strong>Target.</strong> Your target weight and date, and how far it is. In the apps you set
+		them here, on the web with your <a href="/help/goals-maintenance">goals</a>.
+	</li>
+	<li>
+		<strong>Range.</strong> How far back the chart goes. The thin line is what you weighed, the bold one
+		the trend.
+	</li>
+</HelpShot>
+
+<h2>Sleep</h2>
+<p>Log a night on the <strong>Sleep</strong> page or from Today.</p>
+
+<HelpShot
+	name="sleep-log"
+	alt="The form to log a night"
+	marks={['date', 'duration', 'quality', 'times']}
+>
+	<li><strong>Date.</strong> The morning you woke up.</li>
+	<li><strong>Duration.</strong> How long you slept.</li>
+	<li><strong>Quality.</strong> How it felt, from 1 to 10.</li>
+	<li>
+		<strong>Bed and wake times.</strong> Switch it on to enter both times instead, and the duration is
+		worked out for you. Insights that compare your meals with your bedtime need them.
+	</li>
+</HelpShot>
+
+<h2>Supplements</h2>
+<p>
+	The <strong>Supplements</strong> page shows what's due today. You can show the same checklist on Today.
+	Ticking one off also logs the nutrients it carries, if you gave it any.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Supplements</h2>
-<p class="mb-6">
-	Create a supplement on the <strong>Supplements</strong> page with its schedule (daily, every other day,
-	weekly or specific days) and reminder time, and it shows up as a checklist on the dashboard and its
-	own page — tap to mark it taken for the day. Taking it also logs the nutrients it carries, if you gave
-	it any.
+<HelpShot
+	name="supplements"
+	alt="The supplement checklist of today"
+	marks={['history', 'add', 'edit', 'check']}
+>
+	<li><strong>History.</strong> What you took on which day.</li>
+	<li><strong>Plus.</strong> Adds a supplement.</li>
+	<li><strong>Edit.</strong> Changes its dose, schedule or reminders.</li>
+	<li><strong>Checkbox.</strong> Marks it as taken for today.</li>
+</HelpShot>
+
+<p>When you add a supplement, you choose the days it's due:</p>
+
+<HelpShot
+	name="supplement-schedule"
+	alt="The schedule of a new supplement"
+	marks={['repeats', 'every', 'next', 'time', 'reminders']}
+>
+	<li>
+		<strong>Repeats.</strong> Counted in days, in weeks with the weekdays you pick, or in months with
+		the days of the month you pick.
+	</li>
+	<li>
+		<strong>Every.</strong> Every day, every third day, every second week, and so on. Above 1 you also
+		choose when it starts.
+	</li>
+	<li><strong>Next dose.</strong> Sums the schedule up and tells you the next day it's due.</li>
+	<li><strong>Time of day.</strong> Morning, noon or evening, to sort the checklist.</li>
+	<li><strong>Reminders.</strong> One or more times at which you get a notification.</li>
+</HelpShot>
+
+<h2>Water, activity and notes</h2>
+<p>
+	Water, the calories you burned and a note belong to a day. You enter them in their sections on
+	Today, or on the page of an earlier day. Your daily water goal is in Settings.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Water</h2>
-<p class="mb-6">
-	Track water intake from the <strong>day properties</strong> card on any day's log — it shows progress
-	toward your daily goal, which you can change in Settings. The same card also holds manual activity calories
-	and a free-text note for the day.
+<h2>Fasting</h2>
+<p>
+	Start a fast on the <strong>Fasting</strong> page and it runs as a timer until you end it.
 </p>
 
-<h2 class="mb-3 mt-8 text-xl font-semibold">Fasting</h2>
-<p class="mb-6">
-	Start a fast from the <strong>Fasting</strong> page with a target duration; it runs as a live
-	timer until you end it, and the finished session is saved to your history with your average this
-	week, your longest fast, and whether you reached your target. If a day has no entries because you
-	fasted rather than forgot to log, mark it a <strong>Fasting Day</strong> from its day properties so
-	it's counted as an intentional zero-calorie day in statistics and predictions instead of being treated
-	as missing data.
+<HelpShot
+	name="fasting"
+	alt="A running fast with its timer, start and target"
+	marks={['start', 'target', 'notification', 'history', 'end']}
+>
+	<li><strong>Started.</strong> Forgot to start the timer? Change the time here.</li>
+	<li><strong>Target.</strong> How long you want to fast. You can change it while it runs.</li>
+	<li>
+		<strong>Notification.</strong> Keeps the running fast on your lock screen.
+		<Badge variant="outline">Android</Badge>
+	</li>
+	<li><strong>History.</strong> Every fast you finished. Tap one to correct it.</li>
+	<li><strong>End fast.</strong> Saves it to the history.</li>
+</HelpShot>
+
+<p>
+	Ate nothing on purpose? Mark the day as a <strong>fasting day</strong>, so statistics count it as
+	zero calories instead of as a day you forgot to log. Ending a fast does it for you.
 </p>
