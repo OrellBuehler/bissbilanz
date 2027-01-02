@@ -17,7 +17,7 @@ final class BarcodeWorkflowTests: WorkflowUITestCase {
 
         openLogFood()
         tap(button(labeled: "Scan Barcode"), "Scan Barcode in Log food")
-        tap(element("stepper.plus"), "More on the servings")
+        stepServings(to: 1.5)
         let (logButton, meal) = logToButton()
         logButton.tap()
         waitUntilGone(logButton, "the scanned food's log form")
