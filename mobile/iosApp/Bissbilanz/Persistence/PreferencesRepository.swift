@@ -19,6 +19,9 @@ final class PreferencesRepository {
     /// offline; nil means unknown, which every caller treats as unavailable.
     private(set) var claudeCapability: ClaudeCapability?
 
+    /// Whether the training screens are on, for the tab bar and the lists of screens.
+    private(set) var isTrainingEnabled = false
+
     /// The account was seen without access to the assistant (see `AiUnlock`).
     private(set) var aiUnlockPending = false
 
@@ -47,6 +50,12 @@ final class PreferencesRepository {
         if aiUnlockPending {
             defaults.set(true, forKey: Self.aiUnlockPendingKey)
         }
+        reloadTraining()
+    }
+
+    /// Reads the switch from the store again, after something else changed or removed the row.
+    func reloadTraining() {
+        isTrainingEnabled = preferences()?.trainingEnabled == true
     }
 
     /// Whether Today says that the assistant was enabled for this account.
@@ -169,8 +178,8 @@ final class PreferencesRepository {
         return merged
     }
 
-    /// Today's big number and question, the nutrient reference values and what
-    /// the chat may do are the app's alone: the widgets and the watch keep
+    /// Today's big number and question, the nutrient reference values, the workout
+    /// settings and what the chat may do are the app's alone: the widgets and the watch keep
     /// showing calories left, so a patch of only those keys leaves them be.
     nonisolated static func affectsWidgets(_ patch: [String: Any]) -> Bool {
         patch.keys.contains { !appOnlyKeys.contains($0) }
@@ -178,6 +187,7 @@ final class PreferencesRepository {
 
     private nonisolated static let appOnlyKeys: Set<String> = [
         "todayHeroFigure", "showRatingPromptWidget", "nutrientReferenceSet", "customNutrientReferences",
+        "trainingEnabled", "showTrainingWidget", "effortPrompt", "effortScale", "hiddenMuscles", "trainingNotes",
         "chatAutoApproveAll", "chatAutoApproveDiaryDeletes", "chatAutoApproveLibraryDeletes",
         "chatAutoApproveLibraryChanges", "chatAutoApproveBulkChanges", "chatAutoApprovePreferences",
     ]
@@ -197,6 +207,7 @@ final class PreferencesRepository {
         } else {
             context.insert(LocalPreferences(preferences: preferences))
         }
+        isTrainingEnabled = preferences.trainingEnabled == true
     }
 
     private func save(refreshingWidgets: Bool = true) {

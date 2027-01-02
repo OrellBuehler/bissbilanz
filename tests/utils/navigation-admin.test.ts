@@ -3,6 +3,7 @@ import {
 	getNavGroups,
 	getNavItems,
 	isNavActive,
+	tabBarItems,
 	TAB_BAR_LEADING,
 	TAB_BAR_TRAILING
 } from '$lib/config/navigation';
@@ -52,5 +53,25 @@ describe('admin navigation item', () => {
 	test('does not mutate the groups returned for non-admins', () => {
 		getNavGroups({ isAdmin: true });
 		expect(getNavItems().some((item) => item.href === '/admin')).toBe(false);
+	});
+});
+
+describe('training navigation item', () => {
+	test('is there only when the user switched training on', () => {
+		expect(getNavItems().some((item) => item.href === '/training')).toBe(false);
+		const diary = getNavGroups({ training: true })[0].items;
+		expect(diary.at(-1)?.href).toBe('/training');
+		expect(diary.at(-1)?.title()).toBe('Training');
+	});
+
+	test('takes the place of one tab, or of none', () => {
+		const hrefs = (replaced: string | null) => {
+			const { leading, trailing } = tabBarItems(replaced);
+			return [...leading, ...trailing].map((tab) => tab.href);
+		};
+		expect(hrefs('foods')).toEqual(['/home', '/training', '/insights']);
+		expect(hrefs('insights')).toEqual(['/home', '/foods', '/training']);
+		expect(hrefs('more')).toEqual(['/home', '/foods', '/insights']);
+		expect(hrefs(null)).toEqual(['/home', '/foods', '/insights']);
 	});
 });

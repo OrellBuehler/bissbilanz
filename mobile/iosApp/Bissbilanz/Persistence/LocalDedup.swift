@@ -25,6 +25,9 @@ enum LocalDedup {
         collapse(
             LocalPlanDocument.self, key: \.dedupKey, modifiedAt: \.modifiedAt, payload: \.jsonData, in: context
         )
+        collapse(
+            LocalTrainingDocument.self, key: \.dedupKey, modifiedAt: \.modifiedAt, payload: \.jsonData, in: context
+        )
         context.saveReportingFailure("LocalDedup.save")
     }
 

@@ -245,6 +245,15 @@ export type DexieUserPreferences = {
 	aiWebResearch?: boolean;
 	aiRealServings?: boolean;
 	aiTaskCreateFoods?: boolean;
+	/** Absent when the server does not know the training module yet. */
+	trainingEnabled?: boolean;
+	showTrainingWidget?: boolean;
+	effortPrompt?: string;
+	effortScale?: string;
+	hiddenMuscles?: string[];
+	trainingNotes?: string[];
+	maxHeartRate?: number | null;
+	maxHeartRateSource?: string | null;
 	chatAutoApproveAll?: boolean;
 	chatAutoApproveDiaryDeletes?: boolean;
 	chatAutoApproveLibraryDeletes?: boolean;
@@ -253,6 +262,15 @@ export type DexieUserPreferences = {
 	chatAutoApprovePreferences?: boolean;
 	favoriteMealTimeframes: DexieFavoriteMealTimeframe[];
 };
+
+// ── Training ───────────────────────────────────────────────────────
+export type {
+	TrainingExercise as DexieTrainingExercise,
+	TrainingGoal as DexieTrainingGoal,
+	TrainingMeasurement as DexieTrainingMeasurement,
+	TrainingPlan as DexieTrainingPlan,
+	TrainingSession as DexieTrainingSession
+} from '$lib/training/types';
 
 // ── Custom Meal Types ──────────────────────────────────────────────
 export type DexieCustomMealType = {

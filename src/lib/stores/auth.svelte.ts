@@ -5,7 +5,8 @@ import type { UserProfile } from '$lib/server/types';
 import { clearAllData, clearCacheStorage } from '$lib/db';
 import { getSyncState } from '$lib/stores/sync-state.svelte';
 import { outbox } from '$lib/outbox/outbox.svelte';
-import { syncQueue } from '$lib/stores/sync';
+import { refreshPendingCount, syncNow } from '$lib/stores/sync';
+import { getWorkout, handOverWorkout } from '$lib/stores/workout.svelte';
 
 interface AuthState {
 	user: UserProfile | null;
@@ -73,7 +74,7 @@ const SIGN_OUT_WAIT_MS = 10_000;
 const giveUpAfter = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 async function sendEverything(): Promise<void> {
-	await syncQueue();
+	await syncNow();
 	await outbox.retryNow();
 }
 
@@ -84,9 +85,16 @@ async function sendEverything(): Promise<void> {
  */
 export async function logout(confirmDiscard?: () => Promise<boolean>): Promise<void> {
 	try {
-		if (browser && unsentCount() > 0) {
-			if (navigator.onLine) await Promise.race([sendEverything(), giveUpAfter(SIGN_OUT_WAIT_MS)]);
-			if (unsentCount() > 0) {
+		let isWorkoutSent = true;
+		if (browser && getWorkout()) {
+			isWorkoutSent = await handOverWorkout(syncNow);
+			await refreshPendingCount();
+		}
+		if (browser && (!isWorkoutSent || unsentCount() > 0)) {
+			if (navigator.onLine && unsentCount() > 0) {
+				await Promise.race([sendEverything(), giveUpAfter(SIGN_OUT_WAIT_MS)]);
+			}
+			if (!isWorkoutSent || unsentCount() > 0) {
 				const proceed = confirmDiscard ? await confirmDiscard() : true;
 				if (!proceed) return;
 			}

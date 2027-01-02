@@ -17,10 +17,13 @@ struct SettingsAccountActionsSection: View {
     @Environment(AiTaskStore.self) private var aiTaskStore
     @Environment(Outbox.self) private var outbox
     @Environment(PreferencesRepository.self) private var preferencesRepository
+    @Environment(WorkoutStore.self) private var workoutStore
     @Binding var errorMessage: String?
     @Binding var showMoveServer: Bool
 
     @State private var showLogoutConfirmation = false
+    @State private var isSigningOut = false
+    @State private var showUnsentWorkout = false
     @State private var showDeleteAccountConfirmation = false
     @State private var isDeletingAccount = false
     @State private var isExportingData = false
@@ -66,9 +69,10 @@ struct SettingsAccountActionsSection: View {
     }
 
     private var signOutButton: some View {
-        SettingActionRow(L10n.signOut, role: .destructive) {
+        SettingActionRow(L10n.signOut, role: .destructive, isBusy: isSigningOut) {
             showLogoutConfirmation = true
         }
+        .disabled(isSigningOut)
         // Anchor the confirmation to the sign-out row itself — attached to
         // the enclosing screen it presents as a popover pointing at an
         // unrelated row.
@@ -78,11 +82,33 @@ struct SettingsAccountActionsSection: View {
             titleVisibility: .visible
         ) {
             Button(L10n.signOut, role: .destructive) {
-                tearDownAccount()
+                signOut()
             }
             Button(L10n.cancel, role: .cancel) {}
         } message: {
             Text(signOutMessage)
+        }
+        .alert(L10n.trainingSignOutTitle, isPresented: $showUnsentWorkout) {
+            Button(L10n.trainingSignOutAnyway, role: .destructive) {
+                tearDownAccount()
+            }
+            Button(L10n.cancel, role: .cancel) {}
+        } message: {
+            Text(L10n.trainingSignOutMessage)
+        }
+    }
+
+    /// A workout that runs goes to the server first: signing out wipes this device.
+    private func signOut() {
+        guard workoutStore.workout != nil else {
+            tearDownAccount()
+            return
+        }
+        isSigningOut = true
+        Task {
+            let isSent = await workoutStore.handOver()
+            isSigningOut = false
+            if isSent { tearDownAccount() } else { showUnsentWorkout = true }
         }
     }
 

@@ -11,7 +11,8 @@ import SwiftData
 /// of the first, `LegacyLocalModels` freezes the second, and the live classes are reused
 /// for the rest, which are identical in every version. The next change to an existing
 /// model freezes its old shape in a new nested type the same way, and adds a
-/// `LocalSchemaV7` and a `MigrationStage`.
+/// `LocalSchemaV8` and a `MigrationStage`. `LocalStore.dataModels` belongs to the newest
+/// version only: a new model goes there, and the older versions keep their own lists.
 enum LocalSchemaV1: VersionedSchema {
     static var versionIdentifier: Schema.Version {
         Schema.Version(1, 0, 0)
@@ -125,11 +126,23 @@ enum LocalSchemaV5: VersionedSchema {
     }
 }
 
-/// The current models: V5 plus the documents of the meal plan and shopping list. A new
-/// model is all that changed, so the step from V5 is lightweight.
+/// V5 plus the documents of the meal plan and shopping list. A new model is all that
+/// changed, so the step from V5 is lightweight.
 enum LocalSchemaV6: VersionedSchema {
     static var versionIdentifier: Schema.Version {
         Schema.Version(6, 0, 0)
+    }
+
+    static var models: [any PersistentModel.Type] {
+        LocalSchemaV4.dataModels + [LocalPlanDocument.self, PendingSyncOperation.self, BulkUploadJob.self]
+    }
+}
+
+/// The current models: V6 plus the workouts and own exercises. A new model is all that
+/// changed, so the step from V6 is lightweight.
+enum LocalSchemaV7: VersionedSchema {
+    static var versionIdentifier: Schema.Version {
+        Schema.Version(7, 0, 0)
     }
 
     static var models: [any PersistentModel.Type] {
@@ -175,8 +188,10 @@ enum LegacyLocalModels {
 
 enum LocalMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [LocalSchemaV1.self, LocalSchemaV2.self, LocalSchemaV3.self, LocalSchemaV4.self, LocalSchemaV5.self,
-         LocalSchemaV6.self]
+        [
+            LocalSchemaV1.self, LocalSchemaV2.self, LocalSchemaV3.self, LocalSchemaV4.self, LocalSchemaV5.self,
+            LocalSchemaV6.self, LocalSchemaV7.self,
+        ]
     }
 
     static var stages: [MigrationStage] {
@@ -186,6 +201,7 @@ enum LocalMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: LocalSchemaV3.self, toVersion: LocalSchemaV4.self),
             .lightweight(fromVersion: LocalSchemaV4.self, toVersion: LocalSchemaV5.self),
             .lightweight(fromVersion: LocalSchemaV5.self, toVersion: LocalSchemaV6.self),
+            .lightweight(fromVersion: LocalSchemaV6.self, toVersion: LocalSchemaV7.self),
         ]
     }
 }

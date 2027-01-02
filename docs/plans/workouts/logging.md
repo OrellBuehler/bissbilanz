@@ -10,6 +10,7 @@ Checked on 2026-12-23 against current platform documentation. "Not verified" mea
 - iOS: Live Activity with buttons, plus a local notification for the sound at the end of a rest.
 - Android: ongoing Live Update with a system countdown, plus an exact alarm. No foreground service.
 - Web: screen stays on, sound only while the page is visible.
+- Built with phase 1: the local notification on iOS and the alarm with its notification on Android. The Live Activity and the Live Update follow in phase 5 and take over from them.
 
 ## The one-set screen
 

@@ -19,6 +19,7 @@
 	import Download from '@lucide/svelte/icons/download';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import { getUser } from '$lib/stores/auth.svelte';
+	import TrainingSettings from '$lib/components/training/TrainingSettings.svelte';
 	import { resetAll as resetDismissedHints } from '$lib/stores/hints.svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
@@ -116,6 +117,7 @@
 			water: p?.showWaterWidget ?? true,
 			activity: p?.showActivityWidget ?? true,
 			notes: p?.showNotesWidget ?? true,
+			training: p?.showTrainingWidget ?? false,
 			ratingPrompt: p?.showRatingPromptWidget ?? true
 		};
 	});
@@ -461,6 +463,8 @@
 			/>
 		</LedgerSection>
 
+		<TrainingSettings {savePreference} />
+
 		<LedgerSection title={m.ledger_settings_group_analysis()} id="settings-analysis">
 			<ChoiceRow
 				label={m.settings_biological_sex()}
@@ -572,6 +576,7 @@
 				<WidgetOrderEditor
 					order={widgetOrderKeys}
 					visibility={widgetVisibility}
+					training={cachedPrefs.value?.trainingEnabled === true}
 					onSavePreference={savePreference}
 				/>
 			{/if}

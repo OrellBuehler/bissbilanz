@@ -78,6 +78,20 @@ const datetimes = [
 	'',
 	'later'
 ];
+const slugIds = [
+	'chest-upper',
+	'back_squat',
+	'x',
+	'a--b',
+	'-a',
+	'a-',
+	'Chest',
+	'a b',
+	'ä',
+	'x'.repeat(64),
+	'x'.repeat(65),
+	''
+];
 const regexSamples: Record<string, string[]> = {
 	'^\\d{4}-\\d{2}-\\d{2}$': dates,
 	'^([01]\\d|2[0-3]):[0-5]\\d$': ['08:00', '00:00', '23:59', '24:00', '8:00', '12:60', ''],
@@ -150,7 +164,9 @@ const regexSamples: Record<string, string[]> = {
 		'com..app',
 		'com.app.',
 		''
-	]
+	],
+	'^[a-z0-9]+(?:[-_][a-z0-9]+)*$': slugIds,
+	'^[a-z0-9]+(?:-[a-z0-9]+)*$': slugIds
 };
 const rules = [
 	'FREQ=DAILY',
@@ -440,8 +456,11 @@ function valid(s: Schema, key = '', depth = 0): unknown {
 		}
 		case 'record': {
 			const out: Record<string, unknown> = {};
+			const keys = checksOf(def.keyType).some((c) => c.pattern?.source in regexSamples)
+				? ['chest', 'back-upper', 'calves', 'neck', 'abs']
+				: (ALL_NUTRIENT_KEYS as string[]);
 			for (let i = int(3); i >= 0; i--) {
-				out[pick(ALL_NUTRIENT_KEYS as string[])] = valid(def.valueType, key, depth + 1);
+				out[pick(keys)] = valid(def.valueType, key, depth + 1);
 			}
 			return out;
 		}
@@ -704,6 +723,88 @@ const pFood = {
 };
 const pRecipe = { ref: 'r1', name: 'x', totalServings: 1, ingredients: [] };
 
+const id = (n: number) => `123e4567-e89b-12d3-a456-${String(n).padStart(12, '0')}`;
+const liftedSet = (n: number, more = {}) => ({ id: id(n), kind: 'work', status: 'done', ...more });
+const lifted = (n: number, sets: unknown[], more = {}) => ({
+	id: id(n),
+	exerciseId: 'Barbell-Bench-Press',
+	name: ' Bench press ',
+	mode: 'reps',
+	restSec: 90,
+	sets,
+	...more
+});
+const sessionDoc = (items: unknown[], more = {}) => ({ activity: 'strength', items, ...more });
+const sessionDocs = [
+	sessionDoc([]),
+	sessionDoc([lifted(1, [liftedSet(2), liftedSet(3)]), lifted(4, [liftedSet(5)])]),
+	sessionDoc([lifted(1, [liftedSet(1)])]),
+	sessionDoc([lifted(1, []), lifted(1, [])]),
+	sessionDoc([lifted(1, [liftedSet(3)]), lifted(2, [liftedSet(3)])]),
+	sessionDoc([lifted(1, [liftedSet(3), liftedSet(3)]), lifted(1, [])]),
+	sessionDoc([
+		lifted(1, [
+			{ ...liftedSet(3), id: 'x' },
+			{ ...liftedSet(4), id: 'X' }
+		])
+	]),
+	...[[8, 12], [12, 8], [8, 8], [8], [], [1, 2, 3], [-1, 5], ['8', 12], [8.5, 9], null].map(
+		(reps) =>
+			sessionDoc([lifted(1, [liftedSet(2, { target: { reps }, actual: { kg: -20, reps: 8 } })])])
+	),
+	...[0, 0.5, 5, 5.5, 0.3, -0, null].map((effort) =>
+		sessionDoc([lifted(1, [liftedSet(2, { effort, doneAt: datetimes[1] })])])
+	),
+	sessionDoc([], { planId: uuids[3], cardio: { easyMin: 1, moderateMin: 0, hardMin: 0.5 } }),
+	sessionDoc([], { notes: 'ü'.repeat(4000), exported: Array(11).fill({}), rev: '1' }),
+	sessionDoc([], { schemaVersion: 7, unknown: { a: 1 }, name: '  ' }),
+	sessionDoc(Array.from({ length: 101 }, (_, i) => lifted(i, [])))
+];
+/** One document that is as large as it may be, and the same with one character more. */
+const fullDocs = (() => {
+	const schema = schemas.get('sessionDocSchema') as any;
+	const items = Array.from({ length: 40 }, (_, i) => lifted(i, [], { note: '€'.repeat(1000) }));
+	const doc = (notes: string) => sessionDoc(items, { notes });
+	const spare = 128 * 1024 - Buffer.byteLength(JSON.stringify(schema.parse(doc(''))));
+	return [spare, spare + 1].map((n) => doc('x'.repeat(n)));
+})();
+const planDay = (n: number, items: unknown[], more = {}) => ({
+	id: id(n),
+	name: 'A',
+	items,
+	...more
+});
+const planned = (n: number, more = {}) => ({
+	id: id(n),
+	exerciseId: 'back_squat',
+	sets: [{ kind: 'work', count: 3, reps: [5, 8] }],
+	...more
+});
+const planDocs = [
+	{ repeat: 'weekdays', days: [] },
+	{ repeat: 'weekdays', days: [planDay(1, [planned(2)]), planDay(3, [planned(4)])] },
+	{ repeat: 'weekdays', days: [planDay(1, []), planDay(1, [])] },
+	{ repeat: 'weekdays', days: [planDay(1, [planned(2), planned(2)])] },
+	{ repeat: 'weekdays', days: [planDay(1, [planned(2)]), planDay(3, [planned(2)])] },
+	{ repeat: 'x', days: [planDay(1, [planned(2, { sets: [{ reps: [8, 5] }] })], { weekdays: [7] })] }
+];
+const muscles = (n: number, value: number) =>
+	Object.fromEntries(Array.from({ length: n }, (_, i) => [`m${i}`, value]));
+const goal = { mainGoal: 'muscle', startDate: '2026-03-02' };
+const goalDocs = [59, 60, 61].map((n) => ({
+	sessionsPerWeek: 3,
+	experience: 'new',
+	targets: muscles(n, 10)
+}));
+const exerciseDocs = [
+	{},
+	muscles(60, 1),
+	muscles(61, 0.5),
+	{ chest: 1, triceps: 0.5 },
+	{ chest: 0.25, triceps: 0 },
+	{ chest: '1', triceps: true, Bad: 1 }
+].map((contributions) => ({ equipment: 'barbell', mode: 'reps', contributions }));
+
 /** Inputs aimed at the closures. */
 const picked: Record<string, unknown[]> = {
 	analyticsDateRangeSchema: [
@@ -898,6 +999,40 @@ const picked: Record<string, unknown[]> = {
 		scheduleType: 'daily',
 		scheduleStartDate
 	})),
+	sessionDocSchema: [...sessionDocs, ...fullDocs],
+	trainingSessionWriteSchema: [
+		...sessionDocs.map((doc) => ({ date: '2026-03-15', startedAt: datetimes[0], doc })),
+		...datetimes.flatMap((at) =>
+			[
+				[at, datetimes[0]],
+				[datetimes[0], at]
+			].map(([startedAt, endedAt]) => ({
+				date: '2026-03-15',
+				startedAt,
+				endedAt,
+				doc: sessionDocs[0]
+			}))
+		)
+	],
+	planDocSchema: planDocs,
+	trainingPlanWriteSchema: planDocs.map((doc) => ({ name: ' A ', doc })),
+	goalDocSchema: goalDocs,
+	trainingGoalWriteSchema: [
+		...goalDocs.map((doc) => ({ ...goal, doc })),
+		...dates.map((startDate) => ({ ...goal, startDate, doc: goalDocs[0] })),
+		...['2026-03-01', '2026-03-02', '2026-03-03', '', null, 'x', 5].map((endDate) => ({
+			...goal,
+			endDate,
+			doc: goalDocs[0]
+		}))
+	],
+	exerciseDocSchema: exerciseDocs,
+	trainingExerciseWriteSchema: exerciseDocs.map((doc) => ({ name: 'Own', archived: true, doc })),
+	trainingMeasurementWriteSchema: [
+		{ kind: 'x', date: '2026-03-15', value: 200.5 },
+		{ kind: 'knee_to_wall', date: '2026-03-15', value: 200, side: 'left', doc: { note: 'n' } },
+		{ kind: 'knee_to_wall', date: '2026-03-15', value: 10 }
+	],
 	'mcp:get_calendar_stats': ['2026-03', '2026-13', '2026-00', 'x', '2026', '-', '1-2abc'].map(
 		(month) => ({ month })
 	),

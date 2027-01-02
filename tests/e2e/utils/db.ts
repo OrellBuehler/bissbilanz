@@ -9,6 +9,7 @@ import {
 	recipes,
 	recipeIngredients,
 	sessions,
+	trainingSessions,
 	userGoals,
 	userPreferences,
 	users,
@@ -38,6 +39,11 @@ const OWNED_TABLES = [
 	'shopping_prefs',
 	'sleep_entries',
 	'supplements',
+	'training_exercises',
+	'training_goals',
+	'training_measurements',
+	'training_plans',
+	'training_sessions',
 	'uploads',
 	'user_goals',
 	'user_preferences',
@@ -175,6 +181,18 @@ export async function listEntryNames(date: string) {
 			select f.name from food_entries e join foods f on f.id = e.food_id
 			where e.user_id = ${TEST_USER_ID} and e.date = ${date} order by f.name`;
 		return rows.map((r) => r.name);
+	} finally {
+		await client.end();
+	}
+}
+
+export async function listWorkouts() {
+	const client = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+	try {
+		return await drizzle(client)
+			.select()
+			.from(trainingSessions)
+			.orderBy(trainingSessions.startedAt);
 	} finally {
 		await client.end();
 	}

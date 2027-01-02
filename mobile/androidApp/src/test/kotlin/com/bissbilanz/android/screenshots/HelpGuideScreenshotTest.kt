@@ -16,6 +16,7 @@ import com.bissbilanz.android.navigation.AppNavigation
 import com.bissbilanz.android.navigation.ledgerTabTestTag
 import com.bissbilanz.android.ui.components.RecipeEditTestTags
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
+import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.util.newTempId
 import io.mockk.coEvery
@@ -28,11 +29,13 @@ import org.junit.Test
 import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.junit.runners.model.Statement
+import org.koin.core.context.GlobalContext
 import org.koin.dsl.module
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlarmManager
 
 /**
  * The pictures of the web app's help center (`src/lib/help/content/`), in both languages on the
@@ -93,6 +96,10 @@ class HelpGuideScreenshotTest(
         then: () -> Unit = {},
     ) {
         seeded.open(screen, query)
+        // Settings in Local mode asks the server which sign-in buttons to show.
+        val koin = GlobalContext.get()
+        val auth = spyk(koin.get<AuthManager>()) { coEvery { fetchLoginProviders() } returns null }
+        koin.loadModules(listOf(module { single<AuthManager> { auth } }))
         seed()
         compose.setContent { BissbilanzTheme { AppNavigation() } }
         compose.settle()
@@ -406,6 +413,55 @@ class HelpGuideScreenshotTest(
                 PlanSeed.list(german)
             },
         )
+
+    @Test
+    fun training() =
+        guide(
+            "training",
+            "home",
+            "start" to spot(button(R.string.training_start)),
+            "cardio" to spot(button(R.string.training_log_cardio)),
+            "past" to spot(button(R.string.training_enter_past)),
+            "exercises" to spot(button(R.string.training_exercises)),
+            "history" to spot(hasText(if (german) "Beine" else "Legs", substring = true)),
+            to = spot(hasText(if (german) "Beine" else "Legs", substring = true)),
+            seed = { TrainingSeed.week(german, running = false) },
+            then = { openTraining() },
+        )
+
+    @Test
+    fun workout() =
+        guide(
+            "workout",
+            "home",
+            "exercise" to spot(hasText(if (german) "Bankdrücken" else "Bench press") and hasClickAction()),
+            "values" to
+                spot(
+                    hasContentDescription("${string(R.string.training_weight)} −"),
+                    hasContentDescription("${string(R.string.training_reps_label)} +"),
+                ),
+            "last" to spot(labelled(R.string.training_last_time)),
+            "add" to spot(button(R.string.training_add_set), button(R.string.training_add_warmup)),
+            "rest" to spot(labelled(R.string.training_rest), button(R.string.training_skip_rest)),
+            "done" to spot(button(R.string.training_done)),
+            "menu" to spot(button(R.string.food_package_more)),
+            seed = {
+                // Without it the workout asks for exact alarms while the rest runs.
+                ShadowAlarmManager.setCanScheduleExactAlarms(true)
+                TrainingSeed.week(german, running = true)
+            },
+            then = {
+                openTraining()
+                tap(button(R.string.training_continue))
+            },
+        )
+
+    private fun openTraining() {
+        tap(hasTestTag(ledgerTabTestTag("settings")))
+        compose.settle()
+        tap(button(R.string.training_title))
+        compose.settle()
+    }
 
     companion object {
         @JvmStatic

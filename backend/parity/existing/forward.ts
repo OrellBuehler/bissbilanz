@@ -7,6 +7,8 @@ import { sql } from 'drizzle-orm';
 import type { getTestDB } from '../../../tests/integration-db/helpers';
 import { BASE_ENV, WORK_DIR } from '../lib/config';
 
+export { routeOf } from '../lib/config';
+
 type Cookies = {
 	get: (name: string) => string | undefined;
 	set: (name: string, value: string, options?: object) => void;
@@ -120,10 +122,9 @@ const addToken = async (user: string, token: string, scopes: string[]) => {
 };
 
 /** Sends what a test hands to a route handler to the Go server, signed in as the test says. */
-export const forward = async (file: string, method: string, event: Event) => {
+export const forward = async (route: string, method: string, event: Event) => {
 	const { url, origin } = await server();
 	const db = await database();
-	const route = /\/src\/routes\/(.*)\/\+server\.ts$/.exec(file)![1];
 	const path = route.replace(/\[(\w+)\]/g, (_, name) => encodeURIComponent(event.params![name]));
 	const headers = new Headers(event.request?.headers);
 	const cookies = COOKIES.flatMap((name) => {
@@ -149,7 +150,7 @@ export const forward = async (file: string, method: string, event: Event) => {
 	headers.set('x-forwarded-for', address());
 	const body = event.request?.body ? await event.request.arrayBuffer() : undefined;
 	try {
-		const response = await Bun.fetch(`${url}/${path}${event.url?.search ?? ''}`, {
+		const response = await Bun.fetch(`${url}${path}${event.url?.search ?? ''}`, {
 			method,
 			headers,
 			body,

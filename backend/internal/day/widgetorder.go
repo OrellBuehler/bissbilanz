@@ -7,6 +7,9 @@ var allSections = []string{
 	"recipe-suggestions", "supplements", "weight", "meal-breakdown", "top-foods", "sleep", "summary", "daylog",
 }
 
+// The workout card: kept where the user put it, never added.
+const trainingSection = "training"
+
 // Sections that go first when a stored order predates them; every other new one
 // goes before the day log.
 var leadingSections = []string{"fasting", "day-properties"}
@@ -19,7 +22,7 @@ var dayDetailSections = []string{"water", "activity", "notes"}
 func NormalizeSectionOrder(order []string) []string {
 	result := []string{}
 	for _, key := range order {
-		if slices.Contains(allSections, key) && !slices.Contains(result, key) {
+		if (slices.Contains(allSections, key) || key == trainingSection) && !slices.Contains(result, key) {
 			result = append(result, key)
 		}
 	}

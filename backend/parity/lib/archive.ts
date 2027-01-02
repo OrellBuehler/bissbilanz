@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
+import { withoutWorkouts } from './go-only';
 import type { Answer, Scenario } from './scenario';
 
 export type ArchiveEntry = {
@@ -52,7 +53,17 @@ export const sameArchives =
 	(t: Scenario, o: { anyImageOrder?: boolean } = {}) =>
 	(ts: Answer, go: Answer) => {
 		if (ts.status !== 200) return ts.text === go.text ? [] : [`ts: ${ts.text}\n    go: ${go.text}`];
-		const [a, b] = [readArchive(ts.bytes), readArchive(go.bytes)];
+		const a = readArchive(ts.bytes);
+		const shortened = new Set<string>();
+		const b = readArchive(go.bytes).flatMap((entry) => {
+			if (!isText(entry.name)) return [entry];
+			const whole = entry.data.toString();
+			const text = withoutWorkouts(entry.name, whole);
+			if (text === undefined) return [];
+			if (text === whole) return [entry];
+			shortened.add(entry.name);
+			return [{ ...entry, data: Buffer.from(text) }];
+		});
 		// Files read at once reach the archive in the order the reads finish in.
 		const sorted = <T>(rows: T[], name: (row: T) => string) => {
 			if (!o.anyImageOrder) return rows;
@@ -76,6 +87,7 @@ export const sameArchives =
 			if (!right) continue;
 			if (isText(left.name)) t.same(left.name, left.data.toString(), right.data.toString());
 			else if (hash(left.data) !== hash(right.data)) lines.push(`${left.name}: contents differ`);
+			if (shortened.has(left.name)) continue;
 			if (left.data.equals(right.data) && !left.packed.equals(right.packed)) {
 				lines.push(`${left.name}: the same contents, packed differently`);
 			}

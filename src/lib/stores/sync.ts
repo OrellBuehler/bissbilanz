@@ -14,6 +14,8 @@ import {
 	hasLiveWrites,
 	isOutageStatus,
 	isServerDownStatus,
+	forgetRefreshOf,
+	isStillQueued,
 	isTransientStatus,
 	retryNow,
 	releaseStrandedDependents,
@@ -62,6 +64,7 @@ import { entryService } from '$lib/services/entry-service.svelte';
 import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
 import { mealPlanService } from '$lib/services/meal-plan-service.svelte';
 import { shoppingService } from '$lib/services/shopping-service.svelte';
+import { isTrainingWrite, trainingService } from '$lib/services/training-service.svelte';
 
 let syncing = false;
 let listenerStarted = false;
@@ -120,7 +123,7 @@ async function runPass(): Promise<number> {
 		setPendingCount(queued.length);
 
 		for (const [index, req] of queued.entries()) {
-			if (deadLetteredThisPass.has(req.id!)) {
+			if (deadLetteredThisPass.has(req.id!) || !(await isStillQueued(req.id!))) {
 				synced++;
 				setPendingCount(queued.length - synced);
 				continue;
@@ -156,6 +159,7 @@ async function runPass(): Promise<number> {
 					// Last-write-wins: this offline edit lost to a newer change. Drop it,
 					// surface the loss, and let the table refresh adopt server state.
 					await removeFromQueue(req.id!);
+					await forgetRefreshOf(req);
 					trackAffected(req, day);
 					addSyncConflict(m.sync_conflict_superseded());
 					synced++;
@@ -172,7 +176,7 @@ async function runPass(): Promise<number> {
 					await removeFromQueue(req.id!);
 					trackAffected(req, day);
 					synced++;
-				} else if (response.status === 404 || response.status === 410) {
+				} else if ((response.status === 404 || response.status === 410) && !isTrainingWrite(req)) {
 					// The target record is gone. A delete that reaches an already-deleted
 					// row has achieved its goal (idempotent success); an update means it
 					// was removed on another device — surface that and move on.
@@ -291,7 +295,9 @@ async function runPass(): Promise<number> {
 			sleepEntries: () => void sleepService.refresh(),
 			fastingSessions: () => void fastingService.refresh(),
 			shoppingItems: () => void shoppingService.refresh(),
-			shoppingPrefs: () => void shoppingService.refresh()
+			shoppingPrefs: () => void shoppingService.refresh(),
+			trainingSessions: () => void trainingService.refreshSessions(),
+			trainingExercises: () => void trainingService.refreshExercises()
 		};
 		for (const table of affectedTables) {
 			refreshMap[table]?.();
@@ -315,6 +321,13 @@ async function runPass(): Promise<number> {
 	}
 
 	return synced;
+}
+
+/** Sends what is queued, after waiting up to ten seconds for a pass that already runs. */
+export async function syncNow(): Promise<void> {
+	const limit = Date.now() + 10_000;
+	while (syncing && Date.now() < limit) await new Promise((resolve) => setTimeout(resolve, 50));
+	await syncQueue();
 }
 
 /**

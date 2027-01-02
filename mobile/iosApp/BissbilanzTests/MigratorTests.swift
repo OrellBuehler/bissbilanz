@@ -49,7 +49,7 @@ struct MigratorTests {
         try harness.context.save()
     }
 
-    private static let preferencesJSON = """
+    static let preferencesJSON = """
     {"preferences": {
         "showChartWidget": true, "showFavoritesWidget": true, "showSupplementsWidget": true,
         "showWeightWidget": true, "showMealBreakdownWidget": true, "showTopFoodsWidget": true,
@@ -278,6 +278,37 @@ struct MigratorTests {
         #expect(Set(sent.keys) == ["nutrientReferenceSet", "customNutrientReferences"])
         #expect(sent["nutrientReferenceSet"] as? String == "ch")
         #expect(sent["customNutrientReferences"] as? [String: Double] == ["vitaminD": 20])
+    }
+
+    @Test("The place of the workout card goes in a PATCH of its own, which an older server may reject")
+    func migrateUploadsTheTrainingCard() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        var choice = PreferencesUpdate()
+        choice.trainingEnabled = true
+        choice.showTrainingWidget = true
+        choice.widgetOrder = ["training", "chart", "daylog"]
+        _ = try await harness.preferencesRepository.update(choice)
+        stubAllCreates(harness)
+        harness.stubSequence("PATCH", "/api/preferences", [
+            (status: 200, json: Self.preferencesJSON, headers: [:]),
+            (status: 400, json: #"{"error": "Invalid option"}"#, headers: [:]),
+        ])
+
+        let migrator = harness.migrator
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        let bodies = harness.recordedBodies("PATCH", "/api/preferences")
+        #expect(bodies.count == 2)
+        let main = try #require(JSONSerialization.jsonObject(with: bodies[0]) as? [String: Any])
+        #expect(main["widgetOrder"] as? [String] == ["chart", "daylog"])
+        #expect(main["showTrainingWidget"] as? Bool == true)
+        let sent = try #require(JSONSerialization.jsonObject(with: bodies[1]) as? [String: Any])
+        #expect(Set(sent.keys) == ["widgetOrder"])
+        #expect(sent["widgetOrder"] as? [String] == ["training", "chart", "daylog"])
+
+        #expect(LocalDataMigrator.preferencesUpdate(from: .defaults).showTrainingWidget == nil)
+        #expect(LocalDataMigrator.trainingOrderUpdate(from: .defaults) == nil)
     }
 
     @Test("A server that rejects the reference values does not fail the migration")

@@ -168,6 +168,19 @@ CREATE TABLE IF NOT EXISTS BulkUploadJob (
 
 CREATE INDEX IF NOT EXISTS idx_bulk_upload_job_state ON BulkUploadJob(userId, state);
 
+-- The documents of the training module, one row per workout, plan, goal period, own
+-- exercise and measurement. date and startedAt are only filled for workouts.
+CREATE TABLE IF NOT EXISTS CachedTraining (
+    kind TEXT NOT NULL,
+    id TEXT NOT NULL,
+    date TEXT,
+    startedAt TEXT,
+    jsonData TEXT NOT NULL,
+    PRIMARY KEY (kind, id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cached_training_started ON CachedTraining(kind, startedAt);
+
 -- Tiny key/value store local to this database file. Currently only holds the
 -- "legacy user data copied out of bissbilanz.db" marker written by
 -- LegacyUserDataMigration; being part of userdata.db it survives backup/restore,
@@ -621,6 +634,32 @@ INSERT OR REPLACE INTO CachedShoppingPref(key, jsonData) VALUES (?, ?);
 clearAllShoppingPrefs:
 DELETE FROM CachedShoppingPref;
 
+-- Training
+selectTrainingByKind:
+SELECT * FROM CachedTraining WHERE kind = ?;
+
+selectAllTraining:
+SELECT * FROM CachedTraining;
+
+selectTrainingSessions:
+SELECT * FROM CachedTraining WHERE kind = 'session' ORDER BY startedAt DESC, id DESC;
+
+selectTrainingSessionsOn:
+SELECT * FROM CachedTraining WHERE kind = 'session' AND date = ? ORDER BY startedAt DESC, id DESC;
+
+selectTraining:
+SELECT * FROM CachedTraining WHERE kind = ? AND id = ?;
+
+countTraining:
+SELECT COUNT(*) FROM CachedTraining;
+
+insertTraining:
+INSERT OR REPLACE INTO CachedTraining(kind, id, date, startedAt, jsonData)
+VALUES (?, ?, ?, ?, ?);
+
+deleteTraining:
+DELETE FROM CachedTraining WHERE kind = ? AND id = ?;
+
 -- Clear all data (for logout)
 clearAllData:
 DELETE FROM CachedEntry;
@@ -657,6 +696,9 @@ DELETE FROM CachedSleepEntry;
 
 clearAllPreferences:
 DELETE FROM CachedPreferences;
+
+clearAllTraining:
+DELETE FROM CachedTraining;
 
 clearAllDayProperties:
 DELETE FROM CachedDayProperties;

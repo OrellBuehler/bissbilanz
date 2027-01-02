@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,6 +12,8 @@ import (
 )
 
 var handler = regexp.MustCompile(`export (?:const|async function|function) (GET|POST|PUT|PATCH|DELETE)\b`)
+
+var parameter = regexp.MustCompile(`\[(\w+)\]`)
 
 // Every handler of the original has to be here.
 func TestEveryRouteIsPorted(t *testing.T) {
@@ -41,7 +44,27 @@ func TestEveryRouteIsPorted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id := range registered {
-		t.Errorf("%s has no original", id)
+	// What only this server has is at least documented.
+	documented, err := os.ReadFile("../../docs/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Paths map[string]map[string]any `json:"paths"`
+	}
+	if err := json.Unmarshal(documented, &spec); err != nil {
+		t.Fatal(err)
+	}
+	for id, list := range registered {
+		operations := spec.Paths[parameter.ReplaceAllString(id, "{$1}")]
+		for _, method := range strings.Split(list, ", ") {
+			if _, ok := operations[strings.ToLower(method)]; !ok && method != "HEAD" {
+				t.Errorf("%s %s has no original and is not documented", method, id)
+			}
+			delete(operations, strings.ToLower(method))
+		}
+		for method := range operations {
+			t.Errorf("%s %s is documented and missing", strings.ToUpper(method), id)
+		}
 	}
 }

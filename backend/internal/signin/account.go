@@ -57,6 +57,7 @@ func AccountDataRange(ctx context.Context, userID string) (DataRange, error) {
 	var out DataRange
 	for _, source := range []struct{ table, column string }{
 		{"food_entries", "date"}, {"sleep_entries", "entry_date"}, {"weight_entries", "entry_date"}, {"day_properties", "date"},
+		{"training_sessions", "date"}, {"training_measurements", "date"},
 	} {
 		bounds, err := db.One[DataRange](ctx, app.DB(), db.F(
 			"select min("+source.column+") as earliest, max("+source.column+") as latest from "+source.table+" where user_id = ?", userID))

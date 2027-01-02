@@ -8,7 +8,7 @@ import {
 	getTestDB,
 	runTestMigrations
 } from './helpers';
-import { ids, seedSyncWorld } from './sync-fixtures-seed';
+import { ids, seedSyncWorld, seedWorkouts } from './sync-fixtures-seed';
 import * as t from '$lib/server/schema';
 import type { AdminUserMerge } from '$lib/server/validation/admin';
 
@@ -260,6 +260,7 @@ describe('what a merge does with each table', () => {
 				nameOf(table.userId)
 			),
 			...m.KEYED_TABLES.map(({ table }) => nameOf(table.userId)),
+			...m.GO_ONLY_TABLES.map((table) => nameOf(table.userId)),
 			...m.REFERENCE_COLUMNS.map(nameOf)
 		];
 		expect(covered.sort()).toEqual(userColumns.map(({ column }) => nameOf(column)).sort());
@@ -269,12 +270,13 @@ describe('what a merge does with each table', () => {
 		await seedSyncWorld(db());
 		await seedRest(ids.user);
 		const before = await everythingOf(ids.user);
-		expect(Object.entries(before).filter(([, rows]) => rows.length === 0)).toEqual([]);
+		const { DROPPED_TABLES, GO_ONLY_TABLES } = await import('$lib/server/account-merge');
+		const empty = Object.keys(before).filter((name) => before[name].length === 0);
+		expect(empty.sort()).toEqual(GO_ONLY_TABLES.map((table) => nameOf(table.userId)).sort());
 
 		const kept = await newUser({ email: 'kept@example.com' });
 		await merge(kept, ids.user);
 
-		const { DROPPED_TABLES } = await import('$lib/server/account-merge');
 		const dropped = new Set(DROPPED_TABLES.map((table) => nameOf(table.userId)));
 		const after = await everythingOf(kept);
 		for (const [name, rows] of Object.entries(before)) {
@@ -800,6 +802,14 @@ describe('when it cannot be done now', () => {
 			await merge(kept, ids.user);
 		}
 	);
+
+	it('refuses to delete an account with workouts, which only the Go server moves', async () => {
+		await seedSyncWorld(db());
+		const kept = await newUser();
+		await seedWorkouts(db());
+		await untouched(kept, ids.user);
+		await merge(ids.user, kept);
+	});
 
 	it('never deletes an administrator’s account', async () => {
 		const kept = await newUser();

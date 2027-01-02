@@ -40,6 +40,7 @@ bissbilanz.json   Complete export of your data (canonical, machine-readable).
 csv/              The same data as spreadsheet-friendly CSV files.
                   food-entries.csv is denormalized: each row carries the food
                   name and the calories/macros computed for that entry.
+                  training-sets.csv has one row per set of every workout.
 images/           Your uploaded food, recipe, recipe step, meal and chat photos.
 
 All times are ISO 8601 (UTC). CSV files are UTF-8 with BOM, comma-separated.
@@ -151,17 +152,6 @@ func imageName(url any) any {
 		return "images/" + path.Base(s)
 	}
 	return nil
-}
-
-// columns is select() of a table: the columns in schema order under their keys.
-func columns(t *db.Table, except ...string) db.Frag {
-	var parts []string
-	for _, c := range t.Cols {
-		if !slices.Contains(except, c.Key) {
-			parts = append(parts, `"`+t.Name+`"."`+c.Name+`" as "`+c.Key+`"`)
-		}
-	}
-	return db.Raw(strings.Join(parts, ", "))
 }
 
 // jsonFile writes one JSON object field by field, laid out like
@@ -370,7 +360,7 @@ func (x *exporter) query(f db.Frag) ([]*js.Object, error) {
 
 // all is select().from(table) for the user, without the column userId.
 func (x *exporter) all(t *db.Table, order string) ([]*js.Object, error) {
-	stmt := db.F("select ? from "+t.Name+" where user_id = ?", columns(t, "userId"), x.userID)
+	stmt := db.F("select ? from "+t.Name+" where user_id = ?", t.ByKey("userId"), x.userID)
 	if order != "" {
 		stmt = stmt.Append(db.Raw("order by " + order))
 	}
@@ -456,7 +446,7 @@ func (x *exporter) foods() error {
 	lines := csvPage{file: file}
 	err = x.json.pages("foods", ids, 100, func(part []string) ([]*js.Object, error) {
 		return x.query(db.F("select ? from foods where user_id = ? and ?",
-			columns(db.Foods, "userId"), x.userID, db.In(db.Raw("foods.id"), part)))
+			db.Foods.ByKey("userId"), x.userID, db.In(db.Raw("foods.id"), part)))
 	}, func(rows []*js.Object) {
 		for _, food := range rows {
 			x.images.add(food.Get("imageUrl"))
@@ -650,13 +640,92 @@ func (x *exporter) days() error {
 		rowsOf(fasting, fields("id", "startedAt", "endedAt", "targetHours")))
 }
 
+var trainingSetCSVHeaders = []string{"workout_id", "date", "started_at", "ended_at", "workout", "activity", "distance_m",
+	"workout_effort", "net_kcal", "workout_notes", "exercise", "set", "kind", "status", "weight_kg", "reps", "seconds",
+	"seconds_right", "meters", "reps_left", "done_at", "pain", "pain_note", "notes"}
+
+// trainingSetCSVRows is one row per set; a workout without exercises (cardio) is one
+// row of its own.
+func trainingSetCSVRows(session *js.Object) [][]any {
+	object := func(value any) *js.Object {
+		o, _ := value.(*js.Object)
+		return o
+	}
+	doc := object(session.Get("doc"))
+	workout := []any{session.Get("id"), session.Get("date"), session.Get("startedAt"), session.Get("endedAt"),
+		doc.Get("name"), doc.Get("activity"), doc.Get("distanceM"), doc.Get("workoutEffort"), session.Get("netKcal"), doc.Get("notes")}
+	var rows [][]any
+	items, _ := doc.Get("items").([]any)
+	for _, entry := range items {
+		item := object(entry)
+		pain := object(item.Get("pain"))
+		sets, _ := item.Get("sets").([]any)
+		for i, entry := range sets {
+			set := object(entry)
+			actual := object(set.Get("actual"))
+			rows = append(rows, slices.Concat(workout, []any{item.Get("name"), float64(i + 1), set.Get("kind"), set.Get("status")},
+				fields("kg", "reps", "seconds", "secondsRight", "meters")(actual),
+				[]any{set.Get("effort"), set.Get("doneAt"), pain.Get("score"), pain.Get("note"), item.Get("note")}))
+		}
+	}
+	if len(rows) == 0 {
+		rows = [][]any{slices.Concat(workout, make([]any, len(trainingSetCSVHeaders)-len(workout)))}
+	}
+	return rows
+}
+
+func (x *exporter) training() error {
+	ids, err := x.ids(db.F("select id from training_sessions where user_id = ? order by started_at asc, id asc", x.userID))
+	if err != nil {
+		return err
+	}
+	file, err := x.open("csv/training-sets.csv")
+	if err != nil {
+		return err
+	}
+	if _, err := file.WriteString(toCSV(trainingSetCSVHeaders, nil)); err != nil {
+		return err
+	}
+	lines := csvPage{file: file}
+	// A workout can be 128 KB.
+	err = x.json.pages("trainingSessions", ids, 20, func(part []string) ([]*js.Object, error) {
+		return x.query(db.F("select ? from training_sessions where user_id = ? and ?",
+			db.TrainingSessions.ByKey("userId"), x.userID, db.In(db.Raw("id"), part)))
+	}, func(rows []*js.Object) {
+		for _, session := range rows {
+			lines.add(trainingSetCSVRows(session))
+		}
+	}, lines.write)
+	if err != nil {
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	for _, list := range []struct {
+		field string
+		table *db.Table
+		order string
+	}{
+		{"trainingPlans", db.TrainingPlans, "name asc"},
+		{"trainingGoals", db.TrainingGoals, "start_date asc"},
+		{"trainingExercises", db.TrainingExercises, "name asc"},
+		{"trainingMeasurements", db.TrainingMeasurements, "date asc"},
+	} {
+		if _, err := x.table(list.field, list.table, list.order); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (x *exporter) planning() error {
 	planned, err := x.query(db.F(`select ?, COALESCE(planned_meals.quick_name, foods.name, recipes.name) as "name"
 		from planned_meals
 		left join foods on planned_meals.food_id = foods.id and foods.user_id = ?
 		left join recipes on planned_meals.recipe_id = recipes.id and recipes.user_id = ?
 		where planned_meals.user_id = ? order by planned_meals.date asc, planned_meals.created_at asc`,
-		columns(db.PlannedMeals, "userId"), x.userID, x.userID, x.userID))
+		db.PlannedMeals.ByKey("userId"), x.userID, x.userID, x.userID))
 	if err != nil {
 		return err
 	}
@@ -680,7 +749,7 @@ func (x *exporter) planning() error {
 	return err
 }
 
-// settings writes reminders, reviews, goals, preferences and meal types.
+// settings writes reminders, workouts, reviews, goals, preferences and meal types.
 func (x *exporter) settings() error {
 	reminders, err := x.table("reminders", db.Reminders, "time asc")
 	if err != nil {
@@ -690,6 +759,9 @@ func (x *exporter) settings() error {
 		rowsOf(reminders, func(row *js.Object) []any {
 			return []any{row.Get("kind"), row.Get("mealType"), row.Get("time"), joined(row.Get("weekdays")), row.Get("enabled")}
 		})); err != nil {
+		return err
+	}
+	if err := x.training(); err != nil {
 		return err
 	}
 	if _, err := x.table("yearRecaps", db.YearRecaps, "year asc"); err != nil {
@@ -738,7 +810,7 @@ func (x *exporter) assistant() error {
 	}
 	err = x.json.pages("aiTasks", taskIDs, 100, func(part []string) ([]*js.Object, error) {
 		return x.query(db.F("select ? from ai_tasks where user_id = ? and ?",
-			columns(db.AITasks, "userId"), x.userID, db.In(db.Raw("ai_tasks.id"), part)))
+			db.AITasks.ByKey("userId"), x.userID, db.In(db.Raw("ai_tasks.id"), part)))
 	}, func(rows []*js.Object) {
 		for _, task := range rows {
 			x.images.addList(task.Get("photoUrls"))

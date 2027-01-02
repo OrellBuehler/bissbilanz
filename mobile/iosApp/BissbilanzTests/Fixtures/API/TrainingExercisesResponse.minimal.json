@@ -1,0 +1,20 @@
+{
+	"exercises": [
+		{
+			"archived": true,
+			"doc": {
+				"alsoInvolved": ["sample-alsoInvolved"],
+				"contributions": {
+					"sample": 12.5
+				},
+				"equipment": "sample-equipment",
+				"mode": "sample-mode",
+				"perSide": true,
+				"schemaVersion": 3,
+				"weightStepKg": null
+			},
+			"id": "a47eb152-9b64-4c23-8c62-252093d9bed9",
+			"name": "sample-name"
+		}
+	]
+}

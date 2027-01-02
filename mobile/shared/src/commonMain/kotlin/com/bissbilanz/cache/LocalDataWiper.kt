@@ -44,6 +44,7 @@ class LocalDataWiper(
                 queries.clearAllReminders()
                 queries.clearAllWeightEntries()
                 queries.clearAllSleepEntries()
+                queries.clearAllTraining()
                 queries.clearAllPreferences()
                 queries.clearAllDayProperties()
                 queries.clearAllBulkUploadJobs()

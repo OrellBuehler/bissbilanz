@@ -7,6 +7,7 @@
 	import { startOutbox } from '$lib/outbox/start';
 	import { schedulePageCopies } from '$lib/pwa/page-copies';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
+	import { closeForgottenWorkout, loadWorkout } from '$lib/stores/workout.svelte';
 	import InstallBanner from '$lib/components/pwa/InstallBanner.svelte';
 	import UpdateToast from '$lib/components/pwa/UpdateToast.svelte';
 	import AiTaskWatcher from '$lib/components/ai-tasks/AiTaskWatcher.svelte';
@@ -74,6 +75,8 @@
 		if (data.user?.id) {
 			await ensureUserScope(data.user.id).catch((err) => Sentry.captureException(err));
 			void rememberUser(data.user);
+			loadWorkout(data.user.id);
+			void closeForgottenWorkout().catch((err) => Sentry.captureException(err));
 		}
 		// Migrate any pending items from the old bissbilanz-offline IndexedDB
 		migrateOldOfflineQueue().then(() => refreshPendingCount());

@@ -32,6 +32,7 @@ import com.bissbilanz.android.reminders.RescheduleGeneralRemindersWorker
 import com.bissbilanz.android.reminders.RescheduleRemindersWorker
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.tips.TipStore
+import com.bissbilanz.android.training.WorkoutStore
 import com.bissbilanz.android.wear.WearStatePublisher
 import com.bissbilanz.android.widget.FavoritesWidget
 import com.bissbilanz.android.widget.FavoritesWidgetWorker
@@ -205,6 +206,7 @@ class BissbilanzApplication :
             // The fasts live in their own store; a running one left behind would come back
             // as a notification after the next boot and upload to whoever signs in next.
             koin.get<FastingManager>().wipe()
+            koin.get<WorkoutStore>().wipe()
             koin.get<RecapArchive>().clear()
             koin.get<HealthImportLedger>().clear()
         }

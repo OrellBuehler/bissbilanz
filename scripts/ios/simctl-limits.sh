@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Time limits for the simulator commands of the screenshot scripts, sourced by
-# store-screenshots.sh and store-screenshots-watch.sh.
+# store-screenshots.sh, store-screenshots-watch.sh and snapshot-tests.sh.
 #
 # A simctl call that hangs (the simulator or CoreSimulator stops answering)
 # used to hang the whole capture until the job hit its time limit, which also

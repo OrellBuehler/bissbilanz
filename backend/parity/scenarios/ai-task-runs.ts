@@ -595,6 +595,8 @@ scenario(
 			 WHERE user_id = $1`,
 			[user.id]
 		);
+		// The attempt an edit starts ends only once the answer to the edit is read.
+		const retries = { 1: hold(overloaded), 2: hold(overloaded) };
 		conversations(t, {
 			'options-off': [
 				[
@@ -605,7 +607,7 @@ scenario(
 				],
 				done('Toast.')
 			],
-			'always-busy': [overloaded, overloaded, overloaded]
+			'always-busy': [overloaded, retries[1].turn, retries[2].turn]
 		});
 		await runTask(t, user, 'options-off');
 
@@ -626,12 +628,13 @@ scenario(
 				[user.id, state, failures]
 			);
 			await t.req(user, 'GET', '/api/ai-tasks', { note: `attempt ${failures}` });
-			if (failures < 3) {
+			if (failures !== 3) {
 				// The worker may have taken the run up again before the answer is read.
 				await t.req(user, 'PATCH', task, {
 					body: { description: `always-busy ${failures}` },
 					replace: [[/"state":"(queued|running|retrying)"/g, '"state":"<in flight>"']]
 				});
+				retries[failures].release();
 			}
 		}
 		t.upstreamCalls((call) => call.host === 'api.anthropic.com');

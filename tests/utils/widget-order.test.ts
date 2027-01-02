@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import {
 	DEFAULT_SECTION_ORDERS,
 	normalizeSectionOrder,
-	todaySectionOrder
+	todaySectionOrder,
+	withTrainingSection
 } from '../../src/lib/utils/widget-order';
 
 describe('normalizeSectionOrder', () => {
@@ -41,5 +42,29 @@ describe('todaySectionOrder', () => {
 	test('keeps an order the user arranged', () => {
 		const custom = ['water', 'daylog', 'fasting'];
 		expect(todaySectionOrder(custom)).toEqual(normalizeSectionOrder(custom));
+	});
+});
+
+describe('the workout card', () => {
+	test('is never added to the order of somebody who does not use it', () => {
+		for (const order of [[], ...DEFAULT_SECTION_ORDERS]) {
+			expect(normalizeSectionOrder(order)).not.toContain('training');
+			expect(todaySectionOrder(order)).not.toContain('training');
+		}
+	});
+
+	test('follows the activity until the user moves it', () => {
+		const order = withTrainingSection(todaySectionOrder(DEFAULT_SECTION_ORDERS[0]));
+		expect(order[0]).toBe('daylog');
+		expect(order.indexOf('training')).toBe(order.indexOf('activity') + 1);
+		expect(withTrainingSection(['daylog'])).toEqual(['daylog', 'training']);
+	});
+
+	test('stays where the user put it', () => {
+		const chosen = normalizeSectionOrder(['training', 'chart', 'daylog']);
+		expect(chosen).toContain('training');
+		expect(chosen.indexOf('training')).toBeLessThan(chosen.indexOf('chart'));
+		expect(withTrainingSection(chosen)).toBe(chosen);
+		expect(todaySectionOrder(chosen)).toEqual(chosen);
 	});
 });

@@ -201,7 +201,7 @@ enum PendingChangeDescriber {
             return simple(.update, title: title, subject: nil, fields: fields, extras: [dateText(date)])
         case let .deleteWeight(id), let .deleteSleep(id), let .deleteSupplement(id),
              let .deleteReminder(id), let .deleteFast(id), let .deletePlannedMeal(id),
-             let .deleteShoppingItem(id):
+             let .deleteShoppingItem(id), let .deleteTraining(_, id):
             return deletion(title: title, subject: nil, label: nil, id: id, notes: [])
         case let .createWeight(body, _):
             return generic(
@@ -229,7 +229,25 @@ enum PendingChangeDescriber {
         case let .upsertShoppingItem(body): return generic(kind: .update, title: title, value: body)
         case let .updateShoppingItem(_, body): return generic(kind: .update, title: title, value: body)
         case let .setShoppingPref(body): return generic(kind: .update, title: title, value: body)
+        case let .upsertTraining(kind, _, body): return training(kind, body, title: title)
         }
+    }
+
+    /// The day and size of a workout; its document would list every set.
+    private static func training(_ kind: TrainingKind, _ body: Data, title: String) -> PendingChangeDetails {
+        let content = LocalStoreCoding.decode(TrainingSessionBody.self, from: body)
+        let name = content?.doc.name ?? LocalStoreCoding.decode(TrainingExerciseBody.self, from: body)?.name
+        guard kind == .session, let content else {
+            return simple(.update, title: title, subject: nonEmpty(name), fields: [])
+        }
+        return simple(
+            .update, title: title, subject: nonEmpty(name),
+            fields: [
+                field(L10n.date, dateText(content.date)),
+                field(L10n.trainingExercises, "\(content.doc.items.count)"),
+            ],
+            extras: [dateText(content.date)]
+        )
     }
 
     /// Kind of change a stored `typeName` stands for.
@@ -258,6 +276,7 @@ enum PendingChangeDescriber {
         case "upsert_fast", "delete_fast": "timer"
         case "create_planned_meal", "update_planned_meal", "delete_planned_meal": "calendar"
         case "upsert_shopping_item", "update_shopping_item", "delete_shopping_item", "set_shopping_pref": "cart"
+        case "upsert_training", "delete_training": "dumbbell"
         case "update_preferences": "gearshape"
         default: "arrow.triangle.2.circlepath"
         }

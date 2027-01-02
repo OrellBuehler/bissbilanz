@@ -16,6 +16,7 @@ export * from './fasting';
 export * from './push';
 export * from './stats';
 export * from './widgets';
+export * from './training';
 export * from './recaps';
 export * from './meal-plan';
 export * from './shopping';

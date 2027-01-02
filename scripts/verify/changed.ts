@@ -5,6 +5,7 @@
 import { existsSync } from 'node:fs';
 import {
 	dockerAvailable,
+	goAvailable,
 	ensureGenerated,
 	repoRoot,
 	report,
@@ -44,6 +45,7 @@ const syncFixturesTouched = changed.some(
 	(f) =>
 		f.startsWith('src/lib/server/') ||
 		f.startsWith('src/routes/api/') ||
+		f.startsWith('backend/internal/') ||
 		f === 'src/lib/utils/round-nutrition.ts' ||
 		f === 'src/lib/nutrients.ts' ||
 		f.startsWith('drizzle/') ||
@@ -105,7 +107,8 @@ if (apiTouched) {
 } else skipped.push('api:check (no validation/ or routes/api changes)');
 
 if (!syncFixturesTouched) skipped.push('sync fixtures (no server or fixture changes)');
-else if (!dockerAvailable()) skipped.push('sync fixtures (needs Docker; CI runs it)');
-else results.push(await syncFixturesStep());
+else if (!dockerAvailable() || !goAvailable()) {
+	skipped.push('sync fixtures (needs Docker and Go; CI runs it)');
+} else results.push(await syncFixturesStep());
 
 process.exit(report(results, skipped));

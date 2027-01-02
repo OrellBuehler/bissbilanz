@@ -67,6 +67,11 @@ var keyedTables = []keyed{
 	{db.SleepEntries, "entry_date"},
 	{db.ShoppingPrefs, "key"},
 	{db.YearRecaps, "year"},
+	{db.TrainingSessions, "id"},
+	{db.TrainingPlans, "id"},
+	{db.TrainingGoals, "id"},
+	{db.TrainingExercises, "id"},
+	{db.TrainingMeasurements, "id"},
 	{db.CatalogAccess, "dataset_id"},
 	{db.IdempotencyKeys, "key"},
 }
@@ -204,6 +209,13 @@ func fillDays(ctx context.Context, tx *db.Tx, a accounts) error {
 		from day_properties other
 		where day_properties.user_id = ? and other.user_id = ? and day_properties.date = other.date`,
 		a.winner, a.loser))
+}
+
+// keepTrainingOn is for workouts, which show only while the module is on: the settings
+// that stay keep it on.
+func keepTrainingOn(ctx context.Context, tx *db.Tx, a accounts) error {
+	return exec(ctx, tx, db.F(`update user_preferences set training_enabled = true from user_preferences other
+		where user_preferences.user_id = ? and other.user_id = ? and other.training_enabled = true`, a.winner, a.loser))
 }
 
 // reopenSharedRecaps lets a finished review of a year both accounts logged in be
@@ -504,7 +516,7 @@ func Merge(ctx context.Context, actor audit.Actor, keptID string, choice Choice)
 			return err
 		}
 		for _, step := range []func(context.Context, *db.Tx, accounts) error{
-			moveRuns, reopenSharedRecaps, fillDays, moveKeyed, moveMealTypes, moveReminders,
+			moveRuns, reopenSharedRecaps, fillDays, keepTrainingOn, moveKeyed, moveMealTypes, moveReminders,
 			moveAssistantAccess, moveSignIn, foldIdenticalFoods,
 		} {
 			if err := step(ctx, tx, a); err != nil {

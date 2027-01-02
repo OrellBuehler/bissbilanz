@@ -78,6 +78,11 @@ jobs:
         if: inputs.mode == 'all'
         run: rm -rf iosApp/BissbilanzSnapshotTests/__Snapshots__
 
+      # As in mobile-ios.yml.
+      - name: Repair the iOS 27.0 simulator runtime
+        timeout-minutes: 40
+        run: ../scripts/ios/reinstall-runtime.sh
+
       - name: Pick the test simulator
         working-directory: mobile/iosApp
         run: |

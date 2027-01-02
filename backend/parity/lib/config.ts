@@ -25,3 +25,6 @@ export const BASE_ENV: Record<string, string> = {
 
 /** The address both servers believe they have, so every absolute URL matches. */
 export const PUBLIC_ORIGIN = 'http://parity.test';
+
+/** The route a handler's file answers, such as `/api/foods/[id]`. */
+export const routeOf = (file: string) => /\/src\/routes(\/.*)\/\+server\.ts$/.exec(file)?.[1];

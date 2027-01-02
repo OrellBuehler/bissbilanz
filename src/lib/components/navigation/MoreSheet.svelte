@@ -7,6 +7,7 @@
 	import SignOutAction from './SignOutAction.svelte';
 	import { getNavGroups, isNavActive, TAB_BAR_LEADING } from '$lib/config/navigation';
 	import { getUser } from '$lib/stores/auth.svelte';
+	import { useTrainingPreferences } from '$lib/training/access.svelte';
 	import { aiTaskService } from '$lib/services/ai-task-service.svelte';
 	import { deLocalizeHref } from '$lib/paraglide/runtime';
 	import * as m from '$lib/paraglide/messages';
@@ -16,11 +17,12 @@
 	let { open = $bindable(false) }: Props = $props();
 
 	const user = $derived(getUser());
+	const training = useTrainingPreferences();
 	const pathname = $derived(deLocalizeHref(page.url.pathname));
 	// Today already has its tab; everything else is listed here, in the same
 	// groups as the desktop rail.
 	const groups = $derived(
-		getNavGroups({ isAdmin: user?.isAdmin === true })
+		getNavGroups({ isAdmin: user?.isAdmin === true, training: training.enabled })
 			.map((group, i) => ({
 				title: group.label?.() ?? (i === 0 ? m.ledger_group_diary() : m.ledger_group_app()),
 				items: group.items.filter((item) => item.href !== TAB_BAR_LEADING[0].href)

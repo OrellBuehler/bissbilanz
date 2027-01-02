@@ -42,7 +42,10 @@ import com.bissbilanz.model.Entry
 import com.bissbilanz.model.EntryCreate
 import com.bissbilanz.repository.NAME_LIMIT
 import com.bissbilanz.repository.remapPlannedMealSources
+import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
+import com.bissbilanz.training.TrainingKind
+import com.bissbilanz.training.trainingRequestBody
 import com.bissbilanz.userdata.CachedEntry
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.ScheduleRule
@@ -57,6 +60,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -72,6 +76,7 @@ data class MigrationPlan(
     val supplementLogs: Int,
     val reminders: Int,
     val dayProperties: Int,
+    val training: Int,
     val hasGoals: Boolean,
     val hasPreferences: Boolean,
     val plannedMeals: Int = 0,
@@ -80,7 +85,7 @@ data class MigrationPlan(
     val total: Int
         get() =
             foods + recipes + entries + weights + sleepEntries + supplements +
-                supplementLogs + reminders + dayProperties + plannedMeals + shoppingItems +
+                supplementLogs + reminders + dayProperties + training + plannedMeals + shoppingItems +
                 (if (hasGoals) 1 else 0) + (if (hasPreferences) 1 else 0)
 }
 
@@ -120,7 +125,7 @@ sealed class MigrationState {
  *    cleared on success, by [discardLocalData] and by [resetNormalization] (called when
  *    an attempt cycle is abandoned).
  * 3. Upload in dependency order — foods, recipes, entries, weights, sleep, supplements,
- *    supplement logs, goals, preferences, day properties. After every successful create
+ *    supplement logs, goals, preferences, day properties, training documents. After every successful create
  *    the local row is immediately replaced with the server record and all local
  *    references to the old temp id are rewritten to the server id. Recipe/supplement
  *    ingredients and entry food/recipe references therefore always point at server ids
@@ -133,7 +138,8 @@ sealed class MigrationState {
  * 5. Any failure aborts the run ([MigrationState.Failed]) with all partial progress
  *    preserved locally — already-uploaded rows have server ids, so calling [migrate]
  *    again resumes by uploading only the remaining `temp_` rows. Goals, preferences and
- *    day properties have no ids; they are idempotent set-calls and simply re-run.
+ *    day properties have no ids; they are idempotent set-calls and simply re-run. So are
+ *    the training documents, which keep the id they were created with.
  */
 class LocalDataMigrator(
     private val db: UserDataDatabase,
@@ -175,6 +181,7 @@ class LocalDataMigrator(
             supplementLogs = queries.selectAllSupplementLogs().executeAsList().size,
             reminders = queries.selectAllReminders().executeAsList().size,
             dayProperties = queries.selectAllDayProperties().executeAsList().size,
+            training = queries.countTraining().executeAsOne().toInt(),
             hasGoals = queries.selectGoals().executeAsOneOrNull() != null,
             hasPreferences = queries.selectPreferences().executeAsOneOrNull() != null,
             plannedMeals = queries.selectAllPlannedMeals().executeAsList().size,
@@ -235,10 +242,13 @@ class LocalDataMigrator(
             done = uploadReminders(done, total)
             done = uploadGoals(done, total)
             done = uploadPreferences(done, total)
-            uploadDayProperties(done, total)
+            done = uploadDayProperties(done, total)
+            val refused = uploadTraining(done, total)
             cacheQueries.deleteSyncMeta(NORMALIZED_MARKER)
             cacheQueries.deleteSyncMeta(MIGRATION_ID_MARKER)
             appModeManager.setMode(AppMode.SYNCED)
+            // Only now: nothing is queued while the mode is still local.
+            refused.forEach { syncQueue.enqueueDocument(it) }
             _state.value = MigrationState.Completed
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -1047,6 +1057,7 @@ class LocalDataMigrator(
         progress(done, total, STEP_PREFERENCES)
         api.updatePreferences(prefs.toPreferencesUpdate())
         prefs.toReferencesUpdate()?.let { uploadNewerPreferences(it, "Nutrient reference values") }
+        prefs.toTrainingOrderUpdate()?.let { uploadNewerPreferences(it, "The place of the workout card") }
         prefs.showRatingPromptWidget?.let {
             uploadNewerPreferences(PreferencesUpdate(showRatingPromptWidget = it), "Rating question on Today")
         }
@@ -1095,6 +1106,35 @@ class LocalDataMigrator(
             progress(++done, total, STEP_DAY_PROPERTIES)
         }
         return done
+    }
+
+    /**
+     * Uploads the training documents under the ids they already have, so running it again
+     * replaces what is there. A document the server refuses for good (it does not know the
+     * route yet, or the document) must not stop everything else from moving: it is returned
+     * to be queued, where it stays with its local copy until the user retries it.
+     */
+    private suspend fun uploadTraining(
+        startDone: Int,
+        total: Int,
+    ): List<SyncOperation> {
+        var done = startDone
+        val rows = queries.selectAllTraining().executeAsList()
+        val refused = mutableListOf<SyncOperation>()
+        progress(done, total, STEP_TRAINING)
+        for (row in rows) {
+            val kind = TrainingKind.entries.firstOrNull { it.key == row.kind } ?: continue
+            val body = trainingRequestBody(json.parseToJsonElement(row.jsonData).jsonObject)
+            try {
+                api.putTraining(kind, row.id, body)
+            } catch (e: ApiException) {
+                if (e.statusCode !in REFUSED_FOR_GOOD) throw e
+                errorReporter.captureException(IllegalStateException("A ${row.kind} was refused on sign-in", e))
+                refused += SyncOperation.UpsertTraining(kind, row.id, body)
+            }
+            progress(++done, total, STEP_TRAINING)
+        }
+        return refused
     }
 
     // ---------------------------------------------------------------------------------
@@ -1278,10 +1318,7 @@ class LocalDataMigrator(
             showActivityWidget = showActivityWidget,
             showNotesWidget = showNotesWidget,
             showRecipeSuggestionsWidget = showRecipeSuggestionsWidget,
-            widgetOrder =
-                widgetOrder
-                    .mapNotNull { value -> PreferencesUpdate.WidgetOrder.entries.firstOrNull { it.value == value } }
-                    .takeIf { it.isNotEmpty() },
+            widgetOrder = (widgetOrderKeys() - PreferencesUpdate.WidgetOrder.training).takeIf { it.isNotEmpty() },
             startPage = PreferencesUpdate.StartPage.entries.firstOrNull { it.value == startPage },
             favoriteTapAction = PreferencesUpdate.FavoriteTapAction.entries.firstOrNull { it.value == favoriteTapAction },
             favoriteMealAssignmentMode =
@@ -1317,7 +1354,25 @@ class LocalDataMigrator(
                 PreferencesUpdate.AiTaskProcessor.entries
                     .firstOrNull { it.value == (aiTaskProcessorKind ?: aiTaskProcessor.value) },
             aiTaskAutoLog = aiTaskAutoLog,
+            // Like biologicalSex: a value never set on this device leaves the account's own alone.
+            trainingEnabled = trainingEnabled,
+            showTrainingWidget = showTrainingWidget,
+            effortPrompt = PreferencesUpdate.EffortPrompt.entries.firstOrNull { it.value == effortPrompt },
+            effortScale = PreferencesUpdate.EffortScale.entries.firstOrNull { it.value == effortScale },
+            hiddenMuscles = hiddenMuscles,
+            trainingNotes =
+                trainingNotes?.mapNotNull { value -> PreferencesUpdate.TrainingNotes.entries.firstOrNull { it.value == value } },
+            maxHeartRate = maxHeartRate,
+            maxHeartRateSource = PreferencesUpdate.MaxHeartRateSource.entries.firstOrNull { it.value == maxHeartRateSource },
         )
+
+    private fun Preferences.widgetOrderKeys(): List<PreferencesUpdate.WidgetOrder> =
+        widgetOrder.mapNotNull { value -> PreferencesUpdate.WidgetOrder.entries.firstOrNull { it.value == value } }
+
+    private fun Preferences.toTrainingOrderUpdate(): PreferencesUpdate? =
+        widgetOrderKeys()
+            .takeIf { PreferencesUpdate.WidgetOrder.training in it }
+            ?.let { PreferencesUpdate(widgetOrder = it) }
 
     private fun Preferences.toReferencesUpdate(): PreferencesUpdate? {
         val set = PreferencesUpdate.NutrientReferenceSet.entries.firstOrNull { it.value == nutrientReferenceSet }
@@ -1336,6 +1391,9 @@ class LocalDataMigrator(
         private const val HTTP_STATUS_NOT_FOUND = 404
         private const val HTTP_STATUS_BAD_REQUEST = 400
 
+        /** Bad request, unknown route, too large. */
+        private val REFUSED_FOR_GOOD = setOf(HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_NOT_FOUND, 413)
+
         const val STEP_PREPARE = "prepare"
         const val STEP_FOODS = "foods"
         const val STEP_RECIPES = "recipes"
@@ -1353,6 +1411,7 @@ class LocalDataMigrator(
         const val STEP_GOALS = "goals"
         const val STEP_PREFERENCES = "preferences"
         const val STEP_DAY_PROPERTIES = "day_properties"
+        const val STEP_TRAINING = "training"
     }
 }
 

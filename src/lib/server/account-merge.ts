@@ -73,6 +73,15 @@ export const RULED_TABLES = [
 	t.recoveryCodes
 ] satisfies OwnedTable[];
 
+/** Only the Go server moves workouts; this one refuses, or they would be deleted with the account. */
+export const GO_ONLY_TABLES = [
+	t.trainingSessions,
+	t.trainingPlans,
+	t.trainingGoals,
+	t.trainingExercises,
+	t.trainingMeasurements
+] satisfies OwnedTable[];
+
 /** Who did something, kept as a reference to the account that stays. */
 export const REFERENCE_COLUMNS: PgColumn[] = [
 	t.adminAuditLog.actorUserId,
@@ -424,6 +433,11 @@ export async function mergeAccounts(
 	const pictures = await getDB()
 		.transaction(async (tx) => {
 			const { kept, gone } = await lockAccounts(tx, sides);
+			for (const table of GO_ONLY_TABLES) {
+				if (await hasRows(tx, table, goneId)) {
+					throw new ApiError(409, 'The other account has workouts, which only the Go server moves');
+				}
+			}
 			const providers = await tx
 				.selectDistinct({ provider: t.identities.provider })
 				.from(t.identities)

@@ -12,6 +12,7 @@
 		water: boolean;
 		activity: boolean;
 		notes: boolean;
+		training: boolean;
 		ratingPrompt: boolean;
 	};
 </script>
@@ -22,6 +23,7 @@
 	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
 	import { SortableList, sortItems } from '@rodrigodagostino/svelte-sortable-list';
 	import { autoScroll } from '@rodrigodagostino/svelte-sortable-list/modules';
+	import { withTrainingSection } from '$lib/utils/widget-order';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import * as m from '$lib/paraglide/messages';
 
@@ -76,6 +78,10 @@
 			name: () => m.settings_widget_sleep(),
 			desc: () => m.settings_widget_sleep_desc()
 		},
+		training: {
+			name: () => m.training_title(),
+			desc: () => m.training_widget_desc()
+		},
 		daylog: {
 			name: () => m.settings_section_daylog(),
 			desc: () => m.settings_section_daylog_desc()
@@ -95,16 +101,21 @@
 		fasting: { pref: 'showFastingWidget', key: 'fasting' },
 		water: { pref: 'showWaterWidget', key: 'water' },
 		activity: { pref: 'showActivityWidget', key: 'activity' },
-		notes: { pref: 'showNotesWidget', key: 'notes' }
+		notes: { pref: 'showNotesWidget', key: 'notes' },
+		training: { pref: 'showTrainingWidget', key: 'training' }
 	};
 
 	type Props = {
 		order: string[];
 		visibility: WidgetVisibility;
+		/** Whether workouts are switched on: only then is there a card to place. */
+		training: boolean;
 		onSavePreference: (key: string, value: unknown) => void;
 	};
 
-	let { order, visibility, onSavePreference }: Props = $props();
+	let { order: savedOrder, visibility, training, onSavePreference }: Props = $props();
+
+	const order = $derived(training ? withTrainingSection(savedOrder) : savedOrder);
 
 	let open = $state(false);
 	let widgetOrder = $state<Array<{ id: string; key: string } & WidgetDef>>([]);
@@ -113,11 +124,13 @@
 	// 'day-properties' is a placeholder for older clients that still render the
 	// combined day card; 'chart' and 'summary' are the headline and the macro
 	// columns, which Today always shows now. Older apps still read their slots.
-	const HIDDEN_KEYS = new Set(['day-properties', 'chart', 'summary']);
+	const hiddenKeys = $derived(
+		new Set(['day-properties', 'chart', 'summary', ...(training ? [] : ['training'])])
+	);
 
 	$effect(() => {
 		widgetOrder = order
-			.filter((key) => !HIDDEN_KEYS.has(key))
+			.filter((key) => !hiddenKeys.has(key))
 			.map((key) => ({
 				id: key,
 				key,
@@ -142,7 +155,7 @@
 		if (isCanceled || targetItemIndex === null || targetItemIndex === draggedItemIndex) return;
 		widgetOrder = sortItems(widgetOrder, draggedItemIndex, targetItemIndex);
 		const visible = widgetOrder.map((w) => w.key).values();
-		const newOrder = order.map((key) => (HIDDEN_KEYS.has(key) ? key : visible.next().value!));
+		const newOrder = order.map((key) => (hiddenKeys.has(key) ? key : visible.next().value!));
 		onSavePreference('widgetOrder', newOrder);
 	};
 </script>

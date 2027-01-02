@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import * as Sentry from '@sentry/sveltekit';
+import { clearWorkoutDrafts } from '$lib/training/draft';
 import type {
 	DexieFood,
 	DexieFoodEntry,
@@ -19,6 +20,11 @@ import type {
 	DexiePlannedMeal,
 	DexieShoppingItem,
 	DexieShoppingPref,
+	DexieTrainingExercise,
+	DexieTrainingGoal,
+	DexieTrainingMeasurement,
+	DexieTrainingPlan,
+	DexieTrainingSession,
 	DexieSyncQueueItem,
 	DexieSyncMeta,
 	DexieOutboxItem,
@@ -45,6 +51,11 @@ type BissbilanzDB = Dexie & {
 	plannedMeals: EntityTable<DexiePlannedMeal, 'id'>;
 	shoppingItems: EntityTable<DexieShoppingItem, 'id'>;
 	shoppingPrefs: EntityTable<DexieShoppingPref, 'key'>;
+	trainingSessions: EntityTable<DexieTrainingSession, 'id'>;
+	trainingPlans: EntityTable<DexieTrainingPlan, 'id'>;
+	trainingGoals: EntityTable<DexieTrainingGoal, 'id'>;
+	trainingExercises: EntityTable<DexieTrainingExercise, 'id'>;
+	trainingMeasurements: EntityTable<DexieTrainingMeasurement, 'id'>;
 	syncQueue: EntityTable<DexieSyncQueueItem, 'id'>;
 	syncMeta: EntityTable<DexieSyncMeta, 'tableName'>;
 	outbox: EntityTable<DexieOutboxItem, 'id'>;
@@ -188,16 +199,22 @@ db.version(14).stores({
 	shoppingPrefs: 'key'
 });
 
-// v15: what the user sends to the assistant while the server cannot be reached, photos included,
-// and the last copy of the chats and AI tasks to read meanwhile.
+// v15: workouts, plans, goals, own exercises and measurements. The running workout is
+// not stored here: it stays in localStorage until it is finished, like the running fast.
 db.version(15).stores({
-	outbox: 'id',
-	snapshots: 'key, savedAt'
+	trainingSessions: 'id, date, startedAt',
+	trainingPlans: 'id',
+	trainingGoals: 'id, startDate',
+	trainingExercises: 'id',
+	trainingMeasurements: 'id, date'
 });
 
-// v16: food and recipe photos picked while the server cannot be reached.
+// v16: what the user sends to the assistant while the server cannot be reached and food and
+// recipe photos picked meanwhile, and the last copy of chats, AI tasks and figures to read.
 db.version(16).stores({
-	waitingPhotos: 'id'
+	outbox: 'id',
+	waitingPhotos: 'id',
+	snapshots: 'key, savedAt'
 });
 
 db.foods.hook('creating', (_primKey, obj) => {
@@ -215,8 +232,12 @@ db.foods.hook('updating', (mods, _primKey, obj) => {
 
 export { db };
 
-/** Clear all user data from Dexie (e.g. on logout). Uses a transaction for atomicity. */
+/**
+ * Clear all user data from Dexie and the running workout from localStorage (e.g. on
+ * logout). Uses a transaction for atomicity.
+ */
 export async function clearAllData(): Promise<void> {
+	clearWorkoutDrafts();
 	await db.transaction('rw', db.tables, async () => {
 		await Promise.all(db.tables.map((table) => table.clear()));
 	});

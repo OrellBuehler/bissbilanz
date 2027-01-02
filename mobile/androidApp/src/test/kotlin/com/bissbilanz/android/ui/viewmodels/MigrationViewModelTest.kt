@@ -87,6 +87,7 @@ class MigrationViewModelTest {
             supplementLogs = 0,
             reminders = 0,
             dayProperties = 0,
+            training = 0,
             hasGoals = false,
             hasPreferences = false,
         )

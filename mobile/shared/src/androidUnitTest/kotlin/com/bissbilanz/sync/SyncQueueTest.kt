@@ -4,6 +4,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.test.appModeManager
+import com.bissbilanz.training.TrainingKind
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -123,6 +124,41 @@ class SyncQueueTest {
 
             assertNull(seen)
             assertEquals(0, queue.pendingCount())
+        }
+
+    @Test
+    fun aDocumentWriteReplacesTheOlderOnesOfTheSameDocument() =
+        runTest {
+            fun write(
+                id: String,
+                body: String,
+            ) = SyncOperation.UpsertTraining(TrainingKind.SESSION, id, body)
+            queue.enqueueDocument(write("w1", "a"))
+            queue.enqueueDocument(write("w2", "other"))
+            val first = queue.drain().first()
+            queue.park(first.id, "HTTP 400")
+
+            queue.enqueueDocument(write("w1", "b"))
+
+            val rows = queue.all()
+            assertEquals(listOf("other", "b"), rows.map { (it.operation as SyncOperation.UpsertTraining).body })
+            assertEquals(0, queue.failedCount())
+            assertNotEquals(first.idempotencyKey, rows.last().idempotencyKey)
+            assertEquals(false, queue.contains(first.id))
+            assertTrue(queue.contains(rows.last().id))
+        }
+
+    @Test
+    fun aDocumentDeleteReplacesItsWaitingWrite() =
+        runTest {
+            queue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.SESSION, "w1", "a"))
+            queue.enqueueDocument(SyncOperation.DeleteTraining(TrainingKind.SESSION, "w1"))
+            queue.enqueueDocument(SyncOperation.UpsertTraining(TrainingKind.EXERCISE, "w1", "same id, other kind"))
+
+            assertEquals(
+                listOf("DeleteTraining", "UpsertTraining"),
+                queue.all().map { it.operation::class.simpleName },
+            )
         }
 
     @Test

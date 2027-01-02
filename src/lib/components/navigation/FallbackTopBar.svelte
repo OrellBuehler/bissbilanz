@@ -38,6 +38,7 @@
 		reminders: () => m.nav_reminders(),
 		'meal-plan': () => m.mealplan_nav(),
 		shopping: () => m.shopping_nav(),
+		training: () => m.training_title(),
 		admin: () => m.nav_admin(),
 		users: () => m.admin_users_title()
 	};

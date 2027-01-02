@@ -2237,6 +2237,7 @@ struct RepositoryTests {
         #expect(PreferencesRepository.affectsWidgets([:]) == false)
         #expect(PreferencesRepository.affectsWidgets(["todayHeroFigure": "eaten", "showWeightWidget": false]))
         #expect(PreferencesRepository.affectsWidgets(["activityCreditPercent": 50]))
+        #expect(PreferencesRepository.affectsWidgets(["trainingEnabled": true, "showTrainingWidget": true]) == false)
     }
 
     @Test("Turning on one approval of the chat stores it, sends only it and leaves the widgets alone")

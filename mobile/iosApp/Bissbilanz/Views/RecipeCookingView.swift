@@ -23,8 +23,6 @@ struct RecipeCookingView: View {
     @State private var page = 0
     @State private var checked: Set<Int> = []
     @State private var servings: Double
-    @State private var holdsIdleTimer = false
-    @State private var previousIdleTimerDisabled = false
     @State private var showLogSheet = false
     @State private var didLog = false
     @State private var zoomedPhoto: ZoomedPhoto?
@@ -110,8 +108,7 @@ struct RecipeCookingView: View {
             )
         }
         .ledgerScreenBackground()
-        .onAppear(perform: holdScreenAwake)
-        .onDisappear(perform: releaseScreen)
+        .keepsScreenAwake()
         .onChange(of: page) { _, _ in
             AccessibilityNotification.Announcement(spokenSummary).post()
         }
@@ -172,23 +169,5 @@ struct RecipeCookingView: View {
         let index = page - stepOffset
         guard steps.indices.contains(index) else { return headerTitle }
         return "\(headerTitle). \(steps[index].text)"
-    }
-
-    // MARK: - Idle timer
-
-    /// Guarded so an `onAppear` that isn't preceded by an `onDisappear` (a
-    /// presentation over this view) can't record our own `true` as the value to
-    /// restore, which would leave the screen awake for good.
-    private func holdScreenAwake() {
-        guard !holdsIdleTimer else { return }
-        previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-        UIApplication.shared.isIdleTimerDisabled = true
-        holdsIdleTimer = true
-    }
-
-    private func releaseScreen() {
-        guard holdsIdleTimer else { return }
-        UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
-        holdsIdleTimer = false
     }
 }

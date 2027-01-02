@@ -51,6 +51,9 @@ jobs:
       - name: Shared cross-platform fixtures up to date
         run: bun run shared:check
 
+      - name: Training data valid and up to date
+        run: bun run training:check
+
       - name: Unit tests with coverage
         run: bun run test:coverage
 

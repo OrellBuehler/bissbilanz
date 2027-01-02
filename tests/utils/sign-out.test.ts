@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
-	syncQueue: vi.fn(),
+	syncNow: vi.fn(),
 	clearAllData: vi.fn(),
 	clearCacheStorage: vi.fn(),
 	pending: 0
@@ -13,7 +13,11 @@ vi.mock('$lib/db', () => ({
 	clearAllData: h.clearAllData,
 	clearCacheStorage: h.clearCacheStorage
 }));
-vi.mock('$lib/stores/sync', () => ({ syncQueue: h.syncQueue, drainEverything: async () => {} }));
+vi.mock('$lib/stores/sync', () => ({
+	syncNow: h.syncNow,
+	refreshPendingCount: vi.fn(),
+	drainEverything: async () => {}
+}));
 vi.mock('$lib/outbox/store', async () => ({
 	dexieOutboxStore: (await import('../helpers/outbox')).memoryOutboxStore().store
 }));
@@ -60,7 +64,7 @@ describe('logout', () => {
 	test('sends what waits for the assistant first', async () => {
 		h.pending = 2;
 		expect(unsentCount()).toBe(3);
-		h.syncQueue.mockImplementation(async () => (h.pending = 0));
+		h.syncNow.mockImplementation(async () => (h.pending = 0));
 		vi.stubGlobal('navigator', { onLine: true });
 		const confirm = vi.fn();
 		await logout(confirm);
@@ -83,7 +87,7 @@ describe('logout', () => {
 
 	test('does not wait for a server that does not answer', async () => {
 		vi.stubGlobal('navigator', { onLine: true });
-		h.syncQueue.mockResolvedValue(0);
+		h.syncNow.mockResolvedValue(undefined);
 		send = () => new Promise(() => undefined);
 		const confirm = vi.fn(async () => false);
 		const done = logout(confirm);

@@ -1,12 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Plus from '@lucide/svelte/icons/plus';
-	import {
-		TAB_BAR_LEADING,
-		TAB_BAR_TRAILING,
-		isNavActive,
-		type TabBarItem
-	} from '$lib/config/navigation';
+	import { isNavActive, tabBarItems, type TabBarItem } from '$lib/config/navigation';
+	import { useTrainingPreferences } from '$lib/training/access.svelte';
+	import { getTrainingTab } from '$lib/stores/training-tab.svelte';
 	import { deLocalizeHref } from '$lib/paraglide/runtime';
 	import { cn } from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
@@ -20,7 +17,9 @@
 	let { onLogFood, onMore, moreOpen = false }: Props = $props();
 
 	const pathname = $derived(deLocalizeHref(page.url.pathname));
-	const tabs = [...TAB_BAR_LEADING, ...TAB_BAR_TRAILING];
+	const training = useTrainingPreferences();
+	const items = $derived(tabBarItems(training.enabled ? getTrainingTab() : null));
+	const tabs = $derived([...items.leading, ...items.trailing]);
 	const activeId = $derived(tabs.find((t) => isNavActive(t.href, pathname))?.id ?? null);
 	// "More" holds every other destination, so it is the current item there.
 	const moreActive = $derived(moreOpen || activeId === null);
@@ -52,7 +51,7 @@
 	-->
 	<div class="mx-auto flex h-16 max-w-xl items-center px-3">
 		<div class="flex min-w-0 flex-1 items-center justify-around">
-			{#each TAB_BAR_LEADING as item (item.id)}
+			{#each items.leading as item (item.id)}
 				{@render tab(item)}
 			{/each}
 		</div>
@@ -65,7 +64,7 @@
 			<Plus class="size-[22px]" strokeWidth={2.2} />
 		</button>
 		<div class="flex min-w-0 flex-1 items-center justify-around">
-			{#each TAB_BAR_TRAILING as item (item.id)}
+			{#each items.trailing as item (item.id)}
 				{@render tab(item)}
 			{/each}
 			<button

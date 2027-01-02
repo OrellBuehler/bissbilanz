@@ -75,7 +75,7 @@ Health Connect / Apple Health integration.
 | **Food data**   | Your own foods first, then the Swiss Food Composition Database (FSVO), a base catalog and Open Food Facts; rate foods and recipes with stars and a note                                                         |
 | **Recipes**     | Multi-ingredient recipes with automatic per-serving nutrition, cooking steps with a hands-free cooking mode, logging by cooked weight                                                                           |
 | **Meal plan**   | A weekly plan with leftovers and suggestions for empty slots, its balance against your goals and the Swiss dietary recommendations, and a shopping list built from it                                           |
-| **Beyond food** | Weight trend, sleep, water intake, activity calories, supplements on any schedule, fasting timer with Live Activity, meal/weight/sleep reminders                                                                |
+| **Beyond food** | Weight trend, sleep, water intake, activity calories, supplements on any schedule, fasting timer with Live Activity, workouts and cardio (optional), meal/weight/sleep reminders                                |
 | **Insights**    | Maintenance-calorie estimate from weight trend + intake, nutrient adequacy, streaks, meal timing, food diversity, sleep/food correlation, a choice of Today's big number, a year in review with a card to share |
 | **AI**          | Assistant chat on every platform, logging via MCP, Siri and Android App Functions, an agent task queue, on-device meal estimation on iOS                                                                        |
 | **Sync**        | Web, Android, iOS and watch stay in sync; conflict-safe and offline-tolerant                                                                                                                                    |
@@ -192,6 +192,7 @@ Requires [Bun](https://bun.sh), PostgreSQL, and a way to sign in: local accounts
 bun install
 cp .env.example .env       # fill in DATABASE_URL, SESSION_SECRET, a way to sign in
 bun run dev                # migrations run automatically on start
+bun run dev:go             # the same with the Go server answering, as in production (needed for workouts)
 ```
 
 ```bash
@@ -200,6 +201,7 @@ bun run lint               # ESLint
 bun run verify             # the quality checks CI runs, in one go
 bun run test               # unit tests (vitest)
 bun run test:integration-db # DB integration tests (Testcontainers, needs Docker)
+bun run test:integration-go # the same against the Go server (needs Docker and Go)
 bun run test:mobile        # Playwright e2e
 bun run api:generate       # regenerate OpenAPI spec + TS/Kotlin clients
 bun run analytics:check    # verify the TS/Kotlin analytics parity vectors

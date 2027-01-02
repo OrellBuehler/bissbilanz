@@ -81,6 +81,7 @@ final class AccountDowngrader {
         FoodMirrorState.reset(defaults)
         BulkUploadState.reset(defaults)
         FoodEnrichmentState.reset(defaults)
+        TrainingStore.forgetRefresh(defaults)
         defaults.removeObject(forKey: PreferencesRepository.claudeCapabilityKey)
         defaults.removeObject(forKey: PreferencesRepository.aiUnlockPendingKey)
     }
@@ -170,6 +171,19 @@ final class AccountDowngrader {
         let goals = try await api.getGoals()
         let preferences = try await api.getPreferences()
 
+        // The kinds this build has no screens for included. nil from a server without the routes:
+        // the copies on this device are then all there is.
+        var training: [TrainingDocumentRow]?
+        do {
+            var rows: [TrainingDocumentRow] = []
+            for kind in TrainingKind.allCases {
+                rows += try await api.trainingRows(kind)
+            }
+            training = rows
+        } catch APIError.notFound {
+            ErrorReporter.addBreadcrumb("The server has no training documents", category: "migration")
+        }
+
         // Replace the cache wholesale — the sync queue is empty (checked
         // above), so there are no optimistic local rows to preserve. The
         // batch deletes below are applied straight to the persistent store and
@@ -190,6 +204,7 @@ final class AccountDowngrader {
         try context.delete(model: LocalPreferences.self)
         try context.delete(model: LocalDayProperties.self)
         try context.delete(model: LocalPlanDocument.self)
+        if training != nil { try context.delete(model: LocalTrainingDocument.self) }
 
         await insert(localizedFoods) { LocalFood(food: $0) }
         await insert(localizedRecipes) { LocalRecipe(recipe: $0) }
@@ -210,6 +225,11 @@ final class AccountDowngrader {
         }
         for pref in shopping.prefs {
             PlanStore.put(pref, in: context)
+        }
+        await insert(training ?? []) {
+            LocalTrainingDocument(
+                kind: $0.kind, id: $0.id, date: $0.date, startedAt: $0.startedAt, jsonData: $0.jsonData
+            )
         }
         if let goals {
             context.insert(LocalGoals(goals: goals))

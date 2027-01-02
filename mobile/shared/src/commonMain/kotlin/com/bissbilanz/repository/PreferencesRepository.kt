@@ -309,6 +309,14 @@ class PreferencesRepository(
                         }
                     } ?: current.biologicalSex
                 },
+            trainingEnabled = update.trainingEnabled ?: current.trainingEnabled,
+            showTrainingWidget = update.showTrainingWidget ?: current.showTrainingWidget,
+            effortPrompt = update.effortPrompt?.value ?: current.effortPrompt,
+            effortScale = update.effortScale?.value ?: current.effortScale,
+            hiddenMuscles = update.hiddenMuscles ?: current.hiddenMuscles,
+            trainingNotes = update.trainingNotes?.map { it.value } ?: current.trainingNotes,
+            maxHeartRate = update.maxHeartRate ?: current.maxHeartRate,
+            maxHeartRateSource = update.maxHeartRateSource?.value ?: current.maxHeartRateSource,
         )
 
     private companion object {

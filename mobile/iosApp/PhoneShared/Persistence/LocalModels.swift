@@ -502,3 +502,45 @@ final class LocalPlanDocument {
         modifiedAt = Date().timeIntervalSince1970
     }
 }
+
+// MARK: - Training
+
+/// A workout, an own exercise or another document of the training module, kept as the JSON
+/// the server stores.
+@Model
+final class LocalTrainingDocument {
+    var id: String = ""
+    /// A `TrainingKind`.
+    var kind: String = ""
+    /// The local day of a workout, nil for the other kinds.
+    var date: String?
+    var startedAt: String?
+    var jsonData: Data = Data()
+    var modifiedAt: Double = 0
+
+    var dedupKey: String { "\(kind)/\(id)" }
+
+    init(kind: TrainingKind, id: String, date: String? = nil, startedAt: String? = nil, jsonData: Data) {
+        self.id = id
+        self.kind = kind.rawValue
+        self.date = date
+        self.startedAt = startedAt
+        self.jsonData = jsonData
+        modifiedAt = Date().timeIntervalSince1970
+    }
+
+    func update(date: String?, startedAt: String?, jsonData: Data) {
+        self.date = date
+        self.startedAt = startedAt
+        self.jsonData = jsonData
+        modifiedAt = Date().timeIntervalSince1970
+    }
+
+    func toSession() -> TrainingSession? {
+        LocalStoreCoding.decode(TrainingSession.self, from: jsonData)
+    }
+
+    func toExercise() -> TrainingExercise? {
+        LocalStoreCoding.decode(TrainingExercise.self, from: jsonData)
+    }
+}

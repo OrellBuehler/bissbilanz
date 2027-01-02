@@ -150,7 +150,7 @@ type ExerciseDoc = {
 ```
 
 - `items` and `sets` are the state from `logging.md`. Its short-lived fields (`rest`, `hold`, `pickedItemId`, `effortAskedFor`) stay in the device draft and are dropped before upload. One-sided sets follow `logging.md`: one set covers both sides, so there is no `side` field.
-- **All fields are in the schema from phase 1**, even those shown later. Reason: the whole document is replaced on save, and typed app models drop keys they do not know. An old build that edits a workout would erase a later field. If one must be added after all, the server keeps stored keys that a body with a lower `schemaVersion` leaves out.
+- **All fields are in the schema from phase 1**, even those shown later. Reason: the whole document is replaced on save, and typed app models drop keys they do not know. An old build that edits a workout would erase a later field. If one must be added after all, it raises `schemaVersion`, and the server keeps stored keys that a body with a lower one leaves out. For that every build writes its own version on each save, whatever the stored document said, and the build with the new field reads the whole history again once, because its copies of older workouts lack it.
 - **Exercise ids:** built-in ones are slugs (`barbell-back-squat`), own ones are plain UUIDs. The generator refuses a slug that looks like a UUID, and a slug is never renamed, only aliased. The server accepts unknown slugs, because an app can be newer than a self-hosted server.
 - **Active plan:** the one with the latest `activatedAt`; a unique constraint would break with two offline phones.
 - An own exercise that is in use is archived, not deleted.
@@ -187,7 +187,7 @@ day    = max(0, activityCalories - linked) + sum of net_kcal      (finished sess
 | Conflict      | Later `X-Client-Edited-At` wins, else 409 with `X-Sync-Conflict: server-newer`; deletes use `isStaleDelete`                                                                                                                                                                      |
 | Idempotency   | The upsert is safe to repeat. Replacing a queued document needs a **new** key (`logging.md`). Both app queues keep the key today, on purpose, so this needs its own path                                                                                                         |
 | Missing route | All three clients drop a queued `PUT` that gets a 404, as "deleted on another device". On an older self-hosted server that loses the workout. So training is available only if `GET /api/preferences` returns `trainingEnabled`, and a 404 is parked. `MIN_SERVER_VERSION` stays |
-| Preferences   | `trainingEnabled` (default false), `effortPrompt`, `effortScale`, `hiddenMuscles`, `trainingNotes` (low-food note, readiness, range tests), `maxHeartRate`, `maxHeartRateSource`: new, optional in responses                                                                     |
+| Preferences   | `trainingEnabled` (default false), `showTrainingWidget` (the card on Today, default false), `effortPrompt`, `effortScale`, `hiddenMuscles`, `trainingNotes` (low-food note, readiness, range tests), `maxHeartRate`, `maxHeartRateSource`: new, optional in responses            |
 
 | Client  | Offline                                                                                                                                                                                                                                    |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -195,7 +195,7 @@ day    = max(0, activityCalories - linked) + sum of net_kcal      (finished sess
 | Android | `10.sqm` plus schema snapshot: one table `CachedTraining(kind, id, date, startedAt, updatedAt, jsonData)`; two operations, `UpsertTraining` and `DeleteTraining`                                                                           |
 | iOS     | `LocalSchemaV6` with one model `LocalTrainingDocument`, same fields, all optional or defaulted for CloudKit. First freeze the list used by V4 and V5: both read `LocalStore.dataModels`, so adding a model there would change old versions |
 
-- **History on the phone:** all sessions once, then the last 90 days on each refresh (A). A deletion older than that shows up after the next full load.
+- **History on the phone:** all sessions first and once a week, the last 90 days on every refresh in between (A). So an older workout that was entered late, imported, merged in or deleted elsewhere shows up within a week.
 - **Local mode and first sign-in:** both `LocalDataMigrator`s upload exercises, plans, goals, sessions, measurements, ids unchanged. Preferences go along only if set locally. Sleep is the template; recorded fasts are not migrated today.
 - **Downgrade:** `AccountDowngrader` on both apps downloads all five kinds; `getAccountDataRange` must include session and measurement dates, or old workouts are missed.
 - **Export and import:** five new arrays and `csv/training-sets.csv` with one row per set, pain included. Import by id. `EXPORT_FORMAT_VERSION` stays 1 (only additions).
@@ -224,7 +224,7 @@ Folder `training-data/` at the repo root, next to `analytics-parity/`. `docs/pla
 
 ## 4. Shared rules
 
-iOS already runs Kotlin rules through the linked `shared.framework` (`LocalInsights.swift`). So: **two implementations, TypeScript and Kotlin; iOS calls Kotlin.** Swift gets its own copy only where `PhoneShared` needs it, because the widget extension does not link the framework.
+iOS already runs Kotlin rules through the linked `shared.framework` (`LocalInsights.swift`). So: **two implementations, TypeScript and Kotlin; iOS calls Kotlin.** Swift gets its own copy only where `PhoneShared` needs it, because the widget extension does not link the framework. A rule the server itself applies (`training-calories`, `training-match`) is written in Go as well, tested against the same fixture.
 
 | Fixture in `tests/fixtures/shared/` | Functions                                                                        | Swift                                           |
 | ----------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -246,7 +246,7 @@ iOS already runs Kotlin rules through the linked `shared.framework` (`LocalInsig
 
 ## 5. Phases
 
-**In every PR.** Server: Zod schema, `openapi.ts`, contract test, sync fixtures, `scripts/api/verify.sh`. Web: Playwright on a phone width, EN and DE, light and dark. Android: Robolectric and new screenshot goldens. iOS: `ios-gate` green, snapshots recorded by the workflow. Sizes name a past PR; #597 (sync server and both apps) had 48 files, #606 (web) 29, #613 (Android) 34, #612 (iOS) 20.
+**In every PR.** Server: Zod schema, `openapi.ts`, contract test, sync fixtures, `scripts/api/verify.sh`. The code is in the Go server only (`backend/internal/training/`; closures of the Zod schemas in `backend/internal/zod/fns_training.go`), with tests in `tests/integration-go`; the TypeScript server has the tables and the schemas, nothing else (`docs/plans/go-backend.md`, "What only the Go server has"). Web: Playwright on a phone width, EN and DE, light and dark. Android: Robolectric and new screenshot goldens. iOS: `ios-gate` green, snapshots recorded by the workflow. Sizes name a past PR; #597 (sync server and both apps) had 48 files, #606 (web) 29, #613 (Android) 34, #612 (iOS) 20.
 
 **Order in a phase:** first the rules or server PR, then web, Android and iOS in parallel. Reminders (#722 to #724) and nutrient references were built like this.
 
@@ -281,7 +281,7 @@ The owner wants the repairs released before the module, so the six parts below s
 
 | 1.9 Web, 1.10 Android, 1.11 iOS: cardio | `cardioMinutes` with fixture, activity picker, form with minutes, distance and three effort buttons, history row, estimated calories without a watch | a run is logged in under ten seconds, also offline and for yesterday | S to M each |
 
-1.1 and 1.2 in parallel, then three lines in parallel. Both apps allow three middle tabs and fill all three by default. So switching Training on asks which tab it replaces (A: suggest Favorites on the apps, Foods on the web).
+1.1 and 1.2 in parallel, then three lines in parallel. Both apps allow three middle tabs and fill all three by default. Switching Training on changes none of them: it is under More, and a sheet asks whether it should be a tab too, and instead of which one (A: suggest Favorites on the apps, Foods on the web). The same holds for Today: a card with the day's workouts that the user switches on and places like the others. Without Training the app stays exactly as it was.
 
 ### Phase 2: Apple Health, Health Connect, heart rate (6 PRs)
 
@@ -314,7 +314,7 @@ Design: `health.md`. It follows the plans, because the watch shows the next set 
 | 4.4 Watch screens         | set, rest with a tap on the wrist, list, end, double tap, EN and DE, large text                                                   | a whole workout without touching the phone                       | L    |
 | 4.5 Cardio on the watch   | indoor cardio, intervals with a tap at each change, cardio inside a strength workout                                              | a 4 x 4 interval session with the phone in the locker            | M    |
 
-The owner renews the watch signing profile before 4.2 is released.
+Once the watch app's App ID has HealthKit, the profile "Bissbilanz Watch App Store" (`IOS_PROFILE_WATCH_BASE64`) is no longer valid. The owner renews it again before the first iOS release with 4.2; the renewal of 30 December 2026 came before HealthKit.
 
 ### Phase 5: in the gym (3 PRs)
 
@@ -382,7 +382,7 @@ Tools: `find_exercises`, `get_training_status`, `list_workouts`, `list_training_
 **Questions for the owner**
 
 1. The credit raises protein and fibre goals too, because all goals are scaled alike. Keep it, or calories only? Recommendation: calories, carbs and fat only, as its own small PR after 0.2, since it changes today's behaviour on every platform.
-2. Which tab may Training replace? Recommendation: ask when switching on.
+2. Which tab may Training replace? Recommendation: ask when switching on. Decided on 1 January 2027: none unasked. Training is under More, and whoever wants it elsewhere sets up the tabs and the cards on Today.
 3. Is the CC BY-SA question for the stores acceptable, or do we start with 200 own drawings? Recommendation: start with the open ones, settle it before the phase 1 release.
 4. Does a number typed in by hand mean "other activity", with workouts added on top? Recommendation: yes, with both lines visible.
 5. Which sports do you do? Needed for the order of activities and exercises in 1.1 and for phase 10.

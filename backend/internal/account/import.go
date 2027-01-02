@@ -18,6 +18,7 @@ import (
 	"github.com/OrellBuehler/bissbilanz/backend/internal/js"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/nutrition"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/supplements"
+	"github.com/OrellBuehler/bissbilanz/backend/internal/training"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/web"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/zipfile"
 	"github.com/OrellBuehler/bissbilanz/backend/internal/zod"
@@ -424,6 +425,23 @@ type plan struct {
 	sleep                 []*js.Object
 	days                  []*js.Object
 	reminders             []*js.Object
+	training              []newTraining
+}
+
+type newTraining struct {
+	kind *training.Kind
+	rows []*js.Object
+}
+
+var trainingSections = []struct {
+	kind *training.Kind
+	key  string
+}{
+	{training.Exercise, "trainingExercises"},
+	{training.Plan, "trainingPlans"},
+	{training.Goal, "trainingGoals"},
+	{training.Session, "trainingSessions"},
+	{training.Measurement, "trainingMeasurements"},
 }
 
 func (p *plan) issue(message string) {
@@ -680,10 +698,29 @@ func planImport(ctx context.Context, userID string, data *js.Object) (*plan, err
 	add("sleep", sleepRows, p.sleep)
 	add("dayProperties", dayRows, p.days)
 	add("reminders", reminderRows, p.reminders)
+
+	// Ids are unique per user, so another account's row never stands in the way.
+	for _, section := range trainingSections {
+		rows := dedupeBy(rowsFrom(data, section.key), "id")
+		found, err := collect[string](ctx, pluck(rows, "id"), func(part []string) db.Frag {
+			return db.F("select id from "+section.kind.Table.Name+" where user_id = ? and ?", userID, db.In(db.Raw("id"), part))
+		})
+		if err != nil {
+			return nil, err
+		}
+		existing := ids{}
+		for _, id := range found {
+			existing[id] = true
+		}
+		added := filter(rows, func(row *js.Object) bool { return !existing[str(row, "id")] })
+		add(section.key, rows, added)
+		p.training = append(p.training, newTraining{section.kind, added})
+	}
 	return p, nil
 }
 
-var countedKeys = []string{"foods", "recipes", "recipeIngredients", "recipeSteps", "supplements", "supplementIngredients", "entries", "weightEntries", "sleepEntries", "dayProperties", "reminders"}
+var countedKeys = []string{"foods", "recipes", "recipeIngredients", "recipeSteps", "supplements", "supplementIngredients", "entries", "weightEntries", "sleepEntries", "dayProperties", "reminders",
+	"trainingExercises", "trainingPlans", "trainingGoals", "trainingSessions", "trainingMeasurements"}
 
 func insert(ctx context.Context, tx *db.Tx, t *db.Table, rows []*js.Object, ignoreConflicts bool,
 	values func(*js.Object) (*js.Object, error),
@@ -841,6 +878,20 @@ func write(ctx context.Context, userID string, p *plan) error {
 					return picked(row, []string{"id", "kind", "time", "weekdays"}, "userId", userID, "mealType", meal,
 						"enabled", value(row, "enabled", true), "createdAt", now, "updatedAt", now)
 				}))
+			},
+			func() error {
+				for _, added := range p.training {
+					if err := insert(ctx, tx, added.kind.Table, added.rows, true, func(row *js.Object) (*js.Object, error) {
+						columns, err := added.kind.Columns(row)
+						if err != nil {
+							return nil, err
+						}
+						return columns.Set("userId", userID).Set("id", row.Get("id")).Set("createdAt", now).Set("updatedAt", now), nil
+					}); err != nil {
+						return err
+					}
+				}
+				return nil
 			},
 		}
 		for _, step := range steps {
