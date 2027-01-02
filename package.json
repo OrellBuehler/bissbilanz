@@ -85,7 +85,7 @@
 		"@types/web-push": "^3.6.4",
 		"@typescript/native": "npm:typescript@7",
 		"@vitest/coverage-v8": "5.1.2",
-		"bits-ui": "^2.19.2",
+		"bits-ui": "^2.24.4",
 		"clsx": "^2.1.1",
 		"drizzle-kit": "^0.31.10",
 		"embla-carousel-svelte": "^8.6.0",
