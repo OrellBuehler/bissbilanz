@@ -544,9 +544,8 @@ jobs:
       # intended UI change, re-record with the "Record iOS Snapshots" workflow.
       # They take about 11 minutes with the simulator boot. When none has started
       # after 12 minutes the script starts the simulator again and tries once
-      # more (runner image 20261216.0451.1 hangs in every second run). The
-      # timeout turns a hang into a failure with its log and result bundle
-      # instead of a cancelled job with neither.
+      # more. The timeout turns a hang into a failure with its log and result
+      # bundle instead of a cancelled job with neither.
       - name: Run iOS snapshot tests
         id: snapshots
         if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.snapshots == 'true' }}
